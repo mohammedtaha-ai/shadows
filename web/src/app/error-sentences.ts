@@ -1,6 +1,8 @@
 // One job: what a failed call says first where the page is not in the daemon's own language.
 
 import { ApiError } from '@/api/error'
+import { heldBy, type HeldBy } from '@/api/runs'
+import { taskLabel } from '@/api/task-label'
 import type { Locale } from '@/i18n'
 
 type Code = Extract<ApiError['problem'], { kind: 'daemon' }>['code']
@@ -84,12 +86,28 @@ const BY_REFUSAL: Record<Translated, Record<string, string>> = {
     not_found: 'لم يُعثر على المطلوب.',
     not_frozen: 'لا تُشغَّل إلا خطة معتمدة.',
     not_git: 'مجلد المشروع ليس مستودع git.',
-    overlap: 'مهمة أخرى تعمل الآن وقد تكتب في الملفات نفسها.',
+    overlap: 'مهمة أخرى تحجز ملفات قد تكتب فيها هذه المهمة.',
     saved_clash: 'تعذّرت إعادة ملفات تركتها محاولة سابقة.',
     split_refused: 'لا يمكن تغيير تقسيم المهمة بهذا الشكل.',
     superseded: 'لهذه الخطة إصدار أحدث.',
-    task_busy: 'للمهمة محاولة لم تنتهِ بعد.',
+    task_busy: 'للمهمة محاولة لم يُبتّ فيها بعد.',
     waiting: 'هذه المهمة تنتظر مهمة أخرى قبلها.',
+  },
+}
+
+/** Which attempt a Start waits for, and why: it says all that Core's own reason does. */
+const BY_HELD: Record<Translated, Record<'overlap' | 'task_busy', Record<HeldBy['why'], (task: string) => string>>> = {
+  ar: {
+    overlap: {
+      working: task => `المهمة ${task} تعمل الآن، وقد تكتب في الملفات نفسها.`,
+      ending: task => `المهمة ${task} تنتهي الآن، وتبقى ملفاتها محجوزة حتى تنتهي.`,
+      unjudged: task => `اكتملت المهمة ${task} وتنتظر المراجعة. تبدأ هذه بعدها، لأنهما قد تكتبان في الملفات نفسها.`,
+    },
+    task_busy: {
+      working: () => 'للمهمة محاولة تعمل الآن.',
+      ending: () => 'المحاولة تنتهي الآن وتُحفظ ملفاتها جانبًا.',
+      unjudged: () => 'اكتملت محاولة المهمة وتنتظر المراجعة. تبدأ محاولة أخرى بعدها.',
+    },
   },
 }
 
@@ -108,17 +126,20 @@ const GENERAL: Record<Locale, { missing: string; failed: string; refused: string
 const ARABIC = /\p{Script=Arabic}/u
 
 /** A run command is refused with `{ code, reason }`, not the daemon's usual error body. */
-function refusalOf(problem: ApiError['problem']): { code: string; reason: string } | null {
+function refusalOf(problem: ApiError['problem']): { code: string; reason: string; held: HeldBy | null } | null {
   if (problem.kind !== 'http') return null
   try {
-    const { code, reason } = JSON.parse(problem.body) as Record<string, unknown>
-    return typeof code === 'string' && typeof reason === 'string' ? { code, reason } : null
+    const body = JSON.parse(problem.body) as Record<string, unknown>
+    const { code, reason } = body
+    return typeof code === 'string' && typeof reason === 'string' ? { code, reason, held: heldBy(body) } : null
   } catch { return null }
 }
 
 /** What Core's refusal of a run says in the page's language; null where Core's own reason is already in it. */
-export function refusalSentence(code: string | null, locale: Locale): string | null {
-  return locale === 'en' ? null : (code === null ? undefined : BY_REFUSAL[locale][code]) ?? GENERAL[locale].refused
+export function refusalSentence(code: string | null, held: HeldBy | null, locale: Locale): string | null {
+  if (locale === 'en') return null
+  if (held !== null && (code === 'overlap' || code === 'task_busy')) return BY_HELD[locale][code][held.why](taskLabel(held.task))
+  return (code === null ? undefined : BY_REFUSAL[locale][code]) ?? GENERAL[locale].refused
 }
 
 export interface SaidError {
@@ -136,7 +157,7 @@ export function sayError(error: Error, locale: Locale): SaidError {
   }
   const { problem } = error
   const refusal = refusalOf(problem)
-  if (refusal !== null) return { sentence: refusalSentence(refusal.code, locale), code: null, original: refusal.reason }
+  if (refusal !== null) return { sentence: refusalSentence(refusal.code, refusal.held, locale), code: null, original: refusal.reason }
   if (problem.kind !== 'daemon' && problem.kind !== 'http') return { sentence: null, code: null, original: error.message }
   const { missing, failed, refused } = GENERAL[locale]
   const general = problem.status === 404 ? missing : problem.status >= 500 ? failed : refused

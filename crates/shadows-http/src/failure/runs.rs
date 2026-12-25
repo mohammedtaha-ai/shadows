@@ -7,7 +7,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 
-use shadows_core::{ErrorCode, RunsError, StorageError};
+use shadows_core::{ErrorCode, HeldBy, RunsError, StorageError};
 
 use super::{Detail, Failure};
 
@@ -19,6 +19,9 @@ use super::{Detail, Failure};
 pub struct RunRefusal {
     pub code: String,
     pub reason: String,
+    /// With `task_busy` and `overlap`, the attempt a Start waits for; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held_by: Option<HeldBy>,
 }
 
 /// What a run route answers when it does not answer its value.
@@ -44,6 +47,7 @@ impl From<RunsError> for RunFailure {
             other => Self::Refused(RunRefusal {
                 code: other.code().to_string(),
                 reason: other.to_string(),
+                held_by: other.held_by().cloned(),
             }),
         }
     }

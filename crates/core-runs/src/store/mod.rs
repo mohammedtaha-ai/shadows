@@ -24,7 +24,8 @@ use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
-use crate::model::{Attempt, AttemptId, AttemptRange, AttemptState, Need, ProjectExecution};
+use crate::model::{Attempt, AttemptId, AttemptRange, AttemptState};
+use crate::model::{HeldBy, HeldWhy, Need, ProjectExecution};
 use crate::place::Place;
 use crate::scope::Scope;
 use crate::{Runs, RunsError};
@@ -645,25 +646,38 @@ impl RunsStore {
         (workflow, version, task): (&WorkflowId, i64, u32),
         wanted: &[String],
     ) -> Result<(), RunsError> {
-        let held: Vec<(i64, i64, String, String)> = sqlx::query_as(
-            "SELECT task, version, workflow_id, writes_json FROM run_attempts
-             WHERE project_id = ? AND released_at IS NULL ORDER BY started_at, id",
+        let held: Vec<(i64, i64, String, String, String, bool)> = sqlx::query_as(
+            "SELECT a.task, a.version, a.workflow_id, a.writes_json, a.state,
+                    COALESCE(m.done, 0)
+             FROM run_attempts a LEFT JOIN run_task_marks m
+               ON m.workflow_id = a.workflow_id AND m.version = a.version AND m.task = a.task
+             WHERE a.project_id = ? AND a.released_at IS NULL ORDER BY a.started_at, a.id",
         )
         .bind(project.as_str())
         .fetch_all(&mut *conn)
         .await?;
-        let same = |(held, at, of, _): &(i64, i64, String, String)| {
-            *held == i64::from(task) && *at == version && of == workflow.as_str()
-        };
-        if held.iter().any(same) {
-            return Err(RunsError::TaskBusy);
+        let mut others = Vec::new();
+        for (held, at, of, writes, state, done) in held {
+            let by = HeldBy {
+                workflow_id: WorkflowId::from_recorded(of),
+                version: at,
+                task: u32::try_from(held).unwrap_or(0),
+                why: match AttemptState::parse(&state) {
+                    Some(AttemptState::Running) => HeldWhy::Working,
+                    Some(AttemptState::Committed) if !done => HeldWhy::Unjudged,
+                    _ => HeldWhy::Ending,
+                },
+            };
+            if (&by.workflow_id, by.version, by.task) == (workflow, version, task) {
+                return Err(RunsError::TaskBusy { by });
+            }
+            others.push((by, writes));
         }
-        for (task, _, _, writes) in &held {
-            let writes: Vec<String> = serde_json::from_str(writes)?;
+        for (by, writes) in others {
+            let writes: Vec<String> = serde_json::from_str(&writes)?;
             if Scope::may_overlap(wanted, &writes) {
-                return Err(RunsError::Overlap {
-                    task: u32::try_from(*task).unwrap_or(0),
-                });
+                let other_plan = by.workflow_id != *workflow;
+                return Err(RunsError::Overlap { by, other_plan });
             }
         }
         Ok(())

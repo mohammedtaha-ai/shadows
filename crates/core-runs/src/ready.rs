@@ -44,11 +44,13 @@ impl Runs {
                 code: None,
                 reason: None,
                 clash: Vec::new(),
+                held_by: None,
             }),
             Err(error) if error.refuses_start() => Ok(StartAnswer {
                 allowed: false,
                 code: Some(error.code().to_string()),
                 reason: Some(error.to_string()),
+                held_by: error.held_by().cloned(),
                 clash: match error {
                     RunsError::SavedClash { files } => files,
                     _ => Vec::new(),

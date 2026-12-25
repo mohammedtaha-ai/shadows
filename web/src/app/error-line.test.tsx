@@ -46,10 +46,11 @@ it('claims no more than it knows of a failure without a sentence of its own', as
 })
 
 it.each([
-  ['ar', 'للمهمة محاولة لم تنتهِ بعد.النص الأصلي: the task already has an attempt that can still write'],
-  ['en', 'the task already has an attempt that can still write'],
+  ['ar', 'المهمة T3 تعمل الآن، وقد تكتب في الملفات نفسها.النص الأصلي: T3 is at work'],
+  ['en', 'T3 is at work'],
 ] as const)('reads a refused run’s own reason, never its raw answer (%s)', async (language, text) => {
-  const body = JSON.stringify({ code: 'task_busy', reason: 'the task already has an attempt that can still write' })
+  const held_by = { workflow_id: 'w1', version: 1, task: 3, why: 'working' }
+  const body = JSON.stringify({ code: 'overlap', reason: 'T3 is at work', held_by })
   const refused = new ApiError({ kind: 'http', status: 409, body }, `HTTP 409: ${body}`)
   expect((await alertFor(refused, language)).textContent).toBe(text)
 })

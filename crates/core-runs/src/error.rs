@@ -2,7 +2,7 @@
 use core_db::StorageError;
 use core_plans::{TaskLabel, TaskParent};
 
-use crate::model::{ClashReason, SavedClash};
+use crate::model::{ClashReason, HeldBy, HeldWhy, SavedClash};
 
 #[derive(Debug, thiserror::Error)]
 pub enum RunsError {
@@ -47,10 +47,10 @@ pub enum RunsError {
     Archived,
     #[error("the task waits for {}", RunsError::named(tasks))]
     Waiting { tasks: Vec<TaskParent> },
-    #[error("the task already has an attempt that can still write")]
-    TaskBusy,
-    #[error("{} is running and may write the same files", TaskLabel(*task))]
-    Overlap { task: u32 },
+    #[error("{}", RunsError::busy(by))]
+    TaskBusy { by: HeldBy },
+    #[error("{}", RunsError::met(by, *other_plan))]
+    Overlap { by: HeldBy, other_plan: bool },
     #[error("the project folder is not a git repository")]
     NotGit,
     #[error("uncommitted changes inside the task's writes: {}", paths.join(", "))]
@@ -237,7 +237,7 @@ impl RunsError {
             Self::Superseded => "superseded",
             Self::Archived => "archived",
             Self::Waiting { .. } => "waiting",
-            Self::TaskBusy => "task_busy",
+            Self::TaskBusy { .. } => "task_busy",
             Self::Overlap { .. } => "overlap",
             Self::NotGit => "not_git",
             Self::DirtyScope { .. } => "dirty_scope",
@@ -297,7 +297,7 @@ impl RunsError {
                 | Self::Superseded
                 | Self::Archived
                 | Self::Waiting { .. }
-                | Self::TaskBusy
+                | Self::TaskBusy { .. }
                 | Self::Overlap { .. }
                 | Self::NotGit
                 | Self::DirtyScope { .. }
@@ -353,6 +353,38 @@ impl RunsError {
     }
 
     /// `T1, plan … T2`: the tasks a refusal names, as a person reads them.
+    /// The attempt a refused Start waits for, where another task's or its own holds the files.
+    pub fn held_by(&self) -> Option<&HeldBy> {
+        match self {
+            Self::TaskBusy { by } | Self::Overlap { by, .. } => Some(by),
+            _ => None,
+        }
+    }
+
+    fn busy(by: &HeldBy) -> &'static str {
+        match by.why {
+            HeldWhy::Working => "the task already has an attempt at work",
+            HeldWhy::Ending => {
+                "the task's last attempt is ending; its files are being put in order"
+            }
+            HeldWhy::Unjudged => {
+                "the task's last attempt is finished and its result waits to be judged; another \
+                 can start after that"
+            }
+        }
+    }
+
+    fn met(by: &HeldBy, other_plan: bool) -> String {
+        let of = if other_plan { " of another plan" } else { "" };
+        let does = match by.why {
+            HeldWhy::Working => "is at work",
+            HeldWhy::Ending => "is ending",
+            HeldWhy::Unjudged => "is finished and its result waits to be judged",
+        };
+        let task = TaskLabel(by.task);
+        format!("{task}{of} {does}; until that is over it keeps files this task may write")
+    }
+
     fn named(tasks: &[TaskParent]) -> String {
         tasks
             .iter()

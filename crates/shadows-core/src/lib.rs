@@ -242,6 +242,7 @@ pub use core_runs::{
     Attempt, AttemptId, AttemptState, RecoverReport, Runs, RunsError, TaskProgress, TaskRun,
 };
 pub use core_runs::{AttemptBrief, ReportedCheck, ReportedOutcome, StartAnswer};
+pub use core_runs::{HeldBy, HeldWhy};
 pub use core_runs::{AttemptFile, AttemptNotice, DoneMark, FileDiff, Need, ReadyGroup, ReadyTask};
 pub use core_runs::{ClosingCheck, ClosingRun};
 pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConflict};

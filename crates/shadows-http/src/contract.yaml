@@ -241,8 +241,9 @@ runs:
     - 'GET /api/rechecks/{recheck} -> Runs::recheck_rows ([RecheckRow]; unknown batch 404)'
     - 'GET /api/rechecks/{recheck}/output -> Runs::watch_recheck, SSE live only: started, chunk, finished, lagged and end frames, each one RecheckOutput; the stream ends after end or at shutdown; unknown batch 404'
   refusals: >
-    A Runs refusal is 409 RunRefusal { code, reason } with Runs' own opaque code, the same
-    codes a task's start answer carries (missing_input, input_unavailable and saved_clash among them);
+    A Runs refusal is 409 RunRefusal { code, reason, held_by? } with Runs' own opaque code, the same
+    codes a task's start answer carries (missing_input, input_unavailable and saved_clash among them),
+    and with task_busy and overlap the attempt it waits for;
     NotFound is 404, Storage and Unavailable 5xx ErrorBody; Grants and Code carry their owner's
     error and answer its own translation (failure/runs.rs). No route asks a task question.
   paths: Plan versions are global ids, as /api/workflows/{id} already is; no project segment.

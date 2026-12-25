@@ -87,6 +87,7 @@ pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
 pub use model::{ClosingCheck, ClosingRun};
+pub use model::{HeldBy, HeldWhy};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
 pub use proof::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};

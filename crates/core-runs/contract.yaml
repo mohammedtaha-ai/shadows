@@ -186,7 +186,8 @@ shapes:
   TaskProof: "{ items: [{ item, text, state, checks }], checks: [{ id, state, ran, outcome, commit, at, why, others_changed }] }: an item's state is the worst of the checks that prove it. ran is attempt, recheck, closing or combined; why is filled for needs_recheck"
   ProofState: "[proven, proven_earlier, not_checked, needs_recheck, could_not_run, proved_nothing, failed], best first"
   TaskProgress: "{ task, done, done_at, done_by, stands_over, no_longer_holds, state }: the mark's fields as in TaskRun; state is the latest attempt's AttemptState, null with none"
-  StartAnswer: "{ allowed, code, reason, clash: [SavedClash] }: code and reason null when allowed; clash lists the files of a saved_clash refusal, empty otherwise"
+  StartAnswer: "{ allowed, code, reason, clash: [SavedClash], held_by?: HeldBy }: code and reason null when allowed; clash lists the files of a saved_clash refusal, empty otherwise; held_by comes with task_busy and overlap"
+  HeldBy: "{ workflow_id, version, task, why }: the attempt that keeps files, which a Start waits for; why is working (its agent works), ending (it ended or its task is done, and its files are being put in order) or unjudged (it is finished and nobody judged its result)"
   SavedClash: "{ path, why: ClashReason }: a saved file that cannot go back as things stand"
   ClashReason: "[changed, committed, outside_writes]: uncommitted changes in the folder, a commit since the save, or outside what this version of the task may write; the first that holds, outside_writes before changed before committed"
   DoneMark: "{ task: TaskRun, next: [ReadyTask] }: what the Planner's mark answers; next is ready_group's tasks for a done mark, else empty; empty too when the marked version admits no new attempt. MCP only, no route serves it"
@@ -695,7 +696,7 @@ obligations:
     tested_by: [recover_interrupts_running_attempts_without_restarting_them]
   - rule: Tasks whose writes may meet cannot run together; disjoint ones can; two concurrent Starts admit one.
     tested_by: [overlapping_tasks_cannot_start_together, disjoint_tasks_start_together, two_concurrent_starts_of_overlapping_tasks_admit_one]
-  - rule: A committed attempt holds its scope after its turn has ended, until its task is marked done.
+  - rule: A committed attempt holds its scope after its turn has ended, until its task is marked done, and a Start refused meanwhile says that it waits to be judged, not that it runs.
     tested_by: [a_committed_attempt_holds_its_scope_until_it_is_marked_done]
   - rule: Stopping a committed attempt waiting for its judgment frees its scope and tells the Planner nothing new.
     tested_by: [stopping_a_committed_attempt_frees_its_scope]

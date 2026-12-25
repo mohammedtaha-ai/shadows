@@ -229,7 +229,10 @@ async fn stop_answers_while_a_check_holds_the_lock() {
     assert!(rows[0].finished_at.is_none(), "Stop waited for the check");
     assert!(held(&f, &id).await);
     let again = f.start("again", 5).await;
-    assert!(matches!(again, Err(RunsError::TaskBusy)), "{again:?}");
+    assert!(
+        matches!(again, Err(RunsError::TaskBusy { .. })),
+        "{again:?}"
+    );
     let events = progress_events(&f, &id).await;
     freed(&f, &id).await;
     check.await.unwrap();
@@ -847,10 +850,7 @@ async fn an_undo_that_fails_keeps_the_scope() {
     assert_eq!(read(&f, "backend/app/a.txt"), "attempt\n");
     assert!(held(&f, &failed.id).await);
     let other = f.start("other", 4).await;
-    assert!(
-        matches!(other, Err(RunsError::Overlap { task: 3 })),
-        "{other:?}"
-    );
+    assert_eq!(kept_by(other), (3, HeldWhy::Ending));
     assert!(f.core.runs().stop(&failed.id).await.is_err());
     assert!(held(&f, &failed.id).await);
 
@@ -1170,7 +1170,8 @@ async fn a_start_during_recovery_waits_for_the_save() {
         .await
         .expect("recovery never reached the cleaning gate")
         .unwrap();
-    assert!(matches!(f.start("busy", 5).await, Err(RunsError::TaskBusy)));
+    let busy = f.start("busy", 5).await;
+    assert!(matches!(busy, Err(RunsError::TaskBusy { .. })), "{busy:?}");
     go.send(()).unwrap();
     freed(&f, &id).await;
     f.hold();

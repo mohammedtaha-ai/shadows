@@ -921,6 +921,31 @@ pub struct StartAnswer {
     pub reason: Option<String>,
     /// With `saved_clash`, each saved file that cannot be put back; empty otherwise.
     pub clash: Vec<SavedClash>,
+    /// With `task_busy` and `overlap`, the attempt it waits for; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held_by: Option<HeldBy>,
+}
+
+/// The task whose attempt keeps the files it may write, so that a Start waits for it: another
+/// task, of any plan of the project, or the same one.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct HeldBy {
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    pub task: u32,
+    pub why: HeldWhy,
+}
+
+/// Why an attempt still keeps the files it may write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HeldWhy {
+    /// Its agent works now.
+    Working,
+    /// Nobody waits for it: it ended or its task is done, and its files are being put in order.
+    Ending,
+    /// It is finished, and its result waits to be judged.
+    Unjudged,
 }
 
 /// A task this one waits on through a `needs` link: a task of the same

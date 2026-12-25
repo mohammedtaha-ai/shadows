@@ -6,7 +6,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { personKeys, savePersonAnswer, type Person } from '@/api/person'
-import type { CheckResult } from '@/api/runs'
+import type { CheckResult, TaskRun } from '@/api/runs'
 import type { PlanProgress, ProjectStateView } from '@/api/project-state'
 import { answers, entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
@@ -90,6 +90,22 @@ it('shows the task page, a check row and its status in Arabic, with identifiers 
   expect(row.querySelector('h4')?.getAttribute('dir')).toBe('ltr')
   expect(row.querySelector('h4')?.textContent).toBe('T1 · build')
   expect([...row.querySelectorAll('p')].find(p => p.textContent === 'go test ./...')?.getAttribute('dir')).toBe('ltr')
+})
+
+it('says that the task it waits for is finished and not judged, in the page’s language, and leads there', async () => {
+  const run: TaskRun = {
+    task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
+    no_longer_holds: false, done_reason: null, latest: null, needs: [],
+    start: { clash: [], allowed: false, code: 'overlap', reason: 'T2 is finished and its result waits to be judged',
+      held_by: { workflow_id: 'w1', version: 1, task: 2, why: 'unjudged' } } as TaskRun['start'],
+    executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
+  }
+  const a = await startApp('/projects/p1/workflows/w1/versions/1/tasks/1', answers({ person: person('ar'), taskRun: run }))
+  await until(() => a.text().includes('اكتملت المهمة T2 وتنتظر المراجعة'))
+  expect(a.text()).not.toContain('T2 is finished')
+  expect(a.text()).not.toContain('تعمل الآن')
+  const way = [...a.container.querySelectorAll('a')].find(link => link.textContent === 'افتح T2')
+  expect(way?.getAttribute('href')).toBe('/projects/p1/workflows/w1/versions/1/tasks/2')
 })
 
 it('keeps every text and accessible name of the same page unchanged in English', async () => {

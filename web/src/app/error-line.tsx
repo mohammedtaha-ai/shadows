@@ -4,6 +4,7 @@
 import {useEffect, useState} from 'react'
 import { CircleAlert } from 'lucide-react'
 import { ApiError } from '@/api/error'
+import type { HeldBy } from '@/api/runs'
 import { Ltr, useLocale, useMessages } from '@/i18n'
 import { refusalSentence, type SaidError, sayError } from './error-sentences'
 import { sharedMessages } from './shared-messages'
@@ -23,9 +24,12 @@ function Said({ said: { sentence, code, original } }: { said: SaidError }) {
 }
 
 /** Why Core refuses to run a task, as its answer about the task gives it: no failure, so no alert. */
-export function RefusalReason({ code, reason }: { code: string | null; reason: string }) {
+export function RefusalReason({ code, reason, held }: { code: string | null; reason: string; held: HeldBy | null }) {
   const { locale } = useLocale()
-  return <Said said={{ sentence: refusalSentence(code, locale), code: null, original: reason }} />
+  const sentence = refusalSentence(code, held, locale)
+  // With the attempt named, the sentence says all the original does.
+  if (held !== null && sentence !== null) return sentence
+  return <Said said={{ sentence, code: null, original: reason }} />
 }
 
 export function ErrorLine({ error,onRetry }: { error: Error;onRetry?:()=>void }) {

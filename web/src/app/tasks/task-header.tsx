@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Play } from 'lucide-react'
-import { attemptFinishing, awaitingJudgment, stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
+import { attemptFinishing, awaitingJudgment, heldBy, stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
@@ -53,6 +53,7 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, planner,
   const decision = useDecision({ workflowId, version, task, run, planner })
   // A finished try that nobody judged yet: the next one starts after that, or when it is sent back.
   const waits = awaitingJudgment(run)
+  const held = heldBy(run.start)
   const marked = useRef(false)
   const undo = useRef<HTMLButtonElement>(null)
   // The button that was pressed goes with the mark: the keyboard goes to the one that undoes it, once that can be pressed.
@@ -114,7 +115,11 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, planner,
         )}
         {!running && !waits && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
           <span className="text-xs text-muted-foreground">
-            {attemptFinishing(run) ? t('headerFinishing') : <RefusalReason code={run.start.code} reason={run.start.reason} />}
+            {attemptFinishing(run) ? t('headerFinishing') : <RefusalReason code={run.start.code} reason={run.start.reason} held={held} />}
+            {held !== null && run.start.code === 'overlap' && <>{' '}<Link className="text-accent-line hover:underline"
+              to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
+              params={{ projectId, workflowId: held.workflow_id, version: String(held.version), task: String(held.task) }}>
+              {t(held.workflow_id === workflowId ? 'headerOpenHolder' : 'headerOpenHolderElsewhere', { task: taskLabel(held.task) })}</Link></>}
           </span>
         )}
         {run.done

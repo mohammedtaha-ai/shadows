@@ -63,7 +63,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use core_runs::{Attempt, AttemptState, RunsError};
+use core_runs::{Attempt, AttemptState, HeldWhy, RunsError};
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command};
 use serde_json::Value;
 use shadows_agent::claude::ClaudeAdapter;
@@ -531,7 +531,10 @@ async fn a_second_start_while_running_is_busy() {
     f.hold();
     f.start("s1", 3).await.unwrap();
     let again = f.start("s2", 3).await;
-    assert!(matches!(again, Err(RunsError::TaskBusy)), "{again:?}");
+    assert!(
+        matches!(again, Err(RunsError::TaskBusy { .. })),
+        "{again:?}"
+    );
     f.finish().await;
 }
 
@@ -750,11 +753,16 @@ async fn overlapping_tasks_cannot_start_together() {
     f.hold();
     f.start("s1", 3).await.unwrap();
     let overlap = f.start("s2", 4).await;
-    assert!(
-        matches!(overlap, Err(RunsError::Overlap { task: 3 })),
-        "{overlap:?}"
-    );
+    assert_eq!(kept_by(overlap), (3, HeldWhy::Working));
     f.finish().await;
+}
+
+/// The other task a refused Start waits for, and why that one keeps the files.
+fn kept_by(refused: Result<Attempt, RunsError>) -> (u32, HeldWhy) {
+    match refused {
+        Err(RunsError::Overlap { by, .. }) => (by.task, by.why),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[tokio::test]
@@ -779,9 +787,11 @@ async fn a_committed_attempt_holds_its_scope_until_it_is_marked_done() {
         .await
         .unwrap();
     let held = f.start("s2", 4).await;
+    assert_eq!(kept_by(held), (3, HeldWhy::Unjudged));
+    let own = f.start("s2b", 3).await;
     assert!(
-        matches!(held, Err(RunsError::Overlap { task: 3 })),
-        "{held:?}"
+        matches!(&own, Err(RunsError::TaskBusy { by }) if by.why == HeldWhy::Unjudged),
+        "{own:?}"
     );
     f.release();
     let operation = attempt.operation_id.clone().unwrap();
@@ -801,10 +811,13 @@ async fn a_committed_attempt_holds_its_scope_until_it_is_marked_done() {
     // Twenty of the watcher's 25 ms polls: a release it made would show now.
     tokio::time::sleep(Duration::from_millis(500)).await;
     let held = f.start("s3", 4).await;
-    assert!(
-        matches!(held, Err(RunsError::Overlap { task: 3 })),
-        "{held:?}"
-    );
+    assert_eq!(kept_by(held), (3, HeldWhy::Unjudged));
+    // Its page reads the same before anyone presses Start.
+    let waits = f.core.runs().task(&f.workflow, 1, 4).await.unwrap().start;
+    assert_eq!(waits.code.as_deref(), Some("overlap"));
+    let by = waits.held_by.expect("the attempt it waits for");
+    assert_eq!((by.workflow_id, by.version), (f.workflow.clone(), 1));
+    assert_eq!((by.task, by.why), (3, HeldWhy::Unjudged));
     f.core
         .runs()
         .mark_done("m1".into(), &f.workflow, 1, 3, true, None)

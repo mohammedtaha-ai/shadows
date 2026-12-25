@@ -41,6 +41,13 @@ export type TaskConflict = components['schemas']['TaskConflict']
 export type ConflictEvidence = components['schemas']['ConflictEvidence']
 export type ConsumerRef = components['schemas']['ConsumerRef']
 type RunRefusal = components['schemas']['RunRefusal']
+/** The attempt a refused Start waits for: its agent works, it is ending, or its result waits to be judged. */
+export interface HeldBy { workflow_id: string; version: number; task: number; why: 'working' | 'ending' | 'unjudged' }
+
+/** The attempt Core names where a refusal, or a task's own `start` answer, waits for one. */
+export function heldBy(answer: object): HeldBy | null {
+  return (answer as { held_by?: HeldBy | null }).held_by ?? null
+}
 
 const runKeys = {
   all: () => ['runs'] as const,
