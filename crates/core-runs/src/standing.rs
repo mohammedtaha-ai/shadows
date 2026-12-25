@@ -4,6 +4,7 @@ use core_operations::OperationId;
 use core_plans::WorkflowId;
 use core_projects::ProjectId;
 use core_threads::ThreadId;
+use core_workspaces::WorkspaceId;
 use std::collections::HashMap;
 
 /// One task whose work is running, ended without settling, or no longer holds.
@@ -27,6 +28,8 @@ pub struct StandingAttempt {
     pub thread_id: ThreadId,
     /// Its turn; `None` until the first one started.
     pub operation_id: Option<OperationId>,
+    /// The work it wrote in; `None` when that was the project's own folder.
+    pub workspace_id: Option<WorkspaceId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

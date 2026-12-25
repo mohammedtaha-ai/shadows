@@ -461,6 +461,8 @@ impl Placed {
                 }
                 TaskStanding::Result { failed, needed } => {
                     let (failed, needed) = (failed.clone(), *needed);
+                    // Where the person reads it, before the work itself waits for them.
+                    let work = task.attempt.as_ref().and_then(|a| a.workspace_id.clone());
                     row.waiting.push(StandingWaiting {
                         kind: WaitingKind::Result,
                         title: task.title,
@@ -472,7 +474,10 @@ impl Placed {
                             not_run: vec![],
                             proved_nothing: vec![],
                         }),
-                        at,
+                        at: StandingPlace {
+                            work_id: work,
+                            ..at
+                        },
                     });
                     continue;
                 }

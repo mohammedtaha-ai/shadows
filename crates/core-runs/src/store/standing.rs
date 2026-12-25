@@ -10,6 +10,7 @@ use core_operations::{OperationId, Operations};
 use core_plans::{LinkKind, LivePlan, Plan, Plans, TaskParent, WorkflowId, WrittenBy};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
+use core_workspaces::WorkspaceId;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// A task of one plan version.
@@ -24,6 +25,7 @@ struct Row {
     task: u32,
     thread_id: String,
     operation_id: Option<String>,
+    workspace_id: Option<String>,
     state: String,
     reason: Option<String>,
     started_at: String,
@@ -127,9 +129,18 @@ impl Read<'_> {
         &mut self,
         tasks: &[(WorkflowId, i64, u32)],
     ) -> Result<HashMap<TaskKey, (StandingAttempt, Option<String>)>, RunsError> {
-        type Newest = (String, u32, String, String, Option<String>, Option<String>);
+        type Newest = (
+            String,
+            u32,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
         let rows: Vec<Newest> = sqlx::query_as(
-            "SELECT a.workflow_id, a.task, a.id, a.thread_id, a.operation_id, a.ended_at
+            "SELECT a.workflow_id, a.task, a.id, a.thread_id, a.operation_id, a.workspace_id,
+                    a.ended_at
                FROM json_each(?) n
                JOIN run_attempts a ON a.workflow_id = json_extract(n.value, '$[0]')
                     AND a.version = json_extract(n.value, '$[1]')
@@ -144,11 +155,12 @@ impl Read<'_> {
         .await?;
         Ok(rows
             .into_iter()
-            .map(|(workflow, task, id, thread, operation, ended)| {
+            .map(|(workflow, task, id, thread, operation, work, ended)| {
                 let attempt = StandingAttempt {
                     id: AttemptId::from_recorded(id),
                     thread_id: ThreadId::from_recorded(thread),
                     operation_id: operation.map(OperationId::from_recorded),
+                    workspace_id: work.map(WorkspaceId::from_recorded),
                 };
                 (
                     (WorkflowId::from_recorded(workflow), task),
@@ -165,7 +177,8 @@ impl Read<'_> {
         let live: Vec<&str> = self.live.iter().map(|p| p.workflow_id.as_str()).collect();
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT a.id, a.project_id, a.workflow_id, a.version, a.task, a.thread_id,
-                    a.operation_id, a.state, a.reason, a.started_at, a.ended_at,
+                    a.operation_id, a.workspace_id, a.state, a.reason, a.started_at,
+                    a.ended_at,
                     a.released_at IS NOT NULL AS released, a.conflict_at,
                     (SELECT json_group_array(c.check_id) FROM
                         (SELECT check_id FROM run_checks
@@ -264,6 +277,7 @@ impl Read<'_> {
                 id: AttemptId::from_recorded(row.id),
                 thread_id: ThreadId::from_recorded(row.thread_id),
                 operation_id: row.operation_id.map(OperationId::from_recorded),
+                workspace_id: row.workspace_id.map(WorkspaceId::from_recorded),
             }),
             standing,
             since: since.unwrap_or(row.started_at),
@@ -381,9 +395,18 @@ impl Read<'_> {
     /// Done tasks that no longer hold, each with the attempt last rechecked and when. A mark
     /// carried from an earlier version is read on the live version it is carried to.
     async fn rechecked(&mut self) -> Result<Vec<StandingTask>, RunsError> {
-        let rows: Vec<(String, u32, String, String, Option<String>, String)> = sqlx::query_as(
+        type Rechecked = (
+            String,
+            u32,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+            String,
+        );
+        let rows: Vec<Rechecked> = sqlx::query_as(
             "SELECT r.workflow_id, r.task, r.attempt_id, a.thread_id, a.operation_id,
-                    MAX(r.finished_at)
+                    a.workspace_id, MAX(r.finished_at)
                FROM run_recheck_results r JOIN run_attempts a ON a.id = r.attempt_id
               WHERE r.finished_at IS NOT NULL
               GROUP BY r.workflow_id, r.version, r.task
@@ -398,11 +421,12 @@ impl Read<'_> {
         }
         let failed: HashMap<TaskKey, _> = rows
             .into_iter()
-            .map(|(workflow, task, attempt, thread, operation, at)| {
+            .map(|(workflow, task, attempt, thread, operation, work, at)| {
                 let attempt = StandingAttempt {
                     id: AttemptId::from_recorded(attempt),
                     thread_id: ThreadId::from_recorded(thread),
                     operation_id: operation.map(OperationId::from_recorded),
+                    workspace_id: work.map(WorkspaceId::from_recorded),
                 };
                 ((WorkflowId::from_recorded(workflow), task), (attempt, at))
             })

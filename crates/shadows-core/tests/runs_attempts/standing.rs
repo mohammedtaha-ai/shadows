@@ -20,6 +20,15 @@ impl Fixture {
             .await
     }
 
+    /// Whom a work of T1 belongs to.
+    fn first_task(&self) -> WorkOwner {
+        WorkOwner::Task {
+            workflow_id: self.workflow.as_str().into(),
+            version: 1,
+            task: 1,
+        }
+    }
+
     /// Changes who wrote the plan's version, or that its conversation is still there.
     async fn author(&self, sql: &'static str, id: &str) {
         let write = sqlx::query(sql).bind(id).bind(SOURCE);
@@ -136,11 +145,7 @@ async fn a_work_with_its_own_folder_waits_for_the_person_until_it_is_refused() {
     let f = fixture().await;
     let attempt = f.reported().await;
     let works = f.core.workspaces();
-    let owner = WorkOwner::Task {
-        workflow_id: f.workflow.as_str().into(),
-        version: 1,
-        task: 1,
-    };
+    let owner = f.first_task();
     let opened = works.open(&f.project, &owner, &[]).await.unwrap();
     let work = opened.workspace;
     std::fs::write(Path::new(&work.folder).join("new.txt"), "new\n").unwrap();
@@ -199,6 +204,16 @@ async fn a_result_no_planner_of_ours_hears_is_the_persons() {
     .await;
     let row = f.stands().await;
     assert_eq!(results(&row)[0]["at"]["attempt_id"], attempt.as_str());
+
+    // The person reads it in the work's own folder before they mark the task done.
+    let owner = f.first_task();
+    let opened = f.core.workspaces().open(&f.project, &owner, &[]);
+    let work = opened.await.unwrap().workspace;
+    let wrote = sqlx::query("UPDATE run_attempts SET workspace_id = ? WHERE id = ?");
+    let wrote = wrote.bind(work.id.as_str()).bind(attempt.as_str());
+    wrote.execute(f.storage.reader()).await.unwrap();
+    let row = f.stands().await;
+    assert_eq!(results(&row)[0]["at"]["work_id"], work.id.as_str());
     f.finish().await;
 }
 
