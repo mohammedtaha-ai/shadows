@@ -106,7 +106,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         ) : (
           <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden />Start</Button>
         )}
-        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
+        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.code !== 'waits_for_merge' && run.start.reason !== null && (
           <span dir="auto" className="text-xs text-muted-foreground">
             {attemptFinishing(run) ? 'The attempt is finishing and its files are being set aside.' : run.start.reason}
           </span>

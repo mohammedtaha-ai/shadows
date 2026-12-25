@@ -34,7 +34,7 @@ export function PlanBranchStrip({ projectId, plan, archived }: { projectId: stri
             <Commits branch={branch} />
             <Files branch={branch} />
             {at === 0 && !archived && data.project.plan_branches && branch.state !== 'merged' &&
-              <Button variant="link" size="sm" className="ms-auto h-auto p-0 text-xs text-muted-foreground" onClick={() => setChoosing(true)}>
+              <Button variant="link" size="sm" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => setChoosing(true)}>
                 <Settings2 />Branch options
               </Button>}
           </div>

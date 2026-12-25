@@ -9,7 +9,9 @@ export function Comments({ workflowId, branch }: { workflowId: string; branch: B
   const act = useAct(workflowId, branch.task)
   const comments = branch.pull_request?.comments ?? []
   if (comments.length === 0) return null
-  const fresh = comments.filter(comment => !comment.sent).length
+  // Nothing is sent to an ended branch.
+  const ended = branch.state === 'merged' || branch.state === 'closed'
+  const fresh = ended ? 0 : comments.filter(comment => !comment.sent).length
   const send = branch.can.send_comments
   return (
     <details className="text-xs">
