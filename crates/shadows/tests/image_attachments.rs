@@ -79,7 +79,7 @@ async fn captured(app: &App, name: &str) -> Value {
     let context = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
         .unwrap();
-    let path = context.project_directory.unwrap().join(name);
+    let path = context.folder.unwrap().join(name);
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
@@ -472,7 +472,7 @@ async fn queued_and_steered_messages_keep_images() {
     let context = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
         .unwrap();
-    std::fs::write(context.project_directory.unwrap().join("release"), "").unwrap();
+    std::fs::write(context.folder.unwrap().join("release"), "").unwrap();
     wait_terminal(&app, &op).await;
     tokio::time::timeout(std::time::Duration::from_secs(15), async {
         loop {
@@ -506,7 +506,7 @@ async fn a_harness_without_image_capability_refuses_with_its_reason() {
         .unwrap();
     std::fs::write(
         context
-            .project_directory
+            .folder
             .unwrap()
             .join(".fake-acp-no-images"),
         "",

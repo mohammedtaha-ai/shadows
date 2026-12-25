@@ -363,7 +363,7 @@ shapes:
     # timed out and the harness logged an error (ManagedConnection::last_error), it ends
     # "; the harness logged: <that error>".
     Start: String
-    # The project directory cannot be run in; words a client may show.
+    # The thread's folder cannot be run in; words a client may show.
     Workspace: String
   LeaseError:
     # A turn or setting change holds the session.
@@ -380,7 +380,7 @@ functions:
     Other harnesses answer none. Callers do lookup and reading on a blocking worker.
   tool_call: >
     Reads one planning thread tool call from its CLI transcript (Transcript::tool_call): the
-    thread's turn context gives the harness, project directory and recorded session, else
+    thread's turn context gives the harness, the thread's folder and recorded session, else
     the live session id. No session, directory, transcript or call is None; an unknown or
     removed thread is NotFound. The read runs on a blocking worker, two at a time.
     Tested by shadows-http tool_call_routes.
@@ -616,7 +616,7 @@ functions:
     opening:
       signature: "(&self, context: &TurnContext, selected: Option<&str>) -> Result<Opening, OpenError>"
       # assistant.rs, private to harness, called by `open_live`: cwd, session
-      # setup and spawn spec. A Planner thread gets its project folder and
+      # setup and spawn spec. A Planner thread gets its folder (TurnContext::folder) and
       # `for_opening`'s setup; an `aylul` thread the profile home, no
       # tools/MCP grant, an optional person-name append, `settingSources ["user"]`,
       # and the profile's
@@ -1042,13 +1042,15 @@ obligations:
       - opening_twice_reuses_one_adapter_and_starts_in_auto
 
   - rule: >
-      An opening that cannot finish leaves no adapter: a missing project
-      directory starts none, and a harness slower than `setup_wait` (20 s by
+      An opening that cannot finish leaves no adapter: a missing folder starts
+      none, and a thread whose own folder is gone is never opened in the
+      project's instead; a harness slower than `setup_wait` (20 s by
       default) is HarnessStartFailed with nothing live. A Codex start that waits
       on something of its own past `setup_wait` (its model-list refresh) answers
       nothing; the failure carries the last error Codex logged on stderr.
     tested_by:
       - a_project_without_its_directory_does_not_start_an_adapter
+      - a_thread_whose_own_folder_is_gone_never_runs_in_the_projects
       - a_harness_slower_than_setup_wait_fails_and_leaves_no_adapter
       - the_default_setup_wait_outlasts_a_slow_harness
       - a_codex_start_past_setup_wait_names_what_codex_logged

@@ -168,7 +168,7 @@ async fn project_dir(app: &App) -> std::path::PathBuf {
     let context = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
         .unwrap();
-    context.project_directory.expect("a project directory")
+    context.folder.expect("a project directory")
 }
 
 #[tokio::test]

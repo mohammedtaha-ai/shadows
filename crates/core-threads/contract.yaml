@@ -138,7 +138,8 @@ shapes:
   TurnContext:
     profile: Option<String>
     # What a turn inherits from durable state, never from its caller.
-    project_directory: Option<PathBuf>
+    folder: "Option<PathBuf>; the thread's own (planning_thread.folder), else the project's: where its session runs"
+    apart: "bool; the folder is the thread's own"
     harness_session_id: Option<String>
     harness: String
     project_id: ProjectId
@@ -332,6 +333,7 @@ functions:
     is_live_in: "(conn, thread) -> Result<bool, StorageError>"
     require_live_in: "(conn, thread) -> Result<(), StorageError>; NotFound(planning_thread)"
     turn_context_in: "(conn, thread) -> Result<TurnContext, StorageError>; same snapshot as Projects::get_in"
+    set_folder_in: "(conn, thread, folder: &Path) -> Result<(), StorageError>; planning_thread.folder, in the write that creates the thread: absolute, once (the same again is nothing), Constraint for another or once the thread has an entry or a session; the disk is not looked at"
     list_for_profile_in: "(conn, slug) -> Result<Vec<PlanningThread>, StorageError>; live threads newest first"
     card_in: "(conn, entry) -> Result<String, StorageError>; immutable proposal replay payload"
     set_card_in: "(conn, thread, entry, card) -> Result<(), StorageError>; NotFound(thread_entry) when the entry is not the thread's"
@@ -413,6 +415,8 @@ called_by_other_services:
 
 
 obligations:
+  - rule: A thread runs in one folder for its whole life, its own when it was given one before it began, else the project's; its session is resumed there, its transcript read from there, its tools' paths told relative to it, and a fork keeps its source's. What it changes there is never a change of the project's folder.
+    tested_by: [a_thread_with_its_own_folder_works_there_and_goes_back_to_it, work_in_a_folder_of_its_own_changes_nothing_of_the_project, the_forks_first_opening_forks_the_source_session]
   - rule: Hidden member threads are omitted from project and profile lists but remain accessible by id and to agent cleanup.
     tested_by: [a_hidden_thread_is_left_out_of_the_agent_list, a_hidden_thread_is_still_closed_with_its_agent, a_hidden_thread_requires_the_assistant_project]
   - rule: >

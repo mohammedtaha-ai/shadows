@@ -197,17 +197,22 @@ impl super::Harness {
     }
 }
 
-/// Resolve the project's directory at opening, so a moved or deleted directory
-/// fails instead of running in the daemon's own working directory.
+/// Resolve the folder at opening, so a moved or deleted one fails instead of
+/// running in the daemon's own working directory, or in the project's in place
+/// of the thread's own.
 fn workspace(context: &TurnContext) -> Result<PathBuf, String> {
-    let Some(dir) = &context.project_directory else {
+    let Some(dir) = &context.folder else {
         return Err(
             "the project has no directory: it was created before projects owned one".into(),
         );
     };
     if !dir.is_dir() {
+        let whose = match context.apart {
+            true => "this conversation's folder",
+            false => "the project directory",
+        };
         return Err(format!(
-            "the project directory is missing or no longer a directory: {}",
+            "{whose} is missing or no longer a directory: {}",
             dir.display()
         ));
     }

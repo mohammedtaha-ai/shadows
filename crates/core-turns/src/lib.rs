@@ -365,9 +365,11 @@ impl Turns {
         self.sessions.check_idle(&thread_id, &context).await?;
         // The checks passed: a turn starts in this project, which it keeps active
         // until it settles. Only a Planner is asked why a file changed, so only its turn
-        // needs to know what the files held.
+        // needs to know what the files held; one that works in a folder of its own changes
+        // none of the project's.
         let hold = if context.kind == core_threads::ThreadKind::Planning
             && context.harness != shadows_agent::policy::AYLUL
+            && !context.apart
         {
             self.code.hold_comparing(&context.project_id).await
         } else {
@@ -453,7 +455,7 @@ impl Turns {
             opened,
             PlannerTurnRequest {
                 planning,
-                root: context.project_directory.clone(),
+                root: context.folder.clone(),
                 thread_id,
                 harness: context.harness,
                 operation_id: started.operation_id,

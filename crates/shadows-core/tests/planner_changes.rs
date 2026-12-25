@@ -357,6 +357,36 @@ async fn what_the_person_changes_meanwhile_is_not_the_agents() {
     w.close().await;
 }
 
+/// Its files are not the project's, even where the person has one of the same name.
+#[tokio::test]
+async fn work_in_a_folder_of_its_own_changes_nothing_of_the_project() {
+    let w = world().await;
+    let own = w._tmp.path().join("own");
+    std::fs::create_dir(&own).unwrap();
+    let (thread, folder) = (w.thread.clone(), own.clone());
+    w.storage
+        .write_txn(move |conn| {
+            Box::pin(async move { Threads::set_folder_in(conn, &thread, &folder).await })
+        })
+        .await
+        .unwrap();
+    std::fs::write(own.join("stay"), "").unwrap();
+    let _watching = w.core.codebase().hold(&w.project).await;
+    w.watched().await;
+    let op = w.send("t1", "edits same.txt").await;
+    w.until(|| own.join("same.txt").exists()).await;
+    std::fs::write(w.dir.join("same.txt"), "mine\n").unwrap();
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    std::fs::remove_file(own.join("stay")).unwrap();
+    w.ended(&op).await;
+    assert!(w.changes().await.is_empty());
+    let entries = w.core.threads().entries(&w.thread).await.unwrap();
+    let call = entries.iter().find(|e| e.kind == ThreadEntryKind::ToolCall);
+    let card = call.unwrap().card.as_ref().unwrap();
+    assert_eq!(card["wrote"], serde_json::json!(["same.txt"]));
+    w.close().await;
+}
+
 #[tokio::test]
 async fn a_file_a_command_may_have_written_has_no_known_writer() {
     let w = world().await;

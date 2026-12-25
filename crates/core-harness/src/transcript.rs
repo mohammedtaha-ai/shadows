@@ -36,7 +36,7 @@ impl Harness {
             Some(session) => Some(session),
             None => self.live_session_id(thread).await,
         };
-        let (Some(session), Some(cwd)) = (session, context.project_directory) else {
+        let (Some(session), Some(cwd)) = (session, context.folder) else {
             return Ok(None);
         };
         let permit = self

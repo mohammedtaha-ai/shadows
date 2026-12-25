@@ -5,7 +5,7 @@ use crate::{
 use core_db::StorageError;
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl Threads {
     /// Historical metadata, including a removed thread.
@@ -62,8 +62,9 @@ impl Threads {
         if row.removed_at.is_some() {
             return Err(StorageError::NotFound("planning_thread"));
         }
-        let (session, fork_session): (Option<String>, Option<String>) = sqlx::query_as(
-            "SELECT harness_session_id,fork_session_id FROM planning_thread WHERE id=?",
+        type Session = (Option<String>, Option<String>, Option<String>);
+        let (session, fork_session, own): Session = sqlx::query_as(
+            "SELECT harness_session_id,fork_session_id,folder FROM planning_thread WHERE id=?",
         )
         .bind(thread.as_str())
         .fetch_one(&mut *conn)
@@ -72,7 +73,8 @@ impl Threads {
         let project = Projects::get_in(conn, &project_id).await?;
         Ok(TurnContext {
             profile: row.profile,
-            project_directory: project.directory.map(PathBuf::from),
+            apart: own.is_some(),
+            folder: own.or(project.directory).map(PathBuf::from),
             harness_session_id: session,
             harness: row.harness,
             project_id,
@@ -81,6 +83,39 @@ impl Threads {
             design_origin: row.design_origin,
             design_offer_id: row.design_offer_id,
         })
+    }
+
+    /// Gives the thread a folder of its own to run in, before its first session opens. The same
+    /// folder again changes nothing; another one, or any once a session has opened, is refused,
+    /// because a CLI finds a session only from the folder it began in.
+    pub async fn set_folder_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        folder: &Path,
+    ) -> Result<(), StorageError> {
+        let refused = |why: &str| StorageError::Constraint(format!("the thread's folder {why}"));
+        let folder = (folder.to_str().filter(|_| folder.is_absolute()))
+            .ok_or_else(|| refused("is not an absolute path in Unicode"))?;
+        let (now, begun): (Option<String>, bool) = sqlx::query_as(
+            "SELECT folder, next_entry_ordinal > 1 OR harness_session_id IS NOT NULL
+             FROM planning_thread WHERE id=? AND removed_at IS NULL",
+        )
+        .bind(thread.as_str())
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(StorageError::NotFound("planning_thread"))?;
+        match now {
+            Some(now) if now == folder => return Ok(()),
+            Some(_) => return Err(refused("is set already")),
+            None if begun => return Err(refused("is fixed: the conversation has begun")),
+            None => {}
+        }
+        sqlx::query("UPDATE planning_thread SET folder=? WHERE id=?")
+            .bind(folder)
+            .bind(thread.as_str())
+            .execute(conn)
+            .await?;
+        Ok(())
     }
 
     pub async fn list_for_profile_in(

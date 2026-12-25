@@ -177,8 +177,11 @@ pub struct ThreadBrief {
 pub struct TurnContext {
     pub design_origin: Option<DesignOrigin>,
     pub profile: Option<String>,
-    /// The owning project's directory; `None` when no directory is recorded.
-    pub project_directory: Option<PathBuf>,
+    /// The folder the thread's session runs in: its own when it has one, else the project's;
+    /// `None` when the project records none. Everything that needs that folder reads it here.
+    pub folder: Option<PathBuf>,
+    /// The folder is the thread's own, so what changes in the project's is not this thread's.
+    pub apart: bool,
     /// The harness session this thread's turns continue, once one of them
     /// has reached its turn-end. `None` means the next turn starts a session.
     pub harness_session_id: Option<String>,

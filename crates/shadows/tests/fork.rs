@@ -128,6 +128,17 @@ async fn a_fork_keeps_a_subagent_entry_and_its_card() {
 #[tokio::test]
 async fn the_forks_first_opening_forks_the_source_session() {
     let app = test_app().await;
+    // The source works in a folder of its own: its session is found only from there.
+    let own = tempfile::tempdir().unwrap();
+    let (thread, folder) = (app.thread.clone(), own.path().to_path_buf());
+    app.storage
+        .write_txn(move |conn| {
+            Box::pin(
+                async move { shadows_core::Threads::set_folder_in(conn, &thread, &folder).await },
+            )
+        })
+        .await
+        .unwrap();
     start_and_finish(&app, "hello", default_settings()).await;
     let src_session = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
@@ -141,14 +152,14 @@ async fn the_forks_first_opening_forks_the_source_session() {
     let r: Value = serde_json::from_str(&last_agent_entry_on(&app, fork_id).await.body).unwrap();
     assert_eq!(r["how"], "fork");
     assert_eq!(r["session"], format!("fork-of-{src_session}"));
-    let recorded = shadows_core::Threads::turn_context_for_test(
+    let context = shadows_core::Threads::turn_context_for_test(
         &app.storage,
         &ThreadId::from_literal(fork_id),
     )
     .await
-    .unwrap()
-    .harness_session_id
     .unwrap();
+    assert_eq!(context.folder.as_deref(), Some(own.path()));
+    let recorded = context.harness_session_id.unwrap();
     assert_eq!(recorded, format!("fork-of-{src_session}"));
     let again = start_and_finish(&app, "report", default_settings()).await;
     assert_eq!(again.status_kind, "Completed", "the source runs on");
