@@ -47,23 +47,21 @@ pub struct UnprovenItem {
 
 impl Rules {
     /// The acceptance items no check proves, tasks ascending. A task that only changes words is
-    /// left out: a test of a wording proves nothing worth its keeping.
-    pub fn unproven(content: &PlanContent) -> Vec<UnprovenItem> {
+    /// left out: a test of a wording proves nothing worth its keeping. `tiers` are its tasks'.
+    pub fn unproven(content: &PlanContent, tiers: &[TaskTier]) -> Vec<UnprovenItem> {
         let mut out = Vec::new();
         for (&n, task) in &content.tasks {
-            let checks = || task.contract.iter().flat_map(|c| &c.checks);
-            let unproven: Vec<UnprovenItem> = (task.acceptance.iter())
-                .filter(|item| !checks().any(|check| check.proves.contains(&item.number)))
-                .map(|item| UnprovenItem {
-                    task: n,
-                    item: item.number,
-                    text: item.text.clone(),
-                })
-                .collect();
-            let words = || TaskTier::planned(content, n).is_some_and(|t| t.tier == Tier::Words);
-            if !unproven.is_empty() && !words() {
-                out.extend(unproven);
+            if tiers.iter().any(|t| t.task == n && t.tier == Tier::Words) {
+                continue;
             }
+            let checks = || task.contract.iter().flat_map(|c| &c.checks);
+            let unproven = (task.acceptance.iter())
+                .filter(|item| !checks().any(|check| check.proves.contains(&item.number)));
+            out.extend(unproven.map(|item| UnprovenItem {
+                task: n,
+                item: item.number,
+                text: item.text.clone(),
+            }));
         }
         out
     }

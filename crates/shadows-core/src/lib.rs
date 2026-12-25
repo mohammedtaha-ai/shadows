@@ -236,6 +236,7 @@ pub use core_plans::{LinkedPhase, PhaseEndpoint};
 pub use core_plans::{Phase, PhaseId, PhaseInput, PhaseRef};
 
 pub use core_plans::{SplitBy, SplitPart, SplitProposal, TaskLabel, TaskSplit};
+pub use core_plans::{TaskTier, Tier};
 pub use core_runs::AttemptChanges;
 pub use core_runs::{
     Attempt, AttemptId, AttemptState, RecoverReport, Runs, RunsError, TaskProgress, TaskRun,

@@ -74,14 +74,38 @@ pub struct TierReason {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct TaskTier {
     pub task: u32,
+    /// The one that holds: the person's choice while it stands, else `computed`.
     pub tier: Tier,
-    /// Why it is not lower; empty for an ordinary task.
+    /// What the task's paths mean, or the plan's own raise above it.
+    pub computed: Tier,
+    /// The person's own choice. A lower one stops holding when `computed` rises above what they
+    /// saw, and is still named here.
+    #[schema(required)]
+    pub chosen: Option<Tier>,
+    /// Why `computed` is not lower; empty for an ordinary task.
     pub reasons: Vec<TierReason>,
+}
+
+/// What the person chose for a task, and what was computed when they did.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TierChoice {
+    /// None gives the task back to what is computed.
+    pub(crate) tier: Option<Tier>,
+    pub(crate) seen: Tier,
 }
 
 impl Tier {
     /// The paths named under one rule; the rest add nothing a person needs.
     const SHOWN: usize = 5;
+
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Words => "words",
+            Self::Ordinary => "ordinary",
+            Self::Shared => "shared",
+            Self::Guarded => "guarded",
+        }
+    }
 
     /// The tier of work on `paths`, and why it is not lower. No path at all is ordinary.
     pub fn of_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> (Self, Vec<TierReason>) {
@@ -107,11 +131,22 @@ impl Tier {
 }
 
 impl TaskTier {
-    /// Every task's, in the plan's order.
-    pub(crate) fn of_plan(content: &PlanContent) -> Vec<Self> {
+    /// Every task's, in the plan's order, before anything a person chose.
+    pub fn of_plan(content: &PlanContent) -> Vec<Self> {
         (content.tasks.keys())
             .filter_map(|number| Self::planned(content, *number))
             .collect()
+    }
+
+    /// Lays the person's choice over what was computed. Once `computed` stands higher than they
+    /// saw, a lower choice is about another task than the one they judged.
+    pub(crate) fn choose(&mut self, choice: TierChoice) {
+        self.chosen = choice.tier;
+        self.tier = match choice.tier {
+            None => self.computed,
+            Some(tier) if self.computed <= choice.seen => tier,
+            Some(tier) => tier.max(self.computed),
+        };
     }
 
     /// The tier of task `number` of `content` by what the plan says of it.
@@ -155,6 +190,8 @@ impl TaskTier {
         Some(Self {
             task: number,
             tier,
+            computed: tier,
+            chosen: None,
             reasons,
         })
     }
@@ -360,7 +397,7 @@ const MONEY: &[&str] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::{TaskTier, Tier, TierReason, TierRule};
+    use super::{TaskTier, Tier, TierChoice, TierReason, TierRule};
     use crate::model::PlanContent;
     use serde_json::json;
 
@@ -436,6 +473,29 @@ mod tests {
         let kept = asked("db/migrations/2.sql", "words");
         assert_eq!(kept.tier, Tier::Guarded);
         assert_eq!(kept.reasons[0].rule, TierRule::StoredData);
+    }
+
+    #[test]
+    fn a_persons_lower_choice_ends_when_the_danger_rises_above_what_they_saw() {
+        use Tier::*;
+        let holds = |computed: Tier, chosen: Option<Tier>, seen: Tier| {
+            let mut tier = TaskTier {
+                task: 1,
+                tier: computed,
+                computed,
+                chosen: None,
+                reasons: Vec::new(),
+            };
+            let choice = TierChoice { tier: chosen, seen };
+            tier.choose(choice);
+            assert_eq!((tier.chosen, tier.computed), (chosen, computed));
+            tier.tier
+        };
+        assert_eq!(holds(Shared, Some(Ordinary), Shared), Ordinary);
+        assert_eq!(holds(Ordinary, Some(Words), Shared), Words);
+        assert_eq!(holds(Guarded, Some(Ordinary), Shared), Guarded);
+        assert_eq!(holds(Shared, Some(Guarded), Ordinary), Guarded);
+        assert_eq!(holds(Shared, None, Shared), Shared);
     }
 
     #[test]

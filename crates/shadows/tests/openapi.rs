@@ -164,7 +164,7 @@ fn ids_errors_and_the_stream_are_described_as_clients_rely_on() {
                     // reading a file outside the task's writes is one, and so is the
                     // brief of an attempt whose context was not recorded, and
                     // the changes of an attempt whose project has no git folder.
-                    let runs = path.contains("/tasks/{task}/")
+                    let runs = path.contains("/versions/{version}/tasks/{task}/")
                         || path == "/api/workflows/{workflow}/recheck"
                         || path == "/api/attempts/{id}/files"
                         || path == "/api/attempts/{id}/brief"

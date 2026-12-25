@@ -401,6 +401,7 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/split.rs` | what a divided task and its parts read as | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/split_proposal.rs` | dividing a task by rule | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/split.rs` | the parts of a divided task SQL | `crates/core-plans/contract.yaml` |
+| `crates/core-plans/src/store/tier.rs` | the care a person chose for a task SQL | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/map.rs` | captured latest-plan map reads | `crates/core-plans/src/store/map.rs` |
 | `crates/core-plans/src/store/outline.rs` | the Active plans in outline | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/notifications.rs` | transactional dependency invalidations | `crates/core-plans/src/store/notifications.rs` |

@@ -247,6 +247,20 @@ impl Plans {
             .await
     }
 
+    /// How much care the person asks for task `task`, in this version and the ones after it; no
+    /// tier gives the task back to what is read from its paths. "TaskTierChoose".
+    pub async fn choose_tier(
+        &self,
+        command_id: String,
+        workflow: &WorkflowId,
+        task: u32,
+        tier: Option<Tier>,
+    ) -> Result<TaskTier, PlansError> {
+        let params = serde_json::json!({ "workflow": workflow, "task": task, "tier": tier });
+        let c = CommandContext::user(command_id, "TaskTierChoose", params);
+        self.store.choose_tier(c, workflow, task, tier).await
+    }
+
     /// One plan with every version, oldest first.
     pub async fn plan(&self, plan: &PlanId) -> Result<PlanVersions, PlansError> {
         Ok(self.store.get_plan_versions(plan).await?)

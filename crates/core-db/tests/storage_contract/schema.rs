@@ -166,6 +166,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "task_parent",
             "task_plan_parent",
             "task_split_part",
+            "task_tier_choice",
             "thread_attachment",
             "thread_entry",
             "work_mode",

@@ -74,7 +74,6 @@ impl PlansStore {
         plan.linked_phases =
             super::phase_projection::PhaseProjection::read(&mut snapshot, &plan).await?;
         plan.delivery = Some(crate::Plans::plan_delivery_in(&mut snapshot, &plan).await?);
-        plan.tiers = crate::TaskTier::of_plan(&plan.content());
         if external {
             plan.linked_tasks
                 .retain(|link| link.project_id.as_ref() == Some(&plan.project_id));
@@ -338,10 +337,11 @@ impl ReadRows {
             created_at,
         };
         ReadRows::lay_splits(conn, &mut plan).await?;
+        ReadRows::lay_tiers(conn, &mut plan).await?;
         if plan.state == WorkflowState::Draft {
             let content = plan.content();
             plan.blockers = Rules::approval_problems(&content);
-            plan.unproven = Rules::unproven(&content);
+            plan.unproven = Rules::unproven(&content, &plan.tiers);
             plan.blockers
                 .extend(super::graph::GraphRows::blockers(conn, &plan, origin, external).await?);
         }

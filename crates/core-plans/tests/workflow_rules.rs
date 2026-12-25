@@ -1,5 +1,7 @@
 use core_plans::for_tests::{Ops, Rules};
-use core_plans::{AcceptanceItem, Link, LinkKind, PlanContent, PlanOp, Problem, TaskContent};
+use core_plans::{
+    AcceptanceItem, Link, LinkKind, PlanContent, PlanOp, Problem, TaskContent, TaskTier,
+};
 
 fn task(n: u32, title: &str) -> TaskContent {
     TaskContent {
@@ -326,7 +328,7 @@ fn an_acceptance_item_no_check_proves_is_named_and_blocks_nothing() {
     wording.writes = vec!["docs/guide.md".into()];
     let tasks = [built, wording].map(|task| PlanOp::TaskAdd { task });
     let content = Ops::apply(&empty(), &tasks).unwrap().content;
-    let unproven = Rules::unproven(&content);
+    let unproven = Rules::unproven(&content, &TaskTier::of_plan(&content));
     let named: Vec<_> = (unproven.iter().map(|u| (u.task, u.item, u.text.as_str()))).collect();
     assert_eq!(named, [(1, 2, "A retry makes one order")]);
     assert!(Rules::approval_problems(&content).is_empty());

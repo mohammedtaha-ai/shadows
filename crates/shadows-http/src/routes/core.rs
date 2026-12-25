@@ -229,6 +229,7 @@ pub(super) fn plans(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::workflow::plan_map))
         .routes(routes!(crate::workflow::get_plan))
         .routes(routes!(crate::workflow::approve_plan))
+        .routes(routes!(crate::workflow::set_tier))
         .routes(routes!(crate::workflow::get_plan_versions))
         .routes(routes!(crate::workflow::archive_plan))
         .routes(routes!(crate::workflow::unarchive_plan))

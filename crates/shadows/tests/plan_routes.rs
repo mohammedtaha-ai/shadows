@@ -99,6 +99,56 @@ async fn a_plan_read_lists_its_blockers_and_its_last_edit() {
 }
 
 #[tokio::test]
+async fn a_persons_choice_of_care_goes_with_the_task_until_its_danger_rises() {
+    let app = test_app().await;
+    let v1 = approved_v1(&app).await;
+    let choose = async |command: &str, tier: Value| {
+        let body = json!({ "command_id": command, "tier": tier });
+        call(
+            &app,
+            "PUT",
+            &format!("/api/workflows/{v1}/tasks/1/tier"),
+            Some(body),
+        )
+        .await
+    };
+    let first = async |version: &shadows_core::WorkflowId| {
+        let plan: Value = get_json(&app, &format!("/api/workflows/{version}")).await;
+        let tier = &plan["tiers"][0];
+        json!([tier["tier"], tier["computed"], tier["chosen"]])
+    };
+
+    let (status, chosen) = choose("tier-1", json!("words")).await;
+    assert_eq!(status, 200, "{chosen}");
+    assert_eq!(choose("tier-1", json!("words")).await, (200, chosen));
+    assert_eq!(choose("tier-1", json!("guarded")).await.0, 409);
+    assert_eq!(first(&v1).await, json!(["words", "ordinary", "words"]));
+    let told = project_events_of(&app, &app.project, "TaskTierChosen").await;
+    assert_eq!(told.len(), 1, "{told:?}");
+
+    let v2 = draft_on(&app, &app.thread, "start-v2").await.workflow_id;
+    assert_eq!(first(&v2).await, json!(["words", "ordinary", "words"]));
+    let risen = PlanOp::TaskUpdate {
+        task: TaskContent {
+            writes: vec!["db/migrations/**".into()],
+            ..task(1, "task 1")
+        },
+    };
+    let at = plan::revision(&app, &v2).await;
+    edit(&app, &v2, at, &[risen]).await;
+    assert_eq!(first(&v2).await, json!(["guarded", "guarded", "words"]));
+    assert_eq!(first(&v1).await, json!(["words", "ordinary", "words"]));
+
+    assert_eq!(choose("tier-2", Value::Null).await.0, 200);
+    assert_eq!(first(&v1).await, json!(["ordinary", "ordinary", null]));
+
+    app.core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn a_plan_read_carries_its_delivery_links() {
     let app = test_app().await;
     let v1 = approved_v1(&app).await;

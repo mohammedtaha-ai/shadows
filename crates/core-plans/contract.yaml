@@ -195,7 +195,8 @@ shapes:
     # A Draft's acceptance items that no check proves (Rules::unproven): a note beside the
     # approval, never a blocker. Empty for a Frozen version; omitted when empty.
     unproven: Vec<UnprovenItem>
-    # Each task's tier by the paths the plan names; the public reads only, omitted when empty.
+    # Each task's tier: what its paths mean, with the person's choice laid over it. Every read
+    # of a version holds them; omitted when empty.
     tiers: Vec<TaskTier>
     # The version copied from this one; changes after the fact, which is why a
     # replayed approval answers `Approved`, never the plan.
@@ -368,7 +369,7 @@ shapes:
     number: u32
     text: String
   UnprovenItem: "{ task: u32, item: u32, text }: an acceptance item no check of its task proves"
-  TaskTier: "{ task: u32, tier: Tier, reasons: [TierReason] }: reasons for that tier only, empty for ordinary"
+  TaskTier: "{ task: u32, tier: Tier, computed: Tier, chosen: Option<Tier>, reasons: [TierReason] }: tier holds, reasons explain computed and are empty for ordinary"
   Tier: "words | ordinary | shared | guarded, in that order: how much could go wrong with a task"
   TierReason: "{ rule: TierRule, path?: String, task?: u32 }: at most 5 per rule"
   TierRule: "only_words | sensitive | agent_instructions | stored_data | access | money | dependencies | api_contract | whole_project | used_by_task | asked"
@@ -1006,7 +1007,12 @@ obligations:
       task uses an output of it, and then the plan's own raise. The heaviest path decides.
       An agent never lowers it: its lower `tier` changes nothing. Names decide, not contents,
       so a dangerous change behind an ordinary name stays `ordinary` until somebody raises it.
+      The person chooses any tier (choose_tier, a user command). The choice is kept beside the
+      versions and holds for the task's copies in later ones and for its parts, until one has
+      its own. A lower choice stops holding when `computed` rises above what they saw.
     tested_by:
+      - a_persons_choice_of_care_goes_with_the_task_until_its_danger_rises
+      - a_persons_lower_choice_ends_when_the_danger_rises_above_what_they_saw
       - a_path_says_how_much_could_go_wrong
       - the_heaviest_path_decides_and_names_itself
       - an_agent_raises_a_tier_and_never_lowers_one
@@ -1297,6 +1303,7 @@ modules:
   split.rs: "a divided task: its parts refer to pieces of its contract and are numbered 1,000,000 + task * 1,000 + place (TaskLabel, shown T12.1); load_plan lays them over the approved rows, which never change (Plan::approved_content)"
   split_proposal.rs: dividing a task by rule
   store/split.rs: the parts' rows; an approval carries them to each task approved unchanged
+  store/tier.rs: the person's choices of a tier (task_tier_choice), laid over every read of a version
   live_versions.rs: the Active plans' live versions
   store/live_versions.rs: reading live versions in one snapshot
   store/standing.rs: drafts, live versions and task titles read over every project at once
