@@ -630,7 +630,7 @@ functions:
       # assistant.rs, private to harness, called by `open_live`: cwd, session
       # setup and spawn spec. A Planner thread gets its folder (TurnContext::folder) and
       # `for_opening`'s setup; an `aylul` thread the profile home, no
-      # tools/MCP grant, an optional person-name append, `settingSources ["user"]`,
+      # tools/MCP grant, an optional person-name append, `settingSources ["user", "local"]`,
       # and the profile's
       # env. OpenError::Env preserves AylulKeyMissing before
       # any spawn, or AylulNotConfigured when no profile exists.

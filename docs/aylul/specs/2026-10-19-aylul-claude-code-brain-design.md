@@ -76,7 +76,9 @@ its limit, AYLUL keeps working on its own provider and key.
   `C:\Users\Mohammed\.claude\CLAUDE.md` as a parent project file. Loading only
   user settings (`settingSources: ["user"]`, CLI `--setting-sources user`)
   removes the leak and keeps the profile's own `CLAUDE.md`. AYLUL sessions use
-  exactly that.
+  that and `local`, with every `CLAUDE.local.md` left out (`claudeMdExcludes`): Claude
+  Code keeps "don't ask again" in the home's `.claude/settings.local.json`, and a session
+  without `local` asked again at once.
 - `shadows-process` already starts children with a cleared environment plus an
   explicit list (`env_clear`, `shadows-process/src/lib.rs`), and
   `shadows-agent/src/claude.rs` says an isolation profile would replace its

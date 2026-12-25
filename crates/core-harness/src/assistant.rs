@@ -20,7 +20,10 @@ impl Sessions {
             append: None,
             allowed_tools: vec![],
             tools: None,
-            setting_sources: Some(vec!["user".into()]),
+            // Claude Code writes "don't ask again" into the home's local file, and without it
+            // asks again. That source also brings the CLAUDE.local.md of every folder above.
+            setting_sources: Some(vec!["user".into(), "local".into()]),
+            without_notes: vec!["**/CLAUDE.local.md"],
             permissions: vec![],
             plugins: vec![],
             skills: None,

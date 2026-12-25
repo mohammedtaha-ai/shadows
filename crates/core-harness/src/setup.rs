@@ -338,6 +338,7 @@ impl Setups {
             tools: (!full).then_some(tools),
             setting_sources: None,
             permissions: vec![],
+            without_notes: vec![],
             plugins,
             skills: skills.filter(|_| !full),
             claude_agent: None,
@@ -542,6 +543,7 @@ impl Setups {
             // takes them away again while the person has not accepted what they start.
             setting_sources: full.then(|| vec!["project".into(), "local".into()]),
             permissions: vec![],
+            without_notes: vec![],
             plugins: vec![],
             skills: None,
             claude_agent: None,

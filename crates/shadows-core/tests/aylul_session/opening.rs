@@ -121,7 +121,15 @@ async fn opening_uses_agent_and_provider() {
         std::fs::canonicalize(&w.home).unwrap()
     );
     assert_eq!(report["has_token"], true);
-    assert_eq!(report["options"]["settingSources"], json!(["user"]));
+    // Its own home and the person's lasting answers in it, and no notes of the folders above.
+    assert_eq!(
+        report["options"]["settingSources"],
+        json!(["user", "local"])
+    );
+    assert_eq!(
+        report["options"]["settings"],
+        json!({ "claudeMdExcludes": ["**/CLAUDE.local.md"] })
+    );
     assert!(report["append"].is_null());
     assert!(report["mcp"].is_null());
     assert!(report["options"].get("tools").is_none());

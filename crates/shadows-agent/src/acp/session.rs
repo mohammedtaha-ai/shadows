@@ -61,11 +61,17 @@ impl SessionSetup {
         if let Some(agent) = self.claude_agent {
             options.insert("agent".into(), serde_json::json!(agent));
         }
+        let mut settings = serde_json::Map::new();
         if !self.permissions.is_empty() {
-            options.insert(
-                "settings".into(),
-                serde_json::json!({ "permissions": { "allow": self.permissions } }),
-            );
+            let allowed = serde_json::json!({ "allow": self.permissions });
+            settings.insert("permissions".into(), allowed);
+        }
+        if !self.without_notes.is_empty() {
+            let without = serde_json::json!(self.without_notes);
+            settings.insert("claudeMdExcludes".into(), without);
+        }
+        if !settings.is_empty() {
+            options.insert("settings".into(), settings.into());
         }
         if !self.plugins.is_empty() {
             let plugins: Vec<_> = self
