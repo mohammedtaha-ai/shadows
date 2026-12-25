@@ -194,6 +194,10 @@ describe('readAttemptNotice', () => {
     expect(readAttemptNotice({ ...base, left_files: ['a.rs', 1] })?.left_files).toBeNull()
   })
 
+  it('a_conflict_told_before_its_attempt_has_ended_is_read', () => {
+    expect(readAttemptNotice({ ...base, outcome: 'running', conflict })).toMatchObject({ outcome: 'running', conflict })
+  })
+
   it('an_ordinary_notice_has_no_conflict', () => {
     expect(readAttemptNotice(base)?.conflict).toBeUndefined()
     expect(readAttemptNotice({ ...base, conflict: 'nope' })?.conflict).toBeUndefined()

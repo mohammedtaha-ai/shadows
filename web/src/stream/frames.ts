@@ -161,7 +161,8 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
     typeof attempt !== 'number' ||
     typeof title !== 'string' ||
     typeof model !== 'string' ||
-    (outcome !== 'committed' && outcome !== 'failed' && outcome !== 'interrupted' && outcome !== 'stopped')
+    // Core tells a conflict at once, while its attempt still runs.
+    (outcome !== 'running' && outcome !== 'committed' && outcome !== 'failed' && outcome !== 'interrupted' && outcome !== 'stopped')
   ) {
     return null
   }
