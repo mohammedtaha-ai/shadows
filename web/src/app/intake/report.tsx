@@ -16,7 +16,8 @@ export function Report({ project, view, report }: { project: Project; view: Inta
   const [changing, setChanging] = useState(false)
   const choosing = view.choice === null || changing
   const choice = useRef<HTMLDivElement>(null)
-  return <div className="space-y-8">
+  const top = useRef<HTMLDivElement>(null)
+  return <div ref={top} className="space-y-8">
     {view.choice !== null && <>
       <Recording project={project} view={view} />
       <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -45,7 +46,11 @@ export function Report({ project, view, report }: { project: Project; view: Inta
     </Section>
     {report.candidates.length > 0 && <Section title="Structures compared"><Candidates report={report} /></Section>}
     {choosing && <div ref={choice}><Section title="What should happen with the structure?">
-      <Choice projectId={project.id} view={view} report={report} done={() => setChanging(false)} />
+      <Choice projectId={project.id} view={view} report={report} done={() => {
+        setChanging(false)
+        // The answer is at the top: what is now being written down.
+        requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }))
+      }} />
     </Section></div>}
     {view.areas.length > 0 && <Section title="Area by area" count={view.areas.length}><Areas projectId={project.id} areas={view.areas} /></Section>}
   </div>

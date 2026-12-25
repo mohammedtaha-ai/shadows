@@ -34,7 +34,7 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
         <span className="min-w-0 flex-1">
           <span dir="auto" className="block truncate text-left text-sm font-medium">{text !== '' ? text : waitingLabel(item)}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {text !== '' && waitingLabel(item)}{named && <>{text !== '' && ' · '}<bdi>{project.name}</bdi></>} · {ago(item.created_at)}
+            {text !== '' && waitingLabel(item)}{named && <>{text !== '' && ' · '}<bdi>{project.name}</bdi></>}{(text !== '' || named) && ' · '}{ago(item.created_at)}
           </span>
         </span>
         <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">Review</span>
