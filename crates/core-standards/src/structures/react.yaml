@@ -1,0 +1,38 @@
+# A frontend alone. There is no backend, no database and no owner object to name.
+id: react
+name: React
+about: "A frontend alone: a static site, or a client of an api someone else runs."
+version: 1
+note: "The first version."
+parts:
+  - name: frontend
+    owns: "The interface, and the state it holds while a person uses it."
+    presence: required
+    layers:
+      - id: screens
+        role: "What the person sees: routes and pages"
+        required: true
+        may_use: [features, design_system]
+      - id: features
+        role: "A feature's components, hooks and state"
+        required: false
+        may_use: [data_access, design_system]
+      - id: data_access
+        role: >-
+          The only code that calls an outside api or the browser's storage,
+          with the types of what they answer
+        required: false
+        may_use: []
+      - id: design_system
+        role: "Shared components and tokens"
+        required: false
+        may_use: []
+rules:
+  - { id: S3, parts: [] }
+  - { id: S7, parts: [] }
+  - { id: S9, parts: [] }
+  - { id: S11, parts: [frontend] }
+  - { id: S12, parts: [frontend] }
+  - { id: S13, parts: [frontend] }
+  - { id: S14, parts: [frontend] }
+  - { id: S15, parts: [frontend] }

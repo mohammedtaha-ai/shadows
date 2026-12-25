@@ -6,8 +6,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectLayout {
     pub map_revision: i64,
+    /// The structure the project uses; `standards_base` is its version.
+    pub structure: String,
     pub standards_base: i64,
     pub standards_additions: Option<i64>,
+    /// The kinds a part can have: the structure's, then the project's own.
+    pub kinds: Vec<String>,
     pub parts: Vec<LayoutPart>,
 }
 
@@ -26,6 +30,7 @@ pub struct LayoutPart {
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct LayoutLayer {
     pub id: String,
+    /// What it holds. A layer the project's structure does not have says so here.
     pub role: String,
     pub place: Option<String>,
     pub not_used: Option<String>,
@@ -51,6 +56,17 @@ pub struct PathOwner {
 }
 
 impl ProjectLayout {
+    /// The structure of a project that chose none, and of what was saved before projects chose.
+    pub const DEFAULT_STRUCTURE: &'static str = core_standards::Standards::DEFAULT;
+
+    /// The kind of part that holds such an element here. `None` when any part may: the
+    /// structure has no part of that kind.
+    pub fn holds(&self, element: crate::ElementKind) -> Option<&'static str> {
+        element
+            .part_kind()
+            .filter(|needed| self.kinds.iter().any(|kind| kind == needed))
+    }
+
     pub fn owners(&self, path: &str) -> Vec<PathOwner> {
         let Some(path) = segments(path) else {
             return Vec::new();

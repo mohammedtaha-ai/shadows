@@ -649,3 +649,5 @@ async fn part_pages_are_bounded_and_replay_is_immutable() {
 
 #[path = "design_parts/layout.rs"]
 mod layout;
+#[path = "design_parts/structures.rs"]
+mod structures;

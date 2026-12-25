@@ -411,10 +411,12 @@ pattern to follow, not merely an example.
 | `crates/core-design/src/ops.rs` | normalization of workspace edits | `crates/core-design/src/ops.rs` |
 | `crates/core-standards/src/` | project standards versions | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/model.rs` | public standards values | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/base.rs` | bundled base parsing | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/shipped.rs` | parsing the bundled structures | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/changes.rs` | what a newer version of a structure changes, in sentences | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/validation.rs` | project additions validation | `crates/core-standards/contract.yaml` |
 | `crates/core-design/src/stage.rs` | a project's stage from its workspace | `crates/core-design/src/stage.rs` |
 | `crates/core-standards/src/store/` | immutable additions persistence | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/store/structures.rs` | the library's versions with each project's choice | `crates/core-standards/contract.yaml` |
 | `crates/core-turns/src/store/standards.rs` | invocation standards selection | `crates/core-turns/contract.yaml` |
 | `crates/core-design/src/store/stage.rs` | reading a project's stage inputs | `crates/core-design/src/store/stage.rs` |
 | `crates/core-design/src/store/outcomes.rs` | snapshot reads of outcomes | `crates/core-design/src/store/outcomes.rs` |
@@ -661,7 +663,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-standards/src/lib.rs` | project standards boundary | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/error.rs` | standards refusals | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/standards.yaml` | bundled standards definition | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/structures/` | the bundled structures, with the text of every rule once | `crates/core-standards/contract.yaml` |
 
 | `crates/codebase/src/lib.rs` | the Codebase service boundary | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/error.rs` | index refusals | `crates/codebase/contract.yaml` |
@@ -735,6 +737,8 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/planning/` | Planning context assembly | `crates/core-turns/contract.yaml` |
 | `crates/core-design/src/layout.rs` | project layout ownership | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/layout.rs` | snapshot layout projection | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/structure.rs` | what of a project's map no longer fits its structure | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/structure.rs` | reading a project's structure beside its map | `crates/core-design/contract.yaml` |
 | `crates/core-plans/src/task_context.rs` | approved task context boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/execution.rs` | whether a plan version may start work now | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/live_versions.rs` | the Active plans' live versions | `crates/core-plans/contract.yaml` |

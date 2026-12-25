@@ -32,7 +32,7 @@ async fn additions_reads_keep_the_snapshot_and_scope_versions_to_the_project() {
         )
         .await
         .unwrap();
-    let standards = Standards::new(storage.clone());
+    let standards = Standards::new(storage.clone(), projects.clone());
     let first = standards
         .save_standards_additions("first".into(), &project.id, Default::default())
         .await

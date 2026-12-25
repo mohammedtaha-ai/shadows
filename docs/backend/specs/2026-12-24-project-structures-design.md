@@ -4,15 +4,23 @@ Mohammed asked for this and approved it on 2026-12-24. This document owns the de
 the details.
 
 A **structure** says how a project's code is divided: its part kinds, the layers in each, which layer may
-use which, and the rules. Today there is one, compiled in (`crates/core-standards/src/standards.yaml`),
-and a project may only add to it. Nothing checks it: agents read it and are trusted.
+use which, and the rules.
+
+**Built so far:** the four shipped structures with their versions, and a project's choice of one. Nothing
+checks the code against it yet: agents read it and are trusted. Writing or changing a structure, the survey,
+the layer check and import and export are not built.
 
 ## What a person gets
 
-1. A library of structures, each with a name and versions. Shadows ships four: **Full** (today's, the
-   default), **Small** (for an app of a few features), **Laravel** and **React**.
+1. A library of structures, each with a name and versions. Shadows ships four: **Full** (the default: a
+   backend in layers with one owner object, and a database), **Small** (for an app of a few features; no
+   part is required), **Laravel** (the layers Laravel itself has, and no owner object of its own) and
+   **React** (a frontend alone). A rule's text is written once and has the same id in every structure; a
+   structure says which of its parts the rule holds for.
 2. A project uses one version of one structure, chosen when it is created or later. Its own additions
-   stay on top, as today.
+   stay on top, as today. Changing it changes no part of an approved map: the answer lists what no longer
+   fits, and the person decides. Until then only the parts a change touches are held to the new structure,
+   so they can be put right one at a time.
 3. The person and the Planner change a structure or write a new one, in conversation or on its page. It is
    saved by name and used in any project.
 4. **Take it from a project:** Shadows surveys the folders, what they define and who uses whom; the Planner
@@ -40,12 +48,32 @@ and a project may only add to it. Nothing checks it: agents read it and are trus
 
 - `core-standards` owns the library, versions, a project's choice, additions, exceptions and the proposal.
   A version's content is `BaseStandards` without its number. Shipped versions are written to the table at
-  start and never rewritten, so a project on an old one keeps it.
+  start and never rewritten, so a project on an old one keeps it. A project that chose nothing uses `full`;
+  when a newer `full` ships, it is kept on the version it was using, as a project that chose is.
+- What a turn, a proposal and a map version record is the structure with its version. A row from before
+  structures means `full`. A map proposal still waiting when the project's structure changes is outdated.
 - `shadows-index` reads imports from one file. `codebase` resolves them to project files and answers the
   survey and the layer check. `core-runs` calls the check when an executor reports; `core-plans` checks
   contracts.
 
+> **OPEN — a project of more than one kind.** A site in Laravel with a client in React, or a server with a
+> command line beside it, is one project whose parts are divided in different ways. A project uses one
+> structure, so today it takes the nearest one and adds the missing kind as an addition, which has no
+> layers. **Recommended: one structure for each part.** The project keeps its structure for the parts that
+> name none; a top part of the map may name another, and that part and everything under it are held to it.
+> `may_use` then holds inside each such part, and two of them meet only through an `api` contract. It needs
+> no new kind of structure, unlike a structure that mixes two, which would be written again for every
+> pairing. Before it is built: which rules hold for the whole project, and what a required kind means when
+> it is required of one part only. Closed by Mohammed, when a real project needs it.
+
 ## API
+
+Built: `GET /api/structures`, `GET /api/structures/{id}`, `GET` and `PUT /api/projects/{id}/structure`, and
+the name in `GET /api/projects/{id}/standards`. What is not built is left out of their answers rather than
+served as a constant: `shipped`, `archived`, `enforce` and `violations`. In the list, `parts` and `layers`
+are counts of the newest version. The project's answer also holds `does_not_fit`, one line for each thing of
+its map and additions the structure has no place for:
+`{what: missing_kind|unknown_kind|unknown_layer|missing_layer|unknown_rule|repeated_addition|added_rule, ...}`.
 
 ```text
 GET    /api/structures                       [{id, name, about, shipped, latest, parts, layers, used_by:[{project_id,name,number}], archived}]
@@ -55,7 +83,7 @@ POST   /api/structures/{id}/versions         {command_id, expected_latest, note,
 PUT    /api/structures/{id}                  {command_id, name?, about?, archived?}
 GET    /api/structures/{id}/export?number=   a YAML file
 POST   /api/structures/import                {command_id, yaml} -> Structure
-GET    /api/projects/{id}/structure          {structure:{id,name}, number, latest, newer?:{number, changes:[text]}, enforce:"refuse"|"warn", violations:{count, checked_at}}
+GET    /api/projects/{id}/structure          {structure:{id,name}, number, latest, newer?:{number, changes:[text]}, does_not_fit:[..], enforce:"refuse"|"warn", violations:{count, checked_at}}
 PUT    /api/projects/{id}/structure          {command_id, structure_id, number, enforce}
 GET    /api/projects/{id}/structure/violations   [{path, line, imports, from:{part,layer}, to:{part,layer}, allowed:[..], exception?}]
 GET    /api/projects/{id}/structure/exceptions   [{id, path, to_layer, reason, state:"asked"|"granted", asked_by, created_at}]

@@ -1,10 +1,79 @@
-//! Standards service HTTP translation.
+//! Standards service HTTP translation, with the project's structure as Design reads it beside
+//! the map.
 use super::{AppState, Failure, failure::ErrorBody};
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
 };
-use shadows_core::{EffectiveStandards, ProjectId, StandardsAdditions, StandardsAdditionsVersion};
+use shadows_core::{
+    EffectiveStandards, ProjectId, ProjectStructure, StandardsAdditions, StandardsAdditionsVersion,
+    Structure, StructureEntry,
+};
+
+#[utoipa::path(get, path = "/api/structures", tag = "projects",
+    responses((status = 200, body = Vec<StructureEntry>), (status = 500, body = ErrorBody)))]
+pub(super) async fn list_structures(
+    State(s): State<AppState>,
+) -> Result<Json<Vec<StructureEntry>>, Failure> {
+    Ok(Json(s.core.standards().structures().await?))
+}
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct StructureQuery {
+    /// The version to open; the newest when absent.
+    number: Option<i64>,
+}
+
+#[utoipa::path(get, path = "/api/structures/{id}", tag = "projects",
+    params(("id" = String, Path, description = "The structure"), StructureQuery),
+    responses((status = 200, body = Structure),
+    (status = 404, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn get_structure(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<StructureQuery>,
+) -> Result<Json<Structure>, Failure> {
+    Ok(Json(s.core.standards().structure(&id, query.number).await?))
+}
+
+#[utoipa::path(get, path = "/api/projects/{id}/structure", tag = "projects",
+    params(("id" = ProjectId, Path, description = "The project")),
+    responses((status = 200, body = ProjectStructure),
+    (status = 404, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn project_structure(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+) -> Result<Json<ProjectStructure>, Failure> {
+    Ok(Json(s.core.design().project_structure(&project).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct StructureChoose {
+    command_id: String,
+    structure_id: String,
+    /// The version of the structure to use.
+    number: i64,
+}
+
+#[utoipa::path(put, path = "/api/projects/{id}/structure", tag = "projects",
+    params(("id" = ProjectId, Path, description = "The project")),
+    request_body = StructureChoose,
+    responses((status = 200, body = ProjectStructure,
+        description = "The structure now used, and what of the map does not fit it"),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+    (status = 422, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn choose_structure(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+    Json(body): Json<StructureChoose>,
+) -> Result<Json<ProjectStructure>, Failure> {
+    s.core
+        .standards()
+        .choose_structure(body.command_id, &project, body.structure_id, body.number)
+        .await?;
+    Ok(Json(s.core.design().project_structure(&project).await?))
+}
 
 #[utoipa::path(get, path = "/api/projects/{id}/standards", tag = "projects",
     params(("id" = ProjectId, Path, description = "The project")),

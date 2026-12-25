@@ -34,7 +34,9 @@ async fn a_session_opens_with_the_effective_standards() {
     save_additions(&l.app, "s1", "billing").await;
     let first = report(&l.app).await;
     let append = first["append"].as_str().expect("append");
-    assert!(append.contains("## Shadows standards (base v3; project additions v1)"));
+    let version = shadows_core::Standards::base().version;
+    let header = format!("(structure Full v{version}; project additions v1)");
+    assert!(append.contains(&header), "{append}");
     assert!(append.contains("- backend (required):"));
     assert!(append.contains("- billing (project):"));
     assert!(append.contains("S1 ["));
@@ -56,6 +58,36 @@ async fn changed_standards_reach_the_next_turn_once() {
     assert_eq!(sent.len(), 3, "{sent:?}");
     assert!(sent[1].starts_with(STANDARDS) && sent[1].contains("billing"));
     assert!(sent[2].starts_with(STAGE_IDEA));
+    assert_eq!(blocks(&report(&l.app).await).len(), 2, "sent once");
+
+    l.app
+        .core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn the_planner_works_by_the_structure_the_project_uses() {
+    let l = listening_app().await;
+    l.app.core.standards().start().await.unwrap();
+    let choose = async |structure: &str| {
+        let path = format!("/api/projects/{}/structure", l.app.project);
+        let body = json!({ "command_id": structure, "structure_id": structure, "number": 1 });
+        let (status, now) = call(&l.app, "PUT", &path, Some(body)).await;
+        assert_eq!(status, 200, "{now}");
+    };
+    choose("react").await;
+    let first = report(&l.app).await;
+    let append = first["append"].as_str().expect("append");
+    assert!(append.contains("(structure React v1;"), "{append}");
+    assert!(!append.contains("- backend ("));
+    assert_eq!(blocks(&first).len(), 3, "told once: {first}");
+
+    choose("small").await;
+    let next = report(&l.app).await;
+    let sent = blocks(&next);
+    assert!(sent[1].starts_with(STANDARDS) && sent[1].contains("(structure Small v1;"));
     assert_eq!(blocks(&report(&l.app).await).len(), 2, "sent once");
 
     l.app

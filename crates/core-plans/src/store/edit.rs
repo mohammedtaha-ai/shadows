@@ -478,9 +478,9 @@ async fn element_pin_problem(
     }
     // A flow crosses parts and a technology serves several, so either is built in any file.
     let kind = latest.content.kind();
-    let Some(needed) = kind.part_kind() else {
+    if kind.part_kind().is_none() {
         return Ok(None);
-    };
+    }
     if let Some(part) = &latest.part_id {
         return Ok(
             (!layout.owners(file).iter().any(|owner| &owner.part == part)).then(|| {
@@ -488,18 +488,23 @@ async fn element_pin_problem(
             }),
         );
     }
+    let needed = layout.holds(kind);
     Ok(owner_of_kind(layout, file, needed).is_none().then(|| {
-        format!("T{number} pins {id} in `{file}`, which no {needed} part of the map owns")
+        let part = needed.map_or("part".into(), |kind| format!("{kind} part"));
+        format!("T{number} pins {id} in `{file}`, which no {part} of the map owns")
     }))
 }
 
-/// The part of the wanted kind that owns `file`.
+/// The part that owns `file`: the one of the wanted kind, or without one the nearest.
 fn owner_of_kind(
     layout: &core_design::ProjectLayout,
     file: &str,
-    kind: &str,
+    kind: Option<&str>,
 ) -> Option<core_design::PartId> {
     let owners = layout.owners(file);
+    let Some(kind) = kind else {
+        return owners.into_iter().next().map(|owner| owner.part);
+    };
     layout
         .parts
         .iter()
@@ -533,10 +538,10 @@ async fn settle_elements(
         let found =
             core_design::Design::element_in(conn, project, &pin.id, Some(pin.revision)).await?;
         if let Some(element) = found
-            && let Some(kind) = element.content.kind().part_kind()
+            && element.content.kind().part_kind().is_some()
             && (element.part_id.is_none() || element.outcomes.is_empty())
         {
-            let part = owner_of_kind(&layout, &pin.file, kind);
+            let part = owner_of_kind(&layout, &pin.file, layout.holds(element.content.kind()));
             core_design::Design::settle_element_in(conn, &element, part.as_ref(), &outcomes)
                 .await?;
         }

@@ -742,7 +742,11 @@ async fn an_invocation_records_the_prompt_and_instructions_versions() {
             .unwrap()
             .unwrap();
     assert_eq!((versions.prompt, versions.instructions), recorded);
-    assert_eq!(versions.standards, Some(3));
+    let standards = shadows_core::Standards::base();
+    assert_eq!(
+        versions.standards.map(|v| (v.id, v.number)),
+        Some(("full".into(), standards.version))
+    );
     assert_eq!(versions.additions, None);
 
     l.app

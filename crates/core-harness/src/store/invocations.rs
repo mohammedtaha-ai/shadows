@@ -32,9 +32,9 @@ impl HarnessStore {
                (id, operation_id, role, harness_kind, harness_path, harness_version,
                 agent_path, agent_version, requested_model, requested_mode,
                 requested_effort, prompt_version,
-                planner_instructions_version_id, standards_version,
+                planner_instructions_version_id, standards_structure, standards_version,
                 standards_additions_version_id, account, begun_by, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         )
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(operation)
@@ -49,7 +49,13 @@ impl HarnessStore {
         .bind(&settings.effort)
         .bind(&versions.prompt)
         .bind(&versions.instructions)
-        .bind(versions.standards)
+        .bind(
+            versions
+                .standards
+                .as_ref()
+                .map_or(core_standards::Standards::DEFAULT, |v| v.id.as_str()),
+        )
+        .bind(versions.standards.as_ref().map(|v| v.number))
         .bind(&versions.additions)
         .bind(account.map(|a| a.as_str()))
         .bind(begun_by.as_str())

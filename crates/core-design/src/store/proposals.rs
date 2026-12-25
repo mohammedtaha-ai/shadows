@@ -149,24 +149,20 @@ impl DesignStore {
                     let entry = origin
                         .append_card(conn, ThreadEntryKind::VisionProposal, &body, &json, &ts)
                         .await?;
-                    let additions = match &turn {
-                        Some(turn) => {
-                            core_harness::Harness::invocation_standards_in(conn, turn.as_str())
-                                .await?
-                                .1
-                        }
-                        None => super::map_versions::MapVersionsRows::effective(conn, &project)
-                            .await?
-                            .additions
-                            .map(|version| version.id),
-                    };
+                    let standards = super::map_versions::MapVersionsRows::held_to(
+                        conn,
+                        &project,
+                        turn.as_ref(),
+                    )
+                    .await?;
                     sqlx::query(
                         "INSERT INTO design_vision_proposal
                 (id,project_id,thread_id,operation_id,entry_id,grant_id,connection_id,action,field,
                  item_id,reserved_item_id,
                  text,old_text,
-                 expected_item_revision,status,standards_version,standards_additions_version_id,
-                 created_at,seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,
+                 expected_item_revision,status,standards_structure,standards_version,
+                 standards_additions_version_id,
+                 created_at,seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,?,
                    ?, (SELECT COALESCE(MAX(seq),0)+1 FROM design_vision_proposal
                        WHERE project_id=?))",
                     )
@@ -184,8 +180,9 @@ impl DesignStore {
                     .bind(&p.text)
                     .bind(&p.old_text)
                     .bind(p.expected_item_revision)
-                    .bind(core_standards::Standards::base().version)
-                    .bind(additions)
+                    .bind(&standards.structure.id)
+                    .bind(standards.base.version)
+                    .bind(standards.additions.as_ref().map(|a| &a.id))
                     .bind(&ts)
                     .bind(project.as_str())
                     .execute(&mut *conn)

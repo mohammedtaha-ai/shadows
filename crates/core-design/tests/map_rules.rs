@@ -1,8 +1,12 @@
 use core_design::{PartContent, TestMapPart as MapPart, TestMapRules as MapRules, VisionContent};
-use core_standards::EffectiveStandards;
+use core_standards::{EffectiveStandards, StructureName};
 
 fn standards() -> EffectiveStandards {
     EffectiveStandards {
+        structure: StructureName {
+            id: "full".into(),
+            name: "Full".into(),
+        },
         base: core_standards::Standards::base().clone(),
         additions: None,
     }
@@ -20,7 +24,8 @@ fn refused(contents: &[PartContent]) -> core_design::MapRefusal {
         })
         .collect();
     let written: Vec<_> = keys.iter().map(String::as_str).collect();
-    MapRules::check_shape(&parts, &written, &VisionContent::default(), &standards()).unwrap_err()
+    let vision = VisionContent::default();
+    MapRules::check_shape(&parts, &[], &written, &vision, &standards()).unwrap_err()
 }
 
 /// The parts of a candidate map, with their parents.
@@ -34,7 +39,8 @@ fn checked(parts: &[(&str, Option<&str>, PartContent)]) -> Result<(), core_desig
         })
         .collect();
     let written: Vec<&str> = parts.iter().map(|(key, _, _)| *key).collect();
-    MapRules::check_shape(&views, &written, &VisionContent::default(), &standards())
+    let vision = VisionContent::default();
+    MapRules::check_shape(&views, &[], &written, &vision, &standards())
 }
 
 #[test]
@@ -116,12 +122,10 @@ fn equal_folder_claims_require_distinct_ownership_even_between_parent_and_child(
     ];
     let error = MapRules::check_shape(
         &parts,
+        &[],
         &["parent", "child"],
         &VisionContent::default(),
-        &EffectiveStandards {
-            base: core_standards::Standards::base().clone(),
-            additions: None,
-        },
+        &standards(),
     )
     .unwrap_err();
     assert_eq!(error.findings[0].code, "folder_claimed_twice");
@@ -158,12 +162,10 @@ fn tree(parent: &str, child: &str) -> Result<(), core_design::MapRefusal> {
     ];
     MapRules::check_shape(
         &parts,
+        &[],
         &["p", "c"],
         &VisionContent::default(),
-        &EffectiveStandards {
-            base: core_standards::Standards::base().clone(),
-            additions: None,
-        },
+        &standards(),
     )
 }
 

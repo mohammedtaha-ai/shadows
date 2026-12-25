@@ -157,8 +157,10 @@ mod tests {
     fn layout() -> ProjectLayout {
         ProjectLayout {
             map_revision: 1,
+            structure: "full".into(),
             standards_base: 1,
             standards_additions: None,
+            kinds: vec![],
             parts: vec![LayoutPart {
                 id: PartId::from_recorded("db".into()),
                 parent: None,

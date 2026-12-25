@@ -35,14 +35,19 @@ impl MapVersionsRows {
 }
 
 impl MapVersionsRows {
-    pub(super) async fn effective(
+    /// What a proposal is held to: what its turn was given, or what the project uses now when
+    /// an agent outside Shadows makes it.
+    pub(super) async fn held_to(
         conn: &mut SqliteConnection,
         p: &ProjectId,
+        turn: Option<&crate::OperationId>,
     ) -> Result<EffectiveStandards, StorageError> {
-        Ok(EffectiveStandards {
-            base: Standards::base().clone(),
-            additions: Standards::current_in(conn, p).await?,
-        })
+        let Some(turn) = turn else {
+            return Standards::effective_in(conn, p).await;
+        };
+        let (version, additions) =
+            core_harness::Harness::invocation_standards_in(conn, turn.as_str()).await?;
+        Standards::recorded_in(conn, p, version, additions.as_deref()).await
     }
 }
 
@@ -102,18 +107,24 @@ impl MapVersionsRows {
             .checked_add(1)
             .ok_or_else(|| StorageError::Unavailable("map revision exhausted".into()))?;
         let parts = MapVersionsRows::rows(conn, p).await?;
-        let standards = MapVersionsRows::effective(conn, p).await?;
-        sqlx::query("INSERT INTO design_map_version VALUES (?,?,?,?,?,?,?,?)")
-            .bind(p.as_str())
-            .bind(number)
-            .bind(serde_json::to_string(&parts)?)
-            .bind(vision)
-            .bind(proposal)
-            .bind(standards.base.version)
-            .bind(standards.additions.as_ref().map(|a| &a.id))
-            .bind(ts)
-            .execute(&mut *conn)
-            .await?;
+        let standards = Standards::effective_in(conn, p).await?;
+        sqlx::query(
+            "INSERT INTO design_map_version
+             (project_id,number,parts_json,vision_revision,proposal_id,standards_structure,
+              standards_version,standards_additions_version_id,created_at)
+             VALUES (?,?,?,?,?,?,?,?,?)",
+        )
+        .bind(p.as_str())
+        .bind(number)
+        .bind(serde_json::to_string(&parts)?)
+        .bind(vision)
+        .bind(proposal)
+        .bind(&standards.structure.id)
+        .bind(standards.base.version)
+        .bind(standards.additions.as_ref().map(|a| &a.id))
+        .bind(ts)
+        .execute(&mut *conn)
+        .await?;
         sqlx::query("UPDATE design_workspace SET map_revision=? WHERE project_id=?")
             .bind(number)
             .bind(p.as_str())
@@ -195,7 +206,7 @@ impl super::DesignStore {
     ) -> Result<crate::MapNeeds, crate::DesignError> {
         let mut tx = self.storage.reader().begin().await?;
         core_projects::Projects::require_live_in(&mut tx, project).await?;
-        let standards = MapVersionsRows::effective(&mut tx, project).await?;
+        let standards = Standards::effective_in(&mut tx, project).await?;
         let parts = MapVersionsRows::contents(&MapVersionsRows::rows(&mut tx, project).await?)?;
         tx.commit().await?;
         Ok(map_rules::MapRules::needs(&parts, &standards))

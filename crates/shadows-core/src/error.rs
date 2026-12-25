@@ -404,6 +404,7 @@ impl From<core_standards::StandardsError> for CoreError {
                 code: ErrorCode::InvalidCommand,
                 message,
             },
+            core_standards::StandardsError::Projects(error) => error.into(),
             core_standards::StandardsError::Storage(error) => Self::Storage(error),
         }
     }

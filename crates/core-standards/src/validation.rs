@@ -1,10 +1,13 @@
-//! Validation of project additions against the mandatory base parts.
+//! Validation of project additions against the parts of the structure the project uses.
 
-use super::{Standards, StandardsAdditions};
+use super::{BaseStandards, Standards, StandardsAdditions};
 
 impl Standards {
-    pub(super) fn validate(additions: &StandardsAdditions) -> Result<(), String> {
-        let mut names: Vec<_> = Self::base().parts.iter().map(|p| p.name.as_str()).collect();
+    pub(super) fn validate(
+        additions: &StandardsAdditions,
+        base: &BaseStandards,
+    ) -> Result<(), String> {
+        let mut names: Vec<_> = base.parts.iter().map(|p| p.name.as_str()).collect();
         for part in &additions.parts {
             let name = part.name.as_str();
             let shaped = name.starts_with(|c: char| c.is_ascii_lowercase())

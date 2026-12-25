@@ -151,9 +151,11 @@ pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;
 pub use shadows_agent::{AccountKey, ToolCallDetail};
 
+pub use core_design::{Misfit, ProjectStructure};
 pub use core_standards::{
     AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,
-    StandardRule, Standards, StandardsAdditions, StandardsAdditionsVersion,
+    StandardRule, Standards, StandardsAdditions, StandardsAdditionsVersion, Structure,
+    StructureEntry, StructureVersion,
 };
 
 /// Application error translation for the existing validation entry point.

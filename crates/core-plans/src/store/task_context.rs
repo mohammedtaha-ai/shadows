@@ -184,6 +184,7 @@ impl PlansStore {
             parts,
             unowned_paths,
             standards: ContextStandards {
+                structure: layout.structure,
                 base: layout.standards_base,
                 additions: layout.standards_additions,
             },

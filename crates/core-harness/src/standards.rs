@@ -6,7 +6,8 @@ impl super::Harness {
     pub(super) fn render(s: &EffectiveStandards) -> String {
         let additions = s.additions.as_ref();
         let mut out = format!(
-            "## Shadows standards (base v{}; project additions {})\n\nParts:\n",
+            "## Shadows standards (structure {} v{}; project additions {})\n\nParts:\n",
+            s.structure.name,
             s.base.version,
             additions.map_or("none".to_string(), |a| format!("v{}", a.number)),
         );
@@ -23,16 +24,7 @@ impl super::Harness {
                 } else {
                     "optional"
                 };
-                let dependencies: Vec<_> = layer
-                    .may_use
-                    .iter()
-                    .map(|reference| {
-                        reference.part_kind.as_ref().map_or_else(
-                            || reference.layer.clone(),
-                            |kind| format!("{kind}.{}", reference.layer),
-                        )
-                    })
-                    .collect();
+                let dependencies: Vec<_> = layer.may_use.iter().map(ToString::to_string).collect();
                 let dependencies = if dependencies.is_empty() {
                     "nothing".to_string()
                 } else {

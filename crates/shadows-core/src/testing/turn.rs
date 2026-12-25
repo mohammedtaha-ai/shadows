@@ -2,12 +2,13 @@
 //! route does — the operation is committed by
 //! `Storage::start_turn`, then `PlannerTurn::start` runs it.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use core_db::CommandContext;
 use core_harness::Harness;
 use core_runtime::Runtime;
+use core_standards::{Standards, StructureVersion};
 use core_threads::ThreadId;
 use core_turns::for_tests::{NewTurn, PlannerTurn, PlannerTurnRequest};
 use core_turns::{LiveHandles, OperationId, StartError};
@@ -40,6 +41,15 @@ pub fn turn_command(id: &str, thread: &ThreadId, prompt: &str, s: &TurnSettings)
     }
 }
 
+/// What a project that chose no structure is held to.
+fn shipped_structure() -> &'static StructureVersion {
+    static VERSION: OnceLock<StructureVersion> = OnceLock::new();
+    VERSION.get_or_init(|| StructureVersion {
+        id: Standards::DEFAULT.into(),
+        number: Standards::base().version,
+    })
+}
+
 pub fn new_turn<'a>(
     thread: &'a ThreadId,
     runtime: &'a Runtime,
@@ -62,7 +72,7 @@ pub fn new_turn<'a>(
         settings,
         prompt_version: Some(core_harness::Harness::prompt_version()),
         instructions_version: None,
-        standards_version: Some(core_standards::Standards::base().version),
+        standards_version: Some(shipped_structure()),
         standards_additions_version: None,
         focus: None,
         dequeue: None,

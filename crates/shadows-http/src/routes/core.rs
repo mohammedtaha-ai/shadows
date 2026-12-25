@@ -107,6 +107,12 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
 #[inline(never)]
 pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
+        .routes(routes!(crate::standards::list_structures))
+        .routes(routes!(crate::standards::get_structure))
+        .routes(routes!(
+            crate::standards::project_structure,
+            crate::standards::choose_structure
+        ))
         .routes(routes!(crate::standards::get_standards))
         .routes(routes!(crate::standards::save_standards_additions))
         .routes(routes!(crate::design::get_stage))

@@ -27,7 +27,7 @@ impl Design {
         let rows = MapVersionsRows::rows(conn, project).await?;
         let contents = MapVersionsRows::contents(&rows)?;
         let views = MapVersionsRows::views(&rows, &contents);
-        let effective = MapVersionsRows::effective(conn, project).await?;
+        let effective = core_standards::Standards::effective_in(conn, project).await?;
         let mut parts = Vec::new();
         for (row, view) in rows.iter().zip(&views) {
             let content = view.content;
@@ -35,21 +35,23 @@ impl Design {
             let catalog = effective.layers(kind);
             let mut layers = Vec::new();
             for layer in &content.layers {
-                let spec = catalog
-                    .iter()
-                    .find(|s| s.id == layer.layer)
-                    .ok_or_else(|| {
-                        DesignError::InvalidCommand(format!(
-                            "part {} has unknown layer {}",
-                            content.title, layer.layer
-                        ))
-                    })?;
+                // A map approved under another structure keeps its layers and their places, so
+                // its files still have an owner; what a missing layer may use is not known.
+                let spec = catalog.iter().find(|s| s.id == layer.layer);
                 layers.push(LayoutLayer {
-                    id: spec.id.clone(),
-                    role: spec.role.clone(),
+                    id: layer.layer.clone(),
+                    role: spec.map_or_else(
+                        || {
+                            format!(
+                                "not a layer of a {kind} part in the project's structure, {}",
+                                effective.structure.name
+                            )
+                        },
+                        |spec| spec.role.clone(),
+                    ),
                     place: (!layer.place.is_empty()).then(|| layer.place.clone()),
                     not_used: layer.not_used.clone(),
-                    may_use: spec.may_use.clone(),
+                    may_use: spec.map_or_else(Vec::new, |spec| spec.may_use.clone()),
                 });
             }
             let rules = effective
@@ -76,6 +78,8 @@ impl Design {
         }
         Ok(ProjectLayout {
             map_revision,
+            kinds: effective.kinds().map(str::to_owned).collect(),
+            structure: effective.structure.id,
             standards_base: effective.base.version,
             standards_additions: effective.additions.map(|a| a.number),
             parts,

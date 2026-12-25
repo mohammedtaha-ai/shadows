@@ -12,6 +12,7 @@ pub(super) struct Row {
     pub status: String,
     pub expected_part_revision: Option<i64>,
     pub expected_items_json: String,
+    pub standards_structure: String,
     pub standards_version: i64,
     pub standards_additions_version_id: Option<String>,
     pub approved_principal: Option<String>,
@@ -29,8 +30,8 @@ impl MapProposalReadRows {
     ) -> Result<MapProposal, StorageError> {
         let row: Row = sqlx::query_as(
             "SELECT payload_json,status,
-        expected_part_revision,expected_items_json,standards_version,standards_additions_version_id,
-        approved_principal,approved_agent,approved_request_entry,connection_id,entry_id,withdrawn_at
+        expected_part_revision,expected_items_json,standards_structure,standards_version,
+        standards_additions_version_id,approved_principal,approved_agent,approved_request_entry,connection_id,entry_id,withdrawn_at
         FROM design_map_proposal WHERE project_id=? AND id=?",
         )
         .bind(p.as_str())
@@ -61,13 +62,14 @@ async fn view(
     proposal.entry_ordinal =
         super::DesignStore::card_ordinal_in(conn, row.entry_id.as_deref()).await?;
     proposal.status = serde_json::from_value(serde_json::json!(row.status))?;
-    let standards = super::map_versions::MapVersionsRows::effective(conn, p).await?;
+    let standards = core_standards::Standards::effective_in(conn, p).await?;
     let m: i64 = sqlx::query_scalar("SELECT map_revision FROM design_workspace WHERE project_id=?")
         .bind(p.as_str())
         .fetch_one(&mut *conn)
         .await?;
     let expected: BTreeMap<String, i64> = serde_json::from_str(&row.expected_items_json)?;
-    let mut outdated = standards.base.version != row.standards_version
+    let mut outdated = standards.structure.id != row.standards_structure
+        || standards.base.version != row.standards_version
         || standards.additions.as_ref().map(|a| &a.id)
             != row.standards_additions_version_id.as_ref();
     // A card is outdated by a change to a vision item it serves, never by one to another item:
@@ -133,7 +135,7 @@ impl DesignStore {
         super::proposal_read::ProposalReadRows::live_vision(conn, p).await?;
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT payload_json,status,
-            expected_part_revision,expected_items_json,standards_version,
+            expected_part_revision,expected_items_json,standards_structure,standards_version,
             standards_additions_version_id,approved_principal,approved_agent,approved_request_entry,
             connection_id,entry_id,withdrawn_at
             FROM design_map_proposal WHERE project_id=? ORDER BY seq,id",

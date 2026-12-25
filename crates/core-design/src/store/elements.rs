@@ -534,6 +534,10 @@ async fn check_placement(
         let actual_kind = actual.content.kind.as_deref().map(str::trim);
         if let Some(required) = kind.part_kind()
             && actual_kind != Some(required)
+            // Where the structure has no part of that kind, any part may hold it.
+            && (core_standards::Standards::effective_in(conn, project).await?)
+                .kinds()
+                .any(|kind| kind == required)
         {
             let actual_kind = actual_kind
                 .filter(|kind| !kind.is_empty())

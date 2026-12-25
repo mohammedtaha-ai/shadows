@@ -220,6 +220,23 @@ async fn task_context_joins_layout_rules_nested_owners_and_stable_paths() {
     );
     assert!(db.paths.iter().any(|p| p.via == OwnedVia::Folder));
     assert_eq!(backend.part.layers.len(), 5);
+
+    // The same approved task after the project changed its structure: other rules, same owners.
+    let standards = AppCore::standards_for_tests(storage.clone());
+    standards.start().await.unwrap();
+    standards
+        .choose_structure("small".into(), &project, "small".into(), 1)
+        .await
+        .unwrap();
+    let context = plans
+        .task_context(&grant(&storage).await, Some(&workflow), 1, None)
+        .await
+        .unwrap();
+    assert_eq!(context.standards.structure, "small");
+    assert_eq!(context.unowned_paths, vec!["docs/notes.md"]);
+    assert!(context.parts.iter().all(|part| {
+        !part.part.rules.is_empty() && !part.part.rules.iter().any(|rule| rule.id == "S10")
+    }));
     storage.close().await.unwrap();
 }
 

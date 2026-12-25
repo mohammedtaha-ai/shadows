@@ -389,7 +389,8 @@ impl AppCore {
         owners.extensions.recover_native().await?;
         owners.extensions.import_bundled().await?;
         let instructions = Instructions::new(storage.clone());
-        let standards = Standards::new(storage.clone());
+        let standards = Standards::new(storage.clone(), projects.clone());
+        standards.start().await?;
         let sessions = Harness::with_owners(
             Arc::new(ClaudeAdapter::new(
                 config.node_path.clone(),
@@ -466,7 +467,7 @@ impl AppCore {
         let grants = Grants::new(parts.storage.clone(), parts.mcp_url.clone());
         let instructions = Instructions::new(parts.storage.clone());
         let projects = Projects::new(parts.storage.clone());
-        let standards = Standards::new(parts.storage.clone());
+        let standards = Standards::new(parts.storage.clone(), projects.clone());
         let data_dir = Self::fixture_data_dir(&parts.storage);
         Self::assemble_services(
             parts,
@@ -654,7 +655,8 @@ impl AppCore {
 
     #[cfg(feature = "test-support")]
     pub fn standards_for_tests(storage: Arc<Storage>) -> Standards {
-        Standards::new(storage)
+        let projects = Projects::new(storage.clone());
+        Standards::new(storage, projects)
     }
 
     pub fn standards(&self) -> &Standards {

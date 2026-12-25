@@ -6,7 +6,7 @@ use core_threads::ThreadId;
 use sqlx::SqliteConnection;
 
 impl crate::Turns {
-    /// Resolves the invocation's pin without substituting newer additions.
+    /// Resolves the invocation's pin without substituting a newer structure or newer additions.
     pub async fn standards_for_invocation_in(
         conn: &mut SqliteConnection,
         operation: &OperationId,
@@ -20,7 +20,7 @@ impl crate::Turns {
         let thread = operation_row
             .thread_id
             .ok_or(StorageError::NotFound("invocation"))?;
-        let (_, pin) =
+        let (version, additions) =
             core_harness::Harness::invocation_standards_in(conn, operation.as_str()).await?;
         let project =
             core_threads::Threads::project_in(conn, &core_threads::ThreadId::from_recorded(thread))
@@ -35,23 +35,14 @@ impl crate::Turns {
                 StorageError::NotFound(_) => StorageError::NotFound("invocation"),
                 other => other,
             })?;
-        let additions = match pin {
-            None => None,
-            Some(id) => Some(
-                Standards::load_version_in(conn, &project, &id)
-                    .await
-                    .map_err(|error| match error {
-                        StorageError::NotFound(_) => {
-                            StorageError::NotFound("invocation standards additions")
-                        }
-                        other => other,
-                    })?,
-            ),
-        };
-        Ok(EffectiveStandards {
-            base: Standards::base().clone(),
-            additions,
-        })
+        Standards::recorded_in(conn, &project, version, additions.as_deref())
+            .await
+            .map_err(|error| match error {
+                StorageError::NotFound("standards additions") => {
+                    StorageError::NotFound("invocation standards additions")
+                }
+                other => other,
+            })
     }
 }
 

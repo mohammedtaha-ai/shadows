@@ -107,8 +107,17 @@ pub struct ContextPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ContextStandards {
+    /// The structure the parts and layers come from; a brief saved before Shadows kept it is
+    /// of the default one.
+    #[serde(default = "default_structure")]
+    pub structure: String,
+    /// The structure's version.
     pub base: i64,
     pub additions: Option<i64>,
+}
+
+fn default_structure() -> String {
+    ProjectLayout::DEFAULT_STRUCTURE.into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -244,8 +253,10 @@ mod tests {
         };
         let layout = ProjectLayout {
             map_revision: 1,
+            structure: "full".into(),
             standards_base: 1,
             standards_additions: None,
+            kinds: Vec::new(),
             parts: vec![
                 part(&water, "water", Vec::new()),
                 part(&store, "water/internal/store", Vec::new()),

@@ -1,0 +1,71 @@
+# Every rule a shipped structure can hold, written once. A structure names the rule by its id and
+# says which of its parts it holds for, so an id means the same thing in all of them.
+# A changed text is a new version of every structure that names it.
+- id: S1
+  text: >-
+    Each service owns its tables and reads no other service's; it asks the owning service.
+- id: S2
+  text: "The frontend reaches data only through the api."
+- id: S3
+  text: "Every part has a contract head in Shadows."
+- id: S4
+  text: "Migrations are never edited; a change is a new migration."
+- id: S5
+  text: >-
+    Ordering is explicit: a sequence, an ordinal or another stable key,
+    never insertion order.
+- id: S6
+  text: >-
+    The database code is its own part or layer. Business logic reaches the
+    database only through the layer that owns it. A change of database stays
+    in that owner.
+- id: S7
+  text: "A layer depends only on the layers its may_use lists."
+- id: S8
+  text: >-
+    The domain and application layers never name a database, framework or
+    outside service. They declare a port, and an outer layer implements it.
+- id: S9
+  text: >-
+    Each part owns one folder. Each layer records where it lives, in the
+    layout the framework and the person chose.
+- id: S10
+  text: >-
+    Each runnable part has one owner object (its AppCore). It builds every
+    service once and is the one way in from outside: an adapter such as an
+    HTTP route or a CLI reaches a service only through it. Services reach
+    each other through their declared dependencies, never through the owner,
+    so it does not become a go-between for every internal call. A rule lives
+    in one service, and there is no second way in.
+- id: S11
+  text: >-
+    A screen that reads something tells four things apart: still reading,
+    nothing there, could not be read with a way to try again, and an older
+    answer with its time. A failed read never looks empty.
+- id: S12
+  text: >-
+    Everything a person can do works from the keyboard, with the focus
+    visible, and has a name a screen reader says. No state is told by colour
+    alone.
+- id: S13
+  text: >-
+    Every text has a language and a direction. A path, a code or a name of
+    another direction is set apart, so it never reorders the sentence around
+    it.
+- id: S14
+  text: >-
+    An action that loses something says what is lost and asks first, or can
+    be undone. Pressing twice has the effect of once. What the person typed
+    survives a failure.
+- id: S15
+  text: >-
+    Colours, type, spacing and motion come from the project's design tokens,
+    never from a value written in a screen, and motion follows the person's
+    setting for less of it.
+- id: S16
+  text: >-
+    A refused input changes nothing, and the answer names the rule it broke.
+- id: S17
+  text: >-
+    The same command sent twice has one effect; the same key with another
+    request is refused.

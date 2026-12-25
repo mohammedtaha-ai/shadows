@@ -82,14 +82,16 @@ impl DesignStore {
                         waivers: proposal.waivers,
                         replaces: None,
                     };
-                    let standards = maps::MapVersionsRows::effective(conn, &p).await?;
+                    let standards = core_standards::Standards::effective_in(conn, &p).await?;
                     let findings = shape::MapProposalShapeRows::validate_args(&args, &standards)?;
                     if let Some(finding) = findings.into_iter().next() {
                         return Err(crate::DesignError::InvalidCommand(finding.message));
                     }
                     let old_rows = maps::MapVersionsRows::rows(conn, &p).await?;
                     let new_rows = shape::MapProposalShapeRows::result(&args, &old_rows)?;
-                    shape::MapProposalShapeRows::check(&args, &new_rows, &vision, &standards)?;
+                    shape::MapProposalShapeRows::check(
+                        &args, &old_rows, &new_rows, &vision, &standards,
+                    )?;
                     let findings = shape::MapProposalShapeRows::approvable_in(
                         conn, &p, &args, &vision, &standards, &old_rows, &new_rows,
                     )

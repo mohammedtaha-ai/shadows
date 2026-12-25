@@ -1,6 +1,8 @@
 //! Immutable project standards additions over the shared storage handle.
 
-use super::{Standards, StandardsAdditions, StandardsAdditionsVersion};
+mod structures;
+
+use super::{EffectiveStandards, Standards, StandardsAdditions, StandardsAdditionsVersion};
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
@@ -37,7 +39,8 @@ impl StandardsStore {
                     {
                         return load_version(conn, &id).await;
                     }
-                    Standards::validate(&content).map_err(StorageError::Constraint)?;
+                    let base = structures::base_in(conn, &project).await?;
+                    Standards::validate(&content, &base).map_err(StorageError::Constraint)?;
                     Projects::require_live_in(conn, &project).await?;
                     let last: i64 = sqlx::query_scalar(
                         "SELECT COALESCE(MAX(number),0) FROM standards_additions_version
@@ -90,6 +93,16 @@ impl StandardsStore {
         let version = Standards::current_in(&mut tx, project).await?;
         tx.commit().await?;
         Ok(version)
+    }
+
+    pub(super) async fn effective(
+        &self,
+        project: &ProjectId,
+    ) -> Result<EffectiveStandards, StorageError> {
+        let mut tx = self.storage.reader().begin().await?;
+        let effective = Standards::effective_in(&mut tx, project).await?;
+        tx.commit().await?;
+        Ok(effective)
     }
 }
 

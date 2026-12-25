@@ -135,7 +135,7 @@ pub enum PlanningContextState {
 pub struct InvocationVersions {
     pub prompt: Option<String>,
     pub instructions: Option<String>,
-    pub standards: Option<i64>,
+    pub standards: Option<core_standards::StructureVersion>,
     pub additions: Option<String>,
 }
 

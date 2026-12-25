@@ -228,7 +228,7 @@ shapes:
     # role, the harness and agent paths and versions, the settings, the
     # prompt and instructions versions, and the focus. Borrowed, never kept.
     thread_id: "&ThreadId"
-    standards_version: Option<i64>
+    standards_version: "Option<&StructureVersion>"
     standards_additions_version: "Option<&str>"
     # The waiting message this turn sends (§20.3, §20.4), taken in the same
     # transaction; `Dequeue.also` is Send now's own command, recorded with the
@@ -786,7 +786,7 @@ obligations:
   - rule: Cancelled or refused replies keep actual measurements; missing responses remain unknown.
     tested_by: [usage_refusal_cancel_and_missing_are_honest]
   - rule: >
-      Each invocation records the base standards version and the additions
+      Each invocation records the project's structure, its version and the additions
       id selected for the turn. Only started turns count when deciding what
       the session already received. The stage line is last after focus and
       continuation context, and accompanies Send now without changing the

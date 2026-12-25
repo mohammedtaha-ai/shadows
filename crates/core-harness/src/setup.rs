@@ -19,7 +19,7 @@ use core_extensions::{AddOnRole, NativeCli, NativeOpening, NativeRole};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{ProjectId, Projects, ToolAccess};
-use core_standards::{EffectiveStandards, Standards};
+use core_standards::{EffectiveStandards, Standards, StructureVersion};
 use core_threads::{DesignOrigin, ThreadId, ThreadKind};
 use shadows_agent::connection::{CodexPlugin, McpServerSpec, SessionSetup};
 use shadows_agent::policy;
@@ -60,7 +60,8 @@ struct Held {
     grant: Option<GrantId>,
     /// The instructions version its `append` carried.
     instructions: Option<String>,
-    standards: Option<String>,
+    /// The structure's version and the additions id; `None` when it was given no standards.
+    standards: Option<(StructureVersion, Option<String>)>,
     /// What the session heard before the command turns that skipped their
     /// changes: the next normal turn compares with it, so it carries every
     /// change since, once, in its current form.
@@ -75,8 +76,8 @@ struct Held {
 struct Heard {
     ours: bool,
     instructions: Option<Option<String>>,
-    /// The base standards version and the additions id.
-    standards: Option<(Option<i64>, Option<String>)>,
+    /// The structure's version and the additions id.
+    standards: Option<(Option<StructureVersion>, Option<String>)>,
 }
 
 /// What the harness knows about a turn's context. `Turns` decides which of it
@@ -222,7 +223,7 @@ impl Setups {
             .begin()
             .await
             .map_err(|e| e.to_string())?;
-        let additions = Standards::current_in(&mut snapshot, project)
+        let effective = Standards::effective_in(&mut snapshot, project)
             .await
             .map_err(|e| e.to_string())?;
         let claude = harness == policy::CLAUDE_CODE;
@@ -237,11 +238,8 @@ impl Setups {
                 .await
                 .map_err(|e| e.to_string())?;
         snapshot.commit().await.map_err(|e| e.to_string())?;
-        let standards = additions.as_ref().map(|v| v.id.clone());
-        let effective = EffectiveStandards {
-            base: Standards::base().clone(),
-            additions,
-        };
+        let additions = effective.additions.as_ref().map(|v| v.id.clone());
+        let standards = Some((effective.version(), additions));
         let switched = match &self.aylul_root {
             Some(root) if claude => Some(
                 self.switched_on(root, thread, project)
@@ -643,7 +641,7 @@ impl Setups {
         let current_id = current.as_ref().map(|v| v.id.clone());
         let effective = invocation.standards?;
         let additions_id = effective.additions.as_ref().map(|v| v.id.clone());
-        let standards_sent = heard.standards == Some((Some(effective.base.version), additions_id));
+        let standards_sent = heard.standards == Some((Some(effective.version()), additions_id));
         let mut parts = Vec::new();
         if !heard.ours {
             parts.push(format!("{OURS}\n\n{}", ours()));
@@ -672,11 +670,11 @@ impl Setups {
                 standards: None,
             });
         }
-        let base = Standards::base().version;
         self.lock().get(thread).map(|h| Heard {
             ours: true,
             instructions: Some(h.instructions.clone()),
-            standards: Some((Some(base), h.standards.clone())),
+            standards: (h.standards.clone())
+                .map(|(structure, additions)| (Some(structure), additions)),
         })
     }
 

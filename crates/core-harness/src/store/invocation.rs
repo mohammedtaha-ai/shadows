@@ -44,10 +44,12 @@ impl Harness {
     ) -> Result<Option<(String, String)>, StorageError> {
         HarnessStore::invocation_model_in(conn, op).await
     }
+    /// The structure's version and the additions id the turn recorded. No version is a turn from
+    /// before Shadows kept one.
     pub async fn invocation_standards_in(
         conn: &mut SqliteConnection,
         op: &str,
-    ) -> Result<(Option<i64>, Option<String>), StorageError> {
+    ) -> Result<(Option<core_standards::StructureVersion>, Option<String>), StorageError> {
         HarnessStore::invocation_standards_in(conn, op).await
     }
     pub async fn invocation_usage_in(
@@ -65,14 +67,5 @@ impl Harness {
     ) -> Result<(), StorageError> {
         HarnessStore::remember_settings(conn, &crate::preference_key(kind, profile), settings, ts)
             .await
-    }
-}
-
-impl Harness {
-    pub async fn pinned_standards_in(
-        conn: &mut SqliteConnection,
-        op: &str,
-    ) -> Result<(i64, Option<String>), StorageError> {
-        HarnessStore::pinned_standards_in(conn, op).await
     }
 }
