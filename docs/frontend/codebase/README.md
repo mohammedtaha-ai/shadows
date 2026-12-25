@@ -237,6 +237,13 @@ it is that folder's `contract.yaml`.
 | `web/src/api/schema.d.ts` | Types generated from the daemon's OpenAPI document | `web/src/api/contract.yaml` |
 | `web/src/app/agents/agent-env.tsx` | One agent's environment variables, values write-only | `web/src/app/agents/contract.yaml` |
 | `web/src/app/agents/agent-settings.tsx` | Agent editing form | `web/src/app/agents/contract.yaml` |
+| `web/src/api/agent-reading.ts` | What an AYLUL agent knows, in the person's hands | `web/src/api/contract.yaml` |
+| `web/src/app/agents/agent-reading.tsx` | The projects the person lets an agent read | `web/src/app/agents/contract.yaml` |
+| `web/src/app/agents/agent-reading.test.tsx` | Choosing what an agent reads | `web/src/app/agents/contract.yaml` |
+| `web/src/app/agents/agent-memory.tsx` | What an agent remembers | `web/src/app/agents/contract.yaml` |
+| `web/src/app/agents/agent-memory.test.tsx` | Changing an agent's notes | `web/src/app/agents/contract.yaml` |
+| `web/src/app/agents/note-row.tsx` | One note, read, corrected or forgotten | `web/src/app/agents/contract.yaml` |
+| `web/src/app/agents/reading-messages.ts` | Bilingual phrases for what an agent knows | `web/src/app/agents/contract.yaml` |
 | `web/src/app/agents/agent-form.test.tsx` | Agent identity form checks | `web/src/app/agents/contract.yaml` |
 | `web/src/app/agents/delete-zone.tsx` | Danger zone confirming the deletion of a provider or agent | `web/src/app/agents/contract.yaml` |
 | `web/src/app/agents/form-field.tsx` | Labelled controls drawn for the AYLUL forms | `web/src/app/agents/contract.yaml` |
@@ -352,6 +359,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-code.tsx` | A word of code in a reply, which opens the file it names | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/page-links.ts` | Which links of a reply lead to the app's own pages | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/reply-link.tsx` | A reply's link to a page, opened in the app | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/reply-link.test.tsx` | Which links of a reply open in the app | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply.ts` | Transient streamed reply text with its lifetime | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/soft-breaks.ts` | A reply's single newlines as line breaks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/proposal-approval.tsx` | Render proposal status, attribution, approval control, errors | `web/src/app/design/contract.yaml` |

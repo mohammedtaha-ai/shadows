@@ -29,6 +29,12 @@ components:
   AgentExtensions:
     signature: "({ slug: string }) => JSX.Element"
     note: Saved-agent Capabilities lists skills, plugins and MCP switches outside the Save agent form; Add to library always opens Plugins & Skills. Each switch is a shared SavingSwitch. Failed extension reads do not disable ordinary fields.
+  AgentReading:
+    signature: "({ slug: string }) => JSX.Element"
+    note: What the agent may read of the projects, on its saved form. Every project is a switch, off by default; the provider that receives what is read is named above them.
+  AgentMemory:
+    signature: "({ slug: string }) => JSX.Element"
+    note: What Shadows tells the agent at each opening, read only, and the notes in its folder with their file and date. NoteRow reads, corrects and forgets one.
   ColorSwatches:
     signature: "({ value: string, onChange: (id: string) => void, disabled?: boolean }) => JSX.Element"
     note: Radio group in shared table order with per-entry label, title, colour and selected ring.
@@ -110,6 +116,10 @@ obligations:
     tested_by: ["saving the companion agent refreshes the character", "saving another agent does not", "a failed refresh does not fail the save"]
   - rule: Every saved-agent extension switch saves immediately, independently of Save agent, and accepts the returned enabled value. Failure rolls back its optimistic state; unchanged explicit retry reuses its command id. Pending and late responses stay scoped to their captured agent/item.
     tested_by: ["a switch saves at once", "a failed switch goes back", "late toggles remain scoped"]
+  - rule: A project switch saves at once over the revision the page read. A choice made in another window is read again and shown, never written over; a choice that cannot be read shows no switch.
+    tested_by: ["every project is off until it is switched on, and the provider is named first", "a choice made in another window is shown and never written over", "a choice that cannot be read says so and shows no switch"]
+  - rule: A note is corrected over the text it was read at. When it changed since, both texts are shown and the person decides; text being written survives its note leaving the folder. Forgetting asks once and says what it cannot undo. What was not read is named, never shown as nothing kept.
+    tested_by: ["a note that changed after it was read is shown, and written over only when the person says so", "text being written stays when its note leaves the folder", "forgetting asks once, says what it cannot undo, and takes the note off the page", "what was not read is named, and never reads as nothing kept"]
   - rule: A new-agent form never queries extensions; reopening the created agent shows the disabled library. Empty saved-agent lists link to Plugins & Skills in the same dialog; failures remain local. Removing a library item invalidates all agents' views.
     tested_by: ["a new agent shows the part after it is created", "an empty library links to the section", "an extension load failure is local", "library removal clears every agent view"]
   - rule: Character colours come from the shared character table; each agent form resolves unknown IDs to the base and always saves the chosen id with its other fields. The form states whether the desktop companion currently uses this agent; no native colour mutation is issued here.

@@ -485,7 +485,8 @@ components:
   ReplyText:
     signature: "(props: { text: string; live?: boolean }) => JSX.Element"
     # Declared in entry.tsx as a lazy wrapper around reply-text.tsx's renderer. An inline code word
-    # that names a file of the project opens it at its line (reply-code.tsx).
+    # that names a file of the project opens it at its line (reply-code.tsx), and a link to one of
+    # the app's pages opens in the app (page-links.ts, reply-link.tsx); every other link is Streamdown's.
   PlanCard:
     signature: "(props: { entry: ThreadEntry; projectId: string; decides: boolean; onPointAt: (plan: Plan, task:
       PlanTask) => void }) => JSX.Element"

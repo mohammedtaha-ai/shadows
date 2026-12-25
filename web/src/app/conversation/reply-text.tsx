@@ -4,16 +4,18 @@
 import { code } from '@streamdown/code'
 import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown'
 import { rehypeDirAuto } from './bidi'
+import { PAGE_LINK, rehypePageLinks } from './page-links'
 import { ReplyCode } from './reply-code'
+import { ReplyLink } from './reply-link'
 import { remarkSoftBreaks } from './soft-breaks'
 
 const plugins = { code }
-const components = { inlineCode: ReplyCode }
+const components = { inlineCode: ReplyCode, [PAGE_LINK]: ReplyLink }
 // Streamdown's markdown (GFM, code meta), then a single newline kept as a break.
 const remarkPlugins = [...Object.values(defaultRemarkPlugins), remarkSoftBreaks]
-// Streamdown's own plugins first (raw HTML, sanitising, hardening), then each
-// block's direction on what they leave.
-const rehypePlugins = [...Object.values(defaultRehypePlugins), rehypeDirAuto]
+// Streamdown's own plugins first (raw HTML, sanitising, hardening), then the links
+// to the app's pages and each block's direction on what they leave.
+const rehypePlugins = [...Object.values(defaultRehypePlugins), rehypePageLinks, rehypeDirAuto]
 
 /** While `live`, the text is still arriving: incomplete markdown is closed as
  * it streams and a purple cursor follows the last word. */
