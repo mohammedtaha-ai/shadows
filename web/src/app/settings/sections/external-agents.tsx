@@ -123,7 +123,7 @@ function ConnectionSetup({ issued, close }: { issued: IssuedConnection; close: (
         <label className="flex items-center gap-2 text-sm">
           {t('client')}
           <select value={client} onChange={event => setClient(event.currentTarget.value)}
-            className="rounded border border-border bg-background px-2 py-1">
+            className="rounded border border-input bg-background px-2 py-1">
             <option value="general">{t('generalSetup')}</option>
             <option value="codex">Codex</option>
             <option value="claude">Claude Code</option>
@@ -285,14 +285,14 @@ function WaitHooks({ connection, projects }: { connection: ExternalConnection; p
       <label className="flex items-center gap-2">
         {t('project')}
         <select value={projectId} onChange={event => setProjectId(event.currentTarget.value)}
-          className="rounded border border-border bg-background px-2 py-1">
+          className="rounded border border-input bg-background px-2 py-1">
           {allowed.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
         </select>
       </label>
       <label className="flex items-center gap-2">
         {t('client')}
         <select value={client} onChange={event => setClient(event.currentTarget.value as HookClient)}
-          className="rounded border border-border bg-background px-2 py-1">
+          className="rounded border border-input bg-background px-2 py-1">
           <option value="claude">Claude Code</option>
           <option value="codex">{t('codexDesktop')}</option>
         </select>
@@ -300,7 +300,7 @@ function WaitHooks({ connection, projects }: { connection: ExternalConnection; p
       <label className="flex items-center gap-2">
         {t('platform')}
         <select value={platform} onChange={event => setPlatform(event.currentTarget.value as HookPlatform)}
-          className="rounded border border-border bg-background px-2 py-1">
+          className="rounded border border-input bg-background px-2 py-1">
           <option value="windows">Windows</option>
           <option value="unix">{t('macLinux')}</option>
         </select>

@@ -49,20 +49,25 @@
   /* What floats over the page: the message box, menus and dialogs. */
   --palette-raised: #303030;
   --palette-border: #3d3d3d;
+  /* The edge of what a person can use: a field, an outlined button, the message box. It says
+   * where the control ends, so it stands 3:1 off every surface; a plain border does not. */
+  --palette-control: #7c7c7c;
   --palette-input: #242424;
 
   --palette-text: #f2f2f2;
-  --palette-text-secondary: #ababab;
-  /* 4.5:1 on the raised surface, the lightest one it is written on. */
-  --palette-text-muted: #989898;
+  --palette-text-secondary: #b7b7b7;
+  /* 4.5:1 on a selected row, the lightest surface it is written on. */
+  --palette-text-muted: #a7a7a7;
 
   /* The one filled button a screen leads with. */
   --palette-primary: #f2f2f2;
   --palette-primary-text: #191919;
 
   --palette-accent: #7c3aed;
-  --palette-accent-line: #a78bfa;
-  --palette-accent-soft: #454545;
+  --palette-accent-line: #b39dfb;
+  /* The focus ring: 3:1 off the dark page and off the light button it can surround. */
+  --palette-ring: #9a74f8;
+  --palette-accent-soft: #3c3c3c;
   --palette-accent-softer: #2d2d2d;
   --palette-accent-text: #f7f7f7;
   --palette-warning: #ffd384;
@@ -74,7 +79,7 @@
   --nylra-nib: #6a3fa0;
   --nylra-spark: #ffeaff;
 
-  --palette-danger: #ef4444;
+  --palette-danger: #f87171;
   --palette-danger-border: #7f1d1d;
   --palette-danger-text: #fca5a5;
   --palette-success: #10b981;
@@ -96,28 +101,30 @@ html[data-theme="light"] {
   --palette-card: #ffffff;
   --palette-raised: #ffffff;
   --palette-border: #d9d9d6;
+  --palette-control: #878784;
   --palette-input: #ffffff;
   --palette-text: #1f1f1e;
-  --palette-text-secondary: #565654;
-  --palette-text-muted: #696967;
+  --palette-text-secondary: #545452;
+  --palette-text-muted: #636361;
   --palette-primary: #1f1f1e;
   --palette-primary-text: #ffffff;
   --palette-accent: #6d28d9;
-  --palette-accent-line: #7c3aed;
+  --palette-accent-line: #6d28d9;
+  --palette-ring: #8b5cf6;
   --palette-accent-soft: #e2e2df;
   --palette-accent-softer: #ececea;
   --palette-accent-text: #1f1f1e;
-  --palette-warning: #845000;
+  --palette-warning: #7a4a00;
   --palette-star: #c6c6c1;
   --nylra-hi: #c43fd2;
   --nylra-mid: #a044cf;
   --nylra-lo: #7440de;
   --nylra-nib: #422265;
   --nylra-spark: #ffffff;
-  --palette-danger: #dc2626;
+  --palette-danger: #b91c1c;
   --palette-danger-border: #fecaca;
   --palette-danger-text: #991b1b;
-  --palette-success: #059669;
+  --palette-success: #046c4e;
   --palette-overlay: #1f1f1e40;
   --rail: color-mix(in srgb, var(--palette-sidebar) 95%, var(--palette-accent-line));
   --galaxy-ready: #0369a1;
@@ -148,8 +155,8 @@ html[data-theme="light"] {
 
   --destructive: var(--palette-danger);
   --border: var(--palette-border);
-  --input: var(--palette-border);
-  --ring: var(--palette-accent-line);
+  --input: var(--palette-control);
+  --ring: var(--palette-ring);
 
   /* The rail is one step under the sidebar beside it. */
   --rail: color-mix(in srgb, var(--palette-sidebar) 55%, var(--palette-background));
@@ -161,7 +168,7 @@ html[data-theme="light"] {
   --sidebar-accent: var(--palette-accent-softer);
   --sidebar-accent-foreground: var(--palette-accent-text);
   --sidebar-border: var(--palette-sidebar-border);
-  --sidebar-ring: var(--palette-accent-line);
+  --sidebar-ring: var(--palette-ring);
 
   /* Not in shadcn's set. */
   --faint-foreground: var(--palette-text-muted);
@@ -250,7 +257,7 @@ html[data-theme="light"] {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
     scrollbar-width: thin;
     scrollbar-color: var(--palette-border) transparent;
   }
@@ -276,6 +283,12 @@ html[data-theme="light"] {
   }
 }
 
+/* The components ask for the ring at half strength (`ring-ring/50`, shadcn's way), which leaves
+ * it under 3:1 on every surface. Unlayered, so this beats that utility and draws it whole. */
+[class*="ring-ring/"]:focus-within {
+  --tw-ring-color: var(--ring);
+}
+
 /* Surfaces, flat: a step of grey and a hairline say what sits on what. */
 .surface-panel {
   background: var(--palette-card);
@@ -287,6 +300,16 @@ html[data-theme="light"] {
 .surface-glow {
   background: var(--palette-raised);
   border: 1px solid var(--palette-border);
+}
+
+/* The message box is a raised surface a person writes in, so it wears a field's edge and
+ * shows the keyboard as a field does. */
+[data-composer-input] {
+  border-color: var(--input);
+}
+[data-composer-input]:has(textarea:focus) {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
 }
 
 /* The selected item in a row of choices. */

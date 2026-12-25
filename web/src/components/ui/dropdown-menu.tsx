@@ -69,8 +69,9 @@ function DropdownMenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Pro
   )
 }
 
+// Quieter words in the highlighted item take its full colour: greys read poorly on the wash.
 const itemClass =
-  "relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-foreground/16 data-highlighted:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+  "relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-foreground/14 data-highlighted:text-accent-foreground data-highlighted:[--faint-foreground:var(--accent-foreground)] data-highlighted:[--muted-foreground:var(--accent-foreground)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   return (
@@ -100,7 +101,7 @@ function DropdownMenuSubTrigger({ className, children, ...props }: MenuPrimitive
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
-      className={cn(itemClass, "data-popup-open:bg-foreground/16 data-popup-open:text-accent-foreground", className)}
+      className={cn(itemClass, "data-popup-open:bg-foreground/14 data-popup-open:text-accent-foreground data-popup-open:[--muted-foreground:var(--accent-foreground)]", className)}
       {...props}
     >
       {children}

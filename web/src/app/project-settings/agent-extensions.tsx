@@ -99,7 +99,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
       </button> : <div className="min-w-0 flex-1 break-words px-2">{label}</div>}
       <span className="text-xs text-muted-foreground">{scope === 'agent' ? t('scopeAgent') : scope === 'provider' ? t('scopeProvider') : t('scopeBlocked')}</span>
       {scope === 'agent' && !blocked && <input type="checkbox" role="switch" aria-label={item.name}
-        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/50 before:absolute before:start-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:start-[18px] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/70 before:absolute before:start-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:start-[18px] checked:before:bg-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         disabled={disabled || !data?.complete || (!!item.parent_key && !plugin?.enabled)}
         checked={enabled} onChange={() => change({role,item_key:item.key,item_revision:item.revision,enabled:!enabled})} />}
     </li>

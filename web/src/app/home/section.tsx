@@ -24,4 +24,5 @@ export function Nothing({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">{children}</p>
 }
 
-export const rowClass = 'flex w-full items-center gap-3 px-4 py-3 text-start outline-none transition-colors hover:bg-muted/70 focus-visible:bg-muted'
+/** The frame of `Rows` clips what leaves it, so the focus ring is drawn inside the row. */
+export const rowClass = 'flex w-full items-center gap-3 px-4 py-3 text-start outline-none transition-colors hover:bg-muted/70 focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'

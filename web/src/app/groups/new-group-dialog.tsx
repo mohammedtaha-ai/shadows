@@ -5,6 +5,7 @@ import { attemptFor, type Attempt } from '@/api/command-id'
 import { createGroup, groupKeys } from '@/api/groups'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { fieldClass } from '@/components/ui/input'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { groupsMessages } from './messages'
@@ -48,7 +49,7 @@ export function NewGroupDialog({ agents, onClose, onCreated }: {
           <label htmlFor="new-group-name" className="block">{t('groupName')}</label>
           <input id="new-group-name" dir="auto" value={name} maxLength={120} disabled={create.isPending}
             onChange={event => setName(event.target.value)}
-            className="w-full rounded-md border border-border bg-input px-3 py-2" />
+            className={fieldClass} />
           <fieldset className="max-h-56 space-y-2 overflow-y-auto" disabled={create.isPending}>
             <legend className="mb-1">{t('members')}</legend>
             {agents.map(agent => {
