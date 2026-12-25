@@ -1,13 +1,14 @@
 //! One job: a project's rows — the project itself and the modes it allows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
-use super::Projects;
 use super::directory::ProjectDirectory;
 use super::model::{Project, ProjectId, ToolAccess};
+use super::{Projects, RepositorySettings};
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use shadows_agent::policy;
 
@@ -334,6 +335,76 @@ impl ProjectsStore {
             })
             .await
     }
+
+    /// The files of the repository's settings the person accepted.
+    pub(super) async fn accepted_settings(
+        &self,
+        project: &ProjectId,
+    ) -> Result<BTreeSet<String>, StorageError> {
+        accepted_settings(&mut *self.storage.reader().acquire().await?, project).await
+    }
+
+    /// Replaces the accepted files, or clears them. `accepted` is `None` when what the person
+    /// was shown is gone: only a replay of an earlier command passes then, and `false` says the
+    /// command was refused with nothing written.
+    pub(super) async fn accept_settings(
+        &self,
+        ctx: &CommandContext,
+        project_id: &ProjectId,
+        accepted: Option<Option<Vec<String>>>,
+    ) -> Result<bool, StorageError> {
+        let (ctx, id, ts) = (ctx.clone(), project_id.clone(), Storage::now());
+        self.storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    if CommandContext::classify(conn, &ctx, "Project", id.as_str())
+                        .await?
+                        .is_some()
+                    {
+                        return Ok(true);
+                    }
+                    Projects::require_live_in(conn, &id).await?;
+                    let Some(accepted) = accepted else {
+                        return Ok(false);
+                    };
+                    let accepted = accepted
+                        .map(|files| serde_json::to_string(&files))
+                        .transpose()?;
+                    sqlx::query("UPDATE project SET accepted_settings = ? WHERE id = ?")
+                        .bind(accepted)
+                        .bind(id.as_str())
+                        .execute(&mut *conn)
+                        .await?;
+                    CommandContext::record_command(
+                        conn,
+                        &ctx,
+                        "Project",
+                        id.as_str(),
+                        "Project",
+                        id.as_str(),
+                        &ts,
+                    )
+                    .await?;
+                    Ok(true)
+                })
+            })
+            .await
+    }
+}
+
+async fn accepted_settings(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+) -> Result<BTreeSet<String>, StorageError> {
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT accepted_settings FROM project WHERE id = ?")
+            .bind(project.as_str())
+            .fetch_one(conn)
+            .await?;
+    let files = stored
+        .map(|files| serde_json::from_str(&files))
+        .transpose()?;
+    Ok(files.unwrap_or_default())
 }
 
 /// Deletes and reinserts the project's rows for each harness in `modes`.
@@ -563,6 +634,18 @@ impl Projects {
             .fetch_one(&mut *conn)
             .await?;
         Ok(ToolAccess::from_stored(&stored))
+    }
+
+    /// What a Claude Code session of a live project would load from the repository when it
+    /// opens in `folder`, with the person's acceptance in the caller's snapshot.
+    pub async fn repository_settings_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        folder: &Path,
+    ) -> Result<RepositorySettings, StorageError> {
+        Self::require_live_in(conn, project).await?;
+        let accepted = accepted_settings(conn, project).await?;
+        Self::settings_of(folder.to_path_buf(), accepted).await
     }
 
     /// Retained project metadata for plan previews that also describe removed projects.

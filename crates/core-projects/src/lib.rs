@@ -8,16 +8,18 @@
 //!
 //! `model` holds the types, `directory` the check that makes a
 //! `ProjectDirectory`, `harness_policy` which harness a thread or a project's
-//! modes may name, `browse` the disk a person picks from, and `store` the
-//! queries.
+//! modes may name, `browse` the disk a person picks from,
+//! `repository_settings` what the settings a repository carries would start,
+//! and `store` the queries.
 
 mod browse;
 mod directory;
 mod harness_policy;
 mod model;
+mod repository_settings;
 mod store;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -26,6 +28,7 @@ use shadows_agent::policy;
 pub use browse::{DirectoryEntry, DirectoryListing};
 pub use directory::{DirectoryError, ProjectDirectory};
 pub use model::{Project, ProjectId, ToolAccess};
+pub use repository_settings::{RepositorySettings, SettingsFile, SettingsItem, SettingsProblem};
 
 mod error;
 use core_db::{CommandContext, Storage, StorageError};
@@ -201,6 +204,58 @@ impl Projects {
         let params = serde_json::json!({ "project": project, "tools": tools });
         let c = CommandContext::user(command_id, "project.agent_tools", params);
         Ok(self.store.set_agent_tools(&c, project, tools).await?)
+    }
+
+    /// What the Claude Code settings in the project's folder would start, and
+    /// whether the person accepted exactly that. A project with no folder has none.
+    pub async fn repository_settings(
+        &self,
+        project: &ProjectId,
+    ) -> Result<RepositorySettings, ProjectsError> {
+        let folder = self.get(project).await?.directory;
+        let accepted = self.store.accepted_settings(project).await?;
+        Ok(match folder {
+            Some(folder) => Self::settings_of(folder.into(), accepted).await?,
+            None => RepositorySettings::default(),
+        })
+    }
+
+    /// Accepts the content `digest` names, or withdraws the acceptance when it is absent.
+    /// Refused when the files are no longer what `digest` names: the person accepts what they
+    /// were shown. "project.repository_settings", params { "project", "digest" }.
+    pub async fn accept_repository_settings(
+        &self,
+        command_id: String,
+        project: &ProjectId,
+        digest: Option<String>,
+    ) -> Result<RepositorySettings, ProjectsError> {
+        let params = serde_json::json!({ "project": project, "digest": digest });
+        let c = CommandContext::user(command_id, "project.repository_settings", params);
+        let now = self.repository_settings(project).await?;
+        let accepted = match &digest {
+            None => Some(None),
+            named => (now.digest == *named).then(|| now.accepted_files()),
+        };
+        if !self.store.accept_settings(&c, project, accepted).await? {
+            return Err(ProjectsError::SettingNotOffered {
+                what: "repository settings".into(),
+                id: digest.unwrap_or_default(),
+                detail: Some(
+                    "the files changed since they were shown: read them again before accepting"
+                        .into(),
+                ),
+            });
+        }
+        self.repository_settings(project).await
+    }
+
+    async fn settings_of(
+        folder: std::path::PathBuf,
+        accepted: BTreeSet<String>,
+    ) -> Result<RepositorySettings, StorageError> {
+        tokio::task::spawn_blocking(move || RepositorySettings::read(&folder, &accepted))
+            .await
+            .map_err(|_| StorageError::Unavailable("the project's settings were not read".into()))
     }
 
     /// A directory's immediate subdirectories, or the roots when `path` is
