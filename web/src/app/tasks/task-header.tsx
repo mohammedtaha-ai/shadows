@@ -2,7 +2,7 @@ import { partOf, taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { cn } from 'cn'
-import { Check, CircleCheck, Play } from 'lucide-react'
+import { Check, Play } from 'lucide-react'
 import { attemptFinishing, awaitingJudgment,stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -10,9 +10,10 @@ import { fieldClass } from '@/components/ui/input'
 import { ConfirmPanel } from '../confirm-panel'
 import { StopExecutor } from '../conversation'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ErrorLine, RefusalReason } from '../error-line'
+import { taskState } from '../task-state'
+import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
-import { useAttemptLabel } from './use-task-run'
 
 function needName(need: Need): string {
   return typeof need.task === 'number' ? taskLabel(need.task) : `${need.task.plan_id.slice(0, 8)} · ${taskLabel(need.task.task)}`
@@ -34,7 +35,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   onDone: (done: boolean, reason?: string) => void
 }) {
   const t = useMessages(tasksMessages)
-  const label = useAttemptLabel()
+  const handedBack = stoppedOnAdditionCap(run)
   const [reason, setReason] = useState('')
   const [skip, setSkip] = useState<string | null>(null)
   const conflict = JSON.stringify([run.latest?.id, run.start.clash])
@@ -47,22 +48,11 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         className="text-xs text-muted-foreground hover:underline">{planTitle}</Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <h1 dir="auto" className="text-xl font-semibold tracking-tight">{taskLabel(task)} · {title}</h1>
-        <span className="rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-foreground">
-          {label(run.latest)}
-        </span>
-        {awaitingJudgment(run) && (
-          <span className="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground">
-            {t('headerWaitingJudgment')}
-          </span>
-        )}
-        {stoppedOnAdditionCap(run) && (
-          <span className="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground">
-            {t('headerStoppedCap')}
-          </span>
-        )}
-        {run.done && <span className="inline-flex items-center gap-1.5 rounded-full border border-success/35 bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
-          <CircleCheck aria-hidden className="size-3.5" />{t('headerDone')}
-        </span>}
+        <TaskStateMark pill state={taskState({ done: run.done, attempt: run.latest?.state ?? null, handedBack,
+          // A divided task has no attempt to check: it runs its own checks after its parts.
+          checks: run.closing?.state ?? run.confirmation?.state })} />
+        {awaitingJudgment(run) && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
+        {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
       {run.author_waiting && (
         <p className="mt-2 text-xs text-muted-foreground">
@@ -87,8 +77,8 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden className="rtl:-scale-x-100" />{t('headerStart')}</Button>
         )}
         {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
-          <span dir="auto" className="text-xs text-muted-foreground">
-            {attemptFinishing(run) ? t('headerFinishing') : run.start.reason}
+          <span className="text-xs text-muted-foreground">
+            {attemptFinishing(run) ? t('headerFinishing') : <RefusalReason code={run.start.code} reason={run.start.reason} />}
           </span>
         )}
         <Button size="lg" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>

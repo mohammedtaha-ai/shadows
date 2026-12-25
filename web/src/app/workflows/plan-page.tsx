@@ -21,7 +21,10 @@ import {
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { workflowsMessages } from './messages'
+import { ReadLine } from '../read-line'
 import { SpentLine } from '../spent-line'
+import { TASK_STATE_LOOK, TONE_CLASS, progressState, useTaskStateWord } from '../task-state'
+import { TaskStateIcon } from '../task-state-mark'
 import { ApproveBar } from './approve-bar'
 import { TaskView } from './task-view'
 import { RecheckControl, RecheckLine } from './recheck-control'
@@ -313,9 +316,11 @@ function DeliveryLinks({ plan, projectId }: { plan: Plan; projectId: string }) {
 }
 
 /** Core's per-task progress: the count, a bar and one read-only mark per task that opens its page.
- * While the read is pending or fails the count shows "— done" and the error line says why. */
+ * With no answer the count shows "— done", no mark says how its task stands, and a line says whether the
+ * progress is still being read or could not be. */
 function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
   const t = useMessages(workflowsMessages)
+  const word = useTaskStateWord()
   const progress = useQuery(planProgressQuery(plan.id, plan.version))
   const usage = useQuery({ ...planUsageQuery(plan.id, plan.version), enabled: plan.state === 'Frozen' })
   const total = usage.data
@@ -330,30 +335,27 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
       {total !== undefined && (total.total.tokens !== null || total.total.tool_calls !== null || total.unknown > 0) &&
         <div aria-label={t('usageLabel')}><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>}
       <div role="progressbar" aria-label={t('tasksDone')} aria-valuemin={0} aria-valuemax={count}
-        aria-valuenow={done ?? 0}
+        aria-valuenow={done}
         className="h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-accent-line/20">
         <div className="h-full bg-success"
           style={{ width: done === undefined || count === 0 ? '0%' : `${(done / count) * 100}%` }} />
       </div>
       <div className="flex flex-wrap gap-1">
         {plan.tasks.map((item) => {
-          const row = rows?.find((r) => r.task === item.number)
-          const mark = row === undefined ? null : row.done ? 'done' : row.state === 'running' ? 'running' : 'not started'
-          const markText = mark === null ? null : t(mark === 'done' ? 'markDone' : mark === 'running' ? 'markRunning' : 'markNotStarted')
+          const state = progressState(progress, item.number)
+          const tone = TONE_CLASS[TASK_STATE_LOOK[state].tone]
+          const label = taskLabel(item.number)
           return (
             <Link key={item.id} to="/projects/$projectId/workflows/$workflowId"
               params={{ projectId, workflowId: plan.id }} search={{ task: item.number, selected: item.number }}
-              title={markText === null ? item.title : `${item.title} · ${markText}`} data-mark={mark ?? undefined}
-              className={cn('rounded border px-1.5 py-0.5 font-mono text-2xs',
-                mark === 'done' && 'border-success/40 bg-success/10 text-success',
-                mark === 'running' && 'animate-pulse border-accent-line/50 bg-accent-line/10 text-accent-line',
-                mark !== 'done' && mark !== 'running' && 'border-border text-faint-foreground')}>
-              {taskLabel(item.number)}
+              aria-label={`${label} · ${item.title} · ${word(state)}`} title={`${item.title} · ${word(state)}`} data-mark={state}
+              className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-2xs', tone.text, tone.pill)}>
+              <TaskStateIcon state={state} className="size-3" />{label}
             </Link>
           )
         })}
       </div>
-      {progress.isError && <ErrorLine error={progress.error} />}
+      <ReadLine read={progress} reading={t('progressReading')} unread={t('progressUnread')} />
       {usage.isError && <ErrorLine error={usage.error} />}
     </section>
   )

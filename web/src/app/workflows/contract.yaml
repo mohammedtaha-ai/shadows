@@ -336,14 +336,14 @@ obligations:
 
   - rule: >
       A linked task card shows what Runs holds for the task in the exact version on the
-      card: Done, Committed, Running, Stopped, Interrupted, Failed or Not started, read
-      with planProgressQuery, which cards of one version share, and worded by taskStatusLabel. The plan's task preview
+      card, read with planProgressQuery, which cards of one version share, and told by
+      app/task-state.ts, the one owner of a task state's word, icon and tone. The plan's task preview
       state is never shown. A Draft version shows Draft; a broken or unresolved card
       shows Unavailable beside its reason; a failed read or a task missing from the
-      answer shows Status unavailable.
+      answer shows Could not be read.
     tested_by:
       - shows a linked task card the status Runs holds for its exact version, not its plan preview
-      - says a linked task status is unavailable when its progress read fails
+      - says a linked task status could not be read when its progress read fails
 
   - rule: >
       One ThreadStream is shared by every watcher of a thread, and it closes when the
@@ -393,32 +393,40 @@ obligations:
 
   - rule: >
       The plan's progress block shows Core's read (planProgressQuery): "N tasks · M done"
-      with M the tasks marked done, a bar at M / N and one read-only mark per task
-      (done, running or not started) linking to that task's page. While the read is
-      pending or fails it shows "— done" and the error line, never a client-side guess.
+      with M the tasks marked done, a bar at M / N and one read-only mark per task, linking to that
+      task's page, whose icon and accessible name say where it stands (app/task-state.ts). Only a task
+      with no attempt reads Not started; a commit nobody judged reads Waits for review, never as a success.
+      Without an answer it shows "— done", no mark says how its task stands and the bar holds no value; a line
+      says whether the progress is still being read or could not be. After a failed refresh the last answer
+      stays, with the moment it was read (app/read-line.tsx).
       The inspect panel's acceptance bar stays inside Planned: acceptance ticks are not saved.
-    tested_by: draws the progress Core gives (plan-page.test.tsx) and shows "— done" while the progress read fails
+    tested_by: draws the progress Core gives, shows "— done" and the error while the progress read fails, says where each begun task stands, says the same in Arabic, tells progress still being read, progress that could not be read and progress read earlier apart (plan-page.test.tsx)
+    note: >
+      The progress answer carries no check result, so a task whose check did not pass reads Waits for review here
+      and A check did not pass on its own page.
 
 
   - rule: >
       The plan header's Recheck project button (after Continue this plan, before Archive) asks Core to recheck
-      the project with one command id per click. The line Last project recheck HH:MM with Core's passed, failed
-      and not-run counts (failed in the danger colour only above 0) sits beside the progress block, and is absent
-      when the project had no recheck. While the newest batch counts rows unfinished the button reads Rechecking…
+      the project with one command id per click. The line Last project recheck, with its date and time, sits beside
+      the progress block and counts every way a check ended (RecheckCounts: passed always; failed, timed out,
+      inconclusive, not run and left when a check had it). It is absent only when Core answers that the project had
+      no recheck: a read still pending or failed says so. While the newest batch counts rows unfinished the button reads Rechecking…
       in its place, as Rechecking… N of M rows finished, and the project stream's RecheckStarted and RecheckFinished refresh it; the page does not poll.
-    tested_by: the_terminal_icon_toggles_the_panel_beside_the_last_result, a_started_recheck_tells_the_page_to_open_the_panel, idle_with_a_last_result_shows_the_counts_and_the_button, no_failures_leaves_the_failed_count_out, no_result_shows_the_button_and_no_line, running_replaces_the_button_and_is_not_polled, a_click_posts_once_with_a_command_id (recheck-control.test.tsx)
+    tested_by: the_terminal_icon_toggles_the_panel_beside_the_last_result, a_started_recheck_tells_the_page_to_open_the_panel, idle_with_a_last_result_shows_the_counts_and_the_button, no_failures_leaves_the_failed_count_out, checks_that_proved_nothing_are_told_beside_the_passed_ones, a_last_result_still_being_read_or_unreadable_says_so, no_result_shows_the_button_and_no_line, running_replaces_the_button_and_is_not_polled, a_click_posts_once_with_a_command_id (recheck-control.test.tsx)
 
   - rule: >
       The recheck panel sits under the plan graph, which gets shorter, and shows the project's newest batch: Project
-      recheck, who began it and when, Core's passed, failed and left counts, and a chevron that closes it. Its left
-      column lists every check (task and command) with a state icon; the right side shows the selected check's output
+      recheck, who began it with its date and time, the same counts as the line, and a chevron that closes it. Its
+      left column lists every check (task and command) with an icon and word of its own for each way it ended, so
+      the rows and the counts agree; checks still being read or unreadable say so. The right side shows the selected check's output
       in the mono font, Core's stored output once the row finished and the streamed text while it runs, kept scrolled
       to the end. The running check is selected until the person picks another. Recheck project opens the panel; the
       terminal icon beside Last project recheck opens and closes it at any time. The panel never makes the page
       taller than the window: it is 18rem tall at most; in a short window the plan graph shrinks to zero first,
       then the panel shrinks with the space left, down to nothing, clipping what does not fit; and everything in
       its check list, hidden state labels included, stays inside the list.
-    tested_by: shows_who_began_it_and_the_counts_and_one_line_per_check, live_chunks_append_to_the_running_check_which_is_selected_first, selecting_a_finished_check_shows_its_stored_output, the_checks_list_contains_its_hidden_state_labels, the_panel_gives_way_to_a_short_window, the_chevron_closes_the_panel (recheck-panel.test.tsx)
+    tested_by: shows_who_began_it_and_the_counts_and_one_line_per_check, the_counts_and_the_rows_tell_a_check_that_proved_nothing_alike, checks_that_could_not_be_read_do_not_look_like_no_checks, live_chunks_append_to_the_running_check_which_is_selected_first, selecting_a_finished_check_shows_its_stored_output, the_checks_list_contains_its_hidden_state_labels, the_panel_gives_way_to_a_short_window, the_chevron_closes_the_panel (recheck-panel.test.tsx)
 
 
 # ── agreements ───────────────────────────────────────────────────────────────
@@ -582,12 +590,12 @@ tests:
   - name: shows a linked task card the status Runs holds for its exact version, not its plan preview
     checks: >
       Six cards whose previews say Pending: v2 tasks done, committed, not started and
-      running read 'Done · v2', 'Committed · v2', 'Not started · v2' and 'Running · v2';
+      running read 'Done · v2', 'Waits for review · v2', 'Not started · v2' and 'Working · v2';
       a Draft card reads 'Draft · v1'; a broken card keeps its reason. 'Pending' never
       shows, and the four v2 cards make one progress read.
-  - name: says a linked task status is unavailable when its progress read fails
+  - name: says a linked task status could not be read when its progress read fails
     checks: >
-      A 500 from the version's progress read shows 'Status unavailable · v2'.
+      A 500 from the version's progress read shows 'Could not be read · v2'.
   - name: keeps another open projects sidebar current without duplicating the active project stream
     checks: >
       Opening another project's section yields one stream for p1 and one for p2. A

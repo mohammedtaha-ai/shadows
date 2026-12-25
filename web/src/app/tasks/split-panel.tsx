@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, Split } from 'lucide-react'
+import { Split } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
-import { type AttemptState, type CheckOutcome, type ClosingRun, type TaskRun, closeSplit, invalidateRuns, unsplitTask } from '@/api/runs'
+import { type CheckOutcome, type ClosingRun, type TaskRun, closeSplit, invalidateRuns, unsplitTask } from '@/api/runs'
 import { taskLabel } from '@/api/task-label'
 import { type Plan, type PlanTask, invalidateWorkflows, planProgressQuery, savePlanAnswer } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
+import { progressState } from '../task-state'
+import { TaskStateMark } from '../task-state-mark'
 import { SplitDialog } from './split-dialog'
 import { useMessages } from '@/i18n'
 import { tasksMessages } from '../tasks-messages'
@@ -21,9 +24,6 @@ const OUTCOME_KEYS = {
 const CLOSING = {
   waiting: 'closingWaiting', running: 'closingRunning', passed: 'closingPassed', not_passed: 'closingNotPassed',
 } as const satisfies Record<Exclude<ClosingRun['state'], 'none'>, string>
-const PART_STATES = {
-  running: 'stateRunning', committed: 'stateCommitted', stopped: 'stateStopped', interrupted: 'stateInterrupted', failed: 'stateFailed',
-} as const satisfies Record<AttemptState, string>
 
 /** A divided task's parts and how it closes, and the way to divide one nothing has begun. */
 export function SplitPanel({ projectId, plan, task, run }: {
@@ -88,10 +88,6 @@ function Parts({ projectId, plan, task, parts, run, onSplitMore }: {
   })
   const rows = new Map(progress.data?.map(row => [row.task, row]))
   const untouched = parts.every(part => { const row = rows.get(part); return row !== undefined && !row.done && row.state === null })
-  const word = (part: number) => {
-    const row = rows.get(part)
-    return row === undefined ? '' : row.done ? t('partDone') : row.state === null ? t('partNotStarted') : t(PART_STATES[row.state])
-  }
   return <>
     <div className="flex flex-wrap items-center gap-2">
       <h3 className="me-auto text-sm font-semibold">{t('itsParts')}</h3>
@@ -101,9 +97,10 @@ function Parts({ projectId, plan, task, parts, run, onSplitMore }: {
     <ul className="mt-1 space-y-1">
       {parts.map(part => <li key={part} className="flex items-center gap-2">
         <TaskLink projectId={projectId} plan={plan} task={part} />
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">{word(part)}{rows.get(part)?.done === true && <Check aria-hidden className="size-3 text-success" />}</span>
+        <TaskStateMark state={progressState(progress, part)} />
       </li>)}
     </ul>
+    <ReadLine read={progress} reading={t('partsReading')} unread={t('partsUnread')} />
     {run.closing && <div className="mt-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
         <p className={run.closing.state === 'not_passed' ? 'text-warning' : 'text-muted-foreground'}>{run.closing.state !== 'none' && t(CLOSING[run.closing.state])}</p>

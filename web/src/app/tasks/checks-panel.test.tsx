@@ -43,6 +43,17 @@ it.each([
   await until(() => a.text().includes(label))
 })
 
+// Core counts a contract check that could not run as passed; the page never says so above its "not run" row.
+const contract = { ...check, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'not_run' as const }
+it.each([
+  ['its only check did not run', [contract], 'Nothing was proved: no check ran'],
+  ['one of its checks did not run', [check, contract], 'Not every check ran: 1 passed, 1 not run at 123abcd'],
+])('does not call an attempt passed when %s', async (_name, checks, headline) => {
+  const a = await open(() => ({ confirmation: { state: 'passed', waiting_for: null, head: '123abcd89' }, checks }))
+  await until(() => a.text().includes('Confirmed: not run'))
+  expect(document.querySelector('section[aria-label="Checks"] [role="status"]')?.textContent).toBe(headline)
+})
+
 it('shows the distinct and moved HEADs on their check rows', async () => {
   const a = await open(() => ({ confirmation: { state: 'not_passed', waiting_for: null, head: null }, checks: [
     check,

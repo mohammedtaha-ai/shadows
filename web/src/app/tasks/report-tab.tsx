@@ -3,24 +3,19 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, GitCommitHorizontal } from 'lucide-react'
 import { type Attempt, type AttemptUsage, planUsageQuery } from '@/api/runs'
-import { useLocale, useMessages } from '@/i18n'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { useMoment } from '../moment'
+import { AttemptMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
 import { SpentLine } from '../spent-line'
 import { BriefPanel } from './brief-panel'
 import { ConflictPanel } from './conflict-panel'
 import { ChecksPanel } from './checks-panel'
-import { useAttemptLabel } from './use-task-run'
-
-function attemptTime(value: string, locale: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(locale === 'en' ? undefined : locale, { dateStyle: 'medium', timeStyle: 'short' })
-}
 
 function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage?: AttemptUsage }) {
   const t = useMessages(tasksMessages)
-  const { locale } = useLocale()
-  const label = useAttemptLabel()
+  const moment = useMoment()
   const [open, setOpen] = useState(linked)
   const ref = useRef<HTMLLIElement>(null)
   const detailsId = `attempt-${a.id}-details`
@@ -33,7 +28,7 @@ function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage
         className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-4 rounded-t-xl bg-muted/30 px-4 py-3 text-start transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-sm font-semibold text-foreground">{t('reportAttempt', { n: a.number })}</span>
-          <span className="rounded-full border border-accent-line/25 bg-accent-line/10 px-2 py-0.5 text-xs font-medium text-accent-line">{label(a)}</span>
+          <AttemptMark state={a.state} />
           <span className="text-xs text-muted-foreground">{t('reportModel')} <span dir="ltr" className="font-mono text-foreground">{a.model}</span></span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-foreground">
@@ -51,8 +46,8 @@ function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage
         <p dir="auto" aria-label={a.origin === 'checks' ? t('reportCheckReturn') : t('reportPlannerAddition')} className="mt-1 whitespace-pre-wrap break-words">{a.addition}</p>
       )}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-        <span>{t('reportStarted')} <time dateTime={a.started_at} title={a.started_at}>{attemptTime(a.started_at, locale)}</time></span>
-        {a.ended_at !== null && <span>{t('reportEnded')} <time dateTime={a.ended_at} title={a.ended_at}>{attemptTime(a.ended_at, locale)}</time></span>}
+        <span>{t('reportStarted')} <time dateTime={a.started_at} title={a.started_at}>{moment(a.started_at)}</time></span>
+        {a.ended_at !== null && <span>{t('reportEnded')} <time dateTime={a.ended_at} title={a.ended_at}>{moment(a.ended_at)}</time></span>}
       </div>
       {a.commit !== null && <div className="flex items-start gap-2 text-xs text-muted-foreground">
         <GitCommitHorizontal aria-hidden className="mt-0.5 size-4 shrink-0" />

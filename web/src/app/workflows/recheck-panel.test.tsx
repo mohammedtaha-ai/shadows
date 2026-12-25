@@ -36,10 +36,11 @@ class FakeSource {
   send(type: string, data: object) { this.listeners.get(type)?.(new MessageEvent(type, { data: JSON.stringify(data) })) }
 }
 
-async function draw(onClose = () => { /* closed */ }) {
+async function draw(onClose = () => { /* closed */ }, batch = last, checks: RecheckRow[] | null = rows) {
   vi.stubGlobal('EventSource', FakeSource)
   vi.stubGlobal('fetch', async (request: Request) =>
-    Response.json(new URL(request.url).pathname.endsWith('/recheck') ? last : rows))
+    new URL(request.url).pathname.endsWith('/recheck') ? Response.json(batch) : checks !== null ? Response.json(checks)
+      : Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'storage is unavailable' }, { status: 500 }))
   const host = document.createElement('div')
   document.body.append(host)
   await act(async () => createRoot(host).render(<QueryClientProvider client={new QueryClient()}>
@@ -55,6 +56,23 @@ it('shows_who_began_it_and_the_counts_and_one_line_per_check', async () => {
   expect(host.textContent).toContain('You asked')
   expect(host.textContent).toContain('1 passed · 1 failed · 1 left')
   expect(host.querySelectorAll('li')).toHaveLength(3)
+})
+
+it('the_counts_and_the_rows_tell_a_check_that_proved_nothing_alike', async () => {
+  const host = await draw(undefined, { ...last, finished_at: '2026-11-24T09:05:00Z',
+    counts: { passed: 1, failed: 0, timed_out: 1, inconclusive: 1, not_run: 1, unfinished: 0 } }, [
+    row(1, { outcome: 'passed' }), row(2, { outcome: 'timed_out' }), row(3, { outcome: 'inconclusive' }), row(4, { outcome: 'not_run' }),
+  ])
+  expect(host.querySelector('header')?.textContent).toContain('1 passed · 1 timed out · 1 inconclusive · 1 not run')
+  expect(host.querySelector('header')?.textContent).not.toContain('failed')
+  expect([...host.querySelectorAll('li')].map(line => line.textContent?.split('T')[0]))
+    .toEqual(['passed', 'timed out', 'inconclusive', 'not run'])
+  expect(host.querySelector('header')?.textContent).toMatch(/You asked at .*2026/)
+})
+
+it('checks_that_could_not_be_read_do_not_look_like_no_checks', async () => {
+  const host = await draw(undefined, last, null)
+  expect(host.textContent).toContain('The checks could not be read.')
 })
 
 it('live_chunks_append_to_the_running_check_which_is_selected_first', async () => {

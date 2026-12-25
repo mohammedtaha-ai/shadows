@@ -7,6 +7,7 @@ import { refusedByClash } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { tasksMessages } from '../tasks-messages'
 import { AttemptFiles, SavedAttempts } from './attempt-files'
 import { DetailsTab } from './details-tab'
@@ -45,7 +46,8 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   if (run.data === undefined || plan.data === undefined) {
     return (
       <div className="p-6 text-sm text-faint-foreground">
-        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label={t('taskLoading')} layout="detail" />}
+        {failure !== null ? <div className="space-y-1"><p>{t('taskUnread')}</p><ErrorLine error={failure} /></div>
+          : <SkeletonContent label={t('taskLoading')} layout="detail" />}
       </div>
     )
   }
@@ -66,6 +68,9 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         title={planTask.title} run={run.data} error={actionError} busy={busy}
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
+      <div className="mx-auto w-full max-w-5xl px-4 pb-3 empty:hidden sm:px-8">
+        <ReadLine read={run} reading={t('taskLoading')} unread={t('taskUnread')} />
+      </div>
       <SplitPanel projectId={projectId} plan={plan.data} task={planTask} run={run.data} />
       <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('Run') }} />
       <div className="border-b border-border"><div role="tablist" className="mx-auto w-full max-w-5xl px-4 sm:px-8 flex gap-1">
@@ -85,8 +90,13 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
           <RunTab key={'thread-' + active?.id} attempt={active} projectId={projectId} />
         </>}
         {tab === 'Diff' && <DiffTab attempt={run.data.latest} />}
-        {tab === 'Report' && <ReportTab attempts={attempts.data ?? []} workflowId={workflowId}
-          version={version} task={taskNumber} />}
+        {tab === 'Report' && <>
+          <div className="px-6 pt-4 empty:hidden">
+            <ReadLine read={attempts} reading={t('attemptsReading')} unread={t('attemptsUnread')} />
+          </div>
+          {attempts.data !== undefined && <ReportTab attempts={attempts.data} workflowId={workflowId}
+            version={version} task={taskNumber} />}
+        </>}
       </div>
     </div>
   )

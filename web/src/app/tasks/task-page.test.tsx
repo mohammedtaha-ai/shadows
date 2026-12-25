@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/error'
+import type { Person } from '@/api/person'
 import type { DesignElement } from '@/api/project-state'
 import { type Attempt, type AttemptBrief, type TaskRun, taskRunQuery } from '@/api/runs'
 import { agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, userEntry } from '@/test/contract-fixtures'
@@ -253,7 +254,7 @@ describe('the task page', () => {
     await until(() => a.button('Stop') !== undefined)
     expect(a.bodies).toContainEqual(expect.objectContaining({ harness: 'claude-code', model: 'fake-small', effort: 'low' }))
     expect(a.bodies.at(-1)).toEqual({ command_id: expect.any(String) })
-    expect(a.text()).toContain('Running')
+    expect(a.text()).toContain('Working')
   })
 
   it('keeps the saved choice through a lost save and renders the backend refusal on retry', async () => {
@@ -322,7 +323,7 @@ describe('the task page', () => {
     await act(async () => source.caughtUp(0))
     await click(a.button('Start'))
     await act(async () => source.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a2' }))
-    await until(() => a.text().includes('Running') && a.button('Stop') !== undefined)
+    await until(() => a.text().includes('Working') && a.button('Stop') !== undefined)
     expect(a.text()).not.toContain('Stopped')
     await act(async () => { held.answer?.() })
   })
@@ -632,7 +633,7 @@ describe('the task page', () => {
         return Response.json(taskRun({ latest: attempt({ state: 'committed', commit: 'abc123', addition: 'Finish the checks.' }) }))
       },
     })))
-    await until(() => a.text().includes('Committed'))
+    await until(() => a.text().includes('Back to you'))
     const before = reads
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 2500)) })
     expect(a.text()).not.toContain("Waiting for the Planner's judgment")
@@ -645,8 +646,52 @@ describe('the task page', () => {
     const a = (app = await startApp(PAGE, answers({
       taskRun: taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), done: true }),
     })))
-    await until(() => a.text().includes('Committed'))
+    await until(() => a.text().includes('Done'))
     expect(a.text()).not.toContain("Waiting for the Planner's judgment")
+  })
+
+  const confirmation = (state: NonNullable<TaskRun['confirmation']>['state']) => ({ state, head: null, waiting_for: null })
+  it.each([
+    ['a commit nobody judged', { latest: attempt({ state: 'committed' }) }, 'Waits for review', 'تنتظر المراجعة'],
+    ['a commit whose check did not pass', { latest: attempt({ state: 'committed' }), confirmation: confirmation('not_passed') },
+      'A check did not pass', 'لم ينجح فحص'],
+    ['a task done over a check that did not pass',
+      { done: true, latest: attempt({ state: 'committed' }), confirmation: confirmation('not_passed') },
+      'Done, but a check did not pass', 'مكتملة، ولم ينجح فحص'],
+    ['a divided task whose own checks did not pass', { closing: { state: 'not_passed', checks: [] } },
+      'A check did not pass', 'لم ينجح فحص'],
+    ['an attempt a restart cut', { latest: attempt({ state: 'interrupted' }) }, 'Cut by a restart', 'قطعتها إعادة التشغيل'],
+  ] satisfies [string, Partial<TaskRun>, string, string][])('the_header_names_%s_once_in_each_language', async (_name, extra, english, arabic) => {
+    for (const [language, words] of [['en', english], ['ar', arabic]] as const) {
+      const person: Person = { name: null, aylul_calls_me: null, language, theme: 'system', updated_at: null }
+      const a = (app = await startApp(PAGE, answers({ taskRun: taskRun(extra), person }), person))
+      await until(() => a.container.querySelector('header h1') !== null)
+      const states = [...a.container.querySelectorAll('header [data-task-state]')]
+      expect(states.map(state => state.textContent)).toEqual([words])
+      // Only a task that is done, with nothing against it, wears the colour of success.
+      expect(states[0]?.className).not.toContain('success')
+      a.unmount()
+      app = null
+    }
+  })
+
+  it('an_arabic_page_says_why_start_is_refused_in_arabic_before_cores_text', async () => {
+    const person: Person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null }
+    const start = { clash: [], allowed: false, code: 'waiting', reason: 'the task waits for T2' }
+    const a = (app = await startApp(PAGE, answers({ taskRun: taskRun({ start }), person }), person))
+    await until(() => a.text().includes('the task waits for T2'))
+    expect(a.text()).toContain('هذه المهمة تنتظر مهمة أخرى قبلها.النص الأصلي: the task waits for T2')
+  })
+
+  it('attempts_that_could_not_be_read_do_not_look_like_none', async () => {
+    const a = (app = await startApp(PAGE, answers({
+      taskRun: taskRun({ latest: attempt({ state: 'failed' }) }),
+      attempts: () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'storage is unavailable' }, { status: 500 }),
+    })))
+    await until(() => a.button('Report') !== undefined)
+    await click(a.button('Report'))
+    await until(() => a.text().includes('The attempts could not be read.'))
+    expect(a.text()).not.toContain('No attempts yet')
   })
 
   it.each([

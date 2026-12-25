@@ -4,44 +4,47 @@
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { Check, ChevronDown, CircleDashed, Loader, Minus, X } from 'lucide-react'
+import { Check, ChevronDown, CircleDashed, CircleQuestionMark, Loader, type LucideIcon, Minus, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { type LastRecheck, type RecheckRow, lastRecheckQuery, recheckRowsQuery } from '@/api/runs'
+import { type CheckOutcome, type LastRecheck, type RecheckRow, lastRecheckQuery, recheckRowsQuery } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import { rowKey, useRecheckOutput } from '@/stream'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { useMoment } from '../moment'
+import { ReadLine } from '../read-line'
 import { workflowsMessages } from './messages'
+import { RecheckCounts } from './recheck-counts'
 
-type RowState = 'passed' | 'failed' | 'running' | 'waiting' | 'not run'
+type RowState = CheckOutcome | 'running' | 'waiting'
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
-
-const ROW_KEYS = {
-  passed: 'rowPassed', failed: 'rowFailed', running: 'rowRunning', waiting: 'rowWaiting', 'not run': 'rowNotRun',
-} as const satisfies Record<RowState, string>
+/** `told` shows the word beside the icon: a check that did not pass is not left to its icon. */
+const ROWS = {
+  passed: { icon: Check, words: 'rowPassed', tone: 'text-success', told: false },
+  failed: { icon: X, words: 'rowFailed', tone: 'text-destructive', told: true },
+  timed_out: { icon: Timer, words: 'rowTimedOut', tone: 'text-warning', told: true },
+  inconclusive: { icon: CircleQuestionMark, words: 'rowInconclusive', tone: 'text-warning', told: true },
+  not_run: { icon: Minus, words: 'rowNotRun', tone: 'text-muted-foreground', told: true },
+  running: { icon: Loader, words: 'rowRunning', tone: 'text-accent-line', told: false },
+  waiting: { icon: CircleDashed, words: 'rowWaiting', tone: 'text-faint-foreground', told: false },
+} as const satisfies Record<RowState, { icon: LucideIcon; words: string; tone: string; told: boolean }>
 
 function stateOf(row: RecheckRow, live: string | null): RowState {
-  if (row.outcome === 'passed') return 'passed'
-  if (row.outcome === 'not_run') return 'not run'
-  if (row.outcome != null) return 'failed'
-  return row.started_at !== null || rowKey(row) === live ? 'running' : 'waiting'
+  return row.outcome ?? (row.started_at !== null || rowKey(row) === live ? 'running' : 'waiting')
 }
 
-function StateIcon({ state }: { state: RowState }) {
-  const className = 'size-3.5 shrink-0'
-  switch (state) {
-    case 'passed': return <Check aria-hidden className={cn(className, 'text-success')} />
-    case 'failed': return <X aria-hidden className={cn(className, 'text-destructive')} />
-    case 'running': return <Loader aria-hidden className={cn(className, 'animate-spin text-accent-line')} />
-    case 'waiting': return <CircleDashed aria-hidden className={cn(className, 'text-faint-foreground')} />
-    case 'not run': return <Minus aria-hidden className={cn(className, 'text-faint-foreground')} />
-  }
+function RowMark({ state }: { state: RowState }) {
+  const t = useMessages(workflowsMessages)
+  const { icon: Icon, words, tone, told } = ROWS[state]
+  return <>
+    <Icon aria-hidden className={cn('size-3.5 shrink-0', tone, state === 'running' && 'motion-safe:animate-spin')} />
+    <span className={told ? cn('shrink-0', tone) : 'sr-only'}>{t(words)}</span>
+  </>
 }
 
 /** The panel; nothing while the project has had no recheck. */
 export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onClose: () => void }) {
   const t = useMessages(workflowsMessages)
+  const moment = useMoment()
   const whoBegan = (began: LastRecheck['began']): string => began.kind === 'person' ? t('beganPerson')
     : began.kind === 'planner' ? t('beganPlanner') : t('beganTask', { task: taskLabel(began.task), plan: began.plan_title })
   const { data: last } = useQuery(lastRecheckQuery(workflowId))
@@ -66,7 +69,6 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
   }, [text, key, running])
 
   if (last == null) return null
-  const { passed, failed, unfinished } = last.counts
   return (
     // At most 18rem, and it gives way to a short window: the graph above (no basis) reaches zero first, then
     // this shrinks, down to nothing, so the plan page never grows past the window.
@@ -75,16 +77,16 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
       <header className="flex items-center gap-3 border-b border-border px-4 py-1.5 text-xs">
         <h2 className="font-semibold">{t('recheckPanel')}</h2>
         <span className="text-muted-foreground">
-          {t('recheckAt', { who: whoBegan(last.began), time: clock.format(new Date(last.created_at)) })}
+          {t('recheckAt', { who: whoBegan(last.began), time: moment(last.created_at) })}
         </span>
-        <span className="ms-auto tabular-nums text-muted-foreground">
-          {t('recheckPassedN', { n: passed })} · <span className={failed > 0 ? 'text-destructive' : undefined}>{t('recheckFailed', { failed })}</span> · {t('recheckLeftN', { n: unfinished })}
-        </span>
+        <span className="ms-auto tabular-nums text-muted-foreground"><RecheckCounts counts={last.counts} /></span>
         <Button variant="ghost" size="icon-sm" aria-label={t('recheckClosePanel')} onClick={onClose}>
           <ChevronDown aria-hidden className="size-4" />
         </Button>
       </header>
-      {rows.isError && <div className="px-4 py-1"><ErrorLine error={rows.error} /></div>}
+      <div className="px-4 py-1 empty:hidden">
+        <ReadLine read={rows} reading={t('recheckRowsReading')} unread={t('recheckRowsUnread')} />
+      </div>
       <div className="flex min-h-0 flex-1">
         {/* `relative`: each row's screen-reader state is absolutely placed, and without a positioned list its
             box escapes this scroller to the page's `main`, which then overflows the window. */}
@@ -98,8 +100,7 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
                   onClick={() => { if (recheckId !== undefined) setPicked({ recheck: recheckId, key: rowId }) }}
                   className={cn('flex w-full items-center gap-2 px-3 py-1 text-start text-xs hover:bg-accent/40',
                     rowId === key && 'bg-accent/60')}>
-                  <StateIcon state={state} />
-                  <span className="sr-only">{t(ROW_KEYS[state])}</span>
+                  <RowMark state={state} />
                   <span className="shrink-0 font-mono text-2xs text-muted-foreground">{taskLabel(row.task)}</span>
                   <span className="truncate font-mono">{row.command === '' ? row.check_id : row.command}</span>
                 </button>

@@ -4,7 +4,8 @@ import type { FitViewOptions } from '@xyflow/react'
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ElementPin, ElementView } from '@/api/project-state'
-import type { Plan, PlanVersions } from '@/api/workflows'
+import type { Person } from '@/api/person'
+import { planProgressQuery, type Plan, type PlanVersions } from '@/api/workflows'
 import { answers } from '@/test/fake-daemon'
 import { planFixture, planListing, planTask, taskProgress } from '@/test/contract-fixtures'
 import { FakeResizeObserver, resize } from '@/test/fake-resize-observer'
@@ -284,7 +285,7 @@ describe('the plan page', () => {
     expect(bar?.firstElementChild?.getAttribute('style')).toContain('33.3')
     const marks = [...block?.querySelectorAll('a') ?? []]
     expect(marks.map((m) => m.textContent)).toEqual(['T1', 'T2', 'T3'])
-    expect(marks.map((m) => m.getAttribute('data-mark'))).toEqual(['done', 'running', 'not started'])
+    expect(marks.map((m) => m.getAttribute('data-mark'))).toEqual(['done', 'working', 'not_started'])
     expect(marks[1]?.getAttribute('href')).toContain('task=2')
   })
 
@@ -294,6 +295,57 @@ describe('the plan page', () => {
     ) })))
     await until(() => a.text().includes('progress is unavailable'))
     expect(a.text()).toContain('2 tasks · — done')
+  })
+
+  // What each task's mark in the plan header says of it, to a screen reader and on hover.
+  const marks = () => [...document.querySelectorAll('section[aria-label="Plan progress"] a, section[aria-label="تقدّم الخطة"] a')]
+    .map(mark => mark.getAttribute('aria-label') ?? mark.getAttribute('title') ?? '')
+  const begun = planFixture({ state: 'Frozen', tasks: [1, 2, 3, 4, 5].map(n => planTask(n, `Step ${n}`)) })
+  const begunProgress = [taskProgress(1, { state: 'committed' }), taskProgress(2, { state: 'failed' }),
+    taskProgress(3, { state: 'stopped' }), taskProgress(4, { state: 'interrupted' }), taskProgress(5)]
+
+  it('says where each begun task stands, and "not started" only of one nothing began', async () => {
+    app = await startApp(PAGE, answers({ plan: begun, progress: begunProgress }))
+    await until(() => marks().some(text => text.includes('ot started')))
+    expect(marks().map(text => text.split(' · ').at(-1))).toEqual(
+      ['Waits for review', 'Failed', 'Stopped', 'Cut by a restart', 'Not started'])
+    // A commit nobody judged is not a success, so it never wears the colour of one.
+    const committed = document.querySelector('section[aria-label="Plan progress"] a')!
+    expect(committed.outerHTML).not.toContain('success')
+  })
+
+  it('says the same in Arabic', async () => {
+    const person: Person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null }
+    app = await startApp(PAGE, answers({ plan: begun, progress: begunProgress, person }), person)
+    await until(() => marks().some(text => text.includes('لم تبدأ')))
+    expect(marks().map(text => text.split(' · ').at(-1))).toEqual(
+      ['تنتظر المراجعة', 'فشلت', 'أُوقفت', 'قطعتها إعادة التشغيل', 'لم تبدأ'])
+  })
+
+  it('tells progress still being read, progress that could not be read and progress read earlier apart', async () => {
+    const refused = () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'progress is unavailable' }, { status: 500 })
+    let refuseFirst = () => {}
+    let answer: () => Response | Promise<Response> = () => new Promise<Response>(resolve => { refuseFirst = () => { resolve(refused()) } })
+    const a = (app = await startApp(PAGE, answers({ plan: begun, progress: () => answer() })))
+    await until(() => marks().length === 5)
+    expect(marks().every(text => text.endsWith('Not read yet'))).toBe(true)
+    expect(a.text()).toContain('Reading the progress…')
+    expect(document.querySelector('[role="progressbar"]')?.hasAttribute('aria-valuenow')).toBe(false)
+
+    refuseFirst()
+    await until(() => marks().every(text => text.endsWith('Could not be read')))
+    expect(a.text()).toContain('The progress could not be read.')
+    expect(a.text()).not.toContain('Reading the progress…')
+
+    answer = () => Response.json(begunProgress)
+    await act(async () => a.button('Retry')?.click())
+    await until(() => marks()[1]?.endsWith('Failed') === true)
+    expect(a.text()).not.toContain('The progress could not be read.')
+
+    answer = refused
+    await act(async () => { await a.queryClient.refetchQueries({ queryKey: planProgressQuery('w1', 1).queryKey }) })
+    await until(() => /As of .*\d/.test(a.text()))
+    expect(marks()[1]).toMatch(/Failed$/)
   })
 
   it('an Arabic task title renders with dir auto', async () => {

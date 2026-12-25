@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { attemptChangesQuery, type Attempt, type AttemptChanges } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { useAttemptWord } from '../task-state'
 import { tasksMessages } from '../tasks-messages'
-import { useAttemptState } from './use-task-run'
 
 /** "1 file", "2 files", "5 files" in the chosen language. */
 function useFileCount(): (n: number) => string {
@@ -82,7 +82,7 @@ export function AttemptFiles({ attempt, attempts, select }: {
   select: (id: string | null) => void
 }) {
   const t = useMessages(tasksMessages)
-  const stateWord = useAttemptState()
+  const stateWord = useAttemptWord()
   const changes = useQuery(attemptChangesQuery(attempt.id, attempt.state === 'running'))
   return <section aria-label={t('attemptFilesLabel')} className="max-h-64 space-y-2 overflow-auto border-b border-border px-6 py-3 text-xs">
     <div className="flex items-center justify-between gap-2">

@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { attemptConflictQuery, type TaskConflict } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { useAttemptWord } from '../task-state'
 import { tasksMessages } from '../tasks-messages'
-import { useAttemptState } from './use-task-run'
 
 const DELIVERY: Record<TaskConflict['delivery'], 'conflictPending' | 'conflictDelivered' | 'conflictNoPlanner'> = {
   pending: 'conflictPending',
@@ -16,7 +16,7 @@ const DELIVERY: Record<TaskConflict['delivery'], 'conflictPending' | 'conflictDe
 /** The conflict of one attempt, or nothing when it reported none. */
 export function ConflictPanel({ attemptId }: { attemptId: string }) {
   const t = useMessages(tasksMessages)
-  const stateWord = useAttemptState()
+  const stateWord = useAttemptWord()
   const conflict = useQuery(attemptConflictQuery(attemptId))
   if (conflict.error !== null) return <ErrorLine error={conflict.error} />
   const c = conflict.data
@@ -36,7 +36,7 @@ export function ConflictPanel({ attemptId }: { attemptId: string }) {
       </ul>
       <p className="text-muted-foreground">
         {t('conflictSummary', {
-          state: stateWord(c.attempt_state), scope: t(c.scope_held ? 'scopeHeld' : 'scopeReleased'), delivery: t(DELIVERY[c.delivery]),
+          state: stateWord(c.attempt_state).toLowerCase(),scope: t(c.scope_held ? 'scopeHeld' : 'scopeReleased'), delivery: t(DELIVERY[c.delivery]),
         })}
       </p>
     </section>
