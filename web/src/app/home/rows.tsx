@@ -136,7 +136,7 @@ export function FinishedRow({ of: { project, run }, named = false }: { of: Finis
   const word = useAttemptWord()
   const ago = useAgo()
   const look = ATTEMPT_LOOK[run.state]
-  const at = { thread_id: run.thread_id, group_id: null, workflow_id: run.workflow_id, version: run.version, task: run.task, attempt_id: run.id, request_id: null, item_id: null }
+  const at = { thread_id: run.thread_id, group_id: null, workflow_id: run.workflow_id, version: run.version, task: run.task, attempt_id: run.id, work_id: null, request_id: null, item_id: null }
   return <Row projectId={project.id} kind="finished" at={at} look={look} title={run.task_title ?? t('task')}
     said={<Said>
       <span className={TONE_CLASS[look.tone].text}>{word(run.state)}</span>

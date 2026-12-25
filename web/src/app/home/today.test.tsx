@@ -104,7 +104,7 @@ it.each([
   ['work that no longer holds', { unsettled: [unsettled('no_longer_holds', 'Paint the page')] }],
   ['a check that did not pass', { unsettled: [unsettled('checks_not_passed', 'Paint the page')] }],
   ['a finished work nobody decided on', { waiting: [waits('result', 'Paint the page', { agent: 'Executor' })] }],
-  ['a finished work something keeps out', { waiting: [waits('result', 'Paint the page', { agent: 'Executor', held: { kind: 'conflict' } })] }],
+  ['a finished work something keeps out', { waiting: [waits('result', 'Paint the page', { agent: 'Executor', held: { kind: 'conflict', files: ['src/page.ts'] } })] }],
   ['finished works that could not be read', { unread: [lost('works')] }],
 ])('never says all is clear beside %s', async (_, over) => {
   await open(english, { 'GET /api/standing': reading([stands(projectFixture, over)]) })
@@ -195,7 +195,7 @@ it.each([
   await open(t.person, { 'GET /api/standing': reading([stands(projectFixture, {
     waiting: [
       waits('result', 'Paint the page', { agent: 'Executor', at: task(1, 'a7') }),
-      waits('result', 'Wire the form', { agent: 'Executor', at: { ...at({ thread_id: 't4' }), work_id: 'work4' }, held: { kind: 'your_edits' } }),
+      waits('result', 'Wire the form', { agent: 'Executor', at: { ...at({ thread_id: 't4' }), work_id: 'work4' }, held: { kind: 'your_edits', files: ['src/page.ts'] } }),
     ],
     unread: [lost('works')],
   })]) })
