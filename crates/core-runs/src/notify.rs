@@ -361,7 +361,7 @@ impl Runs {
                 card.left_files = Some(left);
             } else {
                 let files = async {
-                    let folder = self.folder(&attempt.project_id).await?;
+                    let folder = self.attempt_folder(attempt).await?;
                     let git = crate::git::Git::at(&folder);
                     let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
                     let task = plan

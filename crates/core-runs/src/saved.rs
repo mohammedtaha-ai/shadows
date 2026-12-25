@@ -62,6 +62,7 @@ impl Runs {
             self.inner.store.release(attempt).await?;
             return Ok(Freed::Done);
         }
+        self.drop_unfinished_merge(&now).await?;
         let begun = self.inner.store.recorded_save(attempt).await?.is_some();
         if !begun && self.left_by(&now).await.is_none() {
             self.inner.store.release(attempt).await?;
@@ -146,7 +147,7 @@ impl Runs {
 
     /// The project folder's git; `None` when the folder is gone or is no repository.
     async fn readable_git(&self, attempt: &Attempt) -> Option<Git> {
-        let git = Git::at(&self.folder(&attempt.project_id).await.ok()?);
+        let git = Git::at(&self.attempt_folder(attempt).await.ok()?);
         git.prefix().await.map(|_| git)
     }
 
@@ -154,6 +155,7 @@ impl Runs {
     /// taken again: a second copy would hold only what is still in the folder, and replace the
     /// one that holds the files already taken out of it.
     async fn save_and_free(&self, attempt: &Attempt) -> Result<(), RunsError> {
+        self.drop_unfinished_merge(attempt).await?;
         let recorded = match self.inner.store.recorded_save(&attempt.id).await? {
             Some(row) => {
                 self.finish_save(attempt, row).await?;
@@ -215,7 +217,7 @@ impl Runs {
             return None;
         }
         let read = async {
-            let git = Git::at(&self.folder(&attempt.project_id).await?);
+            let git = Git::at(&self.attempt_folder(attempt).await?);
             let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
             let writes = self.inner.store.writes(&attempt.id).await?;
             let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
@@ -438,7 +440,7 @@ impl Runs {
             }
             return Ok(Earlier::Skipped(save));
         }
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.attempt_folder(attempt).await?);
         let writes = store.writes(&attempt.id).await?;
         let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
         let (before, files) = self.look_at(&git, &save, &scope).await?;
@@ -523,7 +525,7 @@ impl Runs {
         attempt: &Attempt,
         save: &Save,
     ) -> Result<Vec<String>, RunsError> {
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.attempt_folder(attempt).await?);
         // A file the return found in its place was not put there by it.
         let mut files: Vec<&SavedEntry> = save
             .files
@@ -597,6 +599,12 @@ impl Runs {
         Claim(Some(hold))
     }
 
+    /// Claims whatever changes in the project's folder while the answer lives: a switch of
+    /// branch or a merge is Shadows' own work.
+    pub(crate) async fn claim_all(&self, project: &ProjectId) -> Claim {
+        Claim(Some(self.inner.code.hold_claiming(project, |_| true).await))
+    }
+
     /// Holds the next save after its copy and before its cleaning: the receiver hears it
     /// arrive, the sender lets it go on.
     #[cfg(feature = "test-support")]
@@ -611,7 +619,7 @@ impl Runs {
 }
 
 /// A claim that outlives its work by the project watcher's pause.
-struct Claim(Option<codebase::ActiveHold>);
+pub(crate) struct Claim(Option<codebase::ActiveHold>);
 
 impl Drop for Claim {
     fn drop(&mut self) {

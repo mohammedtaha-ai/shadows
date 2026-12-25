@@ -125,7 +125,11 @@ async fn live_a_promised_function_is_found_and_a_forgotten_one_missing() {
             ("s3", "auth/service.py", "refresh_token"),
         ],
     );
-    let verdict = f.record.verify("a1", &f.project, 3, &c).await.unwrap();
+    let verdict = f
+        .record
+        .verify("a1", &f.project, 3, &c, None)
+        .await
+        .unwrap();
     let states: Vec<SymbolState> = verdict.symbols.iter().map(|s| s.state).collect();
     assert_eq!(
         states,
@@ -156,7 +160,11 @@ async fn live_an_absent_promised_file_makes_its_symbols_missing() {
             ("s3", "auth/tokens.py", "revoke"),
         ],
     );
-    let verdict = f.record.verify("a2", &f.project, 2, &c).await.unwrap();
+    let verdict = f
+        .record
+        .verify("a2", &f.project, 2, &c, None)
+        .await
+        .unwrap();
     let states: Vec<SymbolState> = verdict.symbols.iter().map(|s| s.state).collect();
     assert_eq!(
         states,
@@ -187,7 +195,11 @@ async fn live_an_unpromised_function_in_a_created_file_is_listed() {
         &[("auth/tokens.py", FileAction::Create)],
         &[("s1", "auth/tokens.py", "issue")],
     );
-    let verdict = f.record.verify("a3", &f.project, 1, &c).await.unwrap();
+    let verdict = f
+        .record
+        .verify("a3", &f.project, 1, &c, None)
+        .await
+        .unwrap();
     assert_eq!(verdict.outcome(), VerdictOutcome::Passed, "{verdict:?}");
     assert_eq!(
         verdict.unpromised,
@@ -266,7 +278,11 @@ async fn live_a_rust_struct_and_its_impl_methods_are_found() {
             ("s5", "src/store.rs", "Store.list_all"),
         ],
     );
-    let verdict = f.record.verify("a5", &f.project, 5, &c).await.unwrap();
+    let verdict = f
+        .record
+        .verify("a5", &f.project, 5, &c, None)
+        .await
+        .unwrap();
     let states: Vec<SymbolState> = verdict.symbols.iter().map(|s| s.state).collect();
     assert_eq!(states, vec![SymbolState::Found; 5], "{verdict:?}");
     assert_eq!(verdict.outcome(), VerdictOutcome::Passed);
@@ -286,7 +302,11 @@ async fn live_a_file_no_server_reads_is_unchecked() {
         &[("auth/schema.sql", FileAction::Create)],
         &[("s1", "auth/schema.sql", "token")],
     );
-    let verdict = f.record.verify("a4", &f.project, 4, &c).await.unwrap();
+    let verdict = f
+        .record
+        .verify("a4", &f.project, 4, &c, None)
+        .await
+        .unwrap();
     assert_eq!(verdict.symbols[0].state, SymbolState::Unchecked);
     assert_eq!(verdict.outcome(), VerdictOutcome::NotRun);
     assert_eq!(
@@ -319,7 +339,7 @@ async fn files_of_a_starting_server_share_one_start_wait() {
     let began = std::time::Instant::now();
     let verdict = f
         .record
-        .verify("k", &f.project, 1, &promised)
+        .verify("k", &f.project, 1, &promised, None)
         .await
         .unwrap();
     let waited = began.elapsed();

@@ -1,0 +1,223 @@
+//! A plan's branch in a real git repository: where its work goes, what the person's folder
+//! keeps, and how it is merged. The test plays the executors: it commits with git in the folder
+//! Shadows chose and reports with the grant of their thread.
+use super::*;
+use core_runs::{Branch, BranchAct, BranchState, PlanBranch, PlanChoices, ProjectBranching};
+use shadows_core::testing::TaskScope;
+
+/// The fixture with a branch for each plan, and one of their own for `own`: each such task
+/// stands for a plan of one task.
+async fn with_own_tasks(own: &[u32]) -> Fixture {
+    let f = fixture().await;
+    // What the fake executor waits for is no work of anybody's.
+    std::fs::write(f.root.join(".git/info/exclude"), "release\n").unwrap();
+    f.git(&["branch", "-M", "main"]);
+    let settings = ProjectBranching {
+        plan_branches: true,
+        merge: core_runs::MergeHow::Merge,
+        pull_requests: true,
+        auto_merge: false,
+    };
+    let runs = f.core.runs();
+    runs.set_project_branching(&f.project, settings)
+        .await
+        .unwrap();
+    let choices = PlanChoices {
+        own_tasks: own.to_vec(),
+        ..PlanChoices::default()
+    };
+    runs.set_plan_branching(&f.workflow, choices).await.unwrap();
+    f.hold();
+    f
+}
+
+fn of(plan: &PlanBranch, task: u32) -> &Branch {
+    let own = plan.task_branches.iter().find(|b| b.task == Some(task));
+    own.unwrap_or(&plan.branch)
+}
+
+impl Fixture {
+    async fn branch(&self, task: u32) -> Branch {
+        let read = self.core.runs().plan_branch(&self.workflow).await.unwrap();
+        of(&read, task).clone()
+    }
+
+    async fn branch_in(&self, task: u32, state: BranchState) -> Branch {
+        for _ in 0..400 {
+            let now = self.branch(task).await;
+            if now.state == state {
+                return now;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!(
+            "T{task} never came to {state:?}: {:?}",
+            self.branch(task).await
+        );
+    }
+
+    async fn act(&self, task: u32, act: BranchAct) -> Result<PlanBranch, RunsError> {
+        let command = format!("act-{task}-{act:?}");
+        let runs = self.core.runs();
+        runs.act_on_branch(command, &self.workflow, Some(task), act)
+            .await
+    }
+
+    /// Reports `commit` as the executor of `attempt`, whose turn then ends.
+    async fn reports(&self, attempt: &Attempt, folder: &Path, commit: &str) {
+        let (project, thread) = (self.project.clone(), attempt.thread_id.clone());
+        let scope = TaskScope {
+            workflow: self.workflow.as_str().to_string(),
+            version: 1,
+            task: attempt.task,
+        };
+        let grant = self
+            .storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    let issued = shadows_core::Grants::issue_executor_grant_in(
+                        conn, &project, &thread, scope,
+                    );
+                    Ok(issued.await?.0)
+                })
+            })
+            .await
+            .unwrap();
+        self.report(&grant, commit).await.unwrap();
+        std::fs::write(folder.join("release"), "").unwrap();
+    }
+
+    /// One task from its start to its done mark, `path` holding `text` in its commit.
+    async fn builds(&self, task: u32, path: &str, text: &str) {
+        let attempt = self.start(&format!("start-{task}"), task).await.unwrap();
+        self.commits(&attempt, path, text).await;
+        let done =
+            self.core
+                .runs()
+                .mark_done(format!("done-{task}"), &self.workflow, 1, task, true, None);
+        done.await.unwrap();
+    }
+
+    async fn commits(&self, attempt: &Attempt, path: &str, text: &str) {
+        let folder = PathBuf::from(self.branch(attempt.task).await.folder.unwrap());
+        let at = folder.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(&at, text).unwrap();
+        git(&folder, &["add", "--", path]);
+        git(
+            &folder,
+            &["commit", "-q", "-m", &format!("T{}", attempt.task)],
+        );
+        let sha = git(&folder, &["rev-parse", "HEAD"]);
+        self.reports(attempt, &folder, sha.trim()).await;
+        // The fake waits for this file, so it goes once the turn has ended.
+        for _ in 0..400 {
+            let turns = self.core.turns().operations(&attempt.thread_id).await;
+            if turns.unwrap().iter().all(|turn| turn.finished_at.is_some()) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        let _ = std::fs::remove_file(folder.join("release"));
+    }
+}
+
+#[tokio::test]
+async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
+    let f = with_own_tasks(&[3]).await;
+    std::fs::write(f.root.join("README.md"), "my draft\n").unwrap();
+    std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
+    let planned = f.branch(3).await;
+    assert_eq!(planned.state, BranchState::Planned);
+    assert!(planned.separate_folder, "{planned:?}");
+
+    f.builds(3, "backend/app/a.php", "one\n").await;
+    let review = f.branch_in(3, BranchState::Review).await;
+    let folder = PathBuf::from(review.folder.clone().unwrap());
+    assert_eq!((review.added, review.commit_count), (1, 1), "{review:?}");
+    assert_eq!(f.git(&["branch", "--show-current"]).trim(), "main");
+    assert!(!f.root.join("backend").exists());
+
+    f.act(3, BranchAct::Merge).await.unwrap();
+    let merged = f.branch_in(3, BranchState::Merged).await;
+    assert_eq!(merged.commit_count, 1, "its commits stay readable");
+    let merged_file = std::fs::read_to_string(f.root.join("backend/app/a.php")).unwrap();
+    assert_eq!(merged_file, "one\n");
+    // The person's own changes are exactly as they were, and nothing of the plan is left over.
+    let left = f.git(&["status", "--porcelain"]);
+    assert_eq!(left, " M README.md\n?? notes.txt\n");
+    let draft = std::fs::read_to_string(f.root.join("README.md")).unwrap();
+    assert_eq!(draft, "my draft\n");
+    assert!(!folder.exists());
+    assert_eq!(f.git(&["branch", "--list", "shadows/*"]), "");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn two_plans_work_at_once_and_their_conflict_goes_to_an_executor() {
+    let f = with_own_tasks(&[3, 4]).await;
+    let first = f.start("start-3", 3).await.unwrap();
+    // T4 writes inside T3's folder: on one branch it would have to wait.
+    let second = f.start("start-4", 4).await.unwrap();
+    let (one, two) = (f.branch(3).await, f.branch(4).await);
+    assert!(!one.separate_folder && two.separate_folder);
+    let shared = "backend/app/Models/user.txt";
+    f.commits(&first, shared, "three\n").await;
+    f.commits(&second, shared, "four\n").await;
+    for task in [3, 4] {
+        let command = format!("done-{task}");
+        let runs = f.core.runs();
+        runs.mark_done(command, &f.workflow, 1, task, true, None)
+            .await
+            .unwrap();
+    }
+    f.branch_in(3, BranchState::Review).await;
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    assert_eq!(f.git(&["branch", "--show-current"]).trim(), "main");
+
+    f.branch_in(4, BranchState::Review).await;
+    f.act(4, BranchAct::Merge).await.unwrap();
+    let mut mending = None;
+    for _ in 0..400 {
+        let attempts = f.core.runs().attempts(&f.workflow, 1, 4).await.unwrap();
+        mending = (attempts.into_iter())
+            .find(|a| a.number == 2 && a.state == AttemptState::Running)
+            .filter(|a| a.operation_id.is_some());
+        if mending.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let mending = mending.expect("an executor for the conflict");
+    let folder = PathBuf::from(two.folder.unwrap());
+    let open = std::fs::read_to_string(folder.join(shared)).unwrap();
+    assert!(open.contains("<<<<<<<"), "{open}");
+    std::fs::write(folder.join(shared), "three\nfour\n").unwrap();
+    git(&folder, &["add", "--", shared]);
+    git(&folder, &["commit", "-q", "--no-edit"]);
+    let sha = git(&folder, &["rev-parse", "HEAD"]);
+    f.reports(&mending, &folder, sha.trim()).await;
+
+    f.branch_in(4, BranchState::Merged).await;
+    let both = std::fs::read_to_string(f.root.join(shared)).unwrap();
+    assert_eq!(both, "three\nfour\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_task_waits_until_the_branch_it_needs_is_merged() {
+    let f = with_own_tasks(&[1]).await;
+    f.builds(1, "lib/a.txt", "one\n").await;
+    let waits = f.start("start-6", 6).await;
+    assert!(
+        matches!(&waits, Err(error) if error.code() == "waits_for_merge"),
+        "{waits:?}"
+    );
+    f.branch_in(1, BranchState::Review).await;
+    f.act(1, BranchAct::Merge).await.unwrap();
+    f.branch_in(1, BranchState::Merged).await;
+    let started = f.start("start-6b", 6).await.unwrap();
+    assert_eq!(started.state, AttemptState::Running);
+    f.finish().await;
+}

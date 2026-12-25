@@ -445,6 +445,7 @@ impl AppCore {
             standards,
             projects,
             data_dir,
+            true,
         );
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
@@ -487,6 +488,8 @@ impl AppCore {
             standards,
             projects,
             data_dir,
+            // A test that is about branches turns them on, as a person does.
+            false,
         )
     }
 
@@ -512,6 +515,7 @@ impl AppCore {
         standards: Standards,
         projects: Projects,
         data_dir: PathBuf,
+        branches_by_default: bool,
     ) -> Arc<AppCore> {
         let CoreParts {
             secrets,
@@ -535,7 +539,7 @@ impl AppCore {
             person,
             environment,
         } = owners;
-        let design = Design::new(storage.clone(), operations.clone(), data_dir);
+        let design = Design::new(storage.clone(), operations.clone(), data_dir.clone());
         let plans = Plans::new(
             storage.clone(),
             operations.clone(),
@@ -570,6 +574,8 @@ impl AppCore {
             code.clone(),
             code_record.clone(),
             environment.clone(),
+            data_dir,
+            branches_by_default,
         );
         let project_state = ProjectState::new(
             storage.clone(),

@@ -67,13 +67,20 @@ impl Shadows {
         Extension(g): Extension<Grant>,
         Parameters(q): Parameters<ReadArgs>,
     ) -> CallToolResult {
-        answer(
-            self.core
-                .codebase()
-                .read_source(&g.project_id, &q.file, q.start_line, q.line_count)
-                .await
-                .map_err(Refusal::from),
-        )
+        let read = async {
+            let (start, count) = (q.start_line, q.line_count);
+            Ok::<_, Refusal>(match self.core.runs().separate_folder(&g).await? {
+                Some(folder) => {
+                    shadows_core::Codebase::read_source_in(folder, &q.file, start, count).await?
+                }
+                None => {
+                    (self.core.codebase())
+                        .read_source(&g.project_id, &q.file, start, count)
+                        .await?
+                }
+            })
+        };
+        answer(read.await)
     }
     #[tool(
         description = "Ask the project's language server: goToDefinition, findReferences, \

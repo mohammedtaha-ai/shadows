@@ -36,15 +36,18 @@ impl Codebase {
 
     /// What each text imports, read as the file at its path, by the index as the
     /// files are now. `changed` are read again first: the watcher may not have
-    /// seen them yet.
+    /// seen them yet. With a `worktree`, by the files as it holds them.
     pub async fn imports_of(
         &self,
         project: &ProjectId,
         changed: &[String],
         texts: Vec<(String, String)>,
+        worktree: Option<&crate::Worktree>,
     ) -> Result<Vec<TextImports>, CodebaseError> {
         self.index_state(project).await?;
-        if let Some(dir) = self.folder(project).await {
+        if worktree.is_none()
+            && let Some(dir) = self.folder(project).await
+        {
             for path in changed {
                 if Self::keeps(std::path::Path::new(path))
                     && let Err(error) = self.index_file(project, &dir, path).await
@@ -53,7 +56,10 @@ impl Codebase {
                 }
             }
         }
-        let resolver = self.resolver(project).await?;
+        let resolver = match worktree {
+            Some(worktree) => self.resolver_in(project, worktree).await?,
+            None => self.resolver(project).await?,
+        };
         Self::off_thread(move || {
             texts
                 .iter()
@@ -86,7 +92,7 @@ impl Codebase {
         .await
     }
 
-    async fn off_thread<T: Send + 'static>(
+    pub(super) async fn off_thread<T: Send + 'static>(
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, CodebaseError> {
         tokio::task::spawn_blocking(work)

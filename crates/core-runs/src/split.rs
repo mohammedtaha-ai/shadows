@@ -11,6 +11,7 @@ use std::time::Duration;
 use crate::checks::Holder;
 use crate::git::Git;
 use crate::model::{ClosingRun, ConfirmationState};
+use crate::place::Site;
 use crate::store::checks::Finished;
 use crate::{AttemptId, CheckOutcome, Runs, RunsError, TaskRun};
 use core_db::{CommandContext, Storage};
@@ -217,9 +218,10 @@ impl Runs {
             let lock = self.checking_lock(&plan.project_id).await;
             let held = lock.lock().await;
             let holding = self.hold_checks(&plan.project_id, Holder::Task(task));
+            let site = self.site_of_task(&plan, task).await?;
             let mut passed = true;
             for check in &checks {
-                let result = self.closing_check(&plan, check).await?;
+                let result = self.closing_check(&plan, check, &site).await?;
                 passed &= result.outcome == CheckOutcome::Passed;
                 (self.inner.store)
                     .finish_closing(&plan, task, &check.id, result)
@@ -247,10 +249,11 @@ impl Runs {
         &self,
         plan: &Plan,
         check: &core_plans::TaskCheck,
+        site: &Site,
     ) -> Result<Finished, RunsError> {
-        let folder = self.folder(&plan.project_id).await?;
+        let folder = site.folder.clone();
         for last in [false, false, true] {
-            while self.executor_busy(&plan.project_id).await?.is_some() {
+            while self.executor_busy(&plan.project_id, site).await?.is_some() {
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
             let start = Storage::now();
@@ -261,7 +264,7 @@ impl Runs {
             let mut result = Self::execute_check(&folder, check, &values, None).await;
             drop(claim);
             result.head = Git::at(&folder).head().await;
-            if !(self.overlapped(&plan.project_id, &start, &Storage::now())).await? {
+            if !(self.overlapped(&plan.project_id, site, &start, &Storage::now())).await? {
                 return Ok(result);
             }
             if last {

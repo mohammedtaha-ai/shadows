@@ -59,6 +59,10 @@ impl Runs {
                 return;
             }
         };
+        if self.is_repair(&now).await.unwrap_or(false) {
+            self.after_repair_logged(&now).await;
+            return self.pump(&now.thread_id).await;
+        }
         if owed && let Err(error) = self.notify(&now).await {
             tracing::warn!(%attempt, %error, "runs.notify_due_failed");
         }

@@ -255,6 +255,15 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::mark_done))
         .routes(routes!(crate::runs::recheck, crate::runs::last_recheck))
         .routes(routes!(crate::runs::recheck_rows))
+        .routes(routes!(
+            crate::branches::plan_branch,
+            crate::branches::choose
+        ))
+        .routes(routes!(crate::branches::act))
+        .routes(routes!(
+            crate::branches::project_branches,
+            crate::branches::set_project
+        ))
         .routes(routes!(crate::runs::recheck_output))
         .routes(routes!(crate::runs::stop))
         .routes(routes!(crate::runs::changes))

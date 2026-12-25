@@ -19,26 +19,34 @@
 
 mod amend;
 mod author;
+mod branch_page;
 mod brief;
 mod changes;
 mod checks;
+mod command;
 mod conflict;
 mod diff;
 mod error;
 mod executor_choice;
+mod finish;
 mod git;
+mod github;
 mod init;
 mod lessons;
 mod message;
 mod model;
+mod model_branch;
 mod notify;
+mod place;
 mod planner;
+mod pull;
 mod question;
 mod ready;
 mod ready_group;
 mod recheck;
 mod recheck_live;
 mod recover;
+mod repair;
 mod report;
 mod saved;
 mod scope;
@@ -73,6 +81,11 @@ pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
 pub use model::{ClosingCheck, ClosingRun};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
+pub use model_branch::{
+    Branch, BranchAct, BranchCan, BranchCommit, BranchFile, BranchState, Can, CheckState,
+    ChecksState, GitHubState, MergeHow, OpenBranch, PlanBranch, PlanChoices, ProjectBranches,
+    ProjectBranching, PullCheck, PullComment, PullRequestRead, PullRequestState,
+};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
 
@@ -160,6 +173,18 @@ struct Inner {
     code_record: CodeRecord,
     /// The variables and secrets a check runs with.
     environment: project_environment::Environment,
+    /// Where the plans' worktrees stand.
+    data_dir: PathBuf,
+    /// Whether a project that was never asked gives each plan a branch.
+    branches_by_default: bool,
+    /// One place is chosen and opened at a time.
+    placing: tokio::sync::Mutex<()>,
+    /// Each project's repository on GitHub, or why it has none to use, for a while.
+    github: tokio::sync::Mutex<std::collections::HashMap<ProjectId, github::Known>>,
+    #[cfg(feature = "test-support")]
+    gh: Mutex<Option<PathBuf>>,
+    /// One lock per place: one step of a branch at a time.
+    stepping: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Replaces the first prompt, so a test can script the fake adapter.
     prompt: Mutex<Option<String>>,
 }
@@ -184,6 +209,8 @@ impl Runs {
         code: Codebase,
         code_record: CodeRecord,
         environment: project_environment::Environment,
+        data_dir: PathBuf,
+        branches_by_default: bool,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -206,6 +233,13 @@ impl Runs {
                 code,
                 code_record,
                 environment,
+                data_dir: std::path::absolute(&data_dir).unwrap_or(data_dir),
+                branches_by_default,
+                placing: tokio::sync::Mutex::new(()),
+                github: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+                #[cfg(feature = "test-support")]
+                gh: Mutex::new(None),
+                stepping: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 prompt: Mutex::new(None),
             }),
         }
@@ -431,6 +465,11 @@ impl Runs {
         if done {
             self.part_done(workflow, version, task).await;
         }
+        if done && marked.recheck.is_none() {
+            // Nothing runs that would ask its branch to go on.
+            let plan = self.plan(workflow, version).await?;
+            self.go_on_in(&plan.plan_id);
+        }
         if let Some(batch) = marked.recheck {
             let runs = self.clone();
             tokio::spawn(async move {
@@ -559,6 +598,13 @@ impl Runs {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(prompt.to_string());
     }
 
+    /// What a test put in place of a prompt that begins an executor's work.
+    pub(crate) fn scripted(&self) -> Option<String> {
+        (self.inner.prompt.lock())
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
     /// `left` are files in the task's writes that no save holds, left by attempt `left_by`;
     /// `earlier` is what became of the saved ones.
     fn first_prompt(
@@ -567,32 +613,29 @@ impl Runs {
         earlier: &saved::Earlier,
         left: &[String],
         left_by: Option<u32>,
+        place: Option<&store::places::Place>,
     ) -> String {
         let (left_by, left) = match earlier {
             saved::Earlier::Back { number, paths } => (Some(*number), [paths, left].concat()),
             _ => (left_by, left.to_vec()),
         };
-        self.inner
-            .prompt
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
-            .unwrap_or_else(|| {
-                let mut prompt = FIRST_PROMPT
-                    .replace("{n}", &core_plans::TaskLabel(task).to_string())
-                    .replace("{commit}", COMMIT);
-                if let saved::Earlier::Skipped(save) = earlier {
-                    prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
-                }
-                match left_by.filter(|_| !left.is_empty()) {
-                    Some(number) => format!(
-                        "{prompt}\nAttempt {number} of this task ended without a commit and left \
+        self.scripted().unwrap_or_else(|| {
+            let mut prompt = FIRST_PROMPT
+                .replace("{n}", &core_plans::TaskLabel(task).to_string())
+                .replace("{commit}", COMMIT);
+            prompt.push_str(&Self::told_of_place(place));
+            if let saved::Earlier::Skipped(save) = earlier {
+                prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
+            }
+            match left_by.filter(|_| !left.is_empty()) {
+                Some(number) => format!(
+                    "{prompt}\nAttempt {number} of this task ended without a commit and left \
                          these files uncommitted inside your writes: {}. Read them first; keep \
                          what is right, fix or remove the rest, then commit only this task's work.",
-                        left.join(", ")
-                    ),
-                    None => prompt,
-                }
-            })
+                    left.join(", ")
+                ),
+                None => prompt,
+            }
+        })
     }
 }

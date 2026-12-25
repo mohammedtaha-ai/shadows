@@ -21,6 +21,7 @@ impl Runs {
             Ok(crate::start::Checked {
                 plan: admitted,
                 content,
+                place,
                 ..
             }) => {
                 self.inner
@@ -34,6 +35,8 @@ impl Runs {
                         task,
                         writes: content.writes,
                         start_head: None,
+                        place,
+                        folder: None,
                     })
                     .await
             }
@@ -97,14 +100,22 @@ impl Runs {
             .content
             .clone();
         Scope::new(&content.writes).map_err(RunsError::BadScope)?;
-        let waiting: Vec<TaskParent> = Self::needs_in(tx, &plan, task)
+        let (unmerged, waiting): (Vec<Need>, Vec<Need>) = Self::needs_in(tx, &plan, task)
             .await?
             .into_iter()
             .filter(|need| !need.done)
-            .map(|need| need.task)
-            .collect();
+            .partition(|need| need.waits_for_merge.is_some());
         if !waiting.is_empty() {
-            return Err(RunsError::Waiting { tasks: waiting });
+            return Err(RunsError::Waiting {
+                tasks: waiting.into_iter().map(|need| need.task).collect(),
+            });
+        }
+        if !unmerged.is_empty() {
+            return Err(RunsError::WaitsForMerge {
+                tasks: (unmerged.into_iter())
+                    .map(|need| (need.task, need.waits_for_merge.unwrap_or_default()))
+                    .collect(),
+            });
         }
         Ok((plan, content))
     }
@@ -117,12 +128,14 @@ impl Runs {
 
     /// `needs`, as `tx` sees the marks. A link to another plan reads the mark
     /// of the version the link reaches, that plan's latest; one that reaches no
-    /// task is never done.
+    /// task is never done. A task whose commits stand on a branch this one does not work on is
+    /// done for it once that branch is merged.
     pub(crate) async fn needs_in(
         tx: &mut Tx,
         plan: &Plan,
         task: u32,
     ) -> Result<Vec<Need>, RunsError> {
+        let here = RunsStore::place_key_in(tx, &plan.plan_id, task).await?;
         let mut needs = Vec::new();
         for link in plan
             .links
@@ -139,6 +152,7 @@ impl Runs {
                         .map(|t| t.content.title.clone())
                         .unwrap_or_default(),
                     done: RunsStore::done_in(tx, &plan.id, plan.version, *number).await?,
+                    waits_for_merge: RunsStore::unmerged_in(tx, &plan.id, *number, &here).await?,
                 },
                 TaskParent::Plan { .. } => {
                     let reached = plan
@@ -160,6 +174,13 @@ impl Runs {
                             task: link.after.clone(),
                             title: preview.title.clone(),
                             done: RunsStore::done_in(tx, workflow, version, preview.number).await?,
+                            waits_for_merge: RunsStore::unmerged_in(
+                                tx,
+                                workflow,
+                                preview.number,
+                                &here,
+                            )
+                            .await?,
                         },
                         None => Need {
                             task: link.after.clone(),
@@ -167,9 +188,21 @@ impl Runs {
                                 .and_then(|linked| linked.broken.clone())
                                 .unwrap_or_else(|| format!("{} is unavailable", link.after)),
                             done: false,
+                            waits_for_merge: None,
                         },
                     }
                 }
+            };
+            // Not merged matters only to work that is done.
+            let need = match need {
+                Need { done: false, .. } => Need {
+                    waits_for_merge: None,
+                    ..need
+                },
+                need => Need {
+                    done: need.waits_for_merge.is_none(),
+                    ..need
+                },
             };
             if !needs.iter().any(|seen: &Need| seen.task == need.task) {
                 needs.push(need);

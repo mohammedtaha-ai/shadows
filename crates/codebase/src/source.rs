@@ -15,6 +15,19 @@ impl Codebase {
         start_line: usize,
         line_count: usize,
     ) -> Result<Value, CodebaseError> {
+        let dir = self.folder(project).await.ok_or_else(|| {
+            CodebaseError::InvalidCommand("Source is missing, excluded or unreadable.".into())
+        })?;
+        Self::read_source_in(dir, file, start_line, line_count).await
+    }
+
+    /// `read_source` of the folder `dir`: the project's own, or a worktree of it.
+    pub async fn read_source_in(
+        dir: std::path::PathBuf,
+        file: &str,
+        start_line: usize,
+        line_count: usize,
+    ) -> Result<Value, CodebaseError> {
         if start_line == 0 || !(1..=200).contains(&line_count) {
             return Err(CodebaseError::InvalidCommand(
                 "Use one-based lines and request 1 to 200 lines.".into(),
@@ -22,7 +35,6 @@ impl Codebase {
         }
         let invalid =
             || CodebaseError::InvalidCommand("Source is missing, excluded or unreadable.".into());
-        let dir = self.folder(project).await.ok_or_else(invalid)?;
         let file = Self::inside(file)?;
         let path = Self::checked_path(&dir, &file, false).await?;
         tokio::task::spawn_blocking(move || {

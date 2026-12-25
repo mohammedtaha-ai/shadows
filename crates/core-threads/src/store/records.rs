@@ -60,8 +60,9 @@ impl Threads {
         if row.removed_at.is_some() {
             return Err(StorageError::NotFound("planning_thread"));
         }
-        let (session, fork_session): (Option<String>, Option<String>) = sqlx::query_as(
-            "SELECT harness_session_id,fork_session_id FROM planning_thread WHERE id=?",
+        type Row = (Option<String>, Option<String>, Option<String>);
+        let (session, fork_session, folder): Row = sqlx::query_as(
+            "SELECT harness_session_id,fork_session_id,folder FROM planning_thread WHERE id=?",
         )
         .bind(thread.as_str())
         .fetch_one(&mut *conn)
@@ -70,7 +71,7 @@ impl Threads {
         let project = Projects::get_in(conn, &project_id).await?;
         Ok(TurnContext {
             profile: row.profile,
-            project_directory: project.directory.map(PathBuf::from),
+            project_directory: folder.or(project.directory).map(PathBuf::from),
             harness_session_id: session,
             harness: row.harness,
             project_id,

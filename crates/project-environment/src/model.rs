@@ -169,6 +169,8 @@ pub struct RunView {
     pub exit_code: Option<i32>,
     /// The address the command answers on: the one it printed, else the one it was given.
     pub url: Option<String>,
+    /// The plan's own folder it runs in; null for the project's.
+    pub folder: Option<String>,
     pub started_at: String,
     pub ended_at: Option<String>,
 }

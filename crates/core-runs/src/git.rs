@@ -6,12 +6,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use shadows_process::{ProcessSpec, spawn};
-use tokio::io::AsyncReadExt;
-
 pub(crate) struct Git {
     root: PathBuf,
 }
+
+/// The longest one call takes: a big repository's checkout is minutes, never this.
+const LIMIT: Duration = Duration::from_secs(600);
 
 /// How many paths one call names: Windows bounds a command line's length.
 const AT_ONCE: usize = 100;
@@ -37,6 +37,13 @@ impl Standing {
     pub(crate) fn staged(&self) -> Option<&String> {
         Some(&self.staged).filter(|entry| *entry != UNSTAGED)
     }
+}
+
+/// How a merge into the open branch went.
+pub(crate) enum Merged {
+    Clean,
+    /// Left open, with the files that conflict.
+    Conflicts(Vec<String>),
 }
 
 /// One path a commit changes, relative to the repository's top.
@@ -90,33 +97,12 @@ impl Git {
         vars.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
         let mut argv = vec!["--literal-pathspecs".to_string()];
         argv.extend(args.iter().map(|a| a.to_string()));
-        let mut handle = spawn(ProcessSpec {
-            executable: PathBuf::from("git"),
-            args: argv,
-            cwd: self.root.clone(),
-            env: vars,
-            capture_stdout: true,
-            pipe_stdin: true,
-        })
-        .map_err(|error| format!("git could not start: {error}"))?;
-        let (stdin, mut stdout, mut stderr) = handle
-            .take_stdio()
-            .ok_or_else(|| "git's output could not be read".to_string())?;
-        drop(stdin);
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let (read_out, read_err) =
-            tokio::join!(stdout.read_to_end(&mut out), stderr.read_to_end(&mut err));
-        read_out.and(read_err).map_err(|error| error.to_string())?;
-        let status = handle.wait().await.map_err(|error| error.to_string())?;
-        if status.success() {
-            Ok(out)
-        } else {
-            let first = args.first().copied().unwrap_or_default();
-            Err(format!(
-                "git {first}: {}",
-                String::from_utf8_lossy(&err).trim()
-            ))
-        }
+        crate::command::run("git", argv, &self.root, vars, LIMIT)
+            .await
+            .map_err(|error| {
+                let first = args.first().copied().unwrap_or_default();
+                format!("git {first}: {error}")
+            })
     }
 
     /// The folder's place in its repository (`""` at the top, `sub/` below
@@ -200,6 +186,271 @@ impl Git {
         write
             .await
             .map_err(|error| format!("git's exclude list could not be written: {error}"))
+    }
+
+    /// The branch checked out, or `None` when HEAD names a commit directly.
+    pub(crate) async fn branch(&self) -> Option<String> {
+        let out = self
+            .run(&["symbolic-ref", "--short", "-q", "HEAD"])
+            .await
+            .ok()?;
+        Some(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    pub(crate) async fn has_branch(&self, name: &str) -> bool {
+        self.commit(&format!("refs/heads/{name}")).await.is_some()
+    }
+
+    /// Whether a remote had a branch of this name when it was last read.
+    pub(crate) async fn has_remote_branch(&self, name: &str) -> bool {
+        let out = self
+            .run(&[
+                "for-each-ref",
+                "--format=%(refname:lstrip=3)",
+                "refs/remotes",
+            ])
+            .await;
+        out.is_ok_and(|out| {
+            String::from_utf8_lossy(&out)
+                .lines()
+                .any(|line| line == name)
+        })
+    }
+
+    /// Whether the whole working tree is as HEAD has it, with no untracked file either.
+    pub(crate) async fn untouched(&self) -> Result<bool, String> {
+        let out = self
+            .run(&["status", "--porcelain=v1", "--ignore-submodules=dirty"])
+            .await?;
+        Ok(out.trim_ascii().is_empty())
+    }
+
+    /// Opens the new branch `name` where HEAD stands: no file changes.
+    pub(crate) async fn switch_new(&self, name: &str) -> Result<(), String> {
+        self.run_on_index(&["switch", "--no-track", "-c", name])
+            .await
+    }
+
+    /// Goes to `name`. Git refuses it while it would lose an uncommitted change.
+    pub(crate) async fn switch(&self, name: &str) -> Result<(), String> {
+        self.run_on_index(&["switch", "--no-guess", name]).await
+    }
+
+    /// Makes a worktree at `at` on `branch`, a new one from `start` unless it `exists`.
+    pub(crate) async fn add_worktree(
+        &self,
+        at: &Path,
+        branch: &str,
+        start: &str,
+        exists: bool,
+    ) -> Result<(), String> {
+        let at = at.to_string_lossy();
+        let args: Vec<&str> = match exists {
+            true => vec!["worktree", "add", "--quiet", &at, branch],
+            false => vec![
+                "worktree",
+                "add",
+                "--quiet",
+                "--no-track",
+                "-b",
+                branch,
+                &at,
+                start,
+            ],
+        };
+        self.run(&args).await.map(|_| ())
+    }
+
+    /// Merges `commit` into the branch checked out. Conflicts leave the merge open, with the
+    /// files that have them, relative to the folder's repository.
+    pub(crate) async fn merge(&self, commit: &str, message: &str) -> Result<Merged, String> {
+        let mut args = self.identity().await;
+        args.extend([
+            "merge",
+            "--no-ff",
+            "--no-edit",
+            "--no-gpg-sign",
+            "-m",
+            message,
+            commit,
+        ]);
+        match self.run(&args).await {
+            Ok(_) => Ok(Merged::Clean),
+            Err(error) => {
+                let out = (self
+                    .run(&["diff", "--name-only", "-z", "--diff-filter=U"])
+                    .await)?;
+                let files: Vec<String> = (String::from_utf8_lossy(&out).split('\0'))
+                    .filter(|path| !path.is_empty())
+                    .map(String::from)
+                    .collect();
+                if files.is_empty() {
+                    self.abort_merge().await;
+                    return Err(error);
+                }
+                Ok(Merged::Conflicts(files))
+            }
+        }
+    }
+
+    /// The person's own identity, or Shadows' on a machine that has none.
+    async fn identity(&self) -> Vec<&'static str> {
+        match self.run(&["config", "user.email"]).await {
+            Ok(_) => Vec::new(),
+            Err(_) => vec![
+                "-c",
+                "user.name=Shadows",
+                "-c",
+                "user.email=shadows@localhost",
+            ],
+        }
+    }
+
+    pub(crate) async fn merging(&self) -> bool {
+        self.commit("MERGE_HEAD").await.is_some()
+    }
+
+    /// Takes an open merge out of the folder; nothing when none is open.
+    pub(crate) async fn abort_merge(&self) {
+        if self.merging().await
+            && let Err(error) = self.run(&["merge", "--abort"]).await
+        {
+            tracing::warn!(%error, "runs.merge_not_aborted");
+        }
+    }
+
+    /// The files `commit` changes against its first parent that still hold a conflict marker.
+    pub(crate) async fn conflict_markers(&self, commit: &str) -> Result<Vec<String>, String> {
+        let mut found = Vec::new();
+        for change in self.changes(commit).await? {
+            if change.binary || change.action == crate::FileChange::Deleted {
+                continue;
+            }
+            let text = self.blob(commit, &change.path).await?.unwrap_or_default();
+            let marked = |mark: &[u8]| text.split(|b| *b == b'\n').any(|l| l.starts_with(mark));
+            if marked(b"<<<<<<< ") && marked(b">>>>>>> ") {
+                found.push(change.path);
+            }
+        }
+        Ok(found)
+    }
+
+    /// A commit of the files `of` holds, on `parents`; no branch or file changes.
+    pub(crate) async fn commit_tree(
+        &self,
+        of: &str,
+        parents: &[&str],
+        message: &str,
+    ) -> Result<String, String> {
+        let tree = format!("{of}^{{tree}}");
+        let mut args = self.identity().await;
+        args.extend(["commit-tree", &tree, "-m", message]);
+        for parent in parents {
+            args.extend(["-p", *parent]);
+        }
+        let out = self.run(&args).await?;
+        Ok(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    /// Moves the branch `name` from `from` on to its descendant `to`, with the files of the
+    /// folder that has it checked out. Git refuses it where that would lose an uncommitted
+    /// change, and then nothing moves.
+    pub(crate) async fn advance(&self, name: &str, from: &str, to: &str) -> Result<(), String> {
+        let out = self.run(&["worktree", "list", "--porcelain"]).await?;
+        let listed = String::from_utf8_lossy(&out).into_owned();
+        let wanted = format!("branch refs/heads/{name}");
+        let holder = (listed.split("\n\n"))
+            .find(|entry| entry.lines().any(|line| line == wanted))
+            .and_then(|entry| {
+                entry
+                    .lines()
+                    .find_map(|line| line.strip_prefix("worktree "))
+            });
+        match holder {
+            Some(at) => {
+                Git::at(Path::new(at))
+                    .run_on_index(&["merge", "--ff-only", "--quiet", to])
+                    .await
+            }
+            None => {
+                let name = format!("refs/heads/{name}");
+                self.run(&["update-ref", &name, to, from]).await.map(|_| ())
+            }
+        }
+    }
+
+    /// The commits of `to` that `from` does not hold, newest first: sha, time, subject.
+    pub(crate) async fn log(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<(String, String, String)>, String> {
+        let range = format!("{from}..{to}");
+        let out = self
+            .run(&[
+                "log",
+                "-z",
+                "--topo-order",
+                "--format=%H%x09%cI%x09%s",
+                &range,
+            ])
+            .await?;
+        Ok((String::from_utf8_lossy(&out).split('\0'))
+            .filter_map(|line| {
+                let mut parts = line.splitn(3, '\t').map(str::to_string);
+                Some((parts.next()?, parts.next()?, parts.next()?))
+            })
+            .collect())
+    }
+
+    /// What `to` changed since it left `from`, by path.
+    pub(crate) async fn changed_between(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<crate::BranchFile>, String> {
+        let out = self.run(&["merge-base", from, to]).await?;
+        let left = String::from_utf8_lossy(&out).trim().to_string();
+        let mut actions: HashMap<String, crate::FileChange> =
+            (self.changes_since(Some(&left), to).await?)
+                .into_iter()
+                .collect();
+        let out = self
+            .run(&[
+                "diff-tree",
+                "-r",
+                "-z",
+                "--no-renames",
+                "--numstat",
+                &left,
+                to,
+            ])
+            .await?;
+        let mut files = Vec::new();
+        for record in String::from_utf8_lossy(&out).split('\0') {
+            let mut fields = record.splitn(3, '\t');
+            if let (Some(added), Some(removed), Some(path)) =
+                (fields.next(), fields.next(), fields.next())
+            {
+                files.push(crate::BranchFile {
+                    change: actions.remove(path).unwrap_or(crate::FileChange::Modified),
+                    path: path.to_string(),
+                    added: added.parse().ok(),
+                    removed: removed.parse().ok(),
+                });
+            }
+        }
+        Ok(files)
+    }
+
+    /// Removes a worktree with nothing uncommitted in it; Git refuses any other.
+    pub(crate) async fn remove_worktree(&self, at: &str) -> Result<(), String> {
+        self.run(&["worktree", "remove", at]).await.map(|_| ())
+    }
+
+    /// Forgets the worktrees whose folder is gone.
+    pub(crate) async fn prune_worktrees(&self) -> Result<(), String> {
+        self.run(&["worktree", "prune"]).await.map(|_| ())
     }
 
     /// The commit HEAD names, or `None` on a branch with no commit yet.
@@ -320,6 +571,26 @@ impl Git {
             changes.push((path.to_string(), change));
         }
         Ok(changes)
+    }
+
+    /// The files of the folder, relative to it, that differ from those of `commit`: committed
+    /// since, uncommitted, untracked and removed ones.
+    pub(crate) async fn differs_from(&self, commit: &str) -> Result<Vec<String>, String> {
+        let tracked = ["diff", "--name-only", "-z", "--no-ext-diff", "--no-renames"];
+        let tracked = [&tracked[..], &["--relative", commit]].concat();
+        let new = ["ls-files", "-z", "--others", "--exclude-standard"];
+        let mut paths = Vec::new();
+        for args in [&tracked[..], &new[..]] {
+            let out = self.run(args).await?;
+            let named = String::from_utf8_lossy(&out).into_owned();
+            paths.extend(
+                named
+                    .split('\0')
+                    .filter(|p| !p.is_empty())
+                    .map(String::from),
+            );
+        }
+        Ok(paths)
     }
 
     /// Every changed path inside the folder that git does not ignore:

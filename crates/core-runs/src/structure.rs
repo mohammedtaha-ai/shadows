@@ -153,7 +153,13 @@ impl Runs {
                 after,
             });
         }
-        record.added_violations(project, files).await.map_err(said)
+        let site = self.site_of(attempt).await.map_err(said)?;
+        let worktree = match site.separate {
+            true => Some(self.differing(project, site.folder).await.map_err(said)?),
+            false => None,
+        };
+        let added = record.added_violations(project, files, worktree.as_ref());
+        added.await.map_err(said)
     }
 }
 
