@@ -87,6 +87,7 @@ modules:
   store/remove.rs: atomic thread removal
   store/title.rs: title replacement persistence
   store/records.rs: transaction-local thread reads
+  store/standing.rs: thread facts read over every project at once
 
 dependencies:
   projects: crates/core-projects/contract.yaml
@@ -232,6 +233,10 @@ functions:
     get:
       signature: "(&self, thread: &ThreadId) -> Result<PlanningThread, ThreadsError>"
       # Also reads a removed conversation for its plan history.
+    briefs:
+      signature: "(&self) -> Result<Vec<ThreadBrief>, ThreadsError>"
+      # Every live thread of every project by id, hidden and executor threads
+      # included: ProjectState's standing read places each fact with it.
   model:
     as_str:
       signature: "(self) -> &'static str"
@@ -391,6 +396,7 @@ shared_in_transaction:
   record_harness_session_in: Turns records the first completed session without replacing it.
   replace_harness_session_in: Harness records the session an opening started in place of one the harness no longer holds, in the forget write that journals it.
   title_from_harness_in: Harness writes generated titles in dispatch order in its own transaction.
+  person_wrote_after_in: Turns drops a question from the open ones once the person has written after it.
   profile_in: Turns reads the immutable profile to remember agent-scoped settings.
   append_entry_in: "Design's vision proposal write (design/store/proposals.rs propose_vision_in), Turns' start (turns/store/turn.rs start_turn), Plans' approval (plans/store/edit.rs approve_plan) and plan_show (plans/store/view.rs show_plan): each writes its entry in the write that records its command, so the entry and the command commit together"
   title_from_first_message_in: "Turns' start (turns/store/turn.rs start_turn): the thread is titled after its first message in the write that appends that message, so a refused or replayed start titles nothing"

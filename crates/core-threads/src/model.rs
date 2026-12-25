@@ -157,6 +157,19 @@ pub struct PlanningThread {
     pub design_offer_id: Option<DesignOfferId>,
 }
 
+/// What a read of every project at once needs to know of a live thread.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThreadBrief {
+    pub id: ThreadId,
+    pub project_id: ProjectId,
+    pub title: String,
+    pub kind: ThreadKind,
+    /// The AYLUL agent it belongs to; `None` for every other conversation.
+    pub profile: Option<String>,
+    /// A designer's conversation.
+    pub designer: bool,
+}
+
 /// What a thread's next turn inherits from durable state, read by the
 /// Planner's Prepare step rather than supplied by the caller: a
 /// client that could name a turn's directory could run it anywhere.

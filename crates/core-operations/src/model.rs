@@ -50,7 +50,23 @@ pub enum StopCause {
     Other,
 }
 
+impl StopCause {
+    /// The cause a recorded reason tells on its own: a signed-out account, or `Other`.
+    pub fn told_by(reason: &str) -> Self {
+        if shadows_agent::SignedOut::is_told_in(reason) {
+            Self::SignIn
+        } else {
+            Self::Other
+        }
+    }
+}
+
 impl OperationRecord {
+    /// Whether the turn is still Pending or Running.
+    pub fn is_open(&self) -> bool {
+        matches!(self.status_kind.as_str(), "Pending" | "Running")
+    }
+
     /// `None` while the turn has not failed or been interrupted, and when the person
     /// stopped it. A turn Shadows cancelled itself, as it closed, was interrupted.
     pub fn stop_cause(&self) -> Option<StopCause> {
@@ -59,11 +75,12 @@ impl OperationRecord {
         if asked_by.is_some() && !closing {
             return None;
         }
+        let told = StopCause::told_by(self.failure_reason.as_deref().unwrap_or_default());
         match self.status_kind.as_str() {
             "Failed" if self.limit.is_some() => Some(StopCause::Limit),
-            "Failed" if self.says_signed_out() => Some(StopCause::SignIn),
+            "Failed" if told == StopCause::SignIn => Some(told),
             "Failed" | "Cancelled" if closing => Some(StopCause::Restart),
-            "Failed" => Some(StopCause::Other),
+            "Failed" => Some(told),
             "Interrupted" => {
                 let reason = self.interrupt_reason.as_deref().unwrap_or_default();
                 Some(if reason.starts_with("PreviousRuntimeEnded") {
@@ -74,11 +91,6 @@ impl OperationRecord {
             }
             _ => None,
         }
-    }
-
-    fn says_signed_out(&self) -> bool {
-        let reason = self.failure_reason.as_deref();
-        reason.is_some_and(shadows_agent::SignedOut::is_told_in)
     }
 }
 
