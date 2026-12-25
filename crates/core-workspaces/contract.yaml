@@ -33,6 +33,13 @@ obligations:
     why: >
       Git, the project's search and its watcher would take it for the person's files. `open`
       refuses when Shadows' data folder is there.
+  - rule: >
+      The works of one conversation are in `thread_folder`, which is there before any of them
+      and holds no other work.
+    why: >
+      An agent's session is told once, at its start, where it may write. The whole folder of
+      the project's works would let it write in the others'.
+    tested_by: the_works_of_a_conversation_are_all_in_the_folder_it_was_told_of
   - rule: A folder is removed only when `Git::is_worktree` says that Shadows made it there.
     why: A path in a row is a claim. Somebody may have put something else at it.
   - rule: A branch is removed only once the kept reference, the base or the person's HEAD has all of it.
@@ -129,6 +136,10 @@ gaps:
     gap: >
       A file removed by hand between the check and Git's own start comes back. The two are
       milliseconds apart.
+  - at: Git::fast_forward
+    gap: >
+      A branch the person also checked out in a second folder with `--force` moves there too,
+      and that folder then reads as changed back, as after any commit of their own.
   - at: bring_in
     gap: >
       Two waiting results that change the same lines, and not the person's branch, stay in

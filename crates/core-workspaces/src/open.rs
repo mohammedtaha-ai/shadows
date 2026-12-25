@@ -8,11 +8,21 @@ use core_projects::ProjectId;
 
 use crate::error::WorkspacesError;
 use crate::folder;
-use crate::git::{Git, GitError, Merged, Place};
-use crate::model::{Opened, ProjectFolder, WorkOwner, Workspace, WorkspaceId, WorkspaceState};
+use crate::git::{Git, GitError, Merged, Place, Unsaved};
+use crate::model::{
+    CannotCarry, Opened, ProjectFolder, WorkOwner, Workspace, WorkspaceId, WorkspaceState,
+};
 use crate::seam::Step;
 use crate::store::NewWorkspace;
 use crate::{Workspaces, short};
+
+/// How much of a conversation's id names its folder: paths stay short on Windows.
+const THREAD_NAMED: usize = 12;
+
+/// A path of the repository as the project names it, whose own folder is `prefix` in there.
+fn below<'a>(prefix: &str, path: &'a str) -> Option<&'a str> {
+    path.strip_prefix(prefix).filter(|path| !path.is_empty())
+}
 
 impl Workspaces {
     /// The owner's workspace, made when it has none that is still going on. It starts from the
@@ -147,7 +157,10 @@ impl Workspaces {
         base: &str,
     ) -> Result<WorkspaceId, WorkspacesError> {
         let git = self.git(&place.top);
-        let near = self.near(project.id.as_str())?;
+        let near = match owner {
+            WorkOwner::Thread { thread_id } => self.thread_folder(&project.id, thread_id)?,
+            WorkOwner::Task { .. } => self.near(project.id.as_str())?,
+        };
         let real = |path: &Path| dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         if real(&near).starts_with(real(&place.top)) {
             // Git, the project's search and its watcher would take the work for the person's.
@@ -204,11 +217,44 @@ impl Workspaces {
 
     /// The folder this project's workspaces are in, outside the project.
     pub(crate) fn near(&self, project: &str) -> Result<PathBuf, WorkspacesError> {
-        let near = self.inner.root.join(short(project));
-        std::fs::create_dir_all(&near).map_err(|error| {
-            WorkspacesError::CannotOpen(format!("`{}`: {error}", near.display()))
-        })?;
-        Ok(near)
+        Self::made(self.inner.root.join(short(project)))
+    }
+
+    /// The folder every work of one conversation is in, there before the first of them: its
+    /// session is told once, at its start, where it may write, and must reach no other work.
+    pub fn thread_folder(
+        &self,
+        project: &ProjectId,
+        thread: &str,
+    ) -> Result<PathBuf, WorkspacesError> {
+        Self::thread_folder_in(&self.inner.root, project, thread)
+    }
+
+    /// `thread_folder` for whoever is built before this service, by the `root` it is given.
+    pub fn thread_folder_in(
+        root: &Path,
+        project: &ProjectId,
+        thread: &str,
+    ) -> Result<PathBuf, WorkspacesError> {
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '-';
+        if thread.is_empty() || !thread.chars().all(plain) {
+            return Err(WorkspacesError::Invalid(
+                "a conversation's id has letters, digits and `-` only".into(),
+            ));
+        }
+        let end = &thread[thread.len().saturating_sub(THREAD_NAMED)..];
+        let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
+        Self::made(root.join(short(project.as_str())).join(format!("t-{end}")))
+    }
+
+    fn made(folder: PathBuf) -> Result<PathBuf, WorkspacesError> {
+        match std::fs::create_dir_all(&folder) {
+            Ok(()) => Ok(folder),
+            Err(error) => Err(WorkspacesError::CannotOpen(format!(
+                "`{}`: {error}",
+                folder.display()
+            ))),
+        }
     }
 
     async fn fill(&self, project: &ProjectFolder, work: &Workspace) -> Result<(), WorkspacesError> {
@@ -244,18 +290,47 @@ impl Workspaces {
     }
 
     /// The workspace with what is not in it, as the two folders stand now.
+    /// Which of these files of the project a work opened now would not have as they are, asked
+    /// before one is opened. Refused where `open` is, and makes nothing.
+    pub async fn cannot_carry(
+        &self,
+        project: &ProjectId,
+        paths: &[String],
+    ) -> Result<CannotCarry, WorkspacesError> {
+        let git = self.git(&self.project(project).await?.folder);
+        let prefix = git.place().await?.prefix;
+        let (head, listed) = tokio::join!(git.commit("HEAD"), git.unsaved(true));
+        head?.ok_or(WorkspacesError::NoCommit)?;
+        let listed = listed?;
+        let mut cannot = CannotCarry::default();
+        for path in paths {
+            let whole = format!("{prefix}{path}");
+            // Git names an ignored folder, and a repository inside, once for all below it.
+            let of_it = |listed: &&Unsaved| {
+                listed.path == whole
+                    || (listed.path.ends_with('/') && whole.starts_with(&listed.path))
+            };
+            match listed.iter().find(of_it) {
+                Some(listed) if listed.ignored() => cannot.ignored.push(path.clone()),
+                Some(_) => cannot.unsaved.push(path.clone()),
+                None => {}
+            }
+        }
+        Ok(cannot)
+    }
+
     async fn opened(
         &self,
         project: &ProjectFolder,
         workspace: Workspace,
     ) -> Result<Opened, WorkspacesError> {
         let git = self.git(&project.folder);
-        let below = |path: &str| path.strip_prefix(&workspace.prefix).map(str::to_string);
         let (mut unseen, mut missing) = (Vec::new(), Vec::new());
         for one in git.unsaved(true).await? {
-            let Some(path) = below(&one.path).filter(|path| !path.is_empty()) else {
+            let Some(path) = below(&workspace.prefix, &one.path) else {
                 continue;
             };
+            let path = path.to_string();
             if !one.ignored() {
                 unseen.push(path);
             } else if std::fs::symlink_metadata(Path::new(&workspace.folder).join(&path)).is_err() {

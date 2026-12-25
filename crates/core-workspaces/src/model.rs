@@ -341,6 +341,15 @@ pub struct Opened {
     pub submodules: Vec<String>,
 }
 
+/// Files of the project that a new work would not have as they are in the person's folder.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CannotCarry {
+    /// The person's changes to them are in no commit.
+    pub unsaved: Vec<String>,
+    /// Git ignores them, so a change to one in a work never reaches the person.
+    pub ignored: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FileChange {

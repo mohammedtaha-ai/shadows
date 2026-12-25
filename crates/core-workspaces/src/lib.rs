@@ -40,9 +40,9 @@ mod undo;
 pub use apply::Despite;
 pub use error::WorkspacesError;
 pub use model::{
-    AcceptedOver, ApplyOutcome, BroughtIn, ChangedFile, Deleted, FileChange, Held, MadeReady,
-    Opened, Prepared, PreparedId, Preparing, Readied, Recovered, UndoOutcome, WorkOwner, Workspace,
-    WorkspaceChanges, WorkspaceCommit, WorkspaceId, WorkspaceState, Writer, WrittenFile,
+    AcceptedOver, ApplyOutcome, BroughtIn, CannotCarry, ChangedFile, Deleted, FileChange, Held,
+    MadeReady, Opened, Prepared, PreparedId, Preparing, Readied, Recovered, UndoOutcome, WorkOwner,
+    Workspace, WorkspaceChanges, WorkspaceCommit, WorkspaceId, WorkspaceState, Writer, WrittenFile,
 };
 pub use policy::{CheckEnd, CheckFact, Facts, Judged, Judgment, Policy, PolicyRule, SavedPolicy};
 #[cfg(feature = "test-support")]
