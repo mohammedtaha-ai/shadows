@@ -41,6 +41,7 @@ modules:
   standards.rs: Standards service HTTP translation
   aylul_providers.rs: Providers service HTTP translation
   aylul_agents.rs: Agents service HTTP translation, including the agent template
+  aylul_reading.rs: the person's routes to an agent's readable projects, what it is told at each opening and the notes it keeps
   aylul_threads.rs: Threads service agent listing
   groups.rs: Messages service HTTP translation
   aylul_person.rs: PersonSettings service HTTP translation

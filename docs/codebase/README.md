@@ -648,6 +648,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-messages/src/replies.rs` | durable reply processing | `crates/core-messages/contract.yaml` |
 | `crates/shadows-http/src/groups.rs` | group HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_agents.rs` | agent HTTP translation | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/aylul_reading.rs` | an agent's readable projects and notes over HTTP | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_person.rs` | person settings HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_usage.rs` | usage HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_threads.rs` | agent conversation listing | `crates/shadows-http/src/contract.yaml` |

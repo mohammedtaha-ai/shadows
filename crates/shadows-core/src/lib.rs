@@ -43,6 +43,7 @@ pub use codebase::{
 // `StorageError`, `StartError` and `DirectoryError` are what `CoreError`
 // carries, which each adapter maps.
 pub use core_agents::{Agent, AgentInput, AgentWorkspace, Agents, AgentsError};
+pub use core_agents::{AgentMemory, NoteOutcome, ReadableProjects};
 pub use core_db::Actor;
 pub use core_db::StorageError;
 #[cfg(feature = "test-support")]
@@ -90,6 +91,7 @@ pub use core_extensions::{
 };
 pub use core_grants::{ExternalConnection, ExternalConnectionId, IssuedExternalConnection};
 pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
+pub use core_harness::AssistantTold;
 pub use core_harness::{
     AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget,
     GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,

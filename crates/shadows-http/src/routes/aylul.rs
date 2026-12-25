@@ -69,4 +69,12 @@ pub(super) fn agents(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::groups::messages, crate::groups::send))
         .routes(routes!(crate::aylul_env::list))
         .routes(routes!(crate::aylul_env::set, crate::aylul_env::remove))
+        .routes(routes!(
+            crate::aylul_reading::projects,
+            crate::aylul_reading::choose_projects
+        ))
+        .routes(routes!(crate::aylul_reading::told))
+        .routes(routes!(crate::aylul_reading::memory))
+        .routes(routes!(crate::aylul_reading::correct_note))
+        .routes(routes!(crate::aylul_reading::forget_note))
 }
