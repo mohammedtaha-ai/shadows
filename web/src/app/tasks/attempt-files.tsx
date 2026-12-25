@@ -18,8 +18,9 @@ export function SavedAttempts({ attempts, onOpen }: {
   return <div className="max-h-28 shrink-0 space-y-1 overflow-y-auto border-b border-border px-6 py-2 text-xs">
     {saved.map(item => {
       const save = item.saved!
-      const count = fileCount(save.files.length)
-      const left = save.files.every(file => file.state === 'left')
+      const own = save.files.filter(file => file.state !== 'unproven')
+      const left = own.every(file => file.state === 'left')
+      const count = fileCount(left ? save.files.length : own.length)
       const label = save.restored_at ? t('savedPutBack', { count }) : save.skipped ? t('savedKeptAside', { count })
         : left ? t('savedLeft', { count }) : t('savedPrefix', { count })
       return <div className="flex flex-wrap items-baseline gap-x-3" key={item.id}>
@@ -59,6 +60,7 @@ function Evidence({ data, attempt }: { data: AttemptChanges; attempt: Attempt })
         {!file.declared && <span className="text-warning">{t('notInContract')}</span>}
         {file.state === 'kept' && <span>{t('keptInFolder')}</span>}
         {file.state === 'failed' && <span>{t('cleanupFailed')}</span>}
+        {file.state === 'unproven' && <span>{t('maybeYours')}</span>}
         {file.changed_since && <span className="text-warning">{t('changedSince')}</span>}
       </li>)}
       {pending.map(file => <li key={file.path} className="flex flex-wrap items-baseline gap-x-3 py-1.5 text-muted-foreground">

@@ -49,10 +49,12 @@ function Kept({ saved }: { saved: Attempt['saved'] }) {
   const t = useMessages(tasksMessages)
   const fileCount = useFileCount()
   const left = saved?.files.filter(file => file.state === 'left').length ?? 0
-  const aside = (saved?.files.length ?? 0) - left
+  const maybeYours = saved?.files.filter(file => file.state === 'unproven').length ?? 0
+  const aside = (saved?.files.length ?? 0) - left - maybeYours
   return <>
     {aside > 0 && <p className="text-muted-foreground">{t('keptAside', { count: fileCount(aside) })}</p>}
     {left > 0 && <p className="text-muted-foreground">{t('keptInFolderAll', { count: fileCount(left) })}</p>}
-    {aside + left === 0 && <p className="text-muted-foreground">{t('keptNothing')}</p>}
+    {maybeYours > 0 && <p className="text-muted-foreground">{t('keptMaybeYours', { count: fileCount(maybeYours) })}</p>}
+    {aside + left + maybeYours === 0 && <p className="text-muted-foreground">{t('keptNothing')}</p>}
   </>
 }

@@ -107,6 +107,11 @@ describe('a try that did not finish', () => {
       'What it changed is set aside (2 files) and comes back when you try again.'],
     ['files git could not copy', { files: [{ path: 'a', state: 'left' as const }] },
       'What it changed is still in the project folder (1 file).'],
+    ['one file of its own beside one that may be the person\'s',
+      { files: [{ path: 'a', state: 'cleaned' as const }, { path: 'b', state: 'unproven' as const }] },
+      'What it changed is set aside (1 file)'],
+    ['only a file that may be the person\'s', { files: [{ path: 'b', state: 'unproven' as const }] },
+      'by you or by a command it ran: 1 file.'],
   ] as const)('says what is kept: %s', async (_name, saved, words) => {
     await open(taskRun(attempt({ saved: saved && { ...saved, files: [...saved.files], saved_at: 'now', restored_at: null, skipped: false } })),
       [turn({ status_kind: 'Completed' })])
