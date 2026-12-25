@@ -3,7 +3,7 @@ use std::path::Path;
 
 use core_workspaces::{ApplyOutcome, FileChange, WorkspacesError};
 
-use crate::support::{World, command, commit_all, exists, git, read, theirs, write};
+use crate::support::{World, command, commit_all, exists, git, read, theirs, try_git, write};
 
 #[tokio::test]
 async fn a_branch_that_moved_since_needs_a_new_prepare() {
@@ -94,4 +94,24 @@ async fn a_result_the_person_merged_themselves_is_applied_without_a_commit() {
     let refused = world.workspaces.undo(command(), &work.id).await;
     assert!(matches!(refused, Err(WorkspacesError::NotOurMerge)));
     assert!(exists(&world.top, "a.txt"));
+}
+
+/// Git finishes no other merge than the one the person began.
+#[tokio::test]
+async fn a_merge_the_person_has_under_way_stops_the_move_and_stays_as_it_is() {
+    let world = World::new().await;
+    git(&world.top, &["checkout", "-q", "-b", "side"]);
+    write(&world.top, "m.txt", "of the side\n");
+    commit_all(&world.top, "side");
+    git(&world.top, &["checkout", "-q", "main"]);
+    write(&world.top, "m.txt", "of main\n");
+    commit_all(&world.top, "main");
+    let work = world.done("one", &[], &[("a.txt", "the agent's\n")]).await;
+    let prepared = world.prepared(&[&work]).await;
+
+    try_git(&world.top, &["merge", "side"]).unwrap_err();
+    let before = theirs(&world.top);
+    let held = world.apply(&prepared).await;
+    assert!(matches!(held, ApplyOutcome::Held { .. }), "{held:?}");
+    assert_eq!(theirs(&world.top), before);
 }
