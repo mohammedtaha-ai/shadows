@@ -38,6 +38,8 @@ mod repository_settings;
 mod sessions;
 mod settings;
 mod setup;
+mod sign_in;
+pub use sign_in::{SignIn, SignInState, SignedInAccount};
 mod standards;
 mod store;
 mod tasks;

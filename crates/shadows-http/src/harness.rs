@@ -15,7 +15,7 @@ use super::transport::Transport;
 use super::{AppState, Failure};
 use axum::http::StatusCode;
 use shadows_core::ThreadId;
-use shadows_core::{HarnessInfo, SessionChoices};
+use shadows_core::{HarnessInfo, SessionChoices, SignedInAccount};
 
 #[utoipa::path(
     get, path = "/api/harnesses/{kind}/catalog", tag = "harnesses",
@@ -33,27 +33,19 @@ pub(super) async fn catalog(
     Ok(Json(s.core.harness().catalog(&kind).await?))
 }
 
-/// The account a CLI is signed in to.
-#[derive(serde::Serialize, utoipa::ToSchema)]
-pub(super) struct SignedInAccount {
-    /// An opaque key, null when no stable account is known.
-    #[schema(required)]
-    account: Option<shadows_core::AccountKey>,
-}
-
-/// Asks the CLI now which account it is signed in to, for at most 5 seconds. An API key,
-/// a cloud provider, a CLI that is signed out or did not answer is null.
+/// Asks the CLI now which account it is signed in to, for at most 5 seconds, and says whether
+/// a turn has shown that sign-in to work. It starts no turn and spends nothing.
 #[utoipa::path(
     get, path = "/api/harnesses/{kind}/account", tag = "harnesses",
     params(("kind" = String, Path, description = "CLI id")),
-    responses((status = 200, body = SignedInAccount))
+    responses((status = 200, body = SignedInAccount),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody))
 )]
 pub(super) async fn account(
     State(s): State<AppState>,
     Path(kind): Path<String>,
-) -> Json<SignedInAccount> {
-    let account = s.core.harness().current_account(&kind).await;
-    Json(SignedInAccount { account })
+) -> Result<Json<SignedInAccount>, Failure> {
+    Ok(Json(s.core.harness().signed_in_account(&kind).await?))
 }
 
 #[derive(serde::Serialize, utoipa::ToSchema)]

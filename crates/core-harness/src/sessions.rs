@@ -129,7 +129,7 @@ pub(super) struct Sessions {
     pub(super) codex_check: super::codex_check::CodexCheck,
     /// Accounts a test signed the CLIs in to, answered instead of asking them.
     #[cfg(feature = "test-support")]
-    pub(super) signed_in: std::sync::Mutex<HashMap<String, Option<shadows_agent::AccountKey>>>,
+    pub(super) signed_in: std::sync::Mutex<HashMap<String, shadows_agent::CliAccount>>,
     /// Adapter processes this Sessions has spawned, counted just before each spawn.
     #[cfg(feature = "test-support")]
     pub(super) spawned: std::sync::atomic::AtomicUsize,

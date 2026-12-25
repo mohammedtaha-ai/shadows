@@ -165,7 +165,12 @@ async fn the_account_route_answers_a_key_or_null() {
     let path = "/api/harnesses/claude-code/account";
     // The fake CLI has no sign-in to report.
     let body: serde_json::Value = app::get_json(&app, path).await;
-    assert_eq!(body, serde_json::json!({ "account": null }));
+    let nothing = serde_json::json!({ "state": "unknown", "stored": null, "how": null,
+        "worked_at": null, "refused_at": null });
+    assert_eq!(
+        body,
+        serde_json::json!({ "account": null, "sign_in": nothing })
+    );
     let status = r#"{"authMethod":"claude.ai","apiProvider":"firstParty",
         "email":"a@example.com","orgId":"org-1"}"#;
     let key = shadows_core::AccountKey::from_claude_status(status);
@@ -173,6 +178,8 @@ async fn the_account_route_answers_a_key_or_null() {
         .harness()
         .sign_in_for_test("claude-code", key.clone());
     let body: serde_json::Value = app::get_json(&app, path).await;
-    assert_eq!(body, serde_json::json!({ "account": key }));
+    assert_eq!(body["account"], serde_json::json!(key));
+    assert_eq!(body["sign_in"]["stored"], true);
+    assert_eq!(body["sign_in"]["state"], "unknown", "no turn has shown it");
     app::shut_down_app(app).await;
 }

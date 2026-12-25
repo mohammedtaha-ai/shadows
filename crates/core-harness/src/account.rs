@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use shadows_agent::connection::ManagedConnection;
-use shadows_agent::{AccountKey, acp::PermissionPolicy, policy};
+use shadows_agent::{AccountKey, CliAccount, acp::PermissionPolicy, policy};
 
 use super::sessions::{LeaseError, OpenError, OpenSession, Sessions};
 use crate::{Harness, HarnessError};
@@ -20,15 +20,34 @@ impl Harness {
     /// `None` when it has no stable account or did not say. It writes nothing, since a GET
     /// asks it: the account last seen is the one a session last opened or ran a turn on.
     pub async fn current_account(&self, kind: &str) -> Option<AccountKey> {
+        self.cli_account(kind).await.key
+    }
+
+    /// What `kind` says of its sign-in, within the same bound; nothing for a harness with none.
+    pub(super) async fn cli_account(&self, kind: &str) -> CliAccount {
         if ![policy::CLAUDE_CODE, policy::CODEX].contains(&kind) {
-            return None;
+            return CliAccount::default();
         }
-        self.sessions.signed_in(kind).await
+        self.sessions.cli_account(kind).await
     }
 
     /// Signs `kind` in to `account` as a person does in a terminal.
     #[cfg(feature = "test-support")]
     pub fn sign_in_for_test(&self, kind: &str, account: Option<AccountKey>) {
+        let stored = account.is_some().then_some(true);
+        let key = account;
+        self.cli_says_for_test(
+            kind,
+            CliAccount {
+                stored,
+                how: None,
+                key,
+            },
+        );
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn cli_says_for_test(&self, kind: &str, account: CliAccount) {
         let mut signed_in = self.sessions.signed_in.lock().unwrap();
         signed_in.insert(kind.into(), account);
     }
@@ -36,12 +55,16 @@ impl Harness {
 
 impl Sessions {
     #[cfg(feature = "test-support")]
-    fn test_account(&self, kind: &str) -> Option<Option<AccountKey>> {
+    fn test_account(&self, kind: &str) -> Option<CliAccount> {
         self.signed_in.lock().unwrap().get(kind).cloned()
     }
 
-    /// Asks the CLI on a process of its own.
     pub(super) async fn signed_in(&self, kind: &str) -> Option<AccountKey> {
+        self.cli_account(kind).await.key
+    }
+
+    /// Asks the CLI on a process of its own.
+    async fn cli_account(&self, kind: &str) -> CliAccount {
         #[cfg(feature = "test-support")]
         if let Some(account) = self.test_account(kind) {
             return account;
@@ -52,15 +75,16 @@ impl Sessions {
                 _ => self.adapter.account().await,
             }
         };
-        tokio::time::timeout(ACCOUNT_BOUND, asked)
+        let answered = tokio::time::timeout(ACCOUNT_BOUND, asked)
             .await
             .unwrap_or_else(|_| {
                 tracing::warn!(kind, "harness.account_timeout");
                 None
-            })
+            });
+        answered.unwrap_or_default()
     }
 
-    async fn codex_account(&self) -> Option<AccountKey> {
+    async fn codex_account(&self) -> Option<CliAccount> {
         let checked = self.codex_checked().await.ok()?;
         let spec = self
             .config
@@ -94,12 +118,10 @@ impl Sessions {
         };
         #[cfg(feature = "test-support")]
         if let Some(account) = self.test_account(policy::CODEX) {
-            return account;
+            return account.key;
         }
-        tokio::time::timeout(ACCOUNT_BOUND, connection.account())
-            .await
-            .ok()
-            .flatten()
+        let answered = tokio::time::timeout(ACCOUNT_BOUND, connection.account()).await;
+        answered.ok().flatten().and_then(|account| account.key)
     }
 
     /// Keeps the account `kind` was last seen signed in to; the empty key is unknown.

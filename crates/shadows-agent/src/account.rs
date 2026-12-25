@@ -1,9 +1,64 @@
-//! One job: the key of the account a CLI is signed in to.
+//! One job: what a CLI says of the account it is signed in to.
 //!
 //! The key tells two accounts apart and names neither: it is a hash, so no email
 //! is stored, logged or served.
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+
+/// A CLI's own word on its sign-in. A yes is no proof that the provider still takes it: Claude
+/// Code gives it for an expired sign-in left in its folder.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CliAccount {
+    /// Whether it holds a sign-in Shadows can run it on; `None` when it did not say.
+    pub stored: Option<bool>,
+    pub how: Option<SignInMethod>,
+    /// `None` when the sign-in has no stable identity.
+    pub key: Option<AccountKey>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInMethod {
+    Subscription,
+    ApiKey,
+    /// Another service keeps the credentials, such as a cloud account.
+    Elsewhere,
+}
+
+impl CliAccount {
+    /// From `claude auth status --json`.
+    pub fn from_claude_status(stdout: &str) -> Self {
+        let status: Value = serde_json::from_str(stdout).unwrap_or_default();
+        let stored = status["loggedIn"].as_bool();
+        let provider = status["apiProvider"].as_str();
+        let how = match (provider, status["authMethod"].as_str()) {
+            _ if stored != Some(true) => None,
+            (Some("firstParty"), Some("claude.ai")) => Some(SignInMethod::Subscription),
+            (Some("firstParty"), Some("api_key" | "api_key_helper")) => Some(SignInMethod::ApiKey),
+            (Some("firstParty") | None, _) => None,
+            (Some(_), _) => Some(SignInMethod::Elsewhere),
+        };
+        Self {
+            stored,
+            how,
+            key: AccountKey::from_claude_status(stdout),
+        }
+    }
+
+    /// From the result of Codex's `account/read`. Shadows runs Codex on a ChatGPT account
+    /// alone, so any other kind is no sign-in to it.
+    pub fn from_codex_account(answer: &Value) -> Self {
+        let stored = match answer["account"]["type"].as_str() {
+            Some(kind) => Some(kind == "chatgpt"),
+            None => answer["requiresOpenaiAuth"].as_bool().map(|_| false),
+        };
+        Self {
+            stored,
+            how: (stored == Some(true)).then_some(SignInMethod::Subscription),
+            key: AccountKey::from_codex_account(answer),
+        }
+    }
+}
 
 /// An opaque key of one account of one CLI.
 #[derive(
@@ -127,6 +182,45 @@ mod tests {
             *answer.pointer_mut(at).unwrap() = value;
             assert_eq!(AccountKey::from_codex_account(&answer), None, "{at}");
         }
+    }
+
+    #[test]
+    fn a_cli_says_whether_it_holds_a_sign_in_and_which() {
+        use SignInMethod::{ApiKey, Elsewhere, Subscription};
+        let status = |on: bool, method: &str, provider: &str| {
+            json!({"loggedIn": on, "authMethod": method, "apiProvider": provider}).to_string()
+        };
+        for (said, stored, how) in [
+            (status(false, "none", "firstParty"), Some(false), None),
+            (
+                status(true, "claude.ai", "firstParty"),
+                Some(true),
+                Some(Subscription),
+            ),
+            (
+                status(true, "api_key", "firstParty"),
+                Some(true),
+                Some(ApiKey),
+            ),
+            (
+                status(true, "third_party", "bedrock"),
+                Some(true),
+                Some(Elsewhere),
+            ),
+            ("Not logged in".into(), None, None),
+        ] {
+            let read = CliAccount::from_claude_status(&said);
+            assert_eq!((read.stored, read.how), (stored, how), "{said}");
+        }
+        for (account, stored) in [
+            (json!({"type": "chatgpt"}), true),
+            (json!({"type": "apiKey"}), false),
+            (Value::Null, false),
+        ] {
+            let answer = json!({"account": account, "requiresOpenaiAuth": true});
+            assert_eq!(CliAccount::from_codex_account(&answer).stored, Some(stored));
+        }
+        assert_eq!(CliAccount::from_codex_account(&Value::Null).stored, None);
     }
 
     #[test]

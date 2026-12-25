@@ -225,7 +225,7 @@ impl ManagedConnection {
 
     /// The account this open connection's work runs on, asked of the CLI itself. The ACP
     /// adapter has no such question: `ClaudeAdapter::account` asks its CLI.
-    pub async fn account(&self) -> Option<crate::AccountKey> {
+    pub async fn account(&self) -> Option<crate::CliAccount> {
         match self {
             Self::Acp(_) => None,
             Self::Codex(connection) => connection.account().await,

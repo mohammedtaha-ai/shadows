@@ -1,10 +1,12 @@
 use shadows_agent::AccountKey;
-use shadows_agent::events::{AccountLimits, LimitCut, LimitWindow};
+use shadows_agent::CliAccount;
+use shadows_agent::events::{AccountLimits, LimitCut, LimitWindow, TurnObservation};
 use shadows_core::Actor;
 use shadows_core::AppCore;
 use shadows_core::BegunBy;
 use shadows_core::OperationId;
 use shadows_core::RuntimeInstanceId;
+use shadows_core::SignInState;
 use shadows_core::StopCause;
 use shadows_core::StorageError;
 use shadows_core::ThreadId;
@@ -882,5 +884,61 @@ async fn an_account_waits_until_a_later_turn_completes() {
     let person = fx.running(BegunBy::Person, &a).await;
     fx.complete(&person).await;
     assert!(!fx.waits(&a).await, "the person's, begun after it");
+    fx.storage.close().await.unwrap();
+}
+
+/// Claude Code answers yes for any sign-in left in its folder, one that ended too: only a turn
+/// the provider answered shows that it works.
+#[tokio::test]
+async fn a_sign_in_counts_once_the_provider_answered_a_turn_on_it() {
+    let fx = Limits::new().await;
+    let harness = fx.harness();
+    let (a, b) = (account("a"), account("b"));
+    let says = |stored, account: Option<&AccountKey>| {
+        let said = CliAccount {
+            stored,
+            how: None,
+            key: account.cloned(),
+        };
+        harness.cli_says_for_test(CLAUDE, said);
+    };
+    let shown = async || {
+        let read = harness.signed_in_account(CLAUDE).await.unwrap().sign_in;
+        (
+            read.state,
+            read.worked_at.is_some(),
+            read.refused_at.is_some(),
+        )
+    };
+    says(Some(true), Some(&a));
+    assert_eq!(shown().await, (SignInState::Unknown, false, false));
+
+    let answered = fx.running(BegunBy::Person, &a).await;
+    let seen = TurnObservation {
+        context_used: Some(1),
+        ..Default::default()
+    };
+    Turns::mark_operation_completed_for_test(&fx.storage, &answered, serde_json::json!({}), &seen)
+        .await
+        .unwrap();
+    assert_eq!(shown().await, (SignInState::SignedIn, true, false));
+
+    let refused = fx.running(BegunBy::Person, &a).await;
+    let words = "Authentication required";
+    Turns::mark_operation_failed_for_test(&fx.storage, &refused, FailureStage::Run, words)
+        .await
+        .unwrap();
+    assert_eq!(shown().await, (SignInState::Unknown, false, true));
+
+    says(Some(true), Some(&b));
+    assert_eq!(
+        shown().await,
+        (SignInState::Unknown, false, false),
+        "another account"
+    );
+    says(Some(false), None);
+    assert_eq!(shown().await.0, SignInState::SignedOut);
+    says(None, None);
+    assert_eq!(shown().await.0, SignInState::Unknown, "a silent CLI");
     fx.storage.close().await.unwrap();
 }

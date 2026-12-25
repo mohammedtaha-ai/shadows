@@ -602,6 +602,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-harness/src/add_ons.rs` | joining switched-on add-ons to a session | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/reading.rs` | what an AYLUL agent may read, told at its opening | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/account.rs` | the account each CLI is signed in to | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/sign_in.rs` | whether a CLI's sign-in works | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/access.rs` | live session owner operations | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/tool_rules_home.rs` | recoverable MCP rule projection | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/store/invocation.rs` | invocation transaction entry points | `crates/core-harness/contract.yaml` |

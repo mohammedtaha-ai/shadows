@@ -97,6 +97,7 @@ pub use core_harness::{
     GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,
     OpenSession, PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
 };
+pub use core_harness::{SignIn, SignInState, SignedInAccount};
 pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
     Address, Group, GroupId, Member, Message, MessageKind, MessagesError, Speaker,
@@ -154,7 +155,7 @@ pub use shadows_agent::events::LimitCut;
 pub use shadows_agent::events::{CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, ToolCallCard};
 pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;
-pub use shadows_agent::{AccountKey, ToolCallDetail};
+pub use shadows_agent::{AccountKey, CliAccount, SignInMethod, ToolCallDetail};
 
 pub use core_design::{Misfit, ProjectStructure};
 pub use core_standards::{

@@ -2,6 +2,7 @@
 mod context_record;
 mod invocation;
 mod invocations;
+mod latest_turns;
 mod limits;
 mod mode;
 mod permission;

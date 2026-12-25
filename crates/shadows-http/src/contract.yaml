@@ -186,7 +186,7 @@ harness_catalog:
 
 harness_account:
   module: harness.rs
-  route: 'GET /api/harnesses/{kind}/account -> Harness::current_account ({ account: key | null }); asked of the CLI now'
+  route: 'GET /api/harnesses/{kind}/account -> Harness::signed_in_account ({ account: key | null, sign_in: { state: signed_in | signed_out | unknown, stored, how, worked_at, refused_at } }); asked of the CLI now, and no turn is started'
   tested_by: [the_account_route_answers_a_key_or_null]
 
 background_tasks:
