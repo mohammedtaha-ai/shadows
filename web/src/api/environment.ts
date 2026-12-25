@@ -58,9 +58,10 @@ export function removeSecret(projectId: string, commandId: string, name: string)
   }))
 }
 
-export function startCommand(projectId: string, command: string, restart: boolean) {
+/** `workflow` runs it in that plan's own folder, when the plan has one. */
+export function startCommand(projectId: string, command: string, restart: boolean, workflow?: string) {
   return unwrap(client.POST('/api/projects/{id}/environment/runs/{command}', {
-    params: { path: { id: projectId, command } }, body: { restart },
+    params: { path: { id: projectId, command } }, body: { restart, workflow },
   }))
 }
 

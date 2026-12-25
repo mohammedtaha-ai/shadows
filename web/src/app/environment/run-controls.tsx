@@ -21,6 +21,7 @@ export function RunState({ run }: { run: RunView | undefined }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <span aria-hidden className={cn('size-1.5 rounded-full', tone, run?.state === 'running' && 'animate-pulse')} />{label}
+      {run?.folder != null && <span title={run.folder}>in a plan's own folder</span>}
     </span>
   )
 }
@@ -38,12 +39,14 @@ export function RunAddress({ run }: { run: RunView | undefined }) {
   )
 }
 
-export function RunControls({ projectId, command, name, run, disabled }: {
+export function RunControls({ projectId, command, name, run, disabled, workflow }: {
   projectId: string; command: string; name: string; run: RunView | undefined
+  /** The plan whose own folder a Run here works in. */
+  workflow?: string
   /** Unsaved edits would not be what runs. */
   disabled?: string
 }) {
-  const start = useMutation({ retry: false, mutationFn: (restart: boolean) => startCommand(projectId, command, restart) })
+  const start = useMutation({ retry: false, mutationFn: (restart: boolean) => startCommand(projectId, command, restart, workflow) })
   const stop = useMutation({ retry: false, mutationFn: () => stopCommand(projectId, command) })
   const running = run?.state === 'running'
   const busy = start.isPending || stop.isPending
