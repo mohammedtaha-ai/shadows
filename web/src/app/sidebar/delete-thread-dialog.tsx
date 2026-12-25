@@ -11,6 +11,7 @@ import { saveRemovedThreadAnswer } from '@/api/threads'
 import { profileKeys } from '@/api/aylul-profiles'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
+import { forgetThread } from '../kept-words'
 
 export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
   thread: PlanningThread
@@ -34,6 +35,7 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
         if (thread.profile != null) await navigate({ to: '/aylul/agents/$slug/new', params: { slug: thread.profile } })
         else await navigate({ to: '/projects/$projectId/new', params: { projectId: thread.project_id } })
       }
+      forgetThread(thread.id)
       await saveRemovedThreadAnswer(queryClient, removed)
       void queryClient.invalidateQueries({ queryKey: threadsQuery(thread.project_id).queryKey })
       if (thread.profile != null) void queryClient.invalidateQueries({ queryKey: profileKeys.threads(thread.profile) })

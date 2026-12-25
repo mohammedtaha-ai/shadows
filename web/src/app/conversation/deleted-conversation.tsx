@@ -1,12 +1,13 @@
 
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
 import { operationsQuery } from '@/api/threads'
 import { useMessages } from '@/i18n'
 import { PanelContent, usePanels } from '@/app/panels'
 import { TopBarContent } from '@/app/shell/top-bar'
 import { ErrorLine } from '../error-line'
+import { forgetThread } from '../kept-words'
 import { conversationMessages } from './conversation-messages'
 import { ContextRecordPanel } from './context-record-panel'
 import { Messages } from './messages'
@@ -16,6 +17,8 @@ import { subagentOf } from './tool-text'
 
 export function DeletedConversation({ thread, projectId }: { thread: PlanningThread; projectId: string }) {
   const t = useMessages(conversationMessages)
+  // Deleted from another place while it was open here.
+  useEffect(() => forgetThread(thread.id), [thread.id])
   const entries = useEntryHistory(thread.id)
   const operations = useQuery(operationsQuery(thread.id))
   const error = entries.error ?? operations.error

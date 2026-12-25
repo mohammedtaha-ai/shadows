@@ -9,7 +9,7 @@ import { type SetStateAction, useCallback, useEffect, useState, useSyncExternalS
 import type { Attempt } from '@/api/command-id'
 import type { CarriedSend } from './carried-send'
 import { keepPictures, keepText, keptDraft, watchDraft } from './kept-drafts'
-import { type KeptWords, joinWords, readWords, watchWords, writeWords } from './kept-words'
+import { type KeptWords, joinWords, readWords, threadPlace, watchWords, writeWords } from '../kept-words'
 
 export interface UnsentMessage {
   text: string
@@ -38,12 +38,10 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 
-const recordOf = (threadId: string) => `thread:${threadId}`
-
 function save(message: UnsentMessage): void {
   const { threadId, text, pictures, pending, waiting, planId } = message
   if (threadId === null) return
-  const written = writeWords(recordOf(threadId), {
+  const written = writeWords(threadPlace(threadId), {
     text, pictures, pending, planId, waiting: [...waiting].filter(([words]) => text.includes(words)),
   })
   Object.assign(message, written)
@@ -83,9 +81,9 @@ function hear(message: UnsentMessage, words: KeptWords | null): void {
 function messageOf(threadId: string): UnsentMessage {
   const known = messages.get(threadId)
   if (known !== undefined) return known
-  const message = empty(threadId, readWords(recordOf(threadId)))
+  const message = empty(threadId, readWords(threadPlace(threadId)))
   messages.set(threadId, message)
-  watchWords(recordOf(threadId), words => hear(message, words))
+  watchWords(threadPlace(threadId),words => hear(message, words))
   return message
 }
 

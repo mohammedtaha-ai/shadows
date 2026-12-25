@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
 import { ErrorLine } from '../error-line'
+import { forgetProject } from '../kept-words'
 import { useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
 
@@ -89,6 +90,7 @@ function ConfirmRemove({
       settled()
       // Home first, so nothing on screen asks after the project any more.
       await navigate({ to: '/' })
+      forgetProject(project.id)
       await saveRemovedProjectAnswer(queryClient, project.id)
       void queryClient.invalidateQueries({ queryKey: projectsQuery.queryKey })
     },

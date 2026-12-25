@@ -83,8 +83,9 @@ focus_return:
   rule: "After the first message of a new conversation, Send, Stop, and an answered permission or question, the keyboard is in the message box; when the request failed it is on the pressed control again. Focus the person has put elsewhere is never taken, and a turn that ends by itself or a link that opens a conversation moves nothing."
   tested_by: focus-return.test.tsx
 kept_words:
-  owner: kept-words.ts
+  owner: web/src/app/kept-words.ts
   rule: "Unsent words are written to this browser's storage, one record a place, because sent messages already lie on this machine in plain text and words lost to a reload cost the person more. A record goes the moment its words are sent or cleared, or 30 days after they last changed."
+  deleted: "A deleted conversation takes its words with it, and a removed project its drafts': at once where the person deletes it, and for a conversation deleted from another place when its page shows that, or when a message box first shows after a page load (forget-deleted.ts asks Core about each kept conversation). Archiving keeps them, and so does a Core that did not answer."
   bounds: "All records together stay under a million characters. A browser that is full, blocked or given more still holds the words in the page, and the box says that a reload would lose them."
   windows: "Two windows on one place are one box: each shows what the other wrote last. A window that writes before it was told of the other's words keeps both texts."
   not_kept: "Pictures and the pointed task. A box whose pictures were lost by leaving or a reload says so until one is added again or the message is sent."

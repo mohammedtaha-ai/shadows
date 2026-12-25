@@ -212,6 +212,25 @@ it('a first message whose turn never started waits in its conversation, also aft
   await until(() => words() === WORDS)
 })
 
+it("a removed project takes its drafts' words with it, and no other project's", async () => {
+  let projects = [projectFixture, second]
+  const app = await start('/projects/p1/new', {
+    ...twoProjects(), 'GET /api/projects': () => Response.json(projects), 'GET /api/projects/p1/threads': [],
+    'DELETE /api/projects/p1': () => { projects = [second]; return Response.json(projectFixture) },
+  })
+  typeInto(box()!, WORDS)
+  await goTo('/projects/p2/new')
+  typeInto(box()!, 'For the second')
+  const router = await loadTestRouter()
+  await act(async () => { await router.navigate({ href: '/projects/p1/settings?section=general' }) })
+  await until(() => app.button('Remove')?.disabled === false)
+  act(() => app.button('Remove')!.click())
+  await until(() => app.button('Remove project') !== undefined)
+  await act(async () => app.button('Remove project')!.click())
+  await until(() => !stored().includes(WORDS))
+  expect(stored()).toContain('For the second')
+})
+
 it('another window of the same draft shows its words, and lets go of them once they are sent there', async () => {
   await start('/projects/p1/new')
   typeInto(box()!, WORDS)

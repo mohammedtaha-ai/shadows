@@ -10,7 +10,7 @@ import type { Person } from '@/api/person'
 import { fakeChoices, runningOperation, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { loadTestRouter } from '@/test/load-router'
-import { type Answer, type TestApp, startApp, typeInto, until } from '@/test/test-app'
+import { type Answer, type TestApp, choose, dialogButton, startApp, typeInto, until } from '@/test/test-app'
 
 let open: TestApp | null = null
 afterEach(() => {
@@ -250,6 +250,42 @@ describe('pictures beside unsent words', () => {
     await paste()
     await until(() => document.querySelector('[data-upload]') !== null)
     expect(after.app.text()).not.toContain('only words are kept')
+  })
+})
+
+describe('the words of a deleted conversation', () => {
+  const gone = { ...threadFixture, removed_at: '2026-10-02T18:00:00Z' }
+
+  it('go with it, while putting it away keeps them', async () => {
+    const { app } = await conversations({ table: { 'DELETE /api/threads/t1': gone } })
+    typeInto(box(), TEXT.en.first)
+    await until(() => stored().includes(TEXT.en.first))
+    await choose(app, 'Conversation options: Conversation 1', 'Archive')
+    await settle()
+    expect(stored()).toContain(TEXT.en.first)
+
+    await until(() => app.button('Conversation options: Conversation 1') !== undefined)
+    await choose(app, 'Conversation options: Conversation 1', 'Delete')
+    await until(() => dialogButton('Delete') !== undefined)
+    await act(async () => dialogButton('Delete')!.click())
+    await until(() => app.path() === '/projects/p1/new')
+    await until(() => !stored().includes(TEXT.en.first))
+  })
+
+  it('go when it was deleted from another place, and stay while that is not known', async () => {
+    const before = await conversations()
+    await before.go('t2')
+    typeInto(box(), TEXT.en.second)
+    before.app.unmount()
+
+    const unread = await conversations({ table: { 'GET /api/threads/t2': refused } })
+    await until(() => unread.app.calls.includes('GET /api/threads/t2'))
+    await settle()
+    expect(stored()).toContain(TEXT.en.second)
+    unread.app.unmount()
+
+    await conversations({ table: { 'GET /api/threads/t2': { ...gone, id: 't2' } } })
+    await until(() => !stored().includes(TEXT.en.second))
   })
 })
 

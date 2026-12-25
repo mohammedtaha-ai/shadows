@@ -25,6 +25,7 @@ import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-sur
 import { ComposerTools } from './composer-tools'
 import { FocusChip, type PointedTask } from './focus-chip'
 import { useFocusReturn, useOpenedFocus } from './focus-return'
+import { useForgetDeleted } from './forget-deleted'
 import { type SessionCommand, sessionCommand } from './session-commands'
 import { slashMatches } from './slash-filter'
 import { SlashMenu } from './slash-menu'
@@ -137,6 +138,7 @@ export function Composer({
   const place = 'draft' in to ? to.place : null
   const { message: unsentMessage, text: prompt, setText: setPrompt, planId: continuedPlan, clearPlan, setPictures, kept } =
     useUnsentMessage(threadId, place, carried)
+  useForgetDeleted()
   const unsent = useUnsentWords(prompt, setPrompt, unsentMessage.waiting)
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
   const planId = 'draft' in to ? to.planId : continuedPlan

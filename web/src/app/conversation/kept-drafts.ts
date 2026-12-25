@@ -8,7 +8,7 @@
 
 import { useSyncExternalStore } from 'react'
 import type { Attempt } from '@/api/command-id'
-import { type DraftChoices, type KeptWords, type Written, readWords, watchWords, writeWords } from './kept-words'
+import { type DraftChoices, type KeptWords, type Written, draftPlace, readWords, watchWords, writeWords } from '../kept-words'
 
 const drafts = new Map<string, KeptWords>()
 /** How often a failed send came back to a place its draft had left. */
@@ -17,14 +17,13 @@ const listeners = new Set<() => void>()
 /** What the open page of a place does when another window changes the draft. */
 const pages = new Map<string, Set<(words: KeptWords | null) => void>>()
 
-const recordOf = (place: string) => `draft:${place}`
 const holds = (kept: KeptWords | undefined) => kept !== undefined && (kept.text !== '' || (kept.pictures ?? 0) > 0)
 
 /** The place's record as this window has it, read from the browser once. */
 function at(place: string): KeptWords | undefined {
   if (!drafts.has(place)) {
-    drafts.set(place, readWords(recordOf(place)) ?? { text: '' })
-    watchWords(recordOf(place), words => {
+    drafts.set(place, readWords(draftPlace(place)) ?? { text: '' })
+    watchWords(draftPlace(place),words => {
       drafts.set(place, words ?? { ...drafts.get(place), text: '', pictures: 0 })
       pages.get(place)?.forEach(page => page(words))
     })
@@ -33,7 +32,7 @@ function at(place: string): KeptWords | undefined {
 }
 
 function save(place: string, words: KeptWords): Written {
-  const written = writeWords(recordOf(place), words)
+  const written = writeWords(draftPlace(place), words)
   drafts.set(place, { ...words, text: written.text })
   return written
 }

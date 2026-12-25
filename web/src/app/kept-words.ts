@@ -2,8 +2,9 @@
 //
 // They are written to disk although they may name private things: every sent message already lies on
 // this machine in plain text, and words lost to a reload cost the person more. A record goes the
-// moment its words are sent or cleared, or 30 days after they last changed. When storage is full or
-// blocked the answer is `kept: false`: the page still holds the words, and must say so.
+// moment its words are sent or cleared or their conversation is deleted, or 30 days after they last
+// changed. When storage is full or blocked the answer is `kept: false`: the page still holds the
+// words, and must say so.
 
 import type { Attempt } from '@/api/command-id'
 import type { ScreenScope } from '@/api/design-targets'
@@ -39,6 +40,12 @@ export interface Written {
 }
 
 const PREFIX = 'shadows.unsent.'
+const THREAD = 'thread:'
+const DRAFT = 'draft:'
+/** The place of a conversation's words. */
+export const threadPlace = (threadId: string) => THREAD + threadId
+/** The place of a draft's words; `about` is JSON that names its project or agent. */
+export const draftPlace = (about: string) => DRAFT + about
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000
 /** Characters for all places together: a fifth of what a browser allows, so its other choices still fit. */
 const ROOM = 1_000_000
@@ -130,6 +137,37 @@ export function writeWords(place: string, words: KeptWords): Written {
     return { text, kept: true }
   } catch {
     return { text, kept: text === '' }
+  }
+}
+
+function forget(key: string) {
+  try { localStorage.removeItem(key) } catch { /* A blocked storage kept nothing. */ }
+  seen.set(key, null)
+  listeners.get(key)?.forEach(listener => listener(null))
+}
+
+/** The conversation was deleted, and its unsent words go with it. Archiving it keeps them. */
+export function forgetThread(threadId: string): void {
+  forget(PREFIX + threadPlace(threadId))
+}
+
+/** The project was removed. Its conversations went before it; what is left are its drafts. */
+export function forgetProject(projectId: string): void {
+  for (const place of places(DRAFT)) {
+    let about: unknown
+    try { about = JSON.parse(place) } catch { continue }
+    if (isObject(about) && about.projectId === projectId) forget(PREFIX + draftPlace(place))
+  }
+}
+
+/** The conversations this browser keeps words for. */
+export const threadsWithWords = (): string[] => places(THREAD)
+
+function places(kind: string): string[] {
+  try {
+    return keys().filter(key => key.startsWith(PREFIX + kind)).map(key => key.slice(PREFIX.length + kind.length))
+  } catch {
+    return []
   }
 }
 
