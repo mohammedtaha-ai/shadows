@@ -74,6 +74,7 @@ async fn candidate_with_timeout(
             &sha,
             "Built.".into(),
             serde_json::from_value(json!(reports)).unwrap(),
+            Some(vec![]),
         )
         .await
         .unwrap();
@@ -159,6 +160,7 @@ async fn return_without_change_reconfirms_previous_commit() {
             &sha,
             "No code change was needed.".into(),
             serde_json::from_value(json!([{"id":"c1","outcome":"passed"}])).unwrap(),
+            Some(vec![]),
         )
         .await
         .unwrap();
@@ -329,6 +331,7 @@ async fn second_candidate(f: &Fixture, run: Vec<String>, uses: bool) -> (Attempt
             &sha,
             "Built consumer.".into(),
             serde_json::from_value(json!([{"id":"c1","outcome":"passed"}])).unwrap(),
+            Some(vec![]),
         )
         .await
         .unwrap();
@@ -413,6 +416,7 @@ async fn restart_after_return_passed_notifies_once() {
             &sha,
             "The check is available now.".into(),
             serde_json::from_value(json!([{"id":"c1","outcome":"passed"}])).unwrap(),
+            Some(vec![]),
         )
         .await
         .unwrap();
@@ -1307,6 +1311,7 @@ fn waiting(kind: WaitKind, task: Option<u32>) -> Confirmation {
         state: ConfirmationState::Waiting,
         waiting_for: Some(ConfirmationWait { kind, task }),
         head: None,
+        checked_commit: None,
     }
 }
 
@@ -1371,6 +1376,7 @@ async fn after_a_restart_a_waiting_confirmation_names_no_one() {
         state: ConfirmationState::Waiting,
         waiting_for: None,
         head: None,
+        checked_commit: None,
     };
     assert_eq!(confirmation(&f, &id).await, nobody);
     sqlx::query("UPDATE run_checks SET started_at='2026-11-15T00:00:00Z' WHERE attempt_id=?")
@@ -1406,9 +1412,10 @@ async fn a_contract_check_that_could_not_run_still_ends_the_wait() {
     );
     let _ = f.core.runs().confirm_for_test(&id).await;
     let read = f.core.runs().attempt_checks(&id).await.unwrap();
-    assert_eq!(read.confirmation.state, ConfirmationState::Passed);
+    assert_eq!(read.confirmation.state, ConfirmationState::ProvedNothing);
     assert_eq!(read.checks[0].id, "contract");
     assert_eq!(read.checks[0].outcome, Some(CheckOutcome::NotRun));
+    assert_eq!(read.checks[0].proved_nothing, Some(true));
     f.finish().await;
 }
 
@@ -1536,6 +1543,7 @@ async fn an_early_error_clears_the_live_entry() {
             state: ConfirmationState::Waiting,
             waiting_for: None,
             head: None,
+            checked_commit: None,
         }
     );
     f.finish().await;

@@ -210,7 +210,7 @@ impl Runs {
         let (asker, asker_grant) = match grant.kind {
             GrantKind::Thread => (grant.thread_id.clone(), None),
             GrantKind::Project => (None, Some(grant.id.clone())),
-            GrantKind::Executor | GrantKind::Designer => (None, None),
+            GrantKind::Executor | GrantKind::Designer | GrantKind::Assistant => (None, None),
         };
         self.ask_project_recheck(command, workflow, asker, asker_grant)
             .await
@@ -227,8 +227,10 @@ impl Runs {
     ) -> Result<DoneMark, RunsError> {
         let plan = self.planner_plan(grant, workflow).await?;
         let command = format!("planner-mark-{}", AttemptId::generate());
+        let (chooser, actor) = Self::chooser_of(grant)?;
+        let maker = (chooser.into(), actor);
         let run = self
-            .mark_done(command, workflow, plan.version, task, done, reason)
+            .mark(command, workflow, plan.version, task, done, reason, maker)
             .await?;
         let whole = if done {
             self.closed_by(workflow, plan.version, task).await?

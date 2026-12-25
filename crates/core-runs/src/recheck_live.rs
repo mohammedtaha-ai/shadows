@@ -107,6 +107,7 @@ impl Runs {
                     check_id: row.check_id.clone(),
                     command: check.run.join(" "),
                     outcome: check.outcome.filter(|_| row.finished_at.is_some()),
+                    proved_nothing: check.proved_nothing.filter(|_| row.finished_at.is_some()),
                     started_at: row.started_at.clone(),
                     finished_at: row.finished_at.clone(),
                     output: row.output.clone().filter(|_| row.finished_at.is_some()),

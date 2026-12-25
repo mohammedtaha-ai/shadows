@@ -2,7 +2,7 @@
 use super::RunsStore;
 use super::checks::Finished;
 use crate::model::ClosingCheck;
-use crate::{CheckOutcome, RunsError};
+use crate::{CheckOutcome, Runs, RunsError};
 use core_db::{Actor, CommandContext, Storage, StorageError, Tx};
 use core_grants::{Grant, Grants};
 use core_plans::{Plan, Plans, SplitPart, TaskCheck, TaskLabel, WorkflowId};
@@ -207,13 +207,14 @@ impl RunsStore {
                     let ts = Storage::now();
                     sqlx::query(
                         "UPDATE run_closing_checks SET outcome=?,exit_code=?,head=?,output=?,
-                           finished_at=?
+                           proved_nothing=?,finished_at=?
                           WHERE workflow_id=? AND version=? AND task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str())
                     .bind(result.exit_code)
                     .bind(result.head)
                     .bind(result.output)
+                    .bind(result.proved_nothing)
                     .bind(&ts)
                     .bind(plan.id.as_str())
                     .bind(plan.version)
@@ -283,28 +284,40 @@ impl RunsStore {
         version: i64,
         task: u32,
     ) -> Result<Vec<ClosingCheck>, RunsError> {
+        let mut conn = self.storage.reader().acquire().await?;
+        Self::closing_checks_in(&mut conn, workflow, version, task).await
+    }
+
+    /// `closing_checks`, as `tx` sees them.
+    pub(super) async fn closing_checks_in(
+        tx: &mut Tx,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+    ) -> Result<Vec<ClosingCheck>, RunsError> {
         type Row = (
             String,
             Option<String>,
+            Option<bool>,
             Option<i32>,
             Option<String>,
             Option<String>,
         );
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT check_id, outcome, exit_code, output, finished_at FROM run_closing_checks
+            "SELECT check_id, outcome, proved_nothing, exit_code, output, finished_at
+               FROM run_closing_checks
               WHERE workflow_id=? AND version=? AND task=? ORDER BY ordinal",
         )
         .bind(workflow.as_str())
         .bind(version)
         .bind(task)
-        .fetch_all(self.storage.reader())
+        .fetch_all(tx)
         .await?;
         rows.into_iter()
-            .map(|(id, outcome, exit_code, output, finished_at)| {
-                let outcome: Option<CheckOutcome> = outcome
-                    .map(|text| serde_json::from_value(text.into()))
-                    .transpose()?;
+            .map(|(id, outcome, nothing, exit_code, output, finished_at)| {
+                let outcome = CheckOutcome::read(outcome)?;
                 Ok(ClosingCheck {
+                    proved_nothing: Runs::proved_nothing(&id, outcome, nothing),
                     id,
                     outcome,
                     exit_code,

@@ -795,7 +795,7 @@ async fn live_cross_scope_staging_is_not_an_accepted_report() {
     let sha = git(&w.root, &["rev-parse", "HEAD"]).trim().to_string();
     let swept = git(&w.root, &["show", "--name-only", "--format=", &sha]);
     assert!(swept.contains("wave.go"), "{swept}");
-    let args = json!({ "commit": sha, "report": "Added Shout." });
+    let args = json!({ "commit": sha, "report": "Added Shout.", "not_verified": [] });
     let refusal = listening::refused(&client, "task_report", args).await;
     println!("live refusal: {refusal}");
     assert!(

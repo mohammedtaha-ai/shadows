@@ -487,7 +487,13 @@ async fn old_work_reports_after_a_corrective_draft() {
     let reported = f
         .core
         .runs()
-        .report(&grant, &sha, "Changed lib/a.rs.".into(), vec![])
+        .report(
+            &grant,
+            &sha,
+            "Changed lib/a.rs.".into(),
+            vec![],
+            Some(vec![]),
+        )
         .await
         .unwrap();
     assert_eq!(reported.state, AttemptState::Committed);

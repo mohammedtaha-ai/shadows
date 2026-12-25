@@ -200,6 +200,8 @@ impl Runs {
             outcome: conflict.attempt_state,
             commit: None,
             report: None,
+            not_verified: None,
+            range: None,
             reason: attempt.reason.clone(),
             last_addition: false,
             conflict: Some(conflict.clone()),
@@ -259,6 +261,73 @@ impl Runs {
             check.output = None;
         }
         check
+    }
+
+    /// What the judge of `attempt` must know that its commit does not show: what its executor
+    /// did not verify, the tests it changed and what else was committed since it began. A line
+    /// for each, none when there is nothing to say.
+    fn beside(attempt: &Attempt) -> String {
+        let task = core_plans::TaskLabel(attempt.task);
+        let mut lines = Vec::new();
+        if let Some(left) = attempt
+            .not_verified
+            .as_ref()
+            .filter(|left| !left.is_empty())
+        {
+            lines.push("The executor says it did not verify:".to_string());
+            lines.extend(left.iter().map(|line| format!("- {line}")));
+        }
+        let Some(range) = &attempt.range else {
+            return Self::ended_lines(lines);
+        };
+        if !range.changed_tests.is_empty() {
+            let named: Vec<String> = (range.changed_tests.iter())
+                .map(|test| match test.change {
+                    crate::FileChange::Deleted => format!("{} (deleted)", test.path),
+                    _ => test.path.clone(),
+                })
+                .collect();
+            lines.push(format!(
+                "Tests that stood before and this work changed: {}",
+                named.join(", ")
+            ));
+        }
+        if !range.whole {
+            lines.push(
+                "The commit this attempt began at is gone from the repository: Shadows read only \
+                 the reported commit."
+                    .into(),
+            );
+        }
+        if !range.commits.is_empty() {
+            lines.push(
+                "Committed since it began, reported by no other task and not in task_diff:".into(),
+            );
+        }
+        for commit in &range.commits {
+            let sha = &commit.commit;
+            if commit.outside.is_empty() {
+                lines.push(format!("- {sha}, inside {task}'s writes"));
+                continue;
+            }
+            let more = match commit.more_outside {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            };
+            lines.push(format!(
+                "- {sha} changes paths outside {task}'s writes, which may be the person's own: \
+                 {}{more}",
+                commit.outside.join(", ")
+            ));
+        }
+        if range.more_commits > 0 {
+            lines.push(format!("- and {} more commits", range.more_commits));
+        }
+        Self::ended_lines(lines)
+    }
+
+    fn ended_lines(lines: Vec<String>) -> String {
+        lines.into_iter().map(|line| format!("{line}\n")).collect()
     }
 
     /// The notice that `attempt`, without a conflict, committed or failed:
@@ -333,6 +402,8 @@ impl Runs {
             outcome: attempt.state,
             commit: attempt.commit.clone(),
             report: None,
+            not_verified: None,
+            range: None,
             reason: attempt.reason.clone(),
             last_addition: false,
             conflict: None,
@@ -405,10 +476,9 @@ impl Runs {
                         }
                     })
                     .collect::<String>();
-                if results
-                    .iter()
-                    .any(|c| c.outcome != Some(crate::CheckOutcome::Passed))
-                {
+                if results.iter().any(|c| {
+                    c.outcome != Some(crate::CheckOutcome::Passed) || c.proved_nothing == Some(true)
+                }) {
                     let returns = self.inner.store.returns_since(&attempt.id).await?;
                     checks.push_str(if returns >= 2 {
                         "Shadows returned it to the executor twice; read task_checks for the \
@@ -417,11 +487,17 @@ impl Runs {
                         "Read task_checks for the output.\n"
                     });
                 }
-                let checks = if checks.is_empty() {
-                    checks
-                } else {
-                    format!("Checks:\n{checks}")
+                let sha = attempt.commit.as_deref().unwrap_or_default();
+                let checks = match Self::ran_elsewhere(&results, sha) {
+                    _ if checks.is_empty() => checks,
+                    Some(at) => format!("Checks, run {at}:\n{checks}"),
+                    None => format!("Checks:\n{checks}"),
                 };
+                // Read again: another attempt may have reported a commit of the range since.
+                let kept = self.inner.store.get(&attempt.id).await?;
+                let beside = Self::beside(&kept);
+                card.not_verified = kept.not_verified;
+                card.range = kept.range;
                 let files = match self.diff(&attempt.id).await {
                     Ok(files) if !files.is_empty() => files
                         .iter()
@@ -453,10 +529,10 @@ impl Runs {
                     String::new()
                 };
                 format!(
-                    "{head} committed {}.\nFiles: {files}\nThe executor's report:\n{report}\n\
+                    "{head} committed {sha}.\nFiles: {files}\n\
+                     The executor's report:\n{report}\n{beside}\
                      {last}{checks}Read its change with task_diff and task_file, then judge \
                      it against {}'s acceptance items before you mark it done.",
-                    attempt.commit.as_deref().unwrap_or_default(),
                     core_plans::TaskLabel(attempt.task)
                 )
             }

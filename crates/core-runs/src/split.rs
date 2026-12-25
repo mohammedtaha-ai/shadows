@@ -8,12 +8,10 @@ use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
-use crate::checks::Holder;
-use crate::git::Git;
-use crate::model::{ClosingRun, ConfirmationState};
-use crate::store::checks::Finished;
-use crate::{AttemptId, CheckOutcome, Runs, RunsError, TaskRun};
-use core_db::{CommandContext, Storage};
+use crate::checks::{CheckFor, Holder};
+use crate::model::{ClosingCheck, ClosingRun, ConfirmationState};
+use crate::{AttemptId, DoneBy, Runs, RunsError, TaskRun};
+use core_db::{Actor, CommandContext};
 use core_grants::Grant;
 use core_plans::{Closing, Plan, SplitPart, SplitProposal, TaskLabel, WorkflowId};
 
@@ -177,7 +175,7 @@ impl Runs {
             };
             let waits = (self.needs(&plan, task).await?.iter()).any(|need| !need.done);
             let done = self.inner.store.mark(workflow, version, task).await?;
-            if waits || done.is_some_and(|mark| mark.0) {
+            if waits || done.is_some_and(|mark| mark.done) {
                 return self.task(workflow, version, task).await;
             }
             match closing {
@@ -200,13 +198,14 @@ impl Runs {
     }
 
     async fn mark_closed(&self, plan: &Plan, task: u32, reason: &str) -> Result<(), RunsError> {
-        self.mark_done(
+        self.mark(
             format!("split-close-{}", AttemptId::generate()),
             &plan.id,
             plan.version,
             task,
             true,
             Some(reason.into()),
+            (DoneBy::Shadows, Actor::system()),
         )
         .await
         .map(|_| ())
@@ -214,22 +213,37 @@ impl Runs {
 
     async fn run_closing(&self, plan: Plan, task: u32, checks: Vec<core_plans::TaskCheck>) {
         let ended = async {
+            let work = CheckFor::Closing { plan: &plan, task };
+            self.wait_for_quiet(&work).await?;
             let lock = self.checking_lock(&plan.project_id).await;
             let held = lock.lock().await;
             let holding = self.hold_checks(&plan.project_id, Holder::Task(task));
-            let mut passed = true;
-            for check in &checks {
-                let result = self.closing_check(&plan, check).await?;
-                passed &= result.outcome == CheckOutcome::Passed;
+            for (ordinal, check) in checks.iter().enumerate() {
+                let result = self.run_check(&work, task, ordinal, check).await?;
                 (self.inner.store)
                     .finish_closing(&plan, task, &check.id, result)
                     .await?;
             }
             drop(holding);
             drop(held);
-            if passed {
-                self.mark_closed(&plan, task, "its parts are done and its own checks passed")
-                    .await?;
+            let ended = (self.inner.store)
+                .closing_checks(&plan.id, plan.version, task)
+                .await?;
+            let reason = match Self::closing_state(&ended) {
+                ConfirmationState::NotPassed => return Ok(()),
+                ConfirmationState::ProvedNothing => {
+                    "its parts are done; its own checks ended well and ran no test"
+                }
+                ConfirmationState::PartlyProved => {
+                    "its parts are done and no check of its own failed; some ran no test"
+                }
+                _ => "its parts are done and its own checks passed",
+            };
+            // The checks took a while: a part may be open again, or the task judged already.
+            let waits = (self.needs(&plan, task).await?.iter()).any(|need| !need.done);
+            let mark = self.inner.store.mark(&plan.id, plan.version, task).await?;
+            if !waits && !mark.is_some_and(|mark| mark.done) {
+                self.mark_closed(&plan, task, reason).await?;
             }
             Ok::<(), RunsError>(())
         };
@@ -242,35 +256,16 @@ impl Runs {
         }
     }
 
-    /// One check on the folder as it stands, again while an executor's turn ran beside it.
-    async fn closing_check(
-        &self,
-        plan: &Plan,
-        check: &core_plans::TaskCheck,
-    ) -> Result<Finished, RunsError> {
-        let folder = self.folder(&plan.project_id).await?;
-        for last in [false, false, true] {
-            while self.executor_busy(&plan.project_id).await?.is_some() {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
-            let start = Storage::now();
-            let claim = (self.inner.code)
-                .hold_claiming(&plan.project_id, |_| true)
-                .await;
-            let values = self.check_values(&plan.project_id).await;
-            let mut result = Self::execute_check(&folder, check, &values, None).await;
-            drop(claim);
-            result.head = Git::at(&folder).head().await;
-            if !(self.overlapped(&plan.project_id, &start, &Storage::now())).await? {
-                return Ok(result);
-            }
-            if last {
-                result.outcome = CheckOutcome::Inconclusive;
-                result.output = "another executor's turn ran during the check".into();
-                return Ok(result);
-            }
+    /// Where the checks a divided task kept stand, from their rows.
+    pub(crate) fn closing_state(checks: &[ClosingCheck]) -> ConfirmationState {
+        if checks.is_empty() {
+            ConfirmationState::Waiting
+        } else if checks.iter().any(|check| check.outcome.is_none()) {
+            ConfirmationState::Running
+        } else {
+            let ended = checks.iter();
+            ConfirmationState::of(ended.map(|c| (c.outcome, c.proved_nothing == Some(true))))
         }
-        unreachable!("the last repetition returns")
     }
 
     /// Runs again the closing checks a stopped daemon left unfinished.
@@ -301,15 +296,7 @@ impl Runs {
         let checks = (self.inner.store)
             .closing_checks(&plan.id, plan.version, task)
             .await?;
-        let state = if checks.is_empty() {
-            ConfirmationState::Waiting
-        } else if checks.iter().any(|check| check.outcome.is_none()) {
-            ConfirmationState::Running
-        } else if (checks.iter()).all(|check| check.outcome == Some(CheckOutcome::Passed)) {
-            ConfirmationState::Passed
-        } else {
-            ConfirmationState::NotPassed
-        };
+        let state = Self::closing_state(&checks);
         Ok(Some(ClosingRun { state, checks }))
     }
 

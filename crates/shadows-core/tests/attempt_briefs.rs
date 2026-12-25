@@ -362,6 +362,7 @@ impl Fixture {
                 &sha,
                 "Changed lib/a.rs.".into(),
                 vec![],
+                Some(vec![]),
             )
             .await
             .unwrap();

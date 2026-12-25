@@ -53,10 +53,10 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   nothing needs to change, do not commit: end with a last message saying why.
   Shadows refuses an empty commit.
 - Then call `task_report` with the commit's sha and an honest report: what you did; each command
-  you ran (tests, build, lint) with its exit code and the lines of its output that show the result;
-  and anything you skipped or could not run. Do not paste file contents: the Planner reads your
-  commit itself. Shadows checks the commit; if it refuses, fix the commit as its reason says and
-  report again.
+  you ran (tests, build, lint) with its exit code and the lines of its output that show the result.
+  List in `not_verified` what you skipped or could not verify, `[]` when nothing. Do not paste file
+  contents: the Planner reads your commit itself. Shadows checks the commit; if it refuses, fix the
+  commit as its reason says and report again.
 
 {executor_tools}
 

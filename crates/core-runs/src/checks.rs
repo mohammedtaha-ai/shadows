@@ -1,5 +1,7 @@
 //! Confirming an attempt's command checks on the shared project folder.
+use crate::CheckedCommit;
 use crate::git::Git;
+use crate::no_test::Runner;
 use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
 use crate::store::{Continued, checks::Finished};
@@ -7,7 +9,7 @@ use crate::{Attempt, AttemptId, AttemptOrigin, CheckOutcome, CheckResult, Runs, 
 use crate::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 use code_record::VerdictOutcome;
 use core_db::Storage;
-use core_plans::{FileAction, TaskCheck, TaskContract};
+use core_plans::{FileAction, Plan, TaskCheck, TaskContract};
 use core_projects::ProjectId;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -29,7 +31,7 @@ impl Runs {
     /// leftovers with identical folder and index contents explain the dirty path.
     async fn leftover_reason(
         &self,
-        attempt: &Attempt,
+        work: &CheckFor<'_>,
         git: &Git,
         own: &Scope,
         paths: &[String],
@@ -48,7 +50,7 @@ impl Runs {
         if pending.is_empty() {
             return Ok(lines.join("\n"));
         }
-        for row in self.inner.store.check_scopes(&attempt.project_id).await? {
+        for row in self.inner.store.check_scopes(work.project()).await? {
             if pending.is_empty() {
                 break;
             }
@@ -106,7 +108,7 @@ impl Runs {
         }
         lines.push(format!(
             "{}'s check did not run.",
-            core_plans::TaskLabel(attempt.task)
+            core_plans::TaskLabel(work.task())
         ));
         Ok(lines.join("\n"))
     }
@@ -146,6 +148,22 @@ impl Runs {
         })
     }
 
+    /// Whether check `id`, ended with `outcome`, judged nothing: a command that ended well and
+    /// ran no test (`stored`, read from its output when it ended), or a `contract` check that
+    /// could not run. None while it has not ended, and for a command that passed before
+    /// Shadows looked.
+    pub(crate) fn proved_nothing(
+        id: &str,
+        outcome: Option<CheckOutcome>,
+        stored: Option<bool>,
+    ) -> Option<bool> {
+        match outcome? {
+            CheckOutcome::NotRun if id == CONTRACT_CHECK => Some(true),
+            CheckOutcome::Passed if id != CONTRACT_CHECK => stored,
+            _ => Some(false),
+        }
+    }
+
     /// 4,000 characters of check `id`'s output, as a prompt carries it. A command's error comes
     /// last, so its output keeps the end; the contract check lists the missing symbols first,
     /// so its output keeps the start.
@@ -155,6 +173,35 @@ impl Runs {
         }
         let skip = output.chars().count().saturating_sub(4000);
         output.chars().skip(skip).collect()
+    }
+}
+
+/// What a command check is run for.
+pub(crate) enum CheckFor<'a> {
+    /// A committed attempt's confirmation.
+    Attempt(&'a Attempt),
+    /// A row of recheck batch `batch`, on the attempt its done mark judged.
+    Recheck {
+        batch: &'a str,
+        attempt: &'a Attempt,
+    },
+    /// A check a divided task kept, once its parts are done.
+    Closing { plan: &'a Plan, task: u32 },
+}
+
+impl CheckFor<'_> {
+    fn project(&self) -> &ProjectId {
+        match self {
+            Self::Attempt(attempt) | Self::Recheck { attempt, .. } => &attempt.project_id,
+            Self::Closing { plan, .. } => &plan.project_id,
+        }
+    }
+
+    fn task(&self) -> u32 {
+        match self {
+            Self::Attempt(attempt) | Self::Recheck { attempt, .. } => attempt.task,
+            Self::Closing { task, .. } => *task,
+        }
     }
 }
 
@@ -330,6 +377,7 @@ impl Runs {
             state,
             waiting_for,
             head,
+            checked_commit: None,
         };
         if due.is_empty() {
             return at(ConfirmationState::None, None, None);
@@ -342,18 +390,19 @@ impl Runs {
             })
             .collect();
         if finished.len() == due.len() {
-            let failed = finished.iter().any(|row| !Self::judged_passed(row));
             let head = HeadLine::single(
                 finished
                     .iter()
                     .map(|row| (row.head_before.as_deref(), row.head_after.as_deref())),
             );
-            let state = if failed {
-                ConfirmationState::NotPassed
-            } else {
-                ConfirmationState::Passed
+            let ended = finished.iter();
+            let state = ConfirmationState::of(
+                ended.map(|row| (row.outcome, row.proved_nothing == Some(true))),
+            );
+            return Confirmation {
+                checked_commit: Self::checked_commit(&finished),
+                ..at(state, None, head)
             };
-            return at(state, None, head);
         }
         let live = self.live_map().get(&attempt.id).copied();
         let wait = |kind, task| Some(ConfirmationWait { kind, task });
@@ -377,10 +426,17 @@ impl Runs {
         }
     }
 
-    /// Passed, or a `contract` check that could not run, which judged nothing.
-    fn judged_passed(row: &CheckResult) -> bool {
-        row.outcome == Some(CheckOutcome::Passed)
-            || (row.id == CONTRACT_CHECK && row.outcome == Some(CheckOutcome::NotRun))
+    /// The reported commit only when every row ran at it; none when one does not say.
+    fn checked_commit(rows: &[&CheckResult]) -> Option<CheckedCommit> {
+        let mut all = Some(CheckedCommit::Same);
+        for row in rows {
+            match row.checked_commit {
+                Some(CheckedCommit::Another) => return Some(CheckedCommit::Another),
+                Some(CheckedCommit::Same) => {}
+                None => all = None,
+            }
+        }
+        all.filter(|_| !rows.is_empty())
     }
 
     /// Confirms one attempt now, as its turn's end would, and answers its error.
@@ -396,10 +452,12 @@ impl Runs {
         }
     }
 
-    pub(crate) async fn wait_for_quiet(&self, attempt: &Attempt) -> Result<(), RunsError> {
+    pub(crate) async fn wait_for_quiet(&self, work: &CheckFor<'_>) -> Result<(), RunsError> {
         // Named on each pass, so a read names the executor busy now.
-        while let Some(task) = self.executor_busy(&attempt.project_id).await? {
-            self.set_live(&attempt.id, Live::Quiet(task));
+        while let Some(task) = self.executor_busy(work.project()).await? {
+            if let CheckFor::Attempt(attempt) = work {
+                self.set_live(&attempt.id, Live::Quiet(task));
+            }
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
         Ok(())
@@ -489,15 +547,16 @@ impl Runs {
         {
             return self.after_checks(attempt).await;
         }
-        self.wait_for_quiet(attempt).await?;
+        let work = CheckFor::Attempt(attempt);
+        self.wait_for_quiet(&work).await?;
         self.set_live(&attempt.id, Live::Lock);
         let lock = self.checking_lock(&attempt.project_id).await;
         let held = lock.lock().await;
         let holding = self.hold_checks(&attempt.project_id, Holder::Task(attempt.task));
-        self.wait_for_quiet(attempt).await?;
+        self.wait_for_quiet(&work).await?;
         self.set_live(&attempt.id, Live::Running);
         for (task, ordinal, check) in checks {
-            let result = self.run_check(attempt, task, ordinal, &check, None).await?;
+            let result = self.run_check(&work, task, ordinal, &check).await?;
             self.inner
                 .store
                 .finish_check(&attempt.id, task, &check.id, result)
@@ -566,6 +625,7 @@ impl Runs {
             head: git.head().await,
             output: verdict.lines(),
             truncated: false,
+            proved_nothing: outcome == CheckOutcome::NotRun,
             foreign_leftovers: false,
         };
         self.inner
@@ -574,63 +634,74 @@ impl Runs {
             .await
     }
 
+    /// Runs `check` of `task` for `work`, under the project's checking lock, and answers what it
+    /// came to: only while no executor's turn runs, on a folder with nothing uncommitted in any
+    /// attempt's writes, again when a turn ran beside it, and inconclusive when it moved HEAD
+    /// or changed the working tree.
     pub(crate) async fn run_check(
         &self,
-        attempt: &Attempt,
+        work: &CheckFor<'_>,
         task: u32,
         ordinal: usize,
         check: &TaskCheck,
-        batch: Option<&str>,
     ) -> Result<Finished, RunsError> {
-        let folder = self.folder(&attempt.project_id).await?;
+        let project = work.project();
+        let folder = self.folder(project).await?;
         let git = Git::at(&folder);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
+        let own = match work {
+            CheckFor::Attempt(attempt) | CheckFor::Recheck { attempt, .. } => {
+                self.inner.store.writes(&attempt.id).await?
+            }
+            CheckFor::Closing { plan, task } => (plan.tasks.iter())
+                .find(|t| t.content.number == *task)
+                .map(|t| t.content.writes.clone())
+                .unwrap_or_default(),
+        };
+        let own = Scope::new(&own).map_err(RunsError::BadScope)?;
         let scopes = self
             .inner
             .store
-            .attempt_writes(&attempt.project_id)
+            .attempt_writes(project)
             .await?
             .iter()
             .map(|s| Scope::new(s).map_err(RunsError::BadScope))
             .collect::<Result<Vec<_>, _>>()?;
-        let own = Scope::new(&self.inner.store.writes(&attempt.id).await?)
-            .map_err(RunsError::BadScope)?;
+        // A divided task's own paths may be no attempt's.
+        let watched = |path: &String| own.admits(path) || scopes.iter().any(|s| s.admits(path));
         for repetition in 0..3 {
-            self.wait_for_quiet(attempt).await?;
+            self.wait_for_quiet(work).await?;
             let dirty = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
-            let leftovers: Vec<_> = dirty
-                .iter()
-                .filter(|p| scopes.iter().any(|s| s.admits(p)))
-                .cloned()
-                .collect();
+            let leftovers: Vec<_> = dirty.iter().filter(|p| watched(p)).cloned().collect();
             let before = git.head().await;
-            let live = match batch {
-                Some(batch) => {
+            let live = match work {
+                CheckFor::Recheck { batch, attempt } => {
                     self.inner
                         .store
                         .start_recheck(batch, &attempt.id, check)
                         .await?;
                     Some(self.live_started(batch, task, &attempt.id, &check.id))
                 }
-                None => {
+                CheckFor::Attempt(attempt) => {
                     self.inner
                         .store
                         .start_check(&attempt.id, task, check, ordinal, before.clone())
                         .await?;
                     None
                 }
+                // All of its rows began together.
+                CheckFor::Closing { .. } => None,
             };
             if !leftovers.is_empty() {
                 let foreign = !leftovers.iter().any(|p| own.admits(p));
-                let output = self
-                    .leftover_reason(attempt, &git, &own, &leftovers)
-                    .await?;
+                let output = self.leftover_reason(work, &git, &own, &leftovers).await?;
                 return Ok(Finished {
                     outcome: CheckOutcome::Inconclusive,
                     exit_code: None,
                     head: before,
                     output,
                     truncated: false,
+                    proved_nothing: false,
                     foreign_leftovers: foreign,
                 });
             }
@@ -639,12 +710,8 @@ impl Runs {
             // What the check writes is Shadows' own work, not a change for the project's
             // Planner to explain (a regenerator a check runs rewrites its files). The hold
             // outlives the check briefly, since the watcher reports a write after its pause.
-            let claim = self
-                .inner
-                .code
-                .hold_claiming(&attempt.project_id, |_| true)
-                .await;
-            let values = self.check_values(&attempt.project_id).await;
+            let claim = self.inner.code.hold_claiming(project, |_| true).await;
+            let values = self.check_values(project).await;
             let mut result = Self::execute_check(&folder, check, &values, live).await;
             tokio::spawn(async move {
                 tokio::time::sleep(CHECK_CLAIM_AFTER).await;
@@ -654,7 +721,7 @@ impl Runs {
             result.head = git.head().await;
             let after = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let after_hashes = git.hash(&after).await.map_err(RunsError::Unavailable)?;
-            if self.overlapped(&attempt.project_id, &start, &end).await? {
+            if self.overlapped(project, &start, &end).await? {
                 if repetition < 2 {
                     continue;
                 }
@@ -687,6 +754,7 @@ impl Runs {
                     result.output.push_str(&cause);
                 }
             }
+            result.proved_nothing &= result.outcome == CheckOutcome::Passed;
             return Ok(result);
         }
         unreachable!("the final repetition returns a result")
@@ -751,6 +819,7 @@ impl Runs {
             head: None,
             output: String::new(),
             truncated: false,
+            proved_nothing: false,
             foreign_leftovers: false,
         };
         let folder = root.join(check.folder.as_deref().unwrap_or("."));
@@ -872,6 +941,8 @@ impl Runs {
                 .output
                 .push_str("\ncheck output could not be fully read");
         }
+        result.proved_nothing = result.outcome == CheckOutcome::Passed
+            && Runner::ran_nothing(&check.run, &result.output, truncated);
         result
     }
 
@@ -898,8 +969,10 @@ impl Runs {
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
+            let at = Self::ran_elsewhere(&results, sha)
+                .map_or_else(|| format!("on commit {sha}"), |at| format!("{at},"));
             let prompt = format!(
-                "Shadows ran {}'s checks on commit {sha} once the project was free, \
+                "Shadows ran {}'s checks {at} once the project was free, \
                 and they did not all pass:\n{details}\nThe project is free now: run the checks and \
                 finish inside the task's writes, then commit and report as before. \
                 If nothing needs to change, report the same commit {sha}. {}",
@@ -947,8 +1020,28 @@ impl Runs {
         self.inner.store.mark_notice_sent(&attempt.id).await
     }
 
+    /// Where the finished checks of `rows` ran when it was not only at the reported commit
+    /// `sha`: the shared branch may hold later commits by the time the project is free.
+    pub(crate) fn ran_elsewhere(rows: &[CheckResult], sha: &str) -> Option<String> {
+        let finished: Vec<_> = (rows.iter())
+            .filter(|row| row.finished_at.is_some())
+            .collect();
+        if Self::checked_commit(&finished) != Some(CheckedCommit::Another) {
+            return None;
+        }
+        let heads = finished.iter();
+        let one = HeadLine::single(
+            heads.map(|row| (row.head_before.as_deref(), row.head_after.as_deref())),
+        );
+        Some(match one {
+            Some(head) => format!("at commit {head}, not at the reported commit {sha}"),
+            None => format!("at several commits, not only at the reported commit {sha}"),
+        })
+    }
+
     /// One check as a prompt line: `c1 passed`, `c2 failed (exit 1); {who} reported passed`,
-    /// and `T3 c1 passed` for a check of a task that `task` uses.
+    /// `c3 ended well and ran no test`, and `T3 c1 passed` for a check of a task that `task`
+    /// uses.
     pub(crate) fn check_line(check: &CheckResult, task: u32, who: &str) -> String {
         fn wire<T: serde::Serialize>(value: T) -> String {
             serde_json::to_value(value)
@@ -962,6 +1055,9 @@ impl Runs {
             format!("{} {}", core_plans::TaskLabel(check.for_task), check.id)
         };
         match check.outcome {
+            Some(CheckOutcome::Passed) if check.proved_nothing == Some(true) => {
+                line.push_str(" ended well and ran no test");
+            }
             Some(outcome) => {
                 line.push(' ');
                 line.push_str(&wire(outcome));

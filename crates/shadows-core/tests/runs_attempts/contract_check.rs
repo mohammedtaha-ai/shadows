@@ -85,6 +85,7 @@ pub(super) async fn candidate(
             &sha,
             "Built.".into(),
             serde_json::from_value(json!(reports)).unwrap(),
+            Some(vec![]),
         )
         .await
         .unwrap();
@@ -575,16 +576,11 @@ async fn a_not_run_recheck_never_hides_a_later_failure() {
         .record_answer_for_tests(FILE, RecordedAnswer::NoServer);
     recheck(&f, "cause").await;
     // A contract recheck that could not run is recorded, never told as a failure; the
-    // asked batch answers that what ran passed.
+    // asked batch answers that none failed and that this one proved nothing.
     let prompts = recheck_prompts(&f, &planner).await;
     assert_eq!(prompts.len(), 1);
-    assert!(
-        prompts[0].contains(
-            "Every check that ran passed; the contract check of 1 task(s) could not run."
-        ),
-        "{}",
-        prompts[0]
-    );
+    let said = "No check failed. The contract check of 1 task(s) could not run.";
+    assert!(prompts[0].contains(said), "{}", prompts[0]);
     f.core
         .code_record()
         .record_answer_for_tests(FILE, functions(&[]));

@@ -21,6 +21,9 @@ struct TaskReportArgs {
     /// One entry per contract check: id, passed, failed or not_run, and a short note.
     #[serde(default)]
     checks: Vec<shadows_core::ReportedCheck>,
+    /// Required: what you did not verify, one short line each; [] when nothing.
+    #[serde(default)]
+    not_verified: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -57,7 +60,8 @@ struct TaskDoneArgs {
     task_number: u32,
     /// true to mark the task done, false to take the mark back.
     done: bool,
-    /// Why this task is done despite a check that did not pass.
+    /// Why this task is done despite a check that did not pass, or with no commit an attempt
+    /// reported.
     #[serde(default)]
     reason: Option<String>,
 }
@@ -381,7 +385,13 @@ impl Shadows {
         answer(
             self.core
                 .runs()
-                .report(&grant, &args.commit, args.report, args.checks)
+                .report(
+                    &grant,
+                    &args.commit,
+                    args.report,
+                    args.checks,
+                    args.not_verified,
+                )
                 .await
                 .map(|a| json!({ "attempt": a.id, "state": a.state, "commit": a.commit }))
                 .map_err(Refusal::from),
@@ -556,10 +566,11 @@ impl Shadows {
 
     #[tool(
         description = "Read the latest committed attempt's checks: confirmation says whether \
-        Shadows has checked it (none, waiting and for whom, running, passed, not_passed, and the \
-        HEAD they ran at); checks holds each row's executor report, outcome, exit code, HEAD and \
-        output. Read these before judging the commit; while confirmation waits, wait with \
-        task_wait."
+        Shadows has checked it (none, waiting and for whom, running, passed, partly_proved or \
+        proved_nothing when no check failed but some or all judged nothing, not_passed, the HEAD \
+        they ran at and whether it is the reported commit); checks holds each row's executor \
+        report, outcome, proved_nothing, exit code, HEAD and output. Read these before judging \
+        the commit; while confirmation waits, wait with task_wait."
     )]
     async fn task_checks(
         &self,

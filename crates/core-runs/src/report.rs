@@ -7,17 +7,22 @@
 //! leaves the attempt `Running`, so the executor can fix its commit and
 //! report again.
 use crate::git::Git;
-use crate::model::{Attempt, AttemptState, ReportedCheck};
+use crate::model::{Attempt, AttemptRange, AttemptState, ReportedCheck};
+use crate::range::Range;
 use crate::scope::Scope;
+use crate::store::Reported;
 use crate::{Runs, RunsError};
 use core_grants::{Grant, GrantKind};
 
 impl Runs {
     /// Accepts the commit `commit` as the work of the attempt `grant` belongs
-    /// to, with `report`, the executor's account of it. The commit must be
+    /// to, with `report`, the executor's account of it, and `not_verified`,
+    /// what it says it did not verify, which it must say even when that is
+    /// nothing. The commit must be
     /// on the checked-out branch, new since Start, change only paths inside
     /// `writes`, change at least one file, bring no binary file (unless its
     /// plan is the setup plan), and leave nothing uncommitted inside `writes`.
+    /// What else was committed since the start is kept with it (`Range`).
     /// One accepted report per attempt, and none after its contract conflict:
     /// the record's write decides which of the two came first.
     pub async fn report(
@@ -26,6 +31,7 @@ impl Runs {
         commit: &str,
         report: String,
         checks: Vec<ReportedCheck>,
+        not_verified: Option<Vec<String>>,
     ) -> Result<Attempt, RunsError> {
         let (Some(thread), Some(scope), GrantKind::Executor) =
             (&grant.thread_id, &grant.scope, grant.kind)
@@ -34,6 +40,12 @@ impl Runs {
         };
         let attempt = self.inner.store.executor_attempt(thread, scope).await?;
         Self::still_running(&attempt)?;
+        let not_verified = (not_verified
+            .ok_or(RunsError::NotVerifiedMissing)?
+            .into_iter())
+        .map(|line| line.trim().to_string())
+        .filter(|line| !line.is_empty())
+        .collect();
         let context = self.inner.store.context(&attempt.id).await?;
         let expected = context
             .as_ref()
@@ -71,11 +83,18 @@ impl Runs {
             })
             .collect();
         let git = Git::at(&self.folder(&attempt.project_id).await?);
-        let sha = self.verify(&git, &attempt, commit.trim()).await?;
+        let (sha, range) = self.verify(&git, &attempt, commit.trim()).await?;
+        let reported = Reported {
+            commit: sha.clone(),
+            report: report.trim().to_string(),
+            not_verified,
+            range,
+            checks: records,
+        };
         if !self
             .inner
             .store
-            .record_report(&attempt.id, &sha, report.trim(), records)
+            .record_report(&attempt.id, reported)
             .await?
         {
             // A conflict, a Stop or another report moved it first.
@@ -106,13 +125,13 @@ impl Runs {
 
     /// The full SHA of `commit` once it passes every check, in the order an
     /// executor fixes them: that it exists, is on the branch, is new, and
-    /// what it changes.
+    /// what it changes; with it, what else was committed since the start.
     async fn verify(
         &self,
         git: &Git,
         attempt: &Attempt,
         commit: &str,
-    ) -> Result<String, RunsError> {
+    ) -> Result<(String, AttemptRange), RunsError> {
         let unknown = || RunsError::UnknownCommit {
             commit: commit.to_string(),
         };
@@ -174,7 +193,20 @@ impl Runs {
         if !dirty.is_empty() {
             return Err(RunsError::DirtyScope { paths: dirty });
         }
-        Ok(sha)
+        let start = self.inner.store.work_start(&attempt.id).await?;
+        let reported = self.inner.store.reported_elsewhere(attempt).await?;
+        let range = Range {
+            start: start.as_deref(),
+            result: &sha,
+            prefix: &prefix,
+            writes: &matcher,
+            reported: &reported,
+            // The person and other attempts commit in the project folder too.
+            alone: false,
+        }
+        .read(git)
+        .await?;
+        Ok((sha, range))
     }
 
     /// Whether `task` may commit the binary file `path`: a setup brings a scaffold, whose

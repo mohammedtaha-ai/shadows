@@ -276,6 +276,9 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/init.rs` | giving a project folder its repository | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/planner.rs` | the Planner's calls on its project's tasks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/report.rs` | accepting an attempt's reported commit | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/range.rs` | reading every commit since an attempt's start | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/test_file.rs` | which paths are tests | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/no_test.rs` | telling a check that ran no test | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/changes.rs` | an attempt's file list by source | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/diff.rs` | reading an attempt's commit | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/watch.rs` | settling an attempt when its turn ends | `crates/core-runs/contract.yaml` |

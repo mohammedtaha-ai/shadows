@@ -1,15 +1,68 @@
 //! A person's done marks, which `needs` links wait for, and the plan's progress they make.
 use super::RunsStore;
 use crate::checks::CONTRACT_CHECK;
-use crate::{AttemptId, RunsError};
+use crate::{
+    AttemptId, AttemptState, CheckOutcome, ConfirmationState, DoneBy, Runs, RunsError, StandsOver,
+};
 use code_record::{CodeRecord, DoneRecord};
 use core_db::{Actor, CommandContext, Storage, StorageError, Tx};
-use core_plans::{Plans, WorkflowId};
+use core_plans::{Plan, Plans, WorkflowId};
 use core_threads::ThreadId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-/// One row of `progress`: `(task, done, done_at, state)`.
-type ProgressRow = (i64, Option<bool>, Option<String>, Option<String>);
+/// A task's mark: its own, or the done mark an earlier version carries to it.
+pub(crate) struct Mark {
+    pub done: bool,
+    pub done_at: Option<String>,
+    pub reason: Option<String>,
+    pub by: DoneBy,
+    pub stands_over: StandsOver,
+}
+
+#[derive(sqlx::FromRow)]
+struct MarkRow {
+    task: u32,
+    done: bool,
+    done_at: Option<String>,
+    reason: Option<String>,
+    made_by: Option<String>,
+    stands_over: Option<String>,
+}
+
+impl TryFrom<MarkRow> for Mark {
+    type Error = RunsError;
+
+    fn try_from(row: MarkRow) -> Result<Self, RunsError> {
+        Ok(Self {
+            done: row.done,
+            done_at: row.done_at,
+            reason: row.reason,
+            by: match row.made_by {
+                Some(by) => serde_json::from_value(by.into())?,
+                None => DoneBy::Unknown,
+            },
+            stands_over: Self::over(row.stands_over)?,
+        })
+    }
+}
+
+impl Mark {
+    fn over(stored: Option<String>) -> Result<StandsOver, RunsError> {
+        Ok(match stored {
+            Some(over) => serde_json::from_value(over.into())?,
+            None => StandsOver::Unknown,
+        })
+    }
+}
+
+/// Where one task of a version stands: its mark and its newest attempt.
+#[derive(Default)]
+pub(crate) struct TaskAt {
+    pub mark: Option<Mark>,
+    /// Its done mark stands, and its checks did not pass when the project was last rechecked.
+    pub no_longer_holds: bool,
+    pub state: Option<AttemptState>,
+}
 
 /// A done mark an earlier version carries to an unchanged task (`carried_in`).
 pub(super) struct Carried {
@@ -17,34 +70,55 @@ pub(super) struct Carried {
     pub from_version: i64,
     /// The marked copy: its version's id and its number there.
     pub from: (WorkflowId, u32),
+    pub stands_over: StandsOver,
 }
 
-impl Carried {
-    /// The reason a carried mark reads with.
-    fn reason(&self) -> String {
-        format!("carried from v{}", self.from_version)
+impl From<Carried> for Mark {
+    fn from(carried: Carried) -> Self {
+        Self {
+            done: true,
+            done_at: carried.done_at,
+            reason: Some(format!("carried from v{}", carried.from_version)),
+            by: DoneBy::Carried,
+            stands_over: carried.stands_over,
+        }
     }
 }
 
 /// The command record's scope for done marks: one id names one mark command.
 const MARK_SCOPE: &str = "run.mark_done";
 
-/// What a done mark's write needs that only other services know, read before it.
+/// What a done mark's write needs that only its caller and other services know, read before it.
 pub struct DoneFacts {
+    pub by: DoneBy,
     /// The code record's entry for the task, when it has a contract.
     pub record: Option<DoneRecord>,
     /// Every plan of the project, so the recheck can tell which versions are superseded.
     pub plans: Vec<core_plans::PlanId>,
 }
 
+/// A check due on an attempt, with its result once it finished.
+struct Due {
+    for_task: u32,
+    check: String,
+    result: Option<DueResult>,
+}
+
+struct DueResult {
+    outcome: Option<CheckOutcome>,
+    proved_nothing: bool,
+    head_before: Option<String>,
+    head_after: Option<String>,
+}
+
 impl RunsStore {
-    /// `(done, done_at, reason)`, when the task was ever marked.
+    /// The task's mark, when it was ever marked.
     pub async fn mark(
         &self,
         workflow: &WorkflowId,
         version: i64,
         task: u32,
-    ) -> Result<Option<(bool, Option<String>, Option<String>)>, RunsError> {
+    ) -> Result<Option<Mark>, RunsError> {
         let mut conn = self
             .storage
             .reader()
@@ -61,9 +135,9 @@ impl RunsStore {
         workflow: &WorkflowId,
         version: i64,
         task: u32,
-    ) -> Result<Option<(bool, Option<String>, Option<String>)>, RunsError> {
-        let row: Option<(bool, Option<String>, Option<String>)> = sqlx::query_as(
-            "SELECT done, done_at, reason FROM run_task_marks
+    ) -> Result<Option<Mark>, RunsError> {
+        let row: Option<MarkRow> = sqlx::query_as(
+            "SELECT task, done, done_at, reason, made_by, stands_over FROM run_task_marks
              WHERE workflow_id = ? AND version = ? AND task = ?",
         )
         .bind(workflow.as_str())
@@ -71,8 +145,8 @@ impl RunsStore {
         .bind(i64::from(task))
         .fetch_optional(&mut *tx)
         .await?;
-        if row.is_some() {
-            return Ok(row);
+        if let Some(row) = row {
+            return Mark::try_from(row).map(Some);
         }
         let plan = Plans::version_in(tx, workflow)
             .await
@@ -80,10 +154,7 @@ impl RunsStore {
         Ok(Self::carried_in(tx, &plan)
             .await?
             .remove(&task)
-            .map(|carried| {
-                let reason = carried.reason();
-                (true, carried.done_at, Some(reason))
-            }))
+            .map(Mark::from))
     }
 
     /// The done marks earlier versions carry to `plan`'s tasks that have no mark
@@ -140,8 +211,8 @@ impl RunsStore {
                 if same != task.content {
                     break;
                 }
-                let mark: Option<(bool, Option<String>)> = sqlx::query_as(
-                    "SELECT done, done_at FROM run_task_marks
+                let mark: Option<(bool, Option<String>, Option<String>)> = sqlx::query_as(
+                    "SELECT done, done_at, stands_over FROM run_task_marks
                      WHERE workflow_id = ? AND version = ? AND task = ?",
                 )
                 .bind(workflow.as_str())
@@ -150,18 +221,19 @@ impl RunsStore {
                 .fetch_optional(&mut *tx)
                 .await?;
                 match mark {
-                    Some((true, done_at)) => {
+                    Some((true, done_at, over)) => {
                         carried.insert(
                             number,
                             Carried {
                                 done_at,
                                 from_version: earlier.version,
                                 from: (workflow.clone(), copy.content.number),
+                                stands_over: Mark::over(over)?,
                             },
                         );
                         break;
                     }
-                    Some((false, _)) => break,
+                    Some((false, ..)) => break,
                     None => continue,
                 }
             }
@@ -178,7 +250,7 @@ impl RunsStore {
     ) -> Result<bool, RunsError> {
         Ok(Self::mark_in(tx, workflow, version, task)
             .await?
-            .is_some_and(|(done, _, _)| done))
+            .is_some_and(|mark| mark.done))
     }
 
     /// A replay of the same command with the same request writes nothing, and
@@ -195,7 +267,7 @@ impl RunsStore {
         reason: Option<String>,
         facts: DoneFacts,
     ) -> Result<super::Marked, RunsError> {
-        let DoneFacts { record, plans } = facts;
+        let DoneFacts { by, record, plans } = facts;
         let (workflow, version, ts) = (plan.id.clone(), plan.version, Storage::now());
         self.storage
             .write_txn_as(move |conn| {
@@ -226,8 +298,8 @@ impl RunsStore {
                         .bind(i64::from(task))
                         .fetch_optional(&mut *conn)
                         .await?;
-                        if let Some((id, state)) = candidate {
-                            if state == "running" {
+                        match candidate {
+                            Some((_, state)) if state == "running" => {
                                 return Err(RunsError::ChecksNotConfirmed {
                                     checks: vec![format!(
                                         "{} executor is still running",
@@ -235,10 +307,21 @@ impl RunsStore {
                                     )],
                                 });
                             }
-                            let id = crate::AttemptId::from_recorded(id);
-                            Self::judge_checks_in(conn, &id, task).await?;
+                            Some((id, _)) => {
+                                let id = crate::AttemptId::from_recorded(id);
+                                Self::judge_checks_in(conn, &id, task).await?;
+                            }
+                            // The person may have done the work themselves and need not say so.
+                            None if by != DoneBy::Person => {
+                                return Err(RunsError::NothingCommitted { task });
+                            }
+                            None => {}
                         }
                     }
+                    let over = match done {
+                        true => Some(Self::stands_over_in(conn, &plan, task, by).await?),
+                        false => None,
+                    };
                     let (command_id, fingerprint) =
                         (&command.command_id, &command.request_fingerprint);
                     // The attempt this mark judges: the task's latest, when it is
@@ -265,13 +348,14 @@ impl RunsStore {
                     sqlx::query(
                         "INSERT INTO run_task_marks
                            (workflow_id, version, task, done, done_at,
-                            command_id, fingerprint,reason,judged_attempt_id)
-                         VALUES (?,?,?,?,?,?,?,?,?)
+                            command_id, fingerprint,reason,judged_attempt_id,made_by,stands_over)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?)
                          ON CONFLICT (workflow_id, version, task) DO UPDATE SET
                            done = excluded.done, done_at = excluded.done_at,
                            command_id = excluded.command_id,
                            fingerprint = excluded.fingerprint, reason=excluded.reason,
-                           judged_attempt_id=excluded.judged_attempt_id",
+                           judged_attempt_id=excluded.judged_attempt_id,
+                           made_by=excluded.made_by, stands_over=excluded.stands_over",
                     )
                     .bind(workflow.as_str())
                     .bind(version)
@@ -282,6 +366,8 @@ impl RunsStore {
                     .bind(fingerprint)
                     .bind(reason)
                     .bind(judged)
+                    .bind(by.as_str())
+                    .bind(over.map(StandsOver::as_str))
                     .execute(&mut *conn)
                     .await?;
                     let mark = format!("{}/{version}/{task}", workflow.as_str());
@@ -336,53 +422,28 @@ impl RunsStore {
         id: &crate::AttemptId,
         task: u32,
     ) -> Result<(), RunsError> {
-        type CheckRow = (
-            u32,
-            String,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-        );
-        let rows: Vec<CheckRow> = sqlx::query_as(
-            "SELECT for_task,check_id,outcome,finished_at,head_before,head_after
-             FROM run_checks WHERE attempt_id=? ORDER BY for_task,ordinal",
-        )
-        .bind(id.as_str())
-        .fetch_all(&mut *conn)
-        .await?;
-        let mut expected: std::collections::BTreeSet<(u32, String)> = Self::specs_in(conn, id)
-            .await?
-            .into_iter()
-            .map(|(for_task, _, check)| (for_task, check.id))
-            .collect();
-        if Self::contract_due_in(conn, id).await? {
-            expected.insert((task, CONTRACT_CHECK.into()));
-        }
-        expected.extend(rows.iter().map(|row| (row.0, row.1.clone())));
+        let due = Self::due_in(conn, id, task).await?;
         let (mut failed, mut missing) = (Vec::new(), Vec::new());
-        for (for_task, check) in &expected {
-            let name = format!("{} {check}", core_plans::TaskLabel(*for_task));
-            let row = rows
-                .iter()
-                .find(|row| row.0 == *for_task && row.1 == *check && row.3.is_some());
-            match row {
+        for check in &due {
+            let name = format!("{} {}", core_plans::TaskLabel(check.for_task), check.check);
+            match &check.result {
                 None => missing.push(name),
-                Some((_, _, outcome, _, before, after)) => {
-                    let unjudged = check == CONTRACT_CHECK && outcome.as_deref() == Some("not_run");
-                    if outcome.as_deref() != Some("passed") && !unjudged {
-                        let moved =
-                            crate::checks::HeadLine::moved(before.as_deref(), after.as_deref());
-                        failed.push(format!("{name}{moved}"));
-                    }
+                Some(result)
+                    if result.outcome != Some(CheckOutcome::Passed) && !result.proved_nothing =>
+                {
+                    let moved = crate::checks::HeadLine::moved(
+                        result.head_before.as_deref(),
+                        result.head_after.as_deref(),
+                    );
+                    failed.push(format!("{name}{moved}"));
                 }
+                Some(_) => {}
             }
         }
         if !failed.is_empty() {
-            let finished = rows
-                .iter()
-                .filter(|row| row.3.is_some())
-                .map(|row| (row.4.as_deref(), row.5.as_deref()));
+            let finished = (due.iter())
+                .filter_map(|check| check.result.as_ref())
+                .map(|row| (row.head_before.as_deref(), row.head_after.as_deref()));
             let mut checks: Vec<String> = failed.into_iter().chain(missing).collect();
             checks.sort();
             return Err(RunsError::ChecksNotPassed {
@@ -393,6 +454,135 @@ impl RunsStore {
         if !missing.is_empty() {
             return Err(RunsError::ChecksNotConfirmed { checks: missing });
         }
+        Ok(())
+    }
+
+    /// Every check due on attempt `id` at `task`, each with its result once it finished.
+    async fn due_in(
+        conn: &mut core_db::Tx,
+        id: &AttemptId,
+        task: u32,
+    ) -> Result<Vec<Due>, RunsError> {
+        #[derive(sqlx::FromRow)]
+        struct CheckRow {
+            for_task: u32,
+            check_id: String,
+            outcome: Option<String>,
+            proved_nothing: Option<bool>,
+            finished_at: Option<String>,
+            head_before: Option<String>,
+            head_after: Option<String>,
+        }
+        let rows: Vec<CheckRow> = sqlx::query_as(
+            "SELECT for_task,check_id,outcome,proved_nothing,finished_at,head_before,head_after
+             FROM run_checks WHERE attempt_id=? ORDER BY for_task,ordinal",
+        )
+        .bind(id.as_str())
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut due: BTreeSet<(u32, String)> = Self::specs_in(conn, id)
+            .await?
+            .into_iter()
+            .map(|(for_task, _, check)| (for_task, check.id))
+            .collect();
+        if Self::contract_due_in(conn, id).await? {
+            due.insert((task, CONTRACT_CHECK.into()));
+        }
+        due.extend(rows.iter().map(|row| (row.for_task, row.check_id.clone())));
+        let mut checks = Vec::with_capacity(due.len());
+        for (for_task, check) in due {
+            let row = (rows.iter()).find(|row| {
+                row.for_task == for_task && row.check_id == check && row.finished_at.is_some()
+            });
+            let result = match row {
+                None => None,
+                Some(row) => {
+                    let outcome = CheckOutcome::read(row.outcome.clone())?;
+                    let nothing = Runs::proved_nothing(&check, outcome, row.proved_nothing);
+                    Some(DueResult {
+                        outcome,
+                        proved_nothing: nothing == Some(true),
+                        head_before: row.head_before.clone(),
+                        head_after: row.head_after.clone(),
+                    })
+                }
+            };
+            checks.push(Due {
+                for_task,
+                check,
+                result,
+            });
+        }
+        Ok(checks)
+    }
+
+    /// What a done mark of `task` made by `by` stands over now: the checks of its latest
+    /// committed attempt, else those a divided task kept.
+    async fn stands_over_in(
+        conn: &mut Tx,
+        plan: &Plan,
+        task: u32,
+        by: DoneBy,
+    ) -> Result<StandsOver, RunsError> {
+        let latest: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM run_attempts WHERE workflow_id=? AND version=?
+             AND task=? AND state='committed' ORDER BY number DESC LIMIT 1",
+        )
+        .bind(plan.id.as_str())
+        .bind(plan.version)
+        .bind(i64::from(task))
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(id) = latest {
+            let due = Self::due_in(conn, &AttemptId::from_recorded(id), task).await?;
+            return Ok(Self::over_checks(&due));
+        }
+        let closing = Self::closing_checks_in(conn, &plan.id, plan.version, task).await?;
+        Ok(if !closing.is_empty() {
+            Runs::closing_state(&closing).into()
+        } else if by == DoneBy::Shadows {
+            StandsOver::Parts
+        } else {
+            StandsOver::NoCommit
+        })
+    }
+
+    fn over_checks(due: &[Due]) -> StandsOver {
+        if due.iter().any(|check| check.result.is_none()) {
+            return StandsOver::Unchecked;
+        }
+        let ended = due.iter().filter_map(|check| check.result.as_ref());
+        ConfirmationState::of(ended.map(|result| (result.outcome, result.proved_nothing))).into()
+    }
+
+    /// Once the last check of attempt `id` ends, a mark made over it before that says what
+    /// they came to.
+    pub(super) async fn settle_mark_in(conn: &mut Tx, id: &AttemptId) -> Result<(), RunsError> {
+        let mark: Option<(String, i64, u32)> = sqlx::query_as(
+            "SELECT m.workflow_id,m.version,m.task FROM run_attempts a
+             JOIN run_task_marks m ON m.workflow_id=a.workflow_id AND m.version=a.version
+              AND m.task=a.task
+             WHERE a.id=? AND a.state='committed' AND m.done=1 AND m.stands_over='unchecked'
+              AND NOT EXISTS (SELECT 1 FROM run_attempts n WHERE n.workflow_id=a.workflow_id
+               AND n.version=a.version AND n.task=a.task AND n.state='committed'
+               AND n.number>a.number)",
+        )
+        .bind(id.as_str())
+        .fetch_optional(&mut *conn)
+        .await?;
+        let Some((workflow, version, task)) = mark else {
+            return Ok(());
+        };
+        let over = Self::over_checks(&Self::due_in(conn, id, task).await?);
+        sqlx::query(
+            "UPDATE run_task_marks SET stands_over=? WHERE workflow_id=? AND version=? AND task=?",
+        )
+        .bind(over.as_str())
+        .bind(workflow)
+        .bind(version)
+        .bind(i64::from(task))
+        .execute(&mut *conn)
+        .await?;
         Ok(())
     }
 
@@ -519,36 +709,62 @@ impl RunsStore {
         }))
     }
 
-    /// The version's rows: one per marked task with `state` none, and one per
-    /// attempted task with its newest attempt's state and `done` none.
+    /// Where each marked or attempted task of the version stands, by its number.
     pub async fn progress_in(
         tx: &mut Tx,
         workflow: &WorkflowId,
         version: i64,
-    ) -> Result<Vec<ProgressRow>, RunsError> {
-        let mut rows: Vec<ProgressRow> = sqlx::query_as(
-            "SELECT task, done, done_at, NULL AS state FROM run_task_marks
-             WHERE workflow_id = ?1 AND version = ?2
-             UNION ALL
-             SELECT a.task, NULL, NULL, a.state FROM run_attempts a
+    ) -> Result<HashMap<u32, TaskAt>, RunsError> {
+        let mut found: HashMap<u32, TaskAt> = HashMap::new();
+        let attempts: Vec<(u32, String)> = sqlx::query_as(
+            "SELECT a.task, a.state FROM run_attempts a
              WHERE a.workflow_id = ?1 AND a.version = ?2
                AND a.number = (SELECT MAX(b.number) FROM run_attempts b
                                WHERE b.workflow_id = a.workflow_id
-                                 AND b.version = a.version AND b.task = a.task)",
+                                 AND b.version = a.version AND b.task = a.task)
+             ORDER BY a.task",
         )
         .bind(workflow.as_str())
         .bind(version)
         .fetch_all(&mut *tx)
         .await?;
+        for (task, state) in attempts {
+            found.entry(task).or_default().state = AttemptState::parse(&state);
+        }
+        let marks: Vec<MarkRow> = sqlx::query_as(
+            "SELECT task, done, done_at, reason, made_by, stands_over FROM run_task_marks
+             WHERE workflow_id = ? AND version = ? ORDER BY task",
+        )
+        .bind(workflow.as_str())
+        .bind(version)
+        .fetch_all(&mut *tx)
+        .await?;
+        // Each done task with the copy its mark was made on, which a recheck names.
+        let mut done: Vec<(u32, (WorkflowId, u32))> = Vec::new();
+        for row in marks {
+            let task = row.task;
+            if row.done {
+                done.push((task, (workflow.clone(), task)));
+            }
+            found.entry(task).or_default().mark = Some(row.try_into()?);
+        }
         // A first version has no earlier one to carry marks from.
         if version > 1 {
             let plan = Plans::version_in(tx, workflow)
                 .await
                 .map_err(RunsError::from_plans)?;
             for (task, carried) in Self::carried_in(tx, &plan).await? {
-                rows.push((i64::from(task), Some(true), carried.done_at, None));
+                done.push((task, carried.from.clone()));
+                found.entry(task).or_default().mark = Some(carried.into());
             }
         }
-        Ok(rows)
+        let versions: BTreeSet<&str> = done.iter().map(|(_, (id, _))| id.as_str()).collect();
+        let lost = Self::no_longer_held_in(tx, &versions).await?;
+        for (task, copy) in &done {
+            if lost.contains(copy) {
+                found.entry(*task).or_default().no_longer_holds = true;
+            }
+        }
+        Ok(found)
     }
 }

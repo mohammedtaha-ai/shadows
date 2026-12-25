@@ -414,7 +414,7 @@ impl Fixture {
         let reported = self
             .core
             .runs()
-            .report(&grant, &sha, "Built Find.".into(), vec![])
+            .report(&grant, &sha, "Built Find.".into(), vec![], Some(vec![]))
             .await
             .unwrap();
         assert_eq!(reported.state, AttemptState::Committed);

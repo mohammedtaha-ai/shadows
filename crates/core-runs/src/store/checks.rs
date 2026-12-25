@@ -1,6 +1,8 @@
 //! Persistence of confirmations and their delivery on the owning attempt.
 use super::RunsStore;
-use crate::{AttemptId, CheckOutcome, CheckResult, ReportedOutcome, RunsError};
+use crate::{
+    AttemptId, CheckOutcome, CheckResult, CheckedCommit, ReportedOutcome, Runs, RunsError,
+};
 use core_db::{Actor, Storage};
 use core_plans::{TaskCheck, WorkflowId};
 use core_projects::ProjectId;
@@ -14,6 +16,8 @@ pub(crate) struct Finished {
     pub head: Option<String>,
     pub output: String,
     pub truncated: bool,
+    /// It judged nothing (`Runs::proved_nothing`).
+    pub proved_nothing: bool,
     /// Inconclusive only because of uncommitted files in another attempt's writes.
     pub foreign_leftovers: bool,
 }
@@ -176,7 +180,7 @@ impl RunsStore {
 
     pub async fn check_results(&self, id: &AttemptId) -> Result<Vec<CheckResult>, RunsError> {
         let rows = sqlx::query(
-            "SELECT c.* FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
+            "SELECT c.*, a.commit_sha FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
              WHERE c.attempt_id=? ORDER BY (c.for_task != a.task),c.for_task,c.ordinal",
         )
         .bind(id.as_str())
@@ -189,9 +193,7 @@ impl RunsStore {
                 let reported: Option<ReportedOutcome> = reported
                     .map(|s| serde_json::from_value(serde_json::Value::String(s)))
                     .transpose()?;
-                let outcome: Option<CheckOutcome> = outcome
-                    .map(|s| serde_json::from_value(serde_json::Value::String(s)))
-                    .transpose()?;
+                let outcome = CheckOutcome::read(outcome)?;
                 let matches = reported.zip(outcome).map(|(r, o)| {
                     matches!(
                         (r, o),
@@ -204,9 +206,29 @@ impl RunsStore {
                     )
                 });
                 let id: String = r.try_get("check_id")?;
+                let finished_at: Option<String> = r.try_get("finished_at")?;
+                let head_before: Option<String> = r.try_get("head_before")?;
+                let head_after: Option<String> = r.try_get("head_after")?;
+                let commit: Option<String> = r.try_get("commit_sha")?;
+                let checked_commit = match (&finished_at, &head_before, &head_after, commit) {
+                    (Some(_), Some(before), Some(after), Some(commit)) => {
+                        Some(if *before == commit && *after == commit {
+                            CheckedCommit::Same
+                        } else {
+                            CheckedCommit::Another
+                        })
+                    }
+                    _ => None,
+                };
                 Ok(CheckResult {
                     for_task: r.try_get::<u32, _>("for_task")?,
                     by_shadows: id == crate::checks::CONTRACT_CHECK,
+                    proved_nothing: Runs::proved_nothing(
+                        &id,
+                        outcome,
+                        r.try_get("proved_nothing")?,
+                    ),
+                    checked_commit,
                     id,
                     run: serde_json::from_str(r.try_get::<&str, _>("run_json")?)?,
                     folder: r.try_get("folder")?,
@@ -215,12 +237,12 @@ impl RunsStore {
                     outcome,
                     matches,
                     exit_code: r.try_get("exit_code")?,
-                    head_before: r.try_get("head_before")?,
-                    head_after: r.try_get("head_after")?,
+                    head_before,
+                    head_after,
                     output: r.try_get("output")?,
                     truncated: r.try_get("truncated")?,
                     started_at: r.try_get("started_at")?,
-                    finished_at: r.try_get("finished_at")?,
+                    finished_at,
                 })
             })
             .collect()
@@ -258,7 +280,7 @@ impl RunsStore {
                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (attempt_id,for_task,check_id) DO UPDATE SET
                 started_at=excluded.started_at,head_before=excluded.head_before,
                 outcome=NULL,finished_at=NULL,exit_code=NULL,head_after=NULL,
-                 output=NULL,truncated=0,foreign_leftovers=0",
+                 output=NULL,truncated=0,foreign_leftovers=0,proved_nothing=NULL",
                     )
                     .bind(id.as_str())
                     .bind(i64::from(task))
@@ -291,7 +313,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_checks SET outcome=?,exit_code=?,head_after=?,output=?,
-                truncated=?,foreign_leftovers=?,finished_at=?
+                truncated=?,foreign_leftovers=?,proved_nothing=?,finished_at=?
                 WHERE attempt_id=? AND for_task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -300,12 +322,14 @@ impl RunsStore {
                     .bind(result.output)
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
+                    .bind(result.proved_nothing)
                     .bind(Storage::now())
                     .bind(id.as_str())
                     .bind(i64::from(task))
                     .bind(check)
                     .execute(&mut *tx)
                     .await?;
+                    Self::settle_mark_in(tx, &id).await?;
                     super::attempt_progress_in(tx, &id, Actor::system(), &Storage::now()).await?;
                     Ok(())
                 })
@@ -402,6 +426,21 @@ impl RunsStore {
             "SELECT p.commit_sha FROM run_attempts a
             JOIN run_attempts p ON p.workflow_id=a.workflow_id AND p.version=a.version
             AND p.task=a.task AND p.number=a.number-1 WHERE a.id=?",
+        )
+        .bind(id.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?
+        .flatten())
+    }
+
+    /// The commit HEAD named when the work attempt `id` ends began: its own start, or, for one
+    /// Shadows sent back over its checks, the start of the first attempt it was sent back to.
+    pub async fn work_start(&self, id: &AttemptId) -> Result<Option<String>, RunsError> {
+        Ok(sqlx::query_scalar::<_, Option<String>>(
+            "SELECT p.start_head FROM run_attempts a
+            JOIN run_attempts p ON p.workflow_id=a.workflow_id AND p.version=a.version
+            AND p.task=a.task AND p.number<=a.number AND p.origin<>'checks'
+            WHERE a.id=? ORDER BY p.number DESC LIMIT 1",
         )
         .bind(id.as_str())
         .fetch_optional(self.storage.reader())

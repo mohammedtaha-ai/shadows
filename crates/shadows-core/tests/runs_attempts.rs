@@ -22,6 +22,8 @@ mod leftovers;
 mod lessons;
 #[path = "runs_attempts/live.rs"]
 mod live;
+#[path = "runs_attempts/marks.rs"]
+mod marks;
 #[path = "runs_attempts/messages.rs"]
 mod messages;
 #[path = "runs_attempts/planner.rs"]
@@ -30,6 +32,10 @@ mod planner;
 mod progress_events;
 #[path = "runs_attempts/project_state.rs"]
 mod project_state;
+#[path = "runs_attempts/proof.rs"]
+mod proof;
+#[path = "runs_attempts/ranges.rs"]
+mod ranges;
 #[path = "runs_attempts/rechecks.rs"]
 mod rechecks;
 #[path = "runs_attempts/report.rs"]
@@ -956,6 +962,7 @@ impl Fixture {
                 commit,
                 "Did it; ran the tests, all passed.".into(),
                 vec![],
+                Some(vec![]),
             )
             .await
     }

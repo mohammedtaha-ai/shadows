@@ -262,7 +262,7 @@ impl Runs {
             .store
             .mark(&attempt.workflow_id, attempt.version, attempt.task)
             .await?;
-        if mark.is_some_and(|m| m.0) || attempt.state != AttemptState::Committed {
+        if mark.is_some_and(|m| m.done) || attempt.state != AttemptState::Committed {
             let freed = self.free_scope(&attempt.id).await?;
             drop(held);
             if freed == Freed::Waiting {

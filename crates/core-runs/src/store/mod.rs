@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
-use crate::model::{Attempt, AttemptId, AttemptState, Need, ProjectExecution};
+use crate::model::{Attempt, AttemptId, AttemptRange, AttemptState, Need, ProjectExecution};
 use crate::scope::Scope;
 use crate::{Runs, RunsError};
 use core_db::{Actor, JournalEntry, Storage, StorageError};
@@ -53,6 +53,17 @@ struct AttemptRow {
     report: Option<String>,
     addition: Option<String>,
     origin: String,
+    not_verified_json: Option<String>,
+    range_json: Option<String>,
+}
+
+/// An accepted report, as the attempt keeps it.
+pub(crate) struct Reported {
+    pub(crate) commit: String,
+    pub(crate) report: String,
+    pub(crate) not_verified: Vec<String>,
+    pub(crate) range: AttemptRange,
+    pub(crate) checks: Vec<(u32, usize, core_plans::TaskCheck, crate::ReportedCheck)>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -645,7 +656,7 @@ impl RunsStore {
         let row: Option<AttemptRow> = sqlx::query_as(
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
-                    report, addition, origin, harness, effort
+                    report, addition, origin, harness, effort, not_verified_json, range_json
                  FROM run_attempts WHERE id = ?",
         )
         .bind(id.as_str())
@@ -655,8 +666,47 @@ impl RunsStore {
             .map(Self::into_attempt)
             .transpose()?
             .ok_or(RunsError::NotFound)?;
-        attempt.saved = Self::saved_work_in(conn, id).await?;
+        Self::complete_in(conn, &mut attempt).await?;
         Ok(attempt)
+    }
+
+    /// Adds what other rows say of `attempt`: the files it left, and which commits of its
+    /// range an attempt at another task reported after it.
+    async fn complete_in(
+        conn: &mut SqliteConnection,
+        attempt: &mut Attempt,
+    ) -> Result<(), RunsError> {
+        attempt.saved = Self::saved_work_in(conn, &attempt.id).await?;
+        if let Some(range) = attempt.range.as_mut().filter(|r| !r.commits.is_empty()) {
+            let task = (&attempt.project_id, &attempt.workflow_id, attempt.task);
+            let others = Self::reported_elsewhere_in(conn, task).await?;
+            range.commits.retain(|c| !others.contains(&c.commit));
+        }
+        Ok(())
+    }
+
+    /// The commits attempts at any other task of the project reported.
+    async fn reported_elsewhere_in(
+        conn: &mut SqliteConnection,
+        (project, workflow, task): (&ProjectId, &WorkflowId, u32),
+    ) -> Result<Vec<String>, RunsError> {
+        Ok(sqlx::query_scalar(
+            "SELECT DISTINCT commit_sha FROM run_attempts
+             WHERE project_id=? AND commit_sha IS NOT NULL AND NOT (workflow_id=? AND task=?)
+             ORDER BY commit_sha",
+        )
+        .bind(project.as_str())
+        .bind(workflow.as_str())
+        .bind(i64::from(task))
+        .fetch_all(conn)
+        .await?)
+    }
+
+    /// `reported_elsewhere_in` for the task of `attempt`.
+    pub async fn reported_elsewhere(&self, attempt: &Attempt) -> Result<Vec<String>, RunsError> {
+        let mut conn = self.storage.reader().acquire().await?;
+        let task = (&attempt.project_id, &attempt.workflow_id, attempt.task);
+        Self::reported_elsewhere_in(&mut conn, task).await
     }
 
     fn into_attempt(row: AttemptRow) -> Result<Attempt, StorageError> {
@@ -666,6 +716,12 @@ impl RunsStore {
         let state = AttemptState::parse(&row.state)
             .ok_or_else(|| StorageError::Constraint(format!("run_attempts.state {}", row.state)))?;
         Ok(Attempt {
+            not_verified: (row.not_verified_json.as_deref())
+                .map(serde_json::from_str)
+                .transpose()?,
+            range: (row.range_json.as_deref())
+                .map(serde_json::from_str)
+                .transpose()?,
             id: AttemptId::from_recorded(row.id),
             project_id: ProjectId::from_recorded(row.project_id),
             workflow_id: WorkflowId::from_recorded(row.workflow_id),
@@ -791,22 +847,22 @@ impl RunsStore {
     pub async fn record_report(
         &self,
         id: &AttemptId,
-        sha: &str,
-        report: &str,
-        checks: Vec<(u32, usize, core_plans::TaskCheck, crate::ReportedCheck)>,
+        reported: Reported,
     ) -> Result<bool, RunsError> {
-        let (id, sha, report) = (id.clone(), sha.to_string(), report.to_string());
-        let ts = Storage::now();
+        let (id, ts) = (id.clone(), Storage::now());
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     let moved = sqlx::query(
                         "UPDATE run_attempts
-                         SET state = 'committed', commit_sha = ?, report = ?, ended_at = ?
+                         SET state = 'committed', commit_sha = ?, report = ?,
+                             not_verified_json = ?, range_json = ?, ended_at = ?
                          WHERE id = ? AND state = 'running' AND conflict_json IS NULL",
                     )
-                    .bind(&sha)
-                    .bind(&report)
+                    .bind(&reported.commit)
+                    .bind(&reported.report)
+                    .bind(serde_json::to_string(&reported.not_verified)?)
+                    .bind(serde_json::to_string(&reported.range)?)
                     .bind(&ts)
                     .bind(id.as_str())
                     .execute(&mut *conn)
@@ -814,7 +870,7 @@ impl RunsStore {
                     let accepted = moved.rows_affected() == 1;
                     if accepted {
                         attempt_progress_in(conn, &id, Actor::system(), &ts).await?;
-                        for (task, ordinal, check, reported) in checks {
+                        for (task, ordinal, check, reported) in reported.checks {
                             sqlx::query(
                                 "INSERT INTO run_checks
                                  (attempt_id, for_task, check_id, ordinal, run_json, folder,
@@ -1044,7 +1100,7 @@ impl RunsStore {
         let rows: Vec<AttemptRow> = sqlx::query_as(
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
-                    report, addition, origin, harness, effort
+                    report, addition, origin, harness, effort, not_verified_json, range_json
              FROM run_attempts
              WHERE workflow_id = ? AND version = ? AND task = ? ORDER BY number DESC",
         )
@@ -1056,7 +1112,7 @@ impl RunsStore {
         let mut attempts = Vec::with_capacity(rows.len());
         for row in rows {
             let mut attempt = Self::into_attempt(row)?;
-            attempt.saved = Self::saved_work_in(&mut read, &attempt.id).await?;
+            Self::complete_in(&mut read, &mut attempt).await?;
             attempts.push(attempt);
         }
         read.commit().await.map_err(StorageError::from)?;

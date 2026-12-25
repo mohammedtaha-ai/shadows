@@ -315,6 +315,7 @@ impl Fixture {
                 &self.head(),
                 "Built.".into(),
                 serde_json::from_value(json!(reports)).unwrap(),
+                Some(vec![]),
             )
             .await
             .unwrap();

@@ -1,6 +1,6 @@
 //! Rechecking the recorded checks of the project's done tasks: after the done mark that
 //! completes a plan, or when the person or a Planner asks.
-use crate::checks::{CONTRACT_CHECK, Holder};
+use crate::checks::{CONTRACT_CHECK, CheckFor, Holder};
 use crate::git::Git;
 use crate::notify::NoticeIntent;
 use crate::store::author::AuthorRow;
@@ -151,11 +151,15 @@ impl Runs {
                     .store
                     .get(&AttemptId::from_recorded(first.attempt_id.clone()))
                     .await?;
-                self.wait_for_quiet(&attempt).await?;
+                let work = CheckFor::Recheck {
+                    batch: id,
+                    attempt: &attempt,
+                };
+                self.wait_for_quiet(&work).await?;
                 let lock = self.checking_lock(&attempt.project_id).await;
                 let held = lock.lock().await;
                 let holding = self.hold_checks(&attempt.project_id, Holder::Recheck);
-                self.wait_for_quiet(&attempt).await?;
+                self.wait_for_quiet(&work).await?;
                 // A command several tasks share (`go vet ./...`, `npm test`) runs once per
                 // batch: its passed or failed result stands for each row that names the
                 // same program, folder and timeout while HEAD has not moved. Rerunning a
@@ -185,9 +189,11 @@ impl Runs {
                         self.live_started(id, row.task, &attempt.id, &check.id);
                         done
                     } else {
-                        let done = self
-                            .run_check(&attempt, row.task, 0, &check, Some(id))
-                            .await?;
+                        let work = CheckFor::Recheck {
+                            batch: id,
+                            attempt: &attempt,
+                        };
+                        let done = self.run_check(&work, row.task, 0, &check).await?;
                         if matches!(done.outcome, CheckOutcome::Passed | CheckOutcome::Failed) {
                             ran.insert(key, done.clone());
                         }
@@ -249,6 +255,7 @@ impl Runs {
                 .await,
             output: verdict.lines(),
             truncated: false,
+            proved_nothing: outcome == CheckOutcome::NotRun,
             foreign_leftovers: false,
         })
     }
@@ -340,18 +347,37 @@ impl Runs {
                 (true, false) => "As the person asked".to_string(),
             };
             let body = if all_passed {
-                // A `contract` row that could not run is not a pass; say it was not run.
+                // What proved nothing is not a pass; say what it was.
                 let unchecked = rows
                     .iter()
                     .filter(|row| row.outcome.as_deref() != Some("passed"))
                     .count();
-                let passed = match unchecked {
-                    0 => "Every check passed.".to_string(),
-                    n => format!(
-                        "Every check that ran passed; the contract check of {n} task(s) \
-                        could not run."
-                    ),
+                let mut idle = Vec::new();
+                for row in rows.iter().filter(|row| row.check_id != CONTRACT_CHECK) {
+                    let check = Self::recheck_result(row)?;
+                    if check.proved_nothing == Some(true) {
+                        idle.push(format!(
+                            "{} {}",
+                            core_plans::TaskLabel(row.task),
+                            row.check_id
+                        ));
+                    }
+                }
+                let mut passed = match (unchecked, idle.is_empty()) {
+                    (0, true) => "Every check passed.".to_string(),
+                    _ => "No check failed.".to_string(),
                 };
+                if unchecked > 0 {
+                    passed.push_str(&format!(
+                        " The contract check of {unchecked} task(s) could not run."
+                    ));
+                }
+                if !idle.is_empty() {
+                    passed.push_str(&format!(
+                        " These ended well and ran no test: {}.",
+                        idle.join(", ")
+                    ));
+                }
                 format!(
                     "[Shadows] {why}, Shadows reran the checks of the project's done tasks. \
                     {passed}"
@@ -459,11 +485,7 @@ impl Runs {
 
     pub(crate) fn recheck_result(row: &ResultRow) -> Result<CheckResult, RunsError> {
         let check: TaskCheck = serde_json::from_str(&row.run_json)?;
-        let outcome: Option<CheckOutcome> = row
-            .outcome
-            .as_ref()
-            .map(|outcome| serde_json::from_value(serde_json::Value::String(outcome.clone())))
-            .transpose()?;
+        let outcome = CheckOutcome::read(row.outcome.clone())?;
         Ok(CheckResult {
             for_task: row.task,
             id: row.check_id.clone(),
@@ -473,10 +495,12 @@ impl Runs {
             reported: None,
             reported_note: None,
             outcome,
+            proved_nothing: Self::proved_nothing(&row.check_id, outcome, row.proved_nothing),
             matches: None,
             exit_code: row.exit_code,
             head_before: row.head.clone(),
             head_after: row.head.clone(),
+            checked_commit: None,
             output: row.output.clone(),
             truncated: row.truncated,
             started_at: row.started_at.clone(),

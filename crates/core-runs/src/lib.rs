@@ -15,7 +15,8 @@
 //! its own attempt, `conflict` an executor's contract conflict, `start`,
 //! `stop`, `report`, `watch` and `recover` the transitions, `saved` the
 //! files an attempt left when it ended without a commit, `diff` the
-//! reading of a commit.
+//! reading of a commit, `range` the reading of every commit since the start,
+//! `test_file` which paths are tests, `no_test` the check that ran none.
 
 mod amend;
 mod author;
@@ -31,9 +32,11 @@ mod init;
 mod lessons;
 mod message;
 mod model;
+mod no_test;
 mod notify;
 mod planner;
 mod question;
+mod range;
 mod ready;
 mod ready_group;
 mod recheck;
@@ -47,6 +50,7 @@ mod standing;
 mod start;
 mod stop;
 mod store;
+mod test_file;
 mod transcript;
 mod usage;
 mod watch;
@@ -67,6 +71,7 @@ pub use model::{
     TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
+pub use model::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
@@ -120,8 +125,9 @@ const COMMIT: &str = "Other executors may work in the same folder at once. Run o
     Proceed only if the approved command succeeds. If you cannot commit, leave your changes in \
     place and end with a final message: give the failed Git step, the obstruction and the \
     approval outcome if known. Say when the cause is unclear. After a successful commit, leave \
-    nothing uncommitted inside the task's writes; then call task_report with the commit's sha \
-    and an honest report of what you did, ran and found.";
+    nothing uncommitted inside the task's writes; then call task_report with the commit's sha, \
+    an honest report of what you did, ran and found, and not_verified, a list of what you did \
+    not verify, empty when nothing.";
 
 struct Inner {
     /// One lock per executor thread: a question's send, a release and a
@@ -225,7 +231,13 @@ impl Runs {
             .await?
             .into_iter()
             .next();
-        let mark = self.inner.store.mark(workflow, version, task).await?;
+        let mut read = self.inner.store.snapshot().await?;
+        let at = RunsStore::progress_in(&mut read, workflow, version)
+            .await?
+            .remove(&task)
+            .unwrap_or_default();
+        drop(read);
+        let mark = at.mark;
         let author_waiting = self.author_waiting(latest.as_ref()).await?;
         let confirmation = match &latest {
             Some(attempt) if attempt.state == AttemptState::Committed => {
@@ -235,9 +247,12 @@ impl Runs {
         };
         Ok(TaskRun {
             task,
-            done: mark.as_ref().is_some_and(|m| m.0),
-            done_reason: mark.as_ref().and_then(|m| m.2.clone()),
-            done_at: mark.and_then(|m| m.1),
+            done: mark.as_ref().is_some_and(|m| m.done),
+            done_by: mark.as_ref().filter(|m| m.done).map(|m| m.by),
+            stands_over: mark.as_ref().filter(|m| m.done).map(|m| m.stands_over),
+            done_reason: mark.as_ref().and_then(|m| m.reason.clone()),
+            done_at: mark.and_then(|m| m.done_at),
+            no_longer_holds: at.no_longer_holds,
             latest,
             needs: self.needs(&plan, task).await?,
             start: self.start_answer(&plan, task).await?,
@@ -269,26 +284,19 @@ impl Runs {
         version: i64,
         tasks: impl Iterator<Item = u32>,
     ) -> Result<Vec<TaskProgress>, RunsError> {
-        let mut found = std::collections::HashMap::new();
-        for (task, done, done_at, state) in RunsStore::progress_in(tx, workflow, version).await? {
-            let entry: &mut (bool, Option<String>, Option<AttemptState>) =
-                found.entry(task).or_default();
-            if let Some(done) = done {
-                entry.0 = done;
-                entry.1 = done_at;
-            }
-            if let Some(state) = state {
-                entry.2 = AttemptState::parse(&state);
-            }
-        }
+        let mut found = RunsStore::progress_in(tx, workflow, version).await?;
         Ok(tasks
             .map(|task| {
-                let (done, done_at, state) = found.remove(&i64::from(task)).unwrap_or_default();
+                let at = found.remove(&task).unwrap_or_default();
+                let done = at.mark.as_ref().filter(|mark| mark.done);
                 TaskProgress {
                     task,
-                    done,
-                    done_at,
-                    state,
+                    done: done.is_some(),
+                    done_at: done.and_then(|mark| mark.done_at.clone()),
+                    done_by: done.map(|mark| mark.by),
+                    stands_over: done.map(|mark| mark.stands_over),
+                    no_longer_holds: at.no_longer_holds,
+                    state: at.state,
                 }
             })
             .collect())
@@ -374,6 +382,23 @@ impl Runs {
         done: bool,
         reason: Option<String>,
     ) -> Result<TaskRun, RunsError> {
+        let maker = (DoneBy::Person, core_db::Actor::user("local"));
+        self.mark(command, workflow, version, task, done, reason, maker)
+            .await
+    }
+
+    /// `mark_done` by whoever `maker` names, whom the mark, its command and its event keep.
+    #[allow(clippy::too_many_arguments)]
+    async fn mark(
+        &self,
+        command: String,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+        done: bool,
+        reason: Option<String>,
+        (by, actor): (DoneBy, core_db::Actor),
+    ) -> Result<TaskRun, RunsError> {
         let plan = self.plan(workflow, version).await?;
         if !plan.tasks.iter().any(|t| t.content.number == task) {
             return Err(RunsError::NotFound);
@@ -389,9 +414,14 @@ impl Runs {
         if let Some(reason) = &reason {
             input["reason"] = serde_json::json!(reason);
         }
-        let command = CommandContext::user(command, "run.mark_done", input);
+        let command = CommandContext {
+            principal_kind: actor.kind,
+            principal_id: actor.id,
+            ..CommandContext::user(command, "run.mark_done", input)
+        };
         let facts = if done {
             store::marks::DoneFacts {
+                by,
                 record: self.done_record(&plan, task).await?,
                 plans: self
                     .inner
@@ -405,6 +435,7 @@ impl Runs {
             }
         } else {
             store::marks::DoneFacts {
+                by,
                 record: None,
                 plans: vec![],
             }

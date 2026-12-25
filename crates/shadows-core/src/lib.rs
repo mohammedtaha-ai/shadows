@@ -230,6 +230,7 @@ pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
 pub use core_runs::AttemptChecks;
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
+pub use core_runs::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 
 pub use core_extensions::{AddOn, AddOnChoice, AddOnRole, ProjectAddOns};
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};

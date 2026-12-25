@@ -121,7 +121,7 @@ impl Runs {
                 .find_map(|a| a.commit);
             producer_status.push(ProducerStatus {
                 target: target.clone(),
-                done: mark.is_some_and(|m| m.0),
+                done: mark.is_some_and(|m| m.done),
                 latest_commit,
             });
         }

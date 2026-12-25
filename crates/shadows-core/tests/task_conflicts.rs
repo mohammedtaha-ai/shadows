@@ -363,7 +363,9 @@ async fn conflict_and_report_admit_one_outcome() {
     // The commit is valid; only the accepted conflict refuses it, in the
     // report's own write after every preflight check passed.
     let sha = f.commit("lib/one.rs");
-    let late = runs.report(&grant, &sha, "Built it.".into(), vec![]).await;
+    let late = runs
+        .report(&grant, &sha, "Built it.".into(), vec![], Some(vec![]))
+        .await;
     assert!(matches!(late, Err(RunsError::ContractConflict)), "{late:?}");
     assert_eq!(late.unwrap_err().code(), "contract_conflict");
     let now = runs.attempt(&first.id).await.unwrap();
@@ -392,7 +394,7 @@ async fn conflict_and_report_admit_one_outcome() {
     let grant = f.executor(&second).await;
     let sha = f.commit("web/two.rs");
     let reported = runs
-        .report(&grant, &sha, "Built it.".into(), vec![])
+        .report(&grant, &sha, "Built it.".into(), vec![], Some(vec![]))
         .await
         .unwrap();
     assert_eq!(reported.state, AttemptState::Committed);

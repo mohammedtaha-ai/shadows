@@ -27,8 +27,18 @@ pub enum RunsError {
         checks.join(", ")
     )]
     ChecksNotConfirmed { checks: Vec<String> },
+    #[error(
+        "{} has no commit an attempt reported; mark it done only with a reason",
+        TaskLabel(*task)
+    )]
+    NothingCommitted { task: u32 },
     #[error("the report's checks do not match the task's: {0}")]
     ReportedChecks(String),
+    #[error(
+        "say what you did not verify: call again with not_verified, one short line for each \
+         thing you did not check, or an empty list when you checked everything"
+    )]
+    NotVerifiedMissing,
     #[error("only an approved plan version can be run")]
     NotFrozen,
     #[error("a newer version of this plan exists")]
@@ -83,6 +93,12 @@ pub enum RunsError {
         paths.join(", ")
     )]
     OutsideWrites { paths: Vec<String> },
+    #[error(
+        "commit {commit} changes paths outside the task's writes: {}; take it out of the \
+         branch and report again",
+        paths.join(", ")
+    )]
+    CommitOutsideWrites { commit: String, paths: Vec<String> },
     #[error(
         "the commit adds or changes binary files: {}; take them out of the commit and \
          report again",
@@ -158,7 +174,9 @@ impl RunsError {
             Self::AgentAnswering { .. } => "agent_answering",
             Self::ChecksNotPassed { .. } => "checks_not_passed",
             Self::ChecksNotConfirmed { .. } => "checks_not_confirmed",
+            Self::NothingCommitted { .. } => "nothing_committed",
             Self::ReportedChecks(_) => "reported_checks",
+            Self::NotVerifiedMissing => "not_verified_missing",
             Self::NotFrozen => "not_frozen",
             Self::Superseded => "superseded",
             Self::Archived => "archived",
@@ -175,7 +193,7 @@ impl RunsError {
             Self::NotOnBranch { .. } => "not_on_branch",
             Self::NotNew { .. } => "not_new",
             Self::EmptyCommit { .. } => "empty_commit",
-            Self::OutsideWrites { .. } => "outside_writes",
+            Self::OutsideWrites { .. } | Self::CommitOutsideWrites { .. } => "outside_writes",
             Self::BinaryFiles { .. } => "binary_files",
             Self::AlreadyGit => "already_git",
             Self::NoFolder => "no_folder",

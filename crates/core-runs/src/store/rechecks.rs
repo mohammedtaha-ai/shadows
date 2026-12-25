@@ -47,6 +47,7 @@ pub(crate) struct ResultRow {
     pub check_id: String,
     pub run_json: String,
     pub outcome: Option<String>,
+    pub proved_nothing: Option<bool>,
     pub exit_code: Option<i32>,
     pub head: Option<String>,
     pub output: Option<String>,
@@ -323,18 +324,20 @@ impl RunsStore {
         else {
             return Ok(None);
         };
-        let counts: Vec<(Option<String>, u32)> = sqlx::query_as(
-            "SELECT CASE WHEN finished_at IS NULL THEN NULL ELSE outcome END AS o,COUNT(*)
-             FROM run_recheck_results WHERE recheck_id=? GROUP BY o ORDER BY o",
+        let counts: Vec<(Option<String>, bool, u32)> = sqlx::query_as(
+            "SELECT CASE WHEN finished_at IS NULL THEN NULL ELSE outcome END AS o,
+                    outcome IS 'passed' AND proved_nothing IS 1 AS idle,COUNT(*)
+             FROM run_recheck_results WHERE recheck_id=? GROUP BY o,idle ORDER BY o,idle",
         )
         .bind(&batch.id)
         .fetch_all(&mut *read)
         .await?;
         read.commit().await?;
         let mut total = crate::RecheckCounts::default();
-        for (outcome, n) in counts {
+        for (outcome, idle, n) in counts {
             let slot = match outcome.as_deref() {
                 None => &mut total.unfinished,
+                Some("passed") if idle => &mut total.proved_nothing,
                 Some("passed") => &mut total.passed,
                 Some("failed") => &mut total.failed,
                 Some("timed_out") => &mut total.timed_out,
@@ -348,8 +351,8 @@ impl RunsStore {
 
     pub async fn recheck_rows(&self, id: &str) -> Result<Vec<ResultRow>, RunsError> {
         Ok(sqlx::query_as(
-            "SELECT attempt_id,workflow_id,version,task,check_id,run_json,outcome,exit_code,
-             head,output,truncated,started_at,finished_at FROM run_recheck_results
+            "SELECT attempt_id,workflow_id,version,task,check_id,run_json,outcome,proved_nothing,
+             exit_code,head,output,truncated,started_at,finished_at FROM run_recheck_results
              WHERE recheck_id=? ORDER BY workflow_id,version,task,ordinal,attempt_id",
         )
         .bind(id)
@@ -466,7 +469,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_recheck_results SET outcome=?,exit_code=?,head=?,output=?,
-                truncated=?,foreign_leftovers=?,finished_at=?
+                truncated=?,foreign_leftovers=?,proved_nothing=?,finished_at=?
                 WHERE recheck_id=? AND attempt_id=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -475,6 +478,7 @@ impl RunsStore {
                     .bind(result.output)
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
+                    .bind(result.proved_nothing)
                     .bind(Storage::now())
                     .bind(batch)
                     .bind(attempt.as_str())
@@ -533,6 +537,16 @@ impl RunsStore {
         notice: Option<String>,
     ) -> Result<(), RunsError> {
         let at = Storage::now();
+        let tasks: Vec<(String, String, i64, u32)> = sqlx::query_as(
+            "SELECT DISTINCT b.project_id,r.workflow_id,r.version,r.task
+             FROM run_recheck_results r JOIN run_rechecks b ON b.id=r.recheck_id
+             WHERE r.recheck_id=? ORDER BY r.workflow_id,r.version,r.task",
+        )
+        .bind(id)
+        .fetch_all(&mut *conn)
+        .await?;
+        let versions: BTreeSet<&str> = tasks.iter().map(|(_, id, ..)| id.as_str()).collect();
+        let before = Self::no_longer_held_in(conn, &versions).await?;
         let moved = sqlx::query(
             "UPDATE run_rechecks SET finished_at=?,notice_json=?
              WHERE id=? AND finished_at IS NULL",
@@ -545,6 +559,16 @@ impl RunsStore {
         .rows_affected();
         if moved > 0 {
             recheck_event_in(conn, "RecheckFinished", id, &at).await?;
+            let now = Self::no_longer_held_in(conn, &versions).await?;
+            for (project, workflow, version, task) in &tasks {
+                let key = (WorkflowId::from_recorded(workflow.clone()), *task);
+                if before.contains(&key) != now.contains(&key) {
+                    let project = core_projects::ProjectId::from_recorded(project.clone());
+                    let actor = Actor::system();
+                    super::mark_progress_in(conn, &project, &key.0, *version, *task, actor, &at)
+                        .await?;
+                }
+            }
         }
         Ok(())
     }

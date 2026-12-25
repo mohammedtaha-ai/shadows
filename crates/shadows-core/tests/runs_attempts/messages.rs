@@ -31,7 +31,7 @@ async fn committed(f: &Fixture, attempt: &Attempt) {
     let sha = f.commit(&["backend/app/a.php"], "build");
     f.core
         .runs()
-        .report(&grant, &sha, "Built.".into(), vec![])
+        .report(&grant, &sha, "Built.".into(), vec![], Some(vec![]))
         .await
         .unwrap();
 }

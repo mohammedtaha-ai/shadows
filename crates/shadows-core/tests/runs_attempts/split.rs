@@ -1,6 +1,6 @@
 //! A task divided after its plan's approval: its parts run as tasks and it closes after them.
 use super::*;
-use core_runs::ConfirmationState;
+use core_runs::{CheckOutcome, ConfirmationState, DoneBy, StandsOver};
 use serde_json::json;
 use shadows_core::{SplitPart, TaskLabel};
 
@@ -121,11 +121,61 @@ async fn a_divided_task_runs_as_its_parts_and_closes_after_them() {
     done(&f, &f.workflow, 1, one).await;
     assert!(!runs.task(&f.workflow, 1, 3).await.unwrap().done);
     done(&f, &f.workflow, 1, two).await;
+    let run = closed(&f).await;
+    assert!(run.done, "its parts and its own check are done");
+    assert_eq!(run.done_by, Some(DoneBy::Shadows));
+    assert_eq!(run.stands_over, Some(StandsOver::Passed));
+    f.finish().await;
+}
+
+/// A check that ran over someone's unfinished work says nothing of the parts.
+#[tokio::test]
+async fn uncommitted_work_keeps_a_divided_task_from_closing() {
+    let f = divisible(&["git", "--version"]).await;
+    divide(&f).await;
+    f.put("backend/app/b.php", "half\n");
+    for place in [1, 2] {
+        done(&f, &f.workflow, 1, TaskLabel::part(3, place).unwrap()).await;
+    }
+    let run = closed(&f).await;
+    assert!(!run.done);
+    let check = &run.closing.unwrap().checks[0];
+    assert_eq!(check.outcome, Some(CheckOutcome::Inconclusive));
     assert!(
-        closed(&f).await.done,
-        "its parts and its own check are done"
+        check
+            .output
+            .as_deref()
+            .unwrap()
+            .contains("backend/app/b.php")
     );
     f.finish().await;
+}
+
+#[tokio::test]
+async fn a_mark_made_while_the_closing_checks_run_stays_its_makers() {
+    let f = divisible(&["git", "-c", "alias.pause=!sleep 2", "pause"]).await;
+    divide(&f).await;
+    for place in [1, 2] {
+        done(&f, &f.workflow, 1, TaskLabel::part(3, place).unwrap()).await;
+    }
+    let why = Some("I tried both together".to_string());
+    let runs = f.core.runs();
+    let own = runs.mark_done("own".into(), &f.workflow, 1, 3, true, why.clone());
+    own.await.unwrap();
+    for _ in 0..200 {
+        let run = runs.task(&f.workflow, 1, 3).await.unwrap();
+        if run.closing.as_ref().unwrap().state == ConfirmationState::Passed {
+            // A mark Shadows made would follow the last check at once.
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let run = runs.task(&f.workflow, 1, 3).await.unwrap();
+            assert_eq!(run.done_by, Some(DoneBy::Person));
+            assert_eq!(run.done_reason, why);
+            f.finish().await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the closing check never ended");
 }
 
 #[tokio::test]

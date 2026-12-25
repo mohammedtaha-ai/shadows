@@ -56,7 +56,7 @@ impl Runs {
                 .store
                 .mark(&plan.id, plan.version, number)
                 .await?
-                .is_some_and(|m| m.0);
+                .is_some_and(|m| m.done);
             if marked
                 || self.closes_itself(plan, number).await?
                 || !self

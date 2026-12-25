@@ -5,7 +5,7 @@ use crate::cross_plan;
 use std::path::Path;
 use std::sync::Arc;
 
-use core_runs::{AttemptState, RunsError};
+use core_runs::{AttemptState, DoneBy, RunsError};
 use cross_plan::{SOURCE, command};
 use shadows_core::testing::{LiveHandles, Storage, acp};
 use shadows_core::{AppCore, CoreParts, Grant, GrantKind, ProjectId, WorkflowId, Writer};
@@ -114,11 +114,13 @@ async fn an_external_grant_starts_and_marks_a_task_of_its_project() {
     let attempt = runs.start_for(&f.grant, &f.workflow, 1).await.unwrap();
     assert_eq!(attempt.state, AttemptState::Running);
     runs.stop(&attempt.id).await.unwrap();
+    let why = Some("Its work stood already".into());
     let marked = runs
-        .mark_done_for(&f.grant, &f.workflow, 1, true, None)
+        .mark_done_for(&f.grant, &f.workflow, 1, true, why)
         .await
         .unwrap();
     assert!(marked.task.done);
+    assert_eq!(marked.task.done_by, Some(DoneBy::External));
     assert_eq!(
         marked.next.iter().map(|task| task.task).collect::<Vec<_>>(),
         [2]
