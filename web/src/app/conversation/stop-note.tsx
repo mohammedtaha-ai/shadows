@@ -24,7 +24,7 @@ const NEXT = {
   task: { sign_in: 'signInOtherTask', limit: 'limitNextTask', restart: 'restartNextTask', other: 'otherNextTask', no_commit: 'noCommitNext' },
 } as const
 
-export function StopNote({ of, by, cut = false, limit, harness, label, next, original, children }: {
+export function StopNote({ of, by, cut = false, limit, harness, label, next, left, original, children }: {
   of: 'reply' | 'task'
   by: StoppedBy
   /** A reply that was interrupted, not one that failed. */
@@ -35,6 +35,8 @@ export function StopNote({ of, by, cut = false, limit, harness, label, next, ori
   label: string
   /** The person can go on from here: what to do is worth saying. */
   next: boolean
+  /** What the work left behind, in the caller's words. */
+  left?: ReactNode
   /** The recorded reason, word for word; empty when there is none of anybody's. */
   original: string
   children?: ReactNode
@@ -58,6 +60,7 @@ export function StopNote({ of, by, cut = false, limit, harness, label, next, ori
         <p><code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground select-all">{command}</code></p>
         {harness === 'codex' && <p>{t('signInCodexHome', { name: 'CODEX_HOME' })}</p>}
       </div> : <p className="text-muted-foreground">{t(NEXT[of][by])}</p>)}
+      {left}
       {/* A task's page holds one note, so a reason that is all there is to know stands open. */}
       {original !== '' && <details open={of === 'task' && by === 'other'} className="text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60">{t('original')}</summary>

@@ -38,10 +38,9 @@ function EndNote({ attempt, next, settled }: {
     <div className="mt-3 max-w-2xl">
       <StopNote of="task" by={by} limit={turn?.limit ?? null} harness={attempt.harness}
         label={harnesses.data?.find(known => known.kind === attempt.harness)?.label ?? attempt.harness} next={next}
+        left={settled && <Kept saved={attempt.saved} />}
         // Core's own words for these two are nobody's reason; the title says them.
-        original={by === 'no_commit' || by === 'restart' ? '' : attempt.reason ?? ''}>
-        {settled && <Kept saved={attempt.saved} />}
-      </StopNote>
+        original={by === 'no_commit' || by === 'restart' ? '' : attempt.reason ?? ''} />
     </div>
   )
 }
