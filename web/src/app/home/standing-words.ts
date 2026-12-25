@@ -1,0 +1,106 @@
+// One job: the word, the icon and the tone of each way something can stand, for every page that lists them.
+import {
+  ClipboardCheck, Flag, Gavel, Hourglass, KeyRound, type LucideIcon, MessageCircleQuestionMark, Moon, Network, ShieldQuestionMark,
+  Target, TriangleAlert,
+} from 'lucide-react'
+import type { StandingPart, StandingStopped, StandingUnsettled, StandingWaiting } from '@/api/standing'
+import { useMessages } from '@/i18n'
+// The conversation tells why a turn stopped; what stopped here is told in its words.
+import { turnStopMessages } from '../conversation/turn-stop-messages'
+import { homeMessages } from '../home-messages'
+import { type Look, TASK_STATE_LOOK, useTaskStateWord } from '../task-state'
+import { useClock } from './ago'
+import { type Marked, type MarkState, markOf } from './feed'
+
+const WAITING_ICON: Record<StandingWaiting['kind'], LucideIcon> = {
+  permission: ShieldQuestionMark, question: MessageCircleQuestionMark, vision: Target, map: Network, roadmap: Flag, decision: Gavel,
+  plan: ClipboardCheck, conflict: TriangleAlert, handed_back: TASK_STATE_LOOK.handed_back.icon,
+}
+
+export const waitingLook = (kind: StandingWaiting['kind']): Look => ({ icon: WAITING_ICON[kind], tone: 'attention' })
+
+export const STOPPED_LOOK: Record<StandingStopped['cause'], Look> = {
+  sign_in: { icon: KeyRound, tone: 'bad' },
+  limit: { icon: Hourglass, tone: 'attention' },
+  restart: TASK_STATE_LOOK.interrupted,
+  no_commit: TASK_STATE_LOOK.failed,
+  other: TASK_STATE_LOOK.failed,
+}
+
+export const QUIET_LOOK: Look = { icon: Moon, tone: 'attention' }
+
+const UNSETTLED_STATE = {
+  to_judge: 'waits_for_review', checks_not_passed: 'check_failed', outside_author: 'waits_for_review', no_longer_holds: 'done_unpassed',
+} as const satisfies Record<StandingUnsettled['kind'], keyof typeof TASK_STATE_LOOK>
+
+export const unsettledLook = (kind: StandingUnsettled['kind']): Look => TASK_STATE_LOOK[UNSETTLED_STATE[kind]]
+
+export const MARK_LOOK: Record<MarkState, Look> = {
+  needs: TASK_STATE_LOOK.handed_back, stopped: TASK_STATE_LOOK.stopped, unread: TASK_STATE_LOOK.unreadable, quiet: QUIET_LOOK,
+  working: TASK_STATE_LOOK.working,
+}
+
+const PART = {
+  permissions: 'partPermissions', questions: 'partQuestions', proposals: 'partProposals', plans: 'partPlans', turns: 'partTurns',
+  runs: 'partRuns',
+} as const satisfies Record<StandingPart, keyof typeof homeMessages.en>
+
+const PROPOSED = { vision: 'waitsVision', map: 'waitsMap', roadmap: 'waitsRoadmap', decision: 'waitsDecision', plan: 'waitsPlan' } as const
+
+const AGENT: Readonly<Record<string, 'planner' | 'designer' | 'executor'>> = { Planner: 'planner', Designer: 'designer', Executor: 'executor' }
+
+/** A word that opens a row of its own, inside another sentence. */
+export const inSentence = (word: string) => word.charAt(0).toLowerCase() + word.slice(1)
+
+export function useStandingWords() {
+  const t = useMessages(homeMessages)
+  const stop = useMessages(turnStopMessages)
+  const state = useTaskStateWord()
+  const clock = useClock()
+
+  /** Why it stopped, short enough to stand in a line. */
+  const cause = ({ cause: why, resets_at }: StandingStopped): string => {
+    switch (why) {
+      case 'sign_in': return stop('badgeSignIn')
+      case 'restart': return stop('badgeRestart')
+      case 'no_commit': return t('noCommit')
+      case 'other': return state('failed')
+      case 'limit': return resets_at === null ? `${stop('badgeLimit')}${t('comma')}${stop('timeUnknown')}`
+        : t(resets_at * 1000 > Date.now() ? 'limitUntil' : 'limitOver', { time: clock(resets_at * 1000) })
+    }
+  }
+  return {
+    cause,
+    /** An AYLUL agent goes by its own name; an external one has none here. */
+    agent: (name: string | null): string => name === null ? t('outsideAgent') : AGENT[name] === undefined ? name : t(AGENT[name]),
+    waits: (kind: StandingWaiting['kind']): string => {
+      switch (kind) {
+        case 'permission': return t('asksPermission')
+        case 'question': return t('asksYou')
+        case 'conflict': return t('waitsConflict')
+        case 'handed_back': return state('handed_back')
+        default: return t(PROPOSED[kind])
+      }
+    },
+    unsettled: (kind: StandingUnsettled['kind']): string => kind === 'outside_author' ? t('outsideAuthor') : state(UNSETTLED_STATE[kind]),
+    quiet: (lastSign: number): string => t('quietSince', { time: clock(lastSign * 1000) }),
+    part: (part: StandingPart): string => t(PART[part]),
+  }
+}
+
+/** What a mark says, for its title and a screen reader; null where nothing is going on. */
+export function useMarkName() {
+  const t = useMessages(homeMessages)
+  const state = useTaskStateWord()
+  const words = useStandingWords()
+  return (day: Marked): string | null => {
+    switch (markOf(day)) {
+      case 'needs': return day.waiting.length === 1 ? t('needsYou') : t('waitingCount', { n: day.waiting.length })
+      case 'stopped': return `${t('stopped')}: ${inSentence(words.cause(day.stopped[0]!.item))}`
+      case 'unread': return state('unreadable')
+      case 'quiet': return words.quiet(day.working.find(({ item }) => item.quiet)!.item.last_sign_at)
+      case 'working': return state('working')
+      case null: return null
+    }
+  }
+}

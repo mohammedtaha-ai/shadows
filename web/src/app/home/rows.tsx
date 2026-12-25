@@ -1,79 +1,148 @@
-// One job: a waiting item and an executor run, each as a row that opens where it is dealt with.
-import { taskLabel } from '@/api/task-label'
-import { cn } from 'cn'
+// One job: each thing a day holds as a row that says how it stands and opens where it is dealt with.
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, Gavel, LoaderCircle, Network, Target } from 'lucide-react'
-import type { WaitingItem } from '@/api/design'
-import type { AttemptState } from '@/api/runs'
-import { waitingLabel } from '@/app/design/waiting-item'
-import { useAgo } from './ago'
-import type { InProject } from './feed'
-import type { ProjectExecution } from '@/api/runs'
-import { ownLine, rowClass } from './section'
+import { cn } from 'cn'
+import { ChevronRight } from 'lucide-react'
+import { Children, Fragment, type ReactNode } from 'react'
+import type { StandingPlace, StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking } from '@/api/standing'
+import { taskLabel } from '@/api/task-label'
 import { Ltr, useMessages } from '@/i18n'
+import { turnStopMessages } from '../conversation/turn-stop-messages'
 import { homeMessages } from '../home-messages'
-import { designMessages } from '../design-messages'
+import { ATTEMPT_LOOK, type Look, TASK_STATE_LOOK, TONE_CLASS, useAttemptWord } from '../task-state'
+import { LookIcon } from '../task-state-mark'
+import { useAgo } from './ago'
+import { type FinishedRun, type Placed, projectName, rowId } from './feed'
+import { PermissionChoice } from './permission-choice'
+import { placeOf } from './place'
+import { leaveBy } from './row-return'
+import { rowClass } from './section'
+import { QUIET_LOOK, STOPPED_LOOK, unsettledLook, useStandingWords, waitingLook } from './standing-words'
 
-const KIND_ICONS = { vision: Target, decision: Gavel, map: Network, roadmap: Flag } as const
+/** The task's label, the title and what stands under it are apart, so each takes its own direction. */
+function Row({ projectId, kind, at, look, title, said, more, under }: {
+  projectId: string
+  /** What the row is of; with its place it is the row's own name. */
+  kind: string
+  at: StandingPlace
+  look: Look
+  title: string
+  /** The line under the title. */
+  said: ReactNode
+  /** A line of its own under that. */
+  more?: ReactNode
+  /** Under the link, and no part of it. */
+  under?: ReactNode
+}) {
+  const id = rowId(kind, at)
+  return (
+    <li>
+      <Link {...placeOf(projectId, kind, at)} data-row={id} onClick={() => leaveBy(id)} className={cn(rowClass, 'items-start')}>
+        <LookIcon look={look} className="mt-0.5 size-4" />
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span className="flex gap-1.5 text-sm">
+            {at.task !== null && <span className="shrink-0 text-muted-foreground"><Ltr>{taskLabel(at.task)}</Ltr></span>}
+            <bdi dir="auto" className="block w-fit max-w-full min-w-0 font-medium wrap-anywhere">{title}</bdi>
+          </span>
+          <span className="block text-xs text-muted-foreground">{said}</span>
+          {more}
+        </span>
+        <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-faint-foreground rtl:-scale-x-100" />
+      </Link>
+      {under}
+    </li>
+  )
+}
 
-function said(item: WaitingItem): string {
-  switch (item.kind) {
-    case 'decision': return item.title
-    case 'vision': return item.text ?? item.old_text ?? ''
-    case 'roadmap': return item.outcomes.map(outcome => outcome.content.title).join(' · ')
-    case 'map': return ''
-  }
+/** Its parts with a point between them; what is not there is left out. */
+function Said({ children }: { children: ReactNode }) {
+  return Children.toArray(children).map((part, index) => <Fragment key={index}>{index > 0 && ' · '}{part}</Fragment>)
 }
 
 /** `named` adds the project, where rows of several stand together. */
-export function WaitingRow({ of: { project, item }, named }: { of: InProject<WaitingItem>; named?: boolean }) {
-  const t = useMessages(homeMessages)
-  const say = useMessages(designMessages)
+interface RowOf<T> { of: Placed<T>; named?: boolean }
+
+export function WaitingRow({ of: { project, item }, named = false }: RowOf<StandingWaiting>) {
+  const words = useStandingWords()
   const ago = useAgo()
-  const Icon = KIND_ICONS[item.kind]
-  const text = said(item)
-  return (
-    <li>
-      <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }} className={rowClass}>
-        <Icon aria-hidden className="size-4 shrink-0 text-warning" />
-        <span className="min-w-0 flex-1">
-          <span dir="auto" className={ownLine}>{text !== '' ? text : waitingLabel(item, say)}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {text !== '' && waitingLabel(item, say)}{named && <>{text !== '' && ' · '}<bdi>{project.name}</bdi></>} · <bdi>{ago(item.created_at)}</bdi>
-          </span>
-        </span>
-        <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">{t('review')}</span>
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-faint-foreground rtl:-scale-x-100" />
-      </Link>
-    </li>
-  )
+  const waits = words.waits(item.kind)
+  const asks = item.kind === 'permission' || item.kind === 'question'
+  // Some proposals carry no words of their own; what they are is their title then.
+  const bare = item.title === ''
+  return <Row projectId={project.project_id} kind={item.kind} at={item.at} look={waitingLook(item.kind)} title={bare ? waits : item.title}
+    said={<Said>
+      {asks ? <span><bdi>{words.agent(item.agent)}</bdi> {waits}</span> : !bare && waits}
+      {named && <bdi>{projectName(project)}</bdi>}
+      <bdi>{ago(item.since * 1000)}</bdi>
+    </Said>}
+    under={item.kind === 'permission' && <PermissionChoice at={item.at} title={item.title} />} />
 }
 
-const STATES: Record<AttemptState, { label: AttemptState; Icon: typeof CircleCheck; className: string }> = {
-  running: { label: 'running', Icon: LoaderCircle, className: 'text-accent-line motion-safe:animate-spin' },
-  committed: { label: 'committed', Icon: CircleCheck, className: 'text-success' },
-  stopped: { label: 'stopped', Icon: CircleStop, className: 'text-muted-foreground' },
-  interrupted: { label: 'interrupted', Icon: CircleStop, className: 'text-warning' },
-  failed: { label: 'failed', Icon: CircleAlert, className: 'text-destructive-foreground' },
+export function StoppedRow({ of: { project, item }, named = false }: RowOf<StandingStopped>) {
+  const stop = useMessages(turnStopMessages)
+  const words = useStandingWords()
+  const ago = useAgo()
+  const look = STOPPED_LOOK[item.cause]
+  return <Row projectId={project.project_id} kind="stopped" at={item.at} look={look} title={item.title}
+    said={<Said>
+      <span className={TONE_CLASS[look.tone].text}>{words.cause(item)}</span>
+      <bdi>{words.agent(item.agent)}</bdi>
+      {named && <bdi>{projectName(project)}</bdi>}
+      <bdi>{ago(item.ended_at * 1000)}</bdi>
+    </Said>}
+    under={item.reason !== null && item.reason !== '' && (
+      <details className="px-4 pb-3 ps-11 text-xs text-muted-foreground">
+        <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{stop('original')}</summary>
+        <p dir="ltr" className="mt-1 text-left font-mono break-words whitespace-pre-wrap">{item.reason}</p>
+      </details>
+    )} />
 }
 
-export function ExecutionRow({ of: { project, item }, named }: { of: InProject<ProjectExecution>; named?: boolean }) {
+export function WorkingRow({ of: { project, item }, named = false }: RowOf<StandingWorking>) {
   const t = useMessages(homeMessages)
+  const words = useStandingWords()
   const ago = useAgo()
-  const { label, Icon, className } = STATES[item.state]
-  return (
-    <li>
-      <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" className={rowClass}
-        params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>
-        <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
-        <span className="min-w-0 flex-1">
-          <span className="flex gap-1 text-sm font-medium"><Ltr>{taskLabel(item.task)}</Ltr>{' · '}<span dir="auto" className="min-w-0 truncate">{item.task_title ?? t('task')}</span></span>
-          <span className="flex gap-1 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
-            {named && <><bdi className="min-w-0 truncate">{project.name}</bdi>{' · '}</>}<bdi className="min-w-0 truncate">{item.plan_title ?? t('plan')}</bdi>{' · '}<Ltr>{item.model}</Ltr>
-          </span>
-        </span>
-        <span className="shrink-0 text-xs text-muted-foreground">{t(label)} · <bdi>{ago(item.ended_at ?? item.started_at)}</bdi></span>
-      </Link>
-    </li>
-  )
+  return <Row projectId={project.project_id} kind="working" at={item.at} look={item.quiet ? QUIET_LOOK : TASK_STATE_LOOK.working} title={item.title}
+    said={<Said>
+      {item.quiet && <span className={TONE_CLASS[QUIET_LOOK.tone].text}>{words.quiet(item.last_sign_at)}</span>}
+      <bdi>{words.agent(item.agent)}</bdi>
+      {named && <bdi>{projectName(project)}</bdi>}
+      <bdi>{t('started', { ago: ago(item.started_at * 1000) })}</bdi>
+      {item.queued > 0 && t('queued', { n: item.queued })}
+    </Said>}
+    more={item.doing !== null && item.doing !== '' && (
+      <span className="flex gap-1 text-xs text-muted-foreground">
+        <span className="shrink-0">{t(item.quiet ? 'wasDoing' : 'doing')}</span>
+        <bdi dir="auto" title={item.doing} className="block w-fit min-w-0 truncate">{item.doing}</bdi>
+      </span>
+    )} />
+}
+
+export function UnsettledRow({ of: { project, item }, named = false }: RowOf<StandingUnsettled>) {
+  const words = useStandingWords()
+  const ago = useAgo()
+  const look = unsettledLook(item.kind)
+  return <Row projectId={project.project_id} kind={item.kind} at={item.at} look={look} title={item.title}
+    said={<Said>
+      <span className={TONE_CLASS[look.tone].text}>{words.unsettled(item.kind)}</span>
+      {item.agent !== null && <bdi>{words.agent(item.agent)}</bdi>}
+      {named && <bdi>{projectName(project)}</bdi>}
+      <bdi>{ago(item.since * 1000)}</bdi>
+    </Said>} />
+}
+
+/** An ended run, in the words of its attempt: a commit is a fact, not a success. */
+export function FinishedRow({ of: { project, run }, named = false }: { of: FinishedRun; named?: boolean }) {
+  const t = useMessages(homeMessages)
+  const word = useAttemptWord()
+  const ago = useAgo()
+  const look = ATTEMPT_LOOK[run.state]
+  const at = { thread_id: run.thread_id, group_id: null, workflow_id: run.workflow_id, version: run.version, task: run.task, attempt_id: run.id, request_id: null, item_id: null }
+  return <Row projectId={project.id} kind="finished" at={at} look={look} title={run.task_title ?? t('task')}
+    said={<Said>
+      <span className={TONE_CLASS[look.tone].text}>{word(run.state)}</span>
+      {named && <bdi>{project.name}</bdi>}
+      {run.plan_title && <bdi>{run.plan_title}</bdi>}
+      <Ltr>{run.model}</Ltr>
+      <bdi>{ago(run.ended_at ?? run.started_at)}</bdi>
+    </Said>} />
 }

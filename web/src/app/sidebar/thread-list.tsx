@@ -4,14 +4,15 @@ import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Archive, ArchiveRestore, ChevronRight, Ellipsis, MessageSquare, Pin, PinOff, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
 import { threadsQuery } from '@/api/threads'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { ActivityMark } from '@/app/activity-mark'
 import { useRowActivity } from '@/app/activity-presence'
-import { UnreadLine } from '@/app/home'
+import { dayAt, StandingMark, useMarkName, useStanding } from '@/app/home'
+import { ReadLine } from '@/app/read-line'
 import { RoleIcon } from '@/app/role-icon'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -30,10 +31,11 @@ import { useSettingNames } from '@/app/setting-names'
 /** A long list shows this many until the person asks for the rest. */
 const SHOWN = 12
 
-/** What the open conversation is doing, beside its own row; its own slot, apart from the role icon and the arrow. */
-function RowActivity({ projectId, threadId }: { projectId: string; threadId: string }) {
+/** What the open conversation is doing, beside its own row; its own slot, apart from the role icon and the arrow.
+ * While it does nothing, how it stands. */
+function RowActivity({ projectId, threadId, children }: { projectId: string; threadId: string; children: ReactNode }) {
   const state = useRowActivity(projectId, threadId)
-  return state === null || state === 'idle' ? null : <ActivityMark state={state} size={14} mode="still" />
+  return state === null || state === 'idle' ? children : <ActivityMark state={state} size={14} mode="still" />
 }
 
 /** A row that changes group is drawn anew there, so the focus its menu gives back would land nowhere:
@@ -66,6 +68,11 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
     ...conversationRolesQuery(projectId),
     enabled: profile === undefined && threads?.some(thread => thread.agent_role != null) === true,
   })
+  const { day } = useStanding(projectId)
+  const markName = useMarkName()
+  /** How these conversations stand. A task's run is told on its task, not on the conversation it runs in. */
+  const standingOf = (ids: readonly string[]) =>
+    day && dayAt(day, at => at.task === null && at.thread_id !== null && ids.includes(at.thread_id))
   usePlacedPins(projectId, profile, threads)
   const { isPinned, togglePin } = usePinnedThreads()
   const { isArchived, archive, restore } = useArchivedThreads()
@@ -84,8 +91,13 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
 
   const archived = match !== '' || show === 'pinned' ? [] : roots?.filter(thread => isArchived(thread.id)) ?? []
   const rest = roots?.filter(thread => !archived.includes(thread)) ?? []
-  const shown = match !== '' || all ? rest : rest.filter((thread, index) => index < SHOWN || thread.id === selected)
   const childrenOf = (thread: PlanningThread) => match !== '' ? [] : threads?.filter(child => child.design_parent_thread_id === thread.id) ?? []
+  /** What waits or stopped is never one of those a long list leaves out. */
+  const calls = (thread: PlanningThread) => {
+    const stands = standingOf([thread.id, ...childrenOf(thread).map(child => child.id)])
+    return stands !== undefined && (stands.waiting.length > 0 || stands.stopped.length > 0)
+  }
+  const shown = match !== '' || all ? rest : rest.filter((thread, index) => index < SHOWN || thread.id === selected || calls(thread))
 
   function renderThread(thread: PlanningThread, children: PlanningThread[] | null) {
     const isSelected = thread.id === selected
@@ -97,6 +109,10 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
       ? roleAppearance(catalog, thread.agent_role)
       : null
     const role = look && { ...look, label: names.name('role', look.role, look.label) }
+    // Folded away, a design conversation is told on the row that holds it.
+    const stands = standingOf([thread.id, ...showChildren || children === null ? [] : children.map(child => child.id)])
+    const mark = stands && <StandingMark of={stands} />
+    const said = stands === undefined ? null : markName(stands)
     return (
       <li key={thread.id}>
         <div className="group/thread relative flex items-center">
@@ -116,7 +132,7 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
             to="/projects/$projectId/threads/$threadId"
             params={{ projectId, threadId: thread.id }}
             aria-current={isSelected ? 'page' : undefined}
-            aria-label={role ? `${thread.title} · ${role.label}` : undefined}
+            aria-label={role ? [thread.title, role.label, ...said === null ? [] : [said]].join(' · ') : undefined}
             title={thread.title}
             data-thread-row={thread.id}
             className={cn(listRow(isSelected), 'group-hover/thread:pe-8 group-focus-within/thread:pe-8 pointer-coarse:pe-8')}
@@ -126,7 +142,9 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
             <span dir="auto" className="min-w-0 truncate">
               {thread.title}
             </span>
-            {isSelected && <span className="ms-auto empty:hidden"><RowActivity projectId={projectId} threadId={thread.id} /></span>}
+            <span className="ms-auto flex shrink-0 empty:hidden">
+              {isSelected ? <RowActivity projectId={projectId} threadId={thread.id}>{mark}</RowActivity> : mark}
+            </span>
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger render={
@@ -172,7 +190,7 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
   return (
     <>
       {/* The Pinned group says it once for all its lists. */}
-      {show === 'unpinned' && <UnreadLine reads={[list]} words={t('threadsUnread')} className="px-2.5 py-1.5" />}
+      {show === 'unpinned' && <ReadLine read={list} unread={t('threadsUnread')} narrow className="px-2.5 py-1.5" />}
       <ul className="space-y-0.5">
         {shown.map(thread => renderThread(thread, childrenOf(thread)))}
       </ul>

@@ -63,8 +63,8 @@ boundaries do not exempt their sources from the other architecture rules.
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
 | `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions, i18n` |
-| `shell` | `app/shell/**, app/start-screen.tsx, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
-| `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/rows.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, design, new-project, project, shell, sidebar, i18n` |
+| `shell` | `app/shell/**, app/start-screen.tsx, app/start-below.ts, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/start-below.ts, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
+| `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, i18n` |
 | `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx` | `-` | `api, ui, shared, home, shell, workflows, i18n` |
 | `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, ui, shared, conversation, design, environment, tasks, terminal, workflows, i18n, browser` |
 | `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, navigation, new-project, panels, project, settings, i18n` |
@@ -84,7 +84,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/setting-names.ts, app/setting-names-messages.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx, app/decline.test.tsx, app/decline-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/setting-names.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx` | `-` | `api, stream, ui, i18n, home` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
-| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
+| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/turn-stop-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx, app/design/waiting-item.ts` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows, conversation, home, project, i18n` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, project, i18n, home` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents, i18n` |
@@ -474,6 +474,7 @@ it is that folder's `contract.yaml`.
 | `web/src/test/load-router.ts` | Loads a fresh router for isolated view tests | `web/src/router.tsx` |
 | `web/src/test/no-network.ts` | Refuses every real request a test makes | `web/vite.config.ts` |
 | `web/src/app/projects-gate.tsx` | What a page over the projects shows until there is one | `web/src/app/start-page.tsx` |
+| `web/src/app/start-below.ts` | What a page puts under a new session's box | `web/src/app/start-screen.tsx` |
 | `web/src/app/start-screen.tsx` | Frame of a new session around its message box | `web/src/app/start-page.tsx` |
 | `web/src/app/greeting.tsx` | Greeting by the hour with the saved name | `web/src/app/start-screen.tsx` |
 | `web/src/app/starfield.tsx` | Still backdrop of stars | `web/src/app/start-screen.tsx` |
@@ -713,6 +714,7 @@ it is that folder's `contract.yaml`.
 | `web/src/test/fake-daemon.ts` | Route table of a fake one-project daemon, with Codex listed unconfigured or configured | `web/src/test/contract-fixtures.ts` |
 | `web/src/test/fake-event-source.ts` | Test-only EventSource driven frame by frame | `web/src/stream/contract.yaml` |
 | `web/src/test/fake-resize-observer.ts` | Test ResizeObserver resized by hand | `web/src/test/fake-daemon.ts` |
+| `web/src/test/standing-fixtures.ts` | Readings of how the projects stand, for tests | `web/src/api/standing.ts` |
 | `web/src/test/test-app.tsx` | Test harness running the app over a fake daemon | `web/src/test/fake-daemon.ts` |
 | `web/src/architecture.test.ts` | Enforces the frontend ownership ratchet | `docs/frontend/codebase/README.md` |
 | `web/src/architecture.fixtures.ts` | Supplies in-memory architecture rejection cases | `web/src/architecture.test.ts` |
@@ -749,15 +751,23 @@ it is that folder's `contract.yaml`.
 | `web/src/app/galaxy/messages.ts` | Bilingual phrases for the galaxy | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/galaxy/words.ts` | How each state, kind or link reads to a person | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/home/ago.ts` | How long ago an instant was, in the chosen language | `web/src/app/home/today.tsx` |
-| `web/src/app/home/feed.ts` | What waits or runs in every project | `web/src/app/home/today.tsx` |
+| `web/src/app/home/day-sections.tsx` | A day's lists in full | `web/src/app/home/feed.ts` |
+| `web/src/app/home/feed.ts` | The one reading of every project as the lists the pages draw | `web/src/api/standing.ts` |
+| `web/src/app/home/finished-section.tsx` | The runs that ended lately, told by no other list | `web/src/app/home/feed.ts` |
+| `web/src/app/home/follow-projects.tsx` | Follows every project's events while a page shows how they stand | `web/src/stream/contract.yaml` |
 | `web/src/app/home/index.ts` | Expose app/home public capabilities | `web/src/app/home/today.tsx` |
-| `web/src/app/home/needs-mark.tsx` | The count of what waits as a small mark | `web/src/app/home/today.tsx` |
-| `web/src/app/home/permission-row.tsx` | A permission request as a row that leads to it | `web/src/app/home/today.tsx` |
+| `web/src/app/home/permission-choice.tsx` | Answers a permission beside its row, this one time only | `web/src/app/home/rows.tsx` |
+| `web/src/app/home/place.ts` | The exact address where a thing is answered or read | `web/src/api/standing.ts` |
 | `web/src/app/home/projects-page.tsx` | Every project with the ways into it | `web/src/app/home/projects-page.tsx` |
-| `web/src/app/home/rows.tsx` | A waiting item or an executor run as a row | `web/src/app/home/today.tsx` |
+| `web/src/app/home/row-return.ts` | Comes back to the row a person left by | `web/src/app/home/rows.tsx` |
+| `web/src/app/home/rows.tsx` | Each thing a day holds as a row that opens where it is dealt with | `web/src/app/home/feed.ts` |
 | `web/src/app/home/section.tsx` | One titled block of a glance page | `web/src/app/home/today.tsx` |
+| `web/src/app/home/standing-line.tsx` | What a reading of the projects is worth: under way, failed, in part, old, all clear | `web/src/app/home/feed.ts` |
+| `web/src/app/home/standing-mark.tsx` | How something stands as a small mark beside its name | `web/src/app/home/feed.ts` |
+| `web/src/app/home/standing-words.ts` | The word, icon, tone of each way something can stand | `web/src/app/task-state.ts` |
+| `web/src/app/home/start-lists.tsx` | The day under a new session's box | `web/src/app/start-page.tsx` |
+| `web/src/app/home/start-place.ts` | Whether Start's box stands high, over rows to read | `web/src/app/start-screen.tsx` |
 | `web/src/app/home/today.tsx` | The day's page at `/today` | `web/src/app/home/today.tsx` |
-| `web/src/app/home/unread-line.tsx` | The line that says a list could not be read | `web/src/app/home/unread-line.tsx` |
 | `web/src/app/panels/changes-panel.tsx` | What changed in the project's files | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/conversation-slot.tsx` | The place in a tab that the open conversation fills | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/executors-panel.tsx` | The project's executor runs in the side panel | `web/src/app/panels/panel.ts` |
@@ -799,7 +809,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/sidebar/executor-list.tsx` | The project's executor runs, the running ones first | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/nav-item.tsx` | A sidebar row that opens to more rows | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/project-switcher.tsx` | Button beside the open project's name that goes to another | `web/src/app/sidebar/contract.yaml` |
-| `web/src/app/start-page.tsx` | New session on the project last worked in | `web/src/app/start-page.tsx` |
+| `web/src/app/start-page.tsx` | New session on the project last worked in, over what needs the person | `web/src/app/start-page.tsx` |
 | `web/src/app/tasks/split-dialog.tsx` | Divides one task into parts before the split is saved | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/split-panel.tsx` | How a task is divided, on its own page | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/terminal/index.ts` | Expose app/terminal public capabilities | `web/src/app/terminal/terminal-panel.tsx` |
@@ -820,7 +830,9 @@ session; the day's dashboard is `/today`.
   (`pinned-threads.ts`, `archived-threads.ts`).
 - `app/project/`: a project's pages. A page is one entry in `pages.ts`: the sidebar, the breadcrumb, the
   page's heading and the palette all read it.
-- `app/home/`: the day's page, the projects page, and what waits or runs across projects (`feed.ts`).
+- `app/home/`: the day's page, the projects page, and what stands under a new session's box. **How every
+  project stands is one reading** (`api/standing.ts`); `feed.ts` turns it into the lists, the marks and the one
+  count, and nothing else decides what waits.
 - `app/panels/`: the side panel on every project page. **A new panel is one entry in `registry.ts`**;
   `panel.ts` says what an entry is. A panel only the open conversation can fill (its details, its edits, a
   subagent) is drawn by the conversation into the shell's tab through `PanelContent`.

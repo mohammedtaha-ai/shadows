@@ -1,21 +1,19 @@
 // One job: the sidebar's main destinations, in the order a person reaches for them.
 
 import { cn } from 'cn'
-import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
 import {
   Activity, Archive, Blocks, Bot, Clock, Ellipsis, Handshake, LayoutDashboard, LibraryBig, Map, Orbit, PencilRuler, Plug, Plus,
   Route, Search, Settings, Sun, X,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem,
   DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useOpenPalette } from '@/app/command-palette'
-import { NeedsMark, useNeeds } from '@/app/home'
+import { DayMark, proposalsOf, StandingMark, useStanding } from '@/app/home'
 import { useOpenSettings } from '@/app/navigation'
 import { useOpenNewProject } from '@/app/new-project'
 import { projectMessages } from '@/app/project/messages'
@@ -39,6 +37,7 @@ export function NavRows({ workspace, filter, onFilter, onExtensions }: {
   const project = useCurrentProject()
   const openNewProject = useOpenNewProject()
   const openSettings = useOpenSettings()
+  const standing = useStanding()
   const row = (active: boolean) => ({ className: navRow(active), 'aria-current': active ? 'page' as const : undefined })
   const drafting = path === '/' || path === '/aylul' || path.endsWith('/new')
   const inside = projectId !== undefined && workspace === 'shadows'
@@ -52,6 +51,12 @@ export function NavRows({ workspace, filter, onFilter, onExtensions }: {
             : <Link to="/" {...row(drafting)}><Plus aria-hidden className="size-4.5" />{t('new')}</Link>}
       </li>
       <li><SearchRow workspace={workspace} filter={filter} onFilter={onFilter} /></li>
+      <li>
+        <Link to="/today" {...row(path === '/today')}>
+          <Sun aria-hidden className="size-4.5" />{t('today')}
+          <DayMark standing={standing} className="ms-auto" />
+        </Link>
+      </li>
       {workspace === 'aylul' ? (
         <li>
           <button type="button" className={navRow(false)} onClick={() => openSettings('agents', 'new')}>
@@ -126,6 +131,7 @@ function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filt
       <input
         ref={input}
         type="search"
+        dir={filter === '' ? undefined : 'auto'}
         value={filter}
         onChange={(e) => onFilter(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}
@@ -145,7 +151,7 @@ function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filt
   )
 }
 
-/** What has no row of its own: the day's page, the search over everything, and the current project's other pages. */
+/** What has no row of its own: the search over everything, and the current project's other pages. */
 function MoreMenu({ project }: { project: Project | undefined }) {
   const t = useMessages(sidebarMessages)
   const openPalette = useOpenPalette()
@@ -155,7 +161,6 @@ function MoreMenu({ project }: { project: Project | undefined }) {
         <Ellipsis aria-hidden className="size-4.5" />{t('more')}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="inline-end" className="min-w-52">
-        <TodayItem />
         <DropdownMenuItem onClick={openPalette}>
           <Search aria-hidden />{t('searchEverything')}
           <span className="ms-auto text-xs text-muted-foreground"><Ltr>Ctrl+K</Ltr></span>
@@ -166,24 +171,12 @@ function MoreMenu({ project }: { project: Project | undefined }) {
   )
 }
 
-/** Read when the menu opens: what waits in every project together. */
-function TodayItem() {
-  const t = useMessages(sidebarMessages)
-  const { count, pending, error } = useNeeds()
-  return (
-    <DropdownMenuLinkItem render={<Link to="/today" />}>
-      <Sun aria-hidden />{t('today')}
-      <NeedsMark count={count} pending={pending} error={error} />
-    </DropdownMenuLinkItem>
-  )
-}
-
 const GROUP_ICONS = { design: PencilRuler, plan: Route } as const
 
 function ProjectPages({ project }: { project: Project }) {
   const t = useMessages(sidebarMessages)
   const page = useMessages(projectMessages)
-  const waiting = useQuery(waitingQuery(project.id))
+  const { day } = useStanding(project.id)
   const params = { projectId: project.id }
   return (
     <DropdownMenuGroup>
@@ -195,8 +188,8 @@ function ProjectPages({ project }: { project: Project }) {
         <Orbit aria-hidden />{t('galaxy')}
       </DropdownMenuLinkItem>
       <DropdownMenuLinkItem render={<Link to="/projects/$projectId/waiting" params={params} />}>
-        <Clock aria-hidden />{t('waitingForYou')}
-        <NeedsMark count={waiting.data?.items.length ?? 0} pending={waiting.isPending} error={waiting.error} />
+        <Clock aria-hidden />{t('proposals')}
+        {day !== undefined && <StandingMark of={proposalsOf(day)} className="ms-auto" />}
       </DropdownMenuLinkItem>
       {PAGE_GROUPS.map(group => {
         const Icon = GROUP_ICONS[group.id]

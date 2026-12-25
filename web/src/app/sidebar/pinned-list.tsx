@@ -5,7 +5,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
 import { threadsQuery } from '@/api/threads'
-import { UnreadLine } from '@/app/home'
+import { ReadLine } from '@/app/read-line'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { sidebarMessages } from './messages'
@@ -34,7 +34,7 @@ export function PinnedList({ workspace, selected }: { workspace: Workspace; sele
       <SectionHeading label={t('pinned')} open={open} controls="pinned-section" onToggle={() => setOpen(!open)} />
       <div id="pinned-section" className="space-y-0.5">
         {open && <>
-          <UnreadLine reads={answers} words={t('pinsUnread')} className="px-2.5 py-1.5" />
+          <ReadLine read={answers} unread={t('pinsUnread')} narrow className="px-2.5 py-1.5" />
           {live.map(pin => (
             <ThreadList key={pin.profile ?? pin.project} projectId={pin.project} profile={pin.profile} selected={selected} show="pinned" />
           ))}

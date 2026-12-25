@@ -11,7 +11,8 @@ import { useState } from 'react'
 import { type Agent, agentsQuery, providersQuery } from '@/api/aylul-profiles'
 import { threadQuery } from '@/api/threads'
 import { useProjectEvents } from '@/stream'
-import { UnreadLine } from '../home'
+import { dayAt, type Marked, StandingMark, useStanding } from '../home'
+import { ReadLine } from '../read-line'
 import { listRow } from './row-style'
 import { ThreadList } from './thread-list'
 import { colorOf } from '@/app/agents'
@@ -24,6 +25,7 @@ export function AgentList({ filter = '' }: { filter?: string }) {
   const providers = useQuery(providersQuery)
   // The AYLUL project's stream keeps the conversation lists fresh.
   useProjectEvents(agents.data?.project_id)
+  const { day } = useStanding(agents.data?.project_id)
   const { threadId } = useParams({ strict: false })
   // The open conversation's agent starts unfolded, so the page shows where it is.
   const thread = useQuery({ ...threadQuery(threadId ?? ''), enabled: threadId !== undefined })
@@ -37,7 +39,7 @@ export function AgentList({ filter = '' }: { filter?: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <UnreadLine reads={[agents, providers]} />
+      <ReadLine read={[agents, providers]} narrow />
       {agents.isPending && !agents.error && <SkeletonContent label={t('loadAgents')} className="px-2.5" />}
       {providers.data?.length === 0 ? (
         <EmptyHint to="providers" action={t('addProvider')}
@@ -57,6 +59,8 @@ export function AgentList({ filter = '' }: { filter?: string }) {
                 key={agent.slug}
                 agent={agent}
                 projectId={agents.data.project_id}
+                // What it does as a member of a group is told on the group's row.
+                stands={day && dayAt(day, (at, slug) => slug === agent.slug && at.group_id === null)}
                 open={open}
                 current={agent.slug === currentAgent}
                 selected={threadId}
@@ -91,10 +95,11 @@ function EmptyHint({ to, action, detail }: {
 }
 
 /** Laid out like a project row: the row folds, the plus opens a draft. */
-function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
+function AgentRow({ agent, projectId, stands, open, current, selected, onToggle }: {
   agent: Agent
   /** The hidden assistant project every AYLUL conversation lives in. */
   projectId: string
+  stands: Marked | undefined
   open: boolean
   current: boolean
   selected?: string
@@ -129,6 +134,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
               </span>
             )}
           </span>
+          {stands && <StandingMark of={stands} />}
           <ChevronRight
             aria-hidden
             className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:opacity-0 motion-reduce:transition-none', open ? 'rotate-90' : 'rtl:-scale-x-100')}

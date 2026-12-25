@@ -29,8 +29,8 @@ project_conversation_roles: >
   Profile-scoped AYLUL conversation rows keep their own presentation.
 selected_row_activity: >
   The row of the open conversation shows a separate 14px still mark of its state while it
-  is not idle, read from the shell-level activity bridge (activity-presence.ts); the list
-  itself has no verified live activity for other sessions and opens no connection per row.
+  is not idle, read from the shell-level activity bridge (activity-presence.ts). Every other
+  row takes its mark from the one standing reading; no row opens a connection of its own.
 version: 1
 status: current
 source: web/src/app/sidebar
@@ -98,9 +98,10 @@ components:
   NavRows:
     signature: "({ workspace: Workspace, filter: string, onFilter: (text: string) => void, onExtensions: () => void }) => JSX.Element"
     private: true
-    # New session, Search, Projects (with New project) or New agent, Your library, Plugins, and
-    # More: the current project's other pages, named under the project's name. The rows a project
-    # is needed for hide until there is one.
+    # New session, Search, Today with the whole day's mark and the one count of what waits,
+    # Projects (with New project) or New agent, Your library, Plugins, and More: the current
+    # project's other pages, named under the project's name. The rows a project is needed for
+    # hide until there is one.
   AccountMenu:
     signature: "({ workspace: Workspace, onSwitch: (next: Workspace) => void }) => JSX.Element"
     private: true
@@ -113,10 +114,11 @@ components:
     # Leaves only once every pinned conversation of this workspace is known to be gone; its row
     # leaves its project's or agent's own list.
   ProjectTools:
-    signature: "({ projectId: string, waiting: Waiting, workflow?: string, startOpen: boolean }) => JSX.Element"
+    signature: "({ projectId: string, proposals: boolean, workflow?: string, startOpen: boolean }) => JSX.Element"
     private: true
     # The project's overview, galaxy, design and plan pages (project/pages.ts), plans, executor runs,
-    # environment and settings under one fold, open for the URL's project.
+    # environment and settings under one fold, open for the URL's project. The way to the proposals
+    # stands here only while none waits; one that waits stands over the project's conversations.
   SidebarToggle:
     signature: "({ shown: boolean, onToggle: () => void, className?: string }) => JSX.Element"
     # Accessible toggle with the Ctrl+B tooltip.
@@ -311,8 +313,8 @@ obligations:
   - rule: >
       A list that was not read never passes for an empty one: its place says it is being read,
       or that it could not be, with a Retry that asks only for what failed. A list read before a
-      failed refresh stays, marked as not refreshed. This holds for the projects, their
-      conversations, plans, executor runs and waiting queue, the pinned conversations, the
+      failed refresh stays, with the time it was read. This holds for how the projects stand, the
+      projects, their conversations, plans and executor runs, the pinned conversations, the
       groups, the agents, and the lists a search still has to go through.
     tested_by:
       - "says the projects could not be read, and reads them again, in $language"
@@ -452,4 +454,13 @@ feature_entry: "index.ts exposes useCurrentProject, storedWorkspace, Sidebar, Si
 
 desktop_capabilities:
   Sidebar: Renders desktop-ui's DesktopSidebarActions before the footer; desktop-ui owns capability checks, the conditional action row and its following error line.
-waiting_queue: "Each listed project feeds its waiting link and folded-row warning dot from the same Core waiting query. A read zero clears both indicators; an unfinished or failed read shows its own mark in their place."
+standing_marks:
+  source: "Every mark comes from app/home over the one standing reading (api/standing.ts), read once for the whole sidebar and followed on every project's stream. No row asks Core for its own state."
+  heading: "A project's heading, folded or open, carries the first that holds of: needs you, stopped, could not be read, quiet, working. A conversation, an agent, a group and an executor run carry their own part of the same reading."
+  words: "Each mark is an icon with its words for a screen reader; what waits also shows its number."
+  unread: "A reading that failed is said once over the lists with Retry, and on Today; the marks of the last one stay."
+  gap: "A group member's message to the person is not part of Core's reading: it is marked on the group's row from the group list, and is not in the count."
+  tested_by:
+    - "a_folded_project_shows_its_mark_and_the_open_one_leads_to_its_proposals_first"
+    - "a heading over several states says %s first"
+    - "a_decline_elsewhere_removes_the_card_and_the_mark"

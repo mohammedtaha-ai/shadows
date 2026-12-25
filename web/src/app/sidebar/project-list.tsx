@@ -3,18 +3,18 @@
 
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { CircleAlert, Plus } from 'lucide-react'
-import { waitingQuery } from '@/api/design'
+import { Plus } from 'lucide-react'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
 import { threadsQuery } from '@/api/threads'
-import { UnreadLine } from '@/app/home'
+import { type Day, dayOf, markOf, proposalsOf, StandingMark, useStanding } from '@/app/home'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { useProjectEvents } from '@/stream'
+import { ReadLine } from '../read-line'
 import { sidebarMessages } from './messages'
 import { useOpenProjects } from './open-projects'
-import { ProjectTools, type Waiting, WaitingLink } from './project-tools'
+import { ProjectTools, ProposalsLink } from './project-tools'
 import { SectionHeading } from './section-heading'
 import { ThreadList } from './thread-list'
 
@@ -33,19 +33,19 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
     const talks = !named && threads[index]?.data?.some((thread) => thread.title.toLowerCase().includes(q)) === true
     return { project, named, talks }
   }).filter(({ named, talks }) => named || talks)
-  const queues = useQueries({ queries: found?.map(({ project }) => waitingQuery(project.id)) ?? [] })
+  const standing = useStanding().read.data
   const { projectId, threadId, workflowId } = useParams({ strict: false })
   const { isOpen, toggle } = useOpenProjects(projectId)
 
   if (query.isPending) return <SkeletonContent label={t('loadingProjects')} className="px-2.5" />
-  const unread = <UnreadLine reads={[query]} words={t('projectsUnread')} className="px-2.5 py-1.5" />
+  const unread = <ReadLine read={query} unread={t('projectsUnread')} narrow className="px-2.5 py-1.5" />
   if (allProjects === undefined || found === undefined) return unread
   // Until every list is searched, a conversation may still match.
   const unsearched = q === '' ? [] : threads.filter(list => list.data === undefined)
   const searching = unsearched.some(list => list.isPending)
   const search = <>
     {searching && <EmptyLine>{t('searching')}</EmptyLine>}
-    <UnreadLine reads={unsearched} words={t('searchUnread')} className="px-2.5 py-1.5" />
+    <ReadLine read={unsearched} unread={t('searchUnread')} narrow className="px-2.5 py-1.5" />
   </>
   if (allProjects.length === 0) return <>{unread}<EmptyLine>{t('noProjects')}</EmptyLine></>
   if (found.length === 0) return <>{unread}{unsearched.length > 0 ? search : <EmptyLine>{t('noMatching')}</EmptyLine>}</>
@@ -53,14 +53,8 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
   return <>
     {unread}
     <ul className="space-y-3">
-      {found.map(({ project, talks }, index) => {
-        const queue = queues[index]
-        const waiting: Waiting = {
-          count: queue?.data?.items.length ?? 0,
-          pending: queue === undefined || queue.isPending,
-          error: queue?.error ?? null,
-          retry: () => void queue?.refetch({ cancelRefetch: false }),
-        }
+      {found.map(({ project, talks }) => {
+        const day = standing && dayOf(standing, project.id)
         const sectionId = `project-${project.id}-section`
         const inUrl = project.id === projectId
         const open = isOpen(project.id) || talks
@@ -75,7 +69,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
               current={inUrl}
               controls={sectionId}
               onToggle={() => toggle(project.id)}
-              mark={!open && <WaitingDot waiting={waiting} />}
+              mark={day && <StandingMark of={day} />}
               action={<NewConversationLink project={project} />}
             />
             {/* Always present, so `aria-controls` names an element; filled
@@ -84,7 +78,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
               {open && (
                 <OpenProject
                   project={project}
-                  waiting={waiting}
+                  day={day}
                   match={talks ? q : ''}
                   thread={inUrl ? threadId : undefined}
                   workflow={inUrl ? workflowId : undefined}
@@ -100,17 +94,9 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
   </>
 }
 
-/** A folded project's queue in one mark: something waits, it could not be read, or it is still being read. */
-function WaitingDot({ waiting }: { waiting: Waiting }) {
-  const t = useMessages(sidebarMessages)
-  if (waiting.error !== null) return <CircleAlert role="img" aria-label={t('waitingUnread')} className="size-3.5 shrink-0 text-warning" />
-  if (waiting.count > 0) return <span role="img" aria-label={t('waitingForYou')} className="size-2 shrink-0 rounded-full bg-warning" />
-  return waiting.pending ? <span role="img" aria-label={t('readingWaiting')} className="size-2 shrink-0 rounded-full border border-muted-foreground" /> : null
-}
-
-function OpenProject({ project, waiting, match, thread, workflow, inUrl }: {
+function OpenProject({ project, day, match, thread, workflow, inUrl }: {
   project: Project
-  waiting: Waiting
+  day: Day | undefined
   match: string
   thread?: string
   workflow?: string
@@ -118,11 +104,12 @@ function OpenProject({ project, waiting, match, thread, workflow, inUrl }: {
 }) {
   // Its conversations and plans are not polled: the project's stream refreshes them.
   useProjectEvents(project.id)
+  const proposed = day !== undefined && markOf(proposalsOf(day)) !== null
   return (
     <>
-      {(waiting.count > 0 || waiting.error !== null) && match === '' && <WaitingLink projectId={project.id} waiting={waiting} />}
+      {proposed && match === '' && <ProposalsLink projectId={project.id} day={day} />}
       <ThreadList projectId={project.id} selected={thread} match={match} />
-      {match === '' && <ProjectTools key={String(inUrl)} projectId={project.id} waiting={waiting} workflow={workflow} startOpen={inUrl} />}
+      {match === '' && <ProjectTools key={String(inUrl)} projectId={project.id} proposals={!proposed} workflow={workflow} startOpen={inUrl} />}
     </>
   )
 }

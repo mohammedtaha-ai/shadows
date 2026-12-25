@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 //
-// The day's page and the sidebar's count over the real routes: what waits is never
-// passed off as nothing, and a request opens where it is answered.
+// The day's page over the real routes: what needs the person, what stopped and what works, each said
+// once and opened at its exact place, and "all clear" never said of a reading that has a hole in it.
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { invalidatePermissions } from '@/api/permissions'
 import type { Person } from '@/api/person'
 import { projectsQuery } from '@/api/projects'
 import type { ProjectExecution } from '@/api/runs'
+import { standingQuery } from '@/api/standing'
+import { entryOfKind, projectFixture, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
-import { entryOfKind, projectFixture, threadFixture, waitingDecision, waitingVision } from '@/test/contract-fixtures'
+import { at, lost, open as unsettled, reading, secondsAgo, stands, stopped, task, waits, works } from '@/test/standing-fixtures'
 import { startApp, until, type Answer, type TestApp } from '@/test/test-app'
 
 const english: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
@@ -22,12 +24,13 @@ const permission = (request_id: string, thread_id: string, title: string, agent 
   ({ request_id, thread_id, agent, title, options, asked_at: '2026-11-01T12:00:00Z' })
 const asked = (request_id: string, thread_id: string, title: string, ordinal: number) =>
   ({ ...entryOfKind(`entry-${request_id}`, 'PermissionAsked', title), thread_id, ordinal, card: { request_id, options } })
-const run = (id: string, title: string): ProjectExecution => ({
-  id, harness: 'claude-code', model: 'fake-large', number: 1, started_at: '2026-11-01T12:00:00Z', state: 'running',
-  task: 1, task_title: title, thread_id: 't1', version: 1, workflow_id: 'w1',
+const asks = (request_id: string, thread_id: string, title: string, agent = 'Planner', group_id: string | null = null) =>
+  waits('permission', title, { agent, at: at({ request_id, thread_id, group_id }) })
+const run = (id: string, number: number, title: string, over: Partial<ProjectExecution> = {}): ProjectExecution => ({
+  id, harness: 'claude-code', model: 'fake-large', number: 1, started_at: '2026-11-01T12:00:00Z', ended_at: '2026-11-01T12:10:00Z', state: 'committed',
+  task: number, task_title: title, plan_title: 'Paint', thread_id: 'e1', version: 1, workflow_id: 'w1', ...over,
 })
 const fails = (message: string) => () => Response.json({ code: 'STORAGE_UNAVAILABLE', message }, { status: 500 })
-const never = () => new Promise<Response>(() => {})
 
 let app: TestApp | null = null
 afterEach(() => { app?.unmount(); app = null; vi.restoreAllMocks() })
@@ -38,7 +41,6 @@ async function open(person: Person, overrides: Record<string, Answer> = {}, url 
     'GET /api/aylul/permissions': [],
     'GET /api/projects/p1/executions': [],
     'GET /api/projects/p2/executions': [],
-    'GET /api/projects/p2/waiting': { items: [], answered: [] },
     'GET /api/projects/p2/threads': [],
     'GET /api/projects/home/threads': [],
     ...overrides,
@@ -47,92 +49,218 @@ async function open(person: Person, overrides: Record<string, Answer> = {}, url 
 const page = () => document.querySelector('main') as HTMLElement
 const said = () => page().textContent ?? ''
 const section = (name: string) => page().querySelector<HTMLElement>(`section[aria-label="${name}"]`)
-const retryIn = (name: string, label: string) =>
-  [...section(name)?.querySelectorAll('button') ?? []].find(button => button.textContent === label)
-const linkTo = (title: string) => [...page().querySelectorAll('a')].find(link => link.textContent?.includes(title))
-const reads = (a: TestApp, call: string) => a.calls.filter(made => made === call).length
+const titles = (name: string) => [...section(name)?.querySelectorAll('li a bdi[dir="auto"].font-medium') ?? []].map(title => title.textContent)
+const button = (label: string) => [...page().querySelectorAll('button')].find(one => one.textContent === label)
+const linkTo = (title: string) => [...page().querySelectorAll<HTMLAnchorElement>('a')].find(link => link.textContent?.includes(title))
+const hrefOf = (title: string) => linkTo(title)?.getAttribute('href')
 
 const languages = [
-  { language: 'English', person: english, needs: 'Needs you', runs: 'Running now', retry: 'Retry',
-    caughtUp: 'You are all caught up.', nothingWaits: 'Nothing waits for you', nothingRuns: 'Nothing is running',
-    reading: 'Reading what waits for you…', readingRuns: 'Reading what runs now…',
-    unread: 'Not everything that waits for you could be read.', runsUnread: 'Not everything that runs could be read.',
-    partial: '1 thing waits for you, but not everything could be read.', partialRuns: '1 executor is running, but not everything could be read.',
-    two: '2 things wait for you.', more: 'More', firstProject: 'Create your first project' },
-  { language: 'Arabic', person: arabic, needs: 'يحتاج إليك', runs: 'يعمل الآن', retry: 'إعادة المحاولة',
-    caughtUp: 'لا شيء متأخر عليك.', nothingWaits: 'لا شيء ينتظرك', nothingRuns: 'لا شيء قيد التنفيذ',
-    reading: 'جارٍ قراءة ما ينتظرك…', readingRuns: 'جارٍ قراءة ما يعمل الآن…',
-    unread: 'لم تكتمل قراءة ما ينتظرك.', runsUnread: 'لم تكتمل قراءة ما يعمل الآن.',
-    partial: 'أمر واحد ينتظرك، لكن تعذّرت قراءة الباقي.', partialRuns: 'منفِّذ واحد يعمل الآن، لكن تعذّرت قراءة الباقي.',
-    two: 'أمور تنتظرك: 2.', more: 'المزيد', firstProject: 'أنشئ مشروعك الأول' },
+  { language: 'English', person: english, needs: 'Needs you', stoppedTitle: 'Stopped', working: 'Working', open: 'Not settled yet', finished: 'Finished lately',
+    retry: 'Retry', clear: 'All clear as of', reading: 'Reading how your projects stand…', unread: 'How your projects stand could not be read.',
+    parts: 'Some parts could not be read: proposals (Second)', old: 'The newest reading failed.', today: 'Today', firstProject: 'Create your first project',
+    noCommit: 'Ended without a commit', quiet: 'Quiet since ', count: 'Needs you: 2', request: 'Permission request', committed: 'Committed' },
+  { language: 'Arabic', person: arabic, needs: 'يحتاج إليك', stoppedTitle: 'توقّف', working: 'قيد التنفيذ', open: 'لم يُحسم بعد', finished: 'انتهى حديثًا',
+    retry: 'إعادة المحاولة', clear: 'كل شيء على ما يرام حتى', reading: 'جارٍ قراءة حال مشاريعك…', unread: 'تعذّرت قراءة حال مشاريعك.',
+    parts: 'تعذّرت قراءة بعض الأجزاء: الاقتراحات (Second)', old: 'وتعذّرت القراءة بعده.', today: 'اليوم', firstProject: 'أنشئ مشروعك الأول',
+    noCommit: 'انتهى دون حفظ عمله', quiet: 'صامت منذ ', count: 'يحتاج إليك: 2', request: 'طلب إذن', committed: 'حُفظ عملها' },
 ]
 
-it.each(languages)('says nothing is left only after every read answered, in $language', async t => {
-  let answer!: (response: Response) => void
-  await open(t.person, { 'GET /api/aylul/permissions': () => new Promise<Response>(resolve => { answer = resolve }) })
-  await until(() => said().includes(t.reading) && said().includes(t.nothingRuns))
-  expect(said()).not.toContain(t.caughtUp)
-  expect(said()).not.toContain(t.nothingWaits)
-  await act(async () => answer(Response.json([])))
-  await until(() => said().includes(t.caughtUp))
-  expect(said()).toContain(t.nothingWaits)
+it.each(languages)('says all is clear only once everything was read, in $language', async t => {
+  const asked: ((response: Response) => void)[] = []
+  await open(t.person, { 'GET /api/standing': () => new Promise<Response>(resolve => { asked.push(resolve) }) })
+  await until(() => said().includes(t.reading) && asked.length === 1)
+  expect(said()).not.toContain(t.clear)
+  await act(async () => asked[0]!(Response.json(reading([stands(projectFixture), stands(second, { unread: [lost('proposals')] })]))))
+  // One part of one project is missing: it is named, and nothing is called clear.
+  await until(() => said().includes(t.parts))
+  expect(said()).not.toContain(t.reading)
+  expect(said()).not.toContain(t.clear)
+  act(() => button(t.retry)!.click())
+  await until(() => asked.length === 2)
+  await act(async () => asked[1]!(Response.json(reading([stands(projectFixture), stands(second)]))))
+  await until(() => said().includes(t.clear))
   expect(document.documentElement.dir).toBe(t.person === arabic ? 'rtl' : 'ltr')
 })
 
-it.each(languages)('shows what was read beside a failed read, and retries only that, in $language', async t => {
+it.each(languages)('tells a reading that failed from an old one, and keeps the old rows, in $language', async t => {
   let down = true
-  const a = await open(t.person, {
-    'GET /api/aylul/permissions': () => down ? fails('Requests are away.')() : Response.json([permission('r1', 't1', 'Delete the old build')]),
-    'GET /api/projects/p1/waiting': { items: [waitingDecision], answered: [] },
-  })
-  await until(() => said().includes('Requests are away.') && said().includes('Choose SQLx'))
-  expect(said()).toContain(t.partial)
-  expect(said()).not.toContain(t.caughtUp)
-  const [permissions, waiting] = [reads(a, 'GET /api/aylul/permissions'), reads(a, 'GET /api/projects/p1/waiting')]
+  const a = await open(t.person, { 'GET /api/standing': () => down ? fails('The daemon is away.')() : Response.json(reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] })])) })
+  await until(() => said().includes(t.unread) && said().includes('The daemon is away.'))
+  expect(said()).not.toContain(t.clear)
   down = false
-  act(() => retryIn(t.needs, t.retry)!.click())
-  await until(() => said().includes('Delete the old build'))
-  await until(() => said().includes(t.two))
-  expect(said()).not.toContain('Requests are away.')
-  expect(reads(a, 'GET /api/aylul/permissions')).toBe(permissions + 1)
-  expect(reads(a, 'GET /api/projects/p1/waiting')).toBe(waiting)
+  act(() => button(t.retry)!.click())
+  await until(() => titles(t.needs)[0] === 'Which store first?')
+  expect(said()).not.toContain(t.unread)
+  down = true
+  await act(async () => { await a.queryClient.refetchQueries(standingQuery) })
+  await until(() => said().includes(t.old))
+  expect(titles(t.needs)).toEqual(['Which store first?'])
+  expect(said()).not.toContain(t.unread)
 })
 
-it.each(languages)('keeps what runs in one project when another’s runs cannot be read, in $language', async t => {
-  let down = true
+it.each([
+  ['a quiet agent', { working: [works('Count the parts', { quiet: true, last_sign_at: secondsAgo(1200) })] }],
+  ['a stop', { stopped: [stopped('other', 'Paint the page')] }],
+  ['work that no longer holds', { unsettled: [unsettled('no_longer_holds', 'Paint the page')] }],
+  ['a check that did not pass', { unsettled: [unsettled('checks_not_passed', 'Paint the page')] }],
+])('never says all is clear beside %s', async (_, over) => {
+  await open(english, { 'GET /api/standing': reading([stands(projectFixture, over)]) })
+  await until(() => said().includes('As of '))
+  expect(said()).not.toContain('All clear')
+})
+
+it('says what stopped long ago beside all clear, and nothing of it as new', async () => {
+  await open(english, { 'GET /api/standing': reading([stands(projectFixture, { older_stopped: 3 })]) })
+  await until(() => said().includes('apart from what stopped more than 14 days ago: 3.'))
+})
+
+it.each(languages)('tells each thing in the list it belongs to, once, in $language', async t => {
+  await open(t.person, {
+    'GET /api/standing': reading([
+      stands(projectFixture, {
+        waiting: [waits('plan', 'Paint the shop', { at: at({ workflow_id: 'w2', version: 1 }), since: secondsAgo(90_000) }), waits('question', 'Which store first?')],
+        stopped: [stopped('no_commit', 'Paint the page'), stopped('sign_in', 'Read the docs', { at: task(2, 'a2') })],
+        working: [works('Wire the form', { at: task(3, 'a3') })],
+        unsettled: [unsettled('to_judge', 'Store the form', { at: task(4, 'a4') })],
+      }),
+    ]),
+    'GET /api/projects/p1/executions': [
+      run('a1', 1, 'Paint the page', { state: 'failed' }), run('a4', 4, 'Store the form'), run('a5', 5, 'Draw the logo'), run('a0', 5, 'Draw the logo', { state: 'failed', started_at: '2026-10-01T12:00:00Z' }),
+    ],
+  })
+  await until(() => titles(t.finished).length === 1)
+  // What stops an agent comes first, though the plan has waited longer; what keeps an account out is the first stop.
+  expect(titles(t.needs)).toEqual(['Which store first?', 'Paint the shop'])
+  expect(titles(t.stoppedTitle)).toEqual(['Read the docs', 'Paint the page'])
+  expect(section(t.stoppedTitle)!.textContent).toContain(t.noCommit)
+  expect(titles(t.working)).toEqual(['Wire the form'])
+  expect(titles(t.open)).toEqual(['Store the form'])
+  // Only the run no other list tells of, and only its last attempt; a commit is told as a commit.
+  expect(titles(t.finished)).toEqual(['Draw the logo'])
+  expect(section(t.finished)!.textContent).toContain(t.committed)
+})
+
+it('says why each thing stopped, and keeps the recorded reason under a fold, left to right', async () => {
+  const later = Math.floor(Date.now() / 1000) + 7200
+  await open(arabic, {
+    'GET /api/standing': reading([stands(projectFixture, { stopped: [
+      stopped('sign_in', 'اقرأ المستندات', { reason: 'Failed to authenticate. API Error: 401', at: task(1) }),
+      stopped('limit', 'اكتب الاختبارات', { resets_at: later, at: task(2, 'a2') }),
+      stopped('restart', 'ارسم الشعار', { at: task(3, 'a3') }),
+    ] })]),
+  })
+  await until(() => section('توقّف') !== null)
+  const rows = [...section('توقّف')!.querySelectorAll('li')].map(row => row.textContent ?? '')
+  expect(rows[0]).toContain('تسجيل')
+  expect(rows[1]).toContain('حد الاستخدام حتى')
+  expect(rows[2]).toContain('إعادة التشغيل')
+  const fold = section('توقّف')!.querySelector('details')!
+  expect(fold.open).toBe(false)
+  expect(fold.querySelector('p')?.getAttribute('dir')).toBe('ltr')
+  expect(fold.querySelector('p')?.textContent).toBe('Failed to authenticate. API Error: 401')
+  // The label and an Arabic title that names an English file each take their own direction.
+  const link = section('توقّف')!.querySelector('li a')!
+  expect(link.querySelector('bdi[dir="ltr"]')?.textContent).toBe('T1')
+  expect(link.querySelector('bdi[dir="auto"]')?.textContent).toBe('اقرأ المستندات')
+})
+
+it('opens each row at the exact place it is dealt with', async () => {
+  await open(english, {
+    'GET /api/standing': reading([stands(projectFixture, {
+      waiting: [
+        waits('question', 'Which store first?', { at: at({ thread_id: 't9', item_id: 'q1' }) }), asks('r1', 't8', 'Delete the build'), asks('r2', 'm1', 'Read a file', 'alpha', 'g1'),
+        waits('vision', 'Sell books', { at: at({ thread_id: 't9', item_id: 'v1' }) }), waits('plan', 'Paint the shop', { at: at({ workflow_id: 'w2', version: 1, thread_id: 't9' }) }),
+        waits('conflict', 'The form is elsewhere', { at: task(3, 'a3') }),
+      ],
+      stopped: [stopped('no_commit', 'Paint the page', { at: task(1, 'a7') })],
+    })]),
+  })
+  await until(() => section('Stopped') !== null)
+  expect(hrefOf('Which store first?')).toBe('/projects/p1/threads/t9')
+  expect(hrefOf('Delete the build')).toBe('/projects/p1/threads/t8#permission-r1')
+  expect(hrefOf('Read a file')).toBe('/aylul/groups/g1#permission-r2')
+  expect(hrefOf('Sell books')).toBe('/projects/p1/waiting#v1')
+  expect(hrefOf('Paint the shop')).toBe('/projects/p1/workflows/w2')
+  expect(hrefOf('The form is elsewhere')).toBe('/projects/p1/workflows/w1/versions/1/tasks/3#attempt-a3')
+  expect(hrefOf('Paint the page')).toBe('/projects/p1/workflows/w1/versions/1/tasks/1#attempt-a7')
+})
+
+it.each(languages)('says since when an agent is quiet and what it was doing, in $language', async t => {
+  await open(t.person, { 'GET /api/standing': reading([stands(projectFixture, { working: [
+    works('Wire the form', { at: task(2, 'a2') }), works('Count the parts', { quiet: true, last_sign_at: secondsAgo(1200), doing: 'cargo test --workspace' }),
+  ] })]) })
+  await until(() => titles(t.working).length === 2)
+  const [first] = section(t.working)!.querySelectorAll('li')
+  expect(first!.textContent).toContain('Count the parts')
+  expect(first!.textContent).toContain(t.quiet)
+  expect(first!.textContent).toContain('cargo test --workspace')
+})
+
+it('groups a long list by project, after what holds an agent up', async () => {
+  const later = (project: string) => Array.from({ length: 5 }, (_, index) => waits('decision', `${project} choice ${index}`, { at: at({ item_id: `${project}${index}` }) }))
+  await open(english, {
+    'GET /api/projects': [projectFixture, second],
+    'GET /api/standing': reading([stands(projectFixture, { waiting: later('Demo') }), stands(second, { waiting: [...later('Second'), waits('question', 'Which store first?', { at: at({ thread_id: 't5' }) })] })]),
+  })
+  await until(() => titles('Needs you').length === 11)
+  expect(titles('Needs you')[0]).toBe('Which store first?')
+  expect(section('Demo')!.querySelectorAll('li')).toHaveLength(5)
+  expect(section('Second')!.querySelectorAll('li')).toHaveLength(5)
+})
+
+it('answers a one-time permission in place and goes to the next row, leaving a lasting one to its card', async () => {
+  let standing = reading([stands(projectFixture, { waiting: [asks('r1', 't1', 'Delete the old build'), asks('r2', 't1', 'Run every test'), waits('question', 'Which store first?', { at: at({ thread_id: 't9' }) })] })])
+  const lasting = [{ option_id: 'always', name: 'Always allow', kind: 'allow_always' }, options[0]]
+  const a = await open(english, {
+    'GET /api/standing': () => Response.json(standing),
+    'GET /api/aylul/permissions': [permission('r1', 't1', 'Delete the old build'), { ...permission('r2', 't1', 'Run every test'), options: [lasting[0]] }],
+    'POST /api/threads/t1/session/permissions/r1': () => {
+      standing = reading([stands(projectFixture, { waiting: standing.projects[0]!.waiting.slice(1) })])
+      return Response.json({ request_id: 'r1', option_id: 'allow' })
+    },
+  })
+  await until(() => a.button('Allow once: Delete the old build') !== undefined)
+  expect(a.button('Reject: Delete the old build')).toBeDefined()
+  expect(said()).not.toContain('Always allow')
+  expect([...page().querySelectorAll('button')].filter(one => one.textContent === 'Allow once')).toHaveLength(1)
+  act(() => { a.button('Allow once: Delete the old build')!.focus(); a.button('Allow once: Delete the old build')!.click() })
+  await until(() => titles('Needs you').length === 2)
+  expect(a.bodies).toContainEqual(expect.objectContaining({ option_id: 'allow' }))
+  await until(() => document.activeElement?.textContent?.includes('Run every test') === true)
+})
+
+it.each(languages)('counts what waits the same on the page and on its own row of the sidebar, in $language', async t => {
   await open(t.person, {
     'GET /api/projects': [projectFixture, second],
-    'GET /api/projects/p1/executions': [run('a1', 'Paint the page')],
-    'GET /api/projects/p2/executions': () => down ? fails('Runs are away.')() : Response.json([]),
+    'GET /api/standing': reading([stands(projectFixture, { waiting: [asks('r1', 't1', 'Delete the old build')] }), stands(second, { waiting: [waits('vision', 'Sell books', { at: at({ item_id: 'v1' }) })] })]),
   })
-  await until(() => said().includes('Runs are away.') && said().includes('Paint the page'))
-  expect(said()).toContain(t.partialRuns)
-  down = false
-  act(() => retryIn(t.runs, t.retry)!.click())
-  await until(() => !said().includes('Runs are away.'))
-  expect(said()).not.toContain(t.partialRuns)
+  await until(() => titles(t.needs).length === 2)
+  expect(section(t.needs)!.querySelector('header')!.textContent).toBe(`${t.needs}2`)
+  const row = document.querySelector('#app-sidebar a[href="/today"]')!
+  expect(row.textContent).toBe(`${t.today}2`)
+  expect(row.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(t.count)
+  expect(row.getAttribute('aria-current')).toBe('page')
 })
 
-it.each(languages)('never says nothing runs while that is unread or failed, in $language', async t => {
-  await open(t.person, { 'GET /api/projects/p1/executions': never })
-  await until(() => said().includes(t.readingRuns) && said().includes(t.caughtUp))
-  expect(said()).not.toContain(t.nothingRuns)
-  app?.unmount()
-  await open(t.person, { 'GET /api/projects/p1/executions': fails('Runs are away.') })
-  await until(() => said().includes(t.runsUnread))
-  expect(said()).not.toContain(t.nothingRuns)
-  expect(retryIn(t.runs, t.retry)).toBeDefined()
+it('marks the day in the sidebar from any page: a stop when nothing waits, and never a count that hides a hole', async () => {
+  let standing = reading([stands(projectFixture, { stopped: [stopped('sign_in', 'Read the docs')] })])
+  const a = await open(english, { 'GET /api/standing': () => Response.json(standing) }, '/projects')
+  const names = () => [...document.querySelectorAll('#app-sidebar a[href="/today"] [role="img"]')].map(mark => mark.getAttribute('aria-label'))
+  await until(() => names()[0] === 'Stopped: signed out')
+  standing = reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')], unread: [lost('runs')] })])
+  await act(async () => { await a.queryClient.refetchQueries(standingQuery) })
+  await until(() => names().length === 2)
+  expect(names()).toEqual(['Needs you', 'Some parts could not be read.'])
+  expect(document.querySelector('#app-sidebar a[href="/today"]')!.textContent).toBe('Today1')
 })
 
 it.each(languages)('shows the assistant’s request to a person without a project, in $language', async t => {
-  let waiting = [permission('r1', 'home-thread', 'Read your calendar', 'aylul')]
+  let waiting = [asks('r1', 'home-thread', 'Read your calendar', 'aylul')]
   const a = await open(t.person, {
     'GET /api/projects': [hidden],
-    'GET /api/threads/home-thread': { ...threadFixture, id: 'home-thread', project_id: 'home', title: 'Morning chat' },
-    'GET /api/aylul/permissions': () => Response.json(waiting),
+    'GET /api/standing': () => Response.json(reading([stands(hidden, { assistant: true, waiting })])),
   })
-  await until(() => linkTo('Read your calendar') !== undefined)
-  expect(linkTo('Read your calendar')!.getAttribute('href')).toBe('/projects/home/threads/home-thread#permission-r1')
+  await until(() => hrefOf('Read your calendar') === '/projects/home/threads/home-thread#permission-r1')
   // The first project is still offered, under what waits.
   expect(said()).toContain(t.firstProject)
   // Settled elsewhere: the hidden project's own stream says so.
@@ -141,45 +269,6 @@ it.each(languages)('shows the assistant’s request to a person without a projec
   waiting = []
   act(() => stream.durable(1, 'PermissionsChanged', null, { request_id: 'r1', state: 'answered' }))
   await until(() => linkTo('Read your calendar') === undefined)
-})
-
-it.each(languages)('counts the same on the page and in the More menu, in $language', async t => {
-  const a = await open(t.person, {
-    'GET /api/projects': [projectFixture, second],
-    'GET /api/aylul/permissions': [permission('r1', 't1', 'Delete the old build')],
-    'GET /api/projects/p2/waiting': { items: [waitingVision], answered: [] },
-  })
-  await until(() => said().includes(t.two))
-  expect(section(t.needs)!.querySelector('header')!.textContent).toBe(`${t.needs}2`)
-  expect(section(t.needs)!.querySelectorAll('li')).toHaveLength(2)
-  act(() => a.button(t.more)!.click())
-  const today = () => document.querySelector('[role="menuitem"][href="/today"]')
-  await until(() => today()?.textContent?.endsWith('2') === true)
-})
-
-it.each(languages)('marks the More menu’s count when it is unread or failed, in $language', async t => {
-  let answer: ((response: Response) => void) | undefined
-  const a = await open(t.person, { 'GET /api/aylul/permissions': () => new Promise<Response>(resolve => { answer = resolve }) }, '/projects')
-  await until(() => a.button(t.more) !== undefined)
-  act(() => a.button(t.more)!.click())
-  const today = () => document.querySelector('[role="menuitem"][href="/today"]')?.textContent ?? ''
-  await until(() => answer !== undefined && today().includes(t.reading))
-  await act(async () => answer!(fails('Requests are away.')()))
-  await until(() => today().includes(t.unread))
-})
-
-it('keeps a request that waits on the page while the projects cannot be read', async () => {
-  let down = true
-  await open(english, {
-    'GET /api/projects': () => down ? fails('Projects are away.')() : Response.json([projectFixture]),
-    'GET /api/aylul/permissions': [permission('r1', 't1', 'Delete the old build')],
-  })
-  await until(() => said().includes('Projects are away.') && said().includes('Delete the old build'))
-  expect(said()).toContain('1 thing waits for you, but not everything could be read.')
-  expect(said()).not.toContain('Create your first project')
-  down = false
-  act(() => retryIn('Needs you', 'Retry')!.click())
-  await until(() => said().includes('1 thing waits for you.') && !said().includes('Projects are away.'))
 })
 
 it('keeps the projects already read when a refresh of them fails', async () => {
@@ -192,10 +281,7 @@ it('keeps the projects already read when a refresh of them fails', async () => {
   expect(said()).toContain('Demo')
 })
 
-it.each([
-  { language: 'English', person: english, more: 'More', allow: 'Permission request' },
-  { language: 'Arabic', person: arabic, more: 'المزيد', allow: 'طلب إذن' },
-])('opens each of two conversations at its own request, in $language', async t => {
+it.each(languages)('opens each of two conversations at its own request, and comes back to its row, in $language', async t => {
   vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
   const planner = { ...threadFixture, id: 't1', project_id: 'p1', title: 'Plan the page' }
   const chat = { ...threadFixture, id: 't2', project_id: 'home', title: 'Morning chat' }
@@ -205,6 +291,10 @@ it.each([
     'GET /api/projects/home/conversation-roles': { default_role: 'planner', roles: [] },
     'GET /api/threads/t1': planner, 'GET /api/threads/t2': chat,
     'GET /api/threads/t2/operations': [], 'GET /api/threads/t2/anchor': { anchor: null },
+    'GET /api/standing': reading([
+      stands(projectFixture, { waiting: [asks('r1', 't1', 'Delete the old build')] }),
+      stands(hidden, { assistant: true, waiting: [asks('r2', 't2', 'Read your calendar', 'aylul'), asks('r3', 't2', 'Read your mail', 'aylul')] }),
+    ]),
     'GET /api/aylul/permissions': [
       permission('r1', 't1', 'Delete the old build'),
       permission('r2', 't2', 'Read your calendar', 'aylul'),
@@ -223,25 +313,11 @@ it.each([
     act(() => { linkTo(title)!.focus(); linkTo(title)!.click() })
     await until(() => a.path() === path)
     // The keyboard stands on the very request, not on the conversation's other one.
-    await until(() => document.activeElement?.getAttribute('aria-label') === t.allow)
+    await until(() => document.activeElement?.getAttribute('aria-label') === t.request)
     expect(document.activeElement!.textContent).toContain(title)
-    act(() => a.button(t.more)!.click())
-    await until(() => document.querySelector('[role="menuitem"][href="/today"]') !== null)
-    act(() => document.querySelector<HTMLElement>('[role="menuitem"][href="/today"]')!.click())
+    act(() => window.history.back())
+    await until(() => a.path() === '/today' && document.activeElement === linkTo(title))
   }
-})
-
-it('says why a request’s conversation could not be found, and opens it after a retry', async () => {
-  let down = true
-  await open(english, {
-    'GET /api/aylul/permissions': [permission('r1', 't7', 'Delete the old build')],
-    'GET /api/threads/t7': () => down ? fails('The conversation is away.')() : Response.json({ ...threadFixture, id: 't7' }),
-  })
-  await until(() => said().includes('The conversation is away.'))
-  expect(linkTo('Delete the old build')).toBeUndefined()
-  down = false
-  act(() => retryIn('Needs you', 'Retry')!.click())
-  await until(() => linkTo('Delete the old build')?.getAttribute('href') === '/projects/p1/threads/t7#permission-r1')
 })
 
 it('opens a group member’s request on the group’s page, with the keyboard on it', async () => {
@@ -254,10 +330,11 @@ it('opens a group member’s request on the group’s page, with the keyboard on
     'GET /api/aylul/agents': { project_id: 'home', agents: [] },
     'GET /api/threads/m1/operations': [], 'GET /api/threads/m2/operations': [],
     'GET /api/threads/m2': { ...threadFixture, id: 'm2', project_id: 'home' },
+    'GET /api/standing': reading([stands(hidden, { assistant: true, waiting: [asks('r1', 'm1', 'Read a file', 'alpha', 'g1'), asks('r2', 'm2', 'Run the tests', 'beta', 'g1')] })]),
     'GET /api/aylul/permissions': () => down ? fails('Requests are away.')()
       : Response.json([permission('r1', 'm1', 'Read a file', 'alpha'), permission('r2', 'm2', 'Run the tests', 'beta')]),
   })
-  await until(() => linkTo('Run the tests')?.getAttribute('href') === '/aylul/groups/g1#permission-r2')
+  await until(() => hrefOf('Run the tests') === '/aylul/groups/g1#permission-r2')
   act(() => linkTo('Run the tests')!.click())
   await until(() => a.path() === '/aylul/groups/g1' && document.activeElement?.tagName === 'ARTICLE')
   expect(document.activeElement!.textContent).toContain('Run the tests')

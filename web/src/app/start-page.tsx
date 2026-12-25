@@ -1,11 +1,14 @@
-// One job: the page at `/` — a new session on the project last worked in.
+// One job: the page at `/` — a new session on the project last worked in, over what needs the person now.
 
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useCurrentProject } from '@/app/sidebar'
 import { useMessages } from '@/i18n'
+import { StartLists } from './home/start-lists'
+import { useStartRaised } from './home/start-place'
 import { homeMessages } from './home-messages'
 import { ProjectsGate } from './projects-gate'
 import { sharedMessages } from './shared-messages'
+import { StartBelow } from './start-below'
 import { StartScreen } from './start-screen'
 
 // Not the router's `lazyRouteComponent`: that one is for a route, which preloads
@@ -14,10 +17,14 @@ const HomeDraft = lazy(async () => ({ default: (await import('./conversation/dra
 
 export function StartPage() {
   const current = useCurrentProject()
+  const raised = useStartRaised()
+  const below = useMemo(() => ({ lists: <StartLists />, raised }), [raised])
   return (
-    <ProjectsGate pending={<Waiting />}>{([first]) => (
-      <Suspense fallback={<Waiting />}><HomeDraft projectId={current?.id ?? first!.id} /></Suspense>
-    )}</ProjectsGate>
+    <StartBelow value={below}>
+      <ProjectsGate pending={<Waiting />}>{([first]) => (
+        <Suspense fallback={<Waiting />}><HomeDraft projectId={current?.id ?? first!.id} /></Suspense>
+      )}</ProjectsGate>
+    </StartBelow>
   )
 }
 

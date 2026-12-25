@@ -10,6 +10,7 @@ import { savePersonAnswer, type Person } from '@/api/person'
 import { BUILT_FOR } from '@/api/protocols.generated'
 import { entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
+import { reading } from '@/test/standing-fixtures'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -104,8 +105,11 @@ const matchingCore = {
   protocols: Object.fromEntries(Object.entries(BUILT_FOR).map(([name, version]) => [name, [version]])),
 }
 
+/** What every page asks, answered so unless a test answers it itself: a matching Core, where nothing waits. */
+const unless: Record<string, Answer> = { 'GET /api/version': matchingCore, 'GET /api/standing': reading() }
+
 /** Starts the app's real router at `url`, with each `METHOD /path` in
- * `answers` answered as given, `GET /api/version` as a matching Core unless given,
+ * `answers` answered as given, those in `unless` as they stand there unless given,
  * and any other request answered 404. With `person`, the app follows that person's
  * language as the real one does; without, it speaks English. */
 export async function startApp(url: string, answers: Record<string, Answer>, person?: Person): Promise<TestApp> {
@@ -130,7 +134,7 @@ export async function startApp(url: string, answers: Record<string, Answer>, per
     const text = await request.clone().text()
     if (text !== '') bodies.push(JSON.parse(text))
     // A `null` answer is a JSON body, so only an absent key falls back.
-    const answer = key in answers ? answers[key] : key === 'GET /api/version' ? matchingCore : undefined
+    const answer = key in answers ? answers[key] : unless[key]
     if (answer === undefined) {
       return await entryReadFallback(request, answers) ?? new Response('no such route in this test', { status: 404 })
     }

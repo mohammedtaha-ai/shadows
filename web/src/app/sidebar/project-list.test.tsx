@@ -12,6 +12,7 @@ import { projectsQuery } from '@/api/projects'
 import { waitingQuery } from '@/api/design'
 import { conversationRolesFixture, projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
+import { at, lost, reading, stands, stopped, waits, works } from '@/test/standing-fixtures'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
 const second = { ...projectFixture, id: 'p2', slug: 'second', name: 'Second', directory: null }
@@ -79,42 +80,70 @@ it('same_title_distinct_roles', async () => {
   expect(new Set([shape('t1'), shape('d1'), shape('r1')]).size).toBe(3)
 })
 
-it('a_folded_project_shows_the_dot_and_the_open_sidebar_link_comes_first', async () => {
+/** What the marks of `host` say to a screen reader. */
+const marksOf = (host: Element | null | undefined) =>
+  [...host?.querySelectorAll('[data-standing] [role="img"]') ?? []].map(mark => mark.getAttribute('aria-label'))
+
+it('a_folded_project_shows_its_mark_and_the_open_one_leads_to_its_proposals_first', async () => {
+  const proposal = waits('vision', 'Sell books', { at: at({ thread_id: 't2', item_id: 'v1' }) })
   const a = app = await startApp('/', {
     ...twoProjects(),
-    'GET /api/projects/p2/waiting': { items: [waitingVision], answered: [] },
+    'GET /api/standing': reading([stands(projectFixture), stands(second, { waiting: [proposal, waits('question', 'Which store first?', { at: at({ thread_id: 't2' }) })] })]),
   })
-  const dot = () => a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')
-  await until(() => dot() !== null)
+  await until(() => marksOf(toggleOf('Second')).length === 1)
   expect(expanded('Second')).toBe(false)
+  expect(marksOf(toggleOf('Second'))).toEqual(['Needs you: 2'])
+  expect(marksOf(toggleOf('Demo'))).toEqual([])
   expect(a.container.querySelector('#app-sidebar a[href="/projects/p2/waiting"]')).toBeNull()
   act(() => toggleOf('Second')?.click())
   const section = a.container.querySelector('#project-p2-section')!
-  await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting')
-  expect(section.querySelector('a')?.textContent).toContain('1')
-  // Open, the project says it in words; the dot is for the folded one.
-  expect(dot()).toBeNull()
+  await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting' && section.querySelector('[data-thread-row="t2"]') !== null)
+  // The proposals' page holds one of the two; the question is on its conversation.
+  expect(marksOf(section.querySelector('a'))).toEqual(['Needs you'])
+  expect(marksOf(section.querySelector('[data-thread-row="t2"]'))).toEqual(['Needs you: 2'])
 })
 
-it('a_decline_elsewhere_removes_the_card_and_counts_down', async () => {
+it.each([
+  ['needs you', ['waiting', 'stopped', 'unread', 'quiet', 'working'], 'Needs you'],
+  ['stopped, with its cause', ['stopped', 'unread', 'quiet', 'working'], 'Stopped: signed out'],
+  ['could not be read', ['unread', 'quiet', 'working'], 'Could not be read'],
+  ['quiet', ['quiet', 'working'], 'Quiet since'],
+  ['working', ['working'], 'Working'],
+] as const)('a heading over several states says %s first', async (_, states, says) => {
+  const has = (state: string) => (states as readonly string[]).includes(state)
+  app = await startApp('/projects', {
+    ...answers(),
+    'GET /api/standing': reading([stands(projectFixture, {
+      waiting: has('waiting') ? [waits('question', 'Which store first?')] : [],
+      stopped: has('stopped') ? [stopped('no_commit', 'Paint the page'), stopped('sign_in', 'Read the docs')] : [],
+      unread: has('unread') ? [lost('proposals')] : [],
+      working: [works('Wire the form'), ...has('quiet') ? [works('Count the parts', { quiet: true })] : []],
+    })]),
+  })
+  await until(() => marksOf(toggleOf('Demo')).length === 1)
+  expect(marksOf(toggleOf('Demo'))[0]).toContain(says)
+})
+
+it('a_decline_elsewhere_removes_the_card_and_the_mark', async () => {
   let declined = false
   const a = app = await startApp('/projects/p1/waiting', {
     ...answers(),
     'GET /api/projects/p1/waiting': () => Response.json({
       items: declined ? [] : [waitingVision], answered: [],
     }),
+    'GET /api/standing': () => Response.json(reading([stands(projectFixture, { waiting: declined ? [] : [waits('vision', 'Ship the terminal tool', { at: at({ item_id: waitingVision.id }) })] })])),
   })
-  const link = () => a.container.querySelector('a[href="/projects/p1/waiting"]')
+  const proposals = () => a.container.querySelector('#app-sidebar a[href="/projects/p1/waiting"]')
   const source = () => a.sources.find(stream => new URL(stream.url).pathname.endsWith('/p1/events'))
-  await until(() => a.text().includes('Ship the terminal tool') && source() !== undefined)
-  expect(link()?.textContent).toContain('1')
+  await until(() => a.text().includes('Ship the terminal tool') && source() !== undefined && marksOf(proposals()).length === 1)
+  expect(marksOf(toggleOf('Demo'))).toEqual(['Needs you'])
   act(() => source()?.caughtUp(0))
   await until(() => a.queryClient.isFetching({ queryKey: waitingQuery('p1').queryKey }) === 0)
   declined = true
   act(() => source()?.durable(1, 'VisionProposalDeclined', null, { project_id: 'p1', proposal_id: waitingVision.id }))
-  await until(() => a.text().includes('Nothing is waiting for you.'))
-  expect(link()?.textContent?.trim()).toBe('Waiting for you')
-  expect(a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')).toBeNull()
+  await until(() => a.text().includes('No proposal is waiting for you.') && marksOf(proposals()).length === 0)
+  expect(proposals()?.textContent?.trim()).toBe('Proposals')
+  expect(marksOf(toggleOf('Demo'))).toEqual([])
 })
 
 describe('the project tree', () => {

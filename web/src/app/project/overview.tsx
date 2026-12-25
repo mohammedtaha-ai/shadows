@@ -1,20 +1,19 @@
-// One job: a project at a glance: its stage, what it needs from the person, what runs, and its latest work.
+// One job: a project at a glance: its stage, how it stands, its plans, and its latest work.
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { ArrowRight, MessageSquarePlus, Workflow } from 'lucide-react'
-import { stageQuery, visionQuery, waitingQuery } from '@/api/design'
+import { stageQuery, visionQuery } from '@/api/design'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery } from '@/api/projects'
-import { projectExecutionsQuery } from '@/api/runs'
 import { threadsQuery } from '@/api/threads'
 import { planProgressQuery, plansQuery } from '@/api/workflows'
-import { UnreadLine } from '@/app/home'
-import { ExecutionRow, WaitingRow } from '@/app/home/rows'
+import { DaySections, FinishedSection, StandingLine, useRowReturn, useStanding } from '@/app/home'
 import { Nothing, ownLine, Rows, Section, rowClass } from '@/app/home/section'
 import { useStateLabel } from '@/app/workflows/plan-state'
 import { buttonVariants } from '@/components/ui/button'
 import { SkeletonContent, SkeletonText } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { RoleIcon } from '../role-icon'
 import { PlanProgressBar } from './plan-progress'
 import { StageTrack } from './stage-track'
@@ -34,20 +33,18 @@ export function ProjectOverview() {
   const stage = useQuery(stageQuery(projectId))
   const vision = useQuery(visionQuery(projectId))
   const purpose = vision.data?.content.purpose[0]
-  const waiting = useQuery(waitingQuery(projectId))
-  const executions = useQuery(projectExecutionsQuery(projectId))
+  const standing = useStanding(projectId)
   const plans = useQuery(plansQuery(projectId))
   const shownPlans = plans.data?.slice(0, 4) ?? []
   // Each row draws its own progress; read here too, so one line can say what is missing and ask again.
   const progress = useQueries({ queries: shownPlans.map(plan => planProgressQuery(plan.id, plan.version)) })
   const threads = useQuery(threadsQuery(projectId))
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
+  useRowReturn()
   if (project === undefined) return <div className="p-8">
     {projects.error !== null ? <ErrorLine error={projects.error} onRetry={() => void projects.refetch()} /> : projects.isPending
       ? <SkeletonContent label={t('opening')} layout="detail" /> : <p className="text-sm text-muted-foreground">{t('gone')}</p>}
   </div>
-  const items = waiting.data?.items ?? []
-  const shownRuns = [...executions.data ?? []].sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running')).slice(0, 4)
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-4xl space-y-8 px-4 py-6 sm:px-8 sm:py-8">
@@ -60,18 +57,15 @@ export function ProjectOverview() {
             <MessageSquarePlus aria-hidden />{t('talk')}
           </Link>
         </header>
-        <UnreadLine reads={[stage, vision]} />
+        <ReadLine read={[stage, vision]} />
         {stage.isPending && <SkeletonText label={t('readingStage')} className="h-9 w-64" />}
         {stage.data !== undefined && <StageTrack projectId={projectId} stage={stage.data.stage} missing={stage.data.missing} />}
 
-        {(items.length > 0 || waiting.isPending || waiting.error !== null) && <Section title={t('needsYou')} count={items.length}>
-          <UnreadLine reads={[waiting]} />
-          {waiting.isPending && <SkeletonContent label={t('readingNeeds')} />}
-          {items.length > 0 && <Rows>{items.slice(0, 5).map(item => <WaitingRow key={`${item.kind}:${item.id}`} of={{ project, item }} />)}</Rows>}
-        </Section>}
+        <StandingLine standing={standing} on="project" />
+        {standing.day !== undefined && <DaySections day={standing.day} />}
 
         <Section title={t('plans')} count={plans.data?.length} aside={<More projectId={projectId} view="plans" />}>
-          <UnreadLine reads={[plans, ...progress]} />
+          <ReadLine read={[plans, ...progress]} />
           {plans.isPending && <SkeletonContent label={t('readingPlans')} />}
           {plans.data?.length === 0 && <Nothing>{t('noPlan')}</Nothing>}
           {shownPlans.length > 0 && <Rows>{shownPlans.map(plan => (
@@ -88,14 +82,10 @@ export function ProjectOverview() {
           ))}</Rows>}
         </Section>
 
-        {(shownRuns.length > 0 || executions.isPending || executions.error !== null) && <Section title={t('executors')}>
-          <UnreadLine reads={[executions]} />
-          {executions.isPending && <SkeletonContent label={t('readingRuns')} />}
-          {shownRuns.length > 0 && <Rows>{shownRuns.map(item => <ExecutionRow key={item.id} of={{ project, item }} />)}</Rows>}
-        </Section>}
+        {(standing.day !== undefined || standing.read.error !== null) && <FinishedSection day={standing.day} projectId={projectId} />}
 
         <Section title={t('conversations')} count={threads.data?.length}>
-          <UnreadLine reads={[threads]} />
+          <ReadLine read={threads} />
           {threads.isPending && <SkeletonContent label={t('readingThreads')} />}
           {threads.data?.length === 0 && <Nothing>{t('noConversation')}</Nothing>}
           {threads.data !== undefined && threads.data.length > 0 && <Rows>{threads.data.slice(0, 5).map(thread => {

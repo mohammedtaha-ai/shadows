@@ -37,13 +37,15 @@ export function taskState({ done, attempt, checks, handedBack = false }: TaskFac
   }
 }
 
-/** Where a task stands by a plan's progress read, an unanswered or failed read included. */
+/** Where a task stands by a plan's progress read, an unanswered or failed read included. A done task whose
+ * later check did not pass says so. */
 export function progressState(
-  read: { data: readonly { task: number; done: boolean; state: AttemptState | null }[] | undefined; error: unknown }, task: number,
+  read: { data: readonly { task: number; done: boolean; no_longer_holds?: boolean; state: AttemptState | null }[] | undefined; error: unknown },
+  task: number,
 ): TaskState {
   if (read.data === undefined) return read.error == null ? 'unread' : 'unreadable'
   const row = read.data.find(entry => entry.task === task)
-  return row === undefined ? 'unreadable' : taskState({ done: row.done, attempt: row.state })
+  return row === undefined ? 'unreadable' : taskState({ done: row.done, attempt: row.state, checks: row.no_longer_holds ? 'not_passed' : null })
 }
 
 type Tone = 'quiet' | 'active' | 'attention' | 'bad' | 'good'

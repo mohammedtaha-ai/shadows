@@ -5,23 +5,24 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { Person } from '@/api/person'
-import { planFixture, planListing, taskProgress, threadFixture, waitingDecision } from '@/test/contract-fixtures'
+import { planFixture, planListing, projectFixture, taskProgress, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
+import { reading, stands, waits } from '@/test/standing-fixtures'
 import { startApp, until, type Answer, type TestApp } from '@/test/test-app'
 
 const english: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
 const arabic: Person = { ...english, language: 'ar' }
 const languages = [
-  { language: 'English', person: english, retry: 'Retry', needs: 'Needs you', runs: 'Executors', plans: 'Plans', talks: 'Conversations',
-    readingNeeds: 'Reading what waits for you…', readingRuns: 'Reading the executors…', readingTalks: 'Reading the conversations…', readingStage: 'Reading how far the project is…',
-    noTalk: 'No conversation yet.', kept: 'Not refreshed. Shown as last read.', progress: 'Its progress could not be read.',
-    taskUnread: 'Progress not read', notStarted: 'Not started', done: 'Done', nothingDone: 'Nothing done yet.',
-    stage: 'Not read', card: 'Some of this project could not be read.', noTalkCard: 'No conversation yet', waits: 'Not everything that waits for you could be read.' },
-  { language: 'Arabic', person: arabic, retry: 'إعادة المحاولة', needs: 'يحتاج إليك', runs: 'المنفِّذون', plans: 'الخطط', talks: 'المحادثات',
-    readingNeeds: 'جارٍ قراءة ما ينتظرك…', readingRuns: 'جارٍ قراءة المنفِّذين…', readingTalks: 'جارٍ قراءة المحادثات…', readingStage: 'جارٍ قراءة مرحلة المشروع…',
-    noTalk: 'لا محادثات بعد.', kept: 'لم يُحدَّث. المعروض آخر ما قُرئ.', progress: 'تعذّرت قراءة التقدّم.',
-    taskUnread: 'لم يُقرأ التقدّم', notStarted: 'لم تبدأ', done: 'المنجزة', nothingDone: 'لم يُنجز شيء بعد.',
-    stage: 'لم تُقرأ', card: 'تعذّرت قراءة بعض تفاصيل المشروع.', noTalkCard: 'لا محادثات بعد', waits: 'لم تكتمل قراءة ما ينتظرك.' },
+  { language: 'English', person: english, retry: 'Retry', needs: 'Needs you', runs: 'Finished lately', plans: 'Plans', talks: 'Conversations',
+    readingNeeds: 'Reading how your projects stand…', needsLost: 'How your projects stand could not be read.', readingTalks: 'Reading the conversations…', readingStage: 'Reading how far the project is…',
+    noTalk: 'No conversation yet.', kept: 'The newest reading failed.', progress: 'Its progress could not be read.',
+    taskUnread: 'Could not be read', notStarted: 'Not started', done: 'Done', nothingDone: 'Nothing done yet.',
+    stage: 'Not read', card: 'Some of this project could not be read.', noTalkCard: 'No conversation yet' },
+  { language: 'Arabic', person: arabic, retry: 'إعادة المحاولة', needs: 'يحتاج إليك', runs: 'انتهى حديثًا', plans: 'الخطط', talks: 'المحادثات',
+    readingNeeds: 'جارٍ قراءة حال مشاريعك…', needsLost: 'تعذّرت قراءة حال مشاريعك.', readingTalks: 'جارٍ قراءة المحادثات…', readingStage: 'جارٍ قراءة مرحلة المشروع…',
+    noTalk: 'لا محادثات بعد.', kept: 'وتعذّرت القراءة بعده.', progress: 'تعذّرت قراءة التقدّم.',
+    taskUnread: 'تعذّرت قراءتها', notStarted: 'لم تبدأ', done: 'المنجزة', nothingDone: 'لم يُنجز شيء بعد.',
+    stage: 'لم تُقرأ', card: 'تعذّرت قراءة بعض تفاصيل المشروع.', noTalkCard: 'لا محادثات بعد' },
 ]
 
 const fails = (message: string) => () => Response.json({ code: 'STORAGE_UNAVAILABLE', message }, { status: 500 })
@@ -38,13 +39,15 @@ const said = () => page().textContent ?? ''
 const section = (title: string) => page().querySelector<HTMLElement>(`section[aria-label="${title}"]`)
 const saidIn = (title: string) => section(title)?.textContent ?? ''
 const retryIn = (host: Element | null, label: string) => [...host?.querySelectorAll('button') ?? []].find(button => button.textContent === label)
+/** The way to read again nearest under the words that say what is missing. */
+const retryBy = (words: string, label: string) =>
+  retryIn([...page().querySelectorAll('p')].find(line => line.textContent === words)?.parentElement ?? null, label)
 const reads = (a: TestApp, call: string) => a.calls.filter(made => made === call).length
-const parts = ['waiting', 'executions', 'threads', 'stage'].map(part => `GET /api/projects/p1/${part}`)
+const parts = ['GET /api/standing', ...['executions', 'threads', 'stage'].map(part => `GET /api/projects/p1/${part}`)]
 
 it.each(languages)('the overview says what it is still reading instead of showing nothing, in $language', async t => {
   await open('/projects/p1', t.person, Object.fromEntries(parts.map(part => [part, never])))
-  await until(() => saidIn(t.needs).includes(t.readingNeeds))
-  expect(saidIn(t.runs)).toContain(t.readingRuns)
+  await until(() => said().includes(t.readingNeeds))
   expect(saidIn(t.talks)).toContain(t.readingTalks)
   expect(saidIn(t.talks)).not.toContain(t.noTalk)
   expect(said()).toContain(t.readingStage)
@@ -56,16 +59,19 @@ it.each(languages)('the overview names each part it could not read and reads onl
     ...Object.fromEntries(parts.map(part => [part, (request: Request) => {
       if (down.has(part)) return fails(`${part.split('/').at(-1)} is away.`)()
       const url = new URL(request.url).pathname
-      return Response.json(url.endsWith('waiting') ? { items: [waitingDecision], answered: [] } : url.endsWith('threads') ? [threadFixture] : [])
+      return Response.json(url.endsWith('standing') ? reading([stands(projectFixture, { waiting: [waits('decision', 'Choose SQLx')] }), stands({ id: 'p2', name: 'Second' }, { waiting: [waits('question', 'Which store first?')] })])
+        : url.endsWith('threads') ? [threadFixture] : [])
     }])),
   })
-  await until(() => saidIn(t.needs).includes('waiting is away.') && saidIn(t.runs).includes('executions is away.')
+  await until(() => said().includes(t.needsLost) && said().includes('standing is away.') && saidIn(t.runs).includes('executions is away.')
     && saidIn(t.talks).includes('threads is away.') && said().includes('stage is away.'))
   expect(saidIn(t.talks)).not.toContain(t.noTalk)
   const executions = reads(a, 'GET /api/projects/p1/executions')
-  down.delete('GET /api/projects/p1/waiting')
-  act(() => retryIn(section(t.needs), t.retry)!.click())
+  down.delete('GET /api/standing')
+  act(() => retryBy(t.needsLost, t.retry)!.click())
   await until(() => saidIn(t.needs).includes('Choose SQLx'))
+  // What waits in another project is not this page's to list.
+  expect(said()).not.toContain('Which store first?')
   down.delete('GET /api/projects/p1/threads')
   act(() => retryIn(section(t.talks), t.retry)!.click())
   await until(() => saidIn(t.talks).includes(threadFixture.title))
@@ -115,15 +121,14 @@ it.each(languages)('a project’s card says what it could not read and reads it 
   await open('/projects', t.person, {
     'GET /api/projects/p1/stage': answer({ stage: 'map', missing: [], drift: [], map_revision: 1, blocking: [] }),
     'GET /api/projects/p1/threads': answer([]),
-    'GET /api/projects/p1/waiting': answer({ items: [], answered: [] }),
+    'GET /api/standing': answer(reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] })])),
   })
   await until(() => said().includes(t.card))
   expect(said()).toContain(t.stage)
-  expect(said()).toContain(t.waits)
+  expect(said()).not.toContain(t.needs)
   expect(said()).not.toContain(t.noTalkCard)
   down = false
   act(() => retryIn(page(), t.retry)!.click())
-  await until(() => said().includes(t.noTalkCard))
+  await until(() => said().includes(t.noTalkCard) && said().includes(t.needs))
   expect(said()).not.toContain(t.card)
-  expect(said()).not.toContain(t.waits)
 })

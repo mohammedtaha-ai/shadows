@@ -8,24 +8,24 @@ import type { Person } from '@/api/person'
 import type { ProjectExecution } from '@/api/runs'
 import { projectExecutionsQuery } from '@/api/runs'
 import { projectsQuery } from '@/api/projects'
+import { standingQuery } from '@/api/standing'
 import { threadsQuery } from '@/api/threads'
-import { projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
+import { projectFixture, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
+import { reading, stands, waits } from '@/test/standing-fixtures'
 import { startApp, until, type Answer, type TestApp } from '@/test/test-app'
 
 const english: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
 const arabic: Person = { ...english, language: 'ar' }
 const languages = [
   { language: 'English', person: english, retry: 'Retry', projects: 'The projects could not be read.', threads: 'The conversations could not be read.',
-    runs: 'The executors could not be read.', readingRuns: 'Reading the executors…', kept: 'Not refreshed. Shown as last read.',
-    waiting: 'Waiting for you', needs: 'Not everything that waits for you could be read.', readingWaiting: 'Reading what waits for you…',
-    queue: 'What waits for you could not be read.', retryQueue: 'Read what waits for you again', search: 'Search sidebar', filter: 'Filter sidebar', none: 'No matching projects.',
+    runs: 'The executors could not be read.', readingRuns: 'Reading the executors…', kept: 'The newest reading failed.',
+    readingWaiting: 'Reading how your projects stand…', queueLost: 'How your projects stand could not be read.', queue: 'What waits for you could not be read.', search: 'Search sidebar', filter: 'Filter sidebar', none: 'No matching projects.',
     partial: 'Some conversations could not be searched.', searching: 'Searching the conversations…', pinned: 'Pinned',
     pins: 'Some pinned conversations could not be read.' },
   { language: 'Arabic', person: arabic, retry: 'إعادة المحاولة', projects: 'تعذّرت قراءة المشاريع.', threads: 'تعذّرت قراءة المحادثات.',
-    runs: 'تعذّرت قراءة المنفِّذين.', readingRuns: 'جارٍ قراءة المنفِّذين…', kept: 'لم يُحدَّث. المعروض آخر ما قُرئ.',
-    waiting: 'بانتظارك', needs: 'لم تكتمل قراءة ما ينتظرك.', readingWaiting: 'جارٍ قراءة ما ينتظرك…',
-    queue: 'تعذّرت قراءة ما ينتظرك.', retryQueue: 'إعادة قراءة ما ينتظرك', search: 'البحث في الشريط الجانبي', filter: 'تصفية الشريط الجانبي', none: 'لا توجد مشاريع مطابقة.',
+    runs: 'تعذّرت قراءة المنفِّذين.', readingRuns: 'جارٍ قراءة المنفِّذين…', kept: 'وتعذّرت القراءة بعده.',
+    readingWaiting: 'جارٍ قراءة حال مشاريعك…', queueLost: 'تعذّرت قراءة حال مشاريعك.', queue: 'تعذّرت قراءة ما ينتظرك.', search: 'البحث في الشريط الجانبي', filter: 'تصفية الشريط الجانبي', none: 'لا توجد مشاريع مطابقة.',
     partial: 'تعذّر البحث في بعض المحادثات.', searching: 'جارٍ البحث في المحادثات…', pinned: 'المثبّتة',
     pins: 'تعذّرت قراءة بعض المحادثات المثبّتة.' },
 ]
@@ -48,7 +48,6 @@ const said = () => sidebar().textContent ?? ''
 /** The way to read again, beside the words that say what is missing. */
 const retryBy = (words: string, label: string) =>
   [...sidebar().querySelectorAll('button')].find(button => button.textContent === label && button.parentElement?.textContent?.includes(words))
-const waitingLink = () => sidebar().querySelector<HTMLAnchorElement>('a[href="/projects/p1/waiting"]')
 const reads = (a: TestApp, call: string) => a.calls.filter(made => made === call).length
 
 it.each(languages)('says the projects could not be read, and reads them again, in $language', async t => {
@@ -105,23 +104,25 @@ it.each(languages)('tells unread executors from none, in $language', async t => 
 it.each(languages)('never shows an unread queue as an empty one, in $language', async t => {
   let answer: ((response: Response) => void) | undefined
   let read = (): Response | Promise<Response> => new Promise<Response>(resolve => { answer = resolve })
-  const a = await open(t.person, { 'GET /api/projects/p1/waiting': () => read() })
-  const heading = () => [...sidebar().querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find(button => button.textContent === 'Demo')!
-  const says = (label: string) => heading().querySelector(`[role="img"][aria-label="${label}"]`) !== null
-  await until(() => waitingLink()?.textContent?.includes(t.readingWaiting) === true)
-  // Folded, the project says it on its heading.
-  act(() => heading().click())
-  expect(waitingLink()).toBeNull()
-  expect(says(t.readingWaiting)).toBe(true)
+  const a = await open(t.person, { 'GET /api/standing': () => read() })
+  const today = () => sidebar().querySelector('a[href="/today"]')!
+  const says = (host: Element, label: string) => host.querySelector(`[role="img"][aria-label="${label}"]`) !== null
+  await until(() => says(today(), t.readingWaiting))
   await act(async () => answer!(fails()))
-  await until(() => says(t.queue))
-  act(() => heading().click())
-  expect(waitingLink()?.textContent).toContain(t.needs)
-  read = () => Response.json({ items: [waitingVision], answered: [] })
-  act(() => a.button(t.retryQueue)!.click())
-  await until(() => waitingLink()?.textContent === `${t.waiting}1`)
-  expect(a.button(t.retryQueue)).toBeUndefined()
+  await until(() => said().includes(t.queue))
+  expect(says(today(), t.queueLost)).toBe(true)
+  read = () => Response.json(reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] })]))
+  act(() => retryBy(t.queue, t.retry)!.click())
+  await until(() => today().textContent?.endsWith('1') === true)
+  expect(said()).not.toContain(t.queue)
+  // A refresh that fails keeps the marks and says how old they are.
+  read = fails
+  await act(async () => { await a.queryClient.refetchQueries(standingQuery) })
+  await until(() => said().includes(t.kept))
+  expect(today().textContent?.endsWith('1')).toBe(true)
+  expect(says(today(), t.queueLost)).toBe(true)
 })
+
 it.each(languages)('does not say nothing matches before every conversation was searched, in $language', async t => {
   let read: () => Response | Promise<Response> = never
   const second = { ...projectFixture, id: 'p2', slug: 'second', name: 'Second' }
