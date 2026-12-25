@@ -97,6 +97,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "direct_grant",
             "durable_event",
             "environment_process",
+            "environment_setup",
             "extension_trial",
             "external_connection",
             "external_connection_project",
