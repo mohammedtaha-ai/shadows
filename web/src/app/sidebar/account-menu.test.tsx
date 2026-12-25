@@ -30,7 +30,7 @@ it('opens, lists only what this app has, and closes on Escape with the focus bac
   const app = open = await startApp('/projects/p1/new', answers())
   await openMenu(app)
   expect(rows()).toEqual([
-    'SettingsCtrl+,', 'Your profile', 'Usage', 'Language', 'Help', 'AYLUL agents',
+    'SettingsCtrl+,', 'Your profile', 'Usage', 'Language', 'Keyboard shortcuts?', 'AYLUL agents',
     'External agents', 'Get plugins and skills', 'Code languages', 'Providers and API keys',
     'Switch to AYLUL',
   ])

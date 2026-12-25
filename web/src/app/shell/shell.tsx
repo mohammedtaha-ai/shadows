@@ -11,6 +11,7 @@ import { useSettingsShortcut } from '@/app/navigation'
 import { NewProjectProvider } from '@/app/new-project'
 import { News } from '@/app/news'
 import { PanelDock, PanelsProvider, usePanels } from '@/app/panels'
+import { ShortcutsProvider } from '@/app/shortcuts'
 import { Sidebar, useCurrentProject, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
 import { PersonTheme } from '@/app/settings'
@@ -42,6 +43,7 @@ export function Shell() {
     <MotionConfig reducedMotion="user">
       <NewProjectProvider>
         <CommandPaletteProvider>
+        <ShortcutsProvider>
         <ActivityPresenceProvider>
         <PanelsProvider narrow={width !== null && width < TWO_PANES} startProject={startProject}>
         <TopBarProvider>
@@ -63,6 +65,7 @@ export function Shell() {
         </TopBarProvider>
         </PanelsProvider>
         </ActivityPresenceProvider>
+        </ShortcutsProvider>
         </CommandPaletteProvider>
       </NewProjectProvider>
     </MotionConfig>

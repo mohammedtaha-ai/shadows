@@ -34,7 +34,7 @@ export function useSidebarState() {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       // With Alt it is the side panel's key.
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'b') { event.preventDefault(); toggle() }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyB') { event.preventDefault(); toggle() }
       else if (event.key === 'Escape' && narrow && shown) { hide(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('main button[aria-controls="app-sidebar"]')?.focus()) }
     }
     window.addEventListener('keydown', keydown)

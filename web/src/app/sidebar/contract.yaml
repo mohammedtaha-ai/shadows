@@ -106,7 +106,7 @@ components:
     signature: "({ workspace: Workspace, onSwitch: (next: Workspace) => void }) => JSX.Element"
     private: true
     # Core's saved person name, else "You". Every row opens a settings section, a page, the
-    # language choice or the keyboard shortcuts; there is no sign-out or plan, since the app has
+    # language choice or the list of keys (app/shortcuts); there is no sign-out or plan, since the app has
     # no account of its own. Usage carries usage-note's line when a CLI reported a limit.
   PinnedList:
     signature: "({ workspace: Workspace, selected?: string }) => JSX.Element | null"

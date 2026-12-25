@@ -98,7 +98,7 @@ it("the sidebar's button hides it, the main pane's button and Ctrl+B show it aga
  media(false); app = await startApp('/projects/p1/threads/t1', answers()); await until(() => sidebar() !== null)
  expect(button('Hide sidebar')?.getAttribute('aria-expanded')).toBe('true'); click('Hide sidebar'); await until(() => sidebar() === null)
  expect(button('Show sidebar')?.getAttribute('aria-expanded')).toBe('false'); click('Show sidebar'); await until(() => sidebar() !== null); await until(() => document.activeElement === button('Hide sidebar'))
- click('Hide sidebar'); await until(() => sidebar() === null); act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true }))); await until(() => sidebar() !== null)
+ click('Hide sidebar'); await until(() => sidebar() === null); act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'لا', code: 'KeyB', ctrlKey: true }))); await until(() => sidebar() !== null)
 })
 it('a hidden sidebar stays hidden after a reload', async () => {
  media(false); app = await startApp('/projects/p1/threads/t1', answers()); await until(() => sidebar() !== null); click('Hide sidebar'); await until(() => sidebar() === null)

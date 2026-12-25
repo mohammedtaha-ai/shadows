@@ -3,14 +3,15 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { Command } from 'cmdk'
 import {
-  Bot, Boxes, Clock, FolderGit2, LayoutDashboard, Library, ToyBrick, type LucideIcon, MessageSquare, MessageSquarePlus, Orbit,
-  PanelLeft, Plus, Search, Settings, SquareTerminal, Sun, Workflow,
+  Bot, Boxes, Clock, FolderGit2, Keyboard, LayoutDashboard, Library, ToyBrick, type LucideIcon, MessageSquare, MessageSquarePlus, Orbit,
+  PanelLeft, Plus, Search, Settings, SquareTerminal, StepForward, Sun, Workflow,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import { projectsQuery } from '@/api/projects'
 import { threadsQuery } from '@/api/threads'
 import { plansQuery } from '@/api/workflows'
+import { dayOf, StandingMark, useStanding } from '@/app/home'
 import { useOpenNewProject } from '@/app/new-project'
 import { useOpenSettings } from '@/app/navigation'
 import { usePanels } from '@/app/panels'
@@ -18,9 +19,10 @@ import { panelsMessages } from '@/app/panels/messages'
 import { projectMessages } from '@/app/project/messages'
 import { PAGE_GROUPS } from '@/app/project/pages'
 import { useSectionLabels, visibleSections } from '@/app/settings'
+import { KEYS, shortcutMessages, useShortcutActions } from '@/app/shortcuts'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { usePalette } from './palette-context'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { paletteMessages } from './messages'
 
 /** `startProject` is the project a page without one works on, so its own places are offered there too. */
@@ -53,6 +55,9 @@ function Palette({ startProject, onDone }: { startProject: string | undefined; o
   const plans = useQueries({ queries: ordered.map(project => plansQuery(project.id)) })
   const agents = useQuery(agentsQuery).data?.agents.filter(agent => !agent.deleted) ?? []
   const panels = usePanels()
+  const standing = useStanding().read
+  const go = useShortcutActions()
+  const key = useMessages(shortcutMessages)
   const openSettings = useOpenSettings()
   const openNewProject = useOpenNewProject()
   const searching = text.trim() !== ''
@@ -103,12 +108,14 @@ function Palette({ startProject, onDone }: { startProject: string | undefined; o
         </Group>}
         <Group heading={t('projects')}>
           {projects.map(project => <Item key={project.id} id={`${project.name} ${project.id}`} keywords={['project', project.directory ?? '']} icon={FolderGit2}
+            mark={<StandingMark worded of={standing.data === undefined ? standing.isError ? UNREADABLE : NOTHING : dayOf(standing.data, project.id)} />}
             onSelect={run(() => navigate({ to: '/projects/$projectId', params: { projectId: project.id } }))}>{project.name}</Item>)}
           <Item id="new project" icon={Plus} onSelect={run(openNewProject)}>{t('newProject')}</Item>
         </Group>
         <Group heading={t('goTo')}>
+          <Item id="next waiting needs you" icon={StepForward} keys={KEYS.next} onSelect={run(go.next)}>{key('next')}</Item>
           <Item id="home new session" icon={MessageSquarePlus} onSelect={run(() => navigate({ to: '/' }))}>{t('newSession')}</Item>
-          <Item id="today dashboard" icon={Sun} onSelect={run(() => navigate({ to: '/today' }))}>{t('today')}</Item>
+          <Item id="today dashboard" icon={Sun} keys={KEYS.today} onSelect={run(go.today)}>{t('today')}</Item>
           <Item id="all projects" icon={FolderGit2} onSelect={run(() => navigate({ to: '/projects' }))}>{t('allProjects')}</Item>
           <Item id="aylul" icon={Bot} onSelect={run(() => navigate({ to: '/aylul' }))}>AYLUL</Item>
           <Item id="capabilities extensions marketplace" icon={Boxes} onSelect={run(() => navigate({ to: '/extensions' }))}>{t('plugins')}</Item>
@@ -123,12 +130,17 @@ function Palette({ startProject, onDone }: { startProject: string | undefined; o
         <Group heading={t('settings')}>
           {visibleSections().map(section => <Item key={section.id} id={`${section.id} settings`} keywords={[section.label, section.group, labels.group(section.group), ...section.words ?? []]} icon={Settings}
             onSelect={run(() => openSettings(section.id))}>{labels.section(section)}</Item>)}
-          <Item id="hide show sidebar" icon={PanelLeft} note="Ctrl B" onSelect={run(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })))}>{t('toggleSidebar')}</Item>
+          <Item id="hide show sidebar" icon={PanelLeft} keys={KEYS.sidebar} onSelect={run(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true })))}>{t('toggleSidebar')}</Item>
+          <Item id="keyboard shortcuts keys help" icon={Keyboard} keys={KEYS.list} onSelect={run(go.list)}>{key('title')}</Item>
         </Group>
       </Command.List>
     </Command>
   )
 }
+
+const NOTHING: ComponentProps<typeof StandingMark>['of'] = { waiting: [], stopped: [], working: [], unread: [] }
+/** No project could be read, and a bare name would say that nothing goes on in it. */
+const UNREADABLE: typeof NOTHING = { ...NOTHING, unread: [{ part: 'turns', projects: [] }] }
 
 /** Text as it is searched: Arabic is typed without its vowel marks, and its hamzas and endings vary by hand. */
 function folded(text: string): string {
@@ -139,15 +151,17 @@ function Group({ heading, children }: { heading: string; children: ReactNode }) 
   return <Command.Group heading={<bdi>{heading}</bdi>} className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-faint-foreground">{children}</Command.Group>
 }
 
-function Item({ id, keywords, icon: Icon, note, onSelect, children }: {
-  id: string; keywords?: string[]; icon: LucideIcon; note?: string; onSelect: () => void; children: string
+function Item({ id, keywords, icon: Icon, note, keys, mark, onSelect, children }: {
+  id: string; keywords?: string[]; icon: LucideIcon; note?: string; keys?: string; mark?: ReactNode; onSelect: () => void; children: string
 }) {
   return (
     <Command.Item value={id} keywords={[children, ...keywords ?? []]} onSelect={onSelect}
       className="flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground">
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span dir="auto" className="min-w-0 flex-1 truncate text-start">{children}</span>
+      {mark !== undefined && <span className="max-w-[60%] shrink-0 truncate">{mark}</span>}
       {note !== undefined && <bdi className="max-w-40 shrink-0 truncate text-xs text-faint-foreground">{note}</bdi>}
+      {keys !== undefined && <span className="shrink-0 text-xs text-faint-foreground"><Ltr>{keys}</Ltr></span>}
     </Command.Item>
   )
 }

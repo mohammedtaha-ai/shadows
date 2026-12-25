@@ -4,7 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
-  ArrowRightLeft, Bot, Braces, ChevronsUpDown, CircleHelp, CircleUserRound, Gauge, Globe, KeyRound,
+  ArrowRightLeft, Bot, Braces, ChevronsUpDown, CircleUserRound, Gauge, Globe, Keyboard, KeyRound,
   MonitorSmartphone, Plug, Settings,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -12,6 +12,7 @@ import { type Attempt, attemptFor } from '@/api/command-id'
 import { harnessesQuery } from '@/api/harnesses'
 import { personQuery, savePerson, savePersonAnswer } from '@/api/person'
 import { useOpenSettings } from '@/app/navigation'
+import { KEYS, shortcutMessages, useShortcutActions } from '@/app/shortcuts'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem,
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger,
@@ -23,17 +24,6 @@ import { sidebarMessages } from './messages'
 import { usageNote } from './usage-note'
 import type { Workspace } from './workspace'
 
-const SHORTCUTS = [
-  ['shortcutEverything', 'Ctrl+K'],
-  ['shortcutSidebar', 'Ctrl+B'],
-  ['shortcutPanel', 'Ctrl+Alt+B'],
-  ['shortcutSettings', 'Ctrl+,'],
-  ['shortcutPhotos', 'Ctrl+U'],
-  ['shortcutSend', 'Enter'],
-  ['shortcutLine', 'Shift+Enter'],
-  ['shortcutCommands', '/'],
-] as const
-
 export function AccountMenu({ workspace, onSwitch }: { workspace: Workspace; onSwitch: (next: Workspace) => void }) {
   const t = useMessages(sidebarMessages)
   const other = workspace === 'aylul' ? 'shadows' : 'aylul'
@@ -41,6 +31,8 @@ export function AccountMenu({ workspace, onSwitch }: { workspace: Workspace; onS
   const { locale } = useLocale()
   const person = useQuery(personQuery).data
   const openSettings = useOpenSettings()
+  const shortcuts = useShortcutActions()
+  const named = useMessages(shortcutMessages)
   const language = useLanguage()
   // The dialog takes the focus itself; the menu's own return would race it.
   const leaving = useRef(false)
@@ -78,7 +70,7 @@ export function AccountMenu({ workspace, onSwitch }: { workspace: Workspace; onS
           <DropdownMenuGroup>
             <DropdownMenuLabel className="flex h-[1.79rem] items-center px-2.5 py-0 text-sm font-semibold"><bdi className="truncate">{name}</bdi></DropdownMenuLabel>
             <DropdownMenuItem onClick={() => open('general')}>
-              <Settings aria-hidden />{t('settings')}<Shortcut>Ctrl+,</Shortcut>
+              <Settings aria-hidden />{t('settings')}<Shortcut>{KEYS.settings}</Shortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => open('account')}>
               <CircleUserRound aria-hidden />{t('profile')}
@@ -95,17 +87,9 @@ export function AccountMenu({ workspace, onSwitch }: { workspace: Workspace; onS
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenuSub>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger><CircleHelp aria-hidden />{t('help')}</DropdownMenuSubTrigger>
-              <DropdownMenuContent side="inline-end" alignOffset={-6} className="w-72 max-w-[calc(100vw-1rem)]">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>{t('shortcuts')}</DropdownMenuLabel>
-                  {SHORTCUTS.map(([label, keys]) => (
-                    <p key={label} className="flex items-center gap-3 px-2 py-1.5 text-sm">{t(label)}<Shortcut>{keys}</Shortcut></p>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenuSub>
+            <DropdownMenuItem onClick={() => { leaving.current = true; shortcuts.list() }}>
+              <Keyboard aria-hidden />{named('title')}<Shortcut>{KEYS.list}</Shortcut>
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => open('agents')}>
               <Bot aria-hidden />{t('aylulAgents')}
             </DropdownMenuItem>

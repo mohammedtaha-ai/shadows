@@ -62,12 +62,12 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, news, extensions, i18n` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, news, shortcuts, extensions, i18n` |
 | `shell` | `app/shell/**, app/start-screen.tsx, app/start-below.ts, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/start-below.ts, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
 | `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, i18n` |
 | `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx` | `-` | `api, ui, shared, home, shell, workflows, i18n` |
 | `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, ui, shared, conversation, design, environment, tasks, terminal, workflows, i18n, browser` |
-| `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, navigation, new-project, panels, project, settings, i18n` |
+| `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, home, navigation, new-project, panels, project, settings, shortcuts, i18n` |
 | `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared, i18n` |
 | `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared, panels, i18n, browser, desktop` |
 | `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared, panels, i18n` |
@@ -77,6 +77,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, shared, navigation, i18n` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `news` | `app/news/**` | `app/news/index.ts, app/news/notifications-section.tsx, app/news/tab-sign.ts` | `app/news/contract.yaml` | `api, stream, desktop, home, i18n` |
+| `shortcuts` | `app/shortcuts/**` | `app/shortcuts/index.ts` | `app/shortcuts/contract.yaml` | `ui, home, i18n` |
 | `i18n` | `i18n/**` | `i18n/index.ts` | `i18n/contract.yaml` | `api` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api, desktop` |
@@ -92,7 +93,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared, i18n` |
 | `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, i18n` |
 | `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, news, conversation, stream, i18n, voice` |
-| `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, command-palette, home, project, i18n` |
+| `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, command-palette, shortcuts, home, project, i18n` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements, i18n` |
 | `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx, app/tasks/diff-tab.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation, i18n` |
@@ -127,6 +128,7 @@ above.
 - `web/src/app/project-settings`
 - `web/src/app/navigation`
 - `web/src/app/news`
+- `web/src/app/shortcuts`
 - `web/src/app/extensions`
 - `web/src/app/settings`
 - `web/src/app/agents`
@@ -743,6 +745,14 @@ it is that folder's `contract.yaml`.
 | `web/src/app/news/reach.ts` | Whether this browser can show a notification now | `web/src/app/news/contract.yaml` |
 | `web/src/app/news/tab-sign.ts` | How many wait, said on the browser's tab | `web/src/app/news/contract.yaml` |
 | `web/src/app/news/use-notifications.ts` | Shows what is new outside the window | `web/src/app/news/contract.yaml` |
+| `web/src/app/shortcuts/index.ts` | Expose app/shortcuts public capabilities | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/keys.ts` | Every key the app answers, by name | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/messages.ts` | Bilingual phrases for the keys | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/next-waiting.ts` | Goes from one thing that waits to the one after it | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/provider.tsx` | Answers the keys that lead to what waits | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/shortcuts-context.ts` | Shares what the keys do with the menus that name them | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/shortcuts-dialog.tsx` | The list of every key | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/shortcuts/writing.ts` | Whether the keyboard belongs to something a person writes in | `web/src/app/shortcuts/contract.yaml` |
 | `web/src/app/conversation/file-edits.ts` | The files a conversation's tool calls edited, one entry a file | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/session-details.tsx` | The open conversation at a glance in the side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/session-edits.tsx` | The files this conversation edited, each opening to its edits | `web/src/app/conversation/contract.yaml` |
@@ -853,6 +863,8 @@ session; the day's dashboard is `/today`.
   subagent) is drawn by the conversation into the shell's tab through `PanelContent`.
 - `app/command-palette/`: Ctrl/Cmd+K goes to any page, conversation, plan, project, panel or setting by name.
 - `app/news/`: what a person in another window learns: the count on the tab, and the notifications they turn on.
+- `app/shortcuts/`: the keys that lead to what waits. **A key the app answers is named in `keys.ts`**, wherever
+  it is answered; the list, the palette and the account menu read it there.
 
 Core sends its stages, modes, roles and efforts by id with an English name. `app/setting-names.ts` is the one
 place that says them in another language; an id it does not know keeps Core's words, and a model's name is
