@@ -106,7 +106,8 @@ impl EventsStore {
                                'TaskProgressChanged', 'TaskSplitChanged', 'ThreadRetitled', 'ThreadRemoved',
                                'OperationCreated', 'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
-                               'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted')
+                               'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted',
+                               'WorkspaceChanged', 'WorkSettingsChanged')
               ORDER BY e.seq LIMIT ?",
         )
         .bind(project.as_str())

@@ -245,6 +245,19 @@ const EXCEPTIONS: &[(&str, &str, Deadline)] = &[
         "/api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts",
         Deadline::Finish(60),
     ),
+    // Git writes the files of a whole checkout, or removes them.
+    (
+        "POST",
+        "/api/projects/{id}/works/prepare",
+        Deadline::Finish(120),
+    ),
+    (
+        "DELETE",
+        "/api/works/prepared/{prepared}",
+        Deadline::Finish(120),
+    ),
+    ("POST", "/api/works/{work}/undo", Deadline::Finish(120)),
+    ("DELETE", "/api/works/{work}", Deadline::Finish(120)),
 ];
 
 impl Deadline {

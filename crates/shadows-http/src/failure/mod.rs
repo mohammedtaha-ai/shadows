@@ -16,8 +16,10 @@ use shadows_core::StartError;
 mod other;
 mod runs;
 mod storage;
+mod works;
 
 pub use runs::{RunFailure, RunRefusal};
+pub use works::{WorkFailure, WorkRefusal};
 
 /// A failed request: its status and the body it answers with.
 pub struct Failure {

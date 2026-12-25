@@ -47,6 +47,8 @@ use utoipa::OpenApi;
         (name = "workflows", description = "Plan versions and a person's approval of one"),
         (name = "environment", description = "What a project needs to run, and its running commands"),
         (name = "runs", description = "Executor attempts at a task of an approved plan version"),
+        (name = "works", description = "Each work's own folder, its way into the person's \
+                                        branch, and where agents write"),
         (name = "grants", description = "External agents' access to the MCP server"),
         (name = "code", description = "The code index: where a name is defined or used, what a \
                                        path holds, and the projects a project reads"),

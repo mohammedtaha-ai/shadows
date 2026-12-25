@@ -8,6 +8,8 @@
 //! `harness.rs` (the harnesses and a thread's session), `thread.rs` (changing
 //! a thread itself), `workflow.rs` (plan versions and their approval),
 //! `runs.rs` (a task's attempts: Start, Stop, diff, done marks),
+//! `works.rs` (a work's own folder and its way into the person's branch), `work_modes.rs`
+//! (where a project's agents write),
 //! `grants.rs` (external agents' MCP grants), `instructions.rs` (a project's
 //! Planner instructions), `code.rs` (the code index: questions, links, settings), `roadmap.rs`
 //! (roadmap proposals),
@@ -74,7 +76,9 @@ mod terminals;
 mod thread;
 mod tool_calls;
 mod version;
+mod work_modes;
 mod workflow;
+mod works;
 
 pub use failure::Failure;
 pub use openapi::document as openapi_document;

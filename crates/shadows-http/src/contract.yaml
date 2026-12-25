@@ -56,6 +56,8 @@ modules:
   routes/core.rs: Core's route groups
   routes/aylul.rs: AYLUL's route groups
   runs.rs: Runs service HTTP translation
+  works.rs: Workspaces service HTTP translation for a work and its way into the person's branch
+  work_modes.rs: Workspaces service HTTP translation for modes, policy and direct permissions
   tool_calls.rs: tool call detail HTTP translation
   failure/runs.rs: run failure status mapping
 decisions: >
@@ -252,6 +254,7 @@ works:
       that is opening, applying or being deleted, "failed" says why a start could not settle it.
     WorkspaceChanges: >
       { files: [ChangedFile], commits: [{ commit, subject, at, writer }] oldest first,
+      left_out: [path] (written after the result, not in it),
       uncommitted: [path], not_kept: [path] }. ChangedFile is { path, change: added | modified |
       deleted, added|null, removed|null, writers: [Writer] }; a rename is two of them and null
       counts are a binary file. Writer is { kind: "agent", name } | { kind: "person" } |

@@ -268,6 +268,27 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 }
 
 #[inline(never)]
+pub(super) fn works(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::works::list))
+        .routes(routes!(crate::works::get, crate::works::delete))
+        .routes(routes!(crate::works::changes))
+        .routes(routes!(crate::works::difference))
+        .routes(routes!(crate::works::prepare))
+        .routes(routes!(crate::works::discard))
+        .routes(routes!(crate::works::undo))
+        .routes(routes!(crate::works::reject))
+        .routes(routes!(
+            crate::work_modes::modes,
+            crate::work_modes::set_mode
+        ))
+        .routes(routes!(crate::work_modes::set_policy))
+        .routes(routes!(crate::work_modes::set_copies))
+        .routes(routes!(crate::work_modes::grant_direct))
+        .routes(routes!(crate::work_modes::withdraw))
+}
+
+#[inline(never)]
 pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::code::status))

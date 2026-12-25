@@ -31,5 +31,6 @@ pub(super) fn build() -> OpenApiRouter<AppState> {
     let table = core::session(table);
     let table = core::plans(table);
     let table = core::runs(table);
+    let table = core::works(table);
     core::code(table)
 }

@@ -110,6 +110,7 @@ mod turn_command;
 mod version_route;
 mod vision_proposal_ids;
 mod workspace_mcp;
+mod work_routes;
 
 /// A file nobody names here would never run.
 #[test]
