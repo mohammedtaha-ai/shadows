@@ -70,6 +70,10 @@ latest turn Failed or was Interrupted, and a task not done whose latest attempt 
 14 days; older ones are only counted. A turn the person cancelled is not `stopped`. The AYLUL project is included, marked
 `assistant`. The project stream reports a turn that starts and a question asked or answered, so the web refreshes.
 
+Settled after the review of 2026-12-25: a failed list of projects fails the route, never an empty answer. `Place` has `group_id`. One executor is one row: the task
+speaks for its thread. `WaitingKind` has `handed_back` (additions used up). A fourth list, `unsettled { kind, title, agent, since, at }`: `to_judge | checks_not_passed |
+outside_author | no_longer_holds`. `Waiting.blocks_agent`; what blocks an agent comes first, whatever its age.
+
 ### S2. Readiness and permissions (Core)
 
 - Real sign-in state per harness, asked of the CLI: `signed_in | signed_out | unknown`, on its own route, never on the
@@ -140,11 +144,13 @@ Start, stop, report, checks, done, recovery and the Planner's reads use the work
   `writes` no longer refuses a Start; it still does in Direct.
 - **Stop, failure, restart** commit what is left in the workspace under the agent's name; nothing is lifted out of the person's folder. The saved copies of
   attempts from before this change keep working.
-- **Report** is verified in the workspace: on its branch, new since its base, inside `writes`.
+- **Report** is verified in the workspace: on its branch, and **every commit of `base..result`** inside `writes`, not only the reported one.
 - **Checks** run in the workspace. They wait for this work's own executor, not for the whole project to be quiet. One check at a time per project stays.
 - **The project's code tools** given to an executor answer from its workspace, or say plainly that they cannot and name the file tools; never from
   the person's folder.
-- **Done** frees the scope as before and marks the workspace ready. Autonomous then asks the policy; a waiting reason is stored on the workspace.
+- **Done** frees the scope as before and marks the workspace ready. Autonomous then asks the policy; a waiting reason is stored on the workspace. The policy reads
+  the check rows on the exact tree it would apply, never the done mark or `ConfirmationState`: at least one command check, all passed, every acceptance item proven, no
+  reason given over a failure, no judging test changed by the worker. Until H1 and H2 are in, Autonomous holds everything and says so.
 - **Accept** (person, or policy) prepares the combined result, runs the checks of the works it takes on that tree unless it is the tree they already
   passed on, then applies. A plan's works can be accepted together, as one combined result.
 - **The project recheck** judges what the project holds: applied works in the person's folder. When a plan completes with works still waiting, it runs on the
@@ -172,23 +178,30 @@ sends no event).
 
 - **Words of a state,** the same everywhere, each with an icon and text, never colour alone: *waits for you* (يحتاجك), *working* (يعمل), *quiet since …*
   (صامت منذ), *stopped: signed out / limit until … / cut by a restart / no commit / failed* (توقّف: …), *not read yet* (لم يُقرأ بعد).
-- **Start (`/`)** keeps what it is: the box, with the cursor in it. Under the box, when there is something: *Needs you* (at most 4 rows, the oldest
-  first, then "all n"), *Stopped* and *Working* folded to one line each that opens in place. When everything was read and nothing waits: one quiet
-  line with the time of the reading. When something was not read: that line names it and offers retry. The greeting moves up to make room; the box never
-  moves after it is drawn.
+- **Start (`/`)** keeps what it is: the box, with the cursor in it. Under the box, when there is something: *Needs you* (at most 4 rows, what blocks an
+  agent first, then the oldest, then "all n"), *Stopped* and *Working* folded to one line each that opens in place. The folded *Stopped* line names the most
+  serious item and its cause, never a bare count. **All clear** needs all of: every part read, nothing waits, nothing stopped, nothing quiet, nothing handed back, nothing that no
+  longer holds; it carries the time of the reading. When something was not read: that line names it and offers retry. Greeting and box keep their place; the lists come under them.
+- **Three different sentences:** still reading, could not be read, as of <time> because the refresh failed. *Needs you* is «يحتاج إليك» everywhere, the word already on Today.
+- **Several states on one heading** speak in this order: needs you, stopped, could not be read, quiet, working.
 - **Today** shows the same in full: needs you, stopped, working (a quiet one says since when and what it was doing), projects, finished lately.
 - **Every row opens the exact place:** the permission's card, the question, the plan, the task's attempt.
 - **Sidebar:** a conversation's row and a project's heading carry the state's mark and its words for a screen reader. A folded project still shows it.
   The count beside *More* appears when the list is folded too.
 - **Permission rows** are answered in place for a one-time choice; a lasting one opens the card.
-- Ten projects and twenty agents: rows group by project when more than 8, and the list stays usable by keyboard.
+- Ten projects and twenty agents: rows group by project when more than 8, after the ones that block an agent, and the list stays usable by keyboard.
+- **Accepted when** the seeded day holds: a question 6 minutes old beside a proposal three weeks old; a task failed by a signed-out account, its title Arabic with an English path;
+  one agent working and one quiet; a part that cannot be read beside a working agent; a task handed back; a commit whose check did not pass; a permission asked by a member of a
+  group. Compared twice, in Arabic and in English: what was seeded against `GET /api/standing`, then that answer against the page. Then each is answered, restored or dismissed, and
+  the page follows without a reload. **The deliberate break:** the route answers an empty list for the unreadable part and names nothing; the comparison must go red.
 ### W4. Modes, review of a work, accept, reject, take over (web), on S5
 
 - **Where the agent writes** is said on every running or finished work and at the top of a conversation: *Separate files* (ملفات منفصلة),
   *Applies by your rules* (يطبّق بقواعدك), *In your folder, by your permission until …* (في مجلدك بإذنك حتى …), with where the setting comes from.
   Never "isolated" or "safe" alone; one line says what is not separated.
-- **Review of a work:** what changed and who wrote it (agent, person), its checks and the tree they ran on, what it stands on, what waits
-  and why. Actions: *Accept*, *Send back* with words, *Take over* (opens the folder; the agent is told), *Reject*, and after accepting, *Undo*.
+- **Review of a work, claims first:** one sentence of verdict; what is not proven, needs a re-check or lies outside the contract; what is proven, each line with its evidence;
+  what was not examined; then the files, who wrote each (agent, person) and the difference one press away. With no agreed lines it says so and starts from the files. The other flow,
+  files first, is compared on five seeded works (H6) before this one is kept. Actions: *Accept*, *Send back* with words, *Take over* (opens the folder; the agent is told), *Reject*, and after accepting, *Undo*.
   Accept names what comes with it before the last press. A refusal names the files and what to do. Nothing here is one press from loss.
 - **Settings** per project and per agent role: mode, policy, copied files, and the list of direct permissions with *Withdraw*. Direct is granted only from a
   dialog that names the agent, the paths and the end.
@@ -206,3 +219,89 @@ and opens at the place a row names.
 - **Open in your editor:** a link by the editor's own address scheme for the file and line, chosen once in settings; and "show in folder" where the desktop offers it.
 ### A1. AYLUL reads the standing, with sources, for projects the person chose (Core and web)
 ### R1. Independent review, full gate, trial instance, morning report
+
+## Hakim: the method, inside the product
+
+What was asked, where each part comes from, when it applies and what was refused: [hakim.md](hakim.md). Nine responsibilities on the
+owners that exist; no new service, no agent that approves, no score. Method text is never pasted into an agent: a rule reaches an agent
+only through the part, the check or the contract line it concerns.
+
+### H0. A repository does not run code by being opened (Harness, Projects, Runs, Environment)
+
+Proved live on 2026-12-25 with a stand-in model: opening an executor as Shadows does today (`settingSources: ["project","local"]`) ran a
+`SessionStart` command and a `.mcp.json` server planted in the repository, both holding the project's secret, before any message.
+`disableAllHooks` stops the first and not the second; no project settings stops both.
+
+- **What the repository's settings would run** is read by Shadows, never executed: `hooks`, MCP servers (`.mcp.json` and the keys that switch them on),
+  helper commands (`apiKeyHelper`, `statusLine`, `awsAuthRefresh`, `awsCredentialExport`, `otelHeadersHelper`), `env`, plugins and marketplaces, in
+  `.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`. A key Shadows does not know counts as one that runs, permissions excepted.
+- Nothing there: the session opens as today. Something there that the person has not accepted: every session of the project (Planner, designer,
+  executor, conversation) opens without project and local settings and without `.mcp.json`; `CLAUDE.md` still reaches it as text, read by Shadows.
+- The person sees the list (event, command, server; values of `env` by name only), and accepts that exact content by its digest. One changed byte asks again. An
+  agent cannot accept; there is no MCP tool for it. The thread and the project say "settings found and not loaded".
+- Every Git command Shadows runs passes `-c core.hooksPath=<an empty folder of ours> -c core.fsmonitor=false`.
+- A setup script saved by an agent waits for the person once per digest before a Start runs it.
+- Tests: a planted hook and a planted server change what the session opens with; accepting loads them; one more byte stops it again; a planted Git hook
+  does not run in a commit of ours; an agent's setup script waits once.
+
+### H1. The words are true (Runs, Plans, Project state)
+
+- **Range:** the report judges `start..result`, not the last commit: every commit since the start, inside `writes`. Isolated: any commit outside refuses, naming the commit and
+  the file. In the shared folder, commits another attempt reported are left out, and the rest are named to the judge instead of refused.
+- **Proved nothing** is a state apart from passed: only a check that could not run was due; a command that exited 0 and ran no test (known runners: `cargo test`, `node --test`,
+  `vitest`, `jest`, `go test`, `pytest`, `dotnet test`, `flutter test`, `phpunit`); a check whose `shows` lines are not in its output. The gate still lets work go on where no
+  language server exists; it does not say "passed".
+- **The commit checked is the commit reported.** HEAD elsewhere: the result says which commit it is about.
+- **A done mark says who made it** (person, Planner, external agent, Shadows, carried) and whether it stands over a check that did not pass. Done with no committed attempt asks a reason.
+- **A done task whose latest recheck did not pass** is `no_longer_holds` in the progress, counted apart. The mark stays.
+- **Closing checks of a divided task** have the guards of every other check.
+- **The report states what was not verified:** `not_verified: Vec<String>`, required, may be empty.
+- **Tests that existed before and changed or went** are named to the judge apart from the other files. A fact, not a refusal.
+
+### H2. Evidence that knows its tree and gets old (Runs, Plans)
+
+- One column `basis` (JSON) on the three result tables: commit meant, tree as it stood, uncommitted files outside the task (count, first 20 paths), judged test files and who last changed
+  them, digest of lock files and manifests, the program's path, the stamp of the saved values, system. No content, no value.
+- `TaskCheck` gains `shows: Vec<String>` (lines its output must hold: the names of the tests) and `tests: Vec<String>` (the files that hold them).
+- `Runs::proof(task)` answers each acceptance item: `proven | proven_earlier | needs_recheck{why} | failed | could_not_run | proved_nothing | not_checked`, with check, commit, time.
+  Computed on read from Git. Needs a recheck when a file the task writes, a file its check names, an output it uses, a lock file above its folder or a saved value changed since. Other
+  changes only add "n other files changed since".
+- Plan readiness names acceptance items no check proves: a note, never a block.
+
+### H3. The Witness: a check shows it can fail (Runs, after S5)
+
+In the work's own folder, after a check passed on the committed result: every file the work changed goes back to its base except the check's `tests`; the check runs again and must fail; the
+folder returns to the result. Passed both times: *proved nothing*, and the worker is told why. Only in an isolated workspace, only for checks with `tests` that the work wrote or changed, and always for the
+top tier. A start of the daemon finds a half-done step by its row and returns the folder to the result. Tried on a sample: 0.7 s, a weak test passed without the work, a real one failed.
+
+### H4. Standards that reach the work (Standards, Design)
+
+- Version 4 adds five rules on the `frontend` part, about what a person sees: states of a read, keyboard and names, language and direction, losing something and pressing twice, tokens from the identity. None
+  speaks of quantity, density or style. Two on `backend` and `api`: a refused input writes nothing and says which rule; the same command twice has one effect.
+- **Exceptions and structures** are Mohammed's approved design (`docs/backend/specs/2026-12-24-project-structures-design.md`), built from its first slice, never a second design: a project names its structure, with its own
+  parts; `S10` belongs only to structures that want it. An exception carries its reason, the person who granted it, and an end.
+
+### H5. Depth follows risk (Plans, Runs, Harness)
+
+`Tier { words, ordinary, shared, guarded }`, computed from the planned paths and again from the real difference, which can only raise it; the person sets it, an agent raises it. `TaskContract.work: build | repair`: a
+repair is told to show the fault first. *Words* costs nothing new: no second model, no new test, no plan version, no question. The automatic policy reads check rows, never the done mark.
+
+### H6. The board (Project state, web)
+
+The project's state page: worst blocker as a sentence, then what no longer holds, then outcomes by state with counts. A level of the 0–8 ladder only for an outcome whose acceptance lines are linked, and never above 4 without a
+person. No percentage, no average, no project level. The task page and the review of a work show each acceptance line with its state and its evidence (claims first).
+
+### H7. Memory that comes back (Runs, Design, Turns)
+
+A bounded block of the project's lessons and accepted decisions when the Planner starts a draft: each with source, age and "its files changed since". The person corrects and deletes. Redacted before storing. Never across
+projects, never as a rule: a lesson becomes a rule only when the person makes it a standard.
+
+### H8. Skills (Extensions)
+
+Add-ons run at an exact version. An item may carry an example, a check and its limits; without them the library says "not tried here".
+
+### H9. The trial
+
+A small service with a page (`orders`), planned, built and checked by Elon on an isolated instance with a stand-in model, beside a one-line text change. Planted: a retry that makes a second order, hidden behind a test that looks at
+nothing. Expected: the Witness says *proved nothing*, then *failed* with the real test. Also tried: failure, refusal, the same command twice, evidence that gets old after a change, two works that pass apart and break together, a lesson that
+never reaches another project, a dangerous permission that is not inherited. Measured: seconds added per check, actions to review, false accepts with and without the Witness. Nothing about people.
