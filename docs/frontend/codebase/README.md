@@ -459,6 +459,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/status-text.ts` | Formats localized design status labels | `web/src/app/design/contract.yaml` |
 | `web/src/app/desktop/connection-text.ts` | Formats localized desktop connection states | `web/src/app/desktop/contract.yaml` |
 | `web/src/test/load-router.ts` | Loads a fresh router for isolated view tests | `web/src/router.tsx` |
+| `web/src/test/no-network.ts` | Refuses every real request a test makes | `web/vite.config.ts` |
 | `web/src/app/projects-gate.tsx` | What a page over the projects shows until there is one | `web/src/app/start-page.tsx` |
 | `web/src/app/start-screen.tsx` | Frame of a new session around its message box | `web/src/app/start-page.tsx` |
 | `web/src/app/greeting.tsx` | Greeting by the hour with the saved name | `web/src/app/start-screen.tsx` |
