@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use shadows_core::testing::{LiveHandles, Storage, acp};
+use shadows_core::testing::{LiveHandles, SessionsConfig, Storage, acp};
 use shadows_core::{
     AppCore, CoreError, CoreParts, DecisionInput, DecisionRecord, DecisionState, DesignError,
     ErrorCode, Grant, GrantId, GrantKind, ProjectId, SendTurn,
@@ -32,12 +32,18 @@ fn input(title: &str, id: Option<&str>, expected: Option<i64>) -> DecisionInput 
 async fn assemble(storage: Arc<Storage>) -> Arc<AppCore> {
     let runtime = Arc::new(AppCore::runtime_for_tests(storage.clone()).await.unwrap().0);
     let key = Some(shadows_core::SecretKey::from_bytes([7; 32]));
+    // One for all, as the daemon has it: the environment comes with the sessions.
+    let secrets = shadows_core::testing::secrets(storage.clone(), key);
+    let config = SessionsConfig {
+        secrets: Some(secrets.clone()),
+        ..acp::test_config()
+    };
     AppCore::assemble(CoreParts {
         operations: AppCore::operations_for_tests(storage.clone()),
-        secrets: shadows_core::testing::secrets(storage.clone(), key),
+        secrets,
         storage: storage.clone(),
         runtime,
-        sessions: acp::fake_sessions(storage.clone()),
+        sessions: AppCore::harness_for_tests(acp::fake_adapter(), storage.clone(), config),
         handles: Arc::new(LiveHandles::default()),
         bus: tokio::sync::broadcast::channel(32).0,
         ui: tokio::sync::broadcast::channel(32).0,
@@ -211,7 +217,71 @@ async fn a_decision_is_kept_without_secrets() {
         matches!(refused, Err(DesignError::Secrets(_))),
         "{refused:?}"
     );
+    // The person learns which one, where they saved it.
+    let environment = f.core.environment().view(&f.project).await.unwrap();
+    assert_eq!(environment.unreadable_secrets, ["ORDER_KEY"]);
     assert_eq!(f.count("SELECT count(*) FROM design_decisions").await, 1);
+    f.close().await;
+}
+
+/// Short values of another project: what an agent writes about them comes back as it was, so it
+/// learns none by guessing. One nobody can guess is hidden, and is not named.
+#[tokio::test]
+async fn another_projects_secrets_are_not_told_by_what_is_hidden() {
+    let f = Fixture::new().await;
+    let secrets = f.core.secrets();
+    let scope = shadows_core::Secrets::project_scope("another");
+    let key = "a8Kd02mZq9Lw4Xc7Rt5B";
+    for (name, value) in [("PIN", "4821"), ("PASSWORD", "Passw0rd"), ("KEY", key)] {
+        let set = secrets.set_env(name.into(), &scope, name, value);
+        set.await.unwrap();
+    }
+    let issued = (f.core.grants()).issue_external("e".into(), None, vec![f.project.clone()]);
+    let connection = issued.await.unwrap().connection.id;
+    let grant = f.core.grants().external_project(&connection, &f.project);
+    let grant = grant.await.unwrap();
+    let proposed = |command: &str, decision: &str| {
+        let guess = DecisionInput {
+            decision: decision.into(),
+            ..input("Numbers", None, None)
+        };
+        (f.core.design()).propose_decision(&grant, command.into(), guess)
+    };
+    let guesses = "4820 4821 4822 Passw0rd password";
+    let kept = proposed("p1", guesses).await.unwrap().decision;
+    assert_eq!(kept, guesses);
+    let kept = proposed("p2", key).await.unwrap().decision;
+    assert_eq!(kept, "[hidden secret]");
+
+    // One of them that cannot be read any more stops nothing here.
+    sqlx::query("UPDATE secret_env SET ciphertext = x'00'")
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let kept = proposed("p3", "Plain words.").await.unwrap().decision;
+    assert_eq!(kept, "Plain words.");
+    f.close().await;
+}
+
+#[tokio::test]
+async fn an_accepted_decision_stays_and_is_told_without_a_secret_saved_later() {
+    let f = Fixture::new().await;
+    let words = "Sign with synthetic-order-key.";
+    let decision = DecisionInput {
+        decision: words.into(),
+        ..input("Orders", None, None)
+    };
+    let proposed = f.propose("p1", decision).await.unwrap();
+    f.accept("a1", &proposed.id, 1).await.unwrap();
+    let scope = shadows_core::Secrets::project_scope(f.project.as_str());
+    let secrets = f.core.secrets();
+    let set = secrets.set_env("s".into(), &scope, "ORDER_KEY", "synthetic-order-key");
+    set.await.unwrap();
+    let design = f.core.design();
+    let told = design.decisions_told(&f.project).await.unwrap();
+    assert_eq!(told[0].decision, "Sign with [secret ORDER_KEY].");
+    let kept = design.decisions(&f.project).await.unwrap();
+    assert_eq!(kept[0].decision, words);
     f.close().await;
 }
 

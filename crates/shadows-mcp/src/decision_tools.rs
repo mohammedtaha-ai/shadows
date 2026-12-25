@@ -8,7 +8,22 @@ use rmcp::{
     model::CallToolResult,
     tool, tool_router,
 };
-use shadows_core::{DecisionInput, Grant};
+use shadows_core::{DecisionInput, DecisionRecord, Grant};
+
+/// Which revision was written, and not its words: words that came back changed would tell the
+/// agent which of its guesses at a secret was right.
+struct Told;
+
+impl Told {
+    fn of(decision: &DecisionRecord) -> serde_json::Value {
+        serde_json::json!({
+            "id": decision.id,
+            "version": decision.version,
+            "state": decision.state,
+            "approved_by": decision.approved_by,
+        })
+    }
+}
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct DecisionProposeArgs {
@@ -61,6 +76,7 @@ impl Shadows {
                     args.version,
                 )
                 .await
+                .map(|decision| Told::of(&decision))
                 .map_err(Refusal::from),
         )
     }
@@ -89,6 +105,7 @@ impl Shadows {
                 .design()
                 .propose_decision(&grant, args.command_id, input)
                 .await
+                .map(|decision| Told::of(&decision))
                 .map_err(Refusal::from),
         )
     }
@@ -101,7 +118,7 @@ impl Shadows {
         answer(
             self.core
                 .design()
-                .decisions(&grant.project_id)
+                .decisions_told(&grant.project_id)
                 .await
                 .map_err(Refusal::from),
         )

@@ -253,10 +253,11 @@ async fn no_key_refuses_every_method() {
 async fn a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused() {
     let w = world().await;
     set(&w, "a", "API_KEY", VALUE).await;
-    let pem = "BEGIN synthetic\nmiddle-line\nEND synthetic";
-    let saved = w.secrets.set_env("b".into(), "project/p1", "PEM", pem);
+    let line = "a8Kd02mZq9Lw4Xc7Rt5B";
+    let pem = format!("BEGIN synthetic\n{line}\nEND synthetic");
+    let saved = w.secrets.set_env("b".into(), "project/p1", "PEM", &pem);
     saved.await.unwrap();
-    let text = format!("a {VALUE} b\n  middle-line\nend");
+    let text = format!("a {VALUE} b\n  {line}\nend");
     assert_eq!(
         w.secrets.hide_saved(&text).await.unwrap(),
         "a [secret API_KEY] b\n  [secret PEM]\nend"

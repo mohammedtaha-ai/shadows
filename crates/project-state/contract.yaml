@@ -106,7 +106,10 @@ functions:
       rule: >
         Plans::start_draft, then beside its answer a memory of the grant's own project: at most 5
         of Runs' lessons and 10 of Design's accepted decisions, the newest first, in 8,000
-        characters together. Each note says where it came from, its day and age, in whose words a
+        characters together, of which the lessons leave 3,000 to the decisions. The person's words
+        over a lesson are told whole, an agent's cut at 400 characters; saved secrets are taken
+        out of both (Runs::lessons_told, Design::decisions_told). The page of the lessons says the
+        5. Each note says where it came from, its day and age, in whose words a
         lesson is told, and which of its files a commit changed after it (Codebase::changed_since;
         a decision's files are the paths its texts name). It calls itself notes to check, never
         rules; not_shown counts what was left out, unread names what could not be read. A project
@@ -263,7 +266,7 @@ agreements:
 
 obligations:
   - rule: A new draft is told its own project's lessons and accepted decisions in a bounded block, each with its source, its age and its files that changed since, and no other project's.
-    tested_by: [a_lesson_opens_the_next_draft_until_the_person_removes_it, a_new_draft_is_told_no_more_than_it_can_read, a_lesson_never_reaches_another_project]
+    tested_by: [a_lesson_opens_the_next_draft_until_the_person_removes_it, a_new_draft_is_told_no_more_than_it_can_read, a_draft_is_told_the_persons_words_whole, a_lesson_never_reaches_another_project]
     note: The tests live in crates/shadows-core/tests/runs_attempts/memory.rs.
   - rule: What came since a look is told once, with its place, while it is still so; what could not be read is named.
     tested_by: [a_project_tells_what_came_since_the_last_look, what_is_no_longer_so_is_not_told, a_mark_carried_to_the_next_version_is_told_there, past_thirty_changes_only_their_number_is_said, only_somebodys_work_counts_as_the_last_time, a_part_that_is_not_read_is_named_and_the_rest_is_told]

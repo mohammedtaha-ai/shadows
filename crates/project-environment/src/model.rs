@@ -130,6 +130,9 @@ pub struct EnvironmentView {
     pub secrets: Vec<EnvEntry>,
     /// Named by the content and not set.
     pub missing_secrets: Vec<String>,
+    /// Set, and no longer readable: the person saves them again. Until they do, no agent's text
+    /// of this project is stored.
+    pub unreadable_secrets: Vec<String>,
     /// Whether this machine can keep secrets.
     pub secrets_available: bool,
     /// Set names the commands get and the agents' own sessions do not, because they would

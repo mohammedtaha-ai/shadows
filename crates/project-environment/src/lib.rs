@@ -94,6 +94,9 @@ impl Environment {
             content,
             secrets,
             missing_secrets,
+            unreadable_secrets: (self.inner.secrets)
+                .unreadable_of_project(project.as_str())
+                .await?,
             secrets_available: self.inner.secrets.available(),
             kept_from_agents,
             platform: match std::env::consts::OS {

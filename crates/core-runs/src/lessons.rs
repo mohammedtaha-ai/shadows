@@ -5,8 +5,8 @@
 //! executor ran, the files its commits changed and, once the Planner writes
 //! them, what stopped the work and what the plan should have said. The
 //! project's records are read as its lessons, which the next draft is told of
-//! and the person may correct or remove. Every text goes through the redactor
-//! before it is stored.
+//! and the person may correct or remove. An agent's text goes through the
+//! redactor before it is stored, and every text before an agent is told it.
 use std::collections::{BTreeSet, HashMap};
 
 use crate::git::Git;
@@ -17,7 +17,7 @@ use core_db::{Actor, CommandContext, Storage};
 use core_grants::Grant;
 use core_plans::{Plan, TaskId, WorkflowId};
 use core_projects::ProjectId;
-use core_secrets::Redactor;
+use core_secrets::{Redactor, Secrets};
 use core_threads::ThreadEntryKind;
 use shadows_agent::events::{CallKind, ToolCallCard};
 
@@ -39,9 +39,8 @@ impl Runs {
 
     async fn keep_lesson(&self, plan: &Plan, stopped: &Attempt) -> Result<bool, RunsError> {
         let lesson = self.lesson_of(plan, stopped).await?;
-        let hide = self.inner.secrets.redactor().await?;
-        let lesson = lesson.without_secrets(&hide);
         let (store, project) = (&self.inner.store, &stopped.project_id);
+        let lesson = lesson.without_secrets(&self.redactor(project).await?);
         let by = Actor::system();
         store.put_lesson(&stopped.id, project, &lesson, by).await
     }
@@ -153,7 +152,7 @@ impl Runs {
             .ok_or(RunsError::NoLesson { task })?;
         lesson.stopped_by = Some(stopped_by.to_string());
         lesson.plan_should_have_said = Some(said.to_string());
-        let lesson = lesson.without_secrets(&self.inner.secrets.redactor().await?);
+        let lesson = lesson.without_secrets(&self.redactor(&project).await?);
         if !store.put_lesson(&attempt, &project, &lesson, by).await? {
             return Err(RunsError::NoLesson { task });
         }
@@ -209,8 +208,39 @@ impl Runs {
         Ok(lessons)
     }
 
+    /// `lessons` as an agent of `project` is told of them. The person's words are kept as they
+    /// wrote them, and an older lesson may hold a value saved since: secrets are taken out here,
+    /// and what is stored stays.
+    pub async fn lessons_told(&self, project: &ProjectId) -> Result<Vec<Lesson>, RunsError> {
+        let hide = self.redactor(project).await?;
+        let mut lessons = self.lessons(project).await?;
+        for lesson in &mut lessons {
+            let mut texts = vec![&mut lesson.plan_title, &mut lesson.task_title];
+            texts.extend(
+                lesson
+                    .corrected
+                    .as_mut()
+                    .map(|corrected| &mut corrected.words),
+            );
+            texts.extend(lesson.stopped_by.as_mut());
+            texts.extend(lesson.plan_should_have_said.as_mut());
+            texts.extend(&mut lesson.missing);
+            for text in texts {
+                *text = hide.text(text);
+            }
+        }
+        Ok(lessons)
+    }
+
+    /// For the words that agents of `project` write into what Runs keeps, or are told of it.
+    pub(crate) async fn redactor(&self, project: &ProjectId) -> Result<Redactor, RunsError> {
+        let given = [Secrets::project_scope(project.as_str())];
+        Ok(self.inner.secrets.redactor(&given).await?)
+    }
+
     /// The person puts their own `words` over the lesson of `task`, for every version of its
-    /// plan. They stand over what the Planner writes later, until the person writes others.
+    /// plan. They stand over what the Planner writes later, until the person writes others, and
+    /// are stored as they are: nothing of what the person wrote is altered.
     pub async fn correct_lesson(
         &self,
         command: String,
@@ -224,11 +254,9 @@ impl Runs {
         }
         let input = serde_json::json!({ "project": project, "task": task, "words": words });
         let command = CommandContext::user(command, "run.correct_lesson", input);
-        let words = self.inner.secrets.redactor().await?.text(words);
+        let words = Some(words.to_owned());
         let store = &self.inner.store;
-        store
-            .say_of_lesson(command, project, task, Some(words))
-            .await?;
+        store.say_of_lesson(command, project, task, words).await?;
         let mut lessons = self.lessons(project).await?.into_iter();
         lessons
             .find(|lesson| lesson.task_id == *task)

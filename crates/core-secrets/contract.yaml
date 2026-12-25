@@ -60,9 +60,10 @@ functions:
   project_scope: public; the one place that names a project's scope `project/{id}`.
   project_secret_write, project_secret_removal, project_secrets: public; one project's secrets under its scope, any case and any name, reserved ones included. The names are listed without a master key too.
   resolve_project: public; a project's secrets in clear for its own processes; an empty scope needs no master key. The environment service drops the names that would route an agent.
-  redactor: public; the Redactor over the saved values of every scope, which Runs and Design pass each report, lesson and decision through before it is written. It is refused when a value cannot be read, since that one may be in the text.
-  Redactor: public; replaces each saved value of four characters or more by [secret NAME], in a stream (push, finish) or in a whole text (text), which also loses what has the shape of a token nobody saved, marked [hidden token]. A stream keeps such a shape: a person may run a command to read a token it prints.
-  hide_saved: public; one text through redactor.
+  redactor: public; (given) -> the Redactor for the words an agent writes or is told; given are the scopes whose values it may have been given. Runs and Design pass each report, lesson and decision through it before it is written, and again before an agent is told it. It is refused when a value of a given scope cannot be read (ProjectUnreadable names a project's), since that one may be in the text; one of another scope stops nothing. The values of MCP servers are never among the given.
+  Redactor: public; in a stream (push, finish) it replaces each saved value of four characters or more by [secret NAME]. In a whole text (text) it replaces, by the same mark, only a given value that looks like a secret - 16 characters or more, or 8 or more of two kinds - where it stands as a whole word, a random one anywhere; a value of another scope only when it is random and has 20 letters and digits or more, marked [hidden secret] without its name, so that nobody learns one by guessing; and what has the shape of a token nobody saved, marked [hidden token]. A text that went through it comes out of it again as it is. A stream keeps such a shape, since a person may run a command to read a token it prints.
+  hide_saved: public; one text through a Redactor given every scope, for what a program printed that only the person reads.
+  unreadable_of_project: public; the names of a project's secrets that no longer decrypt, for the person to save again; none without a master key, which the environment says by itself.
   validate_mcp_name: public; the MCP name rule beside validate_env_name, also checking a name whose value Extensions keeps unsent; 1..=128 of A-Z a-z 0-9 - _, reserved names refused.
   validate_env_name: Shared uppercase name validation including reserved names; removal checks the shape only.
 obligations:
@@ -93,10 +94,16 @@ obligations:
     tested_by: [mcp_values_round_trip_under_their_scope, mcp_value_absent_from_db_and_command_record]
   - rule: Prepared MCP writes expose a keyed fingerprint that changes with the value, never the value itself.
     tested_by: [mcp_write_fingerprint_is_keyed_and_value_sensitive]
-  - rule: A text that went through hide_saved holds no saved value of any scope, or it is refused.
-    tested_by: [a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused, a_secret_never_passes_whole_or_split_across_reads]
-  - rule: A whole text loses marked tokens, signed web tokens, private keys, what follows Bearer and a password inside an address; ordinary words, commit ids and long dashed names stay.
-    tested_by: [what_has_the_shape_of_a_secret_is_hidden_where_it_stands, ordinary_words_of_a_report_stay]
+  - rule: A whole text loses the given values that look like secrets, and keeps every ordinary word, also one that was saved as a value.
+    tested_by: [an_ordinary_word_saved_as_a_value_stays_in_a_text, what_looks_like_a_secret_is_replaced_where_it_is_a_whole_word, a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused, a_text_hidden_once_comes_out_as_it_is]
+    note: A given value that is short or plain, such as main or 3000, stays readable in a kept text; the page where a secret is saved says so. Not known either is a value written in another form, such as one encoded for an address.
+  - rule: What comes back changed tells an agent no guessable value of a scope it was not given.
+    tested_by: [another_scopes_value_goes_only_when_nobody_could_guess_it, another_projects_secrets_are_not_told_by_what_is_hidden]
+    note: So a guessable value of another scope, an MCP server's among them, passes where an agent writes it.
+  - rule: A stream loses each value of four characters or more, whole or split across reads.
+    tested_by: [a_secret_never_passes_whole_or_split_across_reads]
+  - rule: A whole text loses marked tokens, signed web tokens, a private key's own lines, the address of a Slack hook, what follows Bearer and a password inside an address; ordinary words, commit ids, long dashed names and a sentence that names a key's first line stay.
+    tested_by: [what_has_the_shape_of_a_secret_is_hidden_where_it_stands, a_private_key_goes_with_its_own_lines_only, ordinary_words_of_a_report_stay]
     note: A secret that was not saved here and has no such shape, such as a password that is an ordinary word, is not known and passes.
 agreements:
   - between: [set_env, provider_key_write]

@@ -585,24 +585,59 @@ impl Secrets {
         Self::open_env(keys, profile, rows)
     }
 
-    /// Takes every saved value of every scope out of what is kept of an agent's words. It fails
-    /// when a value cannot be read, rather than pass a text that may hold it.
-    pub async fn redactor(&self) -> Result<Redactor, SecretsError> {
+    /// For the words an agent writes, or is told: `given` are the scopes whose values it may
+    /// have been given, such as its project's and its profile's. It fails when one of those
+    /// values cannot be read, rather than pass a text that may hold it. A value of any other
+    /// scope is looked for only when it is long and random, and goes without its name, so that
+    /// nobody learns of another project's by guessing. One of those that cannot be read stops
+    /// nothing.
+    pub async fn redactor(&self, given: &[String]) -> Result<Redactor, SecretsError> {
         let rows = self.store.all_rows().await?;
-        if rows.is_empty() {
-            return Ok(Redactor::default());
-        }
-        let keys = self.keys()?;
-        let mut values = Vec::with_capacity(rows.len());
-        for (scope, name, sealed) in rows {
-            values.extend(Self::open_rows(keys, &scope, vec![(name, sealed)])?);
-        }
-        Ok(Redactor::new(&values))
+        self.redactor_over(rows, |scope| given.iter().any(|given| given == scope))
     }
 
-    /// `text` through `redactor`, for what a program printed.
+    /// `text` without the saved values of every scope, for what a program printed that only the
+    /// person reads.
     pub async fn hide_saved(&self, text: &str) -> Result<String, SecretsError> {
-        Ok(self.redactor().await?.text(text))
+        let rows = self.store.all_rows().await?;
+        Ok(self.redactor_over(rows, |_| true)?.text(text))
+    }
+
+    fn redactor_over(
+        &self,
+        rows: Vec<(String, String, Sealed)>,
+        given: impl Fn(&str) -> bool,
+    ) -> Result<Redactor, SecretsError> {
+        let (mut named, mut others) = (Vec::new(), Vec::new());
+        for (scope, name, sealed) in rows {
+            let value = self
+                .keys()
+                .and_then(|keys| Self::open_rows(keys, &scope, vec![(name, sealed)]));
+            match value {
+                Ok(value) if given(&scope) => named.extend(value),
+                Ok(value) => others.extend(value.into_iter().map(|(_, value)| value)),
+                Err(_) if !given(&scope) => {}
+                Err(SecretsError::Unreadable(name)) if scope.starts_with(PROJECT_SCOPE_PREFIX) => {
+                    return Err(SecretsError::ProjectUnreadable(name));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(Redactor::for_text(&named, &others))
+    }
+
+    /// Which of a project's secrets cannot be read any more, so that the person saves them again.
+    pub async fn unreadable_of_project(&self, project: &str) -> Result<Vec<String>, SecretsError> {
+        let scope = Self::project_scope(project);
+        let rows = self.store.rows(&scope).await?;
+        let Ok(keys) = self.keys() else {
+            return Ok(Vec::new());
+        };
+        let names = rows.into_iter().filter_map(|(name, sealed)| {
+            let read = Self::open_rows(keys, &scope, vec![(name.clone(), sealed)]);
+            read.is_err().then_some(name)
+        });
+        Ok(names.collect())
     }
 
     /// `open_rows` for a scope whose names reach an agent's environment.

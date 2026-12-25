@@ -106,7 +106,7 @@ impl Turns {
     /// revision of each: rules a screen must follow (phone format, permissions).
     async fn accepted_decisions(&self, p: &core_projects::ProjectId) -> Result<Value, TurnsError> {
         let mut latest = std::collections::BTreeMap::new();
-        for d in self.design.decisions(p).await? {
+        for d in self.design.decisions_told(p).await? {
             if d.state == DecisionState::Accepted {
                 latest.insert(d.id.clone(), d);
             }

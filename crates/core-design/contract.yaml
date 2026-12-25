@@ -372,13 +372,18 @@ functions:
       # The proposal stores the writer's principal id, and thread_id or grant_id (exactly one)
       # with the grant's connection_id, which the answer and decisions() return. A Planner's
       # card entry id is stored on the revision (entry_id), read as entry_ordinal. The four
-      # texts go through Secrets::redactor before the write, so the card has no secret either;
-      # when a saved value cannot be read the proposal is refused. The fingerprint is of the
+      # texts go through Secrets::redactor, given the project's scope, before the write, so the
+      # card has no secret either; when a saved value of the project cannot be read the proposal
+      # is refused, and another project's stops nothing. The fingerprint is of the
       # texts as they came. A revision's words never change once it is proposed: the person
       # accepts the very words that stay.
     decisions:
       signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
       # Every revision, ordered by the id's number, then version.
+    decisions_told:
+      signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
+      # decisions for an agent of the project: the four texts through the redactor, and what is
+      # stored stays.
     accept_decision:
       signature: "(&self, command_id: String, project: &ProjectId, id: &str, version: i64) -> Result<DecisionRecord, DesignError>"
       # The person, over HTTP. The store checks the approver (Grants::authorise_in) before
@@ -970,7 +975,8 @@ decisions:
     an_external_agent_proposes_a_decision_the_person_accepts, a_new_version_supersedes_the_accepted_one,
     a_stale_or_invalid_decision_is_refused, an_executor_cannot_propose_or_accept_a_decision,
     a_decision_replay_returns_the_original_revision, decisions_are_listed_and_accepted_over_http,
-    a_decision_is_kept_without_secrets]
+    a_decision_is_kept_without_secrets, another_projects_secrets_are_not_told_by_what_is_hidden,
+    an_accepted_decision_stays_and_is_told_without_a_secret_saved_later]
 
 elements:
   modules: [elements.rs, store/elements.rs]

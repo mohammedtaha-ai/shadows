@@ -799,6 +799,8 @@ async fn an_external_decision_accept_over_mcp() {
     )
     .await;
     assert_eq!(proposed["state"], "proposed", "{proposed}");
+    // Its words do not come back: changed, they would tell a guess at a secret right.
+    assert!(!proposed.to_string().contains("SQLite"), "{proposed}");
     let accepted = ok(
         &external,
         "decision_accept",

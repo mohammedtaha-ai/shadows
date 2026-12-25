@@ -304,6 +304,9 @@ impl From<core_secrets::SecretsError> for CoreError {
             SecretsError::NameInvalid(name) => Self::SecretNameInvalid(name),
             SecretsError::ValueInvalid(name) => Self::SecretValueInvalid(name),
             SecretsError::Unreadable(name) => Self::SecretUnreadable(name),
+            SecretsError::ProjectUnreadable(name) => {
+                Self::SecretUnreadable(format!("{name}, a secret of this project"))
+            }
             SecretsError::Unavailable | SecretsError::MasterKeyUnavailable(_) => {
                 Self::SecretsUnavailable
             }

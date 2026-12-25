@@ -334,21 +334,45 @@ async fn a_report_and_a_lesson_are_kept_without_secrets() {
     stopped(&f, (&f.workflow, 1), &words).await;
     explain(&f, &words).await.unwrap();
     let lesson = lessons(&f).await.remove(0);
-    let words = runs.correct_lesson("w".into(), &f.project, &lesson.task_id, words);
-    assert_eq!(words.await.unwrap().corrected.unwrap().words, kept);
-
+    // What Runs wrote: the report of the first attempt, and the lesson, which quotes the reports
+    // of the four that `stopped` puts in by hand.
     let texts: Vec<String> = sqlx::query_scalar(
-        "SELECT report FROM run_attempts UNION ALL SELECT not_verified_json FROM run_attempts
-         WHERE not_verified_json IS NOT NULL UNION ALL SELECT record_json FROM run_lessons
-         UNION ALL SELECT words FROM run_lesson_words",
+        "SELECT report FROM run_attempts WHERE id = ?1
+         UNION ALL SELECT not_verified_json FROM run_attempts WHERE id = ?1
+         UNION ALL SELECT record_json FROM run_lessons",
     )
+    .bind(reported.id.as_str())
     .fetch_all(f.storage.reader())
     .await
     .unwrap();
-    assert!(texts.len() >= 7, "{texts:?}");
+    assert_eq!(texts.len(), 3, "{texts:?}");
+    assert!(texts[2].contains("Report 1: Used "), "{texts:?}");
     for text in texts {
         assert!(!text.contains(SAVED) && !text.contains(TOKEN), "{text}");
         assert!(text.contains("[secret ORDER_KEY]"), "{text}");
     }
+
+    // The person's words are theirs: they stay as written, and an agent is told them without.
+    let corrected = runs.correct_lesson("w".into(), &f.project, &lesson.task_id, words.clone());
+    assert_eq!(corrected.await.unwrap().corrected.unwrap().words, words);
+    let memory = told(&f, &agent(&f, &f.project).await, "d1").await;
+    assert_eq!(memory["lessons"][0]["note"], kept);
+    assert_eq!(
+        lessons(&f).await[0].corrected.as_ref().unwrap().words,
+        words
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_draft_is_told_the_persons_words_whole() {
+    let f = learned().await;
+    let grant = agent(&f, &f.project).await;
+    let words = "كلمة ".repeat(400).trim().to_string();
+    let task = lessons(&f).await.remove(0).task_id;
+    let corrected = (f.core.runs()).correct_lesson("w".into(), &f.project, &task, words.clone());
+    corrected.await.unwrap();
+    let memory = told(&f, &grant, "d1").await;
+    assert_eq!(memory["lessons"][0]["note"], words);
     f.finish().await;
 }

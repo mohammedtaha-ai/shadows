@@ -87,7 +87,7 @@ impl Runs {
         let git = Git::at(&self.folder_of(&attempt).await?);
         let (sha, range) = self.verify(&git, &attempt, commit.trim()).await?;
         // After what refuses, so that a refusal names what the executor wrote.
-        let hide = self.inner.secrets.redactor().await?;
+        let hide = self.redactor(&attempt.project_id).await?;
         let reported = Reported {
             commit: sha.clone(),
             report: hide.text(report.trim()),

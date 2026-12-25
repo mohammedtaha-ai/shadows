@@ -18,9 +18,12 @@ use crate::ProjectState;
 /// At most this many of each kind, the newest first.
 const LESSONS: usize = 5;
 const DECISIONS: usize = 10;
-/// The room all notes share, in characters of the answer.
+/// The room all notes share, in characters of the answer, and what of it the lessons leave to
+/// the decisions.
 const ROOM: usize = 8_000;
-/// How much of one text is told, and of a title or a source.
+const DECISIONS_ROOM: usize = 3_000;
+/// How much of one text an agent wrote is told, and of a title or a source. The person's words
+/// over a lesson are told whole, or not at all when there is no room for them.
 const TEXT: usize = 400;
 const NAME: usize = 120;
 /// At most this many files looked for in one decision, and named as changed in one note.
@@ -30,9 +33,9 @@ const ABOUT: &str = "This project's history: lessons of tasks that stopped, and 
     person accepted. These are notes for you to check, not rules: each says where it came from \
     and its age, and files_changed_since names its files that changed after it; without that \
     name, none is known to have changed. Read the code before you rely on one, and tell the \
-    person when one no longer holds. not_shown counts older ones left out; decision_list has \
-    every decision. A name under unread could not be read now, which does not mean there is \
-    nothing.";
+    person when one no longer holds. not_shown counts those left out, for being older or for \
+    want of room; decision_list has every decision. A name under unread could not be read now, \
+    which does not mean there is nothing.";
 
 /// What starting a draft answers: the version, and what the project's earlier work left to know.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -103,8 +106,10 @@ impl ProjectState {
 
     async fn memory(&self, project: &ProjectId) -> Option<Memory> {
         let mut unread = Vec::new();
-        let (lessons, decisions) =
-            tokio::join!(self.runs.lessons(project), self.design.decisions(project));
+        let (lessons, decisions) = tokio::join!(
+            self.runs.lessons_told(project),
+            self.design.decisions_told(project)
+        );
         let lessons = lessons.unwrap_or_else(|error| {
             tracing::warn!(%error, "project_state.lessons_unread");
             unread.push("lessons");
@@ -139,10 +144,16 @@ impl ProjectState {
             not_shown: known,
             unread,
         };
-        let mut room = ROOM;
+        let left = if decisions.is_empty() {
+            0
+        } else {
+            DECISIONS_ROOM
+        };
+        let mut room = ROOM - left;
         for lesson in lessons {
             memory.keep(Note::of_lesson(lesson), &mut room, |m| &mut m.lessons);
         }
+        room += left;
         for (at, decision) in decisions.iter().enumerate() {
             let changed = changed.as_ref().map(|changed| &changed[at][..]);
             let note = Note::of_decision(decision, changed.unwrap_or_default());
@@ -203,8 +214,11 @@ impl Note {
     fn of_lesson(lesson: &Lesson) -> Self {
         let (written_by, note) = match (&lesson.corrected, &lesson.plan_should_have_said) {
             (Some(corrected), _) => (LessonAuthor::Person, corrected.words.clone()),
-            (None, Some(said)) => (LessonAuthor::Planner, said.clone()),
-            (None, None) => (LessonAuthor::Requests, lesson.missing.join("; ")),
+            (None, Some(said)) => (LessonAuthor::Planner, Self::cut(said, TEXT)),
+            (None, None) => {
+                let missing = Self::cut(&lesson.missing.join("; "), TEXT);
+                (LessonAuthor::Requests, missing)
+            }
         };
         let stopped_by = match written_by {
             LessonAuthor::Planner => lesson.stopped_by.as_deref(),
@@ -220,7 +234,7 @@ impl Note {
                 Self::cut(&lesson.task_title, NAME),
             ),
             title: None,
-            note: Self::cut(&note, TEXT),
+            note,
             written_by: Some(written_by),
             stopped_by: stopped_by.map(|text| Self::cut(text, TEXT)),
             ..Self::at(&lesson.recorded_at, changed)

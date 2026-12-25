@@ -668,6 +668,8 @@ impl Shadows {
                     args.plan_should_have_said,
                 )
                 .await
+                // Not the words, as with a decision: see `Told`.
+                .map(|lesson| json!({ "task": lesson.task, "recorded_at": lesson.recorded_at }))
                 .map_err(Refusal::from),
         )
     }
