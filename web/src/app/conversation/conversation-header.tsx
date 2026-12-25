@@ -32,7 +32,7 @@ export function ConversationHeader({ title, agent, role, details, status, contro
               <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
             </PopoverTrigger>
           </h1>
-          {agent !== undefined && <bdi className="min-w-0 shrink truncate text-xs text-muted-foreground">{agent}</bdi>}
+          {agent !== undefined && <bdi className="min-w-0 shrink truncate text-xs text-muted-foreground max-sm:hidden">{agent}</bdi>}
           <PopoverContent keepMounted align="start" aria-label={t('conversationDetails')} className="space-y-2"
             render={(props, state) => <div {...props} role={state.open ? 'dialog' : undefined} />}
           >

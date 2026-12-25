@@ -237,6 +237,7 @@ function Conversation({
                   key={id}
                   type="button"
                   aria-pressed={view === id}
+                  title={t(text)}
                   onClick={() => setView(id)}
                   className={cn(
                     'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
@@ -244,7 +245,8 @@ function Conversation({
                   )}
                 >
                   <Icon aria-hidden className="size-3.5" />
-                  <span>{t(text)}</span>
+                  {/* On a phone the two words leave no room for the title, and push the state over the bar's button. */}
+                  <span className="max-sm:sr-only">{t(text)}</span>
                 </button>
               ))}
             </div>}
