@@ -1,2 +1,5 @@
 export { FilePane, type FileView, type OpenFile } from './file-pane'
 export { FileDifferenceView } from './file-changes'
+export { findLines, type FoundLines, spanOf } from './find-lines'
+export type { LineNotes } from './pick-lines'
+export type { NumberedLine } from '@/app/conversation'

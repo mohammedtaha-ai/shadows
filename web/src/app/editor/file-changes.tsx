@@ -9,6 +9,7 @@ import { ReadLine } from '../read-line'
 import { SystemWords } from '../system-words'
 import { lineChanges } from './line-changes'
 import { editorMessages } from './messages'
+import { type LineNotes, PickLines } from './pick-lines'
 
 /** The most lines drawn of one comparison, as many as Core sends of its own. */
 const DRAWN = 2_000
@@ -34,11 +35,11 @@ export function TextChanges({ path, before, after }: { path: string; before: str
   return <Hunks hunks={hunks} cut={cut} />
 }
 
-function Hunks({ hunks, cut }: { hunks: readonly DiffHunk[]; cut: boolean }) {
+function Hunks({ hunks, cut, notes }: { hunks: readonly DiffHunk[]; cut: boolean; notes?: LineNotes | undefined }) {
   const t = useMessages(editorMessages)
   return (
     <div className="[&_[data-diff-frame]]:ms-0 [&_[data-diff-frame]]:mt-0">
-      <ToolDiff diff={hunks} />
+      {notes === undefined ? <ToolDiff diff={hunks} /> : <PickLines hunks={hunks} notes={notes} />}
       {cut && <p className="mt-1.5 text-xs text-muted-foreground">{t('cut')}</p>}
     </div>
   )
@@ -74,13 +75,13 @@ export function FileChanges({ projectId, path, saved, unsaved }: {
   )
 }
 
-/** What Core answered of one file's difference: its lines, or why there are none. */
-export function FileDifferenceView({ difference }: { difference: FileDifference }) {
+/** What Core answered of one file's difference: its lines, or why there are none. `notes` stand beneath its lines. */
+export function FileDifferenceView({ difference, notes }: { difference: FileDifference; notes?: LineNotes }) {
   const t = useMessages(editorMessages)
   // A new file with nothing in it has a hunk and no line; one whose permissions alone changed has neither.
   if (difference.state === 'changed') return difference.hunks.every(hunk => hunk.lines.length === 0)
     ? <p className="text-sm text-muted-foreground">{t(difference.cut ? 'cut' : 'noLine')}</p>
-    : <Hunks hunks={difference.hunks} cut={difference.cut} />
+    : <Hunks hunks={difference.hunks} cut={difference.cut} notes={notes} />
   if (difference.state === 'unread') return <Trouble words={`${t('unreadDifference')} ${t(`git_${difference.reason}`)}`} message={difference.message} />
   if (difference.state === 'unreadable') return <Trouble words={t(`is_${difference.reason}`)} message={difference.message} />
   return <p className="text-sm text-muted-foreground">{t(`dif_${difference.state}`)}</p>

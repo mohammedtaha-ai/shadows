@@ -28,7 +28,8 @@ routes:
 
 exports:
   FilePane: "one open file. Its owner keys it by project, path and the moment it was opened, and keeps `view`"
-  FileDifferenceView: "the lines of one FileDifference, or why there are none; it asks Core for nothing, so a review of other work can draw its own"
+  FileDifferenceView: "the lines of one FileDifference, or why there are none; it asks Core for nothing, so a review of other work can draw its own. With `notes` a person can point at its lines, and what the caller draws stands beneath them"
+  findLines: "where the lines a note was written on stand in a difference now: on their own numbers with the same text, or at the one other place that reads the same; null rather than a guess"
 
 invariants:
   - id: seen-before-overwritten

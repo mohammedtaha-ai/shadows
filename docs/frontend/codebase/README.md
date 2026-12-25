@@ -358,6 +358,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/editor/text-box.tsx` | A plain text of code in a box with its line numbers | `web/src/app/editor/contract.yaml` |
 | `web/src/app/editor/line-changes.ts` | The lines that differ between two texts, as hunks | `web/src/app/editor/contract.yaml` |
 | `web/src/app/editor/file-changes.tsx` | What changed in one file, unsaved then uncommitted | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/find-lines.ts` | Where some lines of a difference stand, also after their file changed | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/find-lines.test.ts` | Finding lines again in a changed file | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/pick-lines.tsx` | A difference whose lines a person can point at | `web/src/app/editor/contract.yaml` |
 | `web/src/app/editor/clash-view.tsx` | The choice between the disk's text or the person's when both changed | `web/src/app/editor/contract.yaml` |
 | `web/src/app/editor/what-stands-there.tsx` | What a path is when it is not a text to edit | `web/src/app/editor/contract.yaml` |
 | `web/src/app/editor/external-editors.ts` | The address that opens a file in the person's own editor | `web/src/app/editor/contract.yaml` |
@@ -380,6 +383,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/tool-group.tsx` | A run of tool calls drawn as one line of framed rows | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/step-waits.tsx` | The mark of a tool call the person has not allowed yet | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/tool-diff.tsx` | An edit's hunks drawn with line numbers | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/numbered-lines.ts` | The number each line of a hunk has on both sides of a change | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/conflict-notice.tsx` | An executor's contract conflict copied into its notice, linked to the attempt's Report | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/notice-item.tsx` | A notice from an executor or Shadows drawn as an activity item | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-blocks.ts` | Groups a turn's activity rows into boxes, split at the Planner's text | `web/src/app/conversation/contract.yaml` |
