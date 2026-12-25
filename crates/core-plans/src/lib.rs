@@ -66,10 +66,10 @@ pub use dependencies::{LinkedTask, TaskParent, TaskPreview};
 pub use map::{MapLink, MapPlan, PlanMap};
 pub use model::{
     AcceptanceItem, Approved, DecisionPin, DeliveryOutcome, DeliveryPart, DeliveryRequirement,
-    DraftReadiness, DraftStarted, EditOutcome, LastEdit, Link, LinkKind, LiveFrozen, LiveTask,
-    LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing, PlanOutline, PlanState,
-    PlanTask, PlanVersions, TaskContent, TaskDelivery, TaskId, TaskOutline, VersionLine,
-    WorkflowId, WorkflowState, WrittenBy,
+    DraftReadiness, DraftStarted, EditOutcome, LastEdit, LatestDraft, Link, LinkKind, LiveFrozen,
+    LivePlan, LiveTask, LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing,
+    PlanOutline, PlanState, PlanTask, PlanVersions, TaskContent, TaskDelivery, TaskId, TaskOutline,
+    VersionLine, WorkflowId, WorkflowState, WrittenBy,
 };
 pub use model::{PlanSummary, TaskSummary};
 pub use ops::{PlanOp, TaskFields};

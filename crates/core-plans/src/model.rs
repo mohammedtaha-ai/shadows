@@ -563,3 +563,31 @@ pub struct DraftReadiness {
     pub bindings: Vec<crate::Problem>,
     pub missing: Vec<DeliveryRequirement>,
 }
+
+impl DraftReadiness {
+    /// Nothing of the draft's own keeps the person from approving it.
+    pub fn ready(&self) -> bool {
+        self.blockers.is_empty() && self.bindings.is_empty() && self.missing.is_empty()
+    }
+}
+
+/// An Active plan's latest version, while it is a Draft.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LatestDraft {
+    pub project_id: ProjectId,
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    pub title: String,
+    /// The conversation that wrote it last; `None` for an external agent's.
+    pub thread_id: Option<core_threads::ThreadId>,
+    pub updated_at: String,
+}
+
+/// The approved version an Active plan's work goes by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivePlan {
+    pub project_id: ProjectId,
+    pub plan_id: PlanId,
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+}

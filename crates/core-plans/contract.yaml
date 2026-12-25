@@ -489,7 +489,8 @@ functions:
         Problem, missing missing_delivery_requirements over effective_parts and
         plan_outcome_ids_in. Approval keeps its answers in that order (STAGE_BLOCKED for the
         first missing link, the bindings error, PlanInvalid), so the menu never offers an
-        approval approve would refuse.
+        approval approve would refuse. DraftReadiness::ready says all three are empty.
+    latest_drafts: "(&self) -> Result<Vec<LatestDraft>, PlansError>; every Active plan whose latest version is a Draft, by project then plan"
     map: "(&self, project: &ProjectId) -> Result<PlanMap, PlansError>"
     list:
       signature: "(&self, project: &ProjectId, archived: bool) -> Result<Vec<PlanListing>, PlansError>"
@@ -746,6 +747,8 @@ shared_in_transaction:
   write_content: Private store entry used within the owner transaction.
   project_event_payload_in: Events projects plan identifiers in its journal read snapshot.
   workflow_in_project_in: "(conn, workflow, project) -> Result<bool, StorageError>; Turns reads focus membership in its snapshot."
+  live_plans_in: "(conn) -> Vec<LivePlan>; Runs' standing read: each Active plan's highest Frozen version, every project's"
+  task_titles_in: "(conn, tasks: &[(WorkflowId, u32)]) -> HashMap<(WorkflowId, u32), String>; Runs' standing read: the named tasks' titles, a divided task's parts included, one gone left out"
   execution_plan_in: "(tx, workflow, version) -> Result<ExecutionPlan, PlansError>; Runs' Start preflight snapshot and its admission write, and an addition's write: the version with its linked tasks (version_in), another version number NotFound, and its refusal checked Archived, then NotFrozen, then Superseded (any next version, Draft or Frozen)."
   version_in: "(conn, workflow) -> Result<Plan, PlansError>; Plans' own execution_plan_in, and Runs' executor choice save (its newest-version and task-id checks, in the pre-check read and again in the write): the workflow's version with its linked tasks, read inside the caller's transaction"
   apply_design_links_in: Owner entry in the caller transaction; design links rules.
@@ -1265,6 +1268,7 @@ modules:
   store/split.rs: the parts' rows; an approval carries them to each task approved unchanged
   live_versions.rs: the Active plans' live versions
   store/live_versions.rs: reading live versions in one snapshot
+  store/standing.rs: drafts, live versions and task titles read over every project at once
   store/phase_refs.rs: Exact phase target resolution
   store/phase_projection.rs: Pinned foreign-phase previews
   phases.rs: Ordered phase contracts
