@@ -50,3 +50,24 @@ async fn the_person_opens_a_file_saves_it_and_meets_a_newer_one() {
     assert!(git["state"].is_string());
     shut_down_app(app).await;
 }
+
+/// A file at the bound whose every byte JSON writes as two: axum's own 2 MB would refuse
+/// the save, and the person would lose the edit.
+#[tokio::test]
+async fn the_largest_file_can_be_saved() {
+    let folder = tempfile::tempdir().unwrap();
+    let app = test_app_at(folder.path()).await;
+    let project = app.core.projects().get(&app.project).await.unwrap();
+    let file = std::path::Path::new(&project.directory.unwrap()).join("notes.txt");
+    let before = "\"\n".repeat(shadows_core::MAX_FILE_BYTES as usize / 2);
+    std::fs::write(&file, &before).unwrap();
+    let open = format!("/api/projects/{}/code/file?path=notes.txt", app.project);
+    let (status, opened) = call(&app, "GET", &open, None).await;
+    assert_eq!((status, opened["state"].as_str()), (200, Some("text")));
+
+    let after = format!("'{}", &before[1..]);
+    let (status, saved) = save(&app, &fresh_command(), &opened["hash"], &after).await;
+    assert_eq!((status, saved["outcome"].as_str()), (200, Some("saved")));
+    assert!(std::fs::read_to_string(&file).unwrap() == after);
+    shut_down_app(app).await;
+}
