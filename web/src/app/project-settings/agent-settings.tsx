@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery, saveProjectAnswer, setAgentTools } from '@/api/projects'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
+import { ReadLine } from '../read-line'
 import { RoleIcon } from '../role-icon'
 import { SavingSwitch } from '../saving-switch'
 import { DesignerSettings } from './designer-settings'
@@ -37,7 +38,8 @@ const FALLBACK_CLI: Record<Role, Cli> = { planner: 'claude-code', ui_ux: 'codex'
 export function AgentSettings({ projectId, role = 'planner', cli, panel = 'access' }: AgentSettingsProps) {
   const t = useMessages(projectSettingsMessages)
   const names = useSettingNames()
-  const catalog = useQuery(conversationRolesQuery(projectId)).data
+  const roles = useQuery(conversationRolesQuery(projectId))
+  const catalog = roles.data
   const project = useQuery(projectsQuery).data?.find(p => p.id === projectId)
   const change = useChangeProjectSettings()
   const listed = catalog?.roles.find(entry => entry.id === role)
@@ -96,6 +98,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           </button>
         ))}
       </div>
+      <ReadLine read={roles} reading={t('rolesReading')} unread={t('rolesUnread')} />
       {unknownRole && (
         <p role="status" className="text-sm text-muted-foreground">
           {t('unknownRole')}

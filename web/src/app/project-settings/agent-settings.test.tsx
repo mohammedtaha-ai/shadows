@@ -66,6 +66,21 @@ it('keeps_each_instruction_draft_in_its_scope', async () => {
   expect(field('Codex designer instructions')!.value).toBe('')
 })
 
+it('says that what each agent can run in could not be read, and reads it again when asked', async () => {
+  let lost = true
+  const table = answers()
+  const roles = table['GET /api/projects/p1/conversation-roles']
+  table['GET /api/projects/p1/conversation-roles'] = () => lost
+    ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }) : Response.json(roles)
+  const view = (app = await startApp(page, table))
+  await until(() => view.text().includes('could not be read'))
+  // Nothing was learnt of the agent, so it is not told as one the project does not have.
+  expect(view.text()).not.toContain('does not list this agent')
+  lost = false
+  choose(view, 'Retry')
+  await until(() => !view.text().includes('could not be read'))
+})
+
 it('says a reason several access rows share once, and keeps a different one on its row', async () => {
   const shared = 'Isolated access for this role has not been verified.'
   const own = 'Needs a newer CLI.'
