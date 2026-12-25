@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
-import { useFocusReturn } from './focus-return'
+import { useFocusReturn } from '../focus-return'
 
 function daemonCode(error: unknown): string | null {
   return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null

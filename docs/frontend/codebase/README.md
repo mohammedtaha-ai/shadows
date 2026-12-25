@@ -66,7 +66,8 @@ boundaries do not exempt their sources from the other architecture rules.
 | `shell` | `app/shell/**, app/start-screen.tsx, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
 | `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/rows.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, design, new-project, project, shell, sidebar, i18n` |
 | `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx` | `-` | `api, ui, shared, home, shell, workflows, i18n` |
-| `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, ui, shared, conversation, design, environment, tasks, terminal, workflows, i18n, browser` |
+| `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, stream, ui, shared, conversation, design, editor, environment, tasks, terminal, workflows, i18n, browser` |
+| `editor` | `app/editor/**` | `app/editor/index.ts` | `app/editor/contract.yaml` | `api, ui, shared, conversation, i18n` |
 | `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, navigation, new-project, panels, project, settings, i18n` |
 | `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared, i18n` |
 | `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared, panels, i18n, browser, desktop` |
@@ -81,7 +82,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api, desktop` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts, desktop/capabilities.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts, app/setting-names-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts` | `-` | `api, stream, ui, i18n, home` |
+| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/places-in-text.ts, app/places-in-text.test.ts, app/first-change.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/setting-names-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/first-change.ts, app/places-in-text.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts` | `-` | `api, stream, ui, i18n, home` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
@@ -121,6 +122,7 @@ above.
 - `web/src/app/agreements`
 - `web/src/app/conversation`
 - `web/src/app/design`
+- `web/src/app/editor`
 - `web/src/app/project-state`
 - `web/src/app/new-project`
 - `web/src/app/project-settings`
@@ -285,6 +287,24 @@ it is that folder's `contract.yaml`.
 | `web/src/app/focus-return.ts` | Where the keyboard goes when the control it was on is disabled or gone | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/forget-deleted.ts` | Drops unsent words whose conversation was deleted from another place | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/kept-words.ts` | Unsent words in this browser's storage, one record for each place | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/kept-edits.ts` | Unsaved text of a project's files in this browser's storage | `web/src/app/kept-words.ts` |
+| `web/src/app/open-file.ts` | Opening one of the project's files from wherever its path is written | `web/src/app/editor/contract.yaml` |
+| `web/src/app/file-path.tsx` | A path of the project that opens its file when pressed | `web/src/app/open-file.ts` |
+| `web/src/app/places-in-text.ts` | Finds the files a text names, with their lines | `web/src/app/open-file.ts` |
+| `web/src/app/first-change.ts` | The line where an edit begins | `web/src/app/open-file.ts` |
+| `web/src/app/sentence.tsx` | A sentence that holds names from the machine | `web/src/app/read-line.tsx` |
+| `web/src/app/system-words.tsx` | What the system said of a failure, folded under the page's sentence | `web/src/app/error-line.tsx` |
+| `web/src/app/editor/index.ts` | Expose app/editor public capabilities | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/messages.ts` | Bilingual phrases for an open file | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/file-pane.tsx` | One file of the project open in a pane | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/use-project-file.ts` | One open file: the disk's text, the person's over it, the save between them | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/text-box.tsx` | A plain text of code in a box with its line numbers | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/line-changes.ts` | The lines that differ between two texts, as hunks | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/file-changes.tsx` | What changed in one file, unsaved then uncommitted | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/clash-view.tsx` | The choice between the disk's text or the person's when both changed | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/what-stands-there.tsx` | What a path is when it is not a text to edit | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/external-editors.ts` | The address that opens a file in the person's own editor | `web/src/app/editor/contract.yaml` |
+| `web/src/app/editor/external-editor.tsx` | The way from an open file to the person's own editor | `web/src/app/editor/contract.yaml` |
 | `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words until the person returns | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/unsent-message.ts` | Holds what an open conversation's message box has unsent | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/project-picker.tsx` | Picks the project a new conversation starts in | `web/src/app/conversation/contract.yaml` |
@@ -317,6 +337,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/stop-executor.tsx` | Executor stop confirmation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/reply-code.tsx` | A word of code in a reply, which opens the file it names | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply.ts` | Transient streamed reply text with its lifetime | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/soft-breaks.ts` | A reply's single newlines as line breaks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/proposal-approval.tsx` | Render proposal status, attribution, approval control, errors | `web/src/app/design/contract.yaml` |
@@ -746,8 +767,15 @@ it is that folder's `contract.yaml`.
 | `web/src/app/panels/changes-panel.tsx` | What changed in the project's files | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/conversation-slot.tsx` | The place in a tab that the open conversation fills | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/executors-panel.tsx` | The project's executor runs in the side panel | `web/src/app/panels/panel.ts` |
-| `web/src/app/panels/file-tree.ts` | The project's file list as the rows of a tree | `web/src/app/panels/files-panel.tsx` |
-| `web/src/app/panels/files-panel.tsx` | The project's files as a tree | `web/src/app/panels/panel.ts` |
+| `web/src/app/panels/file-list.tsx` | The project's files as a tree to choose from | `web/src/app/panels/files-panel.tsx` |
+| `web/src/app/panels/file-tree.ts` | The project's file list as the rows of a tree | `web/src/app/panels/file-list.tsx` |
+| `web/src/app/panels/files-panel.tsx` | The project's files beside the page: the list, or the open file | `web/src/app/panels/panel.ts` |
+| `web/src/app/panels/files-state.ts` | What the files panel keeps for a session | `web/src/app/panels/files-panel.tsx` |
+| `web/src/app/panels/folder-branch.tsx` | Where the project's folder stands in git | `web/src/app/panels/changes-panel.tsx` |
+| `web/src/app/panels/folder-changes.tsx` | The folder's files that are not committed | `web/src/app/panels/changes-panel.tsx` |
+| `web/src/app/panels/unsaved-notice.tsx` | Says that a file left with unsaved text is kept, not saved | `web/src/app/panels/panels-provider.tsx` |
+| `web/src/app/panels/use-fresh-folder.ts` | Reads the project's folder again after something may have written there | `web/src/app/panels/files-panel.tsx` |
+| `web/src/app/panels/what-for-link.tsx` | The way from a file to what the project knows about it | `web/src/app/panels/files-panel.tsx` |
 | `web/src/app/panels/index.ts` | Expose app/panels public capabilities | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/layouts.ts` | The side panel's layout of each session, kept in this browser | `web/src/app/panels/panels-provider.tsx` |
 | `web/src/app/panels/messages.ts` | Bilingual phrases for the side panel | `web/src/app/panels/panel-dock.tsx` |
@@ -808,7 +836,10 @@ session; the day's dashboard is `/today`.
 - `app/home/`: the day's page, the projects page, and what waits or runs across projects (`feed.ts`).
 - `app/panels/`: the side panel on every project page. **A new panel is one entry in `registry.ts`**;
   `panel.ts` says what an entry is. A panel only the open conversation can fill (its details, its edits, a
-  subagent) is drawn by the conversation into the shell's tab through `PanelContent`.
+  subagent) is drawn by the conversation into the shell's tab through `PanelContent`. A conversation given no
+  layout of its own starts with its project's.
+- `app/editor/`: one file of the project, open in the files panel. **A page that shows a path draws it with
+  `FilePath` or `OpenFileButton`** (`app/file-path.tsx`); the panels' provider answers the press.
 - `app/command-palette/`: Ctrl/Cmd+K goes to any page, conversation, plan, project, panel or setting by name.
 
 Core sends its stages, modes, roles and efforts by id with an English name. `app/setting-names.ts` is the one

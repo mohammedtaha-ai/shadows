@@ -17,7 +17,7 @@ import { conversationMessages } from './conversation-messages'
 import { anchorWriteKey, anchorWriteRefused, carrySend } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import { DRAFT_SESSION_MODEL } from './draft-session'
-import { openWithFocus } from './focus-return'
+import { openWithFocus } from '../focus-return'
 import { draftSent, keptDraft, takeDraft } from './kept-drafts'
 
 /** The API requires a title; the first message and harness supply its meaningful replacements. */

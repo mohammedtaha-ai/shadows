@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { stopTurn } from '@/api/threads'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
-import { useFocusReturn } from './focus-return'
+import { useFocusReturn } from '../focus-return'
 import type { Turn } from './turn-state'
 
 export function useStop(running: Turn | null) {

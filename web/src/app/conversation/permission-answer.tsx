@@ -8,7 +8,7 @@ import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { useMoment } from '../moment'
 import { conversationMessages } from './conversation-messages'
-import { useFocusReturn } from './focus-return'
+import { useFocusReturn } from '../focus-return'
 
 type Option = WaitingPermission['options'][number]
 
