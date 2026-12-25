@@ -81,6 +81,9 @@ struct AssistantWaiting {
     link: String,
     since: String,
     blocks_agent: bool,
+    /// A result that cannot enter the person's branch as it is. Its page says why: the reason
+    /// can name files of the project.
+    held_back: bool,
     data: Written,
 }
 
@@ -174,6 +177,7 @@ impl AssistantProject {
                 link: row.at.link(id, Some(row.kind)),
                 since: at(row.since),
                 blocks_agent: row.blocks_agent,
+                held_back: row.held.is_some(),
                 data: Written {
                     agent: row.agent.map(|agent| cut(&agent, TITLE)),
                     ..Written::titled(&row.title)
@@ -318,6 +322,7 @@ mod tests {
     use core_plans::WorkflowId;
     use core_runs::AttemptId;
     use core_threads::ThreadId;
+    use core_workspaces::Held;
 
     fn project(id: &str) -> ProjectId {
         ProjectId::from_recorded(id.into())
@@ -396,6 +401,19 @@ mod tests {
         let mut told = serde_json::to_value(&waiting.rows[0]).unwrap();
         told.as_object_mut().unwrap().remove("data");
         assert!(!told.to_string().contains("ignore"));
+    }
+
+    #[test]
+    fn a_result_held_back_is_told_as_held_and_names_no_file() {
+        let mut clinic = named("p1", "Clinic");
+        clinic.waiting.truncate(1);
+        clinic.waiting[0].kind = WaitingKind::Result;
+        clinic.waiting[0].held = Some(Held::YourEdits {
+            files: vec!["patients/noor.txt".into()],
+        });
+        let read = AssistantStanding::of(standing(vec![clinic]), &[project("p1")]);
+        assert!(read.projects[0].waiting.rows[0].held_back);
+        assert!(!serde_json::to_string(&read).unwrap().contains("noor.txt"));
     }
 
     /// The same places as `web/src/app/home/place.ts` opens them at.
