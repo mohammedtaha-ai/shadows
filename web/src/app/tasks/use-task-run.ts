@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { type Attempt, type ExecutorInput, type TaskRun, attemptsQuery, invalidateExecutorChoices,
   invalidateRuns, markTaskDone, saveTaskRunAnswer, setTaskExecutor, startAttempt, stopAttempt, taskRunQuery } from '@/api/runs'
+import { chooseTaskTier, saveTaskTier, type TaskTier } from '@/api/workflows'
 import { ApiError } from '@/api/error'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
 
@@ -19,6 +20,7 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
   const startCommand = useRef<Command | null>(null)
   const doneCommand = useRef<Command | null>(null)
   const executorCommand = useRef<Command | null>(null)
+  const tierCommand = useRef<Command | null>(null)
 
   const refresh = () => { invalidateRuns(queryClient) }
 
@@ -77,5 +79,17 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
     onError: (error) => { if (answered(error)) doneCommand.current = null },
   })
 
-  return { run, attempts, start, stop, done, executor }
+  const tier = useMutation({
+    mutationFn: (chosen: TaskTier['chosen']) => {
+      tierCommand.current = attemptFor(tierCommand.current, { chosen })
+      return chooseTaskTier(workflowId, task, tierCommand.current.commandId, chosen)
+    },
+    onSuccess: async (answer) => {
+      tierCommand.current = null
+      await saveTaskTier(queryClient, workflowId, answer)
+    },
+    onError: (error) => { if (answered(error)) tierCommand.current = null },
+  })
+
+  return { run, attempts, start, stop, done, executor, tier }
 }

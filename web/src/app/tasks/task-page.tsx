@@ -17,6 +17,7 @@ import { ExecutorSettings } from './executor-settings'
 import { ReportTab } from './report-tab'
 import { RunTab } from './run-tab'
 import { SplitPanel } from './split-panel'
+import { TaskCare } from './task-care'
 import { TaskHeader } from './task-header'
 import { useTaskRun } from './use-task-run'
 
@@ -37,7 +38,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
 }) {
   const t = useMessages(tasksMessages)
   const plan = useQuery(planQuery(workflowId))
-  const { run, attempts, start, stop, done, executor } = useTaskRun(workflowId, version, taskNumber)
+  const { run, attempts, start, stop, done, executor, tier } = useTaskRun(workflowId, version, taskNumber)
   // A link to one attempt's report (`#attempt-<id>`) opens the Report tab.
   const hash = useLocation({ select: (l) => l.hash })
   const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? 'Report' : 'Details')
@@ -54,6 +55,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   }
   const planTask = plan.data.tasks.find((t) => t.number === taskNumber)
   if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">{t('taskMissing', { task: taskLabel(taskNumber) })}</div>
+  const care = plan.data.tiers?.find(one => one.task === taskNumber)
   const latest = run.data.latest
   const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
   const all = latest ? [latest, ...history] : history
@@ -71,6 +73,10 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }}
         onReport={() => { setSelected(null); setTab('Report') }} />
+      {care !== undefined && !run.data.done && <div className="mx-auto w-full max-w-5xl px-4 pb-3 sm:px-8">
+        <TaskCare care={care} pending={tier.isPending} error={tier.error}
+          choose={plan.data.plan_state === 'Active' ? chosen => { tier.mutate(chosen) } : undefined} />
+      </div>}
       <div className="mx-auto w-full max-w-5xl px-4 pb-3 empty:hidden sm:px-8">
         <ReadLine read={run} reading={t('taskLoading')} unread={t('taskUnread')} />
       </div>

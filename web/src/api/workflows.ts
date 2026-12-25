@@ -56,6 +56,13 @@ export function savePlanAnswer(client: QueryClient, plan: Plan) {
   return writeSaved(client, workflowKeys.plan(plan.id), plan)
 }
 
+/** Lays one task's care over the plan already read; its parts' own come with TaskTierChosen. */
+export function saveTaskTier(client: QueryClient, workflowId: string, tier: TaskTier) {
+  return writeSaved<Plan>(client, workflowKeys.plan(workflowId), plan => plan && {
+    ...plan, tiers: plan.tiers?.map(one => one.task === tier.task ? tier : one),
+  })
+}
+
 export function invalidatePlanProgress(client: QueryClient, workflowId: string, version: number): void {
   void client.invalidateQueries({ queryKey: workflowKeys.progress(workflowId, version) })
 }
@@ -80,6 +87,8 @@ export type Plan = components['schemas']['Plan']
 export type PlanDelivery = components['schemas']['PlanDelivery']
 
 export type PlanTask = components['schemas']['PlanTask']
+/** How much could go wrong with one task: what its files say, and the person's choice over it. */
+export type TaskTier = components['schemas']['TaskTier']
 export type Phase = components['schemas']['Phase']
 export type PhaseEndpoint = components['schemas']['PhaseEndpoint']
 
@@ -166,6 +175,13 @@ export function approvePlan(
       body: { command_id: commandId, expected_revision: expectedRevision },
     }),
   )
+}
+
+/** Chooses how much care a task gets; null gives it back to what its files say. */
+export function chooseTaskTier(workflowId: string, task: number, commandId: string, tier: TaskTier['chosen']): Promise<TaskTier> {
+  return unwrap(client.PUT('/api/workflows/{id}/tasks/{task}/tier', {
+    params: { path: { id: workflowId, task } }, body: { command_id: commandId, tier },
+  }))
 }
 
 export function editBindings(id: string, command_id: string, expected_revision: number,

@@ -739,6 +739,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/executor-limits.tsx` | What an executor may do on its own, said where it is started | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-limits-messages.ts` | Bilingual words of what an executor may do on its own | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-limits.test.tsx` | What a person reads about the executor before they start it | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/task-care.tsx` | How much care a task gets, with the person's choice of another | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/task-care-messages.ts` | Bilingual words of a task's care, its reasons included | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/task-care.test.tsx` | What a person reads of a task's care, with what their choice does to it | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/details-tab.tsx` | The Details tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-settings.tsx` | Editing a task's saved executor choice | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/run-tab.tsx` | Executor thread entry for the task page | `web/src/app/tasks/contract.yaml` |

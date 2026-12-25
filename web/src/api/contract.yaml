@@ -291,6 +291,7 @@ plans:
   getPlanMap: "(projectId: string) -> Promise<PlanMap>"
   approvePlan: "(workflowId: string, commandId: string, expectedRevision: number) ->
       Promise<Approved>"
+  chooseTaskTier: "(workflowId: string, task: number, commandId: string, tier: Tier | null) -> Promise<TaskTier>; null gives the task back to what its files say; saveTaskTier lays the answer over the plan read"
   editBindings: "(id: string, command_id: string, expected_revision: number, ops: PlanOp[]) ->
       Promise<EditOutcome>"
 
@@ -901,8 +902,8 @@ code_operations:
 
 workflows_operations:
   owner: workflows.ts
-  operations: "listPlans getPlanVersions archivePlan unarchivePlan getPlan getPlanProgress getPlanMap approvePlan editBindings"
-  types: "PlanOp Plan PlanTask PlanLink LinkedTask PlanMap MapPlan PlanListing PlanVersions TaskProgress WrittenBy Approved; generated schema aliases"
+  operations: "listPlans getPlanVersions archivePlan unarchivePlan getPlan getPlanProgress getPlanMap approvePlan chooseTaskTier editBindings"
+  types: "PlanOp Plan PlanTask TaskTier PlanLink LinkedTask PlanMap MapPlan PlanListing PlanVersions TaskProgress WrittenBy Approved; generated schema aliases"
   transport: "transport/index.ts owns the shared generated client and error mapping"
 
 agreements_operations:
