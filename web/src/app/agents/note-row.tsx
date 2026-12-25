@@ -1,7 +1,7 @@
 // One job: one note an agent kept: reading it, correcting it, and forgetting it.
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { agentMemoryQuery, correctNote, forgetNote, type MemoryNote } from '@/api/agent-reading'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { Button } from '@/components/ui/button'
@@ -10,15 +10,29 @@ import { ConfirmPanel } from '../confirm-panel'
 import { ErrorLine } from '../error-line'
 import { useMoment } from '../moment'
 import { TextArea } from './form-field'
+import { agentsMessages } from './messages'
 import { readingMessages } from './reading-messages'
 
-/** What the person is writing, and the text it was written over. */
-interface Draft { text: string; base: string }
+/** What the person is writing, the text it is written over, and the text it began from. */
+interface Draft { text: string; base: string; from: string }
+
+const focusSelf = (element: HTMLElement | null) => element?.focus()
+const focusFirstButton = (element: HTMLElement | null) => element?.querySelector('button')?.focus()
+
+/** Once `open` ends, the keyboard goes on from the button that opened it. */
+function useFocusAfter(open: boolean, back: RefObject<HTMLButtonElement | null>) {
+  const was = useRef(false)
+  useEffect(() => {
+    if (was.current && !open) back.current?.focus()
+    was.current = open
+  }, [open, back])
+}
 
 export function NoteRow({ slug, note, onEditing, onForgotten }: {
   slug: string
   note: MemoryNote
-  onEditing: (editing: boolean) => void
+  /** `written`: the text differs from what it began from. */
+  onEditing: (editing: boolean, written: boolean) => void
   onForgotten: () => void
 }) {
   const t = useMessages(readingMessages)
@@ -30,7 +44,11 @@ export function NoteRow({ slug, note, onEditing, onForgotten }: {
   const [forgetting, setForgetting] = useState(false)
   const name = note.path.split('/').at(-1) ?? note.path
   const about = note.state === 'text' ? /^---\r?\n[^]*?^description:\s*(.+)$/m.exec(note.text)?.[1] : undefined
-  const edit = (next: Draft | null) => { setDraft(next); onEditing(next !== null) }
+  const edit = (next: Draft | null) => { setDraft(next); onEditing(next !== null, next !== null && next.text !== next.from) }
+  const reading = useRef<HTMLButtonElement>(null)
+  const forget = useRef<HTMLButtonElement>(null)
+  useFocusAfter(draft !== null, reading)
+  useFocusAfter(forgetting, forget)
 
   return (
     <li className="space-y-2 px-3 py-2">
@@ -42,11 +60,11 @@ export function NoteRow({ slug, note, onEditing, onForgotten }: {
           <p className="text-xs text-muted-foreground">{t('noteWhen', { date: moment(note.modified_at) })}</p>
         </div>
         <div className="flex shrink-0 gap-1">
-          <Button type="button" size="sm" variant="ghost" aria-expanded={open} aria-controls={body} disabled={draft !== null}
+          <Button ref={reading} type="button" size="sm" variant="ghost" aria-expanded={open} aria-controls={body} disabled={draft !== null}
             aria-label={t(open ? 'noteCloseNamed' : 'noteReadNamed', { name })} onClick={() => { setOpen(!open); setSaved(false) }}>
             {open ? t('noteClose') : t('noteRead')}
           </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={draft !== null || forgetting}
+          <Button ref={forget} type="button" size="sm" variant="ghost" disabled={draft !== null || forgetting}
             aria-label={t('noteForgetNamed', { name })} onClick={() => setForgetting(true)}>{t('noteForget')}</Button>
         </div>
       </div>
@@ -60,7 +78,7 @@ export function NoteRow({ slug, note, onEditing, onForgotten }: {
                 {note.state === 'text' && note.text}
               </pre>
               <Button type="button" size="sm" variant="outline" onClick={() => {
-                if (note.state === 'text') edit({ text: note.text, base: note.hash })
+                if (note.state === 'text') edit({ text: note.text, base: note.hash, from: note.text })
                 setSaved(false)
               }}>{t('noteCorrect')}</Button>
               {saved && <p role="status" className="text-xs text-muted-foreground">
@@ -85,6 +103,7 @@ function Correction({ slug, path, name, draft, onChange, onSaved }: {
   onSaved: () => void
 }) {
   const t = useMessages(readingMessages)
+  const form = useMessages(agentsMessages)
   const client = useQueryClient()
   const attempt = useRef<Attempt | null>(null)
   const save = useMutation({
@@ -107,13 +126,13 @@ function Correction({ slug, path, name, draft, onChange, onSaved }: {
       event.preventDefault()
       if (!save.isPending) save.mutate(draft)
     }}>
-      <TextArea aria-label={t('noteText', { name })} dir="auto" rows={8} value={draft.text} disabled={save.isPending}
+      <TextArea ref={focusSelf} aria-label={t('noteText', { name })} dir="auto" rows={8} value={draft.text} disabled={save.isPending}
         onChange={event => onChange({ ...draft, text: event.target.value })} />
       {save.error !== null && <ErrorLine error={save.error} />}
       {save.data?.outcome === 'not_done' && <NotDone message={save.data.message} />}
       {refused !== null && (there == null
         ? <p role="alert" className="text-xs text-warning">{t('noteGone')}</p>
-        : <div role="alert" className="space-y-2 rounded-md border border-border p-2 text-xs">
+        : <div ref={focusSelf} tabIndex={-1} role="alert" className="space-y-2 rounded-md border border-border p-2 text-xs">
           <p className="text-warning">{t('noteChanged')}</p>
           {there.state === 'text'
             ? <pre dir="auto" className="max-h-48 overflow-auto text-start font-sans whitespace-pre-wrap [overflow-wrap:anywhere]">{there.text}</pre>
@@ -122,7 +141,7 @@ function Correction({ slug, path, name, draft, onChange, onSaved }: {
             <Button type="button" size="sm" variant="outline" onClick={() => onChange(null)}>{t('noteTakeTheirs')}</Button>
             {there.state === 'text' && <Button type="button" size="sm" variant="outline" disabled={save.isPending}
               onClick={() => {
-                const over = { text: draft.text, base: there.hash }
+                const over = { ...draft, base: there.hash }
                 onChange(over)
                 save.mutate(over)
               }}>{t('noteKeepMine')}</Button>}
@@ -134,6 +153,7 @@ function Correction({ slug, path, name, draft, onChange, onSaved }: {
         </Button>
         <Button type="button" size="sm" variant="outline" disabled={save.isPending} onClick={() => onChange(null)}>{t('noteCancel')}</Button>
       </div>
+      {draft.text !== draft.from && !save.isPending && <p role="status" className="text-xs font-medium text-warning">{form('unsavedOrCancel')}</p>}
     </form>
   )
 }
@@ -165,11 +185,11 @@ function Forgetting({ slug, note, name, onClose, onForgotten }: {
     },
   })
   const question = t('forgetQuestion', { name })
-  if (forget.data?.outcome === 'changed') return <div className="space-y-2">
+  if (forget.data?.outcome === 'changed') return <div key="changed" ref={focusFirstButton} className="space-y-2">
     <p role="alert" className="text-xs text-warning">{t('forgetChanged')}</p>
     <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('noteClose')}</Button>
   </div>
-  return <>
+  return <div key="ask" ref={focusFirstButton} className="space-y-2">
     <ConfirmPanel
       question={question} description={<>{t(note.index ? 'forgetIndex' : 'forgetNote')} {t('forgetCannot')}</>}
       error={forget.error} confirmLabel={t('noteForget')} pending={forget.isPending} pendingLabel={t('noteForgetting')}
@@ -177,7 +197,7 @@ function Forgetting({ slug, note, name, onClose, onForgotten }: {
       presentation={{ kind: 'inline', ariaLabel: question, className: 'grid gap-3 rounded-md border border-destructive-border p-3', heading: true }}
     />
     {forget.data?.outcome === 'not_done' && <NotDone message={forget.data.message} />}
-  </>
+  </div>
 }
 
 function NotDone({ message }: { message: string }) {

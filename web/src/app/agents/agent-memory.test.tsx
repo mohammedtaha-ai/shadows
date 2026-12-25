@@ -66,6 +66,28 @@ it('text being written stays when its note leaves the folder', async () => {
   expect(area()?.value).toBe('Likes coffee')
 })
 
+it('a half-written correction is left by its own Save or Cancel only', async () => {
+  const app = (open = await page({
+    'GET /api/aylul/agents/aylul/memory': kept(note('tea.md', 'Likes tea')),
+    'PUT /api/aylul/agents/aylul': {},
+  }))
+  const escape = () => act(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  await until(() => app.button('Read tea.md') !== undefined)
+  press(app, 'Read tea.md')
+  press(app, 'Correct')
+  expect(document.activeElement).toBe(area())
+  typeInto(area()!, 'Likes coffee')
+  escape()
+  expect(app.button('Back')?.disabled).toBe(true)
+  press(app, 'Save agent')
+  await until(() => app.bodies.length === 1 && app.button('Save agent') !== undefined)
+  expect(area()?.value).toBe('Likes coffee')
+  press(app, 'Cancel')
+  expect(document.activeElement).toBe(app.button('Close tea.md'))
+  escape()
+  await until(() => document.querySelector('[role="dialog"]') === null)
+})
+
 it('forgetting asks once, says what it cannot undo, and takes the note off the page', async () => {
   let memory = kept(note('MEMORY.md', '- [Tea](tea.md)'), note('tea.md', 'Likes tea'))
   const app = (open = await page({
@@ -78,6 +100,9 @@ it('forgetting asks once, says what it cannot undo, and takes the note off the p
   await until(() => app.button('Forget tea.md') !== undefined)
   press(app, 'Forget tea.md')
   expect(app.bodies).toEqual([])
+  act(() => (document.activeElement as HTMLElement).click())
+  expect(document.activeElement).toBe(app.button('Forget tea.md'))
+  press(app, 'Forget tea.md')
   const question = document.querySelector('[role="group"][aria-label="Forget tea.md?"]')
   expect(question?.textContent).toContain('does not reach a conversation that already used the note')
   act(() => [...question!.querySelectorAll('button')].find(button => button.textContent === 'Forget')?.click())

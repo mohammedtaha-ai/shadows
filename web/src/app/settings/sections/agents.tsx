@@ -1,6 +1,7 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
+import { useCallback, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { agentsQuery, providersQuery, providerPresetsQuery } from '@/api/aylul-profiles'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,9 @@ import { useOpenSettings } from '@/app/navigation'
 import { Ltr, useMessages } from '@/i18n'
 import { accountMessages } from '../account-messages'
 
-export function AgentsSection() {
+export function AgentsSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: boolean) => void }) {
+  const [unsaved, setUnsaved] = useState(false)
+  const report = useCallback((now: boolean) => { setUnsaved(now); onUnsavedChange?.(now) }, [onUnsavedChange])
   const t = useMessages(accountMessages)
   const binding = useCompanionBinding()
   const agents = useQuery(agentsQuery)
@@ -31,8 +34,9 @@ export function AgentsSection() {
   // After a failed refresh the list, or the form being filled in, stays under the reason.
   if (slug === 'new' || selected) return <div className="space-y-4">
     {unread}
-    <Button type="button" variant="ghost" aria-label={t('back')} onClick={onDone}><ArrowLeft aria-hidden className="rtl:-scale-x-100" /></Button>
-    <AgentForm key={slug} slug={slug === 'new' ? null : slug!} onDone={onDone} />
+    <Button type="button" variant="ghost" aria-label={t('back')} disabled={unsaved} onClick={onDone}><ArrowLeft aria-hidden className="rtl:-scale-x-100" /></Button>
+    <AgentForm key={slug} slug={slug === 'new' ? null : slug!} onDone={onDone}
+      unsaved={unsaved} onUnsavedChange={report} />
   </div>
   return <div className="space-y-4">
     {unread}

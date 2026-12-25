@@ -27,11 +27,17 @@ import { useOpenSettings } from '@/app/navigation'
 import { Ltr, useMessages } from '@/i18n'
 import { agentsMessages } from './messages'
 
-export function AgentForm({ slug, onDone }: { slug: string | null; onDone: () => void }) {
+/** `unsaved`, as `onUnsavedChange` last told it: a correction half written, which saving the agent must not leave. */
+export function AgentForm({ slug, onDone, unsaved = false, onUnsavedChange }: {
+  slug: string | null
+  onDone: () => void
+  unsaved?: boolean
+  onUnsavedChange?: (unsaved: boolean) => void
+}) {
   const agent = useQuery(agentsQuery).data?.agents.find(agent => agent.slug === slug)
   return <div className="space-y-6">
-    <AgentFields key={slug ?? 'new'} slug={slug} onDone={onDone} />
-    {slug !== null && agent && <><AgentReading key={`read-${slug}`} slug={slug} /><AgentMemory key={`memory-${slug}`} slug={slug} /><AgentExtensions slug={slug} /><AgentEnv slug={slug} /><DeleteAgent slug={slug} name={agent.name} onDone={onDone} /></>}
+    <AgentFields key={slug ?? 'new'} slug={slug} onDone={() => { if (!unsaved) onDone() }} />
+    {slug !== null && agent && <><AgentReading key={`read-${slug}`} slug={slug} /><AgentMemory key={`memory-${slug}`} slug={slug} onUnsavedChange={onUnsavedChange} /><AgentExtensions slug={slug} /><AgentEnv slug={slug} /><DeleteAgent slug={slug} name={agent.name} onDone={onDone} /></>}
   </div>
 }
 

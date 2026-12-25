@@ -5,7 +5,7 @@ export const readingMessages = defineMessages({
   en: {
     // What it may read
     readTitle: 'What it may read',
-    readWhat: 'All off until you choose. For a project you switch on, it can read what waits for you, what is working, and what stopped and why. It cannot approve, answer or change anything there, or open files.',
+    readWhat: 'All off until you choose. For a project you switch on, it can read what waits for you, what is working, and what stopped and why. This gives it no way to approve, answer, change anything there or open files. Commands it runs on this computer are apart from this choice: they follow the mode of its conversation.',
     readLeaves: 'What it reads leaves this computer: project names, questions and causes go to {provider}, this agent\'s provider.',
     readLeavesUnknown: 'What it reads leaves this computer: project names, questions and causes go to this agent\'s provider.',
     readTakeBack: 'Switching a project off counts from its next reading, in an open conversation too. What it already said stays in the conversation.',
@@ -66,7 +66,7 @@ export const readingMessages = defineMessages({
   },
   ar: {
     readTitle: 'ما يقرؤه من مشاريعك',
-    readWhat: 'كلها مغلقة حتى تختار. في المشروع الذي تفتحه له يقرأ ما ينتظرك وما يعمل وما توقّف ولماذا. لا يوافق ولا يجيب ولا يغيّر شيئًا هناك، ولا يفتح الملفات.',
+    readWhat: 'كلها مغلقة حتى تختار. في المشروع الذي تفتحه له يقرأ ما ينتظرك وما يعمل وما توقّف ولماذا. لا يتيح له هذا أن يوافق أو يجيب أو يغيّر شيئًا هناك أو يفتح الملفات. أما الأوامر التي يشغّلها على هذا الجهاز فلا يحكمها هذا الاختيار، بل وضع محادثته.',
     readLeaves: 'ما يقرؤه يخرج من هذا الجهاز: أسماء المشاريع والأسئلة والأسباب تصل إلى {provider}، مزوّد هذا الوكيل.',
     readLeavesUnknown: 'ما يقرؤه يخرج من هذا الجهاز: أسماء المشاريع والأسئلة والأسباب تصل إلى مزوّد هذا الوكيل.',
     readTakeBack: 'إغلاق مشروع يسري من قراءته التالية، وفي المحادثة المفتوحة أيضًا. وما قاله قبل ذلك يبقى في المحادثة.',

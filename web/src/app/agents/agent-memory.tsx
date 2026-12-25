@@ -1,7 +1,7 @@
 // One job: what an agent remembers: what Shadows tells it at each opening, and the notes in its folder.
 
 import { useQuery } from '@tanstack/react-query'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { agentMemoryQuery, assistantToldQuery, type AgentMemory as Memory, type MemoryNote } from '@/api/agent-reading'
 import { useOpenSettings } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
@@ -11,21 +11,30 @@ import { ErrorLine } from '../error-line'
 import { NoteRow } from './note-row'
 import { readingMessages } from './reading-messages'
 
-export function AgentMemory({ slug }: { slug: string }) {
+/** A note being corrected, and whether the person changed its text yet. */
+interface Correcting { note: MemoryNote; written: boolean }
+
+export function AgentMemory({ slug, onUnsavedChange }: { slug: string; onUnsavedChange?: (unsaved: boolean) => void }) {
   const t = useMessages(readingMessages)
+  const [correcting, setCorrecting] = useState<Correcting[]>([])
+  const unsaved = correcting.some(({ written }) => written)
+  useEffect(() => {
+    onUnsavedChange?.(unsaved)
+    return () => onUnsavedChange?.(false)
+  }, [unsaved, onUnsavedChange])
   return (
     <section aria-label={t('memoryTitle')} className="space-y-4">
       <div className="space-y-1">
         <h2 className="text-sm font-medium">{t('memoryTitle')}</h2>
         <p className="text-xs text-muted-foreground">{t('memoryHint')}</p>
       </div>
-      <Told slug={slug} />
-      <Notes slug={slug} />
+      <Told slug={slug} unsaved={unsaved} />
+      <Notes slug={slug} correcting={correcting} onCorrecting={setCorrecting} />
     </section>
   )
 }
 
-function Told({ slug }: { slug: string }) {
+function Told({ slug, unsaved }: { slug: string; unsaved: boolean }) {
   const t = useMessages(readingMessages)
   const told = useQuery(assistantToldQuery(slug))
   const openSettings = useOpenSettings()
@@ -40,7 +49,7 @@ function Told({ slug }: { slug: string }) {
             </Words>
             <Words title={t('toldAdded')} text={told.data.added} none={t('toldNothing')}>
               {t('toldAddedWhere')}{' '}
-              <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => openSettings('account')}>
+              <Button type="button" variant="link" size="sm" className="h-auto p-0" disabled={unsaved} onClick={() => openSettings('account')}>
                 {t('toldOpenAccount')}
               </Button>
             </Words>
@@ -63,14 +72,17 @@ function Words({ title, text, none, children }: { title: string; text: string | 
   )
 }
 
-function Notes({ slug }: { slug: string }) {
+function Notes({ slug, correcting, onCorrecting }: {
+  slug: string
+  correcting: Correcting[]
+  onCorrecting: (change: (now: Correcting[]) => Correcting[]) => void
+}) {
   const t = useMessages(readingMessages)
   const memory = useQuery(agentMemoryQuery(slug))
   const heading = useRef<HTMLHeadingElement>(null)
   // A note being corrected stays on the page when it leaves the folder: the person's text is in it.
-  const [held, setHeld] = useState<MemoryNote[]>([])
   const notes = memory.data?.notes ?? []
-  const rows = [...notes, ...held.filter(note => !notes.some(there => there.path === note.path))]
+  const rows = [...notes, ...correcting.map(({ note }) => note).filter(note => !notes.some(there => there.path === note.path))]
   return (
     <div className="space-y-2">
       <h3 ref={heading} tabIndex={-1} className="text-sm text-muted-foreground outline-none">{t('notesTitle')}</h3>
@@ -81,8 +93,8 @@ function Notes({ slug }: { slug: string }) {
         <Keeping memory={memory.data} />
         {rows.length > 0 && <ul className="divide-y divide-border rounded-md border border-border">
           {rows.map(note => <NoteRow key={note.path} slug={slug} note={note}
-            onEditing={editing => setHeld(held => [
-              ...held.filter(other => other.path !== note.path), ...(editing ? [note] : [])])}
+            onEditing={(editing, written) => onCorrecting(now => [
+              ...now.filter(other => other.note.path !== note.path), ...(editing ? [{ note, written }] : [])])}
             onForgotten={() => heading.current?.focus()} />)}
         </ul>}
         {memory.data.unread.length > 0 && <div role="group" aria-label={t('notesUnread')} className="space-y-1">
