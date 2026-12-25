@@ -81,7 +81,7 @@ export function Entry({
   const names = useSettingNames()
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
-    if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} />
+    if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} answerable={readOnly !== true} />
     return (
       <div className="flex justify-end">
         <div className="flex max-w-[82%] flex-col items-end gap-2">

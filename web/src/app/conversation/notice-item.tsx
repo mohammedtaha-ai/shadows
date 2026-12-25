@@ -106,12 +106,14 @@ function Report({ text }: { text: string }) {
 }
 
 /** A notice from an executor, or from Shadows itself. `body` is shown only when the card is missing or unreadable. */
-export function NoticeItem({ body, card, recheck = null, projectId = '', sender = 'Executor' }: {
+export function NoticeItem({ body, card, recheck = null, projectId = '', sender = 'Executor', answerable = false }: {
   body: string
   card: AgentNotice | null
   recheck?: RecheckNotice | null
   projectId?: string
   sender?: 'Executor' | 'Shadows'
+  /** The page has this conversation's message box. */
+  answerable?: boolean
 }) {
   const say = useMessages(activityMessages)
   const [open, setOpen] = useState(true)
@@ -180,7 +182,7 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
               </div>}
               {(left || card.outcome === 'failed') && (saved.length === 0 || !!card.left_files?.length)
                 && <LeftFiles files={card.left_files ?? null} />}
-              {conflict !== null && <ConflictNotice conflict={conflict} attemptId={card.attempt_id} />}
+              {conflict !== null && <ConflictNotice conflict={conflict} attemptId={card.attempt_id} answerable={answerable} />}
             </>
           )}
         </div>

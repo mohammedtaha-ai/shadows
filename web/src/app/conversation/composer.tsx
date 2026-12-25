@@ -302,7 +302,8 @@ export function Composer({
     },
     receive: ({ text, images: offered }) => {
       clearAttempt()
-      if (text !== '') setPrompt(now => now.trim() === '' ? text : `${now.trimEnd()}\n\n${text}`)
+      // Pressed again, what names the thing is there already.
+      if (text !== '') setPrompt(now => now.trim() === '' ? text : now.includes(text.trim()) ? now : `${now.trimEnd()}\n\n${text}`)
       if (offered.length > 0) addImages(offered)
       messageBox.current?.focus()
     },
