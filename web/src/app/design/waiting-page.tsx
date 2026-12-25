@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import {
   acceptDecision, approveMapProposal, approveRoadmapProposal, approveVisionProposal,
@@ -10,6 +10,7 @@ import {
 import { ApiError } from '@/api/error'
 import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
+import { adrift } from '../focus-return'
 import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
 import { kindLabels, waitingIdentity, type Say } from './waiting-item'
@@ -56,7 +57,11 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   const [selected, setSelected] = useState<{ key: string; index: number }>()
   const selectedIndex = items.findIndex(item => waitingIdentity(item) === selected?.key)
   const index = selectedIndex < 0 ? (selected?.index ?? 0) % Math.max(items.length, 1) : selectedIndex
-  const current = items[index]
+  /** The proposal being declined: it stays until its reason has reached the conversation. */
+  const [held, setHeld] = useState<WaitingItem | null>(null)
+  const heldNow = held && items.find(item => waitingIdentity(item) === waitingIdentity(held))
+  const current = heldNow ?? held ?? items[index]
+  const waits = held === null || heldNow !== undefined
   const attempt = useRef<Attempt | null>(null)
   const respond = useMutation({
     mutationFn: ({ item, answer, commandId }: { item: WaitingItem; answer: Answer; commandId: string }) =>
@@ -66,11 +71,20 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   })
   const select = (item: WaitingItem, position: number) => setSelected({ key: waitingIdentity(item), index: position })
   const submit = (answer: Answer) => {
-    if (!current || respond.isPending) return
+    if (!current || respond.isPending) return Promise.resolve(false)
     select(current, index)
     attempt.current = attemptFor(attempt.current, { projectId, item: waitingIdentity(current), answer })
-    respond.mutate({ item: current, answer, commandId: attempt.current.commandId })
+    return respond.mutateAsync({ item: current, answer, commandId: attempt.current.commandId }).then(() => true, () => false)
   }
+  const place = useRef<HTMLDivElement>(null)
+  const shown = current && waitingIdentity(current)
+  const answered = useRef<string | undefined>(undefined)
+  // The answered card took the pressed button with it: the keyboard goes to the next one.
+  useEffect(() => {
+    if (answered.current === undefined || answered.current === shown) return
+    answered.current = undefined
+    if (adrift()) place.current?.focus()
+  }, [shown])
   const error = respond.error
   const stale = error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'DECISION_STALE'
   const next = current ? nextKinds(items, current, t) : ''
@@ -78,19 +92,32 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
     <div className="mx-auto max-w-3xl space-y-5">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-xl font-semibold">{t('waitingForYou')}</h1>
-        {current && <p aria-live="polite" className="text-sm text-muted-foreground">{t('position', { index: index + 1, total: items.length })}</p>}
+        {current && waits && <p aria-live="polite" className="text-sm text-muted-foreground">{t('position', { index: index + 1, total: items.length })}</p>}
       </header>
       {query.isPending && <p role="status">{t('loadingProposals')}</p>}
       {query.error && <ErrorLine error={query.error} />}
       {stale ? <p role="alert" className="text-sm text-destructive-foreground">{t('decisionChanged')}</p>
         : error && <ErrorLine error={error} />}
-      {current && <WaitingCard item={current} projectId={projectId} busy={respond.isPending}
-        onAccept={() => submit('accept')} onDecline={() => submit('decline')}
-        onSkip={() => {
-          const position = (index + 1) % items.length
-          select(items[position], position)
-          respond.reset()
-        }} />}
+      <div ref={place} tabIndex={-1} className="outline-none">
+        {current && <WaitingCard key={shown} item={current} projectId={projectId} waits={waits} busy={respond.isPending}
+          onAccept={() => {
+            answered.current = shown
+            void submit('accept')
+          }}
+          onDecline={() => {
+            answered.current = shown
+            setHeld(current)
+            return submit('decline')
+          }}
+          onDeclined={() => setHeld(null)}
+          onSkip={() => {
+            setHeld(null)
+            respond.reset()
+            if (items.length === 0) return
+            const position = (index + (waits ? 1 : 0)) % items.length
+            select(items[position], position)
+          }} />}
+      </div>
       {next && <p className="text-sm text-muted-foreground">{t('nextKinds', { kinds: next })}</p>}
       {query.data && !current && <div className="space-y-2">
         <p>{t('nothingWaiting')}</p>

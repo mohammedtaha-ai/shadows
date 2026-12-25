@@ -5,7 +5,8 @@ import { ProposalApproval } from './proposal-approval'
 import type { ThreadEntry } from '@/api/threads'
 import { approveVisionProposal, declineVisionProposal, type VisionProposal } from '@/api/design'
 import { visionProposalsQuery } from '@/api/design'
-import { VISION_FIELDS, itemLabel } from './vision-fields'
+import { visionHeading, visionName } from './proposal-name'
+import { VISION_FIELDS } from './vision-fields'
 import { useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
 
@@ -32,15 +33,11 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     approvedSuffix: live => live.item_id ? ` · ${live.item_id}` : '',
   })
   if (snapshot === null) return <p dir="auto">{entry?.body}</p>
-  const label = itemLabel(snapshot.field, t)
-  const action = t({ add: 'actionAdd', edit: 'actionEdit', remove: 'actionRemove' }[snapshot.action] as 'actionAdd')
   return <article
     data-vision-proposal={snapshot.id}
     className={panelVariants({ className: 'space-y-3' })}
   >
-    <h3 className="text-sm font-semibold text-foreground">
-      {action} {label}{snapshot.item_id ? ` · ${snapshot.item_id}` : ''}
-    </h3>
+    <h3 className="text-sm font-semibold text-foreground">{visionHeading(snapshot, t)}</h3>
     {snapshot.action === 'edit' && (
       <del
         dir="auto"
@@ -54,6 +51,8 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     </p>
     {actions ?? <ProposalApproval
       approval={approval}
+      threadId={(entry ?? proposal)?.thread_id ?? null}
+      name={visionName(snapshot, t)}
       buttonLabel={t('approve')}
       textClass="text-xs text-muted-foreground"
     />}

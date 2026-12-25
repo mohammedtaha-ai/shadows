@@ -681,8 +681,9 @@ map_layers: 'Map cards show each part folder and layer places, not-used reasons 
 proposal_approval:
   owner: "useProposalApproval in use-proposal-approval.ts owns the live proposal read, command attempt, approval mutation and status text for all three cards"
   signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, declineProposal?, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
-  result: "projectId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, queryError, approvalError, submit, submitDecline"
-  decline: "Each card passes its decline call (vision, map, roadmap), so a Planner's pending card offers Decline beside Approve in the conversation; Decline shows for a readable live Pending, outdated or not, keeps its own command id across an unchanged retry, and refreshes the design cache. Why (Nabd live run, 2026-12-21): a Planner card had only Approve and the queue lists external proposals only."
+  result: "projectId, proposalId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, approving, queryError, approvalError, submit, submitDecline"
+  decline: "Each card passes its decline call (vision, map, roadmap), so a Planner's pending card offers Decline beside Approve in the conversation; Decline shows for a readable live Pending, outdated or not, keeps its own command id across an unchanged retry, and refreshes the design cache."
+  reason: "app/decline.tsx, here, on the decision card and in the queue. Core's refusal carries no reason, so the words follow it as the person's next message to the conversation that proposed it (queueMessage, so it waits behind a running turn), naming the proposal; the button says so. Nothing is sent unless Core declined. Words that did not arrive stay on the card, also after a reload, and go again as the same message. A proposal from outside has no conversation and is declined without a reason."
   attribution: "An external approval names the record's connection through connectionsQuery, with an external agent as the fallback."
   rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve and Decline side by side, query error and approval error"
   content: "Each card owns its snapshot parser, title and domain content; vision supplies its live approved item suffix, map supplies its waiver button label"
@@ -696,7 +697,7 @@ waiting_link:
 
 waiting_queue:
   page: "waiting-page.tsx holds the project stream and draws a single item from Core's waiting snapshot."
-  actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write."
+  actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write. A declined item stays until its reason has reached its conversation or is dropped."
   answered: "No longer waiting is folded initially. It draws Core's answered rows, order and outcomes directly and names the connection that approved an item."
   source: "proposed-by.tsx names who proposed each current and answered item: 'From the Planner · <conversation title>', linked to its card at #entry-<entry_ordinal> (the conversation alone when the ordinal is null), or 'From <connection name>' for an external agent. A Planner item is one with thread_id."
   outcomes: "Withdrawn reads 'Withdrawn by the Planner' or 'Withdrawn by <connection>'; Outdated says to ask the Planner for a Planner item and its agent otherwise. A card in the conversation reads Withdrawn when its record has withdrawn_at (use-proposal-approval.ts, decision-proposal-card.tsx), and ProposalWithdrawn refreshes the design queries (stream/refresh.ts)."

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
+import { roadmapHeading, roadmapName } from './proposal-name'
 import {useQuery} from '@tanstack/react-query'
 import type { ThreadEntry } from '@/api/threads'
 import {approveRoadmapProposal,declineRoadmapProposal,type OutcomeContent,type RoadmapProposal} from '@/api/design'
@@ -22,8 +23,6 @@ function snapshot(entry:ThreadEntry): RoadmapProposal | null {
   return card as unknown as RoadmapProposal
 }
 
-const titles = {first:'firstRoadmap',add:'addOutcome',change:'changeOutcome',remove:'removeOutcome'} as const
-
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
 export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
   entry?:ThreadEntry;proposal?:RoadmapProposal;projectId:string; actions?: ReactNode}) {
@@ -38,7 +37,7 @@ export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
     data-roadmap-proposal={proposed.id}
     className={panelVariants({ className: 'space-y-4' })}
   >
-    <h3 className="font-semibold text-foreground">{t(titles[proposed.action])}</h3>
+    <h3 className="font-semibold text-foreground">{roadmapHeading(proposed.action, t)}</h3>
     {proposed.old && <section
       aria-label={t('currentOutcome')}
       className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"
@@ -56,7 +55,8 @@ export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
         first={proposed.action==='first'}
       />
     )}
-    {actions ?? <ProposalApproval approval={approval} buttonLabel={t('approveRoadmap')} textClass="text-sm" />}
+    {actions ?? <ProposalApproval approval={approval} threadId={(entry ?? proposed).thread_id ?? null} name={roadmapName(proposed, t)}
+      buttonLabel={t('approveRoadmap')} textClass="text-sm" />}
   </article>
 }
 

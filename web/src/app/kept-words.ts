@@ -42,10 +42,13 @@ export interface Written {
 const PREFIX = 'shadows.unsent.'
 const THREAD = 'thread:'
 const DRAFT = 'draft:'
+const CARD = 'card:'
 /** The place of a conversation's words. */
 export const threadPlace = (threadId: string) => THREAD + threadId
 /** The place of a draft's words; `about` is JSON that names its project or agent. */
 export const draftPlace = (about: string) => DRAFT + about
+/** The place of words written on a card of a conversation, such as why its proposal is declined; `about` names the card. */
+export const cardPlace = (threadId: string, about: string) => `${CARD}${threadId}:${about}`
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000
 /** Characters for all places together: a fifth of what a browser allows, so its other choices still fit. */
 const ROOM = 1_000_000
@@ -149,6 +152,7 @@ function forget(key: string) {
 /** The conversation was deleted, and its unsent words go with it. Archiving it keeps them. */
 export function forgetThread(threadId: string): void {
   forget(PREFIX + threadPlace(threadId))
+  for (const card of places(CARD)) if (threadOfCard(card) === threadId) forget(PREFIX + CARD + card)
 }
 
 /** The project was removed. Its conversations went before it; what is left are its drafts. */
@@ -161,7 +165,9 @@ export function forgetProject(projectId: string): void {
 }
 
 /** The conversations this browser keeps words for. */
-export const threadsWithWords = (): string[] => places(THREAD)
+export const threadsWithWords = (): string[] => [...new Set([...places(THREAD), ...places(CARD).map(threadOfCard)])]
+
+const threadOfCard = (card: string) => card.slice(0, card.indexOf(':'))
 
 function places(kind: string): string[] {
   try {

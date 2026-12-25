@@ -84,7 +84,7 @@ focus_return:
   tested_by: focus-return.test.tsx
 kept_words:
   owner: web/src/app/kept-words.ts
-  rule: "Unsent words are written to this browser's storage, one record a place, because sent messages already lie on this machine in plain text and words lost to a reload cost the person more. A record goes the moment its words are sent or cleared, or 30 days after they last changed."
+  rule: "Unsent words are written to this browser's storage, one record a place, because sent messages already lie on this machine in plain text and words lost to a reload cost the person more. A record goes the moment its words are sent or cleared, or 30 days after they last changed. What is written on a card for its conversation (cardPlace) is a record of that conversation too."
   deleted: "A deleted conversation takes its words with it, and a removed project its drafts': at once where the person deletes it, and for a conversation deleted from another place when its page shows that, or when a message box first shows after a page load (forget-deleted.ts asks Core about each kept conversation). Archiving keeps them, and so does a Core that did not answer."
   bounds: "All records together stay under a million characters. A browser that is full, blocked or given more still holds the words in the page, and the box says that a reload would lose them."
   windows: "Two windows on one place are one box: each shows what the other wrote last. A window that writes before it was told of the other's words keeps both texts."
@@ -1781,6 +1781,6 @@ codex_in_conversation:
 agent_reply_cards: Executor-authored question replies render as Reply from task agent or No reply from task agent, with the original question and plain reply or failure reason. Waiting messages use the same title; copy uses the reply or reason. Malformed cards keep the body fallback.
 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
-decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action."
+decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action. Its reason: proposal_approval.reason in app/design/contract.yaml."
 
 executor_stop: The side panel's Executors confirm Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.

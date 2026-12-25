@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef } from 'react'
 
 /** A key pressed now would reach nothing. */
-function adrift(): boolean {
+export function adrift(): boolean {
   const at = document.activeElement
   return at === null || at === document.body || at.matches(':disabled')
 }
 
 /** Back to `control` while it can still be used, else to the message box, once the page has
  * drawn. Focus the person has put elsewhere stays there. */
-function returnFocus(control: HTMLElement | null): void {
+export function returnFocus(control: HTMLElement | null): void {
   requestAnimationFrame(() => {
     if (!adrift()) return
     const usable = control !== null && control.isConnected && !control.matches(':disabled')

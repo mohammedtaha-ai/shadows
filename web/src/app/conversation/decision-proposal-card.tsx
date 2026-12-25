@@ -10,9 +10,11 @@ import type { ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { panelVariants } from '@/components/ui/panel'
 import { useMessages } from '@/i18n'
+import { Decline } from '../decline'
 import { ErrorLine } from '../error-line'
+import { useFocusReturn } from '../focus-return'
 import { conversationMessages } from './conversation-messages'
-import { ApprovedBy } from '@/app/design'
+import { ApprovedBy, decisionName } from '@/app/design'
 
 interface Snapshot { id: string; version: number; title: string; decision: string; rationale: string; source: string }
 
@@ -33,12 +35,14 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
   const accept = useMutation({
     mutationFn: (sent: { id: string; version: number; commandId: string }) =>
       acceptDecision(projectId, sent.id, sent.version, sent.commandId),
+    // Until the card shows the answer its buttons stay off: pressed again they would ask anew.
     onSuccess: () => {
       attempt.current = null
-      void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
+      return client.invalidateQueries({ queryKey: designKeys.all(projectId) })
     },
     onError: () => { void client.invalidateQueries({ queryKey: designKeys.decisions(projectId) }) },
   })
+  const pressed = useFocusReturn(accept.isPending)
   const declineAttempt = useRef<Attempt | null>(null)
   const decline = useMutation({
     mutationFn: (sent: { id: string; version: number; commandId: string }) =>
@@ -59,8 +63,10 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
   }
   const submitDecline = () => {
     declineAttempt.current = attemptFor(declineAttempt.current, { projectId, id: snapshot.id, version: snapshot.version, decline: true })
-    decline.mutate({ id: snapshot.id, version: snapshot.version, commandId: declineAttempt.current.commandId })
+    return decline.mutateAsync({ id: snapshot.id, version: snapshot.version, commandId: declineAttempt.current.commandId })
+      .then(() => true, () => false)
   }
+  const open = live?.state === 'proposed' && latest && query.error === null
   const busy = accept.isPending || decline.isPending
   const stale = accept.error instanceof ApiError && accept.error.problem.kind === 'daemon' &&
     accept.error.problem.code === 'DECISION_STALE'
@@ -82,10 +88,11 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
       <p role="status" className={textClass}>{t('superseded')}</p>}
     {live === undefined && query.error === null && <p role="status" className={textClass}>
       {query.isPending ? t('loadingStatus') : t('statusUnavailable')}</p>}
-    {live?.state === 'proposed' && latest && query.error === null && <div className="flex gap-2">
-      <Button size="sm" onClick={submit} disabled={busy}>{t('accept')}</Button>
-      <Button size="sm" variant="outline" onClick={submitDecline} disabled={busy}>{t('decline')}</Button>
-    </div>}
+    <div className="flex flex-wrap gap-2 empty:hidden">
+      {open && <Button size="sm" onClick={e => { pressed(e.currentTarget); submit() }} disabled={busy}>{t('accept')}</Button>}
+      <Decline threadId={entry.thread_id} about={`decision:${snapshot.id}:${snapshot.version}`} name={decisionName(snapshot)}
+        canDecline={open} busy={busy} onDecline={submitDecline} />
+    </div>
     {query.error !== null && <ErrorLine error={query.error} />}
     {stale ? <p role="alert" className="text-xs text-destructive-foreground">
       {t('decisionStale')}</p>

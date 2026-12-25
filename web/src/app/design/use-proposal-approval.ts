@@ -27,9 +27,10 @@ export function useProposalApproval<T extends Proposal>({
   const approve = useMutation({
     mutationFn: (sent: { proposalId: string; commandId: string }) =>
       approveProposal(projectId, sent.proposalId, sent.commandId),
+    // Until the card shows the answer its buttons stay off: pressed again they would ask anew.
     onSuccess: () => {
       attempt.current = null
-      void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
+      return client.invalidateQueries({ queryKey: designKeys.all(projectId) })
     },
     onError: () => {
       void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
@@ -60,17 +61,18 @@ export function useProposalApproval<T extends Proposal>({
     attempt.current = attemptFor(attempt.current, { projectId, proposalId })
     approve.mutate({ proposalId, commandId: attempt.current.commandId })
   }
-  const submitDecline = () => {
-    if (proposalId === null || declineProposal === undefined) return
+  /** Answers whether Core declined it. */
+  const submitDecline = (): Promise<boolean> => {
+    if (proposalId === null || declineProposal === undefined) return Promise.resolve(false)
     declineAttempt.current = attemptFor(declineAttempt.current, { projectId, proposalId, decline: true })
-    decline.mutate({ proposalId, commandId: declineAttempt.current.commandId })
+    return decline.mutateAsync({ proposalId, commandId: declineAttempt.current.commandId }).then(() => true, () => false)
   }
   return {
-    projectId, status, approved: live?.status === 'Approved', approvedBy: live?.approved_by,
+    projectId, proposalId, status, approved: live?.status === 'Approved', approvedBy: live?.approved_by,
     connectionId: live?.connection_id,
     canApprove: live?.status === 'Pending' && !live.outdated && query.error === null,
     canDecline: declineProposal !== undefined && live?.status === 'Pending' && query.error === null,
-    isPending: approve.isPending || decline.isPending, queryError: query.error,
+    isPending: approve.isPending || decline.isPending, approving: approve.isPending, queryError: query.error,
     approvalError: approve.error ?? decline.error, submit, submitDecline,
   }
 }

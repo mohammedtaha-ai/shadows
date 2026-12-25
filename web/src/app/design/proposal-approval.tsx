@@ -1,27 +1,31 @@
 import { Button } from '@/components/ui/button'
+import { Decline } from '../decline'
 import { ErrorLine } from '../error-line'
-import { useMessages } from '@/i18n'
+import { useFocusReturn } from '../focus-return'
 import { ApprovedBy } from './approved-by'
-import { designMessages } from '../design-messages'
 import type { ProposalApprovalState } from './use-proposal-approval'
 
-export function ProposalApproval({ approval, buttonLabel, textClass }: {
+export function ProposalApproval({ approval, threadId, name, buttonLabel, textClass }: {
   approval: ProposalApprovalState
+  /** The conversation that hears why it is declined; none for an agent from outside. */
+  threadId: string | null
+  /** The proposal as a message to its agent names it. */
+  name: string
   buttonLabel: string
   textClass: string
 }) {
-  const t = useMessages(designMessages)
+  const pressed = useFocusReturn(approval.approving)
   return <>
     <p role="status" className={textClass}>{approval.status}</p>
     {approval.approved && <p className={textClass}>
       <ApprovedBy by={approval.approvedBy} projectId={approval.projectId}
         connectionId={approval.connectionId} /></p>}
-    {(approval.canApprove || approval.canDecline) && <div className="flex gap-2">
-      {approval.canApprove && <Button size="sm" onClick={approval.submit}
+    <div className="flex flex-wrap gap-2 empty:hidden">
+      {approval.canApprove && <Button size="sm" onClick={e => { pressed(e.currentTarget); approval.submit() }}
         disabled={approval.isPending}>{buttonLabel}</Button>}
-      {approval.canDecline && <Button size="sm" variant="outline" onClick={approval.submitDecline}
-        disabled={approval.isPending}>{t('decline')}</Button>}
-    </div>}
+      <Decline threadId={threadId} about={`proposal:${approval.proposalId}`} name={name} canDecline={approval.canDecline}
+        busy={approval.isPending} onDecline={approval.submitDecline} />
+    </div>
     {approval.queryError !== null && <ErrorLine error={approval.queryError} />}
     {approval.approvalError !== null && <ErrorLine error={approval.approvalError} />}
   </>
