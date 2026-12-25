@@ -636,7 +636,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/task-header.tsx` | The task header: state, needs, Start or Stop, mark done | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-limits.tsx` | What an executor may do on its own, said where it is started | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-limits-messages.ts` | Bilingual words of what an executor may do on its own | `web/src/app/tasks/contract.yaml` |
-| `web/src/app/tasks/executor-limits.test.tsx` | What the page says beside Start, and when it says nothing | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/executor-limits.test.tsx` | What a person reads about the executor before they start it | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/details-tab.tsx` | The Details tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-settings.tsx` | Editing a task's saved executor choice | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/run-tab.tsx` | Executor thread entry for the task page | `web/src/app/tasks/contract.yaml` |
