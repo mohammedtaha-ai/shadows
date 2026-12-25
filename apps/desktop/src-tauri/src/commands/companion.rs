@@ -10,8 +10,11 @@ pub fn allowed_caller(label: &str, command: &str) -> bool {
         | "companion_ready"
         | "companion_failed"
         | "drag_companion"
+        | "request_live_call"
         | "open_main_from_companion" => label == "companion",
-        "set_companion_visible"
+        "share_live_call"
+        | "show_main"
+        | "set_companion_visible"
         | "set_companion_paused"
         | "auth_action"
         | "aylul_call"
@@ -189,6 +192,9 @@ mod tests {
                 "set_companion_paused",
                 "drag_companion",
                 "open_main_from_companion",
+                "request_live_call",
+                "share_live_call",
+                "show_main",
                 "auth_action",
                 "aylul_call",
                 "cancel_login",
@@ -214,6 +220,7 @@ mod tests {
                     | "companion_ready"
                     | "companion_failed"
                     | "drag_companion"
+                    | "request_live_call"
                     | "open_main_from_companion" => label == "companion",
                     _ => label == "main",
                 };

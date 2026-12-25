@@ -369,6 +369,12 @@
           "markdownDescription": "Enables the refresh_companion_appearance command without any pre-configured scope."
         },
         {
+          "description": "Enables the request_live_call command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-request-live-call",
+          "markdownDescription": "Enables the request_live_call command without any pre-configured scope."
+        },
+        {
           "description": "Enables the retry_desktop_connection command without any pre-configured scope.",
           "type": "string",
           "const": "allow-retry-desktop-connection",
@@ -409,6 +415,18 @@
           "type": "string",
           "const": "allow-set-desktop-preferences",
           "markdownDescription": "Enables the set_desktop_preferences command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the share_live_call command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-live-call",
+          "markdownDescription": "Enables the share_live_call command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the show_main command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-show-main",
+          "markdownDescription": "Enables the show_main command without any pre-configured scope."
         },
         {
           "description": "Enables the target_companion_thread command without any pre-configured scope.",
@@ -621,6 +639,12 @@
           "markdownDescription": "Denies the refresh_companion_appearance command without any pre-configured scope."
         },
         {
+          "description": "Denies the request_live_call command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-request-live-call",
+          "markdownDescription": "Denies the request_live_call command without any pre-configured scope."
+        },
+        {
           "description": "Denies the retry_desktop_connection command without any pre-configured scope.",
           "type": "string",
           "const": "deny-retry-desktop-connection",
@@ -661,6 +685,18 @@
           "type": "string",
           "const": "deny-set-desktop-preferences",
           "markdownDescription": "Denies the set_desktop_preferences command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_live_call command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-live-call",
+          "markdownDescription": "Denies the share_live_call command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the show_main command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-show-main",
+          "markdownDescription": "Denies the show_main command without any pre-configured scope."
         },
         {
           "description": "Denies the target_companion_thread command without any pre-configured scope.",

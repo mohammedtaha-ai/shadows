@@ -59,6 +59,8 @@ export type Particle = Readonly<{
 }>;
 export type SleepingMark = Readonly<{ offset: number; size: number }>;
 export type CharacterFrame = Readonly<{
+  /** How loud she speaks now, 0 to 1; without it a speaking mouth moves by itself. */
+  voice?: number;
   color?: string;
   cx: number;
   cy: number;
@@ -81,6 +83,7 @@ export type SceneFrame = Readonly<{
   particles: readonly Particle[];
 }>;
 export type MotionInput = Readonly<{
+  voice?: number;
   color?: string;
   viewport: Viewport;
   presentation: CompanionPresentation;

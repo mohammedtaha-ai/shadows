@@ -46,13 +46,13 @@ test('Settings New agent and Open request their closed native destinations',asyn
     expect(await page.evaluate(()=>(window as any).__composerFx.calls.at(-1))).toEqual({command:'open_main_from_companion',args:{target}});
   }
 });
-test('Talk and Chat open the composer and Sound toggles tones',async({page})=>{
+test('Write and Chat open the composer and Sound toggles tones',async({page})=>{
   await openPanel(page);
   await page.getByRole('button',{name:'Sound',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sound',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Sound',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sound',exact:true})).toHaveAttribute('aria-pressed','false');
-  await page.getByRole('button',{name:'Talk',exact:true}).click();
+  await page.getByRole('button',{name:'Write',exact:true}).click();
   await expect(page.getByRole('textbox',{name:'Message AYLUL',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('.aylul-artwork').click({position:{x:120,y:120}});
@@ -107,3 +107,22 @@ for(const [code,line] of [['permission_settled','Already answered'],['permission
     await expect(page.getByRole('region',{name:'Permission request',exact:true}).getByRole('status')).toHaveText(line);
   });
 }
+test('Call asks for a live call and the character shows it with mute and end',async({page})=>{
+  await openPanel(page);
+  const asked=()=>page.evaluate(()=>(window as any).__composerFx.calls.filter((call:any)=>call.command==='request_live_call').map((call:any)=>call.args.request));
+  await page.getByRole('button',{name:'Call',exact:true}).click();
+  const call=page.getByRole('group',{name:'Live call',exact:true});
+  await expect(call).toContainText('Calling');
+  const live=(change:object)=>page.evaluate(view=>(window as any).__composerFx.live(view),{phase:'talking',agent:'AYLUL',speaker:'voice',loudness:0.7,working:false,muted:false,words:'Hello there',problem:null,...change});
+  await live({});
+  await expect(page.getByText('Hello there')).toBeVisible();
+  await page.screenshot({path:'test-results/live-call.png'});
+  await live({speaker:'person',words:null,muted:true});
+  await expect(call.getByRole('button',{name:'Turn the microphone on',exact:true})).toHaveAttribute('aria-pressed','true');
+  await call.getByRole('button',{name:'Turn the microphone on',exact:true}).click();
+  await call.getByRole('button',{name:'End the call',exact:true}).click();
+  await expect(call).toHaveCount(0);
+  expect(await asked()).toEqual(['start','mute','end']);
+  await live({phase:'ended',speaker:null,words:null,problem:'Choose an agent for the character first.'});
+  await expect(page.getByText('Choose an agent for the character first.')).toBeVisible();
+});

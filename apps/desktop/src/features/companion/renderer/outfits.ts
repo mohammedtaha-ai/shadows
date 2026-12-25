@@ -1,9 +1,5 @@
 import type {
-  CharacterFrame,
-  CompanionSettings,
-  Expression,
   OutfitId,
-  SleepingMark,
 } from "../types.ts";
 import { drawTrue3DCrystal } from "./crystals.ts";
 import { drawFourPointStar } from "./effects.ts";
@@ -12,14 +8,14 @@ export function drawOutfitAccessory(
   outfit: OutfitId,
   px: number,
   py: number,
-  leftBrimX: number,
-  rightBrimX: number,
-  brimY: number,
-  topPeakX: number,
-  topPeakY: number,
+  _leftBrimX: number,
+  _rightBrimX: number,
+  _brimY: number,
+  _topPeakX: number,
+  _topPeakY: number,
   time: number,
   glowIntensity: number,
-  isMiniIcon: boolean,
+  _isMiniIcon: boolean,
 ): void {
   if (outfit === "default") return;
 

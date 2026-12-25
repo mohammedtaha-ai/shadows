@@ -1,10 +1,6 @@
 import { rgba, type Palette } from "./palette.ts";
 import type {
-  CharacterFrame,
-  CompanionSettings,
   Expression,
-  OutfitId,
-  SleepingMark,
 } from "../types.ts";
 export function draw3DShadowPaws(
   ctx: CanvasRenderingContext2D,

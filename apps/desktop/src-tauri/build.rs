@@ -53,6 +53,9 @@ fn main() {
                 "set_companion_paused",
                 "drag_companion",
                 "open_main_from_companion",
+                "share_live_call",
+                "request_live_call",
+                "show_main",
             ])),
     )
     .expect("native build configuration")

@@ -22,7 +22,7 @@ export class Sound {
   /** When the last piece queued so far ends, on the context's clock. */
   private until = 0
 
-  private constructor(stream: MediaStream, context: AudioContext, onPiece: (pcm: string) => void) {
+  private constructor(stream: MediaStream, context: AudioContext, onPiece: (pcm: string) => void, onTick: () => void) {
     this.stream = stream
     this.context = context
     this.ear = context.createAnalyser()
@@ -34,12 +34,15 @@ export class Sound {
     const worklet = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
     worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
       if (!this.muted) onPiece(toBase64(event.data))
+      onTick()
     }
     source.connect(this.ear)
     source.connect(worklet)
   }
 
-  static async open(onPiece: (pcm: string) => void): Promise<Sound> {
+  /** `onTick` comes ten times a second as long as the sound runs, also in a hidden window,
+   * where the browser slows every timer. */
+  static async open(onPiece: (pcm: string) => void, onTick: () => void): Promise<Sound> {
     if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') {
       throw new Error('This window cannot use the microphone. Open Shadows on this machine or over https.')
     }
@@ -56,7 +59,7 @@ export class Sound {
       })
       await context.audioWorklet.addModule(capture)
       await context.resume()
-      return new Sound(stream, context, onPiece)
+      return new Sound(stream, context, onPiece, onTick)
     } catch (error) {
       for (const track of stream?.getTracks() ?? []) track.stop()
       void context.close()

@@ -21,7 +21,10 @@ public_api:
   aylul_call: Require the main label; relay one listed method to the sidecar on a blocking worker; return its result or a stable code.
   auth_action: Require the main label; execute native auth on a blocking worker; return only View or a stable code.
   cancel_login: Require the main label; signal cancellation without waiting for the account worker.
-  hide_main: Require main window label; call native hide; return a stable local error without OS details.
+  hide_main: Require main window label; hide the native window, never its webview alone; return a stable local error without OS details.
+  share_live_call: Main only. Pass the bounded state of the page's live call to the character; nothing is kept.
+  request_live_call: Companion only. Pass the person's start, mute or end to the main page.
+  show_main: Main only. Show the window for a call whose webview gives the microphone only to a visible page.
   allowed_caller: Explicit per-command window matrix; unknown names and windows are rejected.
   companion_state: Return only the native companion projection to main or companion.
   companion_send: Companion-only public Submission/Sent translation and admission on a blocking worker; no caller-selected target or endpoint.

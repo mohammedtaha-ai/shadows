@@ -1,13 +1,18 @@
 pub mod browser;
 pub mod companion;
 pub mod desktop;
+pub mod live;
 pub mod preferences;
 #[tauri::command]
 pub fn hide_main(window: tauri::Webview) -> Result<(), String> {
     if window.label() != "main" {
         return Err("main surface required".into());
     }
-    window.hide().map_err(|_| "unable to hide panel".into())
+    // The window, not its webview: hiding the page alone leaves an empty window behind.
+    window
+        .window()
+        .hide()
+        .map_err(|_| "unable to hide panel".into())
 }
 
 #[tauri::command]

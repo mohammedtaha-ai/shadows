@@ -450,6 +450,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/live/sound.ts` | Microphone pieces out, the voice in | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/capture.worklet.js` | The microphone at 16 kHz | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/behind.ts` | Asking and watching the agent behind the voice | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/character.tsx` | The animated character in a call | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/expression.ts` | Her face for each moment | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/companion.ts` | The desktop character's side of the call | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/card.tsx` | The call in its conversation and over other pages | `web/src/app/live/contract.yaml` |
 | `web/src/app/voice/index.ts` | Voice public entry | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/clean-text.ts` | Reply markdown as sentences to hear | `web/src/app/voice/contract.yaml` |

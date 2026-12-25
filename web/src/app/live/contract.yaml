@@ -6,3 +6,5 @@ rules:
   - Tools let the voice ask, look, stop and answer a question's choice. Approving a plan and allowing a tool are not among them.
   - The call belongs to the window, not to a page, and goes on while the person looks elsewhere.
   - Words of the call are shown while it lasts and are kept nowhere.
+  - The character on the card is drawn by the desktop's renderer (apps/desktop/src/features/companion), with the voice's own loudness on her mouth.
+  - On the desktop the character's window starts, mutes and ends the call; it is told of it ten times a second and holds none of it.

@@ -19,6 +19,8 @@ export interface LiveCall {
   readonly projectId: string | null
   /** Who is on the other end; null until the call opens. */
   readonly agent: string | null
+  /** The person's own agent it is; null for the Planner and the Designer. */
+  readonly profile: string | null
   readonly phase: 'calling' | 'talking' | 'ended'
   readonly muted: boolean
   /** The agent works behind the voice. */
@@ -39,6 +41,20 @@ let generation = 0
 let silence: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 
+const pulses = new Set<() => void>()
+/** Called ten times a second during a call, also while this window is hidden. */
+export function onPulse(listener: () => void) {
+  pulses.add(listener)
+  return () => { pulses.delete(listener) }
+}
+
+export function onCall(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+export const currentCall = () => now
+
 function show(next: LiveCall | null) {
   now = next
   for (const listener of listeners) listener()
@@ -49,15 +65,14 @@ function change(next: Partial<LiveCall>) {
 }
 
 export function useLiveCall(): LiveCall | null {
-  return useSyncExternalStore(
-    listener => { listeners.add(listener); return () => listeners.delete(listener) },
-    () => now,
-  )
+  return useSyncExternalStore(onCall, currentCall)
 }
 
-/** Loudness now of whoever speaks, and whether it is the voice. */
-export function heardNow(): { level: number; voice: boolean } {
-  return parts === null ? { level: 0, voice: false } : { level: parts.sound.level(), voice: parts.sound.speaking }
+/** How loud whoever speaks is now, as the eye expects it, and whether that is the voice. */
+export function heardNow(): { loudness: number; voice: boolean } {
+  if (parts === null) return { loudness: 0, voice: false }
+  // Speech sits low on a linear scale; the root lifts it into view.
+  return { loudness: Math.min(1, Math.sqrt(parts.sound.level()) * 1.8), voice: parts.sound.speaking }
 }
 
 export async function startCall(threadId: string): Promise<void> {
@@ -65,16 +80,16 @@ export async function startCall(threadId: string): Promise<void> {
   stopSpeaking()
   const mine = ++generation
   const current = () => mine === generation
-  show({ threadId, projectId: null, agent: null, phase: 'calling', muted: false, working: false, said: [], problem: null })
+  show({ threadId, projectId: null, agent: null, profile: null, phase: 'calling', muted: false, working: false, said: [], problem: null })
   let sound: Sound | null = null
   try {
     let line: Line | null = null
-    sound = await Sound.open(pcm => line?.hear(pcm))
+    sound = await Sound.open(pcm => line?.hear(pcm), () => { for (const pulse of pulses) pulse() })
     if (!current()) return sound.close()
     const [call, thread] = await Promise.all([openLiveCall(threadId), getThread(threadId)])
     if (!current()) return sound.close()
     const voice = sound
-    change({ agent: call.agent, projectId: thread.project_id })
+    change({ agent: call.agent, profile: thread.profile, projectId: thread.project_id })
     line = new Line(call, {
       ready: () => { change({ phase: 'talking' }); quiet() },
       audio: pcm => voice.play(pcm),
@@ -94,6 +109,12 @@ export async function startCall(threadId: string): Promise<void> {
     sound?.close()
     if (current()) finish(error instanceof Error ? error.message : 'The call could not be opened.')
   }
+}
+
+/** Says why no call could be made, where the call would be. */
+export function refuseCall(problem: string) {
+  endCall()
+  show({ threadId: '', projectId: null, agent: null, profile: null, phase: 'ended', muted: false, working: false, said: [], problem })
 }
 
 export function endCall() {

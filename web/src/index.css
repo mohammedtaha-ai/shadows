@@ -374,21 +374,3 @@ html[data-theme="light"] {
     radial-gradient(ellipse 60% 50% at 88% 4%,
       color-mix(in srgb, var(--palette-accent) 14%, transparent), transparent 70%);
 }
-
-/* The voice of a live call: it swells with whoever speaks, and warms when that is the voice. */
-.live-orb {
-  --loud: 0;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex-shrink: 0;
-  border-radius: 9999px;
-  background: radial-gradient(circle at 35% 30%, var(--nylra-spark), var(--palette-accent-line) 45%, var(--palette-accent));
-  box-shadow: 0 0 calc(4px + 18px * var(--loud)) color-mix(in srgb, var(--palette-accent-line) 65%, transparent);
-  transform: scale(calc(0.78 + 0.3 * var(--loud)));
-}
-.live-orb[data-voice] {
-  background: radial-gradient(circle at 35% 30%, var(--nylra-spark), var(--nylra-hi) 45%, var(--nylra-lo));
-}
-@media (prefers-reduced-motion: reduce) {
-  .live-orb { transform: none; }
-}

@@ -17,6 +17,7 @@ export type MotionModel = {
   blinkWait: number;
   blinkClosing: boolean;
   poke: number;
+  voice: number;
   random: () => number;
   particles: Particle[];
 };
@@ -41,6 +42,7 @@ export function createMotion(
     blinkWait: 2.4 + random() * 3.2,
     blinkClosing: false,
     poke: 0,
+    voice: 0,
     random,
     particles: Array.from({ length: 28 }, () => ({
       x: (random() - 0.5) * 280,
@@ -153,6 +155,8 @@ export function advanceMotion(
       m.blink = Math.min(1, m.blink + dt * 14);
       if (m.blink === 1) m.blinkClosing = false;
     } else m.blink = Math.max(0, m.blink - dt * 12);
+    // Loudness comes in steps; the mouth moves between them.
+    m.voice += (clamp(input.voice ?? 0, 0, 1) - m.voice) * dt * 22;
     m.poke = Math.max(0, m.poke - dt * 4.5);
     m.particles = m.particles.map((p) => ({
       ...p,
@@ -170,6 +174,7 @@ export function readFrame(m: MotionModel, input: MotionInput): SceneFrame {
   return {
     character: {
       color: input.color,
+      ...(input.voice === undefined ? {} : { voice: m.voice }),
       cx:
         input.scene === "window" && input.perch
           ? center.x

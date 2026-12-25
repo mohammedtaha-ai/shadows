@@ -1,9 +1,9 @@
 [[permission]]
 identifier = "main-actions"
 description = "Account, local sidecar and companion controls for main only."
-commands.allow = ["desktop_preferences", "set_desktop_preferences", "refresh_companion_appearance", "companion_binding", "select_companion_agent", "target_companion_thread", "set_companion_previews", "navigation_snapshot", "ack_navigation", "desktop_connection", "desktop_connection_config", "save_desktop_connection", "retry_desktop_connection", "found_programs", "use_found_programs", "install_adapter", "open_external", "browser_open", "browser_state", "browser_navigate", "browser_act", "browser_place", "browser_picture", "browser_mark", "browser_mark_change", "browser_mark_picture", "hide_main", "auth_action", "cancel_login", "aylul_call", "companion_state", "set_companion_visible", "set_companion_paused"]
+commands.allow = ["desktop_preferences", "set_desktop_preferences", "refresh_companion_appearance", "companion_binding", "select_companion_agent", "target_companion_thread", "set_companion_previews", "navigation_snapshot", "ack_navigation", "desktop_connection", "desktop_connection_config", "save_desktop_connection", "retry_desktop_connection", "found_programs", "use_found_programs", "install_adapter", "open_external", "browser_open", "browser_state", "browser_navigate", "browser_act", "browser_place", "browser_picture", "browser_mark", "browser_mark_change", "browser_mark_picture", "hide_main", "auth_action", "cancel_login", "aylul_call", "companion_state", "set_companion_visible", "set_companion_paused", "share_live_call", "show_main"]
 
 [[permission]]
 identifier = "companion-actions"
 description = "Local companion presentation, closed navigation and binding-scoped explicit text submission."
-commands.allow = ["companion_panel", "answer_companion_permission", "select_companion_agent", "companion_send", "companion_input", "companion_state", "companion_ready", "companion_failed", "drag_companion", "open_main_from_companion"]
+commands.allow = ["companion_panel", "answer_companion_permission", "select_companion_agent", "companion_send", "companion_input", "companion_state", "companion_ready", "companion_failed", "drag_companion", "open_main_from_companion", "request_live_call"]

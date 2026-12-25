@@ -56,7 +56,10 @@ pub fn run() {
             commands::companion::set_companion_visible,
             commands::companion::set_companion_paused,
             commands::companion::drag_companion,
-            commands::companion::open_main_from_companion
+            commands::companion::open_main_from_companion,
+            commands::live::share_live_call,
+            commands::live::request_live_call,
+            commands::live::show_main
         ])
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,

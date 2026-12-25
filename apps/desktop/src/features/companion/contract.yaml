@@ -56,9 +56,12 @@ obligations:
   - rule: Top-bar Settings and New agent, and the card's Settings and Open, call open_main_from_companion with settings, newAgent, agentSettings and bound; native resolves each target.
     tested_by: apps/desktop/tests/companion/panel.spec.ts
     test: Settings New agent and Open request their closed native destinations
-  - rule: Talk and Chat open the existing composer; Sound turns the existing interaction tones on or off for the session only, and the tone controller is disposed with the desktop companion.
+  - rule: Call asks the main page for a live call; while it reports one, the character shows the caller's face with the voice's loudness on its mouth, its latest words, and mute and end where the status stands. It holds no socket, sound or key. Silence from the main page ends the picture.
     tested_by: apps/desktop/tests/companion/panel.spec.ts
-    test: Talk and Chat open the composer and Sound toggles tones
+    test: Call asks for a live call and the character shows it with mute and end
+  - rule: Write and Chat open the existing composer; Sound turns the existing interaction tones on or off for the session only, and the tone controller is disposed with the desktop companion.
+    tested_by: apps/desktop/tests/companion/panel.spec.ts
+    test: Write and Chat open the composer and Sound toggles tones
   - rule: The status pill reads Ready at zero waiting items and uses the native count otherwise. A click asks native to open oldestWaiting. The companion plays the existing tone when native advances its alert revision.
     tested_by: apps/desktop/tests/companion/panel.spec.ts
     test: the pill reads Ready at zero and the count otherwise, and a click asks for the oldest waiting

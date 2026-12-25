@@ -1,10 +1,7 @@
 import type { Palette } from "./palette.ts";
 import type {
-  CharacterFrame,
-  CompanionSettings,
   Expression,
   OutfitId,
-  SleepingMark,
 } from "../types.ts";
 export function drawExpressiveEye3D(
   ctx: CanvasRenderingContext2D,
@@ -17,7 +14,7 @@ export function drawExpressiveEye3D(
   state: Expression,
   outfit: OutfitId,
   blinkProgress: number,
-  time: number,
+  _time: number,
   glowIntensity: number,
   isMiniIcon: boolean,
   palette: Palette,

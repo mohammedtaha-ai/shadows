@@ -9,6 +9,9 @@ import {createNativePresentation} from './native-presentation.ts';
 import {CompanionComposer} from './CompanionComposer';
 import {CompanionPanel} from './panel/CompanionPanel';
 import {createTones} from './audio.ts';
+import {LiveControls} from './LiveControls';
+import {presentLive} from './live-presentation.ts';
+import {connectLive,requestLive,type LiveCallView} from '../../platform/companion-live.ts';
 import './desktop.css';
 export function DesktopCompanion():React.JSX.Element {
   const [state,setState]=React.useState<CompanionState|null>(null),[ready,setReady]=React.useState(false),[error,setError]=React.useState(''),[canvasError,setCanvasError]=React.useState('');
@@ -17,11 +20,16 @@ export function DesktopCompanion():React.JSX.Element {
   const [sound,setSound]=React.useState(false),[soundPending,setSoundPending]=React.useState(false),[selecting,setSelecting]=React.useState(false);
   React.useEffect(()=>{tones.current=createTones();return()=>{tones.current?.dispose();tones.current=null;};},[]);
   const [presentation,setPresentation]=React.useState(()=>owner.current.read(Date.now()));
+  const [call,setCall]=React.useState<LiveCallView|null>(null);
+  React.useEffect(()=>connectLive(setCall),[]);
+  const inCall=React.useRef(false);
+  React.useEffect(()=>{inCall.current=call!==null;},[call]);
   const previousPresentation=React.useRef(presentation);
   React.useEffect(()=>{
     const previous=previousPresentation.current;
     previousPresentation.current=presentation;
-    if(previous.expression!==presentation.expression&&
+    // No tone sounds over a call.
+    if(!inCall.current&&previous.expression!==presentation.expression&&
       previous.statusText!=='Waiting for you'&&presentation.statusText!=='Waiting for you'){
       tones.current?.play(presentation.expression==='success'?'success':'state');
     }
@@ -32,7 +40,7 @@ export function DesktopCompanion():React.JSX.Element {
     if(state===null)return;
     const previous=lastAlert.current;
     lastAlert.current=Math.max(previous??0,alertRevision);
-    if(previous!==null&&alertRevision>previous)tones.current?.play('state');
+    if(!inCall.current&&previous!==null&&alertRevision>previous)tones.current?.play('state');
   },[state,alertRevision]);
   const gestures=React.useMemo(()=>createDesktopGesture({drag:dragCompanion,open:()=>setCompanionPanel(true).then(()=>{}),fail:setError}),[]);
   React.useEffect(()=>()=>gestures.dispose(),[gestures]);
@@ -50,7 +58,8 @@ export function DesktopCompanion():React.JSX.Element {
     refresh();document.addEventListener('visibilitychange',refresh);
     return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh);};
   },[state?.presence]);
-  const input:MotionInput={color:state?.color,viewport:{width:0,height:0,dpr:1},presentation,settings:DEFAULT_SETTINGS,outfit:outfitOf(state?.outfit),scene:'studio',pointer:null,direction:null,perch:null};
+  const shown=call?presentLive(call):presentation;
+  const input:MotionInput={color:state?.color,viewport:{width:0,height:0,dpr:1},presentation:shown,...(call?{voice:call.speaker==='voice'?call.loudness:0}:{}),settings:DEFAULT_SETTINGS,outfit:outfitOf(state?.outfit),scene:'studio',pointer:null,direction:null,perch:null};
   const point=(event:React.PointerEvent)=>({pointerId:event.pointerId,button:event.button,x:event.clientX,y:event.clientY});
   const setInput=(open:boolean)=>{void setCompanionInput(open).catch(()=>setError('Unable to change AYLUL input.'));};
   const composer=state?.composer;
@@ -58,16 +67,25 @@ export function DesktopCompanion():React.JSX.Element {
   React.useEffect(()=>{if(!panel?.open)return;const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();void setCompanionPanel(false).catch(()=>setError('Unable to close the panel.'));}};document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);},[panel?.open]);
   const navigate=(target:MainTarget)=>{void openMainFromCompanion(target).catch(()=>setError('Unable to open AYLUL.'));};
   const select=(agent:string)=>{setSelecting(true);setError('');void selectCompanionAgent(agent).catch(()=>setError('Unable to select this agent.')).finally(()=>setSelecting(false));};
+  const callAgent=()=>{
+    setError('');
+    // The main page answers at once with a call on its way; silence means it is not there.
+    setCall({phase:'calling',agent:null,speaker:null,loudness:0,working:false,muted:false,words:null,problem:null});
+    void setCompanionPanel(false).catch(()=>{});
+    void requestLive('start').catch(()=>{setCall(null);setError('Unable to start the call. Open Shadows and try again.');});
+  };
+  const endCall=()=>{setCall(null);void requestLive('end').catch(()=>setError('Unable to end the call. Open Shadows to end it.'));};
+  const muteCall=()=>{void requestLive('mute').catch(()=>setError('Unable to mute the call.'));};
   const toggleSound=()=>{if(sound){tones.current?.disable();setSound(false);return;}setSoundPending(true);void tones.current?.enable().then(()=>setSound(true)).catch(()=>setError('Sound is unavailable.')).finally(()=>setSoundPending(false));};
   return <div className={`aylul-desktop${composer?.open?' aylul-input-open':''}${panel?.open?' aylul-panel-open':''}`}>
    <div className="aylul-artwork" onPointerDown={event=>{if(event.button===0){event.currentTarget.setPointerCapture(event.pointerId);gestures.down(point(event));}}} onPointerMove={event=>gestures.move(point(event))} onPointerUp={event=>gestures.up(point(event))} onPointerCancel={()=>gestures.cancel()} onLostPointerCapture={()=>gestures.cancel()} onClickCapture={event=>{event.preventDefault();event.stopPropagation();}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();void setCompanionPanel(true).catch(()=>setError('Unable to open the panel.'));}}}>
     {canvasError?<p role="alert">{canvasError}</p>:<CompanionCanvas input={input} paused={state?.paused??false} renderAllowed={state?.renderAllowed??false} onReady={()=>setReady(true)} onFailure={setCanvasError} actionLabel="Open AYLUL panel or drag AYLUL"/>}
    </div>
-    {!canvasError&&<><SpeechBubble message={presentation.message} compact/>
-     <button type="button" className="aylul-live-status" aria-label="Talk to AYLUL" aria-expanded={composer?.open??false} onClick={()=>setInput(!composer?.open)}><span role="status" aria-label="AYLUL status">{presentation.statusText}</span></button>
+    {!canvasError&&<><SpeechBubble message={shown.message} compact/>
+     {call?<LiveControls call={call} status={shown.statusText} onMute={muteCall} onEnd={endCall}/>:<button type="button" className="aylul-live-status" aria-label="Talk to AYLUL" aria-expanded={composer?.open??false} onClick={()=>setInput(!composer?.open)}><span role="status" aria-label="AYLUL status">{presentation.statusText}</span></button>}
      {composer&&<CompanionComposer key={composer.scope??'unbound'} view={composer} busy={['thinking','working','speaking'].includes(presentation.expression)} onClose={()=>setInput(false)}/>}
     </>}
-    {!canvasError&&panel?.open&&<CompanionPanel panel={panel} status={presentation.statusText} onClose={()=>{void setCompanionPanel(false).catch(()=>setError('Unable to close the panel.'));}} onNavigate={navigate} onChat={()=>setInput(true)} onSelect={select} selecting={selecting} sound={sound} soundPending={soundPending} onSound={toggleSound} error={error}/>}
+    {!canvasError&&panel?.open&&<CompanionPanel panel={panel} status={presentation.statusText} onClose={()=>{void setCompanionPanel(false).catch(()=>setError('Unable to close the panel.'));}} onNavigate={navigate} onChat={()=>setInput(true)} onCall={callAgent} inCall={call!==null} onSelect={select} selecting={selecting} sound={sound} soundPending={soundPending} onSound={toggleSound} error={error}/>}
     {!canvasError&&!panel?.open&&error&&<p className="aylul-operation-error" role="alert">{error}</p>}
   </div>;
 }

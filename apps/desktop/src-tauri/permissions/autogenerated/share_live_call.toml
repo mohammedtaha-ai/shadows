@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-share-live-call"
+description = "Enables the share_live_call command without any pre-configured scope."
+commands.allow = ["share_live_call"]
+
+[[permission]]
+identifier = "deny-share-live-call"
+description = "Denies the share_live_call command without any pre-configured scope."
+commands.deny = ["share_live_call"]
