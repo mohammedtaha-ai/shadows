@@ -18,6 +18,7 @@ import { type HarnessPolicy, harnessesQuery, policyOf } from '@/api/harnesses'
 import { ActivityMark } from '../activity-mark'
 import { ACTIVITY_TEXT, type ActivityVisual } from './activity-visual'
 import { AYLUL_HARNESS } from './cli-picker'
+import { Quotable } from '@/app/quote'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
 import { MessageActions } from './message-actions'
@@ -177,9 +178,12 @@ export function Messages({
   const forkOf = (id: string) => forkFrom !== null && forkAt !== null && id === forkAt.shownId
     ? { forkProjectId: forkFrom.projectId, forkThreadId: forkFrom.threadId, forkEntryId: forkAt.entryId }
     : {}
+  // A read-only transcript has no message box for a quote to go to.
+  const said = (text: string, live?: boolean) => readOnly ? <ReplyText text={text} live={live} />
+    : <Quotable><ReplyText text={text} live={live} /></Quotable>
   const drawRow = (row: Row, inTurn = false, steps: readonly ToolStep[] | null = null, closesRun = true) => row.kind === 'text' ? (
     <Wrap inTurn={inTurn} key={row.key}>
-      <ReplyText text={row.text} />
+      {said(row.text)}
     </Wrap>
   ) : row.kind === 'tools' ? (
     <ToolRow
@@ -240,7 +244,7 @@ export function Messages({
     )))
   }
   const extras: TranscriptItem[] = []
-  if (reply !== null && reply.tail !== '') extras.push(extra('reply', <ReplyText text={reply.tail} live={reply.live} />))
+  if (reply !== null && reply.tail !== '') extras.push(extra('reply', said(reply.tail, reply.live)))
   for (const [op, items] of liveLists) extras.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
   for (const card of turnCards) {
     extras.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))

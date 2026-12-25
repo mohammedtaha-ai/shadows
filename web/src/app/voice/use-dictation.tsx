@@ -10,7 +10,7 @@ import { stopSpeaking } from './speaker'
 const LIMIT_MS = 5 * 60 * 1000
 
 /** `onText` receives the words; `send` says the person asked to send them at once. */
-export function useDictation(onText: (text: string, send: boolean) => void, { sends = true } = {}) {
+export function useDictation(onText: (text: string, send: boolean) => void, { sends = true, label }: { sends?: boolean; label?: string } = {}) {
   const client = useQueryClient()
   const [phase, setPhase] = useState<Phase>('idle')
   const [level, setLevel] = useState(0)
@@ -91,11 +91,11 @@ export function useDictation(onText: (text: string, send: boolean) => void, { se
     return () => window.removeEventListener('keydown', escape, true)
   }, [phase, cancel])
 
-  const button = <MicButton phase={phase} onStart={() => void start()} onStop={() => void finish(false)} />
+  const button = <MicButton phase={phase} label={label} onStart={() => void start()} onStop={() => void finish(false)} />
   const strip = phase === 'idle' && problem === null ? null : (
     <DictationStrip phase={phase} level={level} problem={problem}
       onSend={sends ? () => void finish(true) : null}
       onClose={() => phase === 'idle' ? setProblem(null) : cancel()} />
   )
-  return { button, strip }
+  return { button, strip, start }
 }

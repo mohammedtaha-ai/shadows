@@ -8,6 +8,7 @@ import { operationsQuery, type Operation } from '@/api/threads'
 import { waitingPermissionsQuery } from '@/api/permissions'
 import { colorOf } from '@/app/agents'
 import { initialTurnState, PermissionAnswer, runningTurn, turnReducer } from '@/app/conversation'
+import { QuoteArea } from '@/app/quote'
 import { holdThreadRefresh, useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { GroupComposer } from './group-composer'
@@ -47,28 +48,30 @@ function OpenGroup({ group }: { group: Group }) {
   const mentionable = members.filter(member => colors.has(member.slug))
   const thinking = members.filter((_member, index) => running(operations[index].data))
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-border px-5 py-4">
-        <h1 dir="auto" className="text-lg font-semibold">{group.name}</h1>
-        {group.needs_you && <p className="text-sm text-warning">Needs you</p>}
-        {thinking.map(member => <p key={member.slug} role="status" className="text-sm text-muted-foreground">{member.name} is thinking</p>)}
-      </header>
-      {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} /></div>}
-      <GroupLog messages={log.data ?? []} colors={colors} />
-      {permissions.error
-        ? <div className="px-4"><ErrorLine error={permissions.error} /></div>
-        : <section aria-label="Group permission requests" className="max-h-[35%] space-y-2 overflow-y-auto px-4">
-          {permissions.data?.map(request => {
-            const member = members.find(value => value.thread_id === request.thread_id)
-            if (!member) return null
-            return <article key={JSON.stringify([request.thread_id, request.request_id])} className="space-y-2 rounded-xl border border-warning/30 p-3">
-              <h2 dir="auto" className="text-sm font-semibold">{member.name}</h2>
-              <p dir="auto" className="whitespace-pre-wrap text-sm">{request.title}</p>
-              <PermissionAnswer request={request} />
-            </article>
-          })}
-        </section>}
-      <GroupComposer groupId={group.id} members={mentionable} />
-    </div>
+    <QuoteArea speaker="the group">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <header className="border-b border-border px-5 py-4">
+          <h1 dir="auto" className="text-lg font-semibold">{group.name}</h1>
+          {group.needs_you && <p className="text-sm text-warning">Needs you</p>}
+          {thinking.map(member => <p key={member.slug} role="status" className="text-sm text-muted-foreground">{member.name} is thinking</p>)}
+        </header>
+        {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} /></div>}
+        <GroupLog messages={log.data ?? []} colors={colors} />
+        {permissions.error
+          ? <div className="px-4"><ErrorLine error={permissions.error} /></div>
+          : <section aria-label="Group permission requests" className="max-h-[35%] space-y-2 overflow-y-auto px-4">
+            {permissions.data?.map(request => {
+              const member = members.find(value => value.thread_id === request.thread_id)
+              if (!member) return null
+              return <article key={JSON.stringify([request.thread_id, request.request_id])} className="space-y-2 rounded-xl border border-warning/30 p-3">
+                <h2 dir="auto" className="text-sm font-semibold">{member.name}</h2>
+                <p dir="auto" className="whitespace-pre-wrap text-sm">{request.title}</p>
+                <PermissionAnswer request={request} />
+              </article>
+            })}
+          </section>}
+        <GroupComposer groupId={group.id} members={mentionable} />
+      </div>
+    </QuoteArea>
   )
 }

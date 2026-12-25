@@ -12,6 +12,7 @@ import { RequestWait } from '../request-wait'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
 import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
+import { QuoteChips, useQuotes, withQuotes } from '@/app/quote'
 import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
@@ -131,6 +132,9 @@ export function Composer({
   const marked = usePageMarks()
   const sentMarks = useRef<PreparedMarks | null>(null)
   const [preparing, setPreparing] = useState(false)
+  const { quotes, remove: removeQuotes } = useQuotes()
+  // Kept until Core takes the message that carried them.
+  const sentQuotes = useRef<readonly string[]>([])
 
   // Image callbacks run on delivery, after the selection hook has been composed.
   const { deliver, clearAttempt, sending, inFlight, error: sendError, anchorRecovery } = useSend({
@@ -141,6 +145,7 @@ export function Composer({
       setPrompt('')
       if (sentMarks.current !== null) marksSent(sentMarks.current)
       sentMarks.current = null
+      removeQuotes(sentQuotes.current)
     },
     clearContinuedPlan: () => setContinuedPlan(undefined),
     onStarted,
@@ -217,7 +222,7 @@ export function Composer({
     settings !== null &&
     (('draft' in to && to.selectableModels === true) || effortsKnown(choices, settings.model)) &&
     sendable(choices, settings)
-  const canSendText = (text: string) => ready && !inFlight && !preparing && (text.trim() !== '' || images.length > 0 || marked.length > 0) &&
+  const canSendText = (text: string) => ready && !inFlight && !preparing && (text.trim() !== '' || images.length > 0 || marked.length > 0 || quotes.length > 0) &&
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
   const canSend = canSendText(prompt)
 
@@ -226,12 +231,13 @@ export function Composer({
     const typed = said ?? prompt
     const command = sessionCommand(typed, menuChoices)
     if (command !== null) { act(command); return true }
-    const text = typed.trim()
+    const text = withQuotes(quotes, typed.trim())
     if (said === undefined ? !canSend : !canSendText(said) || settings === null) return false
     if (settings === null) return false
     setSlashFromMenu(false)
     setCarriedError(null)
     resetSettingsError()
+    sentQuotes.current = quotes.map(quote => quote.id)
     if (marked.length === 0) {
       sentMarks.current = null
       deliver({ text, settings, pointed, planId, images }, withoutAnchor)
@@ -295,6 +301,7 @@ export function Composer({
           onChange={e => { addImages(Array.from(e.target.files ?? [])); e.target.value = '' }}
         />
         <RequestWait pending={inFlight || switching || stopping} requestKey={stopping?'stop':switching?'settings':'send'} />
+        <QuoteChips disabled={inFlight || preparing} />
         <MarkChips disabled={inFlight || preparing} />
         <PendingImages
           images={images}

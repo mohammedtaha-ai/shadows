@@ -35,8 +35,9 @@ export function DictationStrip({ phase, level, problem, onSend, onClose }: {
   )
 }
 
-export function MicButton({ phase, onStart, onStop }: {
+export function MicButton({ phase, label = 'Speak your message', onStart, onStop }: {
   phase: Phase
+  label?: string
   onStart: () => void
   onStop: () => void
 }) {
@@ -48,7 +49,7 @@ export function MicButton({ phase, onStart, onStop }: {
   if (speech.data !== undefined && speech.data.listen == null) {
     return (
       <Popover open={explaining} onOpenChange={setExplaining}>
-        <PopoverTrigger render={<Button type="button" size="icon" variant="ghost" aria-label="Speak your message" className="rounded-xl" />}>
+        <PopoverTrigger render={<Button type="button" size="icon" variant="ghost" aria-label={label} className="rounded-xl" />}>
           <Mic aria-hidden />
         </PopoverTrigger>
         <PopoverContent side="top" align="end" className="space-y-2">
@@ -61,8 +62,8 @@ export function MicButton({ phase, onStart, onStop }: {
   }
   return (
     <Button type="button" size="icon" variant={recording ? 'destructive' : 'ghost'} className="rounded-xl"
-      aria-label={recording ? 'Stop recording' : 'Speak your message'} aria-pressed={recording}
-      title={recording ? 'Stop recording' : 'Speak your message'}
+      aria-label={recording ? 'Stop recording' : label} aria-pressed={recording}
+      title={recording ? 'Stop recording' : label}
       disabled={phase === 'opening' || phase === 'writing'}
       onClick={recording ? onStop : onStart}>
       {recording ? <Square aria-hidden className="fill-current" /> : <Mic aria-hidden />}

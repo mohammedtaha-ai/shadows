@@ -1,0 +1,8 @@
+# Owns quoting words an agent said and answering them: the bar beside a selection, the card,
+# the chips above the message box, and the `>` form they take in the message. Core knows nothing
+# of quotes: they are the message's own text (`wire.ts`), so send, queue and retry carry them.
+#
+# A pane joins it with `QuoteArea` around its transcript and message box, `Quotable` around each
+# thing an agent said, and `QuoteChips` in the message box. Only words inside a `Quotable` can be
+# quoted; a read-only transcript has no message box and marks nothing.
+name: web-quote

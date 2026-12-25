@@ -1,3 +1,4 @@
+import { Quotable } from '@/app/quote'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -108,7 +109,7 @@ export function DesignSessionMessage({ projectId, entry }: { projectId: string; 
   return (
     <div className="surface-panel space-y-1 rounded-lg p-3 text-sm">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><RoleIcon {...role} />{role.label}</p>
-      <p dir="auto" className="whitespace-pre-wrap">{entry.body}</p>
+      <Quotable who={role.label}><p dir="auto" className="whitespace-pre-wrap">{entry.body}</p></Quotable>
       {typeof card?.source_thread_id === 'string' && typeof card?.source_ordinal === 'number' && (
         <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
           params={{ projectId, threadId: card.source_thread_id }} hash={`entry-${card.source_ordinal}`}>

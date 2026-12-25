@@ -9,6 +9,7 @@ import { ApiError } from '@/api/error'
 import { queuedQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { QuotedText } from '@/app/quote'
 import { ImageZoom } from './image-zoom'
 
 export function WaitingMessages({ threadId, running }: { threadId: string; running: boolean }) {
@@ -67,9 +68,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
             className="ml-auto max-w-[80%] rounded-xl border border-border/60 bg-muted/40 px-3 py-2 opacity-70"
           >
             {(m.attachments ?? []).map(id => <ImageZoom key={id} src={attachmentUrl(threadId, id)} alt="Queued image" className="size-24 rounded object-cover" />)}
-            <p dir="auto" className="whitespace-pre-wrap text-sm text-foreground">
-              {m.prompt}
-            </p>
+            <div className="text-sm text-foreground"><QuotedText text={m.prompt} /></div>
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <span>Waiting</span>
               {m.last_error != null && (
