@@ -2,3 +2,5 @@
 // entry so the sidebar's labels do not pull the plan graph into the shell's chunk.
 export { PlanGraph } from './plan-graph'
 export { usePlan } from './use-plan'
+export { ApprovalNeeds, ApproveButton } from './plan-approval'
+export { usePlanApproval } from './use-plan-approval'

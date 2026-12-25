@@ -60,6 +60,7 @@ export function Entry({
   requestedMode,
   projectId,
   readOnly,
+  decides = false,
   onPointAt,
   onOpenSubagent,
   onOpenMockup,
@@ -70,6 +71,8 @@ export function Entry({
   requestedMode: string | null
   projectId: string
   readOnly?: boolean
+  /** A plan's card: whether it holds the decision on the plan. */
+  decides?: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
   onOpenMockup?: (selection: MockupSelection) => void
@@ -173,7 +176,7 @@ export function Entry({
     if (list !== null) return <TodoCard items={list.entries} />
   }
   if (entry.kind === 'PlanView') {
-    return <PlanCard entry={entry} projectId={projectId} onPointAt={onPointAt} />
+    return <PlanCard entry={entry} projectId={projectId} decides={decides} onPointAt={onPointAt} />
   }
   if (entry.kind === 'PlanApproved') {
     return (

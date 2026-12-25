@@ -23,6 +23,7 @@ import { AYLUL_HARNESS } from './cli-picker'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
 import { MessageActions } from './message-actions'
+import { decidingCards } from './plan-refs'
 import { describeLabel } from './operational-label'
 import type { SubagentCard, TodoItem, ToolFrame } from '@/stream'
 import { TodoCard } from './todo-card'
@@ -47,6 +48,7 @@ const ACTIVITY_KEYS = {
 } as const
 
 const NO_ENTRIES: readonly ThreadEntry[] = []
+const NO_CARDS: ReadonlySet<string> = new Set()
 const NO_CUTS: readonly Cut[] = []
 
 export function Messages({
@@ -177,6 +179,9 @@ export function Messages({
   const invocationOf = (entry: ThreadEntry) =>
     entry.operation_id == null ? undefined : operationsById.get(entry.operation_id)?.invocation
 
+  // A window short of the newest entries may miss the card that decides.
+  const deciding = useMemo(() => readOnly || detached ? NO_CARDS : decidingCards(entries ?? NO_ENTRIES), [readOnly, detached, entries])
+
   // A Planner turn's notice, tools and in-between text fold into one box; AYLUL's do not.
   const runningOp = running ? (turnOp ?? shown.at(-1)?.operation_id ?? null) : null
   const blocks = useMemo<Block[]>(
@@ -219,6 +224,7 @@ export function Messages({
       planningContext={harness === AYLUL_HARNESS ? null : invocationOf(row.entry)?.planning_context ?? null}
       projectId={projectId}
       readOnly={readOnly}
+      decides={deciding.has(row.entry.id)}
       onPointAt={onPointAt}
       onOpenSubagent={onOpenSubagent}
       onOpenContext={onOpenContext}
@@ -429,6 +435,7 @@ const EntryRow = memo(function EntryRow({
   planningContext,
   projectId,
   readOnly,
+  decides,
   onPointAt,
   onOpenSubagent,
   onOpenContext,
@@ -446,6 +453,7 @@ const EntryRow = memo(function EntryRow({
   planningContext: PlanningContextState | null
   projectId: string
   readOnly: boolean
+  decides: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
   onOpenContext: (operationId: string) => void
@@ -471,6 +479,7 @@ const EntryRow = memo(function EntryRow({
         requestedMode={requestedMode}
         projectId={projectId}
         readOnly={readOnly}
+        decides={decides}
         onPointAt={onPointAt}
         onOpenSubagent={onOpenSubagent}
         onOpenMockup={onOpenMockup}

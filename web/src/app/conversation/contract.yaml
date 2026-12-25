@@ -484,7 +484,7 @@ components:
     signature: "(props: { text: string; live?: boolean }) => JSX.Element"
     # Declared in entry.tsx as a lazy wrapper around reply-text.tsx's renderer.
   PlanCard:
-    signature: "(props: { entry: ThreadEntry; projectId: string; onPointAt: (plan: Plan, task:
+    signature: "(props: { entry: ThreadEntry; projectId: string; decides: boolean; onPointAt: (plan: Plan, task:
       PlanTask) => void }) => JSX.Element"
     # A `PlanView` as a live graph of its version (pinned to it, never the next one).
   PlanHeading:
@@ -1781,6 +1781,7 @@ codex_in_conversation:
 agent_reply_cards: Executor-authored question replies render as Reply from task agent or No reply from task agent, with the original question and plain reply or failure reason. Waiting messages use the same title; copy uses the reply or reason. Malformed cards keep the body fallback.
 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
+plan_decision: "plan-decision.tsx, on the last PlanView card of an Active Draft version (decidingCards), never in a read-only or a cut-off window. It names what each task writes and how many checks it has, and the tasks that name none; Core does not say before approval which acceptance items no check proves. Approve and what must be settled first are app/workflows' own (usePlanApproval, ApprovalNeeds). Send back is a message: Core has no route for it, the plan stays a draft, and the words go as the person's next message naming the plan, its version and revision, kept on the card until they arrive."
 decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action. Its reason: proposal_approval.reason in app/design/contract.yaml."
 
 executor_stop: The side panel's Executors confirm Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.

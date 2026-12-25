@@ -8,28 +8,22 @@ import type { ThreadEntry } from '@/api/threads'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
+import { PlanDecision } from './plan-decision'
+import { planRefs } from './plan-refs'
 import { PlanGraph } from '@/app/workflows'
 import { usePlan } from '@/app/workflows'
 import { ApprovedBy } from '@/app/design'
 
-/** The plan version an entry refers to, and the task if it names one. */
-function planRefs(entry: ThreadEntry): { workflowId: string | null; taskId: string | null } {
-  let workflowId: string | null = null
-  let taskId: string | null = null
-  for (const ref of entry.refs) {
-    if ('Workflow' in ref) workflowId = ref.Workflow
-    if ('Task' in ref) taskId = ref.Task
-  }
-  return { workflowId, taskId }
-}
-
 export function PlanCard({
   entry,
   projectId,
+  decides,
   onPointAt,
 }: {
   entry: ThreadEntry
   projectId: string
+  /** A draft is approved or sent back here. */
+  decides: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
 }) {
   const { workflowId, taskId } = planRefs(entry)
@@ -47,6 +41,7 @@ export function PlanCard({
       taskId={taskId}
       body={entry.body}
       projectId={projectId}
+      decidesIn={decides ? entry.thread_id : null}
       onPointAt={onPointAt}
     />
   )
@@ -57,12 +52,15 @@ function LiveCard({
   taskId,
   body,
   projectId,
+  decidesIn,
   onPointAt,
 }: {
   workflowId: string
   taskId: string | null
   body: string
   projectId: string
+  /** The conversation the card's decision belongs to; none on a card that only shows the plan. */
+  decidesIn: string | null
   onPointAt: (plan: Plan, task: PlanTask) => void
 }) {
   const t = useMessages(conversationMessages)
@@ -97,6 +95,8 @@ function LiveCard({
             focusTask={shownTask}
             onSelectTask={(task) => onPointAt(p, task)}
           />
+          {decidesIn !== null && p.state === 'Draft' && p.plan_state === 'Active' &&
+            <PlanDecision plan={p} threadId={decidesIn} />}
         </>
       )}
     </section>

@@ -319,6 +319,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/messages.tsx` | Ordered durable entries, then the running turn's text | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/operational-label.ts` | Maps a harness meta label to a person's line | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/plan-refs.ts` | The plan version an entry refers to, with the card that decides on it | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/plan-decision.tsx` | The person's decision on a draft plan, on its card | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/plan-decision-messages.ts` | Bilingual words of that decision | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/stop-executor.tsx` | Executor stop confirmation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
@@ -637,6 +640,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/use-task-run.ts` | A task's run state kept current | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/task-page.test.tsx` | Task page interaction checks | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/workflows/approve-bar.tsx` | Approval control for a Draft plan, with refusals | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/workflows/use-plan-approval.ts` | Approving the version of a plan that is on screen | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/workflows/plan-approval.tsx` | What must be settled before a plan's approval, its button, its refusal | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/inspect-panel.tsx` | Panel showing one task beside the graph | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/layout.ts` | Places a plan's graph with dagre | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/linked-layout.ts` | Plan-qualified identities for linked tasks | `web/src/app/workflows/contract.yaml` |
