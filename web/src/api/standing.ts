@@ -72,7 +72,7 @@ export interface StandingStopped {
 }
 
 export interface StandingUnsettled {
-  kind: 'to_judge' | 'checks_not_passed' | 'outside_author' | 'no_longer_holds'
+  kind: 'to_judge' | 'checks_not_passed' | 'no_longer_holds'
   title: string
   agent: string | null
   since: number

@@ -80,6 +80,12 @@ it('says what is not settled when nothing else is there to say', async () => {
   expect(said()).not.toContain('All clear')
 })
 
+it('lists a finished work that waits among what needs the person, and calls nothing clear beside it', async () => {
+  await open(english, reading([stands(projectFixture, { waiting: [waits('result', 'Paint the page', { agent: 'Executor', at: task(1) })] })]))
+  await until(() => titles(needs('Needs you')).join() === 'Paint the page')
+  expect(said()).not.toContain('All clear')
+})
+
 it('lifts the box over rows to read, and leaves it in its place where there are none', async () => {
   const a = await open(english, reading([stands(projectFixture, { stopped: [stopped('no_commit', 'Paint the page')] })]))
   await until(() => fold('Stopped: ') !== undefined && box() !== null)

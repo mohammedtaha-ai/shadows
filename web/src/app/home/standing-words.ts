@@ -39,7 +39,7 @@ export const stoppedLook = (cause: StandingStopped['cause']): Look => known(CAUS
 export const QUIET_LOOK: Look = { icon: Moon, tone: 'attention' }
 
 const UNSETTLED_STATE = {
-  to_judge: 'waits_for_review', checks_not_passed: 'check_failed', outside_author: 'waits_for_review', no_longer_holds: 'done_unpassed',
+  to_judge: 'waits_for_review', checks_not_passed: 'check_failed', no_longer_holds: 'done_unpassed',
 } as const satisfies Record<StandingUnsettled['kind'], keyof typeof TASK_STATE_LOOK>
 
 export const unsettledLook = (kind: StandingUnsettled['kind']): Look => TASK_STATE_LOOK[known(UNSETTLED_STATE, kind) ?? 'waits_for_review']
@@ -95,7 +95,6 @@ export function useStandingWords() {
       }
     },
     unsettled: (kind: StandingUnsettled['kind']): string => {
-      if (kind === 'outside_author') return t('outsideAuthor')
       const stands = known(UNSETTLED_STATE, kind)
       return stands === undefined ? t('unsettled') : state(stands)
     },

@@ -68,7 +68,7 @@ export function dayOf(standing: Standing, projectId?: string): Day {
     olderStopped: projects.reduce((sum, project) => sum + project.older_stopped, 0),
     clear: unread.length === 0 && waiting.length === 0 && stopped.length === 0 && !working.some(({ item }) => item.quiet) &&
       // A commit waiting for its judge is on its way; one that failed a check, or no longer holds, is not.
-      unsettled.every(({ item }) => item.kind === 'to_judge' || item.kind === 'outside_author'),
+      unsettled.every(({ item }) => item.kind === 'to_judge'),
   }
 }
 

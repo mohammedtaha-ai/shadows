@@ -103,6 +103,9 @@ it.each([
   ['a stop', { stopped: [stopped('other', 'Paint the page')] }],
   ['work that no longer holds', { unsettled: [unsettled('no_longer_holds', 'Paint the page')] }],
   ['a check that did not pass', { unsettled: [unsettled('checks_not_passed', 'Paint the page')] }],
+  ['a finished work nobody decided on', { waiting: [waits('result', 'Paint the page', { agent: 'Executor' })] }],
+  ['a finished work something keeps out', { waiting: [waits('result', 'Paint the page', { agent: 'Executor', held: { kind: 'conflict' } })] }],
+  ['finished works that could not be read', { unread: [lost('works')] }],
 ])('never says all is clear beside %s', async (_, over) => {
   await open(english, { 'GET /api/standing': reading([stands(projectFixture, over)]) })
   await until(() => said().includes('As of '))
@@ -207,11 +210,15 @@ it.each([
 it('shows what a newer Core tells of as a plain row, and the rest of the day beside it', async () => {
   const newer = 'from_a_newer_core' as never
   await open(english, { 'GET /api/standing': reading([stands(projectFixture, {
-    waiting: [waits(newer, 'Choose a name', { at: at({ thread_id: 't4' }) }), waits('question', 'Which store first?')],
+    waiting: [
+      waits(newer, 'Choose a name', { at: at({ thread_id: 't4' }) }), waits('question', 'Which store first?'),
+      waits('result', 'Wire the form', { agent: 'Executor', at: task(5), held: { kind: newer } }),
+    ],
     stopped: [stopped(newer, 'Read the docs')], unsettled: [unsettled(newer, 'Store the form', { at: task(2, 'a2') })], unread: [lost(newer)],
   })]) })
-  await until(() => titles('Needs you').length === 2)
+  await until(() => titles('Needs you').length === 3)
   expect(linkTo('Choose a name')!.textContent).toContain('Waits for you')
+  expect(linkTo('Wire the form')!.textContent).toContain('Finished work is not in your files yet')
   expect(hrefOf('Choose a name')).toBe('/projects/p1/threads/t4')
   expect(linkTo('Read the docs')!.textContent).toContain('Failed')
   expect(linkTo('Store the form')!.textContent).toContain('Not settled yet')
