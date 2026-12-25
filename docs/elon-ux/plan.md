@@ -76,6 +76,10 @@ latest turn Failed or was Interrupted, and a task not done whose latest attempt 
   harness list, which must stay fast.
 - A held permission carries its project, the agent's own description of the action, the reason it was asked, the tool kind
   and the paths it names, when the adapter sends them.
+- What the Claude Code adapter really gives (its `dist`, read 2026-12-25): `claude auth status --json` answers `loggedIn` (it exits 1 when signed out and
+  still prints JSON); it also pushes `_auth/status_update` with `kind: "none"`. A permission request holds `toolCallId`, `title` and `rawInput`; the
+  `tool_call` sent just before it holds the kind and the locations, matched by that id. The prompt's heading and explanation are not sent to a client of
+  our version. "Always allow" is absent when Claude Code judges the rule too wide.
 - Lasting approvals ("don't ask again") are listed per project from where Claude Code keeps them, and one can be
   withdrawn. Only entries under `permissions.allow` of the project's local settings file are changed; the rest of the file is kept.
 
