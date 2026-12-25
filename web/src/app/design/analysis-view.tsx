@@ -18,6 +18,7 @@ import { ReadLine } from '../read-line'
 import type { Say } from './waiting-item'
 import { Flows, Technologies } from './analysis-cards'
 import { IdentityBoard } from './identity-board'
+import { useOpenPoint } from './open-point-words'
 import { useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
 
@@ -147,6 +148,7 @@ function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string 
 /** Everything that is missing or does not agree, conflicts first. */
 function OpenPoints({ areas }: { areas: AreaReadiness[] }) {
   const t = useMessages(designMessages)
+  const say = useOpenPoint()
   const points = [
     ...areas.flatMap(area => area.conflicts.map(text => ({ area: area.area, text, conflict: true }))),
     ...areas.flatMap(area => area.missing.map(text => ({ area: area.area, text, conflict: false }))),
@@ -156,7 +158,7 @@ function OpenPoints({ areas }: { areas: AreaReadiness[] }) {
     <li key={`${area}:${text}`} className="flex items-center gap-3 px-4 py-2.5">
       <TriangleAlert aria-label={conflict ? t('pointConflict') : t('pointMissing')}
         className={cn('size-4 shrink-0', conflict ? 'text-destructive-foreground' : 'text-warning')} />
-      <span dir="auto" className="min-w-0 flex-1 text-sm break-words">{text}</span>
+      <span dir="auto" className="min-w-0 flex-1 text-sm break-words">{say(text)}</span>
       <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{t(AREAS[area].label)}</span>
     </li>
   )

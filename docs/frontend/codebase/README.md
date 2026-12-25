@@ -951,6 +951,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/file-edits.ts` | The files a conversation's tool calls edited, one entry a file | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/session-details.tsx` | The open conversation at a glance in the side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/session-edits.tsx` | The files this conversation edited, each opening to its edits | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/design/open-point-words.ts` | What is open in the analysis or no longer fits the map, in the page's language | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/open-point-words.test.ts` | Every open point that Core writes has its words | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/analysis-view.tsx` | What each area of the analysis holds at a glance | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/decisions-view.tsx` | Every decision of the project, the open ones first | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/identity-board.tsx` | The project's identity shown as it looks | `web/src/app/design/contract.yaml` |

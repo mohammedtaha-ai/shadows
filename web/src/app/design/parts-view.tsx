@@ -16,6 +16,8 @@ import { threadsQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
+import { useSettingNames } from '../setting-names'
+import { useOpenPoint } from './open-point-words'
 import { WaitingLink } from './waiting-link'
 import { PartEditor } from './part-editor'
 import { usePartPages } from '@/api/design'
@@ -27,6 +29,8 @@ import { Nothing, Section } from '../home/section'
 
 export function PartsView({ projectId, selected }: { projectId: string; selected?: string }) {
   const t = useMessages(designMessages)
+  const names = useSettingNames()
+  const say = useOpenPoint()
   const [destination, setDestination] = useState<Part | null>(null)
   const [creating, setCreating] = useState(false)
   const [canvas, setCanvas] = useState(true)
@@ -53,9 +57,9 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
       </aside>}
       <WaitingLink projectId={projectId} kind="map" />
       {(stage.data?.drift?.length ?? 0) > 0 && <aside aria-label={t('mapDrift')} className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-        <h3 className="font-medium">{t('drift')}</h3><ul className="mt-1 text-xs">{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul></aside>}
+        <h3 className="font-medium">{t('drift')}</h3><ul className="mt-1 text-xs">{stage.data?.drift?.map(d => <li key={d} dir="auto">{say(d)}</li>)}</ul></aside>}
       {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && <aside role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-        {t('missingMandatory', { parts: stage.data.missing.join(', ') })}
+        {t('missingMandatory', { parts: names.lacking(stage.data.missing) })}
       </aside>}
       <ReadLine read={stage} unread={t('mapStageUnread')} /><ReadLine read={proposals} unread={t('proposalsUnread')} />
       <div className="flex flex-wrap items-center gap-2">
