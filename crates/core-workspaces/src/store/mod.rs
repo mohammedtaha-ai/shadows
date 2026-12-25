@@ -11,14 +11,17 @@ use sqlx::sqlite::SqliteRow;
 
 use crate::error::WorkspacesError;
 use crate::keep::WORKING;
-use crate::model::{Deleted, Held, WorkOwner, Workspace, WorkspaceId, WorkspaceState, Writer};
+use crate::model::{
+    Deleted, Held, MadeReady, WorkOwner, Workspace, WorkspaceId, WorkspaceState, Writer,
+};
 
 pub(crate) use moves::{Move, MoveKind, MoveState, MoveStep};
 pub(crate) use settings::ProjectColumn;
 
 const COLUMNS: &str = "id, project_id, number, owner_kind, owner_key, repository, project_top, \
     prefix, top, branch, base, result, result_tree, state, reason_json, applied_commit, \
-    accepted_over_json, deleting_json, kept_ref, kept_files, kept_commits, created_at, updated_at";
+    accepted_over_json, taken_over_at, made_ready_json, deleting_json, kept_ref, kept_files, \
+    kept_commits, created_at, updated_at";
 
 /// Commands of one project share a scope: an id used for one is refused for another.
 const PROJECT: &str = "Project";
@@ -96,6 +99,7 @@ impl Store {
         let state = WorkspaceState::parse(&state).ok_or_else(|| unreadable("state"))?;
         let reason: Option<String> = row.get("reason_json");
         let over: Option<String> = row.get("accepted_over_json");
+        let ready: Option<String> = row.get("made_ready_json");
         Ok(Workspace {
             id,
             project_id: ProjectId::from_recorded(row.get("project_id")),
@@ -115,6 +119,8 @@ impl Store {
             reason: reason.map(|text| serde_json::from_str(&text)).transpose()?,
             applied_commit: row.get("applied_commit"),
             accepted_over: over.map(|text| serde_json::from_str(&text)).transpose()?,
+            taken_over_at: row.get("taken_over_at"),
+            made_ready: ready.map(|text| serde_json::from_str(&text)).transpose()?,
             deleted: (state == WorkspaceState::Deleted).then(|| Deleted {
                 files: row.get("kept_files"),
                 commits: row.get("kept_commits"),
@@ -421,13 +427,7 @@ impl Store {
                     if done.is_some() {
                         return Ok(());
                     }
-                    Self::shift_in(conn, &id, WORKING, WorkspaceState::Open, None).await?;
-                    sqlx::query(
-                        "UPDATE workspace SET result = NULL, result_tree = NULL WHERE id = ?",
-                    )
-                    .bind(id.as_str())
-                    .execute(&mut *conn)
-                    .await?;
+                    Self::open_again_in(conn, &id).await?;
                     Self::tell(conn, &id).await?;
                     Ok(Self::record(conn, &ctx, project, id.as_str()).await?)
                 })
@@ -435,7 +435,20 @@ impl Store {
             .await
     }
 
-    /// Records that the person took a work over, for one command.
+    /// The work goes on: it has no result, whoever made the last one.
+    async fn open_again_in(conn: &mut Tx, id: &WorkspaceId) -> Result<(), WorkspacesError> {
+        Self::shift_in(conn, id, WORKING, WorkspaceState::Open, None).await?;
+        sqlx::query(
+            "UPDATE workspace SET result = NULL, result_tree = NULL, made_ready_json = NULL
+              WHERE id = ?",
+        )
+        .bind(id.as_str())
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
+    }
+
+    /// Opens a work again in the person's hands, for one command.
     pub(crate) async fn take_over(
         &self,
         ctx: &CommandContext,
@@ -450,14 +463,71 @@ impl Store {
                     if done.is_some() {
                         return Ok(());
                     }
-                    if !work.state.live() {
-                        return Err(WorkspacesError::WrongState {
-                            found: work.state,
-                            wanted: "taken over",
-                        });
-                    }
+                    Self::open_again_in(conn, &work.id).await?;
+                    sqlx::query("UPDATE workspace SET taken_over_at = ? WHERE id = ?")
+                        .bind(Storage::now())
+                        .bind(work.id.as_str())
+                        .execute(&mut *conn)
+                        .await?;
                     Self::tell(conn, &work.id).await?;
                     Ok(Self::record(conn, &ctx, project, work.id.as_str()).await?)
+                })
+            })
+            .await
+    }
+
+    /// An agent goes on in the work: it is in the person's hands no more.
+    pub(crate) async fn hand_on(&self, id: &WorkspaceId) -> Result<(), WorkspacesError> {
+        let id = id.clone();
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query("UPDATE workspace SET taken_over_at = NULL WHERE id = ?")
+                        .bind(id.as_str())
+                        .execute(&mut *conn)
+                        .await?;
+                    Ok(Self::tell(conn, &id).await?)
+                })
+            })
+            .await
+    }
+
+    /// The person's own result of a work they took over, for one command, whose answer is kept
+    /// for a repeat.
+    pub(crate) async fn make_ready(
+        &self,
+        ctx: &CommandContext,
+        work: &Workspace,
+        (commit, tree): (String, String),
+        words: String,
+        not_taken: &[String],
+    ) -> Result<(), WorkspacesError> {
+        let (ctx, work) = (ctx.clone(), work.clone());
+        let at = Storage::now();
+        let ready = serde_json::to_string(&MadeReady { words, at })?;
+        let answer = serde_json::to_string(not_taken)?;
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    let project = work.project_id.as_str();
+                    let done = CommandContext::classify(conn, &ctx, PROJECT, project).await?;
+                    if done.is_some() {
+                        return Ok(());
+                    }
+                    let from = &[WorkspaceState::Open];
+                    Self::shift_in(conn, &work.id, from, WorkspaceState::Ready, None).await?;
+                    sqlx::query(
+                        "UPDATE workspace SET result = ?, result_tree = ?, made_ready_json = ?
+                          WHERE id = ?",
+                    )
+                    .bind(commit)
+                    .bind(tree)
+                    .bind(ready)
+                    .bind(work.id.as_str())
+                    .execute(&mut *conn)
+                    .await?;
+                    Self::tell(conn, &work.id).await?;
+                    Ok(Self::record(conn, &ctx, project, &answer).await?)
                 })
             })
             .await

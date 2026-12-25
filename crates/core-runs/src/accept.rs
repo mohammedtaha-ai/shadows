@@ -238,7 +238,7 @@ impl Runs {
         let store = &self.inner.store;
         let mut before: Vec<(Attempt, StandsOver)> = Vec::new();
         for check in &run.checks {
-            let Some(attempt) = store.accepted_at(&check.work).await? else {
+            let Some(attempt) = store.judged_at(&check.work).await? else {
                 continue;
             };
             if before.iter().any(|(known, _)| known.id == attempt.id) {
@@ -265,7 +265,7 @@ impl Runs {
         self.inner.store.combined_of(work).await
     }
 
-    /// The accepted attempts of the works `prepared` takes whose checks must run on it: every
+    /// The attempts that judge the works `prepared` takes and whose checks must run on it: every
     /// work that did not pass all of them on these very files, alone or in an earlier run.
     pub(crate) async fn due_on(
         &self,
@@ -273,7 +273,7 @@ impl Runs {
     ) -> Result<Vec<(WorkspaceId, Attempt)>, RunsError> {
         let mut due = Vec::new();
         for id in &prepared.takes {
-            let Some(attempt) = self.inner.store.accepted_at(id).await? else {
+            let Some(attempt) = self.inner.store.judged_at(id).await? else {
                 continue;
             };
             let work = self.inner.workspaces.get(id).await?;

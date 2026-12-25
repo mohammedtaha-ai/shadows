@@ -162,8 +162,19 @@ impl RunsStore {
         Ok(found)
     }
 
-    /// The attempt whose commit is the result in a folder.
-    pub async fn accepted_at(&self, work: &WorkspaceId) -> Result<Option<Attempt>, RunsError> {
-        Ok(self.accepted_all_at(work).await?.into_iter().next())
+    /// The attempt whose task judges the result in a folder: the one that ended with an accepted
+    /// commit, else the newest, whose work the person finished themselves.
+    pub async fn judged_at(&self, work: &WorkspaceId) -> Result<Option<Attempt>, RunsError> {
+        let mut read = self.snapshot().await?;
+        let id: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM run_attempts WHERE workspace_id = ?
+              ORDER BY state = 'committed' DESC, number DESC LIMIT 1",
+        )
+        .bind(work.as_str())
+        .fetch_optional(&mut *read)
+        .await?;
+        let Some(id) = id else { return Ok(None) };
+        let attempt = Self::load(&mut read, &crate::AttemptId::from_recorded(id)).await?;
+        Ok(Some(attempt))
     }
 }

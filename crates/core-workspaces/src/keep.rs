@@ -11,6 +11,14 @@ use crate::error::WorkspacesError;
 use crate::git::{AGENT_MAIL, Git, Logged, Who};
 use crate::model::{Held, Workspace, WorkspaceId, WorkspaceState, Writer};
 
+/// What keeping a work's folder came to.
+pub(crate) struct Kept {
+    /// The commit made of what was uncommitted, if anything was.
+    pub(crate) made: Option<String>,
+    /// The last commit of the work's branch now.
+    pub(crate) tip: String,
+}
+
 /// The states a work can still be written in.
 pub(crate) const WORKING: &[WorkspaceState] = &[WorkspaceState::Open, WorkspaceState::Ready];
 
@@ -34,7 +42,7 @@ impl Workspaces {
     }
 
     /// What is uncommitted now is the person's: committed under their name, before an agent's
-    /// next turn.
+    /// next turn. A work they had taken over is the agent's again.
     pub async fn keep_person_work(
         &self,
         id: &WorkspaceId,
@@ -53,7 +61,16 @@ impl Workspaces {
             let _lock = this.lock(&work.repository).await;
             this.settle_or_warn(&work.repository).await;
             let work = this.working(&id, "kept").await?;
-            this.keep_locked(&work, writer).await
+            let taken = work.taken_over_at.is_some();
+            if taken && matches!(writer, Writer::Agent { .. }) {
+                // It had stopped before the person took over: all that is new here is theirs.
+                return Ok(None);
+            }
+            let made = this.keep_locked(&work, writer).await?.made;
+            if taken {
+                this.inner.store.hand_on(&id).await?;
+            }
+            Ok(made)
         })
         .await
     }
@@ -77,29 +94,43 @@ impl Workspaces {
         &self,
         work: &Workspace,
         writer: Writer,
-    ) -> Result<Option<String>, WorkspacesError> {
+    ) -> Result<Kept, WorkspacesError> {
         if !Path::new(&work.top).is_dir() {
             return Err(WorkspacesError::FolderGone(work.top.clone()));
         }
         self.must_be_ours(work)?;
         let git = self.git(&work.top);
         let branch = format!("refs/heads/{}", work.branch);
-        if git.branch().await?.as_deref() != Some(branch.as_str()) {
+        // Asked at once: starting Git is most of their time, and mostly nothing is unsaved.
+        let (on, unsaved, commits) = tokio::join!(
+            git.branch(),
+            git.unsaved(false),
+            git.log(&work.base, "HEAD")
+        );
+        if on?.as_deref() != Some(branch.as_str()) {
             return Err(WorkspacesError::OffBranch(work.branch.clone()));
         }
         let (message, by) = match &writer {
             Writer::Agent { name } => (
                 format!("Left uncommitted by {name}"),
-                Who {
+                Some(Who {
                     name: name.clone(),
                     mail: AGENT_MAIL.into(),
-                },
+                }),
             ),
-            _ => ("Edits made by hand".to_string(), git.person().await),
+            _ => ("Edits made by hand".to_string(), None),
         };
-        let made = git.commit_all(&message, &by).await?;
+        let made = git.commit_all(&unsaved?, &message, by).await?;
+        let commits = match made {
+            Some(_) => git.log(&work.base, "HEAD").await?,
+            None => commits?,
+        };
         let known = self.inner.store.writers(&work.id).await?;
-        let new: Vec<_> = (git.log(&work.base, "HEAD").await?.iter())
+        let tip = match commits.last() {
+            Some(last) => last.commit.clone(),
+            None => Self::branch_tip(&git, work).await?,
+        };
+        let new: Vec<_> = (commits.iter())
             .filter(|commit| !known.contains_key(&commit.commit))
             .map(|commit| {
                 let writer = signed_by_agent(commit).unwrap_or_else(|| writer.clone());
@@ -109,7 +140,7 @@ impl Workspaces {
         if !new.is_empty() {
             self.inner.store.wrote(&work.id, new).await?;
         }
-        Ok(made)
+        Ok(Kept { made, tip })
     }
 
     /// The work has a result: a commit of its branch, ahead of its base.
@@ -173,17 +204,22 @@ impl Workspaces {
         self.inner.store.shift(id, from, to, None, reason).await
     }
 
+    /// Writes on an open work why its result could not be sent on.
+    pub async fn not_sent(&self, id: &WorkspaceId, message: String) -> Result<(), WorkspacesError> {
+        let (from, to) = (&[WorkspaceState::Open], WorkspaceState::Open);
+        let reason = Some(Held::Failed { message });
+        self.inner.store.shift(id, from, to, None, reason).await
+    }
+
     /// Takes up what the person did in a waiting work since its result: their uncommitted edits
     /// become a commit of theirs, and the result is what they last made.
     pub(crate) async fn take_up(&self, work: &Workspace) -> Result<Workspace, WorkspacesError> {
-        // A folder the person removed holds nothing more; its commits are on the branch.
-        if Path::new(&work.top).is_dir() {
-            self.keep_locked(work, Writer::Person).await?;
-        }
         let git = self.git(&work.project_top);
-        let branch = format!("refs/heads/{}", work.branch);
-        let gone = || WorkspacesError::Git(format!("the branch `{}` is gone", work.branch));
-        let tip = git.commit(&branch).await?.ok_or_else(gone)?;
+        let tip = match Path::new(&work.top).is_dir() {
+            true => self.keep_locked(work, Writer::Person).await?.tip,
+            // A folder the person removed holds nothing more; its commits are on the branch.
+            false => Self::branch_tip(&git, work).await?,
+        };
         let result = self.result_now(&git, work, tip).await?;
         if work.result.as_deref() == Some(result.as_str()) {
             return Ok(work.clone());
@@ -191,6 +227,13 @@ impl Workspaces {
         let tree = git.tree(&result).await?;
         self.set_result(&work.id, result, tree).await?;
         self.inner.store.get(&work.id).await
+    }
+
+    /// The last commit of a branch that must still be there: the work goes on or waits.
+    pub(crate) async fn branch_tip(git: &Git, work: &Workspace) -> Result<String, WorkspacesError> {
+        let branch = format!("refs/heads/{}", work.branch);
+        let gone = || WorkspacesError::Git(format!("the branch `{}` is gone", work.branch));
+        git.commit(&branch).await?.ok_or_else(gone)
     }
 
     /// What a waiting work's result is with its branch at `tip`: the last commit the person made
@@ -202,12 +245,12 @@ impl Workspaces {
         work: &Workspace,
         tip: String,
     ) -> Result<String, WorkspacesError> {
-        let Some(result) = &work.result else {
+        let Some(result) = work.result.as_ref().filter(|result| **result != tip) else {
             return Ok(tip);
         };
         let after = git.log(result, &tip).await?;
         if after.is_empty() {
-            // The same commit, or a branch somebody took back to an earlier one.
+            // A branch somebody took back to an earlier commit.
             return Ok(tip);
         }
         let known = self.inner.store.writers(&work.id).await?;

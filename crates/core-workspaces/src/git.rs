@@ -627,17 +627,22 @@ impl Git {
             .collect())
     }
 
-    /// Commits everything uncommitted here on the branch checked out, written `by`. None when
-    /// there is nothing. A repository somebody made inside is no file of this one.
+    /// Commits what is `unsaved` here on the branch checked out, written `by`, or by the person
+    /// as their own Git names them. None when there is nothing. A repository somebody made
+    /// inside is no file of this one.
     pub(crate) async fn commit_all(
         &self,
+        unsaved: &[Unsaved],
         message: &str,
-        by: &Who,
+        by: Option<Who>,
     ) -> Result<Option<String>, GitError> {
-        let unsaved = self.unsaved(false).await?;
         if unsaved.iter().all(Unsaved::nested) {
             return Ok(None);
         }
+        let by = match by {
+            Some(by) => by,
+            None => self.person().await,
+        };
         // A staged removal is in neither place any more, and Git refuses to be told of it.
         let paths = unsaved
             .iter()
@@ -648,7 +653,7 @@ impl Git {
             return Ok(None);
         }
         let args = ["commit", "-q", "--no-verify", "-m", message];
-        self.run_on_index(&args, &Self::signed(Some(by)), &[])
+        self.run_on_index(&args, &Self::signed(Some(&by)), &[])
             .await?;
         self.commit("HEAD").await
     }

@@ -9,7 +9,7 @@ use core_projects::ProjectId;
 use crate::error::WorkspacesError;
 use crate::git::{Git, GitError, Merged};
 use crate::model::{ChangedFile, Held, Prepared, PreparedId, Preparing};
-use crate::model::{ProjectFolder, WorkspaceId, WorkspaceState};
+use crate::model::{ProjectFolder, Workspace, WorkspaceId, WorkspaceState};
 use crate::seam::Step;
 use crate::store::{Move, MoveKind, MoveState, MoveStep};
 use crate::{Workspaces, short};
@@ -35,6 +35,15 @@ impl Prepared {
 }
 
 impl Workspaces {
+    /// What `prepare` takes for `works`: them and every waiting work they stand on, the oldest
+    /// first.
+    pub async fn taken_with(
+        &self,
+        works: &[WorkspaceId],
+    ) -> Result<Vec<Workspace>, WorkspacesError> {
+        self.under(works, false).await
+    }
+
     /// Combines `works`, and every waiting work they stand on, with the branch checked out in
     /// the project. What the person did by hand in them is committed first, as theirs.
     pub async fn prepare(

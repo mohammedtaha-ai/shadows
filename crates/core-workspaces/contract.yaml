@@ -49,6 +49,18 @@ obligations:
       A result whose checks did not pass is applied only by `apply_despite`, which carries the
       person's reason. The commit's message and the work's `accepted_over` say it for good.
     tested_by: a_result_taken_over_its_checks_says_so_in_the_commit_and_for_good
+  - rule: >
+      `make_ready` is for a work the person took over (`taken_over_at`) and that no agent went on
+      in since. Its result is the last commit of the branch, what they had not committed in it
+      as theirs, and `made_ready` says so until the work is opened again. What Git ignores is
+      named, not taken.
+    why: Without it, taking a work over is a road with no end.
+    tested_by: a_work_the_person_finished_by_hand_enters_as_their_own_result
+  - rule: >
+      In a work the person took over nothing is committed as an agent's; `keep_person_work`,
+      which a caller asks before an agent's next turn there, commits it as theirs and ends the
+      take-over.
+    tested_by: a_ready_work_goes_on_with_all_that_is_in_it
 
 agreements:
   - between: [prepare, open]

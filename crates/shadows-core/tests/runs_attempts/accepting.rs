@@ -1,8 +1,8 @@
 //! A finished work's way into the person's branch: what is checked again, what the person can
 //! overrule, and what a policy lets in by itself.
-use super::checks::cmd;
+use super::checks::{cmd, end_turn, recorded_turn};
 use super::*;
-use core_runs::{Accepting, DespiteChecks, StandsOver};
+use core_runs::{Accepting, CheckProof, DespiteChecks, ProofRun, ProofState, StandsOver};
 use serde_json::json;
 use shadows_core::workspaces::{
     Held, Policy, PolicyRule, Prepared, Preparing, WorkOwner, Workspace, WorkspaceId,
@@ -113,6 +113,12 @@ impl Built {
         }
     }
 
+    /// What stands behind its one check now.
+    async fn proof(&self) -> CheckProof {
+        let proof = self.f.core.runs().proof(&self.f.workflow, 1, 3).await;
+        proof.unwrap().checks.remove(0)
+    }
+
     async fn stands_over(&self) -> Option<StandsOver> {
         let tasks = self.f.core.runs().progress(&self.f.workflow, 1).await;
         let tasks = tasks.unwrap();
@@ -131,8 +137,10 @@ fn no_web(f: &Fixture) -> Vec<String> {
 
 #[tokio::test]
 async fn a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_checks() {
-    let own = Built::new(no_web, &[], "isolated").await;
+    let own = Built::new(no_web, &[1], "isolated").await;
     own.once(|work| work.state == WorkspaceState::Ready).await;
+    let from_its_folder = own.proof().await;
+    assert_eq!(from_its_folder.state, ProofState::Proven);
     let prepared = own.prepared().await;
     let runs = own.f.core.runs();
     let accepted = runs.accept("yes".into(), &prepared.id).await.unwrap();
@@ -142,9 +150,17 @@ async fn a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_ch
     );
     assert!(runs.combined_checks(&own.work).await.unwrap().is_none());
     assert!(own.f.root.join("backend/app/a.php").is_file());
+    // The project holds what the check ran on, until somebody changes it there.
+    let entered = own.proof().await;
+    assert_eq!(
+        (entered.state, entered.ran),
+        (ProofState::Proven, Some(ProofRun::Attempt))
+    );
+    own.f.put("backend/app/a.php", "two\n");
+    assert_eq!(own.proof().await.state, ProofState::NeedsRecheck);
     own.f.finish().await;
 
-    let beside = Built::new(no_web, &[], "isolated").await;
+    let beside = Built::new(no_web, &[1], "isolated").await;
     beside
         .once(|work| work.state == WorkspaceState::Ready)
         .await;
@@ -160,8 +176,69 @@ async fn a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_ch
     let checked = runs.combined_checks(&beside.work).await.unwrap().unwrap();
     assert_eq!((checked.tree, checked.checks.len()), (prepared.tree, 1));
     assert_eq!(beside.stands_over().await, Some(StandsOver::Passed));
+    let together = beside.proof().await;
+    assert_eq!(
+        (together.state, together.ran, together.commit),
+        (
+            ProofState::Proven,
+            Some(ProofRun::Combined),
+            Some(checked.commit)
+        )
+    );
     beside.f.finish().await;
 }
+
+/// Whoever accepts one result goes on working, or accepts the next one, while its checks run.
+#[tokio::test]
+async fn a_branch_that_moves_while_the_checks_run_is_not_told_as_a_step_that_failed() {
+    let slow = |_: &Fixture| cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
+    let built = Built::new(slow, &[], "isolated").await;
+    built.once(|work| work.state == WorkspaceState::Ready).await;
+    built.f.put("docs/x.md", "the person's\n");
+    built.f.commit(&["docs/x.md"], "mine");
+    let prepared = built.prepared().await;
+    let runs = built.f.core.runs();
+    let accepted = runs.accept("yes".into(), &prepared.id).await.unwrap();
+    assert_eq!(accepted, Accepting::Checking);
+    built.f.put("docs/y.md", "the person's\n");
+    built.f.commit(&["docs/y.md"], "mine too");
+    let ended = built.once(|work| work.reason != Some(Held::Checking)).await;
+    assert!(
+        !matches!(ended.reason, Some(Held::Failed { .. })),
+        "{:?}",
+        ended.reason
+    );
+    built.f.finish().await;
+}
+
+// PROBE-BEGIN
+#[tokio::test]
+async fn probe_an_edit_made_while_the_checks_run_stays() {
+    let slow = |_: &Fixture| cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
+    let built = Built::new(slow, &[], "isolated").await;
+    built.once(|work| work.state == WorkspaceState::Ready).await;
+    built.f.put("docs/x.md", "the person's\n");
+    let head = built.f.commit(&["docs/x.md"], "mine");
+    let prepared = built.prepared().await;
+    let runs = built.f.core.runs();
+    let (one, two) = tokio::join!(
+        runs.accept("yes".into(), &prepared.id),
+        runs.accept("again".into(), &prepared.id)
+    );
+    assert_eq!(
+        (one.unwrap(), two.unwrap()),
+        (Accepting::Checking, Accepting::Checking)
+    );
+    built.f.put("backend/app/a.php", "the person's own\n");
+    let ended = built.once(|work| work.reason != Some(Held::Checking)).await;
+    println!("ENDED {:?} {:?}", ended.state, ended.reason);
+    assert!(matches!(ended.reason, Some(Held::YourEdits { .. })));
+    assert_eq!(built.f.head(), head);
+    let text = std::fs::read_to_string(built.f.root.join("backend/app/a.php")).unwrap();
+    assert_eq!(text, "the person's own\n");
+    built.f.finish().await;
+}
+// PROBE-END
 
 #[tokio::test]
 async fn a_result_that_fails_beside_others_waits_until_the_person_overrules_that_very_run() {
@@ -252,6 +329,185 @@ async fn an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_p
         }
         built.f.finish().await;
     }
+}
+
+#[tokio::test]
+async fn a_done_mark_answers_once_the_result_waits_or_the_work_says_why_it_does_not() {
+    let built = Built::new(no_web, &[], "isolated").await;
+    assert_eq!(built.work().await.state, WorkspaceState::Ready);
+    built.prepared().await;
+
+    // Its commit is not found on its branch when it is marked again.
+    let (f, runs) = (&built.f, built.f.core.runs());
+    let mark = |command: &str, done| {
+        let mark = runs.mark_done(command.into(), &f.workflow, 1, 3, done, None);
+        async move { assert_eq!(mark.await.unwrap().done, done) }
+    };
+    mark("undone", false).await;
+    let attempts = runs.attempts(&f.workflow, 1, 3).await.unwrap();
+    let sha = attempts[0].commit.clone().unwrap();
+    commit_is(&built, &f.head()).await;
+    mark("lost", true).await;
+    let work = built.work().await;
+    assert_eq!(work.state, WorkspaceState::Open);
+    assert!(matches!(work.reason, Some(Held::Failed { .. })), "{work:?}");
+    let ids = std::slice::from_ref(&built.work);
+    let refused = runs.prepare_works(&f.project, ids).await;
+    assert_eq!(refused.unwrap_err().code(), "wrong_state");
+
+    mark("undone again", false).await;
+    commit_is(&built, &sha).await;
+    mark("found", true).await;
+    let work = built.work().await;
+    assert_eq!((work.state, work.reason), (WorkspaceState::Ready, None));
+    built.f.finish().await;
+}
+
+/// Rewrites which commit the attempt of `built` reported.
+async fn commit_is(built: &Built, sha: &str) {
+    let set = sqlx::query("UPDATE run_attempts SET commit_sha = ? WHERE workspace_id = ?");
+    let set = set.bind(sha).bind(built.work.as_str());
+    set.execute(built.f.storage.reader()).await.unwrap();
+}
+
+#[tokio::test]
+async fn nothing_is_taken_while_an_agent_answers_in_the_work() {
+    let built = Built::new(no_web, &[], "isolated").await;
+    let (f, runs) = (&built.f, built.f.core.runs());
+    let attempt = runs.attempts(&f.workflow, 1, 3).await.unwrap()[0]
+        .id
+        .clone();
+    let turn = recorded_turn(f, &attempt, "answer").await;
+    let ids = std::slice::from_ref(&built.work);
+    let refused = runs.prepare_works(&f.project, ids).await.unwrap_err();
+    assert_eq!(refused.code(), "agent_at_work");
+    end_turn(f, &turn).await;
+    let prepared = runs.prepare_works(&f.project, ids).await.unwrap();
+    assert!(matches!(prepared, Preparing::Ready { .. }), "{prepared:?}");
+    built.f.finish().await;
+}
+
+#[tokio::test]
+async fn a_work_the_person_finished_is_checked_though_no_agent_reported_it() {
+    let built = Built::new(no_web, &[], "isolated").await;
+    let runs = built.f.core.runs();
+    let undone = runs.mark_done("undone".into(), &built.f.workflow, 1, 3, false, None);
+    undone.await.unwrap();
+    // Its agent stopped before it reported anything.
+    let stopped = sqlx::query(
+        "UPDATE run_attempts SET state = 'stopped', commit_sha = NULL WHERE workspace_id = ?",
+    );
+    let stopped = stopped.bind(built.work.as_str());
+    stopped.execute(built.f.storage.reader()).await.unwrap();
+    let early = runs.ready_work("r0".into(), &built.work, String::new());
+    assert_eq!(early.await.unwrap_err().code(), "not_taken_over");
+    runs.take_over("t1".into(), &built.work).await.unwrap();
+
+    let folder = PathBuf::from(built.work().await.folder);
+    std::fs::create_dir_all(folder.join("web")).unwrap();
+    std::fs::write(folder.join("web/x.js"), "by hand\n").unwrap();
+    let words = "Wrote the page".to_string();
+    let ready = runs.ready_work("r1".into(), &built.work, words.clone());
+    let work = ready.await.unwrap().work;
+    assert_eq!(work.state, WorkspaceState::Ready);
+    assert_eq!(work.made_ready.unwrap().words, words);
+    let task = runs.task(&built.f.workflow, 1, 3).await.unwrap();
+    assert!(!task.done, "ready is not done");
+
+    let (prepared, head) = (built.prepared().await, built.f.head());
+    let accepted = runs.accept("a1".into(), &prepared.id).await.unwrap();
+    assert!(matches!(accepted, Accepting::Checking), "{accepted:?}");
+    let checks = |work: &Workspace| matches!(work.reason, Some(Held::ChecksNotPassed { .. }));
+    built.once(checks).await;
+    assert_eq!(built.f.head(), head, "the branch did not move");
+
+    // Taken over again: it goes on from there, and passes.
+    runs.take_over("t2".into(), &built.work).await.unwrap();
+    std::fs::remove_dir_all(folder.join("web")).unwrap();
+    let ready = runs.ready_work("r2".into(), &built.work, String::new());
+    ready.await.unwrap();
+    let prepared = built.prepared().await;
+    runs.accept("a2".into(), &prepared.id).await.unwrap();
+    built
+        .once(|work| work.state == WorkspaceState::Applied)
+        .await;
+    assert!(built.f.root.join("backend/app/a.php").is_file());
+    built.f.finish().await;
+}
+
+#[tokio::test]
+async fn what_the_person_finished_is_built_on_and_goes_back_with_their_words() {
+    let f = fixture_unasked(true, None, "Web", None).await;
+    f.hold();
+    let first = f.start_apart("s1", 1).await.unwrap();
+    let work = first.workspace_id.clone().unwrap();
+    let (runs, works) = (f.core.runs(), f.core.workspaces());
+    let taken = runs.take_over("mine".into(), &work).await.unwrap();
+    let folder = PathBuf::from(&taken.folder);
+    std::fs::create_dir_all(folder.join("lib")).unwrap();
+    std::fs::write(folder.join("lib/a.rs"), "by hand\n").unwrap();
+    let ready = runs.ready_work("r1".into(), &work, "Wrote the library".into());
+    let ready = ready.await.unwrap().work;
+    let marked = runs.mark_done("d1".into(), &f.workflow, 1, 1, true, None);
+    assert!(marked.await.unwrap().done);
+    let now = works.get(&work).await.unwrap();
+    assert_eq!(
+        (now.state, &now.result),
+        (WorkspaceState::Ready, &ready.result)
+    );
+
+    // It waits as the person's own, in one row.
+    let standing = f.core.project_state().standing().await.unwrap();
+    let row = serde_json::to_value(standing).unwrap()["projects"][0].take();
+    assert_eq!(row["stopped"], json!([]), "{row:#}");
+    let waiting = row["waiting"].as_array().unwrap();
+    let waiting = waiting.iter().find(|row| row["kind"] == "result").unwrap();
+    assert_eq!(waiting["agent"], json!(null));
+    assert_eq!(waiting["at"]["work_id"], work.as_str());
+
+    // The task that needs it stands on it.
+    let next = f.start_apart("s6", 6).await.unwrap();
+    let above = works
+        .get(next.workspace_id.as_ref().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(above.stands_on, [work.clone()]);
+    let built_on = std::fs::read_to_string(Path::new(&above.folder).join("lib/a.rs"));
+    assert_eq!(built_on.unwrap(), "by hand\n");
+    runs.stop(&next.id).await.unwrap();
+
+    let words = "Name the module after the customer.";
+    let back = |command: &str, words: &str| {
+        let (command, words) = (command.to_string(), words.to_string());
+        runs.send_back_work(command, &work, words)
+    };
+    let sent = back("b1", words).await.unwrap();
+    assert_eq!(sent.state, WorkspaceState::Open);
+    assert!(sent.made_ready.is_none() && sent.taken_over_at.is_none());
+    let attempts = runs.attempts(&f.workflow, 1, 1).await.unwrap();
+    assert_eq!(attempts[0].state, AttemptState::Running);
+    assert_eq!(attempts[0].addition.as_deref(), Some(words));
+    assert_eq!(attempts[0].workspace_id.as_ref(), Some(&work));
+    assert!(!runs.task(&f.workflow, 1, 1).await.unwrap().done);
+    let text = std::fs::read_to_string(folder.join("lib/a.rs")).unwrap();
+    assert_eq!(text, "by hand\n", "nothing the person wrote is lost");
+    back("b1", words).await.unwrap();
+    assert_eq!(runs.attempts(&f.workflow, 1, 1).await.unwrap().len(), 2);
+    let other = back("b1", "Something else.").await.unwrap_err();
+    assert!(matches!(other, RunsError::CommandConflict), "{other:?}");
+    let early = back("b2", words).await.unwrap_err();
+    assert_eq!(early.code(), "not_awaiting", "an agent is at it");
+
+    // That try ended with nothing: the person sends it once more.
+    runs.stop(&attempts[0].id).await.unwrap();
+    back("b2", words).await.unwrap();
+    let attempts = runs.attempts(&f.workflow, 1, 1).await.unwrap();
+    assert_eq!(
+        (attempts.len(), attempts[0].state),
+        (3, AttemptState::Running)
+    );
+    assert_eq!(attempts[0].addition.as_deref(), Some(words));
+    f.finish().await;
 }
 
 #[tokio::test]

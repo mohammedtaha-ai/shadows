@@ -467,7 +467,11 @@ pub(super) fn cmd(args: &[&str]) -> Vec<String> {
     args.iter().map(|s| s.to_string()).collect()
 }
 
-async fn recorded_turn(f: &Fixture, id: &AttemptId, name: &str) -> core_operations::OperationId {
+pub(super) async fn recorded_turn(
+    f: &Fixture,
+    id: &AttemptId,
+    name: &str,
+) -> core_operations::OperationId {
     use shadows_core::testing::turn::{new_turn, turn_command};
     let attempt = f.core.runs().attempt(id).await.unwrap();
     let runtime = shadows_core::testing::Runtime::start(f.storage.clone())
@@ -489,7 +493,7 @@ async fn recorded_turn(f: &Fixture, id: &AttemptId, name: &str) -> core_operatio
     op.operation_id
 }
 
-async fn end_turn(f: &Fixture, operation: &core_operations::OperationId) {
+pub(super) async fn end_turn(f: &Fixture, operation: &core_operations::OperationId) {
     shadows_core::Turns::mark_operation_failed_for_test(
         &f.storage,
         operation,

@@ -369,6 +369,14 @@ impl Placed {
                     (title, agent, false, place)
                 }
             };
+            // The person's own result names no agent.
+            let agent = match work.made_ready {
+                Some(ready) => {
+                    since = ready.at;
+                    None
+                }
+                None => agent,
+            };
             row.waiting.push(StandingWaiting {
                 kind: WaitingKind::Result,
                 title,
@@ -426,6 +434,8 @@ impl Placed {
                     });
                     continue;
                 }
+                // The person finished what the agent of it had not.
+                TaskStanding::Stopped { .. } if told => continue,
                 TaskStanding::Stopped { state, reason } => {
                     let turn = task.attempt.as_ref().and_then(|a| a.operation_id.as_ref());
                     let turn = turn.and_then(|id| runs.turns.get(id));

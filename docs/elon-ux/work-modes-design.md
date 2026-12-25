@@ -45,6 +45,10 @@ path a shell command names. The page never says "isolated" alone: it says the *f
 7. **Who wrote it is recorded.** When an agent stops, what it left uncommitted is committed on the
    workspace branch under the agent's name. Anything uncommitted there afterwards is the person's, and is
    committed under the person's name before the next agent turn or an apply.
+   **A work the person takes over is theirs to finish** (decided 2026-12-25): "This is ready" makes the last
+   commit of its branch the result, their uncommitted edits in it under their name, and names what Git ignores.
+   Ready is not done and proves nothing: its checks run when it is accepted, as on any result. Sending it back
+   or taking it over again opens it again with nothing lost.
 8. **Accepting takes what the work stands on.** The answer names every task that comes with it before the
    person confirms.
 9. **Applying is prepared aside.** The merge is made in a throwaway worktree at the project's HEAD. A

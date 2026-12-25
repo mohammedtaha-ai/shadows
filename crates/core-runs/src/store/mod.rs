@@ -150,6 +150,8 @@ pub(crate) struct NewAttempt {
     /// The commit HEAD named at Start; `None` on a branch with no commit.
     pub(crate) start_head: Option<String>,
     pub(crate) place: Place,
+    /// The person's words it begins with.
+    pub(crate) words: Option<String>,
 }
 
 /// What an addition asks the store to record on the attempt it begins.
@@ -253,24 +255,18 @@ impl RunsStore {
         Ok(self.storage.reader().begin().await?)
     }
 
-    /// Settles the Stop of an attempt and records its notice obligation atomically. `why` is
-    /// Shadows' reason for its own Stop; without one, the person stopped it.
-    pub async fn finish_owed(
-        &self,
-        id: &AttemptId,
-        why: Option<&'static str>,
-    ) -> Result<bool, RunsError> {
+    /// Settles a person's Stop and records its notice obligation atomically.
+    pub async fn finish_owed(&self, id: &AttemptId) -> Result<bool, RunsError> {
         let (id, ts) = (id.clone(), Storage::now());
-        let by = why.map_or_else(|| Actor::user("local"), |_| Actor::system());
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     let moved = sqlx::query(
-                "UPDATE run_attempts SET state='stopped', reason=?, ended_at=?, notice_due=1
+                "UPDATE run_attempts SET state='stopped', reason=NULL, ended_at=?, notice_due=1
                  WHERE id=? AND state='running' AND conflict_json IS NULL",
-            ).bind(why).bind(&ts).bind(id.as_str()).execute(&mut *conn).await?;
+            ).bind(&ts).bind(id.as_str()).execute(&mut *conn).await?;
                     if moved.rows_affected() == 1 {
-                        attempt_progress_in(conn, &id, by, &ts).await?;
+                        attempt_progress_in(conn, &id, Actor::user("local"), &ts).await?;
                     }
                     Ok(moved.rows_affected() == 1)
                 })
@@ -514,8 +510,9 @@ impl RunsStore {
                         "INSERT INTO run_attempts
                            (id, project_id, workflow_id, version, task, number, thread_id,
                             model, state, writes_json, started_at, command_id, fingerprint,
-                            start_head, harness, effort, workspace_id, mode, mode_from, unseen_json)
-                         VALUES (?,?,?,?,?,?,?,?,'running',?,?,?,?,?,?,?,?,?,?,?)",
+                            start_head, harness, effort, workspace_id, mode, mode_from, unseen_json,
+                            addition)
+                         VALUES (?,?,?,?,?,?,?,?,'running',?,?,?,?,?,?,?,?,?,?,?,?)",
                     )
                     .bind(id.as_str())
                     .bind(new.project.as_str())
@@ -539,6 +536,7 @@ impl RunsStore {
                         true => None,
                         false => Some(serde_json::to_string(&place.unseen)?),
                     })
+                    .bind(&new.words)
                     .execute(&mut *conn)
                     .await?;
                     attempt_progress_in(conn, &id, Actor::system(), &ts).await?;
@@ -829,15 +827,15 @@ impl RunsStore {
         Ok(Some(attempt).filter(|attempt| attempt.workspace_id.is_some()))
     }
 
-    /// The folders of their own in which attempts of the project had a commit accepted, each
-    /// with the patterns its task may write.
-    pub async fn accepted_apart(
+    /// The folders of their own that attempts of the project worked in, each with the patterns
+    /// its task may write.
+    pub async fn apart(
         &self,
         project: &ProjectId,
     ) -> Result<Vec<(WorkspaceId, Vec<String>)>, RunsError> {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT DISTINCT workspace_id, writes_json FROM run_attempts
-             WHERE project_id=? AND state='committed' AND workspace_id IS NOT NULL
+             WHERE project_id=? AND workspace_id IS NOT NULL
              ORDER BY workspace_id, writes_json",
         )
         .bind(project.as_str())

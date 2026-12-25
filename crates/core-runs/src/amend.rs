@@ -6,6 +6,7 @@
 //! turn runs through the same `run_turn` Start uses. The plan version never
 //! changes. A task takes `ADDITIONS` additions after its Start; the next one
 //! stops the task, which goes back to the person.
+use crate::start::Asked;
 use crate::store::Continued;
 use crate::{Attempt, AttemptState, Runs, RunsError};
 use core_db::CommandContext;
@@ -117,9 +118,36 @@ impl Runs {
         self.run_turn(next, prompt, begun_by).await
     }
 
+    /// The fingerprint of the person's `words` on a finished work, however it goes on.
+    pub(crate) fn sent_back(workflow: &WorkflowId, version: i64, task: u32, words: &str) -> String {
+        let input = serde_json::json!({
+            "workflow": workflow, "version": version, "task": task, "words": words,
+        });
+        CommandContext::fingerprint("run.send_back", &input)
+    }
+
+    /// Takes the done mark off `task`, when it has one, for the person's `command`.
+    async fn not_done(
+        &self,
+        command: &str,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+    ) -> Result<(), RunsError> {
+        let mark = self.inner.store.mark(workflow, version, task).await?;
+        if mark.is_some_and(|mark| mark.done) {
+            let person = (crate::DoneBy::Person, core_db::Actor::user("local"));
+            let undone = format!("{command}:undone");
+            self.mark(undone, workflow, version, task, false, None, person)
+                .await?;
+        }
+        Ok(())
+    }
+
     /// Sends a finished work back to its agent with the person's `words`: a new attempt in the
     /// same session and folder, whose result waits no more until the next one. The person's own
-    /// word is no Planner's addition, so the count of those begins anew after it.
+    /// word is no Planner's addition, so the count of those begins anew after it. When its last
+    /// attempt ended without a commit, it goes to a new session in the same folder.
     pub async fn send_back(
         &self,
         command: String,
@@ -132,10 +160,7 @@ impl Runs {
         if words.is_empty() {
             return Err(RunsError::EmptyAddition);
         }
-        let input = serde_json::json!({
-            "workflow": workflow, "version": version, "task": task, "words": words,
-        });
-        let fingerprint = CommandContext::fingerprint("run.send_back", &input);
+        let fingerprint = Self::sent_back(workflow, version, task, &words);
         let store = &self.inner.store;
         if let Some(first) = store
             .replay(&command, &fingerprint, workflow, version, task)
@@ -148,8 +173,20 @@ impl Runs {
         let Some(work) = previous.workspace_id.clone() else {
             return Err(RunsError::NotAwaiting { task });
         };
-        if previous.state != AttemptState::Committed {
+        if previous.state == AttemptState::Running {
             return Err(RunsError::NotAwaiting { task });
+        }
+        if previous.state != AttemptState::Committed {
+            // What refuses is asked before anything changes.
+            self.checks(workflow, version, task, false).await?;
+            self.not_done(&command, workflow, version, task).await?;
+            let asked = Asked {
+                without_saved: false,
+                words: Some(words),
+            };
+            return self
+                .start_with(command, workflow, version, task, asked, BegunBy::Person)
+                .await;
         }
         let lock = self.message_lock(&previous.thread_id).await;
         let held = lock.lock().await;
@@ -163,16 +200,7 @@ impl Runs {
         // task still marked done sends it again.
         let works = &self.inner.workspaces;
         works.send_back(format!("{command}:work"), &work).await?;
-        if store
-            .mark(workflow, version, task)
-            .await?
-            .is_some_and(|mark| mark.done)
-        {
-            let person = (crate::DoneBy::Person, core_db::Actor::user("local"));
-            let undone = format!("{command}:undone");
-            self.mark(undone, workflow, version, task, false, None, person)
-                .await?;
-        }
+        self.not_done(&command, workflow, version, task).await?;
         let next = Continued {
             origin: crate::AttemptOrigin::Start,
             command_id: command,

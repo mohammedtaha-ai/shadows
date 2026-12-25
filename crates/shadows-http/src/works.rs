@@ -10,7 +10,7 @@ use axum::http::StatusCode;
 use super::AppState;
 use super::failure::{ErrorBody, WorkFailure, WorkRefusal};
 use shadows_core::workspaces::{
-    Deleted, PreparedId, Preparing, UndoOutcome, Workspace, WorkspaceChanges, WorkspaceId,
+    Deleted, PreparedId, Preparing, Readied, UndoOutcome, Workspace, WorkspaceChanges, WorkspaceId,
 };
 use shadows_core::{Accepting, CombinedChecks, DespiteChecks, FileDifference, ProjectId};
 
@@ -126,8 +126,8 @@ pub(super) async fn prepare(
     Path(project): Path<ProjectId>,
     Json(body): Json<PrepareWorks>,
 ) -> Result<Json<Preparing>, WorkFailure> {
-    let works = s.core.workspaces();
-    Ok(Json(works.prepare(&project, &body.works).await?))
+    let runs = s.core.runs();
+    Ok(Json(runs.prepare_works(&project, &body.works).await?))
 }
 
 /// The person closed the dialog: what was combined for it goes.
@@ -247,7 +247,8 @@ pub(super) async fn send_back(
     Ok(Json(sent.await?))
 }
 
-/// Leaves a work to the person: its agent is stopped, and `folder` is where they go on.
+/// Leaves a work to the person: its agent is stopped, and `folder` is where they go on. A work
+/// that was ready is open again, with all that is in it.
 #[utoipa::path(
     post, path = "/api/works/{work}/take-over", tag = "works", operation_id = "take_over_work",
     params(("work" = WorkspaceId, Path, description = "The work")),
@@ -267,6 +268,45 @@ pub(super) async fn take_over(
 ) -> Result<Json<Workspace>, WorkFailure> {
     let runs = s.core.runs();
     Ok(Json(runs.take_over(body.command_id, &work).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct ReadyWork {
+    /// The idempotency key.
+    command_id: String,
+    /// The person's own line on what they did; empty for none.
+    words: String,
+}
+
+/// The person's word that a work they took over is ready. Its result is the last commit of its
+/// branch, with what they had not committed in it under their name. The task stays as it is
+/// marked, and the checks run on the result when it is accepted.
+#[utoipa::path(
+    post, path = "/api/works/{work}/ready", tag = "works", operation_id = "make_work_ready",
+    params(("work" = WorkspaceId, Path, description = "The work")),
+    request_body = ReadyWork,
+    responses(
+        (status = 200, body = Readied),
+        (status = 404, description = "no such work", body = ErrorBody),
+        (status = 409, description = "refused: `not_taken_over` when an agent has it, \
+                                      `empty_result` when nothing in it changed; an `ErrorBody` \
+                                      when it is COMMAND_CONFLICT", body = WorkRefusal),
+        (
+            status = 422,
+            description = "INVALID_COMMAND: more than one line",
+            body = ErrorBody,
+        ),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn ready(
+    State(s): State<AppState>,
+    Path(work): Path<WorkspaceId>,
+    Json(body): Json<ReadyWork>,
+) -> Result<Json<Readied>, WorkFailure> {
+    let runs = s.core.runs();
+    let ready = runs.ready_work(body.command_id, &work, body.words);
+    Ok(Json(ready.await?))
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]

@@ -45,6 +45,8 @@ pub enum WorkspacesError {
     UnknownResult(String),
     #[error("the result changes nothing")]
     EmptyResult,
+    #[error("the work is not in your hands: take it over first")]
+    NotTakenOver,
     #[error("the work's folder is not on its own branch `{0}`; switch it back, then try again")]
     OffBranch(String),
     #[error("the applied commit is not in the branch checked out now")]
@@ -59,6 +61,8 @@ pub enum WorkspacesError {
         files.join(", ")
     )]
     Unfinished { files: Vec<String> },
+    #[error("an agent writes in this work now; wait until it has ended, or stop it")]
+    AgentAtWork { works: Vec<WorkspaceId> },
     #[error("direct is a permission for one task or one conversation, never a wider setting")]
     DirectIsPerWork,
     #[error("{0}")]
@@ -96,11 +100,13 @@ impl WorkspacesError {
             Self::WrongState { .. } => "wrong_state",
             Self::UnknownResult(_) => "unknown_result",
             Self::EmptyResult => "empty_result",
+            Self::NotTakenOver => "not_taken_over",
             Self::OffBranch(_) => "off_branch",
             Self::NotInBranch => "not_in_branch",
             Self::NotOurMerge => "not_our_merge",
             Self::NotKept { .. } => "not_kept",
             Self::Unfinished { .. } => "unfinished",
+            Self::AgentAtWork { .. } => "agent_at_work",
             Self::DirectIsPerWork => "direct_is_per_work",
             Self::Invalid(_) => "invalid",
             Self::Git(_) => "git",
@@ -113,7 +119,10 @@ impl WorkspacesError {
     /// The works a refusal names, so a client can show them or ask again with them.
     pub fn works(&self) -> &[WorkspaceId] {
         match self {
-            Self::NotReady { works } | Self::TakenOut { works } | Self::StoodOn { works } => works,
+            Self::NotReady { works }
+            | Self::TakenOut { works }
+            | Self::StoodOn { works }
+            | Self::AgentAtWork { works } => works,
             Self::BaseConflict { work, .. } => std::slice::from_ref(work),
             _ => &[],
         }

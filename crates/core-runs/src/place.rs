@@ -245,16 +245,20 @@ impl Runs {
     }
 
     /// The commit of an attempt whose task is done becomes the waiting result of its folder.
-    /// One that is not done, or was sent already, changes nothing.
+    /// One that is not done, was sent already, or is in the person's hands changes nothing:
+    /// they say themselves when it is ready.
     pub(crate) async fn send_result(&self, attempt: &Attempt) -> Result<(), RunsError> {
         let (Some(id), Some(commit)) = (&attempt.workspace_id, &attempt.commit) else {
             return Ok(());
         };
         let task = (&attempt.workflow_id, attempt.version, attempt.task);
         let mark = self.inner.store.mark(task.0, task.1, task.2).await?;
+        if !mark.is_some_and(|mark| mark.done) {
+            return Ok(());
+        }
         let works = &self.inner.workspaces;
-        if mark.is_some_and(|mark| mark.done) && works.get(id).await?.state == WorkspaceState::Open
-        {
+        let work = works.get(id).await?;
+        if work.state == WorkspaceState::Open && work.taken_over_at.is_none() {
             works.send_ready(id, commit).await?;
             self.ask_policy(attempt);
         }
@@ -262,15 +266,26 @@ impl Runs {
     }
 
     /// `task` was marked done: the result in its own folder is sent on, and a permission to write
-    /// in the person's folder ends with the work it was given for. An attempt that still holds
-    /// its scope is sent on when that is freed.
+    /// in the person's folder ends with the work it was given for. While an attempt still holds
+    /// its scope its result waits until that is freed, and the work says so, as it says why a
+    /// result could not be sent.
     pub(crate) async fn work_accepted(&self, workflow: &WorkflowId, version: i64, task: u32) {
         let accepted = async {
             let store = &self.inner.store;
-            if store.awaiting(workflow, version, task).await?.is_none()
-                && let Some(accepted) = store.accepted_in(workflow, task).await?
-            {
-                self.send_result(&accepted).await?;
+            if let Some(accepted) = store.accepted_in(workflow, task).await? {
+                let sent = match store.awaiting(workflow, version, task).await? {
+                    None => self.send_result(&accepted).await.map_err(|e| e.to_string()),
+                    Some(_) => Err("its agent has not ended yet; the result comes then".into()),
+                };
+                if let (Err(why), Some(id)) = (sent, &accepted.workspace_id) {
+                    // The Start that needs the result, and the next daemon, send it as well.
+                    tracing::warn!(%workflow, task, %why, "runs.result_not_sent");
+                    match self.inner.workspaces.not_sent(id, why).await {
+                        // It is waiting, or was taken away, by now.
+                        Ok(()) | Err(WorkspacesError::WrongState { .. }) => {}
+                        Err(error) => return Err(error.into()),
+                    }
+                }
             }
             let owner = Self::owner(workflow, version, task);
             Ok::<(), RunsError>(self.inner.workspaces.work_ended(&owner).await?)
@@ -282,7 +297,7 @@ impl Runs {
     }
 
     /// `task` is not done after all: its waiting result is taken back and its folder is open
-    /// for more.
+    /// for more. A result the person made themselves stays: ready and done are two words.
     pub(crate) async fn take_back_result(
         &self,
         command: &str,
@@ -295,6 +310,7 @@ impl Runs {
         );
         if let Some(work) = works.find(&owner).await?
             && work.state == WorkspaceState::Ready
+            && work.made_ready.is_none()
         {
             works.send_back(format!("{command}:work"), &work.id).await?;
         }
@@ -342,7 +358,8 @@ impl Runs {
     }
 
     /// The works that hold what the tasks `task` needs were accepted for, each with its task. A
-    /// need whose commit was made in the project's own folder is there already.
+    /// need whose commit was made in the project's own folder is there already. What the person
+    /// made ready themselves stands before what an agent committed.
     pub(crate) async fn needed_works(
         &self,
         plan: &Plan,
@@ -350,6 +367,14 @@ impl Runs {
     ) -> Result<Vec<(u32, Workspace)>, RunsError> {
         let mut needed = Vec::new();
         for (workflow, task) in Self::needed_tasks(plan, task) {
+            let last = self.inner.store.last_ended(&workflow, task).await?;
+            if let Some(id) = last.and_then(|last| last.workspace_id) {
+                let work = self.inner.workspaces.get(&id).await?;
+                if work.made_ready.is_some() {
+                    needed.push((task, work));
+                    continue;
+                }
+            }
             let accepted = self.inner.store.accepted_in(&workflow, task).await?;
             if let Some(accepted) = accepted
                 && let Some(id) = &accepted.workspace_id
@@ -390,7 +415,7 @@ impl Runs {
         if let Some(earlier) = store.accepted_in(&plan.id, content.number).await? {
             waiting.extend(earlier.workspace_id);
         }
-        for (id, writes) in store.accepted_apart(&plan.project_id).await? {
+        for (id, writes) in store.apart(&plan.project_id).await? {
             if Scope::may_overlap(&content.writes, &writes) {
                 waiting.push(id);
             }
@@ -583,8 +608,7 @@ impl Runs {
                     _ => {}
                 }
             }
-            let why = "the permission to write in the project's folder ended";
-            if let Err(error) = runs.stop_for_reason(&attempt.id, why).await {
+            if let Err(error) = runs.stop(&attempt.id).await {
                 tracing::error!(attempt = %attempt.id, %error, "runs.permission_stop_failed");
             }
         });

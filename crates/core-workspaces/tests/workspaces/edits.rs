@@ -107,8 +107,15 @@ async fn an_apply_and_its_undo_leave_edits_to_other_files_as_they_are() {
     write(&world.top, "own.log", "mine\n");
     git(&world.top, &["add", "z.txt"]);
     write(&world.top, "z.txt", "my edit\nand more\n");
+    // In a folder the work writes in as well.
+    write(&world.top, "src/lib.rs", "my code\n");
+    write(&world.top, "src/idea.rs", "mine\n");
     let before = theirs(&world.top);
-    let texts = [("a.txt", "the agent's\n"), ("made/new.txt", "new\n")];
+    let texts = [
+        ("a.txt", "the agent's\n"),
+        ("made/new.txt", "new\n"),
+        ("src/new.rs", "new\n"),
+    ];
     let work = world.done("one", &[], &texts).await;
     let commit = world.applied(&work).await;
 
@@ -119,6 +126,8 @@ async fn an_apply_and_its_undo_leave_edits_to_other_files_as_they_are() {
         assert_eq!(read(&world.top, "z.txt"), "my edit\nand more\n", "{what}");
         assert_eq!(read(&world.top, "notes.txt"), "mine\n", "{what}");
         assert_eq!(read(&world.top, "own.log"), "mine\n", "{what}");
+        assert_eq!(read(&world.top, "src/lib.rs"), "my code\n", "{what}");
+        assert_eq!(read(&world.top, "src/idea.rs"), "mine\n", "{what}");
         assert_eq!(git(&world.top, &["show", ":z.txt"]), staged, "{what}");
     };
     check("applied");
@@ -130,7 +139,7 @@ async fn an_apply_and_its_undo_leave_edits_to_other_files_as_they_are() {
     };
     check("undone");
     assert_eq!(read(&world.top, "a.txt"), "a.txt one\na.txt two\n");
-    assert!(!exists(&world.top, "made"));
+    assert!(!exists(&world.top, "made") && !exists(&world.top, "src/new.rs"));
     assert_eq!(world.now(&work).await.state, WorkspaceState::Undone);
     // One new commit on top: what was there is still in the history.
     assert_eq!(git(&world.top, &["rev-parse", &format!("{back}^")]), commit);

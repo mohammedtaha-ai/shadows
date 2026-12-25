@@ -13,6 +13,15 @@ use core_projects::ProjectId;
 use core_turns::{BegunBy, SendTurn};
 use core_workspaces::{Effective, Mode, Workspace, WorkspaceId, WorkspacesError};
 
+/// What a Start is asked for beside its task.
+#[derive(Default)]
+pub(crate) struct Asked {
+    /// The files an earlier attempt left stay in their copy.
+    pub(crate) without_saved: bool,
+    /// The person's words on what they finished in the task's folder.
+    pub(crate) words: Option<String>,
+}
+
 pub(crate) struct Checked {
     pub(crate) plan: Plan,
     pub(crate) content: TaskContent,
@@ -46,7 +55,8 @@ impl Runs {
         version: i64,
         task: u32,
     ) -> Result<Attempt, RunsError> {
-        self.start_with(command, workflow, version, task, false, BegunBy::Person)
+        let asked = Asked::default();
+        self.start_with(command, workflow, version, task, asked, BegunBy::Person)
             .await
     }
 
@@ -60,7 +70,11 @@ impl Runs {
         version: i64,
         task: u32,
     ) -> Result<Attempt, RunsError> {
-        self.start_with(command, workflow, version, task, true, BegunBy::Person)
+        let asked = Asked {
+            without_saved: true,
+            words: None,
+        };
+        self.start_with(command, workflow, version, task, asked, BegunBy::Person)
             .await
     }
 
@@ -72,9 +86,13 @@ impl Runs {
         workflow: &WorkflowId,
         version: i64,
         task: u32,
-        without_saved: bool,
+        asked: Asked,
         begun_by: BegunBy,
     ) -> Result<Attempt, RunsError> {
+        let Asked {
+            without_saved,
+            words,
+        } = asked;
         let mut input = serde_json::json!({
             "workflow": workflow, "version": version, "task": task,
         });
@@ -82,7 +100,10 @@ impl Runs {
         if without_saved {
             input["without_saved"] = serde_json::json!(true);
         }
-        let fingerprint = CommandContext::fingerprint("run.start", &input);
+        let fingerprint = match &words {
+            Some(words) => Self::sent_back(workflow, version, task, words),
+            None => CommandContext::fingerprint("run.start", &input),
+        };
         if let Some(first) = self
             .inner
             .store
@@ -108,7 +129,14 @@ impl Runs {
                 Git::at(&folder).head().await
             }
         };
-        let told = place.told(start_head.as_deref());
+        let mut told = place.told(start_head.as_deref());
+        if let Some(words) = &words {
+            told.push(format!(
+                "The person read this task's work and sends it back:\n\n\
+                 {words}\n\nDo what they ask inside the task's writes. What is committed on your \
+                 branch stays unless they say otherwise."
+            ));
+        }
         let begun = self
             .inner
             .store
@@ -122,6 +150,7 @@ impl Runs {
                 writes: content.writes.clone(),
                 start_head,
                 place,
+                words,
             })
             .await?;
         if begun.replayed {

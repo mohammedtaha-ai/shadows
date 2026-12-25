@@ -200,6 +200,24 @@ pub struct AcceptedOver {
     pub at: String,
 }
 
+/// The person's own word that a work they took over is ready. The task's done mark is another.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = WorkMadeReady)]
+pub struct MadeReady {
+    /// Their line on what they did; empty when they wrote none.
+    pub words: String,
+    pub at: String,
+}
+
+/// A work the person made ready, and what of its folder is not in the result.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = WorkReady)]
+pub struct Readied {
+    pub work: Workspace,
+    /// The files and folders Git ignores in the work's folder: they are not taken.
+    pub not_taken: Vec<String>,
+}
+
 /// What a deleted workspace held that was nowhere else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[schema(as = WorkDeleted)]
@@ -244,6 +262,13 @@ pub struct Workspace {
     /// Checks did not pass on it, and the person accepted it all the same.
     #[schema(required)]
     pub accepted_over: Option<AcceptedOver>,
+    /// In the person's hands since then; null while an agent has it, and again once one goes on
+    /// in it.
+    #[schema(required)]
+    pub taken_over_at: Option<String>,
+    /// The person made the result ready themselves; null for one an agent reported.
+    #[schema(required)]
+    pub made_ready: Option<MadeReady>,
     #[schema(required)]
     pub deleted: Option<Deleted>,
     pub created_at: String,
