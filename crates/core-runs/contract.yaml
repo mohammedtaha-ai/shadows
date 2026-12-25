@@ -529,12 +529,16 @@ obligations:
       A passed result ages, by one rule wherever it ran (Basis::since, over trees and not commits),
       when something it stands on changed: the check's tests, what its task writes, what the used
       contracts name, a file or folder the check's command names, a dependency file, or the
-      project's saved values. Another change is counted (others_changed) and ages nothing. Runs::proof
-      reads it on every ask and stores nothing: from the work's own folder until the person's branch
+      project's saved values. Another change is counted (others_changed) and ages nothing. Runs::proofs
+      reads it on every ask and stores nothing, and proof is proofs of one task. Git is asked once for
+      each folder, whatever the number of tasks (Git::differs); a repository that cannot be read is an
+      error of every task that needed it, and never files that are gone. A caller may bound that
+      reading: files that did not come in time are an error of the tasks that need them only. A
+      result is held against the files from the work's own folder until the person's branch
       took it, from the project's folder after that. A result counts only while the version asked for
       runs the same command in the same folder, and one on several works' files together only for a
       work that entered the branch.
-    tested_by: [a_result_ages_by_what_it_stands_on_and_by_nothing_else, a_result_stands_on_what_the_task_and_its_check_name, a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_checks]
+    tested_by: [a_result_ages_by_what_it_stands_on_and_by_nothing_else, a_result_stands_on_what_the_task_and_its_check_name, a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_checks, many_trees_differ_from_the_folder_as_each_does_alone, a_tree_that_is_gone_is_told_from_a_repository_that_cannot_be_read]
   - rule: A confirmation says whether its checks ran at the reported commit, and a return names the commit they ran at.
     tested_by: [a_check_names_whether_it_ran_at_the_reported_commit, a_return_names_the_commit_the_checks_failed_at]
   - rule: The checks a divided task kept run under the same guards as an attempt's (run_check), and close it only if its parts are still done and nobody marked it meanwhile.

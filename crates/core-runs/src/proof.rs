@@ -1,13 +1,19 @@
 //! One job: what proves each acceptance item of a task, as the project stands now.
 //!
 //! It runs no check: the newest result of each is compared with the files that stand now.
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
 use core_db::Storage;
-use core_plans::{TaskCheck, TaskContent, WorkflowId};
+use core_plans::{Plan, ResolvedContract, TaskCheck, TaskContent, WorkflowId};
 use core_projects::ProjectId;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
+use tokio::time::{Instant, timeout_at};
 
-use crate::basis::{Aged, Basis, FilesNow, StandsOn};
+use crate::basis::{Aged, Asked, Basis, FilesNow, StandsOn};
 use crate::git::Git;
 use crate::{Attempt, CheckOutcome, Runs, RunsError};
 
@@ -94,6 +100,33 @@ pub(crate) struct Judged {
     pub(crate) at: String,
 }
 
+/// How many folders are read at once.
+const AT_ONCE: usize = 4;
+
+/// Where the results of a task have to hold: a folder, and the commit to read there when the one
+/// they were made in is gone.
+type Place = (PathBuf, Option<String>);
+
+/// What the files of each place say, or why they could not be read.
+type Files = HashMap<Place, Result<FilesNow, String>>;
+
+/// What the results of every task of one project are held against.
+struct Home {
+    folder: Result<PathBuf, RunsError>,
+    /// That of the values saved now.
+    stamp: String,
+}
+
+/// One task with its results, before they are compared with any file.
+struct Behind<'a> {
+    content: &'a TaskContent,
+    uses: Vec<ResolvedContract>,
+    /// Each check of the task, with its newest result.
+    checks: Vec<(&'a TaskCheck, Option<Judged>)>,
+    place: Place,
+    stamp: &'a str,
+}
+
 impl ProofState {
     /// What a finished result says by itself, before anything is compared.
     fn of(outcome: CheckOutcome, proved_nothing: bool) -> Self {
@@ -140,14 +173,103 @@ impl Runs {
         version: i64,
         task: u32,
     ) -> Result<TaskProof, RunsError> {
-        let plan = self.plan(workflow, version).await?;
+        let asked = [(workflow.clone(), version, task)];
+        let proof = self.proofs(&asked, None).await.pop();
+        proof.unwrap_or(Err(RunsError::NotFound))
+    }
+
+    /// `proof` of each of `tasks`, in their order. A folder is read once for all the tasks that
+    /// have to hold there, so a program is started for each folder and none for each task. Files
+    /// that are not read `within` that time are an error of the tasks that need them only.
+    pub async fn proofs(
+        &self,
+        tasks: &[(WorkflowId, i64, u32)],
+        within: Option<Duration>,
+    ) -> Vec<Result<TaskProof, RunsError>> {
+        let until = within.map(|within| Instant::now() + within);
+        let mut plans = HashMap::new();
+        let mut homes: HashMap<ProjectId, Home> = HashMap::new();
+        for (workflow, version, _) in tasks {
+            if plans.contains_key(&(workflow, *version)) {
+                continue;
+            }
+            let plan = self.plan(workflow, *version).await;
+            if let Ok(plan) = &plan
+                && !homes.contains_key(&plan.project_id)
+            {
+                let project = &plan.project_id;
+                let home = Home {
+                    folder: self.folder(project).await,
+                    stamp: self.check_values(project).await.stamp().to_string(),
+                };
+                homes.insert(project.clone(), home);
+            }
+            plans.insert((workflow, *version), plan);
+        }
+        let mut all = Vec::with_capacity(tasks.len());
+        let mut asked: HashMap<Place, Asked> = HashMap::new();
+        for (workflow, version, task) in tasks {
+            let behind = match &plans[&(workflow, *version)] {
+                Ok(plan) => self.behind(plan, &homes[&plan.project_id], *task).await,
+                Err(error) => Err(Self::again(error)),
+            };
+            if let Ok(behind) = &behind {
+                behind.ask(asked.entry(behind.place.clone()).or_default());
+            }
+            all.push(behind);
+        }
+        let files = Self::read_all(asked, until).await;
+        let proofs = all.into_iter().map(|behind| behind?.proof(&files));
+        proofs.collect()
+    }
+
+    async fn read_all(asked: HashMap<Place, Asked>, until: Option<Instant>) -> Files {
+        let gate = Arc::new(Semaphore::new(AT_ONCE));
+        let mut reads = JoinSet::new();
+        for (place, asked) in asked {
+            let gate = gate.clone();
+            reads.spawn(async move {
+                let _turn = gate.acquire_owned().await;
+                let read = asked.read(&Git::at(&place.0), place.1.as_deref()).await;
+                (place, read)
+            });
+        }
+        let mut files = Files::new();
+        let all = async {
+            while let Some(read) = reads.join_next().await {
+                files.extend(read.ok());
+            }
+        };
+        match until {
+            // Whoever has not answered by then is dropped with the set.
+            Some(until) => drop(timeout_at(until, all).await),
+            None => all.await,
+        }
+        files
+    }
+
+    /// One failed read, told of the next task that needed it.
+    fn again(error: &RunsError) -> RunsError {
+        match error {
+            RunsError::NotFound => RunsError::NotFound,
+            RunsError::NotGit => RunsError::NotGit,
+            other => RunsError::Unavailable(other.to_string()),
+        }
+    }
+
+    async fn behind<'a>(
+        &self,
+        plan: &'a Plan,
+        home: &'a Home,
+        task: u32,
+    ) -> Result<Behind<'a>, RunsError> {
         let content = plan.tasks.iter().find(|row| row.content.number == task);
         let content = &content.ok_or(RunsError::NotFound)?.content;
         let store = &self.inner.store;
-        let attempt = match store.newest_committed(workflow, task).await? {
+        let attempt = match store.newest_committed(&plan.id, task).await? {
             Some(attempt) => Some(attempt),
             // The person finished the work themselves.
-            None => store.last_ended(workflow, task).await?,
+            None => store.last_ended(&plan.id, task).await?,
         };
         let (mut uses, mut ran) = (Vec::new(), Vec::new());
         if let Some(attempt) = &attempt
@@ -160,27 +282,28 @@ impl Runs {
             Some(attempt) => self.judged_of(attempt).await?,
             None => Vec::new(),
         };
-        let checks = || content.contract.iter().flat_map(|c| &c.checks);
+        let named = || content.contract.iter().flat_map(|c| &c.checks);
         results.retain(|result| {
             let (then, now) = (
                 ran.iter().find(|check| check.id == result.id),
-                checks().find(|check| check.id == result.id),
+                named().find(|check| check.id == result.id),
             );
             then.zip(now)
                 .is_some_and(|(then, now)| then.run == now.run && then.folder == now.folder)
         });
-        results.extend(store.closing_judged(workflow, version, task).await?);
-        let mut now = self.files_now(&plan.project_id, attempt.as_ref()).await?;
-        let values = self.check_values(&plan.project_id).await;
-        let mut proofs = Vec::new();
-        for check in checks() {
-            let newest = Self::newest(&results, &check.id)?;
-            let stands = StandsOn::of(check, &content.writes, &uses);
-            let stands = stands.map_err(RunsError::BadScope)?;
-            let judged = Self::judge(&check.id, newest, &mut now, &stands, values.stamp());
-            proofs.push(judged.await?);
+        results.extend(store.closing_judged(&plan.id, plan.version, task).await?);
+        let mut checks = Vec::new();
+        for check in named() {
+            checks.push((check, Self::newest(&mut results, &check.id)?));
         }
-        Ok(TaskProof::of(content, proofs))
+        let folder = home.folder.as_ref().map_err(Self::again)?;
+        Ok(Behind {
+            content,
+            uses,
+            checks,
+            place: self.place_of(folder, attempt.as_ref()).await?,
+            stamp: &home.stamp,
+        })
     }
 
     /// Every finished result of the checks of `attempt`'s own task.
@@ -208,49 +331,75 @@ impl Runs {
         Ok(results)
     }
 
-    /// The last of `results` that check `id` ended with.
-    fn newest<'a>(results: &'a [Judged], id: &str) -> Result<Option<&'a Judged>, RunsError> {
-        let mut newest: Option<(i128, &Judged)> = None;
-        for result in results.iter().filter(|result| result.id == id) {
-            let at = Storage::instant(&result.at)?;
-            if newest.is_none_or(|(last, _)| at > last) {
-                newest = Some((at, result));
+    /// Takes the last of `results` that check `id` ended with.
+    fn newest(results: &mut Vec<Judged>, id: &str) -> Result<Option<Judged>, RunsError> {
+        let mut newest: Option<(i128, usize)> = None;
+        for (at, result) in results.iter().enumerate().filter(|(_, r)| r.id == id) {
+            let ended = Storage::instant(&result.at)?;
+            if newest.is_none_or(|(last, _)| ended > last) {
+                newest = Some((ended, at));
             }
         }
-        Ok(newest.map(|(_, result)| result))
+        Ok(newest.map(|(_, at)| results.swap_remove(at)))
     }
 
     /// Where the results of `attempt` have to hold: the person's folder once it has the work, and
     /// for an attempt that worked there; the work's own folder before that.
-    async fn files_now(
-        &self,
-        project: &ProjectId,
-        attempt: Option<&Attempt>,
-    ) -> Result<FilesNow, RunsError> {
-        let shared = self.folder(project).await?;
-        let at = |folder: &Path, commit| FilesNow {
-            git: Git::at(folder),
-            commit,
-            seen: Default::default(),
-        };
+    async fn place_of(&self, shared: &Path, attempt: Option<&Attempt>) -> Result<Place, RunsError> {
+        let shared = shared.to_path_buf();
         let Some((attempt, id)) = attempt.and_then(|a| Some((a, a.workspace_id.as_ref()?))) else {
-            return Ok(at(&shared, None));
+            return Ok((shared, None));
         };
         let work = self.inner.workspaces.get(id).await?;
-        let own = Path::new(&work.folder);
+        let own = PathBuf::from(&work.folder);
         Ok(match (Self::applied(&work), own.is_dir()) {
-            (true, _) => at(&shared, None),
-            (false, true) => at(own, None),
-            (false, false) => at(&shared, work.result.or_else(|| attempt.commit.clone())),
+            (true, _) => (shared, None),
+            (false, true) => (own, None),
+            (false, false) => (shared, work.result.or_else(|| attempt.commit.clone())),
         })
     }
+}
 
-    async fn judge(
+impl Judged {
+    /// What it stood on; for a result recorded before its basis was, the commit it ran on.
+    fn stood_on(&self, stamp: &str) -> Option<Basis> {
+        let of_commit = || Some(Basis::of_commit(self.head.as_deref()?, stamp));
+        self.basis.clone().or_else(of_commit)
+    }
+
+    /// Whether files can take its proof away: what failed stays failed until it is checked again.
+    fn can_age(&self) -> bool {
+        ProofState::of(self.outcome, self.proved_nothing) == ProofState::Proven
+    }
+}
+
+impl Behind<'_> {
+    /// Adds to `asked` what its results have to be compared with.
+    fn ask(&self, asked: &mut Asked) {
+        let newest = self.checks.iter().filter_map(|(_, newest)| newest.as_ref());
+        for result in newest.filter(|result| result.can_age()) {
+            if let Some(basis) = result.stood_on(self.stamp) {
+                asked.add(&basis);
+            }
+        }
+    }
+
+    fn proof(&self, files: &Files) -> Result<TaskProof, RunsError> {
+        let mut proofs = Vec::with_capacity(self.checks.len());
+        for (check, newest) in &self.checks {
+            let stands = StandsOn::of(check, &self.content.writes, &self.uses);
+            let stands = stands.map_err(RunsError::BadScope)?;
+            proofs.push(self.judge(&check.id, newest.as_ref(), files, &stands)?);
+        }
+        Ok(TaskProof::of(self.content, proofs))
+    }
+
+    fn judge(
+        &self,
         id: &str,
         newest: Option<&Judged>,
-        now: &mut FilesNow,
+        files: &Files,
         stands: &StandsOn<'_>,
-        stamp: &str,
     ) -> Result<CheckProof, RunsError> {
         let mut proof = CheckProof {
             id: id.to_string(),
@@ -269,17 +418,9 @@ impl Runs {
         proof.ran = Some(result.run);
         proof.outcome = Some(result.outcome);
         proof.at = Some(result.at.clone());
-        let basis = match (&result.basis, &result.head) {
-            (Some(basis), _) => Some(basis.clone()),
-            (None, Some(head)) => Basis::of_commit(&now.git, head, stamp).await,
-            (None, None) => None,
-        };
-        proof.commit = match &basis {
-            Some(basis) => Some(basis.commit.clone()),
-            None => result.head.clone(),
-        };
-        // Only a proof can age: what failed stays failed until it is checked again.
-        if proof.state != ProofState::Proven {
+        let basis = result.stood_on(self.stamp);
+        proof.commit = basis.as_ref().map(|basis| basis.commit.clone());
+        if !result.can_age() {
             return Ok(proof);
         }
         let Some(basis) = basis else {
@@ -287,8 +428,16 @@ impl Runs {
             proof.why = vec![Aged::gone()];
             return Ok(proof);
         };
-        let since = basis.since(now, stands, stamp).await;
-        let since = since.map_err(RunsError::Unavailable)?;
+        let now = match files.get(&self.place) {
+            Some(Ok(now)) => now,
+            Some(Err(error)) => return Err(RunsError::Unavailable(error.clone())),
+            None => {
+                return Err(RunsError::Unavailable(
+                    "the files were not read in time".into(),
+                ));
+            }
+        };
+        let since = basis.since(now, stands, self.stamp);
         proof.others_changed = since.others;
         proof.state = match (since.why.is_empty(), since.others) {
             (false, _) => ProofState::NeedsRecheck,

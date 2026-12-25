@@ -132,28 +132,41 @@ pub(crate) struct StandsOn<'a> {
     used: BTreeSet<&'a str>,
 }
 
-/// The files a result has to hold on now.
-pub(crate) struct FilesNow {
-    pub(crate) git: Git,
-    /// The commit to read, when the folder it was made in is gone. None: the folder's files as
-    /// they are, committed or not.
-    pub(crate) commit: Option<String>,
-    /// What differs from each tree asked for so far: the checks of one work ran on one tree. None
-    /// for a tree the repository no longer holds.
-    pub(crate) seen: BTreeMap<String, Option<BTreeSet<String>>>,
+/// What results have to be compared with, gathered so that Git is asked once for all of them.
+#[derive(Default)]
+pub(crate) struct Asked {
+    trees: BTreeSet<String>,
+    beside: BTreeSet<String>,
 }
 
-impl FilesNow {
-    async fn changed_since(&mut self, tree: &str) -> Result<Option<BTreeSet<String>>, String> {
-        if let Some(seen) = self.seen.get(tree) {
-            return Ok(seen.clone());
-        }
-        let changed = match self.git.holds(tree).await {
-            true => Some(self.git.differs(tree, self.commit.as_deref()).await?),
-            false => None,
+/// The files results have to hold on now.
+pub(crate) struct FilesNow {
+    /// What differs from each tree asked for; None for one the repository no longer holds.
+    since: BTreeMap<String, Option<BTreeSet<String>>>,
+    /// Git's id of each file asked for that was in no commit; none when a commit is read.
+    beside: BTreeMap<String, String>,
+}
+
+impl Asked {
+    pub(crate) fn add(&mut self, basis: &Basis) {
+        self.trees.insert(basis.tree.clone());
+        let beside = basis.beside.iter().map(|file| file.path.clone());
+        self.beside.extend(beside);
+    }
+
+    /// Reads the files of `commit`, when the folder a result was made in is gone; otherwise the
+    /// folder's files as they are, committed or not.
+    pub(crate) async fn read(&self, git: &Git, commit: Option<&str>) -> Result<FilesNow, String> {
+        let beside: Vec<String> = match commit {
+            None => self.beside.iter().cloned().collect(),
+            Some(_) => Vec::new(),
         };
-        self.seen.insert(tree.to_string(), changed.clone());
-        Ok(changed)
+        let differs = git.differs(&self.trees, commit);
+        let (since, beside) = tokio::try_join!(differs, git.hash(&beside))?;
+        Ok(FilesNow {
+            since,
+            beside: beside.into_iter().collect(),
+        })
     }
 }
 
@@ -277,11 +290,10 @@ impl Basis {
         core_db::CommandContext::fingerprint("check.values", &serde_json::json!(stamp))
     }
 
-    /// What is known of a result recorded before its basis was: the commit it ran on. None when
-    /// the repository does not hold that commit.
-    pub(crate) async fn of_commit(git: &Git, commit: &str, stamp: &str) -> Option<Self> {
-        Some(Self {
-            tree: git.tree_of(commit).await.ok()?,
+    /// What is known of a result recorded before its basis was: the commit it ran on.
+    pub(crate) fn of_commit(commit: &str, stamp: &str) -> Self {
+        Self {
+            tree: format!("{commit}^{{tree}}"),
             commit: commit.to_string(),
             beside: Vec::new(),
             more_beside: 0,
@@ -290,33 +302,26 @@ impl Basis {
             program: None,
             values: Self::digest(stamp),
             system: String::new(),
-        })
+        }
     }
 
     /// What changed between the files the check ran on and those that stand `now`. `stamp` is
     /// that of the values saved now.
-    pub(crate) async fn since(
-        &self,
-        now: &mut FilesNow,
-        stands: &StandsOn<'_>,
-        stamp: &str,
-    ) -> Result<Since, String> {
-        let Some(mut changed) = now.changed_since(&self.tree).await? else {
-            return Ok(Since {
+    pub(crate) fn since(&self, now: &FilesNow, stands: &StandsOn<'_>, stamp: &str) -> Since {
+        let Some(Some(changed)) = now.since.get(&self.tree) else {
+            return Since {
                 why: vec![Aged::gone()],
                 others: 0,
-            });
+            };
         };
-        if now.commit.is_none() {
+        let mut changed = changed.clone();
+        for file in &self.beside {
             // A file that was in no commit then is the same one when its bytes are.
-            let beside: Vec<String> = self.beside.iter().map(|f| f.path.clone()).collect();
-            let then: BTreeMap<_, _> = self.beside.iter().map(|f| (&f.path, &f.id)).collect();
-            for (path, id) in now.git.hash(&beside).await? {
-                match then.get(&path) == Some(&&id) {
-                    true => changed.remove(&path),
-                    false => changed.insert(path),
-                };
-            }
+            match now.beside.get(&file.path) {
+                Some(id) if *id == file.id => changed.remove(&file.path),
+                Some(_) => changed.insert(file.path.clone()),
+                None => false,
+            };
         }
         let mut since = Since::default();
         for path in changed {
@@ -335,7 +340,7 @@ impl Basis {
             });
         }
         since.why.sort();
-        Ok(since)
+        since
     }
 }
 

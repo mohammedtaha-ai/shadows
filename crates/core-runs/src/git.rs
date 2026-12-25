@@ -2,13 +2,13 @@
 //!
 //! Each call is one `git` child with the folder as its working directory and
 //! no shell between. Paths are relative to the project folder, with `/`.
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Duration;
 
 use shadows_process::{ProcessSpec, spawn};
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub(crate) struct Git {
     root: PathBuf,
@@ -72,6 +72,85 @@ impl Standing {
     }
 }
 
+/// How `Git::differs` has git name what differs.
+const RAW: [&str; 4] = ["-z", "--no-abbrev", "--no-renames", "--relative"];
+
+/// One path that differs between two sides: the mode and the id of its file on each, None where
+/// there is none. The id of a file that is in the folder only is not known.
+struct Entry {
+    then: Option<(String, String)>,
+    now: Option<(String, String)>,
+    /// Not in the middle of a merge.
+    settled: bool,
+}
+
+type Entries = BTreeMap<String, Entry>;
+
+impl Entry {
+    /// Whether this edit of the folder could leave the file as the first side of `apart` has it,
+    /// so that only its bytes can tell.
+    fn needs_id(&self, apart: &Self) -> bool {
+        match (&apart.then, &self.now) {
+            // A plain file, and no link or repository of its own.
+            (Some((then, _)), Some((now, _))) => {
+                self.settled && then == now && now.starts_with("100")
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether this edit of the folder leaves the file as the first side of `apart` has it; `id`
+    /// is that of the file now.
+    fn brings_back(&self, apart: &Self, id: Option<&String>) -> bool {
+        match (&apart.then, &self.now) {
+            _ if !self.settled => false,
+            (None, None) => true,
+            (Some((mode, then)), Some((now, _))) => mode == now && Some(then) == id,
+            _ => false,
+        }
+    }
+
+    /// The records git gives with `RAW`, by the first tree of the pair each follows; those of a
+    /// call that names no pair are under an empty name.
+    fn read(out: &[u8]) -> Result<BTreeMap<String, Entries>, String> {
+        fn until(end: u8, rest: &mut &[u8]) -> Result<String, String> {
+            let (field, after) = rest
+                .iter()
+                .position(|b| *b == end)
+                .map(|at| (&rest[..at], &rest[at + 1..]))
+                .ok_or("git named a change in a way that cannot be read")?;
+            *rest = after;
+            Ok(String::from_utf8_lossy(field).into_owned())
+        }
+        let mut all: BTreeMap<String, Entries> = BTreeMap::new();
+        let (mut tree, mut rest) = (String::new(), out);
+        while let Some(first) = rest.first() {
+            if *first != b':' {
+                let pair = until(b'\n', &mut rest)?;
+                tree = pair.split(' ').next().unwrap_or_default().to_string();
+                continue;
+            }
+            let (record, path) = (until(0, &mut rest)?, until(0, &mut rest)?);
+            let fields: Vec<&str> = record[1..].split(' ').collect();
+            let [mode_then, mode_now, id_then, id_now, how] = fields[..] else {
+                return Err(format!("git named a change as {record}"));
+            };
+            let side = |mode: &str, id: &str| {
+                (mode != "000000").then(|| (mode.to_string(), id.to_string()))
+            };
+            let entries = all.entry(tree.clone()).or_default();
+            let entry = Entry {
+                then: side(mode_then, id_then),
+                now: side(mode_now, id_now),
+                // A path in the middle of a merge comes twice.
+                settled: how != "U" && entries.get(&path).is_none_or(|entry| entry.settled),
+            };
+            entries.insert(path, entry);
+        }
+        Ok(all)
+    }
+}
+
 /// One path a commit changes, relative to the repository's top.
 pub(crate) struct Change {
     pub(crate) path: String,
@@ -81,24 +160,34 @@ pub(crate) struct Change {
 }
 
 impl Git {
+    /// Git's id of the bytes of each of `paths`, `deleted` for one with no file.
     pub(crate) async fn hash(&self, paths: &[String]) -> Result<Vec<(String, String)>, String> {
-        let mut hashes = Vec::new();
-        for path in paths {
-            let hash = if !self.root.join(path).exists() {
-                "deleted".into()
-            } else {
-                String::from_utf8_lossy(
-                    &self
-                        .run(&["hash-object", "--no-filters", "--", path])
-                        .await?,
-                )
-                .trim()
-                .to_string()
-            };
-            hashes.push((path.clone(), hash));
-        }
-        Ok(hashes)
+        let there = paths.iter().filter(|path| self.root.join(path).exists());
+        let ids = self.ids(&["--no-filters"], there.collect()).await?;
+        let id = |path: &String| ids.get(path).cloned().unwrap_or("deleted".into());
+        Ok(paths.iter().map(|path| (path.clone(), id(path))).collect())
     }
+
+    /// Git's id of the file at each of `paths`, taken as `how` says.
+    async fn ids(
+        &self,
+        how: &[&str],
+        paths: Vec<&String>,
+    ) -> Result<HashMap<String, String>, String> {
+        let mut ids = HashMap::new();
+        for chunk in paths.chunks(AT_ONCE) {
+            let mut args = vec!["hash-object"];
+            args.extend(how);
+            args.push("--");
+            args.extend(chunk.iter().map(|path| path.as_str()));
+            let out = self.run(&args).await?;
+            let out = String::from_utf8_lossy(&out);
+            let found = out.lines().map(|id| id.trim().to_string());
+            ids.extend(chunk.iter().map(|path| path.to_string()).zip(found));
+        }
+        Ok(ids)
+    }
+
     pub(crate) fn at(root: &Path) -> Self {
         Self {
             root: root.to_path_buf(),
@@ -112,6 +201,16 @@ impl Git {
 
     /// `run`, with `extra` added to the environment.
     async fn run_with(&self, args: &[&str], extra: &[(&str, &str)]) -> Result<Vec<u8>, String> {
+        self.run_fed(args, extra, &[]).await
+    }
+
+    /// `run_with`, with `input` on its standard input.
+    async fn run_fed(
+        &self,
+        args: &[&str],
+        extra: &[(&str, &str)],
+        input: &[u8],
+    ) -> Result<Vec<u8>, String> {
         // The child's environment is built, never inherited: git needs to be
         // found, to read the person's identity, and never to prompt. A ceiling
         // the person set still bounds how far up git looks for a repository.
@@ -135,13 +234,19 @@ impl Git {
             pipe_stdin: true,
         })
         .map_err(|error| format!("git could not start: {error}"))?;
-        let (stdin, mut stdout, mut stderr) = handle
+        let (mut stdin, mut stdout, mut stderr) = handle
             .take_stdio()
             .ok_or_else(|| "git's output could not be read".to_string())?;
-        drop(stdin);
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let (read_out, read_err) =
-            tokio::join!(stdout.read_to_end(&mut out), stderr.read_to_end(&mut err));
+        let feed = async move {
+            // A git that ends before it read all of it says why itself.
+            let _ = stdin.write_all(input).await;
+        };
+        let ((), read_out, read_err) = tokio::join!(
+            feed,
+            stdout.read_to_end(&mut out),
+            stderr.read_to_end(&mut err)
+        );
         read_out.and(read_err).map_err(|error| error.to_string())?;
         let status = handle.wait().await.map_err(|error| error.to_string())?;
         if status.success() {
@@ -282,37 +387,98 @@ impl Git {
         Ok(String::from_utf8_lossy(&out).trim().to_string())
     }
 
-    /// Whether the repository still holds the files `tree`.
-    pub(crate) async fn holds(&self, tree: &str) -> bool {
-        self.run(&["cat-file", "-e", tree]).await.is_ok()
+    /// The tree each of `names` names, in their order; None for one the repository does not hold.
+    /// A repository that cannot be read is an error, and never a tree that is gone.
+    async fn trees(&self, names: &[&str]) -> Result<Vec<Option<String>>, String> {
+        let input: String = names.iter().map(|name| format!("{name}\n")).collect();
+        let args = ["cat-file", "--batch-check=%(objectname)"];
+        let out = self.run_fed(&args, &[], input.as_bytes()).await?;
+        let out = String::from_utf8_lossy(&out);
+        let trees = out.lines().map(|line| match line.rsplit_once(' ') {
+            None => Ok(Some(line.to_string())),
+            Some((_, "missing")) => Ok(None),
+            Some(_) => Err(format!("git cat-file: {line}")),
+        });
+        let trees = trees.collect::<Result<Vec<_>, _>>()?;
+        match trees.len() == names.len() {
+            true => Ok(trees),
+            false => Err("git cat-file did not answer for every name".into()),
+        }
     }
 
-    /// The paths below the folder that differ between the files `tree` and those of `commit`, or
-    /// the folder's as they are now, without what Git ignores.
+    /// For each tree of `names`, the paths below the folder that differ between it and the files of
+    /// `commit`, or the folder's as they are now, without what Git ignores; None for a tree the
+    /// repository no longer holds. The folder is read once, against one commit, and every tree is
+    /// compared with that commit in one call: a hundred names start no more programs than two.
     pub(crate) async fn differs(
         &self,
-        tree: &str,
+        names: &BTreeSet<String>,
         commit: Option<&str>,
-    ) -> Result<BTreeSet<String>, String> {
-        let mut args = vec![
-            "diff",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            "--relative",
-            tree,
-        ];
-        args.extend(commit);
-        args.push("--");
-        let mut out = self.run(&args).await?;
-        if commit.is_none() {
-            let added = ["ls-files", "--others", "--exclude-standard", "-z"];
-            out.extend(self.run(&added).await?);
+    ) -> Result<BTreeMap<String, Option<BTreeSet<String>>>, String> {
+        if names.is_empty() {
+            return Ok(BTreeMap::new());
         }
-        let paths = out.split(|b| *b == 0).filter(|path| !path.is_empty());
-        Ok(paths
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect())
+        let top = format!("{}^{{tree}}", commit.unwrap_or("HEAD"));
+        let mut asked = vec![top.as_str()];
+        asked.extend(names.iter().map(String::as_str));
+        let mut trees = self.trees(&asked).await?;
+        let top = trees.remove(0);
+        let held: BTreeSet<&String> = trees.iter().flatten().collect();
+        // A branch without a commit yet has no tree, and any other serves as well.
+        let any = held.first().copied().filter(|_| commit.is_none());
+        let middle = match top.as_ref().or(any) {
+            Some(middle) => middle,
+            None if held.is_empty() => {
+                return Ok(names.iter().map(|n| (n.clone(), None)).collect());
+            }
+            None => return Err("git does not hold the commit to compare with".into()),
+        };
+        let folder = async {
+            if commit.is_some() {
+                return Ok::<(Entries, BTreeSet<String>), String>(Default::default());
+            }
+            let mut diff = vec!["diff", "--raw"];
+            diff.extend(RAW);
+            diff.extend([middle.as_str(), "--"]);
+            let others = ["ls-files", "--others", "--exclude-standard", "-z"];
+            let (edited, others) = tokio::try_join!(self.run(&diff), self.run(&others))?;
+            let others = others.split(|b| *b == 0).filter(|path| !path.is_empty());
+            let others = others.map(|path| String::from_utf8_lossy(path).into_owned());
+            let edited = Entry::read(&edited)?.remove("").unwrap_or_default();
+            Ok((edited, others.collect()))
+        };
+        let apart = async {
+            let pairs = held.iter().filter(|tree| **tree != middle);
+            let pairs: String = pairs.map(|tree| format!("{tree} {middle}\n")).collect();
+            if pairs.is_empty() {
+                return Ok(BTreeMap::new());
+            }
+            let mut diff = vec!["diff-tree", "--stdin", "-r"];
+            diff.extend(RAW);
+            Entry::read(&self.run_fed(&diff, &[], pairs.as_bytes()).await?)
+        };
+        let ((edited, others), apart) = tokio::try_join!(folder, apart)?;
+        let unsure = edited.iter().filter(|(path, entry)| {
+            let mut trees = apart.values().filter_map(|tree| tree.get(*path));
+            trees.any(|tree| entry.needs_id(tree))
+        });
+        let ids = self.ids(&[], unsure.map(|(path, _)| path).collect());
+        let ids = ids.await?;
+        let none = Entries::new();
+        let since = |tree: &String| {
+            let apart = apart.get(tree).unwrap_or(&none);
+            let only_edited = edited.keys().filter(|path| !apart.contains_key(*path));
+            let differ = apart
+                .iter()
+                .filter(|(path, entry)| match edited.get(*path) {
+                    None => true,
+                    Some(edit) => !edit.brings_back(entry, ids.get(*path)),
+                });
+            let differ = differ.map(|(path, _)| path);
+            (others.iter().chain(only_edited).chain(differ).cloned()).collect::<BTreeSet<_>>()
+        };
+        let since = trees.iter().map(|tree| tree.as_ref().map(since));
+        Ok(names.iter().cloned().zip(since).collect())
     }
 
     /// Whether `commit` is `of` or one of its ancestors.
@@ -749,5 +915,139 @@ impl Git {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Repo(PathBuf);
+
+    impl Repo {
+        fn new() -> Self {
+            let name = format!("shadows-differs-{}", uuid::Uuid::new_v4());
+            let root = std::env::temp_dir().join(name);
+            std::fs::create_dir(&root).unwrap();
+            let repo = Self(root);
+            repo.git(&["init", "-q"]);
+            repo.git(&["config", "core.autocrlf", "false"]);
+            repo
+        }
+
+        fn git(&self, args: &[&str]) -> Vec<u8> {
+            let mut git = std::process::Command::new("git");
+            git.args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"]);
+            let out = git.args(args).current_dir(&self.0).output().unwrap();
+            assert!(out.status.success(), "{args:?}: {out:?}");
+            out.stdout
+        }
+
+        fn put(&self, files: &[(&str, &str)]) {
+            for (path, text) in files {
+                let path = self.0.join(path);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, text).unwrap();
+            }
+        }
+
+        fn commit(&self) -> String {
+            self.git(&["add", "-A"]);
+            self.git(&["commit", "-q", "-m", "one"]);
+            let tree = self.git(&["rev-parse", "HEAD^{tree}"]);
+            String::from_utf8(tree).unwrap().trim().to_string()
+        }
+
+        /// What git says of one tree by itself.
+        fn alone(&self, folder: &str, tree: &str) -> BTreeSet<String> {
+            let mut out = Vec::new();
+            let place = self.0.join(folder);
+            let place = place.to_str().unwrap();
+            for args in [
+                &[
+                    "diff",
+                    "--name-only",
+                    "-z",
+                    "--no-renames",
+                    "--relative",
+                    tree,
+                    "--",
+                ][..],
+                &["ls-files", "--others", "--exclude-standard", "-z"],
+            ] {
+                out.extend(self.git(&[&["-C", place], args].concat()));
+            }
+            let paths = String::from_utf8(out).unwrap();
+            let paths = paths.split('\0').filter(|path| !path.is_empty());
+            paths.map(String::from).collect()
+        }
+    }
+
+    impl Drop for Repo {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[tokio::test]
+    async fn many_trees_differ_from_the_folder_as_each_does_alone() {
+        let repo = Repo::new();
+        repo.put(&[
+            (".gitignore", "*.log\n"),
+            ("src/one.txt", "1\n"),
+            ("src/a name.txt", "1\n"),
+            ("src/\u{0637}\u{0644}\u{0628}.txt", "1\n"),
+            ("src/leaves.txt", "1\n"),
+            ("top.txt", "1\n"),
+        ]);
+        let mut trees = BTreeSet::from([repo.commit()]);
+        repo.put(&[("src/one.txt", "2\n"), ("src/new.txt", "2\n")]);
+        std::fs::remove_file(repo.0.join("src/leaves.txt")).unwrap();
+        trees.insert(repo.commit());
+        repo.put(&[
+            ("src/one.txt", "3\n"),
+            ("src/\u{0637}\u{0644}\u{0628}.txt", "3\n"),
+            ("src/moved.txt", "3\n"),
+        ]);
+        trees.insert(repo.commit());
+        // Back as the first had it, back as the second had it, edited, staged, gone, unknown to
+        // git, and ignored.
+        repo.put(&[
+            ("src/one.txt", "1\n"),
+            ("src/leaves.txt", "1\n"),
+            ("src/a name.txt", "4\n"),
+            ("src/staged.txt", "4\n"),
+            ("src/unknown.txt", "4\n"),
+            ("src/run.log", "4\n"),
+        ]);
+        repo.git(&["add", "src/staged.txt", "src/leaves.txt"]);
+        std::fs::remove_file(repo.0.join("src/new.txt")).unwrap();
+        std::fs::remove_file(repo.0.join("src/moved.txt")).unwrap();
+
+        for folder in ["", "src"] {
+            let git = Git::at(&repo.0.join(folder));
+            let differs = git.differs(&trees, None).await.unwrap();
+            assert_eq!(differs.len(), 3);
+            for tree in &trees {
+                let alone = repo.alone(folder, tree);
+                assert_eq!(differs[tree].as_ref(), Some(&alone), "{folder} {tree}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_tree_that_is_gone_is_told_from_a_repository_that_cannot_be_read() {
+        let repo = Repo::new();
+        repo.put(&[("one.txt", "1\n")]);
+        let (kept, gone) = (repo.commit(), "1".repeat(40));
+        let names = BTreeSet::from([kept.clone(), gone.clone()]);
+        let differs = Git::at(&repo.0).differs(&names, None).await.unwrap();
+        assert_eq!(differs[&gone], None);
+        assert_eq!(differs[&kept], Some(BTreeSet::new()));
+
+        // Broken, so that no repository above it is taken for this one.
+        std::fs::remove_dir_all(repo.0.join(".git")).unwrap();
+        std::fs::write(repo.0.join(".git"), "nothing git can follow").unwrap();
+        assert!(Git::at(&repo.0).differs(&names, None).await.is_err());
     }
 }
