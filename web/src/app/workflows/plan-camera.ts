@@ -2,7 +2,7 @@
 // controls ask for, and the refit when its canvas changes size.
 //
 // The first fit never zooms out past a readable size; a plan wider than the
-// canvas at that size opens at its start. Zoom itself is never locked, so the wheel
+// canvas at that size opens at its start, and a taller one at its top. Zoom itself is never locked, so the wheel
 // and the Controls' fit button can still show a 60-task plan whole.
 
 import { getNodesBounds, getViewportForBounds, type FitViewOptions, type Node, useNodesInitialized, useReactFlow } from '@xyflow/react'
@@ -12,6 +12,8 @@ import { taskNodeId } from './layout'
 /** How far the person may zoom out, by wheel or button. */
 export const MIN_ZOOM = 0.001
 const PAGE_PADDING = 0.15
+/** Where the first card may start, in pixels from the canvas's top: under the legend that floats there. */
+const TOP_CLEAR = 56
 
 /** The Controls' fit button: the whole plan, however small that makes it. */
 export const WHOLE_PLAN: FitViewOptions = { minZoom: MIN_ZOOM, maxZoom: 1, padding: PAGE_PADDING }
@@ -52,7 +54,7 @@ export function useCanvasSize(ref: RefObject<HTMLElement | null>): CanvasSize | 
   return size
 }
 
-/** Called inside `<ReactFlow>`. Opens a wide plan at its start, and keeps a
+/** Called inside `<ReactFlow>`. Opens a wide plan at its start and a tall one at its top, and keeps a
  * clicked or focused task in view when Inspect changes the canvas width. */
 export function useCamera({
   size,
@@ -84,8 +86,14 @@ export function useCamera({
       const view = getViewportForBounds(bounds, size.width, size.height, 0.8, 1, PAGE_PADDING)
       // Numeric React Flow padding is a fraction of the fitted bounds.
       const padding = Math.floor((size.width - size.width / (1 + PAGE_PADDING)) * 0.5)
-      if (bounds.width * view.zoom > size.width - 2 * padding) {
-        void setViewport({ ...view, x: padding - bounds.x * view.zoom })
+      const wide = bounds.width * view.zoom > size.width - 2 * padding
+      const covered = view.y + bounds.y * view.zoom < TOP_CLEAR
+      if (wide || covered) {
+        void setViewport({
+          ...view,
+          x: wide ? padding - bounds.x * view.zoom : view.x,
+          y: covered ? TOP_CLEAR - bounds.y * view.zoom : view.y,
+        })
       }
       opened.current = true
     })

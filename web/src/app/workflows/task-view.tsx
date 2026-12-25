@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { PhaseEndpoint, Plan, PlanTask } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
+import { TaskName } from '../task-name'
 import { InspectPanel } from './inspect-panel'
 import { workflowsMessages } from './messages'
-import { layoutTask, type PhaseGraphNode } from './phase-layout'
+import { layoutTask, markTasks, type PhaseGraphNode, type TaskStates } from './phase-layout'
 import { PhaseNodeView, type PhaseNode } from './phase-node'
 import { StartNodeView, TaskNodeView } from './task-node'
 import { LinkedNodeView, MissingTaskNodeView } from './linked-node'
@@ -20,11 +21,12 @@ const nodeTypes = { phase: PhaseNodeView, task: TaskNodeView, start: StartNodeVi
   linked: LinkedNodeView, missing: MissingTaskNodeView }
 const edgeTypes = { link: LinkEdge }
 
-export function TaskView({ plan, task, onBack, onOpenTask }: {
-  plan: Plan; task: PlanTask; onBack: () => void; onOpenTask: (endpoint: PhaseEndpoint) => void
+export function TaskView({ plan, task, states, onBack, onOpenTask }: {
+  plan: Plan; task: PlanTask; states?: TaskStates; onBack: () => void; onOpenTask: (endpoint: PhaseEndpoint) => void
 }) {
   const t = useMessages(workflowsMessages)
-  const graph = useMemo(() => layoutTask(plan, task.number), [plan, task.number])
+  const placed = useMemo(() => layoutTask(plan, task.number), [plan, task.number])
+  const graph = useMemo(() => ({ ...placed, nodes: markTasks(placed.nodes, undefined, states) }), [placed, states])
   const back = useRef<HTMLButtonElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const size = useCanvasSize(canvas)
@@ -35,15 +37,15 @@ export function TaskView({ plan, task, onBack, onOpenTask }: {
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onBack() } }}>
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
         <Button ref={back} variant="outline" size="sm" onClick={onBack}>{t('backToPlan')}</Button>
-        <h2 dir="auto" className="min-w-0 truncate text-sm font-semibold">{taskLabel(task.number)} · {task.title}</h2>
+        <h2 className="min-w-0 text-sm font-semibold"><TaskName task={task.number} title={task.title} clip /></h2>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <div className="flex min-h-96 min-w-0 flex-1 flex-col lg:min-h-0">
           {(task.phases?.length ?? 0) === 0 ? (
             <p className="px-4 py-3 text-sm text-muted-foreground">{t('noPhases')}</p>
           ) : <ol aria-label={t('phaseOrder')} className="flex flex-wrap gap-3 border-b border-border px-4 py-2 text-xs">
-            {task.phases?.map(phase => <li key={phase.id} dir="auto">
-              <span className="font-mono text-accent-line">{taskLabel(task.number)} · P{phase.number}</span> {phase.title}
+            {task.phases?.map(phase => <li key={phase.id}>
+              <span dir="ltr" className="font-mono text-accent-line">{taskLabel(task.number)} · P{phase.number}</span> <bdi>{phase.title}</bdi>
             </li>)}
           </ol>}
           {related.length > 0 && <nav aria-label={t('phaseDependencies')} className="flex flex-wrap gap-2 px-4 py-2 text-xs">

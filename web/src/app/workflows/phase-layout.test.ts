@@ -53,6 +53,12 @@ it('expands phase frames while preserving task completion constraints and plain 
   expect(graph.nodes.filter(n=>n.type==='phase').every(n=>n.parentId===frames[0]?.id)).toBe(true)
 })
 
+it('stacks the frames of independent tasks in the plan\'s order, the first on top', () => {
+  const plan=planFixture({tasks:[1,2,3].map(n=>({...planTask(n,`Step ${n}`),phases:[phase(`p${n}`,1,'Build')]})),links:[]})
+  const frames=layoutExpandedPlan(plan).nodes.filter(n=>n.type==='task_group')
+  expect(frames.sort((a,b)=>a.position.y-b.position.y).map(n=>n.id)).toEqual(['t1','t2','t3'])
+})
+
 it('keeps pinned foreign metadata and missing references visible in expanded plans', () => {
   const plan=planFixture({tasks:[{...planTask(1,'Deliver'),phases:[phase('a',1,'Build')]}],links:[]})
   const source:PhaseEndpoint={plan_id:plan.plan_id,workflow_id:plan.id,version:plan.version,

@@ -38,10 +38,12 @@ refresh_pinning:
 
 TaskData:
   task: PlanTask
-  # Set when the last edit changed this task (`last_edit.changed_tasks`).
+  # Set when the last edit changed this task (`last_edit.changed_tasks`) in a version made from an earlier one.
   changed: bool
-  # Set by PlanGraph for the task it centres; never by the layout.
+  # Set by markTasks for the task the graph centres; never by the layout.
   focused: "bool | undefined"
+  # Set by markTasks where the page knows how the task stands; never by the layout.
+  state: "TaskState | undefined"
   writes: "string[] (at most 3)"
   moreWrites: int
   needs: "string | null"
@@ -233,6 +235,18 @@ obligations:
     tested_by: opens a wide plan at its start column at a readable zoom
 
   - rule: >
+      A plan taller than the canvas at the readable zoom opens at its top, its first card whole and
+      clear of the legend that floats there.
+    tested_by: opens a plan taller than the canvas with its first card whole, clear of the legend
+
+  - rule: >
+      Tasks of one column stand in the plan's order, the first on top: when dagre stacked most neighbours
+      the other way the whole drawing is turned over (firstTaskOnTop), so no gap or crossing changes.
+    tested_by:
+      - stacks tasks that wait for nothing in the plan's order, the first on top (layout.test.ts)
+      - stacks the frames of independent tasks in the plan's order, the first on top (phase-layout.test.ts)
+
+  - rule: >
       Resizing the canvas without a selected task keeps the person's pan and zoom.
     tested_by: keeps the current view when the canvas changes size without a selected task
 
@@ -273,8 +287,29 @@ obligations:
     tested_by: an approved plan whose next version exists says so, not that editing creates it
 
   - rule: >
-      A task changed by the last edit carries a 'changed' mark; unchanged tasks do not.
-    tested_by: changed tasks are marked
+      In a version made from an earlier one, a task changed by the last edit carries a 'changed' mark; unchanged
+      tasks do not. A first version marks none, since all of it is new.
+    tested_by:
+      - changed tasks are marked
+      - a first version marks nothing as changed, since all of it is new
+    note: >
+      Core names the tasks of the last edit only. A task changed by an earlier edit of the same draft carries no mark.
+
+  - rule: >
+      On an approved version each task's card, its frame when phases show and its own phase graph say how the task
+      stands, by app/task-state.ts (useTaskStates). A draft's cards do not: its tasks cannot begin.
+      The conversation's plan card and the side panel draw the same graph without it, as PlanGraph's `states` is
+      given by the plan page alone.
+    tested_by:
+      - says on each card of the diagram how its task stands, and nothing on a draft, where nothing can begin
+      - keeps the number and an Arabic title apart, and says how an approved task stands (task-view.test.tsx)
+
+  - rule: >
+      Under an approved plan's title one line counts its tasks by how they stand, the worst first (PlanStanding): one
+      task opens at once, several open a list of them. It says nothing until some task's progress is known.
+    tested_by:
+      - says under the title how many tasks stand how, the worst first, each opening its task
+      - tells no standing it did not read
 
   - rule: >
       A needs edge is solid and a completes_after edge is dashed and labelled. The task
@@ -633,7 +668,7 @@ tests:
       'Approved v1 · v2 is its next version' shows and 'editing creates' does not.
   - name: changed tasks are marked
     checks: >
-      Node 2 carries 'changed' and node 1 does not.
+      In a version made from an earlier one, node 2 carries 'changed' and node 1 does not.
   - name: a completes_after edge is dashed and labelled
     checks: >
       The completes_after path has a dash array and the needs path does not. Its label
@@ -662,7 +697,7 @@ feature_entry: "index.ts exposes PlanGraph and usePlan. plan-state.ts is a secon
 feature_imports: "Cross-feature production imports use declared public entries."
 
 route_entries: "plan-page.tsx, plan-map.tsx remain separate public lazy route modules declared by index.ts."
-plan_usage: "The frozen plan header shows the measured total from the same plan-version read used by the task report. It displays Core's partial flag and count of attempts with unknown usage."
+plan_usage: "The frozen plan header shows the measured total from the same plan-version read used by the task report. It displays Core's partial flag and count of attempts with unknown usage. The numbers stand behind one press, Usage; a read that failed shows its error without one (keeps the usage numbers behind one press, but says at once when they could not be read)."
 
 # TaskView opens from positive task search state; selected retains the graph
 # selection. The main canvas stays mounted/inert behind the task view, so

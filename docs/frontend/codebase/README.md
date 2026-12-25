@@ -651,12 +651,14 @@ it is that folder's `contract.yaml`.
 | `web/src/app/workflows/recheck-control.tsx` | The plan header's project recheck: button, last-batch line, Rechecking… state | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/recheck-counts.tsx` | How a recheck's checks ended, each way counted | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/recheck-panel.tsx` | The plan page's terminal panel for the newest recheck | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/workflows/plan-standing.tsx` | How an approved plan stands in one line, the worst first | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/plan-state.ts` | How a plan version's state reads to a person | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/task-node.tsx` | Draws one node of the plan graph | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/task-view.tsx` | Show a task's phase graph | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/phase-node.tsx` | Draw task phase nodes | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/phase-layout.ts` | Project exact phase dependencies | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/use-plan.ts` | One plan version, kept current for a component | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/workflows/use-task-states.ts` | Where each task of an approved version stands | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/version-line.tsx` | Line naming a version's writer, with its reason | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/index.ts` | Expose app/workflows public capabilities | `web/src/app/workflows/contract.yaml` |
 | `web/src/components/ui/alert.tsx` | Alert box with its title, body, action | `web/src/components/ui/input.tsx` |

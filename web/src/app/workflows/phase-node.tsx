@@ -2,6 +2,9 @@ import { taskLabel } from '@/api/task-label'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { cn } from 'cn'
 import type { Phase, PhaseEndpoint, PlanTask } from '@/api/workflows'
+import { TaskName } from '../task-name'
+import type { TaskState } from '../task-state'
+import { TaskStateMark } from '../task-state-mark'
 import { useMessages } from '@/i18n'
 import { workflowsMessages } from './messages'
 
@@ -14,7 +17,7 @@ export interface PhaseData extends Record<string, unknown> {
   unavailable?: boolean
 }
 export type PhaseNode = Node<PhaseData, 'phase'>
-export interface TaskGroupData extends Record<string, unknown> { task: PlanTask; focused?: boolean }
+export interface TaskGroupData extends Record<string, unknown> { task: PlanTask; focused?: boolean; state?: TaskState }
 export type TaskGroupNode = Node<TaskGroupData, 'task_group'>
 export type BoundaryNode = Node<{ task: number; event: 'start' | 'complete' }, 'boundary'>
 
@@ -22,9 +25,11 @@ export function TaskGroupView({ data, selected }: NodeProps<TaskGroupNode>) {
   return <div data-task-frame={`t${data.task.number}`}
     className={cn('h-full w-full rounded-2xl border border-accent-line/25 bg-accent-line/5',
       (selected || data.focused) && 'ring-2 ring-accent-line')}>
-    <p dir="auto" className="absolute start-3 end-3 top-2 truncate text-xs font-semibold">
-      {taskLabel(data.task.number)} · {data.task.title}
-    </p>
+    {/* A frame is often wider than the view, so its state stands by its name, not at its far end. */}
+    <div className="absolute start-3 end-3 top-2 flex items-center gap-3 text-xs font-semibold">
+      <TaskName task={data.task.number} title={data.task.title} clip />
+      {data.state !== undefined && <span dir="auto" className="flex shrink-0"><TaskStateMark state={data.state} /></span>}
+    </div>
     {/* Keep the stable task id connectable while React Flow swaps its edge set.
         Expanded links themselves use the separate start/completion children. */}
     <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0" />

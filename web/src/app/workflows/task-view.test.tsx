@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { planFixture, planTask } from '@/test/contract-fixtures'
+import { planFixture, planTask, taskProgress } from '@/test/contract-fixtures'
 import { type TestApp,startApp,until } from '@/test/test-app'
 import { FakeResizeObserver } from '@/test/fake-resize-observer'
 let app:TestApp|null=null
@@ -22,6 +22,22 @@ it('opens phases from the URL and returns to the same graph with selection kept'
   await until(()=>a.button('Back to plan')===undefined)
   expect(a.container.querySelector('[data-main-plan] .react-flow')).toBe(graph)
   expect(window.location.search).toContain('selected=1')
+})
+it('keeps the number and an Arabic title apart, and says how an approved task stands',async()=>{
+  const plan=planFixture({state:'Frozen',tasks:[{...planTask(1,'أصلح الحجز في src/a.tsx'),phases:[{
+    id:'build',number:1,title:'ابنِ الشاشة',goal:'Ship',acceptance:[1],waits_for:[],
+  }]}],links:[]})
+  app=await startApp(`${page}?task=1`,answers({plan,progress:[taskProgress(1,{state:'failed'})]}))
+  const a=app
+  await until(()=>a.container.querySelector('[data-task-canvas] [data-task-state="failed"]')!==null)
+  // A line that takes its direction from `T1` would turn the title around.
+  const own=(line:Element|null)=>[...line?.querySelectorAll('bdi') ?? []].map(part=>part.textContent)
+  const heading=a.container.querySelector('section h2')
+  expect(heading?.hasAttribute('dir')).toBe(false)
+  expect(own(heading)).toEqual(['T1','أصلح الحجز في src/a.tsx'])
+  const step=a.container.querySelector('ol[aria-label="Phase order"] li')
+  expect(step?.hasAttribute('dir')).toBe(false)
+  expect(own(step)).toEqual(['ابنِ الشاشة'])
 })
 it('shows no phases with the task acceptance and handles an unavailable task',async()=>{
   app=await startApp(`${page}?task=1`,answers())

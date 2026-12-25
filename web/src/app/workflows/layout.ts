@@ -7,6 +7,7 @@ import { taskLabel } from '@/api/task-label'
 import dagre from '@dagrejs/dagre'
 import { type Edge, type Node, type NodeHandle, Position } from '@xyflow/react'
 import type { Plan, PlanLink, PlanTask } from '@/api/workflows'
+import type { TaskState } from '../task-state'
 import { type LinkedNode, type MissingNode, linkedLayout, parentName } from './linked-layout'
 
 type LinkKind = PlanLink['kind']
@@ -19,10 +20,13 @@ export interface StartData extends Record<string, unknown> {
 /** What a task node shows, decided here so its height is known. */
 export interface TaskData extends Record<string, unknown> {
   task: PlanTask
-  /** Marks tasks named in `last_edit.changed_tasks` so the latest changes are visible. */
+  /** Marks tasks named in `last_edit.changed_tasks` so the latest changes are visible. Only a version made
+   * from an earlier one has changes: in a first version everything is new. */
   changed: boolean
-  /** Set by `PlanGraph` for the task it centres; never by the layout. */
+  /** Set by `markTasks` for the task the graph centres; never by the layout. */
   focused?: boolean
+  /** Set by `markTasks` where the page knows how the task stands; never by the layout. */
+  state?: TaskState
   /** The paths it writes, at most `MAX_WRITES` of them. */
   writes: string[]
   /** How many more paths it writes than `writes` shows. */
@@ -85,7 +89,7 @@ function waitsFor(count: number, after: number | string): string {
 /** The plan's nodes and edges, placed left to right: a task is always right
  * of every task it waits for. Deterministic: the same plan lays out the same. */
 export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] } {
-  const changed = new Set(plan.last_edit?.changed_tasks ?? [])
+  const changed = new Set(plan.previous == null ? [] : plan.last_edit?.changed_tasks ?? [])
   const start: StartNode = {
     id: 'start',
     type: 'start',
@@ -163,7 +167,9 @@ export function placeGraph(nodes: Node[], edges: PlanEdge[]): void {
   for (const node of nodes) graph.setNode(node.id, { width: node.width, height: node.height })
   for (const e of edges) graph.setEdge(e.source, e.target)
   dagre.layout(graph)
-  stagger(nodes, (id) => graph.node(id) as { x: number; y: number })
+  const centre = (id: string) => graph.node(id) as { x: number; y: number }
+  firstTaskOnTop(nodes, centre)
+  stagger(nodes, centre)
 
   const nodeMap = new Map<string, { x: number; y: number; width: number; height: number }>()
   for (const node of nodes) {
@@ -252,6 +258,29 @@ export function placeGraph(nodes: Node[], edges: PlanEdge[]): void {
       }
     })
   }
+}
+
+/** Dagre may stack a column from its last task up, and a person reads a plan from its first task down.
+ * When most neighbours in the columns stand against the plan's order the whole drawing is turned over,
+ * which keeps every gap and every crossing as dagre chose them. */
+export function firstTaskOnTop(nodes: Node[], centre: (id: string) => { x: number; y: number }): void {
+  const columns = new Map<number, { number: number; y: number }[]>()
+  for (const node of nodes) {
+    const number = /^t(\d+)$/.exec(node.id)?.[1]
+    if (number === undefined) continue
+    const { x, y } = centre(node.id)
+    const key = Math.round(x)
+    columns.set(key, [...(columns.get(key) ?? []), { number: Number(number), y }])
+  }
+  let turned = 0
+  for (const column of columns.values()) {
+    column.sort((a, b) => a.y - b.y)
+    column.slice(1).forEach((below, i) => { turned += column[i]!.number > below.number ? 1 : -1 })
+  }
+  if (turned <= 0) return
+  const middles = nodes.map((node) => centre(node.id))
+  const sum = Math.min(...middles.map((m) => m.y)) + Math.max(...middles.map((m) => m.y))
+  for (const middle of middles) middle.y = sum - middle.y
 }
 
 /** A column holding one task alternates above and below the line, so a long

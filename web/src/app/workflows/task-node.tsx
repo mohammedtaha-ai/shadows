@@ -7,6 +7,7 @@ import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Handle, type NodeProps, Position } from '@xyflow/react'
 import type { StartNode, TaskNode as TaskNodeType } from './layout'
+import { TaskStateMark } from '../task-state-mark'
 import { useMessages } from '@/i18n'
 import { workflowsMessages } from './messages'
 
@@ -43,7 +44,7 @@ export function StartNodeView({ data }: NodeProps<StartNode>) {
 
 export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
   const t = useMessages(workflowsMessages)
-  const { task, changed, focused } = data
+  const { task, changed, focused, state } = data
   const outline = focused
     ? 'border-accent-line ring-2 ring-accent-line/60 shadow-lg'
     : changed
@@ -61,19 +62,25 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
         outline,
       )}
     >
-      <div className="flex h-4 items-center justify-between text-2xs leading-4">
+      {/* When the row is short, what the task is part of gives way first; how it stands never does. */}
+      <div className="flex h-4 items-center gap-2 text-2xs leading-4">
         <span
           dir="auto"
-          className="rounded bg-accent-line/15 px-1.5 font-mono font-semibold text-accent-line"
+          className="shrink-0 rounded bg-accent-line/15 px-1.5 font-mono font-semibold text-accent-line"
         >
           {taskLabel(task.number)}
         </span>
         {task.part_of != null && (
-          <span dir="auto" className="text-faint-foreground">{t('partOf', { task: taskLabel(task.part_of) })}</span>
+          <span dir="auto" className="min-w-0 truncate text-faint-foreground">{t('partOf', { task: taskLabel(task.part_of) })}</span>
         )}
         {changed && (
-          <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
+          <span dir="auto" className="ml-auto shrink-0 rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
             {t('nodeChanged')}
+          </span>
+        )}
+        {state !== undefined && (
+          <span dir="auto" className={cn('flex shrink-0', !changed && 'ml-auto')}>
+            <TaskStateMark state={state} className="leading-4 font-medium" />
           </span>
         )}
       </div>

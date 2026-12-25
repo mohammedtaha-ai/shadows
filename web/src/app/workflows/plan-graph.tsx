@@ -11,7 +11,7 @@ import {
 import { useMemo, useRef, useState } from 'react'
 import type { PhaseEndpoint, Plan, PlanTask } from '@/api/workflows'
 import { type PlanEdge, layoutPlan } from './layout'
-import { layoutExpandedPlan, type PhaseGraphNode } from './phase-layout'
+import { layoutExpandedPlan, markTasks, type PhaseGraphNode, type TaskStates } from './phase-layout'
 import { BoundaryNodeView, PhaseNodeView, TaskGroupView } from './phase-node'
 import { type CanvasSize, MIN_ZOOM, WHOLE_PLAN, firstFit, useCamera, useCanvasSize } from './plan-camera'
 import { THEME } from './flow-theme'
@@ -32,6 +32,7 @@ export function PlanGraph({
   plan,
   compact = false,
   focusTask,
+  states,
   onSelectTask,
   onOpenTask,
   showPhases = false,
@@ -43,6 +44,8 @@ export function PlanGraph({
   compact?: boolean
   /** Centre and outline this task. */
   focusTask?: number
+  /** Where each task stands, said on its card; without it the cards say nothing of it. */
+  states?: TaskStates
   onSelectTask?: (task: PlanTask) => void
   onOpenTask?: (endpoint: PhaseEndpoint) => void
   showPhases?: boolean
@@ -51,21 +54,7 @@ export function PlanGraph({
 }) {
   // Recompute positions from the plan so every surface shows the same automatic layout.
   const { nodes, edges } = useMemo(() => showPhases ? layoutExpandedPlan(plan) : layoutPlan(plan), [plan, showPhases])
-  const shown = useMemo(
-    () =>
-      focusTask === undefined
-        ? nodes
-        : nodes.map((n): PhaseGraphNode => {
-            if (n.type === 'task' && n.data.task.number === focusTask) {
-              return { ...n, data: { ...n.data, focused: true } }
-            }
-            if (n.type === 'task_group' && n.data.task.number === focusTask) {
-              return { ...n, data: { ...n.data, focused: true } }
-            }
-            return n
-          }),
-    [nodes, focusTask],
-  )
+  const shown = useMemo(() => markTasks(nodes, focusTask, states), [nodes, focusTask, states])
   const [lastClicked, setLastClicked] = useState<number | null>(null)
   const onNodeClick: NodeMouseHandler<PhaseGraphNode> = (_event, node) => {
     if (node.type === 'phase' && node.data.foreign && node.data.endpoint) {

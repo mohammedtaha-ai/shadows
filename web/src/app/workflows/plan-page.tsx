@@ -29,9 +29,12 @@ import { ApproveBar } from './approve-bar'
 import { TaskView } from './task-view'
 import { RecheckControl, RecheckLine } from './recheck-control'
 import { RecheckPanel } from './recheck-panel'
+import type { TaskStates } from './phase-layout'
 import { PlanGraph } from './plan-graph'
+import { PlanStanding } from './plan-standing'
 import { useStateLabel } from './plan-state'
 import { usePlan } from './use-plan'
+import { useTaskStates } from './use-task-states'
 import { VersionLine } from './version-line'
 
 const route = getRouteApi('/projects/$projectId/workflows/$workflowId')
@@ -51,6 +54,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
 }) {
   const t = useMessages(workflowsMessages)
   const plan = usePlan(workflowId)
+  const states = useTaskStates(plan.data)
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const selected = search.selected ?? search.task
@@ -85,7 +89,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <Header plan={p} projectId={projectId} showPhases={showPhases}
+      <Header plan={p} projectId={projectId} states={states} showPhases={showPhases}
         recheckOpen={recheckOpen} onToggleRecheck={() => { setRecheckOpen(open => !open) }}
         onRecheckStarted={() => { setRecheckOpen(true) }}
         onTogglePhases={opened ? undefined : () => { void navigate({ replace: true,
@@ -124,12 +128,12 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
           className={cn('absolute inset-0', opened && 'invisible pointer-events-none')}>
           {/* Keep the same canvas behind TaskView so closing it restores the
               person's graph state. Real resizes use the shared camera policy. */}
-          <PlanGraph plan={p} focusTask={selected} showPhases={showPhases}
+          <PlanGraph plan={p} focusTask={selected} states={states} showPhases={showPhases}
             initialViewport={savedViewport} onViewportChange={onViewportChange}
             onSelectTask={(selectedTask) => open(selectedTask.number)} onOpenTask={openForeign} />
         </div>
         {opened && <div className="absolute inset-0">
-          {task ? <TaskView plan={p} task={task} onBack={back} onOpenTask={openForeign} />
+          {task ? <TaskView plan={p} task={task} states={states} onBack={back} onOpenTask={openForeign} />
             : <section role="alert" className="space-y-3 p-6">
               <p>{search.task === undefined ? t('taskUnavailable') : t('taskUnavailableNamed', { task: taskLabel(search.task) })}</p>
               <Button onClick={back}>{t('backToPlan')}</Button>
@@ -141,8 +145,8 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
   )
 }
 
-function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onToggleRecheck, onRecheckStarted }: {
-  plan: Plan; projectId: string; showPhases: boolean; onTogglePhases?: () => void
+function Header({ plan, projectId, states, showPhases, onTogglePhases, recheckOpen, onToggleRecheck, onRecheckStarted }: {
+  plan: Plan; projectId: string; states: TaskStates | undefined; showPhases: boolean; onTogglePhases?: () => void
   recheckOpen: boolean; onToggleRecheck: () => void; onRecheckStarted: () => void
 }) {
   const t = useMessages(workflowsMessages)
@@ -203,6 +207,7 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
               {stateLabel(plan)}
             </span>
           </div>
+          <PlanStanding plan={plan} projectId={projectId} states={states} />
           <VersionLine
             version={plan.version}
             writtenBy={plan.written_by}
@@ -332,8 +337,6 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
       <p className="text-xs tabular-nums">
         {t(count === 1 ? 'progressOne' : 'progressMany', { count, done: done ?? '—' })}
       </p>
-      {total !== undefined && (total.total.tokens !== null || total.total.tool_calls !== null || total.unknown > 0) &&
-        <div aria-label={t('usageLabel')}><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>}
       <div role="progressbar" aria-label={t('tasksDone')} aria-valuemin={0} aria-valuemax={count}
         aria-valuenow={done}
         className="h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-accent-line/20">
@@ -356,6 +359,11 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
         })}
       </div>
       <ReadLine read={progress} reading={t('progressReading')} unread={t('progressUnread')} />
+      {total !== undefined && (total.total.tokens !== null || total.total.tool_calls !== null || total.unknown > 0) &&
+        <details className="max-w-96 text-xs text-muted-foreground">
+          <summary className="w-fit cursor-pointer rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{t('usage')}</summary>
+          <div aria-label={t('usageLabel')} className="mt-1"><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>
+        </details>}
       {usage.isError && <ErrorLine error={usage.error} />}
     </section>
   )

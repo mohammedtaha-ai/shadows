@@ -1,10 +1,27 @@
 // Display projections of the server's phase order and exact dependency previews.
 import type { Phase, PhaseEndpoint, Plan } from '@/api/workflows'
 import dagre from '@dagrejs/dagre'
-import { handles, layoutPlan, placeGraph, type PlanEdge, type PlanNode } from './layout'
+import type { TaskState } from '../task-state'
+import { firstTaskOnTop, handles, layoutPlan, placeGraph, type PlanEdge, type PlanNode } from './layout'
 import type { PhaseNode, TaskGroupNode, BoundaryNode } from './phase-node'
 
 export type PhaseGraphNode = PlanNode | PhaseNode | TaskGroupNode | BoundaryNode
+
+/** Where each task of a version stands, by its number. */
+export type TaskStates = ReadonlyMap<number, TaskState>
+
+/** The same nodes in the same places, with what a task's card says beyond the plan: that it is the one
+ * in focus, and how it stands. */
+export function markTasks(nodes: PhaseGraphNode[], focusTask: number | undefined, states: TaskStates | undefined): PhaseGraphNode[] {
+  if (focusTask === undefined && states === undefined) return nodes
+  return nodes.map((node): PhaseGraphNode => {
+    if (node.type !== 'task' && node.type !== 'task_group') return node
+    const { number } = node.data.task
+    const marks = { focused: number === focusTask, state: states?.get(number) }
+    return node.type === 'task' ? { ...node, data: { ...node.data, ...marks } } : { ...node, data: { ...node.data, ...marks } }
+  })
+}
+
 const PHASE_WIDTH = 256
 const PHASE_HEIGHT = 132
 
@@ -146,6 +163,7 @@ function placeCompound(nodes: PhaseGraphNode[], edges: PlanEdge[]): void {
   for (const node of nodes) if (node.parentId) graph.setParent(node.id, node.parentId)
   for (const edge of edges) graph.setEdge(edge.source, edge.target)
   dagre.layout(graph)
+  firstTaskOnTop(nodes, id => graph.node(id) as { x: number; y: number })
   for (const node of nodes) {
     const box = graph.node(node.id)
     node.width = box.width
