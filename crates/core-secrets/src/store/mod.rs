@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use futures_core::future::BoxFuture;
-use sqlx::SqliteConnection;
+use sqlx::{Row, SqliteConnection};
 
 use super::crypto::Sealed;
 use super::{EnvEntry, SealedEnv};
@@ -70,6 +70,27 @@ impl SecretsStore {
                         ciphertext,
                     },
                 )
+            })
+            .collect())
+    }
+
+    /// The rows of every scope, by scope.
+    pub(super) async fn all_rows(&self) -> Result<Vec<(String, String, Sealed)>, StorageError> {
+        let rows = sqlx::query(
+            "SELECT profile, name, format, nonce, ciphertext FROM secret_env
+             ORDER BY profile, name",
+        )
+        .fetch_all(self.storage.reader())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                let sealed = Sealed {
+                    format: row.get("format"),
+                    nonce: row.get("nonce"),
+                    ciphertext: row.get("ciphertext"),
+                };
+                (row.get("profile"), row.get("name"), sealed)
             })
             .collect())
     }

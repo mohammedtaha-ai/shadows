@@ -250,6 +250,27 @@ async fn no_key_refuses_every_method() {
 }
 
 #[tokio::test]
+async fn a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused() {
+    let w = world().await;
+    set(&w, "a", "API_KEY", VALUE).await;
+    let pem = "BEGIN synthetic\nmiddle-line\nEND synthetic";
+    let saved = w.secrets.set_env("b".into(), "project/p1", "PEM", pem);
+    saved.await.unwrap();
+    let text = format!("a {VALUE} b\n  middle-line\nend");
+    assert_eq!(
+        w.secrets.hide_saved(&text).await.unwrap(),
+        "a [secret API_KEY] b\n  [secret PEM]\nend"
+    );
+    // A value that cannot be read may be in the text, so the text does not pass.
+    for key in [None, Some(SecretKey::from_bytes([8; 32]))] {
+        let other = Secrets::new(w.storage.clone(), key);
+        assert!(other.hide_saved(&text).await.is_err());
+    }
+
+    w.storage.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn value_absent_from_db_wal_shm_and_command_record() {
     let w = world().await;
     set(&w, "a", "API_KEY", VALUE).await;

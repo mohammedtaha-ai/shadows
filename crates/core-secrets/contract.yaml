@@ -60,6 +60,7 @@ functions:
   project_scope: public; the one place that names a project's scope `project/{id}`.
   project_secret_write, project_secret_removal, project_secrets: public; one project's secrets under its scope, any case and any name, reserved ones included. The names are listed without a master key too.
   resolve_project: public; a project's secrets in clear for its own processes; an empty scope needs no master key. The environment service drops the names that would route an agent.
+  hide_saved: public; a text without the saved values of any scope, each replaced by its name. It is refused when one cannot be read, since that one may be in it.
   validate_mcp_name: public; the MCP name rule beside validate_env_name, also checking a name whose value Extensions keeps unsent; 1..=128 of A-Z a-z 0-9 - _, reserved names refused.
   validate_env_name: Shared uppercase name validation including reserved names; removal checks the shape only.
 obligations:
@@ -90,6 +91,8 @@ obligations:
     tested_by: [mcp_values_round_trip_under_their_scope, mcp_value_absent_from_db_and_command_record]
   - rule: Prepared MCP writes expose a keyed fingerprint that changes with the value, never the value itself.
     tested_by: [mcp_write_fingerprint_is_keyed_and_value_sensitive]
+  - rule: A text that went through hide_saved holds no saved value of any scope, or it is refused.
+    tested_by: [a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused]
 agreements:
   - between: [set_env, provider_key_write]
     must: Validate names and values through the same rules before storing ciphertext; both go through env_write and put_in.
