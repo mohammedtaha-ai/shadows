@@ -105,6 +105,17 @@ describe('a message that could not be sent', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('goes once when Send is pressed twice at once', async () => {
+    const { app, sent } = await conversations()
+    typeInto(box(), TEXT.en.first)
+    await until(() => app.button('Send')?.disabled === false)
+    const button = app.button('Send')!
+    await act(async () => { button.click(); button.click() })
+    await until(() => box().value === '')
+    await settle()
+    expect(sent).toHaveLength(1)
+  })
+
   it('does not come back once the person clears it', async () => {
     const { app, send, go } = await conversations({ start: refused })
     typeInto(box(), TEXT.en.first)

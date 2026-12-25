@@ -245,6 +245,12 @@ export function Composer({
   const canSendText = (text: string) => ready && !inFlight && !preparing && (text.trim() !== '' || images.length > 0 || marked.length > 0) &&
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
   const canSend = canSendText(prompt)
+  // A second press can come before the page is drawn again, when `inFlight` still reads false.
+  const taken = useRef(false)
+  const hold = (delivery: Promise<'delivered' | 'failed'>) => {
+    taken.current = true
+    return delivery.finally(() => { taken.current = false })
+  }
 
   /** Hands `words` over to be sent: the box's text, or what was said aloud. Spoken words leave
    * the box alone, and wait in it when they could not be sent. */
@@ -254,7 +260,7 @@ export function Composer({
       if (!act(command, spoken) && spoken) unsent.keep(words)
       return { kind: 'handled' }
     }
-    if (settings === null || !canSendText(words)) {
+    if (settings === null || taken.current || !canSendText(words)) {
       const lasting = session.state === 'failed' || images.some(image => image.error !== undefined) ||
         (choices !== null && settings !== null && !sendable(choices, settings))
       return { kind: 'refused', passing: !lasting }
@@ -281,18 +287,18 @@ export function Composer({
       }
     }
     if (marked.length === 0) sentMarks.current = null
-    return { kind: 'accepted', delivery: marked.length === 0 ? deliver(message, withoutAnchor) : sendMarked() }
+    return { kind: 'accepted', delivery: hold(marked.length === 0 ? deliver(message, withoutAnchor) : sendMarked()) }
   }
   /** Sends what is typed; answers whether it was taken. */
   const submit = (withoutAnchor = false, typed = prompt) => handOver(typed, { withoutAnchor }).kind !== 'refused'
   useComposerInbox({
     threadId,
     again: message => {
-      if (!ready || inFlight || preparing || running !== null) return null
+      if (!ready || taken.current || inFlight || preparing || running !== null) return null
       setCarriedError(null)
       resetSettingsError()
       const { text } = message
-      return deliver({ text, settings, pointed: null, planId: undefined, images: [], words: text, spoken: false, again: message })
+      return hold(deliver({ text, settings, pointed: null, planId: undefined, images: [], words: text, spoken: false, again: message }))
     },
     receive: ({ text, images: offered }) => {
       clearAttempt()

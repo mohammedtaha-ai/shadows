@@ -14,6 +14,34 @@ import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
 import { ImageZoom } from './image-zoom'
 
+/** One thing asked of Core about a waiting message. A press while another is on its way asks nothing,
+ * and an ask that may have arrived keeps its command, so pressed again it is the same one. */
+function useAsk(ask: (id: string, command: string) => Promise<unknown>, refetch: () => Promise<void>) {
+  const commands = useRef(new Map<string, string>())
+  const locked = useRef(false)
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: (id: string) => {
+      const command = commands.current.get(id) ?? crypto.randomUUID()
+      commands.current.set(id, command)
+      return ask(id, command)
+    },
+    onSuccess: (_answer, id) => { commands.current.delete(id) },
+    onError: (error, id) => {
+      if (error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'COMMAND_CONFLICT') commands.current.delete(id)
+    },
+    onSettled: async () => {
+      await refetch()
+      locked.current = false
+    },
+  })
+  const press = (id: string) => {
+    if (locked.current) return
+    locked.current = true
+    mutate(id)
+  }
+  return { press, isPending, error }
+}
+
 export function WaitingMessages({ threadId, running }: { threadId: string; running: boolean }) {
   const t = useMessages(conversationMessages)
   const say = useMessages(activityMessages)
@@ -21,23 +49,8 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
   const queryClient = useQueryClient()
   const refetch = () =>
     queryClient.invalidateQueries({ queryKey: queuedQuery(threadId).queryKey })
-  const sendCommands = useRef(new Map<string, string>())
-  const sendNow = useMutation({
-    mutationFn: (id: string) => {
-      const command = sendCommands.current.get(id) ?? crypto.randomUUID()
-      sendCommands.current.set(id, command)
-      return sendQueuedNow(threadId, id, command)
-    },
-    onSuccess: (_answer, id) => { sendCommands.current.delete(id) },
-    onError: (error, id) => {
-      if (error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'COMMAND_CONFLICT') sendCommands.current.delete(id)
-    },
-    onSettled: refetch,
-  })
-  const remove = useMutation({
-    mutationFn: (id: string) => unqueueMessage(threadId, id, crypto.randomUUID()),
-    onSettled: refetch,
-  })
+  const sendNow = useAsk((id, command) => sendQueuedNow(threadId, id, command), refetch)
+  const remove = useAsk((id, command) => unqueueMessage(threadId, id, command), refetch)
   const waiting = queue.data ?? []
   if (waiting.length === 0) return null
   const error = sendNow.error ?? remove.error
@@ -59,7 +72,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
                 size="sm"
                 variant="ghost"
                 className="ms-auto"
-                onClick={() => sendNow.mutate(m.id)}
+                onClick={() => sendNow.press(m.id)}
                 disabled={sendNow.isPending}
               >
                 {running ? t('sendNow') : t('send')}
@@ -83,7 +96,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => sendNow.mutate(m.id)}
+                onClick={() => sendNow.press(m.id)}
                 disabled={sendNow.isPending}
               >
                 {running ? t('sendNow') : t('send')}
@@ -91,7 +104,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => remove.mutate(m.id)}
+                onClick={() => remove.press(m.id)}
                 disabled={remove.isPending}
               >
                 {t('remove')}

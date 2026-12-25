@@ -138,6 +138,13 @@ activity_visual:
   ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
   tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot"]
 
+turn_progress:
+  owner: turn-progress.tsx
+  rule: "Beside the live tail's mark, a running turn shows how long it has worked, from the time Core gives for its start, with the newest tool call that has not ended. No figure is estimated, and no screen reader is told as it counts."
+  tested_by: turn-progress.test.tsx
+one_press:
+  rule: "Two presses before the page is drawn again are one: of Send and Enter (composer.tsx), Send again, and Send now and Remove on a waiting message. Pressed again after an uncertain answer, each keeps its command."
+  tested_by: ["goes once when Send is pressed twice at once", "Enter pressed twice at once queues one message", "%s pressed twice at once asks once", "Remove keeps its command until it is known to have worked"]
 turn_stop:
   owner: turn-stop.tsx; withTurnNotes in transcript-items.ts places it
   cause: "After the last thing a failed or interrupted turn left, the transcript says why it stopped, by Core's stop_cause and never by reading the error's text. A turn the person stopped says nothing more. The original text stays folded under it, in its own direction."

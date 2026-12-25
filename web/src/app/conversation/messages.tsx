@@ -30,6 +30,7 @@ import { type Row, type ToolStep, activityRows, liveSteps, withLiveSteps } from 
 import { ToolGroup, type ToolSource } from './tool-group'
 import { type Block, turnBlocks } from './turn-blocks'
 import { TurnBox, TurnHead, useBoxOpen } from './turn-box'
+import { TurnProgress } from './turn-progress'
 import { TurnStop } from './turn-stop'
 import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock, withTurnNotes } from './transcript-items'
 import { TranscriptWindow, useTranscriptState } from './transcript-window'
@@ -172,6 +173,7 @@ export function Messages({
   const turnByOrdinal = useMemo(() => new Map(entries?.map(entry => [entry.ordinal, entry.operation_id])), [entries])
   const turnCards = detached ? [] : runningCards(entries ?? [], subagents)
   const operationsById = useMemo(() => new Map(operations?.map(op => [op.id, op])), [operations])
+  const working = activity?.operationId == null ? undefined : operationsById.get(activity.operationId)
   const invocationOf = (entry: ThreadEntry) =>
     entry.operation_id == null ? undefined : operationsById.get(entry.operation_id)?.invocation
 
@@ -280,6 +282,8 @@ export function Messages({
       <div data-activity-tail className="flex h-[33px] items-center">
         <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
         <span className="sr-only" role="status">{activity.state === 'idle' ? null : t(ACTIVITY_KEYS[activity.state])}</span>
+        {running && <TurnProgress since={working?.started_at ?? working?.created_at}
+          step={live.findLast(step => step.status === 'pending' || step.status === 'in_progress')} />}
       </div>
     )))
   }

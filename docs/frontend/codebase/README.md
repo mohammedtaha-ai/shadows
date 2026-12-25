@@ -339,6 +339,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/tool-text.ts` | Reads a tool call as one line for the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-settings.ts` | Model, mode, effort the next turn runs with | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-state.ts` | What the client knows of a thread's turn state | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/turn-progress.tsx` | What a running turn is busy with, for how long | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-stop.tsx` | Why a turn stopped, with what the person can do next | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-stop-messages.ts` | Bilingual phrases for a stopped turn | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/usage.ts` | Turns harness-reported context figures into readable figures | `web/src/app/conversation/contract.yaml` |
