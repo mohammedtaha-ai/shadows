@@ -94,7 +94,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, writ
           {run.done ? t('headerMarkNotDone') : t('headerMarkDone')}
         </Button>
       </div>
-      {!running && !run.done && run.start.allowed && <ExecutorLimits writes={writes} />}
+      {!running && !run.done && (run.start.allowed || run.start.code === 'saved_clash') && <ExecutorLimits writes={writes} />}
       {!running && run.start.code === 'saved_clash' && (
         <div className="mt-2 space-y-2 text-xs">
           <p className="font-medium">{t('headerClashIntro')}</p>

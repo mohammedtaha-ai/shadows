@@ -38,6 +38,12 @@ it('says beside Start that the executor does not ask, and what it may write', as
   expect(said.textContent).toContain('the Planner decides')
 })
 
+it('says it as well where the start waits on saved files, which can be left aside', async () => {
+  const a = await open(run({ start: { clash: [{ path: 'src/a.ts', why: 'changed' }], allowed: false, code: 'saved_clash', reason: 'saved files clash' } as TaskRun['start'] }), ['src/a.ts'])
+  expect(a.button('Start without them')).toBeDefined()
+  expect(a.text()).toContain(ASKS)
+})
+
 it.each([
   ['a task that runs', { latest: { id: 'a1', state: 'running', number: 1, thread_id: 't1', operation_id: null } as Attempt }],
   ['a task marked done', { done: true, done_at: 'now' }],
