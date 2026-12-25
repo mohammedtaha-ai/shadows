@@ -72,24 +72,32 @@ impl ProjectsStore {
             .await
     }
 
-    /// Keeps the settings accepted as they are after the person took one answer out of them.
-    pub(crate) async fn still_accepted(
+    /// The person took one answer out of a file that held `was`: that content is accepted no
+    /// more, nor is `shown`, which they saw the answer in. `now`, the file without it, is
+    /// accepted when `was` was.
+    pub(crate) async fn accepted_without(
         &self,
         project: &ProjectId,
-        files: Vec<String>,
+        shown: Option<String>,
+        was: Option<String>,
+        now: Option<String>,
     ) -> Result<(), StorageError> {
         let project = project.clone();
         self.storage
             .write_txn(move |conn| {
                 Box::pin(async move {
-                    sqlx::query(
-                        "UPDATE project SET accepted_settings = ?
-                         WHERE id = ? AND accepted_settings IS NOT NULL",
-                    )
-                    .bind(serde_json::to_string(&files)?)
-                    .bind(project.as_str())
-                    .execute(conn)
-                    .await?;
+                    let mut files = super::kept_settings(conn, &project).await?.accepted;
+                    let carried = was.is_some_and(|was| files.remove(&was));
+                    let ended = shown.is_some_and(|shown| files.remove(&shown));
+                    if !carried && !ended {
+                        return Ok(());
+                    }
+                    files.extend(now.filter(|_| carried));
+                    sqlx::query("UPDATE project SET accepted_settings = ? WHERE id = ?")
+                        .bind(serde_json::to_string(&files)?)
+                        .bind(project.as_str())
+                        .execute(conn)
+                        .await?;
                     Ok(())
                 })
             })

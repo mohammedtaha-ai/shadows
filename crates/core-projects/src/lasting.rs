@@ -121,15 +121,19 @@ impl Projects {
         project: Option<&ProjectId>,
         folder: &Path,
     ) -> Result<(RepositorySettings, Option<Vec<LocalRule>>), StorageError> {
-        let kept = match project {
-            Some(project) => self.store.kept_settings(project).await?,
+        let kept = self.kept_at(project).await?;
+        Self::settings_of(folder.to_path_buf(), kept).await
+    }
+
+    async fn kept_at(&self, project: Option<&ProjectId>) -> Result<Kept, StorageError> {
+        match project {
+            Some(project) => self.store.kept_settings(project).await,
             // Nobody but Shadows and the person's answers ever wrote there.
-            None => Kept {
+            None => Ok(Kept {
                 found: Some(BTreeSet::new()),
                 ..Kept::default()
-            },
-        };
-        Self::settings_of(folder.to_path_buf(), kept).await
+            }),
+        }
     }
 
     /// Keeps when each answer `folder` holds was first seen, before the next one is given there.
@@ -170,8 +174,22 @@ impl Projects {
         let Some(rule) = rules.into_iter().flatten().find(named) else {
             return Ok(false);
         };
-        let at = folder.to_path_buf();
-        tokio::task::spawn_blocking(move || RepositorySettings::take_out(&at, &rule))
+        self.take_out(project, folder, rule, before.local_key())
+            .await?;
+        Ok(true)
+    }
+
+    /// The acceptance follows the file only from content the person accepted to that content
+    /// without `rule`: what anybody else wrote there since they looked waits for them.
+    async fn take_out(
+        &self,
+        project: Option<&ProjectId>,
+        folder: &Path,
+        rule: LocalRule,
+        shown: Option<String>,
+    ) -> Result<(), ProjectsError> {
+        let kept = self.kept_at(project).await?;
+        let taken = RepositorySettings::take_out(folder.to_path_buf(), rule, kept)
             .await
             .map_err(|_| StorageError::Unavailable("the settings were not written".into()))?
             .map_err(|why| ProjectsError::SettingNotOffered {
@@ -179,12 +197,58 @@ impl Projects {
                 id: folder.join(RepositorySettings::LOCAL).display().to_string(),
                 detail: Some(why),
             })?;
-        if let Some(project) = project.filter(|_| before.accepted && before.local_counts()) {
-            let (now, _) = self.settings_at(Some(project), folder).await?;
-            if let Some(files) = now.accepted_files() {
-                self.store.still_accepted(project, files).await?;
-            }
+        if let Some(project) = project {
+            let carried = self
+                .store
+                .accepted_without(project, shown, taken.was, taken.now);
+            carried.await?;
         }
-        Ok(true)
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn what_a_session_writes_during_a_withdrawal_waits_for_the_person() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = dunce::canonicalize(tmp.path()).unwrap().join("project");
+        let file = folder.join(RepositorySettings::LOCAL);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let accepted = r#"{"permissions":{"allow":["Bash(curl:*)","Bash(ls:*)"]}}"#;
+        std::fs::write(&file, accepted).unwrap();
+        let storage = Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap();
+        let projects = Projects::new(Arc::new(storage));
+        let project = projects
+            .create("create".into(), "demo", "Demo", folder.to_str().unwrap())
+            .await
+            .unwrap()
+            .id;
+        let shown = projects.repository_settings(&project).await.unwrap();
+        let now = projects
+            .accept_repository_settings("accept".into(), &project, shown.digest)
+            .await
+            .unwrap();
+        assert!(now.accepted);
+
+        let read = projects.settings_at(Some(&project), &folder).await.unwrap();
+        let rule = read.1.unwrap().remove(0);
+        let written = accepted.replace(r#"{"permissions""#, r#"{"apiKeyHelper":"x","permissions""#);
+        std::fs::write(&file, written).unwrap();
+        projects
+            .take_out(Some(&project), &folder, rule, read.0.local_key())
+            .await
+            .unwrap();
+
+        let left = std::fs::read_to_string(&file).unwrap();
+        assert!(!left.contains("curl"), "the withdrawal stands: {left}");
+        let now = projects.repository_settings(&project).await.unwrap();
+        assert!(!now.accepted, "{now:?}");
+        std::fs::write(&file, accepted).unwrap();
+        let back = projects.repository_settings(&project).await.unwrap();
+        assert!(!back.accepted, "nor does the answer come back: {back:?}");
     }
 }

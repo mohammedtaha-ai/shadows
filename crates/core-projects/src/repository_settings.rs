@@ -181,6 +181,14 @@ impl LocalRule {
     }
 }
 
+/// What an acceptance names the local settings by, as they were read with a rule and as they
+/// were written without it. `None` for content nothing has to accept.
+#[derive(Debug)]
+pub(crate) struct TakenOut {
+    pub(crate) was: Option<String>,
+    pub(crate) now: Option<String>,
+}
+
 impl RepositorySettings {
     pub(crate) const LOCAL: &str = LOCAL;
 
@@ -264,6 +272,11 @@ impl RepositorySettings {
         }
     }
 
+    /// What an acceptance names the local settings by, while they count and could be judged.
+    pub(crate) fn local_key(&self) -> Option<String> {
+        self.files.iter().find(|file| file.path == LOCAL)?.key()
+    }
+
     pub(crate) fn local_problem(&self) -> Option<SettingsProblem> {
         self.files.iter().find(|file| file.path == LOCAL)?.problem
     }
@@ -295,8 +308,26 @@ impl RepositorySettings {
 
     /// Writes the local settings of `folder` without `rule`. Everything else in them stays, in
     /// its order. The new file takes the old one's place at once, so Claude Code never reads a
-    /// half, and only when nobody wrote the old one meanwhile.
-    pub(crate) fn take_out(folder: &Path, rule: &LocalRule) -> Result<(), String> {
+    /// half, and only when nobody wrote the old one meanwhile. Both names answered are taken from
+    /// the bytes read and written here, so neither can stand for what somebody else wrote.
+    pub(crate) async fn take_out(
+        folder: PathBuf,
+        rule: LocalRule,
+        kept: Kept,
+    ) -> Result<Result<TakenOut, String>, tokio::task::JoinError> {
+        let shipped = SettingsFile::shipped(&folder).await;
+        tokio::task::spawn_blocking(move || {
+            let name = |held: &Value| SettingsFile::local_key(held, kept.found.as_ref(), shipped);
+            Self::write_without(&folder, &rule, name)
+        })
+        .await
+    }
+
+    fn write_without(
+        folder: &Path,
+        rule: &LocalRule,
+        name: impl Fn(&Value) -> Option<String>,
+    ) -> Result<TakenOut, String> {
         let path = folder.join(LOCAL);
         let own = |found: &Path| std::fs::symlink_metadata(found).is_ok_and(|m| m.is_file());
         if !own(&path)
@@ -310,19 +341,23 @@ impl RepositorySettings {
             let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
             let mut settings: Value =
                 serde_json::from_slice(text).map_err(|_| "it is not JSON".to_owned())?;
+            let was = name(&settings);
             let list = settings
                 .get_mut("permissions")
                 .and_then(|permissions| permissions.get_mut(&rule.name))
                 .and_then(Value::as_array_mut)
                 .ok_or("it changed: read the list again")?;
             list.retain(|value| *value != rule.value);
+            let now = name(&settings);
             let mut written = serde_json::to_vec_pretty(&settings).map_err(|e| e.to_string())?;
             written.push(b'\n');
             let beside = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
             std::fs::write(&beside, written).map_err(said)?;
             let same = std::fs::read(&path).is_ok_and(|now| now == bytes);
             let done = if same {
-                std::fs::rename(&beside, &path).map_err(said)
+                std::fs::rename(&beside, &path)
+                    .map(|()| TakenOut { was, now })
+                    .map_err(said)
             } else {
                 Err("it is being written now: try again".into())
             };
@@ -353,9 +388,7 @@ impl SettingsFile {
         Self::judged(path, judged)
     }
 
-    /// The file Claude Code writes what the person allows for good into, and every rule in it. A rule counts when it was there before any session of Shadows', or when the
-    /// repository ships the file. Any other is the person's own: it is in neither the items nor
-    /// the content an acceptance names, so allowing one more thing does not ask again.
+    /// The file Claude Code writes what the person allows for good into, and every rule in it.
     fn local(
         root: &Path,
         before: Option<&BTreeSet<String>>,
@@ -363,35 +396,58 @@ impl SettingsFile {
     ) -> (Option<Self>, Option<Vec<LocalRule>>) {
         let mut rules = Some(Vec::new());
         let judged = Self::object(root, LOCAL).map(|found| {
-            found.map(|(mut object, _)| {
-                let permissions = object.remove("permissions");
-                let all = permissions.as_ref().map(Rule::all).unwrap_or_default();
-                let digests: Vec<_> = all.iter().map(Rule::digest).collect();
-                let was_there = |digest: &String| before.is_none_or(|b| b.contains(digest));
+            found.map(|(object, _)| {
                 // Claude Code makes a file in a folder, never a link: a link was shipped.
                 let plain =
                     matches!(Self::locate(root, LOCAL), Ok(Some(at)) if at == root.join(LOCAL));
-                let whole = digests.iter().all(was_there) || !plain || shipped(root);
-                let counted: Vec<_> = (all.iter().zip(&digests))
-                    .filter(|(_, digest)| whole || was_there(digest))
-                    .map(|(rule, _)| rule)
-                    .collect();
-                let mut items = SettingsItem::of_settings(&object);
-                items.extend(counted.iter().map(|rule| rule.item()));
-                let content = serde_json::to_vec(&(&object, &counted)).unwrap_or_default();
-                let held = all.iter().zip(digests).map(|(rule, digest)| LocalRule {
-                    name: rule.0.to_owned(),
-                    value: rule.1.clone(),
-                    digest,
-                });
-                rules = Some(held.collect());
-                (items, content)
+                let (counts, held) = Self::weighed(object, before, || !plain || shipped(root));
+                rules = Some(held);
+                counts
             })
         });
         if judged.is_err() {
             rules = None;
         }
         (Self::judged(LOCAL.to_owned(), judged), rules)
+    }
+
+    /// What counts of the local settings, with the content its digest is taken from, and every
+    /// rule in them. A rule counts when it was there before any session of Shadows', or when the
+    /// repository ships the file. Any other is the person's own: it is in neither the items nor
+    /// the content an acceptance names, so allowing one more thing does not ask again.
+    fn weighed(
+        mut object: Map<String, Value>,
+        before: Option<&BTreeSet<String>>,
+        shipped: impl FnOnce() -> bool,
+    ) -> ((Vec<SettingsItem>, Vec<u8>), Vec<LocalRule>) {
+        let permissions = object.remove("permissions");
+        let all = permissions.as_ref().map(Rule::all).unwrap_or_default();
+        let digests: Vec<_> = all.iter().map(Rule::digest).collect();
+        let was_there = |digest: &String| before.is_none_or(|b| b.contains(digest));
+        let whole = digests.iter().all(was_there) || shipped();
+        let counted: Vec<_> = (all.iter().zip(&digests))
+            .filter(|(_, digest)| whole || was_there(digest))
+            .map(|(rule, _)| rule)
+            .collect();
+        let mut items = SettingsItem::of_settings(&object);
+        items.extend(counted.iter().map(|rule| rule.item()));
+        let content = serde_json::to_vec(&(&object, &counted)).unwrap_or_default();
+        let held = all.iter().zip(digests).map(|(rule, digest)| LocalRule {
+            name: rule.0.to_owned(),
+            value: rule.1.clone(),
+            digest,
+        });
+        ((items, content), held.collect())
+    }
+
+    /// What an acceptance names the local settings by while they hold `settings`.
+    fn local_key(
+        settings: &Value,
+        before: Option<&BTreeSet<String>>,
+        shipped: bool,
+    ) -> Option<String> {
+        let (counts, _) = Self::weighed(settings.as_object()?.clone(), before, || shipped);
+        Self::judged(LOCAL.to_owned(), Ok(Some(counts)))?.key()
     }
 
     /// Whether git tracks the local settings of `folder`. When git cannot say, they count as
