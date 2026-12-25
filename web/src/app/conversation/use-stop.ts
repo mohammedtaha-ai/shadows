@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { stopTurn } from '@/api/threads'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
+import { useFocusReturn } from './focus-return'
 import type { Turn } from './turn-state'
 
 export function useStop(running: Turn | null) {
@@ -22,5 +23,14 @@ export function useStop(running: Turn | null) {
   const stopping = running !== null && !failed && (running.stopRequested || mine)
   const stopLabel = failed ? t('stopAgain') : stopping ? t('stoppingEllipsis') : t('stop')
 
-  return { stop: stop.mutate, isPending: stop.isPending, error: stop.error, label: stopLabel }
+  // The button is disabled while the request runs, and goes when the turn has ended.
+  const asking = useFocusReturn(stop.isPending)
+  const ending = useFocusReturn(mine)
+  const press = (id: string, button: HTMLElement) => {
+    asking(button)
+    ending(button)
+    stop.mutate(id)
+  }
+
+  return { stop: press, isPending: stop.isPending, error: stop.error, label: stopLabel }
 }

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
+import { useFocusReturn } from './focus-return'
 
 function daemonCode(error: unknown): string | null {
   return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
@@ -45,6 +46,7 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
     },
     onSettled: () => { locked.current = false },
   })
+  const pressed = useFocusReturn(answer.isPending)
   if (card === null) {
     return <p dir="auto" className="text-xs text-faint-foreground">{entry.body}</p>
   }
@@ -60,9 +62,10 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
         <div className="flex flex-wrap gap-2">
           {card.options.map((label, index) => (
             <Button key={index} type="button" variant="outline" disabled={answer.isPending}
-              onClick={() => {
+              onClick={e => {
                 if (locked.current) return
                 locked.current = true
+                pressed(e.currentTarget)
                 answer.mutate({ option: index })
               }}>
               {label}

@@ -281,6 +281,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/conversation-header.tsx` | Compact header with persisted role identity | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/focus-return.ts` | Where the keyboard goes when the control it was on is disabled or gone | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/kept-words.ts` | Unsent words in this browser's storage, one record for each place | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words until the person returns | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/unsent-message.ts` | Holds what an open conversation's message box has unsent | `web/src/app/conversation/contract.yaml` |

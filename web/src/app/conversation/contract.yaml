@@ -78,6 +78,10 @@ start_screen:
   row: "The project, the CLI and the role sit at the start of the row under the box, the model and effort at its end. ProjectPicker opens the picked project's own draft and offers New project."
   side_panel: "A draft has the project's own side panel, as every project page does. A plan opens on its own page, since no conversation is there to point its tasks at."
   tested_by: ["greets inside the same frame while the projects are read, then holds the draft", "opens the side panel beside a session that has not started", "the project menu offers a new project"]
+focus_return:
+  owner: focus-return.ts
+  rule: "After the first message of a new conversation, Send, Stop, and an answered permission or question, the keyboard is in the message box; when the request failed it is on the pressed control again. Focus the person has put elsewhere is never taken, and a turn that ends by itself or a link that opens a conversation moves nothing."
+  tested_by: focus-return.test.tsx
 kept_words:
   owner: kept-words.ts
   rule: "Unsent words are written to this browser's storage, one record a place, because sent messages already lie on this machine in plain text and words lost to a reload cost the person more. A record goes the moment its words are sent or cleared, or 30 days after they last changed."

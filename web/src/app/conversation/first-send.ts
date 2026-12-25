@@ -17,6 +17,7 @@ import { conversationMessages } from './conversation-messages'
 import { anchorWriteKey, anchorWriteRefused, carrySend } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import { DRAFT_SESSION_MODEL } from './draft-session'
+import { openWithFocus } from './focus-return'
 import { draftSent, keptDraft, takeDraft } from './kept-drafts'
 
 /** The API requires a title; the first message and harness supply its meaningful replacements. */
@@ -75,6 +76,7 @@ export function useFirstSend(place: string, projectId: string, harness: string, 
     if (profile !== undefined) void queryClient.invalidateQueries({ queryKey: agentThreadsQuery(profile).queryKey })
     const open = async () => {
       if (!shown.current) return
+      openWithFocus(thread.id)
       await navigate({
         to: '/projects/$projectId/threads/$threadId',
         params: { projectId, threadId: thread.id },

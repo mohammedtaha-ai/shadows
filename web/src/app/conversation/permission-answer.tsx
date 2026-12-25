@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
+import { useFocusReturn } from './focus-return'
 
 export function PermissionAnswer({ request, children }: { request?: WaitingPermission; children?: ReactNode }) {
   const t = useMessages(conversationMessages)
@@ -29,6 +30,7 @@ export function PermissionAnswer({ request, children }: { request?: WaitingPermi
     },
     onSettled: () => { locked.current = false },
   })
+  const pressed = useFocusReturn(answer.isPending)
   const waiting = request && !answer.isSuccess
   return (
     <>
@@ -39,9 +41,10 @@ export function PermissionAnswer({ request, children }: { request?: WaitingPermi
       {waiting && <div className="flex flex-wrap gap-2">
         {request.options.map(option => (
           <Button key={option.option_id} type="button" variant="outline" disabled={answer.isPending}
-            onClick={() => {
+            onClick={e => {
               if (locked.current) return
               locked.current = true
+              pressed(e.currentTarget)
               answer.mutate({ request, optionId: option.option_id })
             }}>
             {option.name}

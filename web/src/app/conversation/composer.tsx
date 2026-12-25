@@ -24,6 +24,7 @@ import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 import { ComposerTools } from './composer-tools'
 import { FocusChip, type PointedTask } from './focus-chip'
+import { useFocusReturn, useOpenedFocus } from './focus-return'
 import { type SessionCommand, sessionCommand } from './session-commands'
 import { slashMatches } from './slash-filter'
 import { SlashMenu } from './slash-menu'
@@ -226,6 +227,9 @@ export function Composer({
       : next)
   }
   const { stop, isPending: stopping, error: stopError, label: stopLabel } = useStop(running)
+  useOpenedFocus(threadId)
+  // Send is disabled once pressed: the keyboard goes to the box, where the next words go.
+  useFocusReturn(boxInFlight)
 
   // Send waits until the session holds the chosen model: only then are the
   // efforts it runs with that model's.
@@ -463,7 +467,7 @@ export function Composer({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => stop(running.id)}
+              onClick={e => stop(running.id, e.currentTarget)}
               disabled={stopping}
               className="border-destructive-border bg-destructive/15 text-destructive-foreground hover:bg-destructive/25 hover:text-destructive-foreground"
             >
