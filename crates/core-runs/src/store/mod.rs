@@ -1012,7 +1012,6 @@ impl RunsStore {
         &self,
         previous: &Attempt,
         kind: RepairKind,
-        writes: Vec<String>,
         prompt: &str,
         start_head: Option<String>,
     ) -> Result<Attempt, RunsError> {
@@ -1038,7 +1037,8 @@ impl RunsStore {
                              WHERE b.place_id = p.place_id AND b.released_at IS NULL)",
                     )
                     .bind(id.as_str())
-                    .bind(serde_json::to_string(&writes)?)
+                    // What a merge, a check or a review asks for may be in any file.
+                    .bind(r#"["**"]"#)
                     .bind(&ts)
                     .bind(&start_head)
                     .bind(&prompt)

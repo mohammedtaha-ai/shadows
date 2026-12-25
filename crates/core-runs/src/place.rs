@@ -19,7 +19,7 @@ use crate::{Attempt, AttemptId, Runs, RunsError};
 pub(crate) enum Ground {
     /// The branch open in the project's folder, and why it is that.
     Open(PathBuf, &'static str),
-    Place(Place),
+    Place(Box<Place>),
     New(Planned),
 }
 
@@ -151,7 +151,7 @@ impl Runs {
         let choices = store.plan_choices(&plan.plan_id).await?;
         let own = choices.own_task(task);
         if let Some(place) = store.open_place(&plan.plan_id, own).await? {
-            return Ok(Ground::Place(place));
+            return Ok(Ground::Place(Box::new(place)));
         }
         let folder = self.folder(&plan.project_id).await?;
         let git = Git::at(&folder);
@@ -302,7 +302,7 @@ impl Runs {
             Ground::Open(..) => Ok(None),
             Ground::Place(place) => {
                 self.on_branch(&place).await?;
-                Ok(Some(place))
+                Ok(Some(*place))
             }
             Ground::New(planned) => self.open(plan, planned).await.map(Some),
         }

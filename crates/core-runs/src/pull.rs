@@ -376,10 +376,12 @@ impl Pull {
 
     fn is_due(&self) -> bool {
         let expected = self.merging
-            || matches!(
-                self.read.checks_state,
-                ChecksState::Waiting | ChecksState::Running
-            );
+            || match self.read.checks_state {
+                ChecksState::Waiting | ChecksState::Running => true,
+                // An executor is sent as soon as nobody has to look first.
+                ChecksState::Failed => !self.stopped,
+                ChecksState::Passed | ChecksState::None => false,
+            };
         elapsed(&self.read_at) >= if expected { SOON } else { LATER }
     }
 }

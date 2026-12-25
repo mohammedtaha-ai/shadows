@@ -125,6 +125,14 @@ impl Fixture {
 #[tokio::test]
 async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
     let f = with_own_tasks(&[3]).await;
+    // On GitHub, but `gh` is not signed in: everything stays on this machine.
+    f.git(&[
+        "remote",
+        "add",
+        "origin",
+        "https://github.com/acme/shop.git",
+    ]);
+    f.core.runs().set_gh_for_tests("false".into());
     std::fs::write(f.root.join("README.md"), "my draft\n").unwrap();
     std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
     let planned = f.branch(3).await;

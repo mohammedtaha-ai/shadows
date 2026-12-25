@@ -18,6 +18,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 function whoBegan(began: LastRecheck['began']): string {
   if (began.kind === 'person') return 'You asked'
   if (began.kind === 'planner') return 'The Planner asked'
+  if (began.kind === 'branch') return 'The plan’s branch took in new commits'
   return `${taskLabel(began.task)} completed ${began.plan_title}`
 }
 

@@ -507,6 +507,7 @@ impl AppCore {
     }
 
     /// The services over parts and the owners built before assembly.
+    #[allow(clippy::too_many_arguments)]
     fn assemble_services(
         parts: CoreParts,
         owners: AylulOwners,

@@ -125,33 +125,51 @@ impl Runs {
                 Held::default()
             }
         };
+        let pull = (self.inner.store.pull(&place.id).await?).map(Pull::shown);
         let where_ = match (&place.worktree, place.is_open()) {
             (Some(_), _) => format!("in a folder of its own, {}", place.folder),
             (None, _) => "in the project's folder".to_string(),
         };
-        let says = match state {
-            BranchState::Merged => format!("{} is merged into {}.", place.branch, place.base),
-            BranchState::Closed => format!(
+        let says = match (state, &pull) {
+            (BranchState::Merged, _) => format!("{} is merged into {}.", place.branch, place.base),
+            (BranchState::Closed, _) => format!(
                 "{} was set aside without a merge. The branch is kept, and the plan's next task \
                  takes it up again.",
                 place.branch
             ),
-            BranchState::Merging if standing.busy => format!(
+            (BranchState::Merging, _) if standing.busy => format!(
                 "An executor settles the conflicts between {} and {}.",
                 place.branch, place.base
             ),
-            BranchState::Merging if standing.recheck == Recheck::Running => format!(
+            (BranchState::Merging, _) if standing.recheck == Recheck::Running => format!(
                 "The checks run on {} with the newest commits of {}; then it is merged.",
                 place.branch, place.base
             ),
-            BranchState::Merging => {
+            (BranchState::Merging, _) => {
                 format!("{} is being merged into {}.", place.branch, place.base)
             }
-            BranchState::Review => format!(
+            (BranchState::Open, Some(_)) if standing.left.is_empty() => {
+                format!("Every task is done; an executor mends {}.", place.branch)
+            }
+            (BranchState::Review, Some(pull)) => {
+                let checks = match (pull.state, pull.checks_state) {
+                    (PullRequestState::Closed, _) => "was closed on GitHub.",
+                    (_, ChecksState::Waiting | ChecksState::Running) => {
+                        "is open and its checks run."
+                    }
+                    (_, ChecksState::Failed) => "is open; checks failed on it.",
+                    (_, ChecksState::Passed) => "passed its checks: read it, then merge it.",
+                    (_, ChecksState::None) => {
+                        "is open; the repository runs no checks on it. Read it, then merge it."
+                    }
+                };
+                format!("Every task is done. Pull request #{} {checks}", pull.number)
+            }
+            (BranchState::Review, _) => format!(
                 "Every task is done on {}. Read what changed, then merge it into {}.",
                 place.branch, place.base
             ),
-            BranchState::Checking => {
+            (BranchState::Checking, _) => {
                 format!(
                     "Every task is done; the checks run again on {}.",
                     place.branch
@@ -177,7 +195,7 @@ impl Runs {
             file_count: held.file_count,
             added: held.added,
             removed: held.removed,
-            pull_request: (self.inner.store.pull(&place.id).await?).map(Pull::shown),
+            pull_request: pull,
         })
     }
 

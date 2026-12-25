@@ -81,8 +81,8 @@ const CONFLICT: &str = "Your task is done. This is other work on its branch {bra
     decided.";
 
 /// How both other kinds end.
-const MENDED: &str = "Work only on the plan's own files. Run what you can of it here first. Then \
-    commit your change and call task_report with the commit's sha, an honest account and no \
+const MENDED: &str = "Change only what this needs, and no workflow under .github/workflows, which \
+    is the person's. Run what you can of it here first. Then commit your change and call task_report with the commit's sha, an honest account and no \
     checks: Shadows pushes it. Do not push, and do not weaken, skip or delete a test or a check \
     to make it pass. If nothing should change, report the commit HEAD names and say why.";
 
@@ -152,18 +152,6 @@ impl Runs {
             };
             return undo(error).await;
         };
-        // A merge brings the base's changes to any file; anything else stays with the plan's.
-        let writes = match conflict {
-            true => vec!["**".to_string()],
-            false => {
-                let mut writes: Vec<String> = (plan.tasks.iter())
-                    .flat_map(|task| task.content.writes.clone())
-                    .collect();
-                writes.sort_unstable();
-                writes.dedup();
-                writes
-            }
-        };
         let prompt = match &what {
             Repair::Conflict { .. } => CONFLICT.to_string(),
             Repair::Checks { logs } => {
@@ -205,7 +193,7 @@ impl Runs {
             .replace("{files}", &files.join(", "));
         let prompt = self.scripted().unwrap_or(format!("{ours}{theirs}"));
         let started = (self.inner.store)
-            .begin_repair(previous, what.kind(), writes, &prompt, git.head().await)
+            .begin_repair(previous, what.kind(), &prompt, git.head().await)
             .await;
         let attempt = match started {
             Ok(attempt) => attempt,

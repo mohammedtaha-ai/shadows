@@ -161,10 +161,13 @@ impl Runs {
         if changes.is_empty() && !repeated {
             return Err(RunsError::EmptyCommit { commit: sha });
         }
+        let repair = self.inner.store.repair_kind(&attempt.id).await?.is_some();
+        // What decides whether a check passes is not an executor's to change on GitHub's word.
+        let workflow = |path: &str| repair && path.starts_with(".github/workflows/");
         // A path outside the project folder is outside every pattern.
         let outside: Vec<String> = changes
             .iter()
-            .filter(|c| !matcher.admits_under(&prefix, &c.path))
+            .filter(|c| !matcher.admits_under(&prefix, &c.path) || workflow(&c.path))
             .map(|c| c.path.clone())
             .collect();
         if !outside.is_empty() {

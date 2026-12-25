@@ -17,6 +17,8 @@ pub(crate) struct Pull {
     comments_until: Option<String>,
     /// Its branch is being merged.
     pub(crate) merging: bool,
+    /// Something stopped it, and the person must look first.
+    pub(crate) stopped: bool,
 }
 
 type Row = (
@@ -28,17 +30,28 @@ type Row = (
     String,
     Option<String>,
     bool,
+    bool,
 );
 
 const READ: &str = "SELECT r.place_id, r.number, r.pushed_sha, r.pushed_at, r.read_json, r.read_at,
-        r.comments_until, p.state='merging'
+        r.comments_until, p.state='merging', p.note IS NOT NULL
      FROM plan_pull_request r JOIN plan_place p ON p.id=r.place_id";
 
 impl TryFrom<Row> for Pull {
     type Error = RunsError;
 
     fn try_from(row: Row) -> Result<Self, RunsError> {
-        let (place_id, number, pushed_sha, pushed_at, read, read_at, comments_until, merging) = row;
+        let (
+            place_id,
+            number,
+            pushed_sha,
+            pushed_at,
+            read,
+            read_at,
+            comments_until,
+            merging,
+            stopped,
+        ) = row;
         Ok(Self {
             place_id,
             number,
@@ -48,6 +61,7 @@ impl TryFrom<Row> for Pull {
             read_at,
             comments_until,
             merging,
+            stopped,
         })
     }
 }

@@ -418,6 +418,9 @@ impl Runs {
             // Somebody took the folder away, or put another branch in it.
             Some(top) if !Path::new(top).exists() => own.prune_worktrees().await,
             None if there.branch().await.as_deref() != Some(&place.branch) => Ok(()),
+            // The merged base holds the same files, so what is uncommitted here stays as it is;
+            // Git refuses where it would not.
+            None if merged.is_some() => there.switch(&place.base).await,
             _ if !clean => {
                 kept = Some(place.folder.clone());
                 Ok(())

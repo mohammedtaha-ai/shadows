@@ -134,6 +134,31 @@
         ],
         "type": "object"
       },
+      "ActOnBranch": {
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/BranchAct"
+          },
+          "command_id": {
+            "description": "The idempotency key: the same key and body answer the branch as it stands.",
+            "type": "string"
+          },
+          "task": {
+            "description": "The task whose own branch is meant; without it the plan's.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "act"
+        ],
+        "type": "object"
+      },
       "Actor": {
         "properties": {
           "id": {
@@ -2260,6 +2285,266 @@
         ],
         "type": "object"
       },
+      "Branch": {
+        "description": "One plan's branch, or one task's own, as its page reads it.",
+        "properties": {
+          "added": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can": {
+            "$ref": "#/components/schemas/BranchCan"
+          },
+          "commit_count": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "commits": {
+            "description": "Newest first, 100 at most.",
+            "items": {
+              "$ref": "#/components/schemas/BranchCommit"
+            },
+            "type": "array"
+          },
+          "file_count": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "description": "By path, 300 at most.",
+            "items": {
+              "$ref": "#/components/schemas/BranchFile"
+            },
+            "type": "array"
+          },
+          "folder": {
+            "description": "The folder its executors work in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Changes with each place; null while it is only planned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept_folder": {
+            "description": "Its folder, kept after the end because it holds uncommitted work.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "What stands in the way; null when nothing does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pull_request": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PullRequestRead",
+                "description": "Its pull request as it was last read; null before it has one, and without GitHub."
+              }
+            ]
+          },
+          "removed": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "says": {
+            "description": "One sentence for the person: where the work is, or will be, and why.",
+            "type": "string"
+          },
+          "separate_folder": {
+            "description": "The folder is a git worktree beside the project's own.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BranchState"
+          },
+          "task": {
+            "description": "The task whose own branch this is; null for the plan's.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "state",
+          "says",
+          "note",
+          "branch",
+          "base",
+          "folder",
+          "separate_folder",
+          "kept_folder",
+          "commits",
+          "commit_count",
+          "files",
+          "file_count",
+          "added",
+          "removed",
+          "pull_request",
+          "can"
+        ],
+        "type": "object"
+      },
+      "BranchAct": {
+        "description": "What the person asks of a branch.",
+        "enum": [
+          "merge",
+          "merge_anyway",
+          "update",
+          "close",
+          "open_pull_request",
+          "send_comments"
+        ],
+        "type": "string"
+      },
+      "BranchCan": {
+        "description": "What the person can do with a branch now.",
+        "properties": {
+          "close": {
+            "$ref": "#/components/schemas/Can",
+            "description": "Setting it aside without a merge."
+          },
+          "merge": {
+            "$ref": "#/components/schemas/Can"
+          },
+          "merge_anyway": {
+            "$ref": "#/components/schemas/Can",
+            "description": "Merging although a check did not pass, by the person's own word."
+          },
+          "open_pull_request": {
+            "$ref": "#/components/schemas/Can",
+            "description": "Trying again to open the pull request, after something stopped it."
+          },
+          "send_comments": {
+            "$ref": "#/components/schemas/Can",
+            "description": "Sending the pull request's new comments to an executor."
+          },
+          "update": {
+            "$ref": "#/components/schemas/Can",
+            "description": "Bringing the base branch's new commits into it."
+          }
+        },
+        "required": [
+          "merge",
+          "merge_anyway",
+          "update",
+          "open_pull_request",
+          "send_comments",
+          "close"
+        ],
+        "type": "object"
+      },
+      "BranchCommit": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "task": {
+            "description": "The task whose attempt made it; null for a merge or another commit.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sha",
+          "subject",
+          "at",
+          "task"
+        ],
+        "type": "object"
+      },
+      "BranchFile": {
+        "description": "One file the branch changed against its base; no counts for a binary one.",
+        "properties": {
+          "added": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "change": {
+            "$ref": "#/components/schemas/FileChange"
+          },
+          "path": {
+            "type": "string"
+          },
+          "removed": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "change",
+          "added",
+          "removed"
+        ],
+        "type": "object"
+      },
+      "BranchState": {
+        "description": "Where a plan's branch stands.",
+        "enum": [
+          "none",
+          "planned",
+          "open",
+          "checking",
+          "review",
+          "merging",
+          "merged",
+          "closed"
+        ],
+        "type": "string"
+      },
       "BuildState": {
         "enum": [
           "planned",
@@ -2294,6 +2579,25 @@
           "stopped"
         ],
         "type": "string"
+      },
+      "Can": {
+        "description": "Whether the person can do one thing now, and why not.",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "reason"
+        ],
+        "type": "object"
       },
       "Cardinality": {
         "description": "How many rows of the first table meet how many of the second.",
@@ -2603,6 +2907,26 @@
           "truncated"
         ],
         "type": "object"
+      },
+      "CheckState": {
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "skipped"
+        ],
+        "type": "string"
+      },
+      "ChecksState": {
+        "description": "What a pull request's checks come to.",
+        "enum": [
+          "waiting",
+          "none",
+          "running",
+          "passed",
+          "failed"
+        ],
+        "type": "string"
       },
       "Choice": {
         "description": "One value the session offers for a setting. `enabled: false`\ncarries the `reason` it cannot be chosen.",
@@ -6445,6 +6769,31 @@
         },
         "type": "object"
       },
+      "GitHubState": {
+        "description": "Whether a project's plans go to GitHub.",
+        "properties": {
+          "repository": {
+            "description": "`github.com/owner/name`, when it is usable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "says": {
+            "description": "Why it is not, or that it is, for the person.",
+            "type": "string"
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "usable",
+          "repository",
+          "says"
+        ],
+        "type": "object"
+      },
       "GrantId": {
         "format": "uuid",
         "type": "string"
@@ -9076,6 +9425,14 @@
         ],
         "type": "object"
       },
+      "MergeHow": {
+        "description": "How a branch becomes part of the one it came from.",
+        "enum": [
+          "merge",
+          "squash"
+        ],
+        "type": "string"
+      },
       "Message": {
         "properties": {
           "body": {
@@ -9989,7 +10346,7 @@
         "description": "A task this one waits on through a `needs` link: a task of the same\nversion, or of another plan's latest version.",
         "properties": {
           "done": {
-            "description": "Marked done by the person in the version the link reaches.",
+            "description": "Marked done in the version the link reaches, its commits where this task can see them.",
             "type": "boolean"
           },
           "task": {
@@ -9998,6 +10355,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "waits_for_merge": {
+            "description": "The branch that holds its finished work, when it is done and waits only to be merged.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10063,6 +10427,59 @@
         "required": [
           "executor",
           "card"
+        ],
+        "type": "object"
+      },
+      "OpenBranch": {
+        "description": "One open branch of a project, for a list.",
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/PlanId"
+          },
+          "separate_folder": {
+            "type": "boolean"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId",
+            "description": "The version whose task opened it."
+          }
+        },
+        "required": [
+          "plan_id",
+          "workflow_id",
+          "task",
+          "title",
+          "branch",
+          "base",
+          "folder",
+          "separate_folder",
+          "note"
         ],
         "type": "object"
       },
@@ -11337,6 +11754,85 @@
         ],
         "type": "object"
       },
+      "PlanBranch": {
+        "description": "A plan's branch, those of its tasks that have their own, and what was chosen.",
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/Branch"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/PlanChoices"
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/PlanId"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectBranching"
+          },
+          "task_branches": {
+            "items": {
+              "$ref": "#/components/schemas/Branch"
+            },
+            "type": "array"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId"
+          }
+        },
+        "required": [
+          "plan_id",
+          "workflow_id",
+          "branch",
+          "task_branches",
+          "choices",
+          "project"
+        ],
+        "type": "object"
+      },
+      "PlanChoices": {
+        "description": "What was chosen for one plan.",
+        "properties": {
+          "auto_merge": {
+            "description": "Merge by itself once every check passed; null follows the project.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "own_tasks": {
+            "description": "The tasks with a branch and a pull request of their own, by number.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "separate_folder": {
+            "description": "Always in a folder of its own, beside the project's.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "The pull request's title and text, when somebody wrote them; else Shadows does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "auto_merge",
+          "title",
+          "body"
+        ],
+        "type": "object"
+      },
       "PlanCommand": {
         "properties": {
           "command_id": {
@@ -12233,6 +12729,57 @@
         ],
         "type": "object"
       },
+      "ProjectBranches": {
+        "description": "A project's settings and the branches its plans have open.",
+        "properties": {
+          "github": {
+            "$ref": "#/components/schemas/GitHubState"
+          },
+          "open": {
+            "items": {
+              "$ref": "#/components/schemas/OpenBranch"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProjectBranching"
+          }
+        },
+        "required": [
+          "settings",
+          "github",
+          "open"
+        ],
+        "type": "object"
+      },
+      "ProjectBranching": {
+        "additionalProperties": false,
+        "description": "What a project does with its plans' work.",
+        "properties": {
+          "auto_merge": {
+            "description": "Shadows merges a finished plan itself once every check passed.",
+            "type": "boolean"
+          },
+          "merge": {
+            "$ref": "#/components/schemas/MergeHow"
+          },
+          "plan_branches": {
+            "description": "Each plan on a branch of its own. Off: every plan commits on the open branch.",
+            "type": "boolean"
+          },
+          "pull_requests": {
+            "description": "A pull request for each plan where the project is on GitHub. Off: Shadows merges on this\nmachine.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan_branches",
+          "merge",
+          "pull_requests",
+          "auto_merge"
+        ],
+        "type": "object"
+      },
       "ProjectExecution": {
         "description": "The recorded identity and display fields needed to inspect an executor.",
         "properties": {
@@ -13078,6 +13625,154 @@
         ],
         "type": "object"
       },
+      "PullCheck": {
+        "description": "One check of a pull request.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckState"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "workflow",
+          "state",
+          "url"
+        ],
+        "type": "object"
+      },
+      "PullComment": {
+        "description": "What somebody wrote on a pull request: shown, and followed by nobody unless the person\nsends it to an executor.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "The file and line it is on; null for one on the whole.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sent": {
+            "description": "It was sent to an executor.",
+            "type": "boolean"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "body",
+          "path",
+          "line",
+          "url",
+          "at",
+          "sent"
+        ],
+        "type": "object"
+      },
+      "PullRequestRead": {
+        "description": "A pull request as GitHub answered it last.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/PullCheck"
+            },
+            "type": "array"
+          },
+          "checks_state": {
+            "$ref": "#/components/schemas/ChecksState"
+          },
+          "comments": {
+            "description": "By time.",
+            "items": {
+              "$ref": "#/components/schemas/PullComment"
+            },
+            "type": "array"
+          },
+          "conflicts": {
+            "description": "It cannot be merged before its conflicts with the base are settled.",
+            "type": "boolean"
+          },
+          "merged_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PullRequestState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "url",
+          "title",
+          "state",
+          "conflicts",
+          "checks_state",
+          "checks",
+          "comments",
+          "merged_sha"
+        ],
+        "type": "object"
+      },
+      "PullRequestState": {
+        "enum": [
+          "open",
+          "merged",
+          "closed"
+        ],
+        "type": "string"
+      },
       "PutLink": {
         "properties": {
           "command_id": {
@@ -13317,6 +14012,21 @@
               "plan_title",
               "version",
               "task",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The plan's branch took in the newest commits of the branch it came from.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "branch"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
               "kind"
             ],
             "type": "object"
@@ -14100,6 +14810,13 @@
             "format": "int32",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "folder": {
+            "description": "The plan's own folder it runs in; null for the project's.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -15595,6 +16312,17 @@
           "restart": {
             "description": "Stops a running one first; without it a running one is left alone and answered.",
             "type": "boolean"
+          },
+          "workflow": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowId",
+                "description": "Runs it in the folder this plan version works in, when it has one of its own."
+              }
+            ]
           }
         },
         "type": "object"
@@ -25858,6 +26586,148 @@
         },
         "tags": [
           "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/branches": {
+      "get": {
+        "operationId": "project_branches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBranches"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What the project does with its plans' work, and the branches they have open.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "set_project_branches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectBranching"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBranches"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Saves what the project does with its plans' work. Plans that began keep their way.",
+        "tags": [
+          "runs"
         ],
         "x-shadows-timeout-ms": 35000
       }
@@ -38021,6 +38891,253 @@
         },
         "tags": [
           "agreements"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/branch": {
+      "get": {
+        "operationId": "plan_branch",
+        "parameters": [
+          {
+            "description": "A version of the plan",
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBranch"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The plan's branch: where its work is or will be, what it changed, and what the person can do\nnow. Follow `PlanBranchChanged` on the project's events.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "choose_plan_branch",
+        "parameters": [
+          {
+            "description": "A version of the plan",
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanChoices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBranch"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "branch_refused"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Saves what was chosen for the plan's branch, whole.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/branch/act": {
+      "post": {
+        "operationId": "act_on_plan_branch",
+        "parameters": [
+          {
+            "description": "A version of the plan",
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActOnBranch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBranch"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "branch_refused, command_conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Merges the branch, brings its base in, or sets it aside. A merge goes on in the background:\nthe answer's state is `merging` until it ends.",
+        "tags": [
+          "runs"
         ],
         "x-shadows-timeout-ms": 35000
       }

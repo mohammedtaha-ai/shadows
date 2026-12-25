@@ -166,6 +166,7 @@ fn ids_errors_and_the_stream_are_described_as_clients_rely_on() {
                     // the changes of an attempt whose project has no git folder.
                     let runs = path.contains("/tasks/{task}/")
                         || path == "/api/workflows/{workflow}/recheck"
+                        || path.starts_with("/api/workflows/{workflow}/branch")
                         || path == "/api/attempts/{id}/files"
                         || path == "/api/attempts/{id}/brief"
                         || path == "/api/attempts/{id}/changes";

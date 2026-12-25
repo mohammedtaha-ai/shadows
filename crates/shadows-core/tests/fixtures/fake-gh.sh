@@ -19,11 +19,14 @@ case "$1 $2" in
     echo "https://github.com/acme/shop/pull/7" ;;
 "pr view")
     head=$(git --git-dir "$remote" rev-parse "refs/heads/$(cat "$here/pr")")
+    tip=$(git --git-dir "$remote" rev-parse "refs/heads/$(cat "$here/base")")
+    can=CONFLICTING
+    git --git-dir "$remote" merge-tree --write-tree "$tip" "$head" >/dev/null && can=MERGEABLE
     checks=$(cat "$here/checks.$head" 2>/dev/null || cat "$here/checks" 2>/dev/null || echo '[]')
     merged=null; [ -f "$here/merged" ] && merged="{\"oid\":\"$(cat "$here/merged")\"}"
     printf '{"number":7,"url":"https://github.com/acme/shop/pull/7","title":"%s","state":"%s",' \
         "$(cat "$here/title")" "$(state)"
-    printf '"headRefOid":"%s","mergeable":"MERGEABLE","mergeCommit":%s,' "$head" "$merged"
+    printf '"headRefOid":"%s","mergeable":"%s","mergeCommit":%s,' "$head" "$can" "$merged"
     printf '"statusCheckRollup":%s,"comments":[],"reviews":[]}\n' "$checks" ;;
 "pr merge")
     head=$(git --git-dir "$remote" rev-parse "refs/heads/$(cat "$here/pr")")
