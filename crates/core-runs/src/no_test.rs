@@ -245,7 +245,9 @@ impl Runner {
             }
             Self::Pytest => {
                 // The last line: `=== 1 skipped in 0.03s ===`, or without the frame when quiet.
-                let summary = lines().last().map(|line| line.trim_matches(['=', ' ']));
+                let summary = lines()
+                    .next_back()
+                    .map(|line| line.trim_matches(['=', ' ']));
                 summary
                     .and_then(|line| line.rsplit_once(" in "))
                     .is_some_and(|(counted, _)| {
@@ -292,7 +294,7 @@ impl Runner {
         }
     }
 
-    /// A package `go test` ended well: `ok  	example.com/a	0.3s`.
+    /// A package `go test` ended well: `ok example.com/a 0.3s`, with tabs between.
     fn go_package(line: &str) -> bool {
         line.split_whitespace().next() == Some("ok")
     }
