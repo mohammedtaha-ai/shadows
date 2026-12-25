@@ -108,8 +108,14 @@ fn page_started(app: &tauri::AppHandle, handle: &Handle) {
         std::thread::sleep(std::time::Duration::from_secs(10));
         let owner = app.clone();
         let _ = app.run_on_main_thread(move || {
-            model(&handle, |m| m.expire(generation));
-            publish(&owner, &handle);
+            // Hidden outside Windows, the page is not late: it waits to be shown.
+            let shown = owner
+                .get_webview_window("companion")
+                .is_some_and(|w| w.is_visible().unwrap_or(false));
+            if cfg!(windows) || shown {
+                model(&handle, |m| m.expire(generation));
+                publish(&owner, &handle);
+            }
         });
     });
 }
@@ -205,6 +211,10 @@ pub fn setup_companion(app: &tauri::AppHandle, handle: &Handle) -> Result<(), St
                 tauri::WindowEvent::Focused(false) => {
                     let _ = input::set_panel(&owner, handle, false, vec![]);
                 }
+                // GTK tells of a move and of its resize apart, so the bounds between them are
+                // of no window that was asked for.
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
+                    if cfg!(not(windows)) => {}
                 tauri::WindowEvent::Moved(_)
                 | tauri::WindowEvent::Resized(_)
                 | tauri::WindowEvent::ScaleFactorChanged { .. } => {
@@ -214,6 +224,10 @@ pub fn setup_companion(app: &tauri::AppHandle, handle: &Handle) -> Result<(), St
             }
         });
         fit(app, handle, true)?;
+        // Outside Windows a hidden window has no size, and its page waits for one to be ready.
+        if cfg!(not(windows)) && model(handle, |m| m.requested) {
+            no_activate::show(&w)?;
+        }
         Ok(())
     })();
     if result.is_err() {
@@ -230,7 +244,7 @@ fn apply_visibility(app: &tauri::AppHandle, handle: &Handle) -> Result<Companion
     let Some(w) = app.get_webview_window("companion") else {
         return Err("companion_unavailable".into());
     };
-    let result = if requested && initialized {
+    let result = if requested && (initialized || cfg!(not(windows))) {
         fit(app, handle, false).and_then(|_| no_activate::show(&w))
     } else {
         model(handle, |m| m.deny_render());

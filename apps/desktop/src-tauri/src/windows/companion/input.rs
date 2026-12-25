@@ -34,10 +34,24 @@ pub fn panel_closed_origin(open: (i32, i32), scale: f64) -> (i32, i32) {
     )
 }
 pub(super) fn fit(app: &tauri::AppHandle, handle: &Handle, initial: bool) -> Result<(), String> {
+    fit_to(app, handle, initial, None)
+}
+/// `asked`: the origin and size just given to the window. GTK takes them later, and a window
+/// asked for its bounds before that answers with the old ones.
+fn fit_to(
+    app: &tauri::AppHandle,
+    handle: &Handle,
+    initial: bool,
+    asked: Option<((i32, i32), (u32, u32))>,
+) -> Result<(), String> {
+    let asked = asked.filter(|_| cfg!(not(windows)));
     let w = app
         .get_webview_window("companion")
         .ok_or("companion_unavailable")?;
-    let size = w.outer_size().map_err(|_| "companion_position_failed")?;
+    let size = match asked {
+        Some((_, (width, height))) => tauri::PhysicalSize::new(width, height),
+        None => w.outer_size().map_err(|_| "companion_position_failed")?,
+    };
     let mut monitors = w
         .available_monitors()
         .map_err(|_| "companion_position_failed")?;
@@ -56,7 +70,9 @@ pub(super) fn fit(app: &tauri::AppHandle, handle: &Handle, initial: bool) -> Res
             (a.position.x, a.position.y, a.size.width, a.size.height)
         })
         .collect();
-    let origin = if initial {
+    let origin = if let Some((origin, _)) = asked {
+        Some(origin)
+    } else if initial {
         *handle.store.shared.origin.lock().unwrap()
     } else {
         w.outer_position().ok().map(|p| (p.x, p.y))
@@ -68,13 +84,29 @@ pub(super) fn fit(app: &tauri::AppHandle, handle: &Handle, initial: bool) -> Res
             w.set_size(tauri::PhysicalSize::new(width, height))
                 .map_err(|_| "companion_position_failed")?;
         }
-        if w.outer_position().ok().map(|p| (p.x, p.y)) != Some((x, y)) {
+        let at = asked.map_or_else(
+            || w.outer_position().ok().map(|p| (p.x, p.y)),
+            |(origin, _)| Some(origin),
+        );
+        if at != Some((x, y)) {
             w.set_position(tauri::PhysicalPosition::new(x, y))
                 .map_err(|_| "companion_position_failed")?;
         }
         *handle.store.shared.origin.lock().unwrap() = Some((x, y));
     }
     Ok(())
+}
+/// Where the window stands after `fit_to`: outside Windows, where it was just put.
+fn placed(window: &tauri::WebviewWindow, handle: &Handle) -> Result<(i32, i32), &'static str> {
+    if cfg!(not(windows)) {
+        if let Some(origin) = *handle.store.shared.origin.lock().unwrap() {
+            return Ok(origin);
+        }
+    }
+    let at = window
+        .outer_position()
+        .map_err(|_| "companion_position_failed")?;
+    Ok((at.x, at.y))
 }
 pub fn refresh(app: &tauri::AppHandle, handle: &Handle) -> Result<CompanionState, String> {
     let Some(context) = handle
@@ -138,11 +170,14 @@ pub fn set_input(
                 .map_err(|_| "companion_position_failed")?;
             w.set_position(tauri::PhysicalPosition::new(rect.0, rect.1))
                 .map_err(|_| "companion_position_failed")?;
-            fit(app, handle, false)?;
-            let fitted = w
-                .outer_position()
-                .map_err(|_| "companion_position_failed")?;
-            handle.store.shared.input.lock().unwrap().opened = Some((fitted.x, fitted.y));
+            fit_to(
+                app,
+                handle,
+                false,
+                Some(((rect.0, rect.1), (rect.2, rect.3))),
+            )?;
+            let fitted = placed(&w, handle)?;
+            handle.store.shared.input.lock().unwrap().opened = Some(fitted);
             w.set_focusable(true)
                 .map_err(|_| "companion_focus_failed")?;
             // Background show bypasses Tao's cached visibility. Explicit open may
@@ -174,7 +209,8 @@ pub fn set_input(
             .map_err(|_| "companion_position_failed")?;
         w.set_position(tauri::PhysicalPosition::new(origin.0, origin.1))
             .map_err(|_| "companion_position_failed")?;
-        fit(app, handle, false)?;
+        let closed = (240.0 * scale).round() as u32;
+        fit_to(app, handle, false, Some((origin, (closed, closed))))?;
         let previous = handle
             .store
             .shared
@@ -230,11 +266,14 @@ pub fn set_panel(
             window
                 .set_position(tauri::PhysicalPosition::new(rect.0, rect.1))
                 .map_err(|_| "companion_position_failed")?;
-            fit(app, handle, false)?;
-            let fitted = window
-                .outer_position()
-                .map_err(|_| "companion_position_failed")?;
-            handle.store.shared.input.lock().unwrap().opened = Some((fitted.x, fitted.y));
+            fit_to(
+                app,
+                handle,
+                false,
+                Some(((rect.0, rect.1), (rect.2, rect.3))),
+            )?;
+            let fitted = placed(&window, handle)?;
+            handle.store.shared.input.lock().unwrap().opened = Some(fitted);
             window
                 .set_focusable(true)
                 .map_err(|_| "companion_focus_failed")?;
@@ -268,7 +307,8 @@ pub fn set_panel(
         window
             .set_position(tauri::PhysicalPosition::new(origin.0, origin.1))
             .map_err(|_| "companion_position_failed")?;
-        fit(app, handle, false)?;
+        let closed = (240.0 * scale).round() as u32;
+        fit_to(app, handle, false, Some((origin, (closed, closed))))?;
         let previous = handle
             .store
             .shared
