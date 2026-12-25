@@ -73,16 +73,19 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
         {task.part_of != null && (
           <span dir="auto" className="min-w-0 truncate text-faint-foreground">{t('partOf', { task: taskLabel(task.part_of) })}</span>
         )}
-        {changed && (
-          <span dir="auto" className="ml-auto shrink-0 rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
-            {t('nodeChanged')}
-          </span>
-        )}
-        {state !== undefined && (
-          <span dir="auto" className={cn('flex shrink-0', !changed && 'ml-auto')}>
-            <TaskStateMark state={state} className="leading-4 font-medium" />
-          </span>
-        )}
+        {/* The margin follows the row's direction, not that of the words in it. */}
+        <span className="ms-auto flex shrink-0 items-center gap-2 empty:hidden">
+          {changed && (
+            <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
+              {t('nodeChanged')}
+            </span>
+          )}
+          {state !== undefined && (
+            <span dir="auto" className="flex">
+              <TaskStateMark state={state} className="leading-4 font-medium" />
+            </span>
+          )}
+        </span>
       </div>
       <p
         dir="auto"
