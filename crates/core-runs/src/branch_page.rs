@@ -1,10 +1,12 @@
 //! One job: a plan's branch as its page reads it — where the work is, what it changed, what
 //! the person can do now and why not — and what a person chooses for it.
+use core_grants::Grant;
 use core_plans::{Plan, WorkflowId};
 use core_projects::ProjectId;
 
 use crate::finish::{Recheck, Standing};
 use crate::git::Git;
+use crate::model_branch::BranchChange;
 use crate::model_branch::{
     Branch, BranchCan, BranchCommit, BranchFile, BranchState, Can, ChecksState, GitHubState,
     OpenBranch, PlaceState, PlanBranch, PlanChoices, ProjectBranches, ProjectBranching,
@@ -52,6 +54,34 @@ impl Runs {
             workflow_id: plan.id,
             plan_id: plan.plan_id,
         })
+    }
+
+    /// Where the plan's work is, and what stands in its way, in one line for the Planner.
+    pub(crate) async fn branch_line(&self, workflow: &WorkflowId) -> Result<String, RunsError> {
+        let read = self.plan_branch(workflow).await?;
+        Ok(match read.branch.note {
+            Some(note) => format!("{} {note}", read.branch.says),
+            None => read.branch.says,
+        })
+    }
+
+    /// `plan_branch` for the project's Planner or an external project agent.
+    pub async fn plan_branch_for(
+        &self,
+        grant: &Grant,
+        workflow: &WorkflowId,
+        change: BranchChange,
+    ) -> Result<PlanBranch, RunsError> {
+        let plan = self.planner_plan(grant, workflow).await?;
+        if change != BranchChange::default() {
+            let mut chosen = self.inner.store.plan_choices(&plan.plan_id).await?;
+            chosen.title = change.title.or(chosen.title);
+            chosen.body = change.body.or(chosen.body);
+            chosen.own_tasks = change.own_tasks.unwrap_or(chosen.own_tasks);
+            chosen.separate_folder = change.separate_folder.unwrap_or(chosen.separate_folder);
+            return self.set_plan_branching(workflow, chosen).await;
+        }
+        self.plan_branch(workflow).await
     }
 
     async fn branch_of(

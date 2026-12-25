@@ -221,3 +221,75 @@ async fn a_task_waits_until_the_branch_it_needs_is_merged() {
     assert_eq!(started.state, AttemptState::Running);
     f.finish().await;
 }
+
+/// Puts the project "on GitHub": a bare repository of its own as the remote, and a `gh` that
+/// answers from the folder this gives.
+#[cfg(unix)]
+fn on_github(f: &Fixture) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let hub = f.root.with_file_name("hub");
+    std::fs::create_dir(&hub).unwrap();
+    git(&hub, &["init", "-q", "--bare", "remote.git"]);
+    let url = "https://github.com/acme/shop.git";
+    f.git(&["remote", "add", "origin", url]);
+    let bare = hub.join("remote.git").to_string_lossy().into_owned();
+    f.git(&["config", &format!("url.{bare}.insteadOf"), url]);
+    f.git(&["push", "-q", "origin", "main"]);
+    let gh = hub.join("gh");
+    std::fs::write(&gh, include_str!("../fixtures/fake-gh.sh")).unwrap();
+    std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
+    f.core.runs().set_gh_for_tests(gh);
+    hub
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failed_check_is_mended_and_the_pull_request_is_merged_by_the_person() {
+    let f = with_own_tasks(&[3]).await;
+    let hub = on_github(&f);
+    let failed = r#"[{"__typename":"CheckRun","name":"build","workflowName":"CI",
+        "status":"COMPLETED","conclusion":"FAILURE",
+        "detailsUrl":"https://github.com/acme/shop/actions/runs/11/job/22"}]"#;
+    std::fs::write(hub.join("checks"), failed).unwrap();
+    std::fs::write(hub.join("log"), "build\tTest\texpected 2, got 3\n").unwrap();
+
+    f.builds(3, "backend/app/sum.txt", "3\n").await;
+    // The pull request opens by itself; the next read finds its check failed.
+    let review = f.branch_in(3, BranchState::Review).await;
+    for _ in 0..400 {
+        if f.branch(3).await.pull_request.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let body = std::fs::read_to_string(hub.join("body")).unwrap();
+    assert!(body.contains("T3 Task 3"), "{body}");
+    f.core.runs().read_pull_requests_for_test().await;
+    let attempts = f.core.runs().attempts(&f.workflow, 1, 3).await.unwrap();
+    let mending = attempts.iter().find(|a| a.number == 2).unwrap().clone();
+    let told = mending.addition.clone().unwrap();
+    assert!(told.contains("wait-for-release"), "{told}");
+    let cannot = f.act(3, BranchAct::Merge).await;
+    assert!(matches!(cannot, Err(RunsError::BranchRefused(_))));
+
+    f.commits(&mending, "backend/app/sum.txt", "2\n").await;
+    let head = f.git(&["rev-parse", &review.branch.unwrap()]);
+    let passed = failed.replace("FAILURE", "SUCCESS");
+    std::fs::write(hub.join(format!("checks.{}", head.trim())), passed).unwrap();
+    for _ in 0..400 {
+        f.core.runs().read_pull_requests_for_test().await;
+        if f.branch(3).await.can.merge.allowed {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    // The person's folder is back on main, which holds what GitHub merged.
+    assert_eq!(f.git(&["branch", "--show-current"]).trim(), "main");
+    let merged = std::fs::read_to_string(f.root.join("backend/app/sum.txt")).unwrap();
+    assert_eq!(merged, "2\n");
+    let calls = std::fs::read_to_string(hub.join("calls")).unwrap();
+    assert!(!calls.contains("--force") && !calls.contains("auth token"));
+    f.finish().await;
+}

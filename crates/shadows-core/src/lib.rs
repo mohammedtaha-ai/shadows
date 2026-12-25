@@ -9,7 +9,9 @@ pub use core_extensions::{
 };
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
-pub use core_runs::{BranchAct, PlanBranch, PlanChoices, ProjectBranches, ProjectBranching};
+pub use core_runs::{
+    Branch, BranchAct, BranchChange, PlanBranch, PlanChoices, ProjectBranches, ProjectBranching,
+};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
 pub use core_runs::{LiveAttempt, ProjectExecution};

@@ -651,6 +651,8 @@ pub struct ReadyGroup {
     pub workflow_id: WorkflowId,
     pub version: i64,
     pub tasks: Vec<ReadyTask>,
+    /// Where the plan's work is, or will be, and what stands in its way.
+    pub branch: String,
 }
 
 /// Whether Start may run now, by the same checks as Start, without writing.

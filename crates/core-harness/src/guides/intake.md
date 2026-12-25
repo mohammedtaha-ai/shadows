@@ -17,7 +17,7 @@ Recording it, in this order. The person approves each as usual, all at once if t
 - roadmap_propose first: what already works as outcomes with built_from, the files that show it. They count as done. Invent no past task and no plan for them. What the person wants next, or what is half done, is an outcome without built_from.
 
 Putting it in order (reorder) is one ordinary plan the person approves.
-- It runs on the branch that is open now: say so in the plan's goal, and tell the person to commit their work and open a branch first. A project without git gets it first, with their yes.
+- It works on a branch of its own in a folder beside the project's, so the person's work stays as it is: set separate_folder with plan_branch before its first task, and say so in the plan's goal. Work they have not committed is not in it: tell them to commit first what the plan should move. A project without git gets it first, with their yes.
 - Moves and renames only, with the imports they break. Whatever needs different behaviour is written down for later, never done on the way.
 - The first tasks hold the behaviour: the tests it has must pass, and short ones are written for what matters most and has none. Then one area a task, smallest and least used first. Each task runs the same checks before it moves anything and after, writes both the old and the new places, and leaves a project that works, so the person may stop after any of them.
 - intake_get's `left` says how much is not in order yet. Say the number as it falls.

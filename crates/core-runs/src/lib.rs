@@ -82,9 +82,9 @@ pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
 pub use model::{ClosingCheck, ClosingRun};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
 pub use model_branch::{
-    Branch, BranchAct, BranchCan, BranchCommit, BranchFile, BranchState, Can, CheckState,
-    ChecksState, GitHubState, MergeHow, OpenBranch, PlanBranch, PlanChoices, ProjectBranches,
-    ProjectBranching, PullCheck, PullComment, PullRequestRead, PullRequestState,
+    Branch, BranchAct, BranchCan, BranchChange, BranchCommit, BranchFile, BranchState, Can,
+    CheckState, ChecksState, GitHubState, MergeHow, OpenBranch, PlanBranch, PlanChoices,
+    ProjectBranches, ProjectBranching, PullCheck, PullComment, PullRequestRead, PullRequestState,
 };
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;

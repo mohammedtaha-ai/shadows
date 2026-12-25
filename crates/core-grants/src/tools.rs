@@ -64,6 +64,7 @@ const THREAD_TOOLS: &[&str] = &[
     "task_stop",
     "task_done",
     "task_split",
+    "plan_branch",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -86,7 +87,7 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 70] = [
+const PROJECT_TOOLS: [&str; 71] = [
     "guide",
     "intake_get",
     "intake_run",
@@ -141,6 +142,7 @@ const PROJECT_TOOLS: [&str; 70] = [
     "task_stop",
     "task_done",
     "task_split",
+    "plan_branch",
     "task_amend",
     "task_lessons",
     "task_diff",

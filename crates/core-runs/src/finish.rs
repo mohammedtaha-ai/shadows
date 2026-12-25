@@ -4,10 +4,11 @@
 use std::path::Path;
 
 use core_db::CommandContext;
-use core_plans::{Plan, WorkflowId};
+use core_plans::{Plan, TaskLabel, TaskParent, WorkflowId};
 
 use crate::git::{Git, Merged};
 use crate::model_branch::{BranchAct, Can, MergeHow, PlaceState, PlanBranch};
+use crate::notify::NoticeIntent;
 use crate::repair::Repair;
 use crate::store::places::{Place, PlaceChange};
 use crate::{Runs, RunsError};
@@ -450,8 +451,64 @@ impl Runs {
             },
             None => PlaceChange::Closed { kept },
         };
-        self.inner.store.change_place(place, change).await?;
+        let ended = self.inner.store.change_place(place, change).await?;
+        if ended.state() == PlaceState::Merged
+            && let Err(error) = self.tell_waiting(&ended).await
+        {
+            tracing::warn!(place = %place.id, %error, "runs.merge_untold");
+        }
         Ok(())
+    }
+
+    /// Wakes the plan's Planner when tasks of other plans waited for this merge; nobody else
+    /// would start them.
+    async fn tell_waiting(&self, place: &Place) -> Result<(), RunsError> {
+        let plan = self.place_plan(place).await?;
+        let choices = self.inner.store.plan_choices(&plan.plan_id).await?;
+        let mut waiting = Vec::new();
+        for linked in &plan.linked_tasks {
+            let needed = linked.incoming
+                && linked.link.kind == core_plans::LinkKind::Needs
+                && matches!(&linked.link.after, core_plans::TaskParent::Plan { task, .. }
+                    if choices.own_task(*task) == place.task);
+            if let (true, Some(title)) = (needed, &linked.plan_title) {
+                waiting.push(format!("{} of \"{title}\"", TaskLabel(linked.link.task)));
+            }
+        }
+        // A task of this plan with a branch of its own may hold up the rest of the plan too.
+        if place.task > 0 && (plan.links.iter()).any(|l| l.after == TaskParent::Local(place.task)) {
+            waiting.push(format!("the tasks of \"{}\" after it", plan.title));
+        }
+        if waiting.is_empty() {
+            return Ok(());
+        }
+        let Some(to) = self.recipient_for(&plan.id).await? else {
+            return Ok(());
+        };
+        let intent = NoticeIntent {
+            planner: to.thread,
+            body: format!(
+                "[Shadows] The branch {} of the plan \"{}\" is merged into {}. These waited for \
+                 it: {}. Ask task_ready of their plan and start what it gives.",
+                place.branch,
+                plan.title,
+                place.base,
+                waiting.join(", ")
+            ),
+            model: to.invocation.requested_model,
+            mode: to.invocation.requested_mode,
+            effort: to.invocation.requested_effort,
+            card: serde_json::json!({
+                "kind": "branch_merged", "plan_id": plan.plan_id, "workflow_id": plan.id,
+                "plan_title": plan.title, "branch": place.branch, "base": place.base,
+                "waiting": waiting,
+            }),
+        };
+        let (thread, turn, notice) =
+            intent.into_notice(format!("branch-merged-{}", place.id), None);
+        (self.inner.turns.queue_notice(thread, turn, notice).await)
+            .map(|_| ())
+            .map_err(|error| RunsError::Unavailable(error.to_string()))
     }
 
     /// Takes up every open branch after a restart.

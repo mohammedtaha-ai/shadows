@@ -46,6 +46,7 @@ impl Runs {
     #[cfg(feature = "test-support")]
     pub fn set_gh_for_tests(&self, gh: std::path::PathBuf) {
         *self.inner.gh.lock().expect("gh for tests") = Some(gh);
+        (self.inner.github.try_lock().expect("no step runs")).clear();
     }
 
     /// GitHub, when this branch goes there: its project is on it and wants pull requests, or
@@ -327,6 +328,14 @@ impl Runs {
         let until = comments.iter().map(|comment| comment.at.clone()).max();
         self.repair(place, Repair::Comments { comments }).await?;
         self.inner.store.comments_sent(place, until).await
+    }
+
+    /// Takes the next step of every branch with a pull request, as the clock would.
+    #[cfg(feature = "test-support")]
+    pub async fn read_pull_requests_for_test(&self) {
+        for pull in self.inner.store.pulls_to_read().await.unwrap_or_default() {
+            self.go_on(&pull.place_id).await;
+        }
     }
 
     /// Reads the open pull requests again and again, each as often as something is expected of

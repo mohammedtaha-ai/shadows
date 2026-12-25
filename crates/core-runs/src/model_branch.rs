@@ -64,6 +64,16 @@ pub struct PlanChoices {
     pub body: Option<String>,
 }
 
+/// What an agent may choose for a plan's branch; what it leaves out stays. Merging, and merging
+/// by itself, are the person's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BranchChange {
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub own_tasks: Option<Vec<u32>>,
+    pub separate_folder: Option<bool>,
+}
+
 /// Where a place's work stands, as it is stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlaceState {

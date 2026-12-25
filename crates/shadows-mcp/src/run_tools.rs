@@ -112,6 +112,25 @@ struct TaskSplitArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PlanBranchArgs {
+    /// The approved plan version.
+    #[schemars(with = "String")]
+    workflow_id: WorkflowId,
+    /// The pull request's title.
+    #[serde(default)]
+    title: Option<String>,
+    /// The pull request's text, in Markdown.
+    #[serde(default)]
+    body: Option<String>,
+    /// The numbers of every task with a branch of its own; [] for none.
+    #[serde(default)]
+    own_tasks: Option<Vec<u32>>,
+    /// true: always beside the project's own folder, such as for a plan that moves many files.
+    #[serde(default)]
+    separate_folder: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct TaskDiffArgs {
     /// The approved plan version.
     #[schemars(with = "String")]
@@ -240,6 +259,55 @@ impl Shadows {
             })
             .map_err(Refusal::from),
         )
+    }
+
+    #[tool(
+        description = "Read the branch a plan works on: its state, folder, size, pull request and \
+                       checks, and what stops it. Shadows opens the branch with the first task, \
+                       opens the pull request when every task is done, and mends failed checks \
+                       itself; the person merges. title and body are the pull request's words, \
+                       set before the last task is done; leave them out and Shadows writes them \
+                       from the plan and the reports. own_tasks (every task with a branch and a \
+                       pull request of its own) and separate_folder only as the person asked, \
+                       before those tasks start."
+    )]
+    async fn plan_branch(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<PlanBranchArgs>,
+    ) -> CallToolResult {
+        let change = shadows_core::BranchChange {
+            title: args.title,
+            body: args.body,
+            own_tasks: args.own_tasks,
+            separate_folder: args.separate_folder,
+        };
+        let read = self.core.runs();
+        let read = read
+            .plan_branch_for(&grant, &args.workflow_id, change)
+            .await;
+        answer(read.map_err(Refusal::from).map(|read| {
+            // Files and commits are the person's page to read; comments are strangers' words.
+            let brief = |branch: &shadows_core::Branch| {
+                json!({
+                    "task": branch.task, "state": branch.state, "says": branch.says,
+                    "note": branch.note, "branch": branch.branch, "base": branch.base,
+                    "folder": branch.folder, "commits": branch.commit_count,
+                    "files": branch.file_count, "added": branch.added,
+                    "removed": branch.removed,
+                    "pull_request": branch.pull_request.as_ref().map(|pull| json!({
+                        "number": pull.number, "url": pull.url, "state": pull.state,
+                        "conflicts": pull.conflicts, "checks_state": pull.checks_state,
+                        "checks": pull.checks, "comments": pull.comments.len(),
+                    })),
+                })
+            };
+            json!({
+                "plan": brief(&read.branch),
+                "tasks": read.task_branches.iter().map(brief).collect::<Vec<_>>(),
+                "choices": read.choices, "project": read.project,
+            })
+        }))
     }
 
     #[tool(description = "List attempts still holding a scope in this plan, across all versions.")]
