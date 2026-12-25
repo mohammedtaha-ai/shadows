@@ -47,6 +47,7 @@ dependencies:
   turns: "crates/core-turns/contract.yaml # standing: open_questions, queued_counts, signs"
   harness: "crates/core-harness/contract.yaml # standing: waiting_permissions_within"
   messages: "crates/core-messages/contract.yaml # standing: member_threads, calls"
+  secrets: "crates/core-secrets/contract.yaml # standing_for_assistant: Redactor"
   agents: "crates/core-agents/contract.yaml # standing_for_assistant: readable_projects"
   workspaces: "crates/core-workspaces/contract.yaml # standing: waiting"
 
@@ -67,8 +68,9 @@ shapes:
     messages: Arc<Messages>
     agents: Arc<Agents>
     workspaces: Workspaces
+    secrets: Arc<Secrets>
   ProjectBoard: "{ read_at, unread: [UnreadBoard], tasks_unread, worst: BoardBlocker|null, others, no_longer_holds: [BoardTask] (at most 20), no_longer_holds_more, never_proved: [BoardTask] (at most 20), never_proved_more, outcomes: OutcomeStates|null }; its shapes are in board/mod.rs"
-  AssistantStanding: "The standing cut to the projects one agent may read. Each row carries `link`, its place in the page; what was written in a project stands under `data`, cut to 200 characters (400 for a reason); 50 rows a list, `more` counts the rest; `not_read` names the missing parts without their reasons, which may name another project"
+  AssistantStanding: "The standing cut to the projects one agent may read. Each row carries `link`, its place in the page; what was written in a project stands under `data`, without the secrets Secrets::redactor knows of, given the row's own project (hidden before the cut; a project whose own secrets cannot be read is told as not read, all of it), cut to 200 characters (400 for a reason); 50 rows a list, `more` counts the rest; `not_read` names the missing parts without their reasons, which may name another project"
   Recent: "{ read_at, upto (the newest recorded event it knows of: what `since` names next time), projects: [ProjectRecent] (the project list's order), unread: [UnreadRecent] }; its shapes are in recent/mod.rs; all times are Unix seconds"
   Standing: "{ read_at, projects: [ProjectStanding] (the project list's order, AYLUL's own included and marked assistant), unread: [UnreadPart] }; its shapes and what each list means are in standing/mod.rs; all times are Unix seconds"
   ProjectStateView: "{ project_id, stage, missing, map_revision, parts: [PartState] (map order, at most 200), parts_more, unassigned: [PlanProgress] (at most 20), unassigned_more, gaps: [ElementGap] (at most 100), gaps_more, part?: PartDetail (only when asked), outcomes: [OutcomeProgress] (by outcome id, at most 100), outcomes_more, task_totals: TaskCounts (each live task once), outcome?: OutcomeDelivery (only when asked) }"
@@ -99,7 +101,7 @@ shapes:
 functions:
   service:
     new:
-      signature: "(storage: Arc<Storage>, events: Arc<Events>, design: Design, plans: Plans, runs: Runs, code: Codebase, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces) -> ProjectState"
+      signature: "(storage: Arc<Storage>, events: Arc<Events>, design: Design, plans: Plans, runs: Runs, code: Codebase, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces, secrets: Arc<Secrets>) -> ProjectState"
   drafts:
     start_draft:
       signature: "(&self, grant: &Grant, args: DraftStart) -> Result<DraftOpened, PlansError>"

@@ -625,6 +625,7 @@ impl AppCore {
             messages.clone(),
             agents.clone(),
             workspaces.clone(),
+            secrets.clone(),
         );
         let project_lifecycle = ProjectLifecycle::new(
             storage.clone(),

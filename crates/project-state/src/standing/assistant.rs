@@ -2,10 +2,12 @@
 //!
 //! Only the projects the person let it read are there, and nothing tells of the others. Every
 //! row carries the address of its place in the page. What was written in a project, by a person
-//! or an agent, stands apart under `data` and is cut to a length, so it is told from our words.
+//! or an agent, stands apart under `data`, without secrets and cut to a length, so it is told
+//! from our words.
 
 use core_grants::{Grant, GrantKind, GrantsError};
 use core_projects::ProjectId;
+use core_secrets::{Redactor, Secrets};
 use serde::Serialize;
 use time::format_description::well_known::Rfc3339;
 
@@ -144,7 +146,17 @@ impl ProjectState {
         let standing = self.standing().await?;
         let mut told = self.agents.readable_projects(&agent).await?.project_ids;
         told.retain(|id| (standing.projects.iter()).any(|project| &project.project_id == id));
-        let answer = AssistantStanding::of(standing, &told);
+        let mut readable = Vec::with_capacity(told.len());
+        for project in &told {
+            // Its own values go by name; another project's only when nobody could guess them.
+            let given = [Secrets::project_scope(project.as_str())];
+            let hide = self.secrets.redactor(&given).await;
+            if let Err(error) = &hide {
+                tracing::warn!(%project, %error, "standing.not_told");
+            }
+            readable.push((project.clone(), hide.ok()));
+        }
+        let answer = AssistantStanding::of(standing, &readable);
         self.record_told(thread, told).await?;
         Ok(answer)
     }
@@ -160,10 +172,17 @@ impl AssistantStanding {
         }
     }
 
-    fn of(standing: Standing, readable: &[ProjectId]) -> Self {
+    /// `readable` are the projects it may read, each with what hides its secrets: none when those
+    /// cannot be read, and then nothing written there is told.
+    fn of(standing: Standing, readable: &[(ProjectId, Option<Redactor>)]) -> Self {
         let projects: Vec<_> = (standing.projects.into_iter())
-            .filter(|project| readable.contains(&project.project_id))
-            .map(|project| AssistantProject::of(project, standing.read_at))
+            .filter_map(|project| {
+                let (id, hide) = readable.iter().find(|(id, _)| *id == project.project_id)?;
+                Some(match hide {
+                    Some(hide) => AssistantProject::of(project, standing.read_at, hide),
+                    None => AssistantProject::not_told(id),
+                })
+            })
             .collect();
         if projects.is_empty() {
             return Self::nothing(standing.read_at);
@@ -178,15 +197,35 @@ impl AssistantStanding {
 }
 
 impl AssistantProject {
-    fn of(project: ProjectStanding, read_at: i64) -> Self {
+    /// A project whose words could hold a secret that nobody can look for.
+    fn not_told(id: &ProjectId) -> Self {
+        Self {
+            link: StandingPlace::default().link(id, None),
+            data: Written::default(),
+            waiting: Rows::none(),
+            working: Rows::none(),
+            stopped: Rows::none(),
+            stopped_before_that: 0,
+            unsettled: Rows::none(),
+            not_read: StandingPart::ALL.to_vec(),
+        }
+    }
+
+    fn of(project: ProjectStanding, read_at: i64, hide: &Redactor) -> Self {
         let id = &project.project_id;
+        // Hidden before it is cut: half a secret is no longer known for one.
+        let kept = |text: &str, length: usize| cut(&hide.text(text), length);
+        let titled = |title: &str| Written {
+            title: kept(title, TITLE),
+            ..Written::default()
+        };
         let past = |seconds: i64| Past {
             utc: at(seconds),
             minutes_ago: (read_at - seconds).max(0) / 60,
         };
         Self {
             link: StandingPlace::default().link(id, None),
-            data: Written::titled(&project.title),
+            data: titled(&project.title),
             waiting: Rows::of(project.waiting, |row| AssistantWaiting {
                 kind: row.kind,
                 link: row.at.link(id, Some(row.kind)),
@@ -194,8 +233,8 @@ impl AssistantProject {
                 blocks_agent: row.blocks_agent,
                 held_back: row.held.is_some(),
                 data: Written {
-                    agent: row.agent.map(|agent| cut(&agent, TITLE)),
-                    ..Written::titled(&row.title)
+                    agent: row.agent.map(|agent| kept(&agent, TITLE)),
+                    ..titled(&row.title)
                 },
             }),
             working: Rows::of(project.working, |row| AssistantWorking {
@@ -205,9 +244,9 @@ impl AssistantProject {
                 quiet: row.quiet,
                 queued: row.queued,
                 data: Written {
-                    agent: Some(cut(&row.agent, TITLE)),
-                    doing: row.doing.map(|doing| cut(&doing, TITLE)),
-                    ..Written::titled(&row.title)
+                    agent: Some(kept(&row.agent, TITLE)),
+                    doing: row.doing.map(|doing| kept(&doing, TITLE)),
+                    ..titled(&row.title)
                 },
             }),
             stopped: Rows::of(project.stopped, |row| AssistantStopped {
@@ -217,9 +256,9 @@ impl AssistantProject {
                 ended: past(row.ended_at),
                 resets_at: row.resets_at.map(at),
                 data: Written {
-                    agent: Some(cut(&row.agent, TITLE)),
-                    reason: row.reason.map(|reason| cut(&reason, REASON)),
-                    ..Written::titled(&row.title)
+                    agent: Some(kept(&row.agent, TITLE)),
+                    reason: row.reason.map(|reason| kept(&reason, REASON)),
+                    ..titled(&row.title)
                 },
             }),
             stopped_before_that: project.older_stopped,
@@ -228,8 +267,8 @@ impl AssistantProject {
                 link: row.at.link(id, None),
                 since: past(row.since),
                 data: Written {
-                    agent: row.agent.map(|agent| cut(&agent, TITLE)),
-                    ..Written::titled(&row.title)
+                    agent: row.agent.map(|agent| kept(&agent, TITLE)),
+                    ..titled(&row.title)
                 },
             }),
             not_read: parts(&project.unread),
@@ -238,19 +277,17 @@ impl AssistantProject {
 }
 
 impl<T> Rows<T> {
+    fn none() -> Self {
+        Self {
+            rows: Vec::new(),
+            more: 0,
+        }
+    }
+
     fn of<R>(rows: Vec<R>, row: impl Fn(R) -> T) -> Self {
         Self {
             more: rows.len().saturating_sub(ROWS),
             rows: rows.into_iter().take(ROWS).map(row).collect(),
-        }
-    }
-}
-
-impl Written {
-    fn titled(title: &str) -> Self {
-        Self {
-            title: cut(title, TITLE),
-            ..Self::default()
         }
     }
 }
@@ -333,7 +370,7 @@ fn encoded(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{StandingWaiting, StandingWorking};
+    use crate::{StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking};
     use core_plans::WorkflowId;
     use core_runs::AttemptId;
     use core_threads::ThreadId;
@@ -389,11 +426,32 @@ mod tests {
         }
     }
 
+    /// What an agent that may read p1 is told of a machine that holds this project alone.
+    fn of_the_clinic(held: ProjectStanding) -> AssistantStanding {
+        AssistantStanding::of(standing(vec![held]), &may_read())
+    }
+
+    fn may_read() -> [(ProjectId, Option<Redactor>); 1] {
+        [(project("p1"), Some(Redactor::default()))]
+    }
+
+    #[test]
+    fn a_project_whose_secrets_cannot_be_read_is_told_as_not_read() {
+        let held = standing(vec![named("p1", "Clinic")]);
+        let read = AssistantStanding::of(held, &[(project("p1"), None)]);
+        assert_eq!(read.projects[0].not_read, StandingPart::ALL);
+        let told = serde_json::to_string(&read).unwrap();
+        assert!(
+            told.contains("/projects/p1") && !told.contains("Clinic"),
+            "{told}"
+        );
+    }
+
     #[test]
     fn a_project_she_may_not_read_leaves_no_trace() {
         let read = AssistantStanding::of(
             standing(vec![named("p1", "Clinic"), named("p2", "Bakery")]),
-            &[project("p1")],
+            &may_read(),
         );
         let told = serde_json::to_string(&read).unwrap();
         assert!(told.contains("Clinic") && told.contains("/projects/p1"));
@@ -402,14 +460,14 @@ mod tests {
         }
         assert_eq!(read.not_read, [StandingPart::Runs], "the gap is named");
 
-        let none = AssistantStanding::of(standing(vec![named("p2", "Bakery")]), &[project("p1")]);
+        let none = of_the_clinic(named("p2", "Bakery"));
         assert!(none.projects.is_empty() && none.not_read.is_empty());
         assert_ne!(none.how_to_read, read.how_to_read);
     }
 
     #[test]
     fn what_a_project_wrote_is_cut_and_stands_under_data() {
-        let read = AssistantStanding::of(standing(vec![named("p1", "Clinic")]), &[project("p1")]);
+        let read = of_the_clinic(named("p1", "Clinic"));
         let waiting = &read.projects[0].waiting;
         assert_eq!((waiting.rows.len(), waiting.more), (ROWS, 2));
         assert_eq!(waiting.rows[0].data.title.chars().count(), TITLE + 1);
@@ -426,9 +484,43 @@ mod tests {
         clinic.waiting[0].held = Some(Held::YourEdits {
             files: vec!["patients/noor.txt".into()],
         });
-        let read = AssistantStanding::of(standing(vec![clinic]), &[project("p1")]);
+        let read = of_the_clinic(clinic);
         assert!(read.projects[0].waiting.rows[0].held_back);
         assert!(!serde_json::to_string(&read).unwrap().contains("noor.txt"));
+    }
+
+    #[test]
+    fn a_secret_written_anywhere_in_a_project_is_not_told() {
+        let token = format!("ghp_{}", "Ab12Cd34".repeat(5));
+        let written = format!("push with {token}");
+        // The cut falls inside the token.
+        let long = format!("{} {token}", "x".repeat(TITLE - 12));
+        let mut clinic = named("p1", &written);
+        clinic.waiting.truncate(1);
+        clinic.waiting[0].title = long.clone();
+        clinic.waiting[0].agent = Some(written.clone());
+        clinic.working[0].agent = written.clone();
+        clinic.working[0].doing = Some(long);
+        clinic.stopped.push(StandingStopped {
+            at: StandingPlace::default(),
+            title: written.clone(),
+            agent: written.clone(),
+            how: StoppedHow::Failed,
+            cause: StoppedCause::Other,
+            reason: Some(written.clone()),
+            resets_at: None,
+            ended_at: 1,
+        });
+        clinic.unsettled.push(StandingUnsettled {
+            kind: UnsettledKind::ToJudge,
+            title: written.clone(),
+            agent: Some(written),
+            since: 1,
+            at: StandingPlace::default(),
+        });
+        let told = serde_json::to_string(&of_the_clinic(clinic)).unwrap();
+        assert!(!told.contains("ghp_") && !told.contains("Ab12"), "{told}");
+        assert!(told.contains("push with"), "the rest is told: {told}");
     }
 
     /// The same places as `web/src/app/home/place.ts` opens them at.

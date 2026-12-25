@@ -75,6 +75,19 @@ pub enum StandingPart {
     Messages,
 }
 
+impl StandingPart {
+    pub(crate) const ALL: [Self; 8] = [
+        Self::Permissions,
+        Self::Questions,
+        Self::Proposals,
+        Self::Plans,
+        Self::Turns,
+        Self::Runs,
+        Self::Works,
+        Self::Messages,
+    ];
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct StandingWaiting {
     pub kind: WaitingKind,

@@ -25,6 +25,7 @@ core-operations = { path = "../core-operations" }
 core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
 core-runs = { path = "../core-runs" }
+core-secrets = { path = "../core-secrets" }
 core-threads = { path = "../core-threads" }
 core-turns = { path = "../core-turns" }
 core-workspaces = { path = "../core-workspaces" }

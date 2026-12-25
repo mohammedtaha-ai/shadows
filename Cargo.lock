@@ -3392,6 +3392,7 @@ dependencies = [
  "core-plans",
  "core-projects",
  "core-runs",
+ "core-secrets",
  "core-threads",
  "core-turns",
  "core-workspaces",

@@ -53,6 +53,7 @@ use core_operations::Operations;
 use core_plans::Plans;
 use core_projects::Projects;
 use core_runs::Runs;
+use core_secrets::Secrets;
 use core_threads::Threads;
 use core_turns::Turns;
 use core_workspaces::Workspaces;
@@ -77,6 +78,8 @@ pub struct ProjectState {
     messages: Arc<Messages>,
     agents: Arc<Agents>,
     workspaces: Workspaces,
+    /// Asked to keep secrets out of what an AYLUL agent is told.
+    secrets: Arc<Secrets>,
 }
 
 impl ProjectState {
@@ -98,6 +101,7 @@ impl ProjectState {
         messages: Arc<Messages>,
         agents: Arc<Agents>,
         workspaces: Workspaces,
+        secrets: Arc<Secrets>,
     ) -> Self {
         Self {
             storage,
@@ -115,6 +119,7 @@ impl ProjectState {
             messages,
             agents,
             workspaces,
+            secrets,
         }
     }
 }
