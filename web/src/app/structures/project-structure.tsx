@@ -9,6 +9,8 @@ import {
   placesQuery, projectStructureQuery, setProjectStructure, structureKeys, structureQuery, structuresQuery,
   type Enforce, type ProjectStructure,
 } from '@/api/structures'
+import { intakeQuery } from '@/api/intake'
+import { Left } from '../intake/after'
 import { Button } from '@/components/ui/button'
 import { fieldClass } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -35,11 +37,13 @@ export function ProjectStructureView({ projectId }: { projectId: string }) {
 function Chosen({ projectId, current }: { projectId: string; current: ProjectStructure }) {
   const detail = useQuery(structureQuery(current.structure.id, current.number))
   const places = useQuery(placesQuery(projectId))
+  const left = useQuery(intakeQuery(projectId)).data?.left
   const [changing, setChanging] = useState(false)
   const set = useCommand((command_id, value: { structure_id: string; number: number; enforce: Enforce }) =>
     setProjectStructure(projectId, { command_id, ...value }), structureKeys.project(projectId), () => setChanging(false))
   const keep = { structure_id: current.structure.id, number: current.number, enforce: current.enforce }
   return <div className="space-y-8">
+    {left && <Left left={left} />}
     <section aria-label="Structure in use" className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-base font-semibold"><Link to="/extensions/structures/$structureId" params={{ structureId: current.structure.id }} search={{ number: current.number }}

@@ -61,6 +61,7 @@ function OutcomeText({content}: {content:OutcomeContent}) {
   return <>
     <p dir="auto" className="font-medium text-foreground">{content.title}</p>
     <p dir="auto" className="whitespace-pre-wrap">{content.intended_result}</p>
+    {(content.built_from?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground">Already works. Read from: <bdi dir="ltr" className="break-all font-mono">{content.built_from!.join(', ')}</bdi></p>}
     {content.acceptance.length>0 && <ul className="list-disc ps-5 text-sm text-muted-foreground">
       {content.acceptance.map((a,i) => <li key={i} dir="auto">{a}</li>)}</ul>}
   </>

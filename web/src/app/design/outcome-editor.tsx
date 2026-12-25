@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { fieldClass } from '@/components/ui/input'
 import { cn } from 'cn'
 import { ErrorLine } from '../error-line'
+import { Places } from '../intake/places'
 import { useOutcomePages } from './use-outcome-pages'
 import { type DesignEditorConfig, useDesignEditor } from './use-design-editor'
 import { PartReferences } from './part-references'
@@ -60,6 +61,10 @@ export function OutcomeEditor({ projectId, saved, destination, onCreated }: {
       <label className="block text-sm">Title<input aria-label="Outcome title" dir="auto" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} className={cn(fieldClass, 'mt-1')} /></label>
       <label className="block text-sm">Intended result<textarea aria-label="Outcome result" dir="auto" rows={4} value={draft.intended_result} onChange={e => setDraft({ ...draft, intended_result: e.target.value })} className={cn(fieldClass, 'mt-1')} /></label>
       <label className="block text-sm">Acceptance items (one per line)<textarea aria-label="Outcome acceptance" dir="auto" rows={4} value={draft.acceptance.join('\n')} onChange={e => setDraft({ ...draft, acceptance: e.target.value === '' ? [] : e.target.value.split('\n') })} className={cn(fieldClass, 'mt-1')} /></label>
+      {(draft.built_from?.length ?? 0) > 0 && <div className="space-y-1.5">
+        <h4 className="text-sm">Already works. Read from:</h4>
+        <Places at={draft.built_from!} />
+      </div>}
       <PartReferences projectId={projectId} selected={parts} change={setParts} />
       {base && <label className="block text-sm"><input type="checkbox" checked={moving} onChange={e => { setMoving(e.target.checked); setBefore('') }} /> Move outcome to {destination?.content.title ?? 'Roadmap root'}</label>}
       {(moving || !base) && <OutcomeOrder key={destination?.id ?? 'root'} projectId={projectId} parent={destination?.id} id={id} value={before} change={setBefore} />}

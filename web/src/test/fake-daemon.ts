@@ -180,6 +180,8 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/threads/t1/anchor': { anchor: null },
     'GET /api/projects/p1/agreements': [],
     'GET /api/projects/p1/standards': () => Response.json(standards),
+    'GET /api/projects/p1/intake': () => Response.json({ state: 'known', why: null, size: { files: 0, code_files: 0, bytes: 0, languages: [] },
+      area_count: 0, estimated_tokens: 0, reader: null, areas: [], thread_id: null, report: null, choice: null, left: null }),
     'GET /api/projects/p1/stage': () => Response.json({
       stage: 'idea', missing: [], drift: [], map_revision: 1,
     }),

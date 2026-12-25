@@ -1,4 +1,6 @@
 import { DesignTargets } from './design-targets'
+import { intakeQuery } from '@/api/intake'
+import { IntakeOffer } from '../intake/offer'
 import { designTargetsQuery, type ScreenScope } from '@/api/design-targets'
 import { RolePicker } from './role-picker'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
@@ -63,6 +65,8 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   const [pickedRole, setRole] = useState(initialDesign ? 'ui_ux' : 'planner')
   // AYLUL's project runs on `aylul` alone.
   const assistant = profile !== undefined || project?.assistant === true
+  const intake = useQuery({ ...intakeQuery(projectId), enabled: !assistant && project !== undefined }).data
+  const offered = !assistant && intake?.state === 'offered'
   const roleModels = useQuery({ ...roleModelsQuery(projectId), enabled: !assistant && project !== undefined })
   const startsOn = assistant ? null : roleModelOf(roleModels.data, pickedRole === 'planner' ? 'planner' : 'designer')
   const harness = assistant ? AYLUL_HARNESS : picked ?? startsOn?.harness ?? DEFAULT_HARNESS
@@ -180,8 +184,8 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
           <button className="text-primary underline" onClick={() => void roles.refetch()}>Refresh roles</button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-4 text-center">
-        <div className="surface-panel flex max-w-md flex-col items-center gap-4 rounded-2xl px-8 py-10">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-auto p-4 text-center">
+        {offered && intake ? <div className="my-auto w-full max-w-xl"><IntakeOffer projectId={projectId} view={intake} /></div> : <div className="surface-panel my-auto flex max-w-md flex-col items-center gap-4 rounded-2xl px-8 py-10">
           <div className="relative flex items-center justify-center">
             <div className="absolute size-16 rounded-full bg-accent-line/15 blur-xl" aria-hidden />
             <div className="relative flex size-14 items-center justify-center rounded-2xl border border-accent-line/40 bg-accent/15">
@@ -191,7 +195,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
           <p className="text-sm text-muted-foreground">
             {role === 'ui_ux' ? 'Discuss a screen or select design targets before your first message.' : 'The conversation starts with your first message.'}
           </p>
-        </div>
+        </div>}
       </div>
       {planId && (
         <div className="px-6 pb-2">

@@ -18,12 +18,19 @@ const READ_AHEAD = 10
 const ROW = 28
 const EXCLUDED: Record<string, string> = { dependencies: 'Dependencies', ignored: 'Ignored', secret: 'Secret', link: 'Link' }
 
-export function FilesPanel({ context: { projectId }, state, onState }: PanelProps<{ open: string[] }>) {
+/** `chosen` and `line`: a file another page asked for, and the line it spoke of. */
+export interface FilesState { open: string[]; chosen?: string; line?: number }
+
+export function FilesPanel({ context: { projectId }, state, onState }: PanelProps<FilesState>) {
   const cache = useQueryClient()
   const files = useInfiniteQuery(codeFilesQuery(projectId))
   const refresh = useMutation({ mutationFn: () => refreshCodeFiles(cache, projectId) })
   const [filter, setFilter] = useState('')
-  const [chosen, setChosen] = useState<string | null>(null)
+  const [picked, setPicked] = useState<{ path: string; over?: string } | null>(null)
+  // A newer request from outside wins over the row picked before it.
+  const asked = state?.chosen
+  const chosen = picked !== null && picked.over === asked ? picked.path : asked ?? null
+  const setChosen = (path: string) => setPicked({ path, over: asked })
   const pages = files.data?.pages
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = files
   const readOn = hasNextPage && !isFetchingNextPage && !files.isError && (pages?.length ?? 0) < READ_AHEAD
@@ -35,11 +42,13 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
   // oxlint-disable-next-line react/incompatible-library -- The virtualizer is read only here, never passed down.
   const list = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 12 })
   const listing = pages?.at(-1)?.state
+  const askedAt = asked === undefined ? -1 : rows.findIndex(row => row.entry.path === asked)
+  useEffect(() => { if (askedAt >= 0) list.scrollToIndex(askedAt, { align: 'center' }) }, [askedAt, list])
 
   const toggle = (path: string) => {
     const next = new Set(open)
     if (!next.delete(path)) next.add(path)
-    onState({ open: [...next] })
+    onState({ ...state, open: [...next] })
   }
   const at = rows.findIndex(row => row.entry.path === chosen)
   const move = (index: number) => {
@@ -107,7 +116,7 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
       </button>}
       {selected !== undefined && !selected.folder && (
         <footer className="flex items-center gap-1 border-t border-border/70 px-3 py-1.5">
-          <bdi dir="ltr" className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{selected.entry.path}</bdi>
+          <bdi dir="ltr" className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{selected.entry.path}{selected.entry.path === asked && state?.line !== undefined && `:${state.line}`}</bdi>
           <CopyButton text={selected.entry.path} size="icon-xs" />
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'where', topic: selected.entry.path }}
             className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-accent-line hover:bg-muted">

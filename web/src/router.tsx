@@ -35,6 +35,7 @@ const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), '
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
 const TaskPage = lazyRouteComponent(() => import('./app/tasks/task-page'), 'TaskPage')
 const AgreementsPage = lazyRouteComponent(() => import('./app/agreements/agreements-page'), 'AgreementsPage')
+const IntakePage = lazyRouteComponent(() => import('./app/intake/intake-page'), 'IntakePage')
 const GalaxyPage = lazyRouteComponent(() => import('./app/galaxy/galaxy-page'), 'GalaxyPage')
 const ProjectStatePage = lazyRouteComponent(() => import('./app/project-state/state-page'), 'ProjectStatePage')
 
@@ -250,6 +251,8 @@ const galaxyRoute = createRoute({
   component: GalaxyPage,
 })
 
+const intakeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/intake', component: IntakePage })
+
 const appSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -291,6 +294,7 @@ export const router = createRouter({
     agreementsRoute,
     stateRoute,
     galaxyRoute,
+    intakeRoute,
     appSettingsRoute,
   ]),
 })
