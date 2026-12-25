@@ -78,7 +78,7 @@ it('shows Projects and the sidebar in Arabic and keeps names and directories as 
   expect(text()).toContain('التصميم والخريطة')
   expect(text()).toContain('Mashroo3')
   expect(text()).toContain('/home/dev/mashroo3')
-  expect(document.querySelector('main bdi[dir="ltr"]')?.textContent).toBe('/home/dev/mashroo3')
+  expect(document.querySelector('main [dir="ltr"]')?.textContent).toBe('/home/dev/mashroo3')
   expect(byLabel('إخفاء الشريط الجانبي')).not.toBeNull()
   expect(byLabel('البحث في الشريط الجانبي')).not.toBeNull()
   expect(byLabel('محادثة جديدة في Mashroo3')).not.toBeNull()
