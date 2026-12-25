@@ -345,24 +345,13 @@ impl ProjectState {
 
     /// A plan's line: its live version, its Draft, and its live tasks counted.
     fn plan_state(live: &LiveVersion, progress: &[TaskProgress]) -> PlanProgress {
-        let mut tasks = TaskCounts::default();
-        for task in progress {
-            tasks.total += 1;
-            if task.done {
-                tasks.done += 1;
-            } else if task.state.is_some() {
-                tasks.started += 1;
-            } else {
-                tasks.not_started += 1;
-            }
-        }
         PlanProgress {
             plan_id: live.plan_id.clone(),
             title: live.title.clone(),
             workflow_id: live.live.as_ref().map(|f| f.workflow_id.clone()),
             version: live.live.as_ref().map(|f| f.version),
             draft: live.draft.clone(),
-            tasks,
+            tasks: TaskCounts::of(progress.iter()),
         }
     }
 

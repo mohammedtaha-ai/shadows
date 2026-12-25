@@ -20,6 +20,7 @@ pub use multiplex::{StreamItem, StreamLease, StreamPayload};
 mod store;
 mod subscription;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use tokio::sync::broadcast;
@@ -79,6 +80,33 @@ impl Events {
             environment,
             registry: Arc::default(),
         }
+    }
+
+    /// The newest event there is.
+    pub fn newest(&self) -> EventCursor {
+        EventCursor(*self.storage.watch_committed().borrow())
+    }
+
+    /// When each named project last had an event of one of `kinds`, by its id; one that never
+    /// had is left out.
+    pub async fn last_of(
+        &self,
+        projects: &[&ProjectId],
+        kinds: &[&str],
+    ) -> Result<HashMap<String, String>, core_db::StorageError> {
+        self.store.last_of(projects, kinds).await
+    }
+
+    /// What was recorded of a project after the first cursor and up to the second, of `kinds`
+    /// alone: the newest first, at most `limit`.
+    pub async fn recorded(
+        &self,
+        project: &ProjectId,
+        between: (EventCursor, EventCursor),
+        kinds: &[&str],
+        limit: i64,
+    ) -> Result<Vec<StoredEvent>, core_db::StorageError> {
+        self.store.recorded(project, between, kinds, limit).await
     }
 
     /// A project notification tail projected by its owners in one read snapshot.

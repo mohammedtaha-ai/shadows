@@ -10,6 +10,7 @@ mod error;
 mod galaxy;
 mod model;
 mod next;
+mod recent;
 mod standing;
 mod state;
 
@@ -21,6 +22,10 @@ pub use model::{
     Actor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery, OutcomePlanProgress,
     OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess,
     StateCounts, TaskCounts, TaskLine,
+};
+pub use recent::{
+    ChangeKind, PlanCounts, ProjectRecent, Recent, RecentChange, RecentChanges, RecentPart, Since,
+    UnreadRecent,
 };
 pub use standing::{
     AssistantStanding, ProjectStanding, Standing, StandingPart, StandingPlace, StandingStopped,
@@ -34,6 +39,7 @@ use code_record::CodeRecord;
 use core_agents::Agents;
 use core_db::Storage;
 use core_design::Design;
+use core_events::Events;
 use core_harness::Harness;
 use core_messages::Messages;
 use core_operations::Operations;
@@ -49,6 +55,7 @@ use core_workspaces::Workspaces;
 pub struct ProjectState {
     /// Only to open one read snapshot over its owners' tables.
     storage: Arc<Storage>,
+    events: Arc<Events>,
     design: Design,
     plans: Plans,
     runs: Runs,
@@ -68,6 +75,7 @@ impl ProjectState {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         storage: Arc<Storage>,
+        events: Arc<Events>,
         design: Design,
         plans: Plans,
         runs: Runs,
@@ -83,6 +91,7 @@ impl ProjectState {
     ) -> Self {
         Self {
             storage,
+            events,
             design,
             plans,
             runs,

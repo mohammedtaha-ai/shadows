@@ -592,8 +592,18 @@ impl AppCore {
             environment.clone(),
         );
         let messages = Messages::new(storage.clone(), agents.clone(), person.clone());
+        let events = Arc::new(Events::new(
+            storage.clone(),
+            harness.clone(),
+            projects.clone(),
+            turns.clone(),
+            ui,
+            runs.clone(),
+            environment.clone(),
+        ));
         let project_state = ProjectState::new(
             storage.clone(),
+            events.clone(),
             design.clone(),
             plans.clone(),
             runs.clone(),
@@ -607,15 +617,6 @@ impl AppCore {
             agents.clone(),
             workspaces.clone(),
         );
-        let events = Arc::new(Events::new(
-            storage.clone(),
-            harness.clone(),
-            projects.clone(),
-            turns.clone(),
-            ui,
-            runs.clone(),
-            environment.clone(),
-        ));
         let project_lifecycle = ProjectLifecycle::new(
             storage.clone(),
             projects.clone(),

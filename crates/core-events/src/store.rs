@@ -8,6 +8,7 @@ use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::sync::Arc;
 
+mod recorded;
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;

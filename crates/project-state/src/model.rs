@@ -4,7 +4,7 @@ use code_record::{BuildState, ElementState};
 use core_design::{DesignElement, ElementKind, OutcomeId, PartId, Stage};
 use core_plans::{PlanId, WorkflowId};
 use core_projects::ProjectId;
-use core_runs::AttemptState;
+use core_runs::{AttemptState, TaskProgress};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -117,6 +117,23 @@ pub struct TaskCounts {
     pub done: u32,
     pub started: u32,
     pub not_started: u32,
+}
+
+impl TaskCounts {
+    pub(crate) fn of<'a>(progress: impl Iterator<Item = &'a TaskProgress>) -> Self {
+        let mut tasks = Self::default();
+        for task in progress {
+            tasks.total += 1;
+            if task.done {
+                tasks.done += 1;
+            } else if task.state.is_some() {
+                tasks.started += 1;
+            } else {
+                tasks.not_started += 1;
+            }
+        }
+        tasks
+    }
 }
 
 /// A part's elements by state; removed ones are left out.

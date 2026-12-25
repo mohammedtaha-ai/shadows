@@ -496,6 +496,9 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/recent/mod.rs` | how far each project has come, as its readers receive it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/recent/read.rs` | asking each owner for its part of the recent reading within a bound | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/recent/changes.rs` | keeping, of what was recorded since a look, what is still so | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/standing/mod.rs` | how every project stands, as its readers receive it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/standing/read.rs` | asking each owner for its part of the standing within a bound | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/standing/place.rs` | giving each fact of the standing its project, its list and its order | `crates/project-state/contract.yaml` |
@@ -643,6 +646,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-plans/src/store/event_projection.rs` | identifier-only plan event projection | `crates/core-plans/contract.yaml` |
 | `crates/core-events/src/store.rs` | private journal replay persistence | `crates/core-events/contract.yaml` |
+| `crates/core-events/src/store/recorded.rs` | what the journal holds of a project, for a reader who was away | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/store_tests.rs` | terminal turn replay tests | `crates/core-events/contract.yaml` |
 | `crates/core-messages/src/lib.rs` | group messaging boundary | `crates/core-messages/contract.yaml` |
 | `crates/core-messages/src/model.rs` | group messaging values | `crates/core-messages/contract.yaml` |

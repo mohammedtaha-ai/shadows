@@ -36,6 +36,7 @@ modules:
   multiplex_tests.rs: atomic replacement and view independence tests
   store.rs: private journal replay persistence
   store_tests.rs: terminal turn replay tests
+  store/recorded.rs: what the journal holds of a project, for a reader who was away
   subscription.rs: replay handoff delivery
 multiplex: >
   open_stream allocates a random lease. replace_stream validates an origin-bound revision
@@ -123,6 +124,9 @@ shapes:
 
 functions:
   ended_turns_after: Replay durable terminal turns (the four operation endings only; a recheck event is not one) after a journal sequence in order.
+  newest: The newest committed sequence there is.
+  last_of: When each named project last had an event of the named kinds; one that never had is left out.
+  recorded: A project's events of the named kinds after one sequence and up to another, the newest first, limited.
   new: Constructs Events over declared publication and subscription dependencies.
   service:
     subscribe_project:

@@ -95,3 +95,23 @@ async fn the_galaxy_route_draws_the_whole_project() {
     assert_eq!(galaxy["truncated"], false);
     app::shut_down_app(app).await;
 }
+
+/// `since` is the route's own reading: a project and a number, more with commas between them.
+#[tokio::test]
+async fn the_recent_route_answers_the_changes_of_the_projects_it_is_asked_for() {
+    let app = app::test_app().await;
+    let (status, recent) = app::call(&app, "GET", "/api/recent", None).await;
+    assert_eq!(status, 200, "{recent}");
+    assert_eq!(recent["projects"][0]["changes"], serde_json::Value::Null);
+    let asked = format!("/api/recent?since=gone@4,{}@0", app.project);
+    let (status, recent) = app::call(&app, "GET", &asked, None).await;
+    assert_eq!(status, 200, "{recent}");
+    assert_eq!(recent["projects"][0]["changes"]["more"], 0);
+    for wrong in ["", "gone", "gone@", "gone@-1", "gone@4,"] {
+        let asked = format!("/api/recent?since={wrong}");
+        let (status, refusal) = app::call(&app, "GET", &asked, None).await;
+        assert_eq!(status, 400, "{wrong}: {refusal}");
+        assert_eq!(refusal["code"], "INVALID_COMMAND");
+    }
+    app::shut_down_app(app).await;
+}

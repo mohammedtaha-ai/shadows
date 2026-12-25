@@ -3376,6 +3376,7 @@ dependencies = [
  "core-agents",
  "core-db",
  "core-design",
+ "core-events",
  "core-grants",
  "core-harness",
  "core-messages",

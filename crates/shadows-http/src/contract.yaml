@@ -83,6 +83,10 @@ item_trials: >
   GET /api/aylul/extensions/{kind}/{id}/trial calls Extensions::item_trial and runs nothing. POST on
   that path with { command_id, digest } calls Extensions::try_item and answers once the check ended,
   within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
+recent: >
+  GET /api/recent?since=<project id>@<upto>,... calls ProjectState::recent and answers Recent; a
+  since that does not read so is a 400. Tested by
+  project_state_routes::the_recent_route_answers_the_changes_of_the_projects_it_is_asked_for.
 structures: >
   GET /api/structures and /api/structures/{id}?number= call Standards::structures and structure. GET
   /api/projects/{id}/structures calls Design::structure_options and answers each structure with what

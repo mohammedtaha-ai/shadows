@@ -38,6 +38,8 @@ mod proof;
 mod ranges;
 #[path = "runs_attempts/rechecks.rs"]
 mod rechecks;
+#[path = "runs_attempts/recent.rs"]
+mod recent;
 #[path = "runs_attempts/report.rs"]
 mod report;
 #[path = "runs_attempts/saved_work.rs"]

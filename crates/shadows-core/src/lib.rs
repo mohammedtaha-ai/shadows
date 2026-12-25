@@ -210,6 +210,10 @@ pub use project_state::{
     StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking, StateCounts,
     StoppedCause, StoppedHow, TaskCounts, TaskLine, UnreadPart, UnsettledKind, WaitingKind,
 };
+pub use project_state::{
+    ChangeKind, PlanCounts, ProjectRecent, Recent, RecentChange, RecentChanges, RecentPart, Since,
+    UnreadRecent,
+};
 
 pub use code_record::{
     BuildState, CodeFile, CodeHit, CodeOutline, CodeRecord, CodeRecordError, CodeSymbols,

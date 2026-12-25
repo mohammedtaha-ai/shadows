@@ -94,6 +94,7 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::project_state::elements))
         .routes(routes!(crate::project_state::galaxy))
         .routes(routes!(crate::project_state::standing))
+        .routes(routes!(crate::project_state::recent))
         .routes(routes!(crate::code_record::code_where))
         .routes(routes!(crate::code_record::symbols))
         .routes(routes!(crate::code_record::outline))

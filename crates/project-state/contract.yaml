@@ -20,12 +20,16 @@ modules:
   model.rs: the project's state as its readers receive it
   next.rs: the agent's available project steps
   state.rs: composing the project's state from its owners' reads
+  recent/mod.rs: how far each project has come and what came since a look, as its readers receive it
+  recent/read.rs: asking each owner for its part of the recent reading within a bound
+  recent/changes.rs: keeping, of what was recorded since a look, what is still so
   standing/mod.rs: how every project stands, as its readers receive it
   standing/read.rs: asking each owner for its part of the standing within a bound
   standing/place.rs: giving each fact of the standing its project, its list and its order
   standing/assistant.rs: the standing as an AYLUL agent reads it
 
 dependencies:
+  events: "crates/core-events/contract.yaml # recent: newest, last_of, recorded"
   design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions; standing: projects_with_proposals, waiting"
   plans: "crates/core-plans/contract.yaml # live_versions; next and standing: draft_readiness; standing: latest_drafts"
   runs: "crates/core-runs/contract.yaml # progress; next: task, result_phase, hears; standing: standing_tasks, standing_results"
@@ -42,7 +46,8 @@ dependencies:
 
 shapes:
   ProjectState:
-    # Cheap to clone; built once in AppCore's assemble_services after Runs.
+    # Cheap to clone; built once in AppCore's assemble_services after Runs and Events.
+    events: Arc<Events>
     design: Design
     plans: Plans
     runs: Runs
@@ -56,6 +61,7 @@ shapes:
     agents: Arc<Agents>
     workspaces: Workspaces
   AssistantStanding: "The standing cut to the projects one agent may read. Each row carries `link`, its place in the page; what was written in a project stands under `data`, cut to 200 characters (400 for a reason); 50 rows a list, `more` counts the rest; `not_read` names the missing parts without their reasons, which may name another project"
+  Recent: "{ read_at, upto (the newest recorded event it knows of: what `since` names next time), projects: [ProjectRecent] (the project list's order), unread: [UnreadRecent] }; its shapes are in recent/mod.rs; all times are Unix seconds"
   Standing: "{ read_at, projects: [ProjectStanding] (the project list's order, AYLUL's own included and marked assistant), unread: [UnreadPart] }; its shapes and what each list means are in standing/mod.rs; all times are Unix seconds"
   ProjectStateView: "{ project_id, stage, missing, map_revision, parts: [PartState] (map order, at most 200), parts_more, unassigned: [PlanProgress] (at most 20), unassigned_more, gaps: [ElementGap] (at most 100), gaps_more, part?: PartDetail (only when asked), outcomes: [OutcomeProgress] (by outcome id, at most 100), outcomes_more, task_totals: TaskCounts (each live task once), outcome?: OutcomeDelivery (only when asked) }"
   AgentStateView: "ProjectStateView (flattened) plus next: [NextStep]; the MCP project_state answer only, never the HTTP state view"
@@ -85,7 +91,7 @@ shapes:
 functions:
   service:
     new:
-      signature: "(storage: Arc<Storage>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces) -> ProjectState"
+      signature: "(storage: Arc<Storage>, events: Arc<Events>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces) -> ProjectState"
   reads:
     standing_for_assistant:
       signature: "(&self, grant: &Grant) -> Result<AssistantStanding, ProjectStateError>"
@@ -115,6 +121,19 @@ functions:
         judged, or done and failing its latest recheck, is unsettled. What stopped more than 14
         days ago is only counted. Waiting lists what blocks an agent first; every list is then
         by time, then by id.
+    recent:
+      signature: "(&self, since: &[Since]) -> Result<Recent, ProjectStateError>"
+      rule: >
+        Every project at once: when somebody last worked there, its Active plans, the tasks of
+        their live versions counted, and, for a project `since` names, what was recorded after
+        that event sequence and is still so. A done task is told by its mark, a stopped one by
+        its latest attempt, an approved plan while that version is the live one, an accepted
+        decision while it stands, a question while it is open; what was undone, taken up again
+        or answered is left out. The newest 30 are listed and `more` says how many more at
+        least; one project's newest 5000 events are read. Only a failed project list fails it.
+        Each part (activity, turns, plans, tasks, questions, decisions) may take 2 seconds; one
+        that fails is named in unread and its fields are null, never zero. A named project that
+        is gone is left out. Working now is `standing`'s to say.
     agent_state_for:
       signature: "(&self, grant: &Grant, part: Option<&PartId>, outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>"
       rule: >
@@ -189,6 +208,9 @@ agreements:
     tested_by: a_parts_plans_in_the_state_are_its_design_part_plans
 
 obligations:
+  - rule: What came since a look is told once, with its place, while it is still so; what could not be read is named.
+    tested_by: [a_project_tells_what_came_since_the_last_look, what_is_no_longer_so_is_not_told, a_mark_carried_to_the_next_version_is_told_there, past_thirty_changes_only_their_number_is_said, only_somebodys_work_counts_as_the_last_time, a_part_that_is_not_read_is_named_and_the_rest_is_told]
+    note: The tests live in crates/shadows-core/tests/runs_attempts/recent.rs.
   - rule: A part counts its built and planned elements, with confirmed file_only for a pin with no symbol, and its plans count done and not started tasks.
     tested_by: project_state_counts_each_parts_plans_tasks_and_elements
   - rule: A Draft adds nothing; a Draft-only plan is listed with workflow_id none and its draft, and its pins plan no element.
