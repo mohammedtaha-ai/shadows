@@ -336,6 +336,8 @@ pattern to follow, not merely an example.
 | `crates/core-threads/src/store/` | private ThreadsStore persistence | `crates/core-threads/src/store/thread.rs` |
 | `crates/core-threads/src/store/remove.rs` | atomic removal of a planning thread | `crates/core-threads/src/store/remove.rs` |
 | `crates/core-threads/src/store/standing.rs` | the thread facts a read of every project at once needs | `crates/core-threads/contract.yaml` |
+| `crates/core-threads/src/said.rs` | the messages that hold the words a person remembers | `crates/core-threads/contract.yaml` |
+| `crates/core-threads/src/store/said.rs` | the conversations a word search reads | `crates/core-threads/contract.yaml` |
 | `crates/core-operations/src/` | durable operation lifecycle | `crates/core-operations/contract.yaml` |
 | `crates/core-operations/src/model.rs` | durable operation values | `crates/core-operations/contract.yaml` |
 | `crates/core-operations/src/store/` | private operation persistence | `crates/core-operations/contract.yaml` |

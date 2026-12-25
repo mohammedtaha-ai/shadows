@@ -277,6 +277,8 @@ async fn no_get_route_changes_state() {
             path.push_str("?tab=marketplace");
         } else if template == "/api/aylul/usage" {
             path.push_str("?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z");
+        } else if template == "/api/conversations/said" {
+            path.push_str("?words=anything");
         } else if template.ends_with("/code-where") {
             path.push_str("?topic=users");
         } else if template == "/api/attempts/{id}/files"

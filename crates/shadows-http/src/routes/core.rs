@@ -177,6 +177,7 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
         .routes(routes!(crate::planner_switches::designer_extensions))
         .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))
+        .routes(routes!(crate::conversation::said))
         .routes(routes!(crate::entry_pages::entry_page))
         .routes(routes!(crate::entry_pages::projected_entry))
         .routes(routes!(crate::conversation::list_operations))

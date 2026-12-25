@@ -88,6 +88,8 @@ modules:
   store/title.rs: title replacement persistence
   store/records.rs: transaction-local thread reads
   store/standing.rs: thread facts read over every project at once
+  said.rs: matching remembered words against messages
+  store/said.rs: the conversations and messages a word search reads
 
 dependencies:
   projects: crates/core-projects/contract.yaml
@@ -238,6 +240,17 @@ functions:
       signature: "(&self) -> Result<Vec<ThreadBrief>, ThreadsError>"
       # Every live thread of every project by id, hidden and executor threads
       # included: ProjectState's standing read places each fact with it.
+    said:
+      signature: "(&self, words: &str, from: Option<&str>) -> Result<Said, ThreadsError>"
+      # What the person or an agent wrote (UserMessage by a User, AgentMessage) that holds every
+      # word. The conversation last written in first, its newest message first; 20 messages, 3 of
+      # one conversation. Nothing is indexed: the messages are read 200 at a time through the
+      # reader pool, and no conversation is begun after 400 ms: `next` is where to go on, null at
+      # the end. Dropping the call ends it. Fewer than two letters is InvalidCommand.
+      # Never read: a removed conversation or project, hidden threads, executors' threads, any
+      # other entry kind, and what a fork copied from a source that still stands.
+      # Arabic vowel marks, hamzas and endings do not count; the excerpt is as it was written and
+      # its marks count UTF-16 units.
   model:
     as_str:
       signature: "(self) -> &'static str"

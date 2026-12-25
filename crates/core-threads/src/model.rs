@@ -423,3 +423,48 @@ impl ThreadEntryId {
         Self::from_stored(id)
     }
 }
+
+/// The messages found for some words, the conversation last written in first and its newest
+/// message first.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct Said {
+    pub hits: Vec<SaidHit>,
+    /// The search ended before the oldest conversation: give this as `from` to go on. Null when
+    /// every one was searched.
+    #[schema(required)]
+    pub next: Option<String>,
+}
+
+/// One message that holds the words.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SaidHit {
+    pub project_id: ProjectId,
+    pub thread_id: ThreadId,
+    /// The conversation's title.
+    pub title: String,
+    /// The AYLUL agent whose conversation it is; null for a project's own.
+    #[schema(required)]
+    pub agent: Option<String>,
+    pub ordinal: i64,
+    pub by: SaidBy,
+    /// When it was written.
+    pub at: String,
+    /// The part of it around the words, as it was written.
+    pub excerpt: String,
+    /// Where the words stand in `excerpt`, in order.
+    pub marks: Vec<SaidMark>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SaidBy {
+    Person,
+    Agent,
+}
+
+/// A stretch of a text, counted in UTF-16 units as a page counts its strings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SaidMark {
+    pub start: u32,
+    pub length: u32,
+}

@@ -51,6 +51,7 @@ modules:
   transport.rs: shared HTTP request execution
   streams.rs: origin-bound connection controls and SSE envelopes
   entry_pages.rs: GET projected history by cursor or entry id
+  conversation.rs: a thread's entries and turns, and GET /api/conversations/said, which calls Threads::said and answers Said
   sse.rs: Events stream framing through private handlers
   routes/mod.rs: the order route groups mount in
   routes/core.rs: Core's route groups

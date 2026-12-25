@@ -195,7 +195,7 @@ pub use codebase::{
     MAX_FILE_BYTES, ProjectFile, SaveOutcome, ServerState, ServerStatus,
 };
 
-pub use core_threads::{EntryPage, EntryWindow, ThreadsError};
+pub use core_threads::{EntryPage, EntryWindow, Said, SaidBy, SaidHit, SaidMark, ThreadsError};
 
 pub use core_design::DesignError;
 
