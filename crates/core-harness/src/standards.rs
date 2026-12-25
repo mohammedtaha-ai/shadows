@@ -1,4 +1,4 @@
-//! One job: rendering effective standards for the Planner.
+//! Render effective project standards for the Planner and designer.
 
 use core_standards::{EffectiveStandards, ExceptionEnd, Presence};
 

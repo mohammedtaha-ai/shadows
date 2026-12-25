@@ -390,6 +390,9 @@ impl Setups {
             .await
             .map_err(|e| e.to_string())?
             == ToolAccess::Full;
+        let effective = Standards::effective_in(&mut snapshot, project)
+            .await
+            .map_err(|e| e.to_string())?;
         snapshot.commit().await.map_err(|e| e.to_string())?;
         let mut extra_mcp = Vec::new();
         let mut setup = SessionSetup {
@@ -410,6 +413,7 @@ impl Setups {
             .await
             .map_err(|e| e.to_string())?;
         let mut append = instructions.base_prompt.trim_end().to_owned();
+        append.push_str(&format!("\n\n{}", Harness::render(&effective)));
         if *offer == DesignOrigin::Linked {
             append.push_str(
                 "\n\nThe project's Planner opened this conversation and reads what comes of it. \
@@ -486,7 +490,7 @@ impl Setups {
                 Held {
                     grant: Some(grant.id),
                     instructions: None,
-                    standards: None,
+                    standards: Some(effective.pin()),
                     withheld: None,
                     pending: None,
                 },
