@@ -170,7 +170,7 @@ pub fn validate_env_name(name: &str) -> Result<(), CoreError> {
 
 pub use core_providers::ProvidersError;
 
-pub use core_projects::ProjectsError;
+pub use core_projects::{ProjectsError, RepositorySettings};
 
 pub use core_usage::UsageError;
 

@@ -94,7 +94,7 @@ pub struct ContextFacts {
 }
 
 pub(crate) struct Setups {
-    storage: Arc<Storage>,
+    pub(super) storage: Arc<Storage>,
     instructions: Instructions,
     grants: core_grants::Grants,
     mcp_url: Option<String>,
@@ -538,7 +538,8 @@ impl Setups {
             full,
             tools: ExecutorSession::tools(harness).filter(|_| !full),
             // The project's settings and not the person's: an executor carries out one task,
-            // and every plugin the person has would ride in each task's context.
+            // and every plugin the person has would ride in each task's context. `keep_out`
+            // takes them away again while the person has not accepted what they start.
             setting_sources: full.then(|| vec!["project".into(), "local".into()]),
             permissions: vec![],
             plugins: vec![],
@@ -760,7 +761,7 @@ impl Setups {
     /// The project's `CLAUDE.md` in the session's directory: a regular file,
     /// not a symlink, of at most 64 KiB, in UTF-8. Anything else is skipped
     /// and logged with its reason.
-    fn claude_md(project: &ProjectId, cwd: &Path) -> Option<String> {
+    pub(super) fn claude_md(project: &ProjectId, cwd: &Path) -> Option<String> {
         let path = cwd.join("CLAUDE.md");
         let read = || -> Result<String, &'static str> {
             let meta = std::fs::symlink_metadata(&path).map_err(|e| match e.kind() {

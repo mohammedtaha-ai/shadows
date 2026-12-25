@@ -168,6 +168,10 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
         .routes(routes!(crate::planner_switches::set_extension))
         .routes(routes!(crate::planner_switches::set_claude_md))
         .routes(routes!(crate::planner_switches::set_agent_tools))
+        .routes(routes!(
+            crate::planner_switches::repository_settings,
+            crate::planner_switches::accept_repository_settings
+        ))
         .routes(routes!(crate::planner_switches::designer_extensions))
         .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))

@@ -34,6 +34,7 @@ pub use owners::AylulOwners;
 mod profile_home;
 mod reading;
 pub use reading::AssistantTold;
+mod repository_settings;
 mod sessions;
 mod settings;
 mod setup;
@@ -413,6 +414,7 @@ impl Harness {
         let live = slot.lock().await;
         if let Some(item) = live.as_ref() {
             choices.capabilities = item.opened.connection().prompt_capabilities();
+            choices.repository_settings = item.opened.repository_settings;
         }
         // A busy session has not applied a deferred pick. An idle session's
         // reported mode can differ because its model moved it.

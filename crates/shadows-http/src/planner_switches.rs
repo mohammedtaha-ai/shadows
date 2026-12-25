@@ -5,7 +5,8 @@ use axum::{
     extract::{Path, State},
 };
 use shadows_core::{
-    AgentExtensions, AgentItem, DesignerExtensions, ExtensionKind, Project, ProjectId, ToolAccess,
+    AgentExtensions, AgentItem, DesignerExtensions, ExtensionKind, Project, ProjectId,
+    RepositorySettings, ToolAccess,
 };
 
 /// The library's skills and MCP servers, each with whether this project's
@@ -84,6 +85,57 @@ pub(super) async fn set_agent_tools(
             .set_agent_tools(b.command_id, &id, b.tools)
             .await?,
     ))
+}
+
+/// What the Claude Code settings a repository carries would start in this project's sessions or
+/// let them do unasked, and whether the person accepted exactly that. Nothing listed is run.
+#[utoipa::path(get,path="/api/projects/{id}/repository-settings",tag="projects",
+    operation_id="project_repository_settings",
+    params(("id"=ProjectId,Path)),responses((status=200,body=RepositorySettings),
+        (status=404,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn repository_settings(
+    State(s): State<AppState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<RepositorySettings>, Failure> {
+    Ok(Json(s.core.projects().repository_settings(&id).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct AcceptRepositorySettings {
+    command_id: String,
+    /// The `digest` the person was shown; `null` takes back whatever they answered.
+    #[schema(required)]
+    digest: Option<String>,
+    /// They say no to that content: it is not loaded, and nothing asks about it again.
+    #[serde(default)]
+    refuse: bool,
+}
+
+/// Lets the project's sessions load those settings as they were shown, or says no to them. One
+/// changed byte asks again. An open conversation follows at its next message.
+#[utoipa::path(put,path="/api/projects/{id}/repository-settings",tag="projects",
+    operation_id="accept_project_repository_settings",
+    params(("id"=ProjectId,Path)),request_body=AcceptRepositorySettings,
+    responses((status=200,body=RepositorySettings),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=422,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn accept_repository_settings(
+    State(s): State<AppState>,
+    Path(id): Path<ProjectId>,
+    EnvJson(b): EnvJson<AcceptRepositorySettings>,
+) -> Result<Json<RepositorySettings>, Failure> {
+    let projects = s.core.projects();
+    Ok(Json(match b.digest {
+        Some(digest) if b.refuse => {
+            projects
+                .refuse_repository_settings(b.command_id, &id, digest)
+                .await?
+        }
+        digest => {
+            projects
+                .accept_repository_settings(b.command_id, &id, digest)
+                .await?
+        }
+    }))
 }
 
 #[utoipa::path(get,path="/api/projects/{id}/codex-designer-extensions",tag="projects",

@@ -76,8 +76,9 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # in the ACP server list; AYLUL sends only its enabled MCP items. HTTP headers and stdio
 # environment values are omitted from MCP setup Debug output.
 # Extensions' resolved MCP snapshots carry per-agent rules beside transport facts.
-# Every new, resumed or forked Planner session sends PLANNER_TOOLS,
-# settingSources [] and strictMcpConfig true (the three planner_mcp opening tests).
+# In a `focused` project every new, resumed or forked Planner session sends PLANNER_TOOLS,
+# settingSources [] and strictMcpConfig true; a `full` one sends none of them, but for the
+# repository's own settings below (the three planner_mcp opening tests).
 # Harness opens AYLUL and Planner sessions with PermissionPolicy::Ask (a Codex Planner holds its
 # approvals the same way) and an executor with Refuse. PLANNER_TOOLS ends with Bash, the
 # Planner's shell; what its program asks about waits for the person. prompt.txt says the shell is
@@ -1096,6 +1097,18 @@ obligations:
       The session's event lease is exclusive. A turn started while another
       holder owns it waits for the give-back and collects only its own output.
     tested_by: a_turn_started_during_a_session_hold_keeps_its_output
+
+  - rule: >
+      A Claude Code session of a `full` project loads the settings its folder carries only
+      while the person has accepted exactly them (Projects::repository_settings_for_session,
+      read for the folder the process gets). Otherwise `keep_out` sends `settingSources ["user",
+      "local"]`, or `["local"]` for an executor, and appends CLAUDE.md as text; `local`, where Claude
+      Code keeps the person's own lasting answers, goes too when that file counts. Their state is part of the live
+      session's stamp, so an idle conversation is opened again at its next turn when they
+      change, are accepted or are withdrawn; a running turn or background task is not cut
+      short. `choices` says `repository_settings` loaded or withheld, and nothing when none
+      would start anything. Codex and AYLUL sessions never read them.
+    tested_by: a_session_loads_the_repositorys_settings_only_as_the_person_accepted_them
 
   - rule: >
       One pool. `Sessions` writes through the core's `Arc<Storage>`, never a

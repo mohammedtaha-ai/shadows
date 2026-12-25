@@ -580,6 +580,8 @@ obligations:
     tested_by: [a_check_names_the_task_that_left_files, a_held_scope_names_the_attempt_blocking_the_check, a_file_edited_after_a_stop_is_not_the_stopped_tasks, a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file]
   - rule: An attempt's file list says where it was read from, and never lists a path outside its writes or a file its contract only reads.
     tested_by: [a_running_attempt_lists_what_it_changed_so_far, a_committed_attempt_lists_its_commit, a_stopped_attempt_lists_its_save, a_failed_save_lists_what_was_left, an_attempt_that_changed_nothing_lists_nothing]
+  - rule: No git call of Shadows' starts a program the repository names - a hook file, a hook or a file watcher in its configuration, a signing or a diff program. The content filters of its configuration still run where git reads or writes a file.
+    tested_by: [a_save_runs_no_hook_the_repository_holds]
   - rule: A folder must be git; dirty writes refuse Start unless the task's latest attempt across versions ended without a commit and released its scope. The new executor is told which files remain.
     tested_by: [start_refuses_a_folder_that_is_not_git, start_refuses_uncommitted_changes_in_writes]
   - rule: A project agent makes a folder without git a repository with a first commit in Shadows' name of the files the folder holds, without what git ignores and Code's secret and dependency files, which stay in the folder untracked and out of git status; an empty folder gets an empty commit; no project file is written, and Start may run after; a folder inside a repository and an executor grant are refused.

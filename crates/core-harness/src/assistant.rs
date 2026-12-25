@@ -200,7 +200,7 @@ impl super::Harness {
 /// Resolve the folder at opening, so a moved or deleted one fails instead of
 /// running in the daemon's own working directory, or in the project's in place
 /// of the thread's own.
-fn workspace(context: &TurnContext) -> Result<PathBuf, String> {
+pub(super) fn workspace(context: &TurnContext) -> Result<PathBuf, String> {
     let Some(dir) = &context.folder else {
         return Err(
             "the project has no directory: it was created before projects owned one".into(),

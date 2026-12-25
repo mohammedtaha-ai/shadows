@@ -288,6 +288,18 @@ pub async fn patch(app: &App, path: &str, body: Value) -> (u16, Value) {
     call(app, "PATCH", path, Some(body)).await
 }
 
+/// The person accepts what the settings above the project's folder would start: a test's folder
+/// stands inside a repository that has a `.mcp.json` of its own.
+pub async fn accept_repository_settings(app: &App) {
+    let path = format!("/api/projects/{}/repository-settings", app.project);
+    let found: Value = get_json(app, &path).await;
+    let body = json!({ "command_id": fresh_command(), "digest": found["digest"] });
+    let (status, now) = call(app, "PUT", &path, Some(body)).await;
+    assert_eq!(status, 200, "{now}");
+    assert_eq!(now["digest"], found["digest"]);
+    assert_eq!(now["accepted"], !now["digest"].is_null());
+}
+
 pub async fn get_json<T: DeserializeOwned>(app: &App, path: &str) -> T {
     let (status, body) = call(app, "GET", path, None).await;
     assert_eq!(status, 200, "GET {path}: {body}");

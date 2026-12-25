@@ -1,5 +1,5 @@
 //! Owning the live adapter cache at session opening.
-use super::assistant::Opening;
+use super::assistant::{Opening, workspace};
 use super::commands::Commands;
 use super::offers::Offers;
 use super::sessions::{OpenError, OpenSession, Sessions};
@@ -28,8 +28,8 @@ pub(super) struct Live {
     pub(super) events: Option<mpsc::UnboundedReceiver<HarnessEvent>>,
     pub(super) last_used: Instant,
     pub(super) window: Option<u32>,
-    /// The project values, the switches and whether an AYLUL agent may read projects, as it
-    /// was opened with.
+    /// The project values, the switches, the repository's settings and whether an AYLUL agent
+    /// may read projects, as it was opened with.
     stamp: String,
     /// A failed replacement stays owned for cleanup but must not serve another prompt.
     usable: bool,
@@ -114,12 +114,17 @@ impl Sessions {
             .executor_for_open(thread, context.kind)
             .map_err(OpenError::Start)?;
         let values = self.project_values(&context).await;
+        let add_ons = self.setups.add_ons.stamp(&context.project_id).await;
         let reads = self.reads(&context).await?;
-        let stamp = format!(
-            "{}|{}|{reads}",
-            values.stamp(),
-            self.setups.add_ons.stamp(&context.project_id).await
-        );
+        let stamp = |settings: &core_projects::RepositorySettings| {
+            format!("{}|{add_ons}|{reads}|{}", values.stamp(), settings.stamp())
+        };
+        // A folder that is gone holds no settings; what opens there says it is gone.
+        let now = stamp(&match workspace(&context) {
+            Ok(folder) => (self.setups.repository_settings(&context, &folder).await)
+                .map_err(OpenError::Start)?,
+            Err(_) => Default::default(),
+        });
         let mut fallback = None;
         loop {
             let replacement = fallback
@@ -161,7 +166,7 @@ impl Sessions {
             if let Some(current) = live.as_mut() {
                 // A variable or a secret the person just set reaches the conversation that
                 // asked for it: an idle session opened without it is opened again, resumed.
-                let outdated = current.stamp != stamp
+                let outdated = current.stamp != now
                     && current.events.is_some()
                     && current.opened.connection.held_permissions().is_empty()
                     && !self.tasks.running(thread);
@@ -214,6 +219,9 @@ impl Sessions {
                 aylul_usage,
                 window,
             } = self.opening(&context, remembered.model.as_deref()).await?;
+            // Read again in the very folder the process gets: this read decides what it loads.
+            let repository = (self.setups.repository_settings(&context, &cwd).await)
+                .map_err(OpenError::Start)?;
             if let Some((models, default)) = &aylul_models {
                 if !remembered
                     .model
@@ -341,6 +349,13 @@ impl Sessions {
                     self.let_read(thread, &context.project_id, &mut setup)
                         .await?;
                 }
+                let repository_settings = super::setup::Setups::keep_out(
+                    &mut setup,
+                    &repository,
+                    &context.project_id,
+                    context.kind,
+                    &cwd,
+                );
                 // A request still waiting at the deadline answers nothing; what the
                 // harness last logged is then the only reason there is.
                 let said = connection.clone();
@@ -381,6 +396,7 @@ impl Sessions {
                         connection,
                         generation: self.generations.fetch_add(1, Ordering::Relaxed),
                         account: None,
+                        repository_settings,
                     };
                     let mut offered = self.offers.record(thread, &session.options);
                     if let Some((models, default)) = &aylul_models {
@@ -459,7 +475,7 @@ impl Sessions {
                 events: Some(rx),
                 last_used: Instant::now(),
                 window,
-                stamp: stamp.clone(),
+                stamp: stamp(&repository),
                 usable: true,
             });
             if let Some(selected) = selected_model

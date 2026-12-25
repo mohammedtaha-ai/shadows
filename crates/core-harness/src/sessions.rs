@@ -104,6 +104,8 @@ pub struct OpenSession {
     pub(super) generation: u64,
     /// The account the session was opened under; `None` when it is unknown.
     pub account: Option<shadows_agent::AccountKey>,
+    /// What it did with the settings its folder carries.
+    pub(super) repository_settings: Option<shadows_agent::choices::RepositorySettingsUse>,
 }
 
 impl OpenSession {

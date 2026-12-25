@@ -32,6 +32,21 @@ pub struct SessionChoices {
     pub efforts: Vec<Choice>,
     pub modes: Vec<Choice>,
     pub current: TurnSettings,
+    /// Absent when the project's folder has no Claude Code settings that would start or allow
+    /// anything, and for a session that never reads them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository_settings: Option<RepositorySettingsUse>,
+}
+
+/// What this session did with the Claude Code settings its folder carries: the hooks, servers
+/// and helpers a repository can start by itself, and what it lets the agent do unasked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RepositorySettingsUse {
+    /// The person accepted them, and the session has them.
+    Loaded,
+    /// Found and left out: the person has not accepted what they hold now.
+    Withheld,
 }
 
 /// The ACP `configId` of each setting, found by its category: the harness
@@ -174,6 +189,7 @@ impl Offered {
             efforts: self.efforts.clone(),
             modes,
             current: self.current.clone(),
+            repository_settings: None,
         }
     }
 }

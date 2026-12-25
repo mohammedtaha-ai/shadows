@@ -253,6 +253,7 @@ async fn a_designer_keeps_its_cli_unless_the_person_holds_it() {
     let tmp = tempfile::tempdir().unwrap();
     let a = server(tmp.path()).await.app;
     let (_, _, thread) = roles(&a, NativeCli::ClaudeCode, NativeCli::ClaudeCode).await;
+    app::accept_repository_settings(&a).await;
     let options = || async {
         let done =
             app::start_and_finish_on(&a, thread.as_str(), "report", app::default_settings()).await;

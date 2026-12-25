@@ -174,6 +174,7 @@ async fn project_dir(app: &App) -> std::path::PathBuf {
 #[tokio::test]
 async fn a_session_opens_with_shadows_mcp_instructions_and_the_pre_approval() {
     let l = listening_app().await;
+    app::accept_repository_settings(&l.app).await;
     let r = report(&l.app).await;
     assert_unheld(&r);
 
@@ -326,6 +327,7 @@ async fn reopening_after_idle_issues_a_new_grant_and_revokes_the_old() {
         ..acp::test_config()
     })
     .await;
+    app::accept_repository_settings(&l.app).await;
     let first = report(&l.app).await;
     let started = reply(&l.app, r#"mcp draft_start {"title":"Login","goal":"g"}"#).await;
     assert!(started.contains("workflow_id"), "{started}");
@@ -649,6 +651,7 @@ async fn instructions_saved_after_the_session_opened_reach_its_first_turn() {
 #[tokio::test]
 async fn a_forks_first_turn_gets_instruction_and_continue_plan_blocks() {
     let l = listening_app().await;
+    app::accept_repository_settings(&l.app).await;
     let body = "Keep every task under a day.";
     save_instructions(&l.app, "i1", body).await;
     report(&l.app).await;

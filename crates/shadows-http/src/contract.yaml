@@ -109,6 +109,13 @@ planner_switches: >
   planner_switches::the_routes_list_and_switch_a_project_s_items,
   planner_switches::the_routes_refuse_a_plugin_and_an_unknown_project and
   planner_switches::the_claude_md_route_sets_the_project.
+repository_settings: >
+  GET /api/projects/{id}/repository-settings calls Projects::repository_settings. PUT on that
+  path with { command_id, digest } calls Projects::accept_repository_settings: the digest the
+  person was shown, or null to take their answer back; with `refuse: true` it calls
+  Projects::refuse_repository_settings. Both answer RepositorySettings. A digest that no
+  longer names the files is 422 SETTING_NOT_OFFERED with the reason in `detail`. No MCP tool
+  reaches either.
 agent_setup: >
   GET /api/projects/{id}/agent-setup calls Projects::agent_setup.
   PUT on that path calls Projects::set_agent_setup with the person's command and action.

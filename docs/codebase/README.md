@@ -68,6 +68,7 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/signal.rs` | live plan-show vocabulary | `crates/core-plans/contract.yaml` |
 | `crates/core-harness/src/owners.rs` | harness configuration dependencies | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/live.rs` | live adapter opening | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/repository_settings.rs` | keeping a repository's own settings out of a session until the person accepts them | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/tasks.rs` | session background task state | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/permissions.rs` | live permission commands | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/store/permission.rs` | permission command persistence | `crates/core-harness/contract.yaml` |
