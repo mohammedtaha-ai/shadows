@@ -48,7 +48,7 @@ export function SavingSwitch<T>({ name, description, enabled, request, send, onS
   return (
     <div className="surface-panel space-y-2 rounded-lg p-3">
       <label className="flex items-center justify-between gap-3 text-sm">
-        <span>{name}</span>
+        <span><bdi>{name}</bdi></span>
         <input
           type="checkbox"
           role="switch"
@@ -61,7 +61,7 @@ export function SavingSwitch<T>({ name, description, enabled, request, send, onS
           }}
         />
       </label>
-      <p className="text-xs text-muted-foreground">{description}</p>
+      <p className="text-xs text-muted-foreground"><bdi>{description}</bdi></p>
       {toggle.error && <ErrorLine error={toggle.error} />}
       {children}
     </div>

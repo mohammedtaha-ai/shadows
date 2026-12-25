@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { savePersonAnswer, type Person } from '@/api/person'
 import { I18nProvider } from '@/i18n'
-import { heldProject, projectFixture } from '@/test/contract-fixtures'
+import { claudeHarness, codexHarness, heldProject, projectFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
 import { ConfirmPanel } from '../confirm-panel'
@@ -91,6 +91,26 @@ describe('project settings language', () => {
     expect(shown.length).toBeGreaterThan(label.length)
     // Product and protocol names stay as they are; nothing else is in Latin letters.
     expect(shown.replace(/Claude Code|Codex|Shadows|MCP/g, '')).not.toMatch(/[A-Za-z]/)
+  })
+
+  it('keeps the English names and reasons inside an Arabic line in their own direction', async () => {
+    const isolated = () => [...document.querySelectorAll('main bdi')].map(part => part.textContent)
+    const undecided = { ...codexHarness, kind: 'next-cli', label: 'Next CLI (beta)', modes: [], initial_mode: null }
+    await openPage('ar', '/projects/p1/settings?section=modes', { 'GET /api/harnesses': [claudeHarness, undecided] })
+    await until(() => text().includes('تُحدَّد الأوضاع عند تفعيل Next CLI (beta).'))
+    // Once over the list, once inside the sentence.
+    expect(isolated().filter(name => name === 'Next CLI (beta)')).toHaveLength(2)
+    unmount?.(); unmount = null
+
+    const reason = 'Needs a newer CLI.'
+    const rule = { role: 'planner', scope: 'blocked', enabled: false, applies: 'next_open', effective: 'excluded', reason,
+      item: { key: 'a', name: 'Item a', kind: 'plugin', marketplace: 'my-market', revision: 'r1', scope: 'user', availability: 'ready', installed: true, description: '' } }
+    await openPage('ar', '/projects/p1/settings', {
+      'GET /api/projects': [heldProject],
+      'GET /api/projects/p1/native-access/claude-code': { project_id: 'p1', profile_id: 'profile-a', cli: 'claude-code', revision: 1, complete: true, saved: [], rules: [rule] },
+    })
+    await until(() => text().includes(reason))
+    expect(isolated()).toEqual(expect.arrayContaining(['my-market', reason]))
   })
 
   it('keeps every English text and accessible name under en', async () => {

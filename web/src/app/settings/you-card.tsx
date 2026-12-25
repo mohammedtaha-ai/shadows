@@ -68,9 +68,10 @@ function YouForm({ saved }: { saved: Person | undefined }) {
   }
   return <form onSubmit={submit} aria-label={t('you')} className="space-y-4 rounded-lg border border-border p-4">
     <h2 className="font-medium">{t('you')}</h2>
+    {/* A name goes its own way; an empty field has none yet and starts where the page does. */}
     <fieldset disabled={!saved} className="grid gap-4">
-      <label className="grid gap-1 text-sm">{t('yourName')}<Input aria-label={t('yourName')} value={value.name} onChange={event => { const name = event.target.value; setEdited(current => ({ ...current, name })) }} /></label>
-      <label className="grid gap-1 text-sm">{t('callsYou')}<Input aria-label={t('callsYou')} value={value.calls} onChange={event => { const calls = event.target.value; setEdited(current => ({ ...current, calls })) }} /></label>
+      <label className="grid gap-1 text-sm">{t('yourName')}<Input dir={value.name === '' ? undefined : 'auto'} aria-label={t('yourName')} value={value.name} onChange={event => { const name = event.target.value; setEdited(current => ({ ...current, name })) }} /></label>
+      <label className="grid gap-1 text-sm">{t('callsYou')}<Input dir={value.calls === '' ? undefined : 'auto'} aria-label={t('callsYou')} value={value.calls} onChange={event => { const calls = event.target.value; setEdited(current => ({ ...current, calls })) }} /></label>
       <p className="text-xs text-muted-foreground">{t('callsHint')}</p>
       {invalid && <p role="alert">{t(invalid)}</p>}
       {save.error && <ErrorLine error={save.error} />}

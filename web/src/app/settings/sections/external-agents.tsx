@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useRef, useState } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import {
@@ -59,7 +59,7 @@ export function ExternalAgentsSection() {
         </p>
         <label className="block space-y-1 text-sm font-medium">
           <span>{t('connectionName')}</span>
-          <Input type="text" value={name} onChange={event => setName(event.currentTarget.value)}
+          <Input type="text" dir="auto" value={name} onChange={event => setName(event.currentTarget.value)}
             placeholder={t('namePlaceholder')} disabled={connect.isPending || issued !== undefined} />
         </label>
         {projects.isError && <ErrorLine error={projects.error} onRetry={() => void projects.refetch()} />}
@@ -192,8 +192,10 @@ function ConnectionRow({ connection, projects, onRevoked }: {
         <p className="break-words font-medium" dir="auto">{connection.name ?? t('unnamed')}</p>
         <p className="text-xs text-muted-foreground">{t('created', { date: connected })}</p>
         <p className="break-words text-xs text-muted-foreground">
-          {connection.project_ids.map(id => projects?.find(project => project.id === id)?.name
-            ?? (projects ? t('removedProject') : id)).join(t('listSeparator')) || t('noProjectsAllowed')}
+          {connection.project_ids.length === 0 ? t('noProjectsAllowed') : connection.project_ids.map((id, index) => <Fragment key={id}>
+            {index > 0 && t('listSeparator')}
+            <bdi>{projects?.find(project => project.id === id)?.name ?? (projects ? t('removedProject') : id)}</bdi>
+          </Fragment>)}
         </p>
       </div>
       {connection.revoked_at ? <span className="text-xs text-muted-foreground">{t('revoked')}</span> :

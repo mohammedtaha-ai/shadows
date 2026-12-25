@@ -11,7 +11,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
 import { InstructionFields, InstructionsPanel } from './instructions-editor'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
 
 export function DesignerSettings({ projectId, instructionsOpen, onInstructions }: {
@@ -45,7 +45,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
           </details>
           {instructions.data.starter_skills.map(skill => (
             <details key={skill.name} className="surface-panel space-y-2 rounded-lg p-3 text-sm">
-              <summary className="cursor-pointer">{skill.name} · v{skill.version}</summary>
+              <summary className="cursor-pointer"><bdi>{skill.name}</bdi> · <Ltr>{`v${skill.version}`}</Ltr></summary>
               <p className="whitespace-pre-wrap text-xs text-muted-foreground">{skill.body}</p>
             </details>
           ))}
@@ -71,7 +71,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
         </div>
       ))}
       {extensions.data?.unsupported.map(item => (
-        <p key={item.id} className="text-xs text-muted-foreground">{item.name} · {item.reason}</p>
+        <p key={item.id} className="text-xs text-muted-foreground"><bdi>{item.name}</bdi> · <bdi>{item.reason}</bdi></p>
       ))}
       <Button type="button" variant="link" onClick={() => openLibrary()}>{t('addToDesignerLibrary')}</Button>
     </section>

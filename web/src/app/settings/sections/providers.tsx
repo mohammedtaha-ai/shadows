@@ -1,5 +1,6 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { providersQuery, providerPresetsQuery } from '@/api/aylul-profiles'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ export function ProvidersSection({ onUnsavedChange }: { onUnsavedChange?: (unsav
   }, [dirty, onUnsavedChange])
   return <div className="space-y-4">
     {providers.error && <ErrorLine error={providers.error} onRetry={() => void providers.refetch()} />}
-    {step !== 'list' && <Button type="button" variant="ghost" aria-label={t('back')} disabled={dirty} onClick={() => setStep(step === 'setup' && slug === null ? 'choose' : 'list')}>←</Button>}
+    {step !== 'list' && <Button type="button" variant="ghost" aria-label={t('back')} disabled={dirty} onClick={() => setStep(step === 'setup' && slug === null ? 'choose' : 'list')}><ArrowLeft aria-hidden className="rtl:-scale-x-100" /></Button>}
     {step === 'list' && <>
       <Button type="button" onClick={() => { setSlug(null); setStep('choose') }}>{t('addProvider')}</Button>
       {providers.isPending && <SkeletonContent label={t('loadingProviders')} />}
@@ -34,7 +35,7 @@ export function ProvidersSection({ onUnsavedChange }: { onUnsavedChange?: (unsav
           const preset = presetOf(presets.data ?? [], item)
           const name = providerTitle(item, presets.data ?? [])
           return <li key={item.slug} className="flex flex-wrap items-center gap-3 py-3">
-            <span className="flex-1">{name}</span>
+            <span className="flex-1"><bdi>{name}</bdi></span>
             <span className="text-xs text-muted-foreground">{item.key_set ? t(item.models.length === 1 ? 'modelOne' : 'modelMany', { count: item.models.length }) : t('noKey')}</span>
             <span className="text-xs text-muted-foreground">{item.key_set ? t('connected') : t('notSet')}</span>
             <Button variant="outline" size="sm" disabled={!presets.data} onClick={() => {

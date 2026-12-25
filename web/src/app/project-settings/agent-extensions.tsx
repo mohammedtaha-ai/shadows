@@ -84,10 +84,10 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     const label = <>
       <span className="block font-medium"><bdi>{item.name}</bdi></span>
       <span className="block text-xs text-muted-foreground">
-        {group ? <>{item.marketplace} · {t('skillsOf', { n: list.filter(c => c.enabled).length, total: list.length })}</> : item.description || item.marketplace}
+        {group ? <><bdi>{item.marketplace}</bdi> · {t('skillsOf', { n: list.filter(c => c.enabled).length, total: list.length })}</> : <bdi>{item.description || item.marketplace}</bdi>}
       </span>
-      {group && plugin && <span className="block text-xs text-muted-foreground">{item.description}</span>}
-      {reason && reasons.get(reason) === 1 && <span className="block text-xs text-muted-foreground">{reason}</span>}
+      {group && plugin && <span className="block text-xs text-muted-foreground"><bdi>{item.description}</bdi></span>}
+      {reason && reasons.get(reason) === 1 && <span className="block text-xs text-muted-foreground"><bdi>{reason}</bdi></span>}
       {blocked && <span className="block text-xs text-muted-foreground">{t('removeEarlierFirst')}</span>}
     </>
     return <li key={item.key} className="flex items-center gap-3 py-3 text-sm">
@@ -121,7 +121,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     {access.isPending && <p role="status" className="text-xs">{t('loadingAccess')}</p>}
     {access.error && <><ErrorLine error={access.error} /><Button size="sm" variant="outline" onClick={() => void access.refetch()}>{t('retryAccess')}</Button></>}
     {data && <>
-      {data.reason && <p role="status" className="text-xs text-muted-foreground">{data.reason}</p>}
+      {data.reason && <p role="status" className="text-xs text-muted-foreground"><bdi>{data.reason}</bdi></p>}
       {message && <p role="status" className="text-xs">{message}</p>}
       {pending && <Button size="sm" disabled={busy}
         onClick={() => void save(pending)}>{t('retrySave')}</Button>}
@@ -129,7 +129,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
       {plugin && <Button variant="outline" size="sm" onClick={() => setDetail(undefined)}>
         <ArrowLeft className="rtl:-scale-x-100" aria-hidden />{t('backToAccess')}</Button>}
       {shared.map(([reason,n]) => <p key={reason} className="border-s-2 border-border ps-3 text-xs text-muted-foreground">
-        {reason} <span>{t('itemsCount', { n })}</span>
+        <bdi>{reason}</bdi> <span>{t('itemsCount', { n })}</span>
       </p>)}
       {section(t('plugins'), plugin ? [plugin] : plugins)}
       {section(t('skills'), plugin ? children(plugin.item.key) : standalone)}

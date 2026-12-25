@@ -1,6 +1,7 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
+import { ArrowLeft } from 'lucide-react'
 import { agentsQuery, providersQuery, providerPresetsQuery } from '@/api/aylul-profiles'
 import { Button } from '@/components/ui/button'
 import { providerTitle } from '@/app/agents'
@@ -30,7 +31,7 @@ export function AgentsSection() {
   // After a failed refresh the list, or the form being filled in, stays under the reason.
   if (slug === 'new' || selected) return <div className="space-y-4">
     {unread}
-    <Button type="button" variant="ghost" aria-label={t('back')} onClick={onDone}>←</Button>
+    <Button type="button" variant="ghost" aria-label={t('back')} onClick={onDone}><ArrowLeft aria-hidden className="rtl:-scale-x-100" /></Button>
     <AgentForm key={slug} slug={slug === 'new' ? null : slug!} onDone={onDone} />
   </div>
   return <div className="space-y-4">
@@ -40,8 +41,8 @@ export function AgentsSection() {
     {agents.isPending && <SkeletonContent label={t('loadingAgents')} />}
     {live && <ul aria-label={t('savedAgents')} className="divide-y divide-border">
       {live.map(agent => <li key={agent.slug} className="flex flex-wrap items-start gap-3 py-3">
-        <span className="flex flex-1 items-center gap-2"><ColorDot id={agent.character_color} />{agent.name}{capabilities.companion && binding?.agent === agent.slug && <span className="rounded bg-secondary px-1 text-xs">{t('companion')}</span>}</span>
-        <span className="text-sm text-muted-foreground">{(() => { const provider = providers.data?.find(provider => provider.slug === agent.provider); return provider ? providerTitle(provider, presets.data ?? []) : agent.provider })()}</span>
+        <span className="flex flex-1 items-center gap-2"><ColorDot id={agent.character_color} /><bdi>{agent.name}</bdi>{capabilities.companion && binding?.agent === agent.slug && <span className="rounded bg-secondary px-1 text-xs">{t('companion')}</span>}</span>
+        <span className="text-sm text-muted-foreground"><bdi>{(() => { const provider = providers.data?.find(provider => provider.slug === agent.provider); return provider ? providerTitle(provider, presets.data ?? []) : agent.provider })()}</bdi></span>
         <span className="text-xs text-muted-foreground"><Ltr>{agent.default_model}</Ltr></span>
         <Button type="button" variant="outline" size="sm" onClick={() => open('agents', agent.slug)}>{t('edit')}</Button>
         <DeleteAgent compact slug={agent.slug} name={agent.name} onDone={onDone} />

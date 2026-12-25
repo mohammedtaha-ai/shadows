@@ -94,6 +94,32 @@ it('shows Agents in Arabic with the agent and model unchanged', async () => {
   expect(document.querySelector('ul[aria-label="الوكلاء المحفوظون"]')).not.toBeNull()
 })
 
+it('points the way back to the right in Arabic, and keeps an English name in its own direction', async () => {
+  // A name of its own direction does not pull the Arabic around it out of order.
+  const isolated = (name: string) => [...document.querySelectorAll('li bdi')].some(part => part.textContent === name)
+  const back = () => document.querySelector('button[aria-label="رجوع"]')
+  await open('providers', person('ar'))
+  await until(() => isolated('Test'))
+  act(() => [...document.querySelectorAll('button')].find(item => item.textContent === 'إضافة مزوّد')!.click())
+  await until(() => back() !== null)
+  // A typed arrow always points left; the icon is turned round.
+  expect(back()!.textContent).toBe('')
+  expect(back()!.querySelector('svg')!.getAttribute('class')).toContain('rtl:-scale-x-100')
+  unmount?.(); unmount = null
+  await open('agents', person('ar'))
+  await until(() => isolated('AYLUL') && isolated('Test'))
+  act(() => [...document.querySelectorAll('button')].find(item => item.textContent === 'وكيل جديد')!.click())
+  await until(() => back() !== null)
+  expect(back()!.textContent).toBe('')
+  expect(back()!.querySelector('svg')!.getAttribute('class')).toContain('rtl:-scale-x-100')
+})
+
+it('lets a name go its own way while it is typed', async () => {
+  await open('account', person('ar'))
+  await until(() => input('اسمك') !== null)
+  expect([input('اسمك')!.dir, input('ما يناديك به AYLUL')?.dir]).toEqual(['auto', 'auto'])
+})
+
 it('keeps the English text under en', async () => {
   await open('providers', person('en'))
   await until(() => text().includes('Test'))

@@ -70,10 +70,10 @@ export function ProjectModes({ project }: { project: Project }) {
         const modes = allowed[h.kind] ?? []
         return (
           <fieldset key={h.kind} className="space-y-1.5">
-            <legend className="text-xs text-muted-foreground">{h.label}</legend>
+            <legend className="text-xs text-muted-foreground"><bdi>{h.label}</bdi></legend>
             {h.modes.length === 0 ? (
               <p className="text-xs text-faint-foreground">
-                {t('modesDecidedBefore')}{h.label}{t('modesDecidedAfter')}
+                {t('modesDecidedBefore')}<bdi>{h.label}</bdi>{t('modesDecidedAfter')}
               </p>
             ) : (
               <>
@@ -90,7 +90,7 @@ export function ProjectModes({ project }: { project: Project }) {
                 ))}
                 {modes.length === 0 && (
                   <p className="text-xs text-destructive-foreground">
-                    {t('noModeLeftBefore')}{h.label}{t('noModeLeftAfter')}
+                    {t('noModeLeftBefore')}<bdi>{h.label}</bdi>{t('noModeLeftAfter')}
                   </p>
                 )}
               </>

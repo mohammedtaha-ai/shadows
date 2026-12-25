@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalView } from '@/api/terminals'
+import { terminalsQuery, type TerminalView } from '@/api/terminals'
 import { answers } from '@/test/fake-daemon'
 import { type Answer, startApp, type TestApp, until } from '@/test/test-app'
 
@@ -72,7 +72,7 @@ describe('closing a terminal', () => {
         : Response.json([terminal(1)]),
     })
     down = true
-    await act(async () => { await view.queryClient.refetchQueries({ queryKey: ['project-terminals', 'p1'] }) })
+    await act(async () => { await view.queryClient.refetchQueries(terminalsQuery('p1')) })
     await until(() => view.text().includes('database is locked'))
     expect(drawn()).toBe('Terminal 1')
   })

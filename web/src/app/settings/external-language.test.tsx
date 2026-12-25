@@ -21,11 +21,11 @@ let unmount: (() => void) | null = null
 afterEach(() => { unmount?.(); unmount = null; vi.unstubAllGlobals() })
 
 /** Mounts the real routes under the real provider over a saved person. */
-async function open(saved: Person) {
+async function open(saved: Person, held = connection) {
   const routes: Record<string, unknown> = {
     ...answers({ person: saved }),
     'GET /api/projects': [projectFixture],
-    'GET /api/external-connections': [connection],
+    'GET /api/external-connections': [held],
   }
   vi.stubGlobal('fetch', async (request: Request) => {
     const answer = routes[`${request.method} ${new URL(request.url).pathname}`]
@@ -64,6 +64,13 @@ it('shows the section in Arabic and keeps the scripts and urls left-to-right', a
   expect(pres.length).toBeGreaterThan(0)
   expect(pres.every(pre => pre.getAttribute('dir') === 'ltr')).toBe(true)
   expect(pres[0]!.textContent).toBe(connection.wait_url)
+})
+
+it('keeps each project of a connection in its own direction, in the order it was given', async () => {
+  await open(person('ar'), { ...connection, project_ids: ['p1', 'gone'] })
+  await until(() => text().includes(`${projectFixture.name}، مشروع محذوف`))
+  expect([...document.querySelectorAll('li bdi')].map(name => name.textContent)).toEqual([projectFixture.name, 'مشروع محذوف'])
+  expect(document.querySelector<HTMLInputElement>('form input[type="text"]')!.dir).toBe('auto')
 })
 
 it('shows the same section in English with the text unchanged', async () => {
