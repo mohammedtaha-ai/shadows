@@ -96,7 +96,15 @@ export function receiveFirst(threadId: string, first: CarriedSend): void {
     text: [first.text, message.text].filter(Boolean).join('\n\n'),
     pending: first.attempt, planId: first.planId, carried: first.attempt, pictures: first.images?.length ?? 0,
   })
+  // Said again, they are the same message, and leave the box once it went.
+  if (first.spoken) message.waiting.set(first.text, first.attempt)
   save(message)
+}
+
+/** Puts what stood typed in a draft in the box of the conversation that words said aloud there made. */
+export function receiveTyped(threadId: string, text: string): void {
+  const message = messageOf(threadId)
+  change(message, { text: [message.text, text].filter(Boolean).join('\n\n') })
 }
 
 /** The conversation's message as it was left, or the draft's. */

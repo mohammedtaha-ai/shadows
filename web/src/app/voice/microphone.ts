@@ -2,16 +2,28 @@
 import { VoiceError } from './voice-error'
 import { toWav } from './wav'
 
+interface Recording {
+  readonly recorder: MediaRecorder
+  readonly chunks: Blob[]
+  /** Also when the recorder stops by itself, as it does with its microphone. */
+  readonly stopped: Promise<void>
+}
+
 export class Microphone {
+  /** Told when the microphone goes away while it is open. What it recorded can still be finished. */
+  onLost: () => void
   private readonly stream: MediaStream
   private readonly context: AudioContext
   private readonly analyser: AnalyserNode
   private readonly samples: Float32Array<ArrayBuffer>
-  private recorder: MediaRecorder | null = null
-  private chunks: Blob[] = []
+  private recording: Recording | null = null
+  private closed = false
 
-  private constructor(stream: MediaStream) {
+  private constructor(stream: MediaStream, onLost: () => void) {
     this.stream = stream
+    this.onLost = onLost
+    // Our own `stop` never fires it: the device was unplugged, or its permission taken back.
+    for (const track of stream.getTracks()) track.onended = () => this.onLost()
     this.context = new AudioContext()
     this.analyser = this.context.createAnalyser()
     this.analyser.fftSize = 1024
@@ -19,17 +31,18 @@ export class Microphone {
     this.context.createMediaStreamSource(stream).connect(this.analyser)
   }
 
-  static async open(): Promise<Microphone> {
+  static async open(onLost: () => void = () => {}): Promise<Microphone> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new VoiceError('cannotRecord')
     }
     try {
       return new Microphone(await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
-      }))
+      }), onLost)
     } catch (error) {
       const name = error instanceof DOMException ? error.name : ''
-      throw new VoiceError(name === 'NotFoundError' ? 'noMicrophone' : 'microphoneBlocked', { cause: error })
+      throw new VoiceError(name === 'NotFoundError' ? 'noMicrophone'
+        : name === 'NotReadableError' || name === 'AbortError' ? 'microphoneBusy' : 'microphoneBlocked', { cause: error })
     }
   }
 
@@ -44,44 +57,38 @@ export class Microphone {
   /** Starts a recording; one already running is thrown away. */
   record() {
     this.discard()
-    this.chunks = []
     const recorder = new MediaRecorder(this.stream)
-    recorder.ondataavailable = event => { if (event.data.size > 0) this.chunks.push(event.data) }
+    const chunks: Blob[] = []
+    recorder.ondataavailable = event => { if (event.data.size > 0) chunks.push(event.data) }
+    const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve() })
     recorder.start()
-    this.recorder = recorder
+    this.recording = { recorder, chunks, stopped }
   }
 
   /** The recording, in the browser's own format, or as WAV for a provider that takes no other. */
   async finish(wav = false): Promise<Blob> {
-    const recording = await this.stop()
-    if (!wav || recording.size === 0) return recording
-    return toWav(recording).catch((cause: unknown) => { throw new VoiceError('notWrittenDown', { cause }) })
-  }
-
-  private stop(): Promise<Blob> {
-    const recorder = this.recorder
-    this.recorder = null
-    if (recorder === null || recorder.state === 'inactive') return Promise.resolve(new Blob())
-    return new Promise(resolve => {
-      recorder.onstop = () => {
-        const recording = new Blob(this.chunks, { type: recorder.mimeType || 'audio/webm' })
-        // The caller alone holds the sound from here, so it goes when they are done with it.
-        this.chunks = []
-        resolve(recording)
-      }
-      recorder.stop()
-    })
+    const recording = this.recording
+    this.recording = null
+    if (recording === null) return new Blob()
+    const { recorder, chunks, stopped } = recording
+    if (recorder.state !== 'inactive') recorder.stop()
+    await stopped
+    const sound = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+    if (!wav || sound.size === 0) return sound
+    return toWav(sound).catch((cause: unknown) => { throw new VoiceError('notWrittenDown', { cause }) })
   }
 
   discard() {
-    if (this.recorder !== null && this.recorder.state !== 'inactive') {
-      this.recorder.ondataavailable = null
-      this.recorder.stop()
+    if (this.recording !== null && this.recording.recorder.state !== 'inactive') {
+      this.recording.recorder.ondataavailable = null
+      this.recording.recorder.stop()
     }
-    this.recorder = null
+    this.recording = null
   }
 
   close() {
+    if (this.closed) return
+    this.closed = true
     this.discard()
     for (const track of this.stream.getTracks()) track.stop()
     void this.context.close()

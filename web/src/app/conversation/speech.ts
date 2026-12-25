@@ -1,71 +1,28 @@
-// One job: reading replies aloud with the voices installed on this device.
+// One job: reading each reply aloud as it lands, for a person who asked for that.
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import type { ThreadEntry } from '@/api/threads'
-import { withoutCode } from '@/app/voice'
-import { storedFlag } from '../stored-flag'
+import { say, sentences, spoken, stopSpeaking, useVoiceChoices } from '@/app/voice'
 
-/** Off until the person asks: a page that starts talking is a surprise. */
-const readAloud = storedFlag('shadows.read-replies', false)
-
-function subscribeToVoices(listener: () => void) {
-  const speech = window.speechSynthesis
-  speech?.addEventListener?.('voiceschanged', listener)
-  return () => speech?.removeEventListener?.('voiceschanged', listener)
+/** All that the turn `op` said, as the conversation keeps it. */
+export function landedReply(entries: readonly ThreadEntry[] | undefined, op: string | null): { op: string; text: string } | null {
+  if (op === null) return null
+  const said = (entries ?? []).filter(entry => entry.kind === 'AgentMessage' && entry.operation_id === op)
+  return said.length === 0 ? null : { op, text: said.map(entry => entry.body).join('\n\n') }
 }
 
-/** A remote voice would send the reply to its maker, so only local ones count. */
-function localVoice(language: string): SpeechSynthesisVoice | undefined {
-  return window.speechSynthesis?.getVoices().find(voice => voice.localService && voice.lang.toLowerCase().startsWith(language))
-}
-
-function hasLocalVoice(): boolean {
-  return localVoice('') !== undefined
-}
-
-export function useReadAloud(): { available: boolean; on: boolean; toggle: () => void } {
-  const on = readAloud.useValue()
-  const available = useSyncExternalStore(subscribeToVoices, hasLocalVoice)
-  return {
-    available,
-    on,
-    toggle: () => {
-      if (on) window.speechSynthesis.cancel()
-      readAloud.set(!on)
-    },
-  }
-}
-
-/** The words of a reply without its markdown; code is seen, not heard. */
-export function spokenText(markdown: string): string[] {
-  return withoutCode(markdown)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
-    .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, '')
-    .replace(/[`*_~|]+/g, ' ')
-    .split(/\n+/)
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(line => line !== '')
-}
-
-/** Most of the letters decide: an Arabic reply still names files in Latin. */
-export function languageOf(text: string): 'ar' | 'en' {
-  const arabic = text.match(/[\u0600-\u06ff]/g)?.length ?? 0
-  const latin = text.match(/[a-z]/gi)?.length ?? 0
-  return arabic > latin ? 'ar' : 'en'
-}
-
-/** Reads each reply that lands while the conversation is open, once its turn has
- * ended. Answers true when reading is on and this device has no voice for the
- * last reply. */
-export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, running: boolean, talking = false): boolean {
-  const on = readAloud.useValue()
+/** Reads each reply that lands while the conversation is open, once its turn has ended. It is read as
+ * by the message's own button, which stops it and says why it was not heard, but by this device alone:
+ * a reply goes to a provider only for a press that asks for it. */
+export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, running: boolean, talking = false): void {
+  const client = useQueryClient()
+  const { readReplies: on } = useVoiceChoices()
   const read = useRef<number | null>(null)
+  const reading = useRef<string | null>(null)
   const latest = entries?.findLast(entry => entry.kind === 'AgentMessage')
-  const [ordinal, body] = [latest?.ordinal ?? -1, latest?.body ?? '']
+  const [id, ordinal, body] = [latest?.id ?? '', latest?.ordinal ?? -1, latest?.body ?? '']
   const loaded = entries !== undefined
-  const language = languageOf(body)
-  const voiceless = useSyncExternalStore(subscribeToVoices, () => localVoice(language) === undefined)
   useEffect(() => {
     if (!loaded) return
     // What was here when the conversation opened has been read by eye.
@@ -77,16 +34,8 @@ export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, ru
     read.current = ordinal
     // Talk already reads this turn sentence by sentence. Do not replay it when Talk ends.
     if (!on || talking) return
-    const voice = localVoice(language)
-    if (voice === undefined) return
-    window.speechSynthesis.cancel()
-    for (const line of spokenText(body)) {
-      const utterance = new SpeechSynthesisUtterance(line)
-      utterance.voice = voice
-      utterance.lang = voice.lang
-      window.speechSynthesis.speak(utterance)
-    }
-  }, [loaded, running, ordinal, body, language, on, talking])
-  useEffect(() => () => window.speechSynthesis?.cancel(), [])
-  return on && !talking && body !== '' && voiceless
+    reading.current = id
+    say(client, id, sentences(spoken(body), 0, true).parts, 'device')
+  }, [client, loaded, running, id, ordinal, body, on, talking])
+  useEffect(() => () => { if (reading.current !== null) stopSpeaking(reading.current) }, [])
 }

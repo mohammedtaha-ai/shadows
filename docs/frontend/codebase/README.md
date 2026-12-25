@@ -337,9 +337,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/project-picker.tsx` | Picks the project a new conversation starts in | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/setting-menu.tsx` | One session setting as a menu | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/composer-tools.tsx` | Controls at the start of the message box's foot | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/voice-buttons.tsx` | The message box's voice buttons | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/use-dictation.ts` | Takes down speech as text on this device only | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/speech.ts` | Reads replies aloud with this device's voices | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/speech.ts` | Reads each reply aloud as it lands | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft-session.ts` | Offer choices before a draft session exists | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/first-send.ts` | Orchestrate the draft's first send | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/upload-images.ts` | Upload selected images with replayable commands | `web/src/app/conversation/contract.yaml` |
@@ -583,6 +581,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/page-marks/messages.ts` | Mark labels | `-` |
 | `web/src/app/page-marks/picture.ts` | Page snapshot conversion | `-` |
 | `web/src/app/page-marks/store.ts` | Page mark selection | `-` |
+| `web/src/app/settings/sections/voice-choices.tsx` | What the person chooses about their voice | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/sections/voice-messages.ts` | Speech preferences labels | `-` |
 | `web/src/app/text-direction.ts` | Text direction detection | `-` |
 | `web/src/app/voice/messages.ts` | Voice controls labels | `web/src/app/voice/contract.yaml` |
@@ -594,10 +593,20 @@ it is that folder's `contract.yaml`.
 | `web/src/app/voice/microphone.ts` | The open microphone | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/level-meter.tsx` | Microphone loudness bars | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/use-dictation.tsx` | Speaking into a message box | `web/src/app/voice/contract.yaml` |
-| `web/src/app/voice/dictation-parts.tsx` | Dictation controls | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/dictation-strip.tsx` | The strip over the box while dictating | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/voice-button.tsx` | The button that begins dictation or a talk | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/voice-card.tsx` | Where the voice goes, told before its first use | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/sources.ts` | Where a voice would go now | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/take.ts` | The interface each way of writing speech down keeps | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/device-source.ts` | Speech written down by this device | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/provider-source.ts` | Speech written down by the chosen provider | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/device-voice.ts` | The voices installed on this device | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/by-language.ts` | A text cut into parts of one language each | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/choices.ts` | What the person chose about their voice | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/carried-talk.ts` | A talk that goes on in the conversation it made | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/read-aloud.tsx` | Reading one reply aloud | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/use-talk.ts` | A spoken conversation | `web/src/app/voice/contract.yaml` |
-| `web/src/app/voice/talk-parts.tsx` | Talk controls | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/talk-strip.tsx` | The strip over the box while talking | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/write-down.ts` | A recording as words, through passing failures | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/try-again.ts` | Bounded tries that can be ended | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/use-unsent-words.ts` | Spoken words waiting in a message box | `web/src/app/voice/contract.yaml` |
@@ -649,6 +658,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/groups/group-log.tsx` | Ordered group message display | `web/src/app/groups/contract.yaml` |
 | `web/src/app/groups/group-composer.tsx` | Replayable group message composition | `web/src/app/groups/contract.yaml` |
 | `web/src/app/groups/mention-menu.tsx` | Group member mention suggestions | `web/src/app/groups/contract.yaml` |
+| `web/src/app/groups/no-talk-here.tsx` | Why a group has no spoken conversation | `web/src/app/groups/contract.yaml` |
 | `web/src/app/sidebar/delete-thread-dialog.tsx` | Confirms removing a conversation as one command | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/open-projects.ts` | Remembers which projects the sidebar shows open | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/project-list.tsx` | Sidebar project groups narrowed by the search filter | `web/src/app/sidebar/contract.yaml` |
@@ -837,6 +847,7 @@ it is that folder's `contract.yaml`.
 | `web/src/test/fake-event-source.ts` | Test-only EventSource driven frame by frame | `web/src/stream/contract.yaml` |
 | `web/src/test/fake-resize-observer.ts` | Test ResizeObserver resized by hand | `web/src/test/fake-daemon.ts` |
 | `web/src/test/standing-fixtures.ts` | Readings of how the projects stand, for tests | `web/src/api/standing.ts` |
+| `web/src/test/speech-fixtures.ts` | Speech providers as Core answers them, for tests | `web/src/api/speech.ts` |
 | `web/src/test/test-app.tsx` | Test harness running the app over a fake daemon | `web/src/test/fake-daemon.ts` |
 | `web/src/test/work-fixtures.ts` | A finished work with its checks, as Core answers it | `web/src/test/fake-daemon.ts` |
 | `web/src/architecture.test.ts` | Enforces the frontend ownership ratchet | `docs/frontend/codebase/README.md` |

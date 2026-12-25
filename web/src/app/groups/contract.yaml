@@ -7,6 +7,7 @@ responsibility: Create and open AYLUL agent groups and render their durable conv
 obligations:
   - Creation and send keep the command id for an unchanged retry after a lost answer.
   - The composer uses the conversation's shared frame and send control.
+  - Dictation works as in a conversation, into the box alone. Talk is not offered: a group message goes to the members it names and several may answer at once, so there is no one reply to wait for and read. The composer says so where the control would be.
   - Creation refreshes the sidebar list before navigating, including an empty group.
   - The log follows new messages only when the reader was at the bottom.
   - Member thinking applies the conversation running-turn rule to each member thread operation query, held live while the page is open.

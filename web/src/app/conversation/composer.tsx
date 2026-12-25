@@ -8,13 +8,13 @@ import type { CatalogModel } from '@/api/harnesses'
 import { Button } from '@/components/ui/button'
 import type { SlashCommand } from '@/stream'
 import { useCompanionSendProblem } from '@/desktop'
-import { useLocale, useMessages } from '@/i18n'
+import { useMessages } from '@/i18n'
 import { RequestWait } from '../request-wait'
 import { conversationMessages } from './conversation-messages'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
 import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
-import { type Handover, type HeardReply, TalkButton, TalkStrip, useDictation, useTalk, useUnsentWords } from '@/app/voice'
+import { type Handover, type HeardReply, TalkStrip, useDictation, useTalk, useUnsentWords, VoiceButton } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
@@ -30,8 +30,7 @@ import { type SessionCommand, sessionCommand } from './session-commands'
 import { slashMatches } from './slash-filter'
 import { SlashMenu } from './slash-menu'
 import { effortsKnown, sendable, withModel } from './turn-settings'
-import { useDictation as useLocalDictation } from './use-dictation'
-import { DictationButton, ReadAloudButton } from './voice-buttons'
+import { leaveWords } from './kept-drafts'
 import { useSessionSettings } from './use-session-settings'
 import { useUnsentMessage } from './unsent-message'
 import { useImages } from './use-images'
@@ -46,7 +45,7 @@ import { type SessionView } from './use-session'
  * text is kept at `place` until then. */
 export type SendTo =
   | { threadId: string }
-  | { place: string; draft:(commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
+  | { place: string; draft:(commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void, spoken: boolean) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
 
 const NONE: readonly SlashCommand[] = []
 const UNHEARD: HeardReply = { op: null, text: '', done: true }
@@ -76,7 +75,7 @@ export function Composer({
   agentRole?: string
   /** A draft's pickers of where the conversation starts, under the box. */
   lead?: ReactNode
-  /** The open conversation's latest reply; given, the person can talk and hear it. */
+  /** The open conversation's latest reply, for a talk to read; a draft has none yet. */
   heard?: HeardReply
   onTalkChange?: (active: boolean) => void
   to: SendTo
@@ -106,7 +105,6 @@ export function Composer({
   inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
   const t = useMessages(conversationMessages)
-  const { locale } = useLocale()
   const localMessageBox = useRef<HTMLTextAreaElement | null>(null)
   const messageBox = inputRef ?? localMessageBox
   const waits = useId()
@@ -141,6 +139,16 @@ export function Composer({
     useUnsentMessage(threadId, place, carried)
   useForgetDeleted()
   const unsent = useUnsentWords(prompt, setPrompt, unsentMessage.waiting)
+  const pageOpen = useRef(true)
+  useEffect(() => {
+    pageOpen.current = true
+    return () => { pageOpen.current = false }
+  }, [])
+  /** Spoken words that were not sent wait in the box; a draft's box is gone with its page, its text is not. */
+  const keepSpoken: typeof unsent.keep = (words, sent) => {
+    if (place !== null && !pageOpen.current) leaveWords(place, words)
+    else unsent.keep(words, sent)
+  }
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
   const planId = 'draft' in to ? to.planId : continuedPlan
 
@@ -150,7 +158,7 @@ export function Composer({
 
   // Image callbacks run on delivery, after the selection hook has been composed.
   const { deliver, clearAttempt, sending, inFlight, boxInFlight, error: sendError, anchorRecovery } = useSend({
-    to, threadId, running, unsent: unsentMessage, keep: unsent.keep,
+    to, threadId, running, unsent: unsentMessage, keep: keepSpoken,
     imagesChanged: () => imagesChanged(),
     dropImages: sent => {
       dropImages(sent)
@@ -229,7 +237,7 @@ export function Composer({
       ? { ...next, effort: draftEffort(draftModels.find(item => item.id === next.model), null) }
       : next)
   }
-  const { stop, isPending: stopping, error: stopError, label: stopLabel } = useStop(running)
+  const { stop, isPending: stopping, stopping: agentStops, error: stopError, label: stopLabel } = useStop(running)
   useOpenedFocus(threadId)
   // Send is disabled once pressed: the keyboard goes to the box, where the next words go.
   useFocusReturn(boxInFlight)
@@ -258,7 +266,7 @@ export function Composer({
   const handOver = (words: string, { withoutAnchor = false, spoken = false } = {}): Handover => {
     const command = sessionCommand(words, menuChoices, t)
     if (command !== null) {
-      if (!act(command, spoken) && spoken) unsent.keep(words)
+      if (!act(command, spoken) && spoken) keepSpoken(words)
       return { kind: 'handled' }
     }
     if (settings === null || taken.current || !canSendText(words)) {
@@ -281,7 +289,7 @@ export function Composer({
         return deliver({ ...message, text, images: [...images, ...pictures] }, withoutAnchor)
       } catch (error) {
         setCarriedError(error as Error)
-        if (spoken) unsent.keep(words)
+        if (spoken) keepSpoken(words)
         return 'failed'
       } finally {
         setPreparing(false)
@@ -312,31 +320,29 @@ export function Composer({
   })
 
   const dictation = useDictation((words, send) => {
-    const text = prompt.trim() === '' ? words : `${prompt.trimEnd()} ${words}`
+    // As it stands now: phrases can come faster than the page is drawn.
+    const before = unsentMessage.text
+    const text = before.trim() === '' ? words : `${before.trimEnd()} ${words}`
     setPrompt(text)
     clearAttempt()
     setDismissed(text)
     if (send) submit(false, text)
-    else requestAnimationFrame(() => messageBox.current?.focus())
-  })
+  }, { box: messageBox, disabled: boxInFlight })
   const talk = useTalk(heard ?? UNHEARD, {
-    running: running?.id ?? null,
+    threadId,
+    unsent: carried !== null,
+    // A draft's reply comes on the page of the conversation its first words make.
+    running: threadId === null || !known ? undefined : running?.id ?? null,
     send: words => handOver(words, { spoken: true }),
-    keep: unsent.keep,
+    keep: keepSpoken,
   })
 
   useEffect(() => {
     if (!talk.on) return
-    window.speechSynthesis?.cancel()
     onTalkChange?.(true)
     return () => onTalkChange?.(false)
   }, [talk.on, onTalkChange])
 
-  const empty = prompt.trim() === '' && images.length === 0 && marked.length === 0
-  const local = useLocalDictation(locale, (text) => {
-    clearAttempt()
-    setPrompt(before => before.trim() === '' ? text : `${before.trimEnd()} ${text}`)
-  })
   const error = sendError ?? stopError ?? settingsError ?? carriedError
   const shownSession: SessionView = session.state === 'ready' && menuChoices !== null
     ? { state: 'ready', choices: menuChoices } : session
@@ -378,8 +384,8 @@ export function Composer({
         />
 
         {pointed !== null && <FocusChip pointed={pointed} onClear={() => onPointed(pointed)} />}
-        {talk.on ? <TalkStrip phase={talk.phase} level={talk.level} problem={talk.problem}
-          onInterrupt={talk.interrupt} onEnd={talk.stop} /> : dictation.strip}
+        {talk.on ? <TalkStrip talk={talk} stopping={agentStops}
+          onStopAgent={next => { if (running !== null) stop(running.id, next) }} /> : dictation.strip}
         <ComposerInput input={{
               ref: messageBox,
               value: prompt,
@@ -478,20 +484,13 @@ export function Composer({
               <Square className="size-3 fill-current" />
               {stopLabel}
             </Button>}
-            {!talk.on && !local.listening && dictation.button}
-            {heard !== undefined && !local.listening && !dictation.active &&
-              <TalkButton on={talk.on} onStart={talk.start} onStop={talk.stop} />}
-            {!talk.on && !dictation.active && <DictationButton dictation={local} disabled={inFlight} />}
-            {/* An empty box has nothing to send; the last place is the voice's until it does. */}
-            <span className="grid place-items-center *:[grid-area:1/1]">
-              <ComposerSendButton
-                onClick={() => submit()}
-                disabled={!canSend}
-                idle={empty && running === null}
-                label={running !== null ? t('addForNext') : anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
-              />
-              {empty && !talk.on && running === null && <ReadAloudButton className="z-10" />}
-            </span>
+            {!talk.on && dictation.button}
+            {!dictation.active && <VoiceButton kind="talk" places={talk.places} on={talk.on} onStart={talk.start} onStop={talk.stop} />}
+            <ComposerSendButton
+              onClick={() => submit()}
+              disabled={!canSend}
+              label={running !== null ? t('addForNext') : anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
+            />
           </>} />
         {running !== null && <p id={waits} className="px-2 text-xs text-muted-foreground">{t('addWaits')}</p>}
         <ComposerBar
@@ -513,9 +512,6 @@ export function Composer({
         {error !== null && <ErrorLine error={error} />}
         {missing > 0 && <p role="status" className="text-xs text-muted-foreground">{t('picturesNotKept')}</p>}
         {!kept && prompt !== '' && <p role="status" className="text-xs text-muted-foreground">{t('wordsNotKept')}</p>}
-        {local.problem !== null && (
-          <p role="status" className="text-xs text-muted-foreground">{t(local.problem === 'refused' ? 'micRefused' : 'dictationFailed')}</p>
-        )}
         {anchorRecovery === 'set' && <Button variant="outline" size="sm"
           disabled={!canSend}
           onClick={() => submit(true)}>{t('sendWithoutAnchor')}</Button>}

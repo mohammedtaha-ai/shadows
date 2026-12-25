@@ -32,5 +32,5 @@ export function useStop(running: Turn | null) {
     stop.mutate(id)
   }
 
-  return { stop: press, isPending: stop.isPending, error: stop.error, label: stopLabel }
+  return { stop: press, isPending: stop.isPending, stopping, error: stop.error, label: stopLabel }
 }

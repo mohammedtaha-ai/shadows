@@ -8,6 +8,7 @@ import { useMessages } from '@/i18n'
 import { groupsMessages } from './messages'
 import { useDictation } from '@/app/voice'
 import { MentionMenu, type Mentionable } from './mention-menu'
+import { NoTalkHere } from './no-talk-here'
 
 export function GroupComposer({ groupId, members }: { groupId: string; members: readonly Mentionable[] }) {
   const t = useMessages(groupsMessages)
@@ -41,8 +42,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
   // Spoken words land in the box; a group message is always sent by the person's own press.
   const dictation = useDictation(words => {
     setText(current => current.trim() === '' ? words : `${current.trimEnd()} ${words}`)
-    requestAnimationFrame(() => input.current?.focus())
-  }, { sends: false })
+  }, { box: input, sends: false, disabled: send.isPending })
 
   function submit() {
     if (locked.current || text.trim() === '') return
@@ -81,7 +81,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
           <div className="absolute inset-x-0 bottom-full z-10 mb-3">
             <MentionMenu members={options} onPick={pick} />
           </div>
-        )} action={<>{dictation.button}<ComposerSendButton type="submit" label={t('sendMessage')} disabled={send.isPending || text.trim() === ''} /></>} />
+        )} action={<>{dictation.button}{!dictation.active && <NoTalkHere />}<ComposerSendButton type="submit" label={t('sendMessage')} disabled={send.isPending || text.trim() === ''} /></>} />
         {send.error && <ErrorLine error={send.error} />}
       </ComposerFrame>
     </form>

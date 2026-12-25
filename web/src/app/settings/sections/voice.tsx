@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { say, stopSpeaking, useSpeaking } from '@/app/voice'
 import { ErrorLine } from '../../error-line'
+import { VoiceChoices } from './voice-choices'
 
 const HINTS: Record<SpeechProviderId, keyof typeof settingsMessages.en> = {
   groq: 'fastAndInexpensiveGetAKey',
@@ -71,6 +72,7 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
         </div>
       )}
       {choose.error !== null && <ErrorLine error={choose.error} />}
+      <VoiceChoices />
       <p className="text-xs text-muted-foreground">
         {t('aClaudeSubscriptionCannotPowerVoice')}
       </p>

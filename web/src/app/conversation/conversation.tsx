@@ -18,7 +18,7 @@ import type { PlanningThread, ThreadEntry } from '@/api/threads'
 import { harnessesQuery, modeLabel, policyOf } from '@/api/harnesses'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery } from '@/api/projects'
-import { threadQuery, threadsQuery } from '@/api/threads'
+import { queuedQuery, threadQuery, threadsQuery } from '@/api/threads'
 import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
 import {UseWithCompanion} from '@/app/desktop'
 import { PanelContent, usePanels } from '@/app/panels'
@@ -40,7 +40,7 @@ import { StageChip } from './stage-chip'
 import { editsOf } from './file-edits'
 import { SessionDetails } from './session-details'
 import { SessionEdits } from './session-edits'
-import { useSpokenReplies } from './speech'
+import { landedReply, useSpokenReplies } from './speech'
 import { StreamBanner } from './stream-banner'
 import { SubagentPanel } from './subagent-panel'
 import { subagentOf } from './tool-text'
@@ -143,7 +143,10 @@ function Conversation({
   const activity = useActivityVisual(threadId, c)
   usePublishActivity(projectId, threadId, activity.state)
   const [talking, setTalking] = useState(false)
-  const voiceless = useSpokenReplies(c.entries.data, !c.known || c.running !== null, talking)
+  useSpokenReplies(c.entries.data, !c.known || c.running !== null, talking)
+  const ended = talking && c.running === null ? c.latest?.id ?? null : null
+  const landed = useMemo(() => landedReply(c.entries.data, ended), [c.entries.data, ended])
+  const waits = (useQuery(queuedQuery(threadId)).data?.length ?? 0) > 0
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
@@ -322,7 +325,6 @@ function Conversation({
           </DesignerRunning.Provider>
         )}
         <WaitingMessages threadId={threadId} running={c.running !== null} />
-        {voiceless && <p role="status" className="px-6 text-center text-xs text-muted-foreground">{t('noVoice')}</p>}
         <Composer
           // A late anchor handoff replaces the composer that was locked during that write.
           key={carried?.anchor === undefined ? undefined : carried.attempt.commandId}
@@ -345,6 +347,9 @@ function Conversation({
             op: c.replyOperationId,
             text: c.reply === null ? '' : c.reply.cuts.map(cut => cut.text).join('') + c.reply.tail,
             done: c.running === null || c.reply?.live === false,
+            landed,
+            asks: activity.state === 'waiting',
+            waits,
           }}
           pointed={roleId === 'planner' ? pointed : null}
           inputRef={messageBox}

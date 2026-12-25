@@ -70,6 +70,12 @@ export function offerDraft(projectId: string, text: string): boolean {
   return true
 }
 
+/** Puts words said aloud, which no conversation took, after what stands at `place`, whose page is gone. */
+export function leaveWords(place: string, words: string): void {
+  const text = at(place)?.text ?? ''
+  if (!text.includes(words)) keepText(place, text.trim() === '' ? words : `${text.trimEnd()} ${words}`)
+}
+
 /** How many pictures stand with the words: they are not kept, so a reload has only their number. */
 export function keepPictures(place: string, pictures: number): void {
   const before = at(place)

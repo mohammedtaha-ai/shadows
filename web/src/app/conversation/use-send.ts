@@ -9,7 +9,7 @@ import { ApiError } from '@/api/error'
 import { saveAnchorAnswer, setAnchor } from '@/api/planning-context'
 import { noteCompanionSend } from '@/desktop'
 import { tabId } from '@/stream'
-import { type AnchorRecovery, anchorWriteKey, anchorWriteRefused, readAnchorRecovery, saveAnchorRecovery, useAnchorRecovery } from './carried-send'
+import { type AnchorRecovery, anchorWriteKey, anchorWriteRefused, readAnchorRecovery, saveAnchorRecovery, useAnchorRecovery, wasCarried } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import type { SendTo } from './composer'
 import type { SentMessage } from './composer-inbox'
@@ -117,8 +117,8 @@ export function useSend({
     // The daemon is on this machine: a lost network must not hold a message back unsaid.
     networkMode: 'always',
     scope: threadId === null ? undefined : { id: threadId },
-    mutationFn: async ({ commandId, text, settings, pointed, planId, images, again, withoutAnchor }: Send & { withoutAnchor: boolean }) =>{
-      if('draft' in to)return to.draft(commandId,text,settings,images,imagesChanged)
+    mutationFn: async ({ commandId, text, settings, pointed, planId, images, again, spoken, withoutAnchor }: Send & { withoutAnchor: boolean }) =>{
+      if('draft' in to)return to.draft(commandId,text,settings,images,imagesChanged,spoken)
       const recovery = readAnchorRecovery(to.threadId)
       if (recovery !== null) await finishAnchor(to.threadId, recovery, withoutAnchor)
       const attachments = again === undefined ? await uploadImages(to.threadId, images, imagesChanged) : [...again.attachments]
@@ -190,7 +190,7 @@ export function useSend({
     const args = { ...message, commandId: next.commandId, images: [...message.images] }
     const answer = running !== null && threadId !== null
       ? queue.mutateAsync(args) : send.mutateAsync({ ...args, withoutAnchor })
-    return answer.then(() => 'delivered', error => failed(isConflict(error) ? null : next))
+    return answer.then(() => 'delivered', error => wasCarried(error) ? 'failed' : failed(isConflict(error) ? null : next))
   }
 
   const sendingTyped = send.isPending && !send.variables.spoken && send.variables.again === undefined

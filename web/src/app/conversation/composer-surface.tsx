@@ -41,17 +41,15 @@ export function ComposerInput({ input, overlay, tools, action }: {
   )
 }
 
-export function ComposerSendButton({ label, disabled, onClick, type = 'button', idle = false }: {
+export function ComposerSendButton({ label, disabled, onClick, type = 'button' }: {
   label: string
   disabled: boolean
   onClick?: () => void
   type?: 'button' | 'submit'
-  /** The box is empty: the button leaves its place to whatever stands there. */
-  idle?: boolean
 }) {
   return (
     <Button type={type} onClick={onClick} disabled={disabled} size="icon-sm" aria-label={label} title={label}
-      className={cn('transition-opacity', idle ? 'disabled:opacity-0' : 'disabled:opacity-30')}>
+      className="transition-opacity disabled:opacity-30">
       <ArrowUp aria-hidden />
     </Button>
   )

@@ -2,9 +2,9 @@
 
 /** Each is a key of `voiceMessages`; what Core refuses stays an `ApiError`. */
 export type VoiceProblem =
-  | 'cannotRecord' | 'noMicrophone' | 'microphoneBlocked'
-  | 'nothingHeard' | 'notWrittenDown' | 'notSent' | 'noAnswer'
-  | 'audioNotPlayed' | 'replyNotRead' | 'noVoiceInBrowser' | 'noVoiceForLanguage'
+  | 'cannotRecord' | 'noMicrophone' | 'microphoneBlocked' | 'microphoneBusy' | 'microphoneLost' | 'offline'
+  | 'nothingHeard' | 'notWrittenDown' | 'dictationStopped' | 'longest' | 'notSent' | 'noAnswer' | 'stillWaits'
+  | 'audioNotPlayed' | 'replyNotRead' | 'noVoiceInBrowser' | 'noArabicVoice' | 'noEnglishVoice'
 
 export class VoiceError extends Error {
   readonly code: VoiceProblem

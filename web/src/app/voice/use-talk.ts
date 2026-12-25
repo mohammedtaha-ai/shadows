@@ -2,9 +2,13 @@
 // reply sentence by sentence as it arrives, and give way the moment they speak.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { speechQuery } from '@/api/speech'
+import { ApiError } from '@/api/error'
+import { takeTalk, talkIsOn } from './carried-talk'
+import { useVoiceChoices } from './choices'
 import { sentences, spoken, withoutCode } from './clean-text'
 import { Microphone } from './microphone'
+import { outside } from './provider-source'
+import { useVoicePlaces } from './sources'
 import { say, stopSpeaking, useSpeaking } from './speaker'
 import { tryAgain } from './try-again'
 import { VoiceError } from './voice-error'
@@ -16,6 +20,13 @@ export interface HeardReply {
   readonly text: string
   /** The turn has no more to say. */
   readonly done: boolean
+  /** The latest turn that ended, as the conversation keeps it: all there is of a reply that
+   * streamed before this page was open. */
+  readonly landed?: { readonly op: string; readonly text: string } | null
+  /** The running turn waits for the person's permission. */
+  readonly asks?: boolean
+  /** Messages wait their turn: after a stop, only a press sends them. */
+  readonly waits?: boolean
 }
 
 /** What came of words handed over to be sent. */
@@ -27,20 +38,35 @@ export type Handover =
   /** Taken, not yet delivered. Who took them keeps them for the person if that fails. */
   | { readonly kind: 'accepted'; readonly delivery: Promise<'delivered' | 'failed'> }
 
-export type TalkPhase = 'opening' | 'listening' | 'hearing' | 'writing' | 'sending' | 'waiting' | 'speaking' | 'failed'
+/** `stuck`: a recording is held whose words did not come. `failed`: the microphone is closed. */
+export type TalkPhase = 'opening' | 'listening' | 'hearing' | 'writing' | 'sending' | 'waiting' | 'speaking' | 'stuck' | 'failed'
+
+export type Talk = ReturnType<typeof useTalk>
+
+/** One talk, from the press to its end; another press is another one. */
+interface Run {
+  readonly open: () => Promise<Microphone>
+  /** Where it takes up: listening, or waiting for the reply to words already sent. */
+  readonly from: 'listening' | 'sent'
+  readonly problem: VoiceError | null
+}
 
 // Loudness of the microphone, after the browser's echo cancelling.
 const SPEECH = 0.025
 /** Louder than speech, so the reply's own echo does not interrupt it. */
 const INTERRUPT = 0.07
 const TICK_MS = 60
-const START_TICKS = 3
-const INTERRUPT_TICKS = 4
-/** Silence that ends what the person was saying. */
-const PAUSE_TICKS = 22
-const LONGEST_TICKS = 60_000 / TICK_MS
+/** The most one tick adds. A page behind another one ticks once a second; one held up for longer
+ * did not listen meanwhile, which proves no quiet. */
+const LONGEST_TICK_MS = 1000
+const START_MS = 150
+const INTERRUPT_MS = 210
+/** Quiet shorter than this is the space between words: nothing is said about it. */
+const QUIET_MS = 600
+/** The longest one recording runs. */
+const LONGEST_MS = 5 * 60_000
 /** A recording that heard nothing this long is started over, to stay small. */
-const IDLE_TICKS = 20_000 / TICK_MS
+const IDLE_MS = 20_000
 /** How long words refused for a passing reason are offered again, about five seconds in all. */
 const OFFER_WAITS_MS = [250, 500, 1000, 1500, 2000]
 /** With no turn running this long after the words were delivered, no reply is on its way:
@@ -48,108 +74,142 @@ const OFFER_WAITS_MS = [250, 500, 1000, 1500, 2000]
 const NO_ANSWER_MS = 3000
 const OWNER = 'talk'
 
-/** `running` is the turn running now, with or without a reply yet. `send` hands words over;
- * `keep` puts words that were never taken where the person can send them. */
-export function useTalk(reply: HeardReply, { running, send, keep }: {
-  running: string | null
+/** `running` is the turn running now, with or without a reply yet; `undefined` until that is known.
+ * `send` hands words over; `keep` puts words that were never taken where the person can send them.
+ * `threadId` is the conversation shown, `null` for one not made yet; `unsent` says that its first
+ * words could not be sent. */
+export function useTalk(reply: HeardReply, { threadId, unsent, running, send, keep }: {
+  threadId: string | null
+  unsent: boolean
+  running: string | null | undefined
   send: (words: string) => Handover
   keep: (words: string) => void
 }) {
   const client = useQueryClient()
   const speaking = useSpeaking()
-  /** The conversation now on, each with its own number; 0 is none. */
-  const [run, setRun] = useState(0)
-  const on = run !== 0
-  const runs = useRef(0)
-  /** Ends all that the conversation now on still waits for. */
+  const places = useVoicePlaces()
+  const { pause } = useVoiceChoices()
+  const [run, setRun] = useState<Run | null>(null)
+  const on = run !== null
+  /** Ends all that the talk now on still waits for. */
   const ending = useRef<AbortController | null>(null)
-  const [mic, setMic] = useState<'opening' | 'listening' | 'hearing' | 'writing' | 'sending' | 'sent' | 'failed'>('opening')
+  const [mic, setMic] = useState<'opening' | 'listening' | 'hearing' | 'writing' | 'sending' | 'sent' | 'stuck' | 'failed'>('opening')
   const [level, setLevel] = useState(0)
   const [problem, setProblem] = useState<Error | null>(null)
   const microphone = useRef<Microphone | null>(null)
+  /** Closes it, unless the talk went on at another page. */
+  const closing = useRef(() => {})
   /** Recordings finished so far: each has the ear begin again, however soon its words are done with. */
   const [takes, setTakes] = useState(0)
+  /** The person paused: how much of the pause is left before their words go, 1 to 0, or `null`
+   * when only their press sends them. */
+  const [quiet, setQuiet] = useState<{ left: number | null } | null>(null)
+  /** Milliseconds of quiet since the last sound. */
+  const quietFor = useRef(0)
+  /** What is being said goes by the person's press alone. */
+  const [held, setHeld] = useState(false)
+  /** A recording whose words did not come, and why it ended if nobody ended it. */
+  const stuck = useRef<{ recording: Blob; why: VoiceError | null } | null>(null)
   /** Words written down and not taken yet. */
   const offered = useRef<string | null>(null)
   /** How far into each turn's text has been queued to be said. */
   const read = useRef<{ op: string | null; to: number }>({ op: null, to: 0 })
   /** A turn the person talked over: none of its later sentences are said. */
-  const muted = useRef<string | null>(null)
+  const [muted, setMuted] = useState<{ reply: string | null; turn: string | null }>({ reply: null, turn: null })
   /** The turns shown or running when the words were taken; their replies are not theirs. */
   const [earlier, setEarlier] = useState<readonly (string | null)[]>([])
-  const latest = useRef({ reply, running, send, keep })
-  useEffect(() => { latest.current = { reply, running, send, keep } })
+  /** The first language this device was found to have no voice for: told with that reply, not with each one. */
+  const [told, setTold] = useState<{ op: string | null; problem: Error } | null>(null)
+
+  const landed = reply.landed ?? null
+  // The words of the turn waited for ran by before this page could hear them.
+  const missed = mic === 'sent' && running === null && landed !== null && landed.op !== reply.op && !earlier.includes(landed.op)
+  const heard = missed ? { op: landed.op, text: landed.text, done: true } : reply
 
   const talking = speaking.owner === OWNER
-  const waiting = mic === 'sent' && !(reply.op !== null && !earlier.includes(reply.op) && reply.done)
+  const waiting = mic === 'sent' && !(heard.op !== null && !earlier.includes(heard.op) && heard.done)
   const phase: TalkPhase = mic !== 'listening' && mic !== 'sent' ? mic
     : talking ? 'speaking' : waiting ? 'waiting' : 'listening'
 
+  const voiceProblem = speaking.failed === OWNER ? speaking.problem : null
+  const voiceless = voiceProblem instanceof VoiceError && (voiceProblem.code === 'noArabicVoice' || voiceProblem.code === 'noEnglishVoice')
+  if (on && voiceless && told === null) setTold({ op: heard.op, problem: voiceProblem })
+  const note = told !== null && told.op === heard.op ? told.problem : voiceless ? null : voiceProblem
+
+  const latest = useRef({ reply, heard, running, send, keep, pause, held, phase, wav: false })
+  useEffect(() => { latest.current = { reply, heard, running, send, keep, pause, held, phase, wav: places.talk?.wav ?? false } })
+
   const interrupt = useCallback(() => {
-    muted.current = latest.current.reply.op
+    setMuted({ reply: latest.current.heard.op, turn: latest.current.running ?? null })
     stopSpeaking()
     // Words on their way go on: only the wait for a reply ends.
     setMic(now => now === 'sent' ? 'listening' : now)
   }, [])
 
-  const stop = useCallback(() => {
-    ending.current?.abort()
+  /** Words not taken yet go where the person can send them. */
+  const giveBack = useCallback(() => {
     const words = offered.current
     offered.current = null
     if (words !== null) latest.current.keep(words)
-    microphone.current?.close()
-    microphone.current = null
-    stopSpeaking()
-    setRun(0)
   }, [])
 
-  const start = useCallback(() => {
+  const close = useCallback(() => {
+    if (microphone.current !== null) closing.current()
+    microphone.current = null
+  }, [])
+
+  const stop = useCallback(() => {
+    ending.current?.abort()
+    giveBack()
+    close()
+    stopSpeaking()
+    setRun(null)
+  }, [giveBack, close])
+
+  const begin = useCallback((next: Run) => {
     stop()
+    stuck.current = null
     setProblem(null)
+    setTold(null)
+    setQuiet(null)
+    setHeld(false)
+    setEarlier([])
+    setMuted({ reply: null, turn: null })
     setMic('opening')
-    runs.current += 1
-    setRun(runs.current)
-    // Nothing said before this conversation is read out.
-    read.current = { op: latest.current.reply.op, to: latest.current.reply.text.length }
+    setRun(next)
   }, [stop])
 
-  useEffect(() => {
-    if (run === 0) return
-    const mine = ending.current = new AbortController()
-    Microphone.open().then(opened => {
-      if (mine.signal.aborted) return opened.close()
-      microphone.current = opened
-      setMic('listening')
-    }, (error: Error) => {
-      if (mine.signal.aborted) return
-      setProblem(error)
-      setMic('failed')
+  const start = () => {
+    const hears = places.talk?.hears
+    if (hears === undefined) return
+    begin({
+      open: async () => {
+        if (outside(hears) !== null && !navigator.onLine) throw new VoiceError('offline')
+        return Microphone.open()
+      },
+      from: 'listening', problem: null,
     })
-    return () => {
-      mine.abort()
-      // The person left while these were still waiting to be taken.
-      const words = offered.current
-      offered.current = null
-      if (words !== null) latest.current.keep(words)
-      microphone.current?.close()
-      microphone.current = null
-      stopSpeaking()
-    }
-  }, [run])
+    // Nothing said before this conversation is read out.
+    read.current = { op: reply.op, to: reply.text.length }
+  }
 
   useEffect(() => {
-    if (!on || reply.op === null || reply.op === muted.current) return
-    if (read.current.op !== reply.op) read.current = { op: reply.op, to: 0 }
-    const { parts, next } = sentences(withoutCode(reply.text), read.current.to, reply.done)
-    read.current.to = next
-    say(client, OWNER, parts.map(spoken).filter(part => /[\p{L}\p{N}]/u.test(part)))
-  }, [client, on, reply.op, reply.text, reply.done])
+    const open = threadId === null ? null : takeTalk(threadId)
+    if (open === null) return
+    read.current = { op: null, to: 0 }
+    begin({ open: async () => open, from: unsent ? 'listening' : 'sent', problem: unsent ? new VoiceError('notSent') : null })
+    // Only the page's first words can have come from another one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadId, begin])
 
-  useEffect(() => {
-    if (!on || !waiting || running !== null) return
-    const timer = setTimeout(() => { setProblem(new VoiceError('noAnswer')); setMic('listening') }, NO_ANSWER_MS)
-    return () => clearTimeout(timer)
-  }, [on, waiting, running])
+  /** The microphone is closed and says why, until the person starts it again or ends the talk. */
+  const fail = useCallback((why: Error) => {
+    close()
+    stopSpeaking()
+    setQuiet(null)
+    setProblem(why)
+    setMic('failed')
+  }, [close])
 
   /** Hands `words` over once they are taken; resolves when they are delivered, or need no delivery. */
   const handOver = useCallback(async (words: string, signal: AbortSignal): Promise<'sent' | 'listening'> => {
@@ -161,7 +221,7 @@ export function useTalk(reply: HeardReply, { running, send, keep }: {
       // From here on they are the sender's: ending the conversation must not bring them back.
       if (taken.kind !== 'refused') {
         offered.current = null
-        setEarlier([shown.op, under])
+        setEarlier([shown.op, shown.landed?.op ?? null, under ?? null])
       }
       return taken
     }, (taken, tries) => taken.kind === 'refused' && taken.passing ? OFFER_WAITS_MS[tries - 1] ?? null : null, signal)
@@ -170,26 +230,104 @@ export function useTalk(reply: HeardReply, { running, send, keep }: {
     return 'sent'
   }, [])
 
-  /** From the end of what the person said to the wait for its reply. Nothing is set or sent
-   * once `signal` is aborted: a later conversation may be on by then. */
-  const take = useCallback(async (open: Microphone, signal: AbortSignal) => {
-    setTakes(now => now + 1)
+  /** A recording as words, and on to the agent; or into the message box when `why` ended it. */
+  const pass = useCallback(async (recording: Blob, signal: AbortSignal, why: VoiceError | null) => {
+    stuck.current = null
+    setProblem(null)
     setMic('writing')
     try {
-      const recording = await open.finish(client.getQueryData(speechQuery.queryKey)?.listen_wav)
-      signal.throwIfAborted()
       const words = await writeDown(recording, signal)
+      if (why !== null) {
+        if (words !== '') latest.current.keep(words)
+        return fail(why)
+      }
+      if (words === '') setProblem(new VoiceError('nothingHeard'))
       const came = words === '' ? 'listening' : await handOver(words, signal)
-      if (!signal.aborted) setMic(came)
+      if (signal.aborted) return
+      if (microphone.current === null) fail(new VoiceError('microphoneLost'))
+      else setMic(came)
     } catch (error) {
       if (signal.aborted) return
-      const words = offered.current
-      offered.current = null
-      if (words !== null) latest.current.keep(words)
+      const written = offered.current !== null || error instanceof VoiceError
+      giveBack()
+      setProblem(error as Error)
+      if (!written && error instanceof ApiError) {
+        stuck.current = { recording, why }
+        setMic('stuck')
+      } else if (microphone.current === null) fail(error as Error)
+      else setMic('listening')
+    }
+  }, [handOver, giveBack, fail])
+
+  /** Ends what the person was saying. Nothing is set or sent once `signal` is aborted: a later
+   * talk may be on by then. */
+  const take = useCallback(async (open: Microphone, signal: AbortSignal, why: VoiceError | null = null) => {
+    setTakes(now => now + 1)
+    setQuiet(null)
+    setHeld(false)
+    setMic('writing')
+    let recording: Blob
+    try {
+      recording = await open.finish(latest.current.wav)
+    } catch (error) {
+      if (signal.aborted) return
       setProblem(error as Error)
       setMic('listening')
+      return
     }
-  }, [client, handOver])
+    if (signal.aborted) return
+    if (why !== null) close()
+    await pass(recording, signal, why)
+  }, [pass, close])
+
+  useEffect(() => {
+    if (run === null) return
+    const mine = ending.current = new AbortController()
+    run.open().then(opened => {
+      if (mine.signal.aborted) return opened.close()
+      microphone.current = opened
+      closing.current = talkIsOn(opened)
+      opened.onLost = () => {
+        if (mine.signal.aborted) return
+        const lost = new VoiceError('microphoneLost')
+        const { phase: now } = latest.current
+        if (now === 'hearing') void take(opened, mine.signal, lost)
+        // Words on their way settle first, then it is told.
+        else if (now === 'writing' || now === 'sending' || now === 'stuck') close()
+        else fail(lost)
+      }
+      setProblem(run.problem)
+      setMic(run.from)
+    }, (error: Error) => {
+      if (mine.signal.aborted) return
+      setProblem(error)
+      setMic('failed')
+    })
+    return () => {
+      mine.abort()
+      // The person left while these were still waiting to be taken.
+      giveBack()
+      close()
+      stopSpeaking()
+    }
+  }, [run, take, fail, giveBack, close])
+
+  useEffect(() => {
+    if (!on || heard.op === null || heard.op === muted.reply) return
+    if (read.current.op !== heard.op) read.current = { op: heard.op, to: 0 }
+    const { parts, next } = sentences(withoutCode(heard.text), read.current.to, heard.done)
+    read.current.to = next
+    say(client, OWNER, parts.map(spoken))
+  }, [client, on, heard.op, heard.text, heard.done, muted.reply])
+
+  useEffect(() => {
+    if (!on || !waiting || running !== null) return
+    const timer = setTimeout(() => {
+      setProblem(new VoiceError(latest.current.reply.waits === true ? 'stillWaits' : 'noAnswer'))
+      setMic('listening')
+    }, NO_ANSWER_MS)
+    return () => clearTimeout(timer)
+  }, [on, waiting, running])
 
   const opened = mic !== 'opening'
   // The ear: it records while it is the person's turn and watches for them otherwise.
@@ -197,31 +335,43 @@ export function useTalk(reply: HeardReply, { running, send, keep }: {
   useEffect(() => {
     const open = microphone.current
     const signal = ending.current?.signal
-    if (run === 0 || open === null || signal === undefined) return
+    if (run === null || open === null || signal === undefined) return
     let loud = 0
-    let quiet = 0
-    let ticks = 0
-    let heard = false
+    let recorded = 0
+    let speaks = false
     let gone = false
+    let last = performance.now()
+    quietFor.current = 0
     if (ear === 'record') open.record()
     const tick = setInterval(() => {
       const now = open.level()
+      const at = performance.now()
+      const passed = Math.min(at - last, LONGEST_TICK_MS)
+      last = at
       setLevel(now)
       if (gone) return
       if (ear === 'guard') {
-        loud = now > INTERRUPT ? loud + 1 : 0
-        if (loud >= INTERRUPT_TICKS) { gone = true; interrupt() }
+        loud = now > INTERRUPT ? loud + passed : 0
+        if (loud >= INTERRUPT_MS) { gone = true; interrupt() }
       } else if (ear === 'record') {
-        ticks += 1
-        loud = now > SPEECH ? loud + 1 : 0
-        quiet = now > SPEECH ? 0 : quiet + 1
-        if (!heard && loud >= START_TICKS) {
-          heard = true
+        recorded += passed
+        loud = now > SPEECH ? loud + passed : 0
+        quietFor.current = now > SPEECH ? 0 : quietFor.current + passed
+        if (!speaks && loud >= START_MS) {
+          speaks = true
           setProblem(null)
           setMic('hearing')
         }
-        if (heard && (quiet >= PAUSE_TICKS || ticks >= LONGEST_TICKS)) { gone = true; void take(open, signal) }
-        else if (!heard && ticks >= IDLE_TICKS) { ticks = 0; open.record() }
+        if (!speaks) {
+          if (recorded >= IDLE_MS) { recorded = 0; open.record() }
+          return
+        }
+        const { pause: seconds, held: waits } = latest.current
+        const enough = seconds === 0 || waits ? null : seconds * 1000
+        const silence = quietFor.current
+        setQuiet(silence < QUIET_MS ? null : { left: enough === null ? null : Math.max(0, 1 - silence / enough) })
+        if (enough !== null && silence >= enough) { gone = true; void take(open, signal) }
+        else if (recorded >= LONGEST_MS) { gone = true; void take(open, signal, new VoiceError('longest')) }
       }
     }, TICK_MS)
     return () => clearInterval(tick)
@@ -239,5 +389,39 @@ export function useTalk(reply: HeardReply, { running, send, keep }: {
     return () => window.removeEventListener('keydown', escape)
   }, [on, talking, interrupt, stop])
 
-  return { on, phase, level, problem: problem ?? (speaking.failed === OWNER ? speaking.problem : null), start, stop, interrupt }
+  /** Puts the end of the sentence off until the person's press, or lets the pause end it again. */
+  const hold = () => {
+    if (phase !== 'hearing') return
+    quietFor.current = 0
+    setHeld(now => !now)
+  }
+  const sendNow = () => {
+    const open = microphone.current
+    if (phase === 'hearing' && open !== null && ending.current !== null) void take(open, ending.current.signal)
+  }
+  /** Asks again for the words of the recording still held. */
+  const again = () => {
+    if (stuck.current !== null && ending.current !== null) void pass(stuck.current.recording, ending.current.signal, stuck.current.why)
+  }
+  /** Lets the held recording go. */
+  const skip = () => {
+    const why = stuck.current?.why ?? (microphone.current === null ? new VoiceError('microphoneLost') : null)
+    stuck.current = null
+    if (why !== null) return fail(why)
+    setProblem(null)
+    setMic('listening')
+  }
+
+  return {
+    on, phase, level, places, quiet, held,
+    problem: problem ?? note,
+    /** The person stopped the voice of a turn that still runs. */
+    silenced: running != null && running === muted.turn,
+    /** What they said waits for the turn before it. */
+    behind: phase === 'waiting' && running != null && earlier.includes(running),
+    asks: reply.asks === true,
+    /** Their own pause ends no sentence: only their press does. */
+    byPress: pause === 0,
+    start, stop, interrupt, hold, sendNow, again, skip,
+  }
 }

@@ -10,6 +10,7 @@ import type { Person } from '@/api/person'
 import { fakeChoices, runningOperation, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { loadTestRouter } from '@/test/load-router'
+import { localProvider, speechOf } from '@/test/speech-fixtures'
 import { type TestApp, choose, startApp, typeInto, until } from '@/test/test-app'
 
 const ear = vi.hoisted(() => ({ level: 0, words: [] as string[] }))
@@ -41,15 +42,15 @@ vi.mock('@/app/page-marks', async original => ({
 const said: string[] = []
 let open: TestApp | null = null
 beforeEach(() => {
-  // Only the ear's tick is moved by hand; the app's own waits run as they do.
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  // Only the ear's tick and its clock are moved by hand; the app's own waits run as they do.
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
   ear.level = 0
   ear.words = []
   carried.marks = []
   said.length = 0
   Object.assign(window, {
     speechSynthesis: {
-      getVoices: () => [], addEventListener() {}, removeEventListener() {}, cancel() {},
+      getVoices: () => [{ lang: 'en-GB', localService: true }], addEventListener() {}, removeEventListener() {}, cancel() {},
       speak(utterance: SpeechSynthesisUtterance) { said.push(utterance.text); setTimeout(() => utterance.onend?.({} as SpeechSynthesisEvent), 0) },
     },
   })
@@ -66,11 +67,11 @@ afterEach(() => {
 
 const person: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
 const WORDS = {
-  en: { talk: 'Talk', end: 'End', strip: 'Voice conversation', listening: 'Listening. Just speak.', notSent: 'That could not be sent. Your words are in the message box.', noAnswer: 'The turn ended with nothing to read aloud.', send: 'Send' },
-  ar: { talk: 'تحدّث', end: 'إنهاء', strip: 'محادثة صوتية', listening: 'أستمع إليك، تفضّل بالكلام.', notSent: 'تعذّر الإرسال. كلماتك في مربع الرسالة.', noAnswer: 'انتهى الدور دون ردّ يُقرأ.', send: 'إرسال' },
+  en: { talk: 'Talk on this device', end: 'End', strip: 'Voice conversation', listening: 'Listening. Just speak.', notSent: 'That could not be sent. Your words are in the message box.', noAnswer: 'The turn ended with nothing to read aloud.', send: 'Send' },
+  ar: { talk: 'تحدّث على هذا الجهاز', end: 'إنهاء', strip: 'محادثة صوتية', listening: 'أستمع إليك، تفضّل بالكلام.', notSent: 'تعذّر الإرسال. كلماتك في مربع الرسالة.', noAnswer: 'انتهى الدور دون ردّ يُقرأ.', send: 'إرسال' },
 }
 
-const speech = { providers: [], listen: 'local', listen_wav: false, speak: null }
+const speech = speechOf(localProvider)
 const refused = () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'database is locked' }, { status: 500 })
 const accepted = () => Response.json({ operation_id: 'op1' }, { status: 202 })
 
@@ -107,15 +108,17 @@ async function talking(table: ReturnType<typeof answers> = answers(), language: 
   return {
     app, sent, stream, strip, listening, words,
     box: () => app.container.querySelector('textarea')!,
-    /** The person speaks `text` and then pauses. */
-    speak: async (text: string) => {
-      ear.words.push(text)
-      ear.level = 0.5
-      await act(async () => { vi.advanceTimersByTime(60 * 5) })
-      ear.level = 0
-      await act(async () => { vi.advanceTimersByTime(60 * 25) })
-    },
+    speak,
   }
+}
+
+/** The person speaks `text` and is then quiet for as long as ends it. */
+async function speak(text: string) {
+  ear.words.push(text)
+  ear.level = 0.5
+  await act(async () => { vi.advanceTimersByTime(60 * 5) })
+  ear.level = 0
+  await act(async () => { vi.advanceTimersByTime(60 * 55) })
 }
 
 /** An answer the test lets go when it chooses. */
@@ -222,7 +225,7 @@ describe('what is typed in the box', () => {
     expect(talk.sent).toHaveLength(1)
     await start.release(accepted())
     await until(() => talk.sent.length === 2)
-    await until(() => talk.strip().includes('Thinking'))
+    await until(() => talk.strip().includes('What you said waits its turn'))
     expect(talk.sent.map(message => [message.path, message.text])).toEqual([
       ['/api/threads/t1/turns', 'by hand'], ['/api/threads/t1/queue', 'by voice'],
     ])
@@ -261,7 +264,7 @@ describe('words that bring no reply', () => {
   })
 
   it.each(['en', 'ar'] as const)('a turn that ends without a word is not waited for (%s)', async language => {
-    const talk = await talking(answers(), language)
+    const talk = await talking(answers({ entries: [] }), language)
     await talk.speak('run the tests')
     await until(() => talk.sent.length === 1)
     await until(() => !talk.strip().includes(talk.words.listening))
@@ -377,6 +380,72 @@ describe('leaving the conversation', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)) })
     expect(talk.box().value).toBe('by voice')
     expect(talk.sent.map(message => message.text)).toEqual(['by hand'])
+  })
+})
+
+describe('a talk that begins with the conversation', () => {
+  const strip = () => document.querySelector('[aria-label="Voice conversation"]')?.textContent ?? ''
+  const box = () => document.querySelector<HTMLTextAreaElement>('main textarea')!
+  /** A new conversation's page, the person talking on it. */
+  async function start(table: ReturnType<typeof answers> = {}) {
+    const app = open = await startApp('/projects/p1/new', {
+      ...answers(), 'POST /api/projects/p1/threads': () => Response.json(threadFixture, { status: 201 }), ...table, 'GET /api/speech': speech,
+    })
+    await until(() => app.button('Talk on this device') !== undefined && app.button('Send') !== undefined)
+    await act(async () => app.button('Talk on this device')!.click())
+    await until(() => strip().includes('Listening. Just speak.'))
+    return app
+  }
+
+  it('makes it with its first words, goes on there and reads the reply; what is typed comes along unsent', async () => {
+    const app = await start(answers({ operations: [runningOperation()] }))
+    typeInto(box(), 'half a thought')
+    await speak('begin with the tests')
+    await until(() => app.path() === '/projects/p1/threads/t1')
+    await until(() => strip().includes('Thinking'))
+    expect(app.bodies).toContainEqual(expect.objectContaining({ prompt: 'begin with the tests' }))
+    expect(app.bodies.filter(body => JSON.stringify(body).includes('half a thought'))).toEqual([])
+    await until(() => box()?.value === 'half a thought')
+    await until(() => app.sources.some(source => source.param('thread_id') === 't1'))
+    const stream = app.sources.find(source => source.param('thread_id') === 't1')!
+    await act(async () => stream.caughtUp(0))
+    await act(async () => stream.emit('delta', JSON.stringify({ op: 'op1', text: 'On it. ' })))
+    await until(() => said.includes('On it.'))
+  })
+
+  it('that made no conversation leaves the words in the box and listens on', async () => {
+    const app = await start({ 'POST /api/projects/p1/threads': refused })
+    typeInto(box(), 'half a thought')
+    await speak('begin with the tests')
+    await until(() => strip().includes('That could not be sent.'))
+    expect(box().value).toBe('half a thought begin with the tests')
+    expect(strip()).toContain('Listening. Just speak.')
+    expect(app.path()).toBe('/projects/p1/new')
+  })
+
+  it('whose first turn fails goes on in the conversation, with the words in its box once', async () => {
+    const app = await start({ 'POST /api/threads/t1/turns': refused })
+    await speak('begin with the tests')
+    await until(() => app.path() === '/projects/p1/threads/t1' && box() !== null)
+    await until(() => strip().includes('That could not be sent.'))
+    expect(box().value).toBe('begin with the tests')
+    const router = await loadTestRouter()
+    await act(async () => { await router.navigate({ href: '/projects/p1/new' }) })
+    await until(() => app.path().endsWith('/new') && box() !== null)
+    expect(box().value).toBe('')
+  })
+
+  it('and is left while its words could not be sent keeps them in the draft', async () => {
+    const made = held()
+    const app = await start({ 'POST /api/projects/p1/threads': made.answer })
+    await speak('begin with the tests')
+    await until(() => made.asked() === 1)
+    const router = await loadTestRouter()
+    await act(async () => { await router.navigate({ href: '/projects/p1/threads/t1' }) })
+    await until(() => app.path().endsWith('/t1'))
+    await made.release(refused())
+    await act(async () => { await router.navigate({ href: '/projects/p1/new' }) })
+    await until(() => app.path().endsWith('/new') && box()?.value === 'begin with the tests')
   })
 })
 

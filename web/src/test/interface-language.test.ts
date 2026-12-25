@@ -29,7 +29,7 @@ const exceptions = new Set<string>([
   'app/desktop/found-programs.tsx | CODEX_HOME', // Environment variable
   'app/desktop/found-programs.tsx | codex login', // CLI command
   'app/settings/sections/voice.tsx | uv run scripts/local-voice.py', // CLI command
-  'app/voice/dictation-parts.tsx | uv run scripts/local-voice.py', // CLI command
+  'app/voice/voice-card.tsx | uv run scripts/local-voice.py', // CLI command
   'app/settings/sections/voice.tsx | English', // Language autonym
   'app/design-handoff.tsx | T', // Stable reference identifier
   'app/design-handoff.tsx | · v', // Stable reference identifier
