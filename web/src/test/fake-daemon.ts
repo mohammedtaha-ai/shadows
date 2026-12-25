@@ -134,6 +134,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     : { name: null, aylul_calls_me: null, language: null, theme: 'system', updated_at: null }
   let instructions = o.instructions ?? null
   let standards: EffectiveStandards = {
+    structure: { id: 'full', name: 'Full' },
     base: { version: 3,
       parts: [
         { name: 'backend', owns: 'All logic.', presence: 'required', layers: [
