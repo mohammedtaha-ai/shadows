@@ -13,12 +13,18 @@ import { homeMessages } from '../home-messages'
 import { StageLine } from '../project/stage-track'
 import { ReadLine } from '../read-line'
 import { useStanding } from './feed'
+import type { Look } from './last-look'
+import { NewSince } from './new-since'
 import { StandingMark } from './standing-mark'
 import { hasPlan } from './where'
 import { WhereLines } from './where-lines'
 
 /** The name leads to the project's overview; the two buttons go straight to work. */
-export function ProjectCard({ project, recent }: { project: Project; recent: UseQueryResult<Recent> }) {
+export function ProjectCard({ project, recent, seen }: {
+  project: Project; recent: UseQueryResult<Recent>
+  /** When its page was last seen in this browser; without it nothing is told as new. */
+  seen: Look | undefined
+}) {
   const t = useMessages(homeMessages)
   const { id: projectId } = project
   // The stages lead to the first plan; from there on its tasks tell more.
@@ -45,6 +51,7 @@ export function ProjectCard({ project, recent }: { project: Project; recent: Use
       <div className="flex-1 space-y-2">
         {day !== undefined && <StandingMark of={day} worded />}
         <WhereLines projectId={projectId} recent={recent} day={day} stage={stage.data?.stage} />
+        <NewSince projectId={projectId} recent={recent.data} seen={seen} />
         {unplanned && <StageLine stage={stage.data?.stage} unread={stage.error !== null} />}
         <ReadLine read={unplanned ? [stage, talks, read, recent] : [talks, read, recent]} unread={t('projectUnread')} narrow />
       </div>

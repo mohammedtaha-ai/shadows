@@ -946,6 +946,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/galaxy/messages.ts` | Bilingual phrases for the galaxy | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/galaxy/words.ts` | How each state, kind or link reads to a person | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/home/ago.ts` | How long ago an instant was, in the chosen language | `web/src/app/home/today.tsx` |
+| `web/src/app/home/change-row.tsx` | One thing that happened as a row that opens where it is read | `web/src/app/home/what-changed.tsx` |
+| `web/src/app/home/changes-messages.ts` | Bilingual words for what changed since a visit | `web/src/app/home/what-changed.tsx` |
 | `web/src/app/home/day-sections.tsx` | A day's lists in full | `web/src/app/home/feed.ts` |
 | `web/src/app/home/feed.ts` | The one reading of every project as the lists the pages draw | `web/src/api/standing.ts` |
 | `web/src/app/home/finished-section.tsx` | The runs that ended lately, told by no other list | `web/src/app/home/feed.ts` |
@@ -953,6 +955,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/index.ts` | Expose app/home public capabilities | `web/src/app/home/today.tsx` |
 | `web/src/app/home/permission-choice.tsx` | Answers a permission beside its row, this one time only | `web/src/app/home/rows.tsx` |
 | `web/src/app/home/place.ts` | The exact address where a thing is answered or read | `web/src/api/standing.ts` |
+| `web/src/app/home/new-since.tsx` | How much is new in a project since its last visit, in one line | `web/src/app/home/last-look.ts` |
+| `web/src/app/home/last-look.ts` | When the person last looked at each project, kept in this browser | `web/src/api/recent.ts` |
 | `web/src/app/home/project-card.tsx` | One project as a card with the ways into it | `web/src/app/home/projects-page.tsx` |
 | `web/src/app/home/project-cards.tsx` | The projects as cards in the order they need the person | `web/src/app/home/projects-page.tsx` |
 | `web/src/app/home/projects-page.tsx` | The page of every project | `web/src/app/home/projects-page.tsx` |
@@ -966,6 +970,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/start-lists.tsx` | The day under a new session's box | `web/src/app/start-page.tsx` |
 | `web/src/app/home/start-place.ts` | Whether Start's box stands high, over rows to read | `web/src/app/start-screen.tsx` |
 | `web/src/app/home/today.tsx` | The day's page at `/today` | `web/src/app/home/today.tsx` |
+| `web/src/app/home/visit.ts` | One visit to a project, from its last look to the next | `web/src/app/home/last-look.ts` |
+| `web/src/app/home/what-changed.tsx` | What came to a project since the person last looked | `web/src/app/home/last-look.ts` |
+| `web/src/app/home/what-changed.test.tsx` | What a visit tells, with when the last look moves | `web/src/app/home/last-look.ts` |
 | `web/src/app/home/where.ts` | Where a project is, with its next step | `web/src/api/recent.ts` |
 | `web/src/app/home/where-lines.tsx` | Draws where a project is in three short lines | `web/src/app/home/where.ts` |
 | `web/src/app/home/where-messages.ts` | Bilingual words for where a project is | `web/src/app/home/where.ts` |

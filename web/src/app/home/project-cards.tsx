@@ -7,6 +7,7 @@ import { type Standing, standingQuery } from '@/api/standing'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { type Day, dayOf } from './feed'
+import { looks, sinceOf } from './last-look'
 import { ProjectCard } from './project-card'
 import { Nothing } from './section'
 import { whereMessages } from './where-messages'
@@ -30,7 +31,9 @@ const needs = (day: Day | undefined): number => day === undefined ? 2 : day.wait
 export function ProjectCards({ projects }: { projects: readonly Project[] }) {
   const t = useMessages(whereMessages)
   const standing: Standing | undefined = useQuery(standingQuery).data
-  const recent = useQuery(recentQuery(''))
+  // What each project holds that its page has not shown yet.
+  const [seen] = useState(looks)
+  const recent = useQuery(recentQuery(sinceOf(seen)))
   const [shown, setShown] = useState<Shown>('all')
   // Ordered by the first reading's times: a card does not leave from under the pointer with every turn.
   const [first, setFirst] = useState(recent.data)
@@ -59,7 +62,7 @@ export function ProjectCards({ projects }: { projects: readonly Project[] }) {
       )}
       {drawn.length === 0 && shown !== 'all' && <Nothing>{t(shown === 'quiet' ? 'noneQuiet' : 'noneActive')}</Nothing>}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {drawn.map(({ project }) => <ProjectCard key={project.id} project={project} recent={recent} />)}
+        {drawn.map(({ project }) => <ProjectCard key={project.id} project={project} recent={recent} seen={seen.find(([id]) => id === project.id)?.[1]} />)}
       </div>
     </div>
   )

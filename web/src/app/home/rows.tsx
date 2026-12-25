@@ -19,7 +19,7 @@ import { rowClass } from './section'
 import { QUIET_LOOK, stoppedLook, unsettledLook, useStandingWords, waitingLook } from './standing-words'
 
 /** The task's label, the title and what stands under it are apart, so each takes its own direction. */
-function Row({ projectId, kind, at, look, title, said, more, under }: {
+export function Row({ projectId, kind, at, look, title, said, more, under }: {
   projectId: string
   /** What the row is of; with its place it is the row's own name. */
   kind: string
@@ -54,7 +54,7 @@ function Row({ projectId, kind, at, look, title, said, more, under }: {
 }
 
 /** Its parts with a point between them; what is not there is left out. */
-function Said({ children }: { children: ReactNode }) {
+export function Said({ children }: { children: ReactNode }) {
   return Children.toArray(children).map((part, index) => <Fragment key={index}>{index > 0 && ' · '}{part}</Fragment>)
 }
 

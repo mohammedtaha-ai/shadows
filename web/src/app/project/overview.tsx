@@ -5,10 +5,9 @@ import { ArrowRight, MessageSquarePlus, Workflow } from 'lucide-react'
 import { stageQuery, visionQuery } from '@/api/design'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery } from '@/api/projects'
-import { recentQuery } from '@/api/recent'
 import { threadsQuery } from '@/api/threads'
 import { planProgressQuery, plansQuery } from '@/api/workflows'
-import { DaySections, FinishedSection, StandingLine, useRowReturn, useStanding, WhereLines } from '@/app/home'
+import { DaySections, FinishedSection, StandingLine, useRowReturn, useStanding, useVisit, WhatChanged, WhereLines } from '@/app/home'
 import { Nothing, ownLine, Rows, Section, rowClass } from '@/app/home/section'
 import { FolderBranch } from '@/app/panels'
 import { useStateLabel } from '@/app/workflows/plan-state'
@@ -39,14 +38,14 @@ export function ProjectOverview() {
   const vision = useQuery(visionQuery(projectId))
   const purpose = vision.data?.content.purpose[0]
   const standing = useStanding(projectId)
-  const recent = useQuery(recentQuery(''))
+  const { look, read: recent } = useVisit(projectId)
   const plans = useQuery(plansQuery(projectId))
   const shownPlans = plans.data?.slice(0, 4) ?? []
   // Each row draws its own progress; read here too, so one line can say what is missing and ask again.
   const progress = useQueries({ queries: shownPlans.map(plan => planProgressQuery(plan.id, plan.version)) })
   const threads = useQuery(threadsQuery(projectId))
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
-  useRowReturn()
+  const returned = useRowReturn()
   if (project === undefined) return <div className="p-8">
     {projects.error !== null ? <ErrorLine error={projects.error} onRetry={() => void projects.refetch()} /> : projects.isPending
       ? <SkeletonContent label={t('opening')} layout="detail" /> : <p className="text-sm text-muted-foreground">{t('gone')}</p>}
@@ -64,7 +63,8 @@ export function ProjectOverview() {
             <MessageSquarePlus aria-hidden />{t('talk')}
           </Link>
         </header>
-        <ReadLine read={[stage, vision, recent]} />
+        <WhatChanged projectId={projectId} look={look} read={recent} returned={returned} />
+        <ReadLine read={look === null ? [stage, vision, recent] : [stage, vision]} />
         {stage.isPending && <SkeletonText label={t('readingStage')} className="h-9 w-64" />}
         <FirstSteps projectId={projectId} />
         {!folder.holds && !folder.looking && <WhereLines projectId={projectId} recent={recent} day={standing.day} stage={stage.data?.stage} />}
