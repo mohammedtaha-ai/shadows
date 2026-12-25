@@ -53,7 +53,7 @@ impl Leftovers {
 pub(crate) struct WroteCard {
     /// Relative to the folder the attempt works in.
     #[serde(default)]
-    wrote: Vec<String>,
+    pub(crate) wrote: Vec<String>,
     /// Outside that folder, as whole paths.
     #[serde(default)]
     pub(crate) wrote_outside: Vec<String>,

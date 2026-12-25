@@ -246,6 +246,7 @@ async fn an_agent_sent_back_hears_what_it_wrote_outside_its_folder() {
         if attempts.len() > 1 {
             let addition = attempts[0].addition.as_deref().unwrap();
             assert!(addition.contains(&away), "{addition}");
+            assert!(addition.contains("Do not write there again"), "{addition}");
             assert_eq!(attempts[1].wrote_outside, [away], "and no scratch file");
             f.finish().await;
             return;

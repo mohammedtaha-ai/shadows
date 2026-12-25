@@ -156,6 +156,14 @@ impl Runs {
             return Ok((sha, range));
         }
         let permission = self.grant_of(attempt).await?;
+        // A report may arrive before the permission watcher wakes. Its commit
+        // alone cannot tell us about an edit the agent left out of that commit.
+        if permission.is_some() {
+            let paths = self.look_outside(&attempt.id).await?;
+            if !paths.is_empty() {
+                return Err(RunsError::OutsidePermission { paths });
+            }
+        }
         let repeated = attempt.origin == AttemptOrigin::Checks
             && self
                 .inner

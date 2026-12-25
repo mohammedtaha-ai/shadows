@@ -1,7 +1,9 @@
-//! One job: the files an attempt's own tool calls wrote outside the folder it works in.
+//! One job: the files an attempt's own tool calls wrote outside the place it was given: the folder
+//! it works in, or in the person's folder the paths their permission names.
 //!
 //! Nothing here prevents such a write, so it is told: on the attempt, to whoever judges it, to its
-//! agent when it is sent back, and to the policy that would let the work in by itself. Shadows
+//! agent when it is sent back, and to the policy that would let the work in by itself. One in the
+//! person's folder beside the permission also stops the agent (`stop_at_end`). Shadows
 //! puts nothing back: what stands there now may be the person's. A command names no file, so what
 //! one wrote outside is not known. A file in the system's temporary folder is an agent's scratch
 //! and is left out, unless the project itself lies there.
@@ -21,26 +23,36 @@ impl Runs {
         }
     }
 
-    async fn look_outside(&self, id: &AttemptId) -> Result<(), RunsError> {
+    pub(crate) async fn look_outside(&self, id: &AttemptId) -> Result<Vec<String>, RunsError> {
         let attempt = self.inner.store.get(id).await?;
         let own = self.own_top(&attempt).await?;
         let project = self.folder(&attempt.project_id).await.ok();
         let scratch = std::env::temp_dir();
         let within = |dir: &Path, path: &str| Codebase::named_inside(dir, path).is_some();
-        let mut outside: Vec<String> = Vec::new();
-        for path in self.cards_of(&attempt).await?.flat_map(|c| c.wrote_outside) {
-            let of_project = (project.as_deref()).is_some_and(|dir| within(dir, &path));
-            if !outside.contains(&path)
-                && !within(&own, &path)
-                && (of_project || !within(&scratch, &path))
-            {
-                outside.push(path);
+        let permission = match self.grant_of(&attempt).await {
+            Err(RunsError::PermissionEnded) => None,
+            read => read?,
+        };
+        // What was found under a permission stands once it is over.
+        let mut outside = attempt.wrote_outside.clone();
+        for card in self.cards_of(&attempt).await? {
+            let beside = |path: &String| permission.as_ref().is_some_and(|one| !one.admits(path));
+            let beside = card.wrote.into_iter().filter(beside);
+            let beside = beside.map(|path| own.join(path).to_string_lossy().replace('\\', "/"));
+            let beyond = card.wrote_outside.into_iter().filter(|path| {
+                let of_project = (project.as_deref()).is_some_and(|dir| within(dir, path));
+                !within(&own, path) && (of_project || !within(&scratch, path))
+            });
+            for path in beside.chain(beyond) {
+                if !outside.contains(&path) {
+                    outside.push(path);
+                }
             }
         }
-        if outside == attempt.wrote_outside {
-            return Ok(());
+        if outside != attempt.wrote_outside {
+            self.inner.store.keep_outside(id, &outside).await?;
         }
-        self.inner.store.keep_outside(id, &outside).await
+        Ok(outside)
     }
 
     /// The top of what the attempt may call its own: the whole folder made for its work, or the
@@ -61,8 +73,8 @@ impl Runs {
     /// For whoever judges `attempt`; none when it wrote nowhere else.
     pub(crate) fn outside_told(attempt: &Attempt) -> Option<String> {
         Some(format!(
-            "It also wrote outside its folder, which no commit of it shows: {}. Shadows put \
-             nothing back.",
+            "It also wrote outside the place it was given, which no commit of it shows: {}. \
+             Shadows put nothing back.",
             Self::outside_named(attempt)?
         ))
     }
@@ -70,8 +82,8 @@ impl Runs {
     /// For the agent of `attempt` itself.
     pub(crate) fn outside_asked(attempt: &Attempt) -> Option<String> {
         Some(format!(
-            "You also wrote outside your folder: {}. That is not part of this task. Put back what \
-             you changed there and nothing else, or say in your report why it had to change.",
+            "You also wrote outside the place you were given: {}. Do not write there again, even to \
+             undo a change. Describe the change in your report and leave recovery to the person.",
             Self::outside_named(attempt)?
         ))
     }

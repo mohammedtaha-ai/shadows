@@ -851,6 +851,69 @@ async fn a_folder_that_cannot_be_made_refuses_the_start() {
     f.finish().await;
 }
 
+/// A report can arrive after a violation is recorded but before the stop has finished.
+#[tokio::test]
+async fn a_clean_commit_cannot_hide_a_write_already_seen_outside_the_permission() {
+    let f = unasked(true).await;
+    let work = (&f.workflow, 1, 3);
+    shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
+    f.hold();
+    let attempt = f.start_apart("s1", 3).await.unwrap();
+    assert_eq!(attempt.mode, Mode::Direct);
+    let grant = f.executor(&attempt).await;
+    let allowed = commit_in(&f.root, "backend/app/a.php", "allowed\n");
+    let paths = vec!["outside.md".to_string()];
+    sqlx::query("UPDATE run_attempts SET wrote_outside_json=? WHERE id=?")
+        .bind(serde_json::to_string(&paths).unwrap())
+        .bind(attempt.id.as_str())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let refused = f.report(&grant, &allowed).await;
+    assert!(
+        matches!(refused, Err(RunsError::OutsidePermission { paths: named }) if named == paths)
+    );
+    f.finish().await;
+}
+
+/// The person named where it may write, so an edit beside that is not left to the end of its work.
+#[tokio::test]
+async fn an_agent_that_writes_beside_its_permission_is_stopped_and_the_file_named() {
+    let f = unasked(true).await;
+    let request = DirectRequest {
+        project_id: f.project.clone(),
+        owner: WorkOwner::Task {
+            workflow_id: SOURCE.into(),
+            version: 1,
+            task: 3,
+        },
+        agent: "claude-code".into(),
+        paths: vec!["backend/**".into()],
+        ends_at: None,
+    };
+    let works = f.core.workspaces();
+    works.grant_direct("g1".into(), request).await.unwrap();
+    // It writes the file and works on.
+    std::fs::write(f.root.join("stay"), "").unwrap();
+    let runs = f.core.runs();
+    runs.set_first_prompt_for_tests("edits README.md");
+    let attempt = f.start_apart("s1", 3).await.unwrap();
+    assert_eq!(attempt.mode, Mode::Direct);
+    until("its agent stopped", async || {
+        f.state_of(&attempt).await.state != AttemptState::Running
+    })
+    .await;
+    let stopped = f.state_of(&attempt).await;
+    assert_eq!(stopped.state, AttemptState::Stopped, "{stopped:?}");
+    assert!(stopped.reason.is_some(), "Shadows says why it stopped it");
+    let named = f.root.join("README.md");
+    let named = named.to_string_lossy().replace('\\', "/");
+    assert_eq!(stopped.wrote_outside, [named]);
+    // What stands there may be the person's by now.
+    assert_eq!(text_in(&f.root, "README.md"), "the agent's\n");
+    f.finish().await;
+}
+
 #[tokio::test]
 async fn a_permission_that_ends_stops_its_agent() {
     let f = unasked(true).await;

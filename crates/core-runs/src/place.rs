@@ -23,8 +23,8 @@ use core_workspaces::{
 /// the index.
 const KEEP_TRIES: u32 = 4;
 
-/// The longest an agent works on under a permission that the person changed meanwhile.
-const PERMISSION_READ: Duration = Duration::from_secs(10);
+/// The longest an agent works on after the person changed its permission or it wrote beside it.
+const PERMISSION_READ: Duration = Duration::from_secs(5);
 
 /// How many of the paths missing from its folder an agent is told by name.
 const ABSENT_NAMED: usize = 20;
@@ -637,14 +637,17 @@ impl Runs {
     }
 
     /// Ends what an attempt under a permission does once the permission is over, by its time or
-    /// because the person gave another one or took it back meanwhile.
+    /// because the person gave another one or took it back meanwhile, or once its agent wrote in
+    /// their folder beside the paths it names.
     pub(crate) fn stop_at_end(&self, attempt: &Attempt) {
         let (runs, attempt) = (self.clone(), attempt.clone());
         tokio::spawn(async move {
-            loop {
+            let why = loop {
                 let wait = match runs.grant_of(&attempt).await {
                     Ok(Some(grant)) => Self::left(&grant).min(PERMISSION_READ),
-                    Err(RunsError::PermissionEnded) => break,
+                    Err(RunsError::PermissionEnded) => {
+                        break "the permission to write in the project's folder ended";
+                    }
                     Ok(None) => return,
                     Err(error) => {
                         tracing::warn!(attempt = %attempt.id, %error, "runs.permission_unread");
@@ -657,8 +660,16 @@ impl Runs {
                     Err(RunsError::NotFound) => return,
                     _ => {}
                 }
-            }
-            let why = "the permission to write in the project's folder ended";
+                match runs.look_outside(&attempt.id).await {
+                    Ok(paths) if !paths.is_empty() => {
+                        break "it wrote outside the paths allowed by the permission";
+                    }
+                    Err(error) => {
+                        tracing::warn!(attempt = %attempt.id, %error, "runs.outside_unread")
+                    }
+                    Ok(_) => {}
+                }
+            };
             if let Err(error) = runs.stop_for_reason(&attempt.id, why).await {
                 tracing::error!(attempt = %attempt.id, %error, "runs.permission_stop_failed");
             }

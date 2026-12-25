@@ -97,7 +97,7 @@ modules:
   lessons.rs: the lesson a task leaves when it stops on the cap
   stop.rs: stopping an attempt
   saved.rs: the files an attempt left when it ended without a commit, from their copy to their return
-  outside.rs: telling the files an attempt's agent changed outside the folder it worked in
+  outside.rs: recording edits beyond the work folder or a direct permission's paths
   report.rs: accepting an attempt's reported commit
   range.rs: reading every commit since an attempt's start
   test_file.rs: which paths are tests, by the common layouts
@@ -170,7 +170,7 @@ shapes:
     mode: isolated, autonomous or direct, as it began; a later setting changes the next Start only. direct for every row from before 0132
     mode_from: what the mode was set for; null for a row from before
     unseen: the person's uncommitted files inside the task's writes that its folder does not hold, as Start saw them
-    wrote_outside: whole paths its agent's own edit calls changed outside the folder it worked in, read when its turn ends; empty when none is known
+    wrote_outside: whole paths its agent's own edit calls changed outside the folder it worked in, or in the person's folder beside its permission, read when its turn ends and every few seconds under a permission; empty when none is known
   AttemptRange: "{ start, whole, commits: [RangeCommit], more_commits, changed_tests: [ChangedTest] }: start is HEAD where the work began (work_start: a checks return counts from the attempt it continues), null on a branch with no commit; whole false when the repository lost that commit, and then only the reported commit was read; commits are those after start but the reported one, oldest first, 20 at most, without any that an attempt at another task reported (left out again at each read); changed_tests are the tests (test_file.rs) this work touched that stood at start and are changed or gone, a new one never"
   RangeCommit: "{ commit, outside: [path], more_outside }: outside is what it changes beyond the task's writes, or beyond the person's permission the attempt had, 20 at most; empty for a commit inside them"
   ChangedTest: "{ path, change: FileChange (modified or deleted) }"
@@ -806,8 +806,11 @@ obligations:
     tested_by: [a_task_stands_on_the_waiting_result_of_the_one_it_needs, a_task_not_done_after_all_takes_its_result_back]
   - rule: The person's words send a finished work back to the same agent in its old session and folder.
     tested_by: [the_persons_words_send_a_finished_work_back_to_its_agent]
-  - rule: An agent in the person's folder stops when the permission it stands on ends or is withdrawn; its attempt says why, and the Planner hears it at once.
-    tested_by: [a_permission_that_ends_stops_its_agent]
+  - rule: >
+      An agent in the person's folder stops when the permission it stands on ends or is withdrawn, and within seconds of
+      an edit call of its own beside the paths it names; its attempt says why and names the file, and the Planner hears it at once.
+      A report under that permission is refused if the agent already edited outside it, even when the reported commit is in scope.
+    tested_by: [a_permission_that_ends_stops_its_agent, an_agent_that_writes_beside_its_permission_is_stopped_and_the_file_named, a_clean_commit_cannot_hide_a_write_already_seen_outside_the_permission]
   - rule: The person's permission counts only for the agent it was given to; with another executor the task starts in a folder of its own.
     tested_by: [a_permission_for_one_agent_is_not_anothers]
   - rule: The checks a divided task kept run on what its parts left, combined aside; the folder an agent had for the task before it was divided is neither used nor removed.
