@@ -113,7 +113,7 @@ impl Runs {
         if !unmerged.is_empty() {
             return Err(RunsError::WaitsForMerge {
                 tasks: (unmerged.into_iter())
-                    .map(|need| (need.task, need.waits_for_merge.unwrap_or_default()))
+                    .map(|need| (need.title, need.waits_for_merge.unwrap_or_default()))
                     .collect(),
             });
         }

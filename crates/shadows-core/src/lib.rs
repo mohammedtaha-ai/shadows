@@ -183,7 +183,8 @@ pub use core_standards::StandardsError;
 
 pub use codebase::{
     AddedServer, CodebaseError, InventoryEntry, InventoryKind, InventoryPage, InventoryQuery,
-    InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus, Survey,
+    InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus, SourcePage,
+    Survey,
 };
 
 pub use core_threads::{EntryPage, EntryWindow, ThreadsError};
@@ -206,9 +207,9 @@ pub use project_state::{
 };
 
 pub use core_intake::{
-    AreaReport, CodeFinding, FlowRead, IntakeArea, IntakeChoice, IntakeError, IntakeLeft,
-    IntakeReport, IntakeState, IntakeView, LayerPlace, NamedAt, ReaderChoice, ReadingState,
-    StructureCandidate, StructureFit, TechnologyRead,
+    AreaReport, ChoiceAdvice, CodeFinding, FlowRead, IntakeArea, IntakeChoice, IntakeError,
+    IntakeLeft, IntakeReport, IntakeState, IntakeView, LayerPlace, NamedAt, ReaderChoice,
+    ReadingState, StructureCandidate, StructureFit, TechnologyRead,
 };
 pub use project_intake::{
     CandidateInput, Intake, IntakeChoose, IntakeChosen, IntakeNotice, IntakeStart, IntakeWrite,

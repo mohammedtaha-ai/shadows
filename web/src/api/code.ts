@@ -24,6 +24,18 @@ export function codeFilesQuery(projectId: string) {
   })
 }
 
+/** Some lines of one file as it is now. Under the files' key: reading the folder again reads them too. */
+export function sourceQuery(projectId: string, path: string, start: number, lines: number) {
+  return queryOptions({
+    queryKey: [...codeKeys.files(projectId), 'source', path, start, lines],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/code/source', {
+      params: { path: { id: projectId }, query: { path, start, lines } },
+    })),
+    staleTime: 0,
+    retry: false,
+  })
+}
+
 /** Lists the project's folder again now. */
 export async function refreshCodeFiles(cache: QueryClient, projectId: string): Promise<void> {
   await unwrap(client.POST('/api/projects/{id}/code/refresh', { params: { path: { id: projectId } } }))

@@ -1314,6 +1314,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/code/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Some lines of a project file as it is now, for the person who follows a `path:line`.
+         *     A secret, ignored or binary file is refused, as it is to an agent.
+         */
+        get: operations["source"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code/status": {
         parameters: {
             query?: never;
@@ -4539,6 +4559,12 @@ export interface components {
             provider: string | null;
             reason: string | null;
         };
+        /** @description Which of the three the Planner advises. */
+        ChoiceAdvice: {
+            choice: components["schemas"]["IntakeChoice"];
+            /** @description One or two sentences the person decides by. */
+            why: string;
+        };
         /** @enum {string} */
         Chooser: "person" | "planner" | "external" | "default";
         /** @enum {string} */
@@ -5912,6 +5938,7 @@ export interface components {
         };
         /** @description The Planner's report of the whole project, with Shadows' counts. */
         IntakeReport: {
+            advises: null | components["schemas"]["ChoiceAdvice"];
             candidates: components["schemas"]["StructureCandidate"][];
             fits: null | components["schemas"]["StructureFit"];
             good: string[];
@@ -8003,6 +8030,17 @@ export interface components {
             /** Format: int32 */
             count: number;
             reason: string;
+        };
+        /** @description Some lines of one file as it is now. */
+        SourcePage: {
+            digest: string;
+            end_line: number;
+            file: string;
+            /** @description One-based, as an editor counts. */
+            start_line: number;
+            text: string;
+            /** @description The file goes on after `end_line`, or its last line here was cut. */
+            truncated: boolean;
         };
         Speaker: {
             /** @enum {string} */
@@ -14781,6 +14819,62 @@ export interface operations {
             };
             /** @description INVALID_COMMAND: no such project */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    source: {
+        parameters: {
+            query: {
+                /** @description The file, relative to the project's folder. */
+                path: string;
+                /** @description The first line, from 1. */
+                start: number;
+                /** @description 1 to 200 lines. */
+                lines: number;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePage"];
+                };
+            };
+            /** @description INVALID_COMMAND: missing, excluded, binary or not text */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

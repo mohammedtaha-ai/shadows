@@ -157,6 +157,7 @@ async fn a_reading_that_breaks_off_goes_on_with_only_what_is_left() {
         good: vec![],
         wrong: vec![],
         fits: None,
+        advises: None,
         candidates: vec![],
         written_at: Storage::now(),
     };

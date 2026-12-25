@@ -203,6 +203,14 @@ pub struct StructureFit {
     pub why: String,
 }
 
+/// Which of the three the Planner advises.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, JsonSchema)]
+pub struct ChoiceAdvice {
+    pub choice: IntakeChoice,
+    /// One or two sentences the person decides by.
+    pub why: String,
+}
+
 /// The Planner's report of the whole project, with Shadows' counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct IntakeReport {
@@ -214,6 +222,10 @@ pub struct IntakeReport {
     #[schema(required)]
     pub fits: Option<StructureFit>,
     pub candidates: Vec<StructureCandidate>,
+    /// None in a report written before reports advised.
+    #[serde(default)]
+    #[schema(required)]
+    pub advises: Option<ChoiceAdvice>,
     pub written_at: String,
 }
 

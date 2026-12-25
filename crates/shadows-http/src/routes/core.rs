@@ -297,6 +297,7 @@ pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::code::status))
         .routes(routes!(crate::code::files))
+        .routes(routes!(crate::code::source))
         .routes(routes!(crate::code::refresh))
         .routes(routes!(crate::code::links))
         .routes(routes!(crate::code::put_link, crate::code::remove_link))

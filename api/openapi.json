@@ -2970,6 +2970,23 @@
         ],
         "type": "object"
       },
+      "ChoiceAdvice": {
+        "description": "Which of the three the Planner advises.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/IntakeChoice"
+          },
+          "why": {
+            "description": "One or two sentences the person decides by.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "why"
+        ],
+        "type": "object"
+      },
       "Chooser": {
         "enum": [
           "person",
@@ -7749,6 +7766,17 @@
       "IntakeReport": {
         "description": "The Planner's report of the whole project, with Shadows' counts.",
         "properties": {
+          "advises": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChoiceAdvice",
+                "description": "None in a report written before reports advised."
+              }
+            ]
+          },
           "candidates": {
             "items": {
               "$ref": "#/components/schemas/StructureCandidate"
@@ -7795,6 +7823,7 @@
           "wrong",
           "fits",
           "candidates",
+          "advises",
           "written_at"
         ],
         "type": "object"
@@ -15620,6 +15649,42 @@
         "required": [
           "reason",
           "count"
+        ],
+        "type": "object"
+      },
+      "SourcePage": {
+        "description": "Some lines of one file as it is now.",
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "end_line": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "file": {
+            "type": "string"
+          },
+          "start_line": {
+            "description": "One-based, as an editor counts.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "truncated": {
+            "description": "The file goes on after `end_line`, or its last line here was cut.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file",
+          "start_line",
+          "end_line",
+          "text",
+          "truncated",
+          "digest"
         ],
         "type": "object"
       },
@@ -27410,6 +27475,98 @@
           }
         },
         "summary": "Every catalog and added server, as this project sees it: whether its files\nwant it, and its state. Asking does not make the project active.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/code/source": {
+      "get": {
+        "operationId": "source",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The file, relative to the project's folder.",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The first line, from 1.",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1 to 200 lines.",
+            "in": "query",
+            "name": "lines",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: missing, excluded, binary or not text"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Some lines of a project file as it is now, for the person who follows a `path:line`.\nA secret, ignored or binary file is refused, as it is to an agent.",
         "tags": [
           "code"
         ],

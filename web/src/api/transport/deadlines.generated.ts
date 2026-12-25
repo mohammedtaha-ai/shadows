@@ -60,6 +60,7 @@ export const deadlines: [string,string,number|null][] = [
   ["GET","/api/projects/{id}/code/links",35000],
   ["GET","/api/projects/{id}/code/outline",35000],
   ["GET","/api/projects/{id}/code/servers",35000],
+  ["GET","/api/projects/{id}/code/source",35000],
   ["GET","/api/projects/{id}/code/status",35000],
   ["GET","/api/projects/{id}/code/symbols",35000],
   ["GET","/api/projects/{id}/codex-designer-extensions",35000],

@@ -20,7 +20,7 @@ export function Choice({ projectId, view, report, done }: {
   const cards: { choice: IntakeChoice; does: string; needs: boolean }[] = [
     { choice: 'keep', needs: false, does: 'Its own structure is written down and followed from now on. No code moves.' },
     { choice: 'new_only', needs: true, does: `New code follows ${name ?? 'the structure'}. What old code breaks stays listed until a task touches it.` },
-    { choice: 'reorder', needs: true, does: `A plan you approve also moves the old code into ${name ?? 'the structure'}, area by area, without changing what it does. Commit and open a branch first.` },
+    { choice: 'reorder', needs: true, does: `A plan you approve also moves the old code into ${name ?? 'the structure'}, area by area, without changing what it does. It works on its own branch, so yours stays as it is until you merge.` },
   ]
   return <div className="space-y-3">
     {report.candidates.length > 0 && <label className="flex flex-wrap items-center gap-2 text-sm">
@@ -33,12 +33,14 @@ export function Choice({ projectId, view, report, done }: {
     </label>}
     <ul className="grid gap-3 md:grid-cols-3">{cards.map(card => {
       const chosen = view.choice === card.choice
+      const advised = report.advises?.choice === card.choice
       return <li key={card.choice} className={cn('flex flex-col gap-3 rounded-2xl border p-4', chosen ? 'border-accent-line bg-accent/20' : 'border-border bg-card')}>
         <div className="space-y-1.5">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">{chosen && <Check aria-hidden className="size-4 text-accent-line" />}{CHOSEN[card.choice]}</h3>
           <p className="text-sm text-muted-foreground">{card.does}</p>
+          {advised && <p className="text-sm"><span className="font-medium text-accent-line">The Planner advises this.</span>{' '}<bdi>{report.advises?.why}</bdi></p>}
         </div>
-        <Button className="mt-auto" variant="outline"
+        <Button className="mt-auto" variant={advised && view.choice === null ? 'default' : 'outline'}
           disabled={choose.isPending || (card.needs && structure === undefined)}
           onClick={() => choose.mutate({ choice: card.choice, structure: card.needs ? structure : undefined })}>
           {chosen ? 'Chosen' : `Choose: ${CHOSEN[card.choice].toLowerCase()}`}

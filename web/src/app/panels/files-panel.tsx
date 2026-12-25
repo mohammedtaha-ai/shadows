@@ -12,6 +12,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { fileRows } from './file-tree'
 import type { PanelProps } from './panel'
+import { SourceView } from './source-view'
 
 // Read ahead this far by itself; a larger project continues on demand.
 const READ_AHEAD = 10
@@ -114,7 +115,7 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
         className="border-t border-border/70 px-4 py-2 text-xs font-medium text-accent-line hover:bg-muted">
         {isFetchingNextPage ? 'Reading more…' : `${entries.length} read. Read more`}
       </button>}
-      {selected !== undefined && !selected.folder && (
+      {selected !== undefined && !selected.folder && <>
         <footer className="flex items-center gap-1 border-t border-border/70 px-3 py-1.5">
           <bdi dir="ltr" className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{selected.entry.path}{selected.entry.path === asked && state?.line !== undefined && `:${state.line}`}</bdi>
           <CopyButton text={selected.entry.path} size="icon-xs" />
@@ -123,7 +124,11 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
             <FileSearch aria-hidden className="size-3.5" /> What is it for?
           </Link>
         </footer>
-      )}
+        {selected.entry.kind !== 'excluded' && <div role="region" aria-label="File text" tabIndex={0} className="max-h-[55%] shrink-0 overflow-auto border-t border-border/70 bg-background/40">
+          <SourceView key={`${selected.entry.path}:${selected.entry.path === asked ? state?.line : ''}`} projectId={projectId} path={selected.entry.path}
+            line={selected.entry.path === asked ? state?.line : undefined} />
+        </div>}
+      </>}
     </section>
   )
 }

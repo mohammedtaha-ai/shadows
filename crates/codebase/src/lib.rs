@@ -46,6 +46,7 @@ pub use model::{
 };
 pub use scope::Asker;
 pub use size::{CodeArea, CodeSize, LanguageCount};
+pub use source::SourcePage;
 
 mod error;
 pub use error::CodebaseError;

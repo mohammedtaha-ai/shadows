@@ -38,7 +38,8 @@ pub enum RunsError {
     #[error("the task waits for {}", RunsError::named(tasks))]
     Waiting { tasks: Vec<TaskParent> },
     #[error("the task waits for a merge: {}", RunsError::unmerged(tasks))]
-    WaitsForMerge { tasks: Vec<(TaskParent, String)> },
+    /// Each task's title and the branch that holds its work.
+    WaitsForMerge { tasks: Vec<(String, String)> },
     #[error(
         "the project's folder is on {branch}, another plan's branch, until that one is merged or \
          set aside"
@@ -324,9 +325,9 @@ impl RunsError {
             .join(", ")
     }
 
-    fn unmerged(tasks: &[(TaskParent, String)]) -> String {
+    fn unmerged(tasks: &[(String, String)]) -> String {
         (tasks.iter())
-            .map(|(task, branch)| format!("{task} is done on the branch {branch}"))
+            .map(|(task, branch)| format!("“{task}” is done on the branch {branch}"))
             .collect::<Vec<_>>()
             .join(", ")
     }

@@ -4,7 +4,8 @@
 use core_design::LayerName;
 use core_grants::Grant;
 use core_intake::{
-    CodeFinding, IntakeReport, IntakeView, LayerPlace, StructureCandidate, StructureFit,
+    ChoiceAdvice, CodeFinding, IntakeReport, IntakeView, LayerPlace, StructureCandidate,
+    StructureFit,
 };
 
 use crate::{Intake, ProjectIntakeError, Result};
@@ -39,6 +40,8 @@ pub struct IntakeWrite {
     /// One to three structures of the library, that of its framework first.
     #[serde(default)]
     pub candidates: Vec<CandidateInput>,
+    /// What you would do in their place.
+    pub advises: ChoiceAdvice,
 }
 
 impl Intake {
@@ -73,6 +76,7 @@ impl Intake {
             wrong: write.wrong,
             fits: write.fits,
             candidates,
+            advises: Some(write.advises),
             written_at: core_db::Storage::now(),
         };
         let ctx = Self::command(grant, "intake.report");
