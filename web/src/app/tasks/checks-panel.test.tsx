@@ -12,7 +12,7 @@ afterEach(() => { app?.unmount(); app = undefined })
 const check: CheckResult = {
   for_task: 1, id: 'build', by_shadows: false, run: ['go', 'test'], folder: null,
   reported: 'passed', reported_note: null, outcome: 'passed', matches: true, exit_code: 0,
-  proved_nothing: false, checked_commit: 'same',
+  proved_nothing: false, checked_commit: 'same', basis: null,
   head_before: '123abcd89', head_after: '123abcd89', output: null, truncated: false,
   started_at: '2026-12-07T10:00:00Z', finished_at: '2026-12-07T10:01:00Z',
 }

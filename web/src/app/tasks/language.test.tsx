@@ -55,7 +55,7 @@ async function startApp(url: string, routes: Record<string, Answer>): Promise<Pa
 const check: CheckResult = {
   for_task: 1, id: 'build', by_shadows: false, run: ['go', 'test', './...'], folder: 'web',
   reported: 'passed', reported_note: null, outcome: 'timed_out', matches: false, exit_code: 2,
-  proved_nothing: false, checked_commit: 'same',
+  proved_nothing: false, checked_commit: 'same', basis: null,
   head_before: '123abcd89', head_after: '123abcd89', output: 'ok  pkg 0.1s', truncated: false,
   started_at: '2026-12-07T10:00:00Z', finished_at: '2026-12-07T10:01:00Z',
 }
