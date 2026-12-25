@@ -499,6 +499,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/profile.rs` | the child environment of an isolated Claude Code profile | `crates/shadows-agent/src/profile.rs` |
 | `crates/shadows-agent/src/choices.rs` | reading the harness's offered choices | `crates/shadows-agent/src/choices.rs` |
 | `crates/shadows-agent/src/account.rs` | the key of the account a CLI is signed in to | `crates/shadows-agent/contract.yaml` |
+| `crates/shadows-agent/src/signed_out.rs` | the words a failure carries when its account is signed out | `crates/shadows-agent/contract.yaml` |
 | `crates/shadows-agent/src/claude.rs` | the launch spec of the pinned Claude ACP adapter | `crates/shadows-agent/src/claude.rs` |
 | `crates/shadows-process/src/lib.rs` | OS process ownership with whole-tree containment | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/launch.rs` | child launch configuration | `crates/shadows-process/src/lib.rs` |

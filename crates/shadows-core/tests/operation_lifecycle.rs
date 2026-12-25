@@ -1,11 +1,14 @@
 use shadows_agent::AccountKey;
 use shadows_agent::events::{AccountLimits, LimitCut, LimitWindow};
 use shadows_core::Actor;
+use shadows_core::AppCore;
 use shadows_core::BegunBy;
 use shadows_core::OperationId;
 use shadows_core::RuntimeInstanceId;
+use shadows_core::StopCause;
 use shadows_core::StorageError;
 use shadows_core::ThreadId;
+use shadows_core::Turns;
 use shadows_core::testing::CommandContext;
 use shadows_core::testing::FailureStage;
 use shadows_core::testing::Harness;
@@ -83,6 +86,83 @@ async fn phase_one_persists_pending_before_anything_spawns() {
     );
     assert!(loaded.finished_at.is_none());
 
+    storage.close().await.unwrap();
+}
+
+/// The words are the ones the Claude Code adapter answers with.
+#[tokio::test]
+async fn a_turn_that_stopped_says_why() {
+    let (_t, storage, runtime, thread) = fixture().await;
+    let running = async || {
+        let op = Turns::create_pending_operation_for_test(&storage, &thread, &runtime)
+            .await
+            .unwrap();
+        Turns::mark_operation_started_for_test(&storage, &op, &runtime)
+            .await
+            .unwrap();
+        op
+    };
+    let cause = async |op: &OperationId| {
+        let read = Turns::get_operation_for_test(&storage, op).await.unwrap();
+        let listed = Turns::list_operations_for_thread_for_test(&storage, &thread)
+            .await
+            .unwrap();
+        let listed = listed.into_iter().find(|listed| listed.id == *op).unwrap();
+        assert_eq!(read.stop_cause, listed.stop_cause);
+        read.stop_cause
+    };
+
+    for (words, expected) in [
+        ("Authentication required", StopCause::SignIn),
+        ("Internal error: API Error: 500", StopCause::Other),
+    ] {
+        let op = running().await;
+        assert_eq!(cause(&op).await, None, "a running turn has not stopped");
+        Turns::mark_operation_failed_for_test(&storage, &op, FailureStage::Run, words)
+            .await
+            .unwrap();
+        assert_eq!(cause(&op).await, Some(expected), "{words}");
+    }
+    let cut = running().await;
+    let limit = cut_on(&account("a"));
+    Turns::mark_operation_cut_for_test(&storage, &cut, "You've hit your limit", &limit)
+        .await
+        .unwrap();
+    assert_eq!(cause(&cut).await, Some(StopCause::Limit));
+
+    // The person's Stop is no failure, even when the adapter died of it.
+    let stopped = async |by: Actor, dies: bool| {
+        let op = running().await;
+        Turns::request_cancellation_for_test(&storage, &op, by)
+            .await
+            .unwrap();
+        if dies {
+            let words = "the harness exited during the turn";
+            Turns::mark_operation_failed_for_test(&storage, &op, FailureStage::Run, words).await
+        } else {
+            Turns::mark_operation_cancelled_for_test(&storage, &op).await
+        }
+        .unwrap();
+        cause(&op).await
+    };
+    for dies in [false, true] {
+        assert_eq!(stopped(Actor::user("local"), dies).await, None);
+        // Shadows closing stops a turn too, and nobody asked it to.
+        assert_eq!(
+            stopped(Actor::system(), dies).await,
+            Some(StopCause::Restart)
+        );
+    }
+
+    let lost = running().await;
+    let next = shadows_core::testing::Runtime::register_runtime_instance_for_test(&storage, "next")
+        .await
+        .unwrap();
+    AppCore::operations_for_tests(storage.clone())
+        .recover_for_test(&next)
+        .await
+        .unwrap();
+    assert_eq!(cause(&lost).await, Some(StopCause::Restart));
     storage.close().await.unwrap();
 }
 

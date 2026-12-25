@@ -143,6 +143,7 @@ pub(super) fn dispatch_notification(
 
 impl AcpError {
     pub(super) fn from_rpc(error: agent_client_protocol::Error) -> AcpError {
+        const AUTH_REQUIRED: i64 = -32000;
         if agent_client_protocol::is_incoming_transport_closed(&error) {
             return AcpError::Closed;
         }
@@ -158,6 +159,8 @@ impl AcpError {
         // Told by the adapter's code only: the words change with the CLI's language and version.
         if value.pointer("/data/errorKind").and_then(Value::as_str) == Some("rate_limit") {
             AcpError::UsageLimit(said.to_string())
+        } else if value.get("code").and_then(Value::as_i64) == Some(AUTH_REQUIRED) {
+            AcpError::Rpc(crate::SignedOut::reason(said))
         } else if value.pointer("/data/details").is_some_and(Value::is_string) || !said.is_empty() {
             AcpError::Rpc(said.to_string())
         } else {

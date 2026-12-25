@@ -99,7 +99,8 @@ pub use core_messages::{
     Address, Group, GroupId, Member, Message, MessageKind, MessagesError, Speaker,
 };
 pub use core_operations::{
-    OperationId, OperationRecord, Operations, OperationsError, ReconcileReport, Transition,
+    OperationId, OperationRecord, Operations, OperationsError, ReconcileReport, StopCause,
+    Transition,
 };
 pub use core_person::{Person, PersonPatch, PersonSettings, Theme};
 pub use core_plans::UiSignal;

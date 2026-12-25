@@ -7,8 +7,10 @@ pub mod connection;
 pub mod events;
 pub mod policy;
 pub mod profile;
+mod signed_out;
 pub mod transcript;
 pub use account::AccountKey;
+pub use signed_out::SignedOut;
 pub use transcript::{Spent, Tokens, ToolCallDetail, Transcript, TranscriptKind};
 
 /// What a CLI and the commands it runs inherit from the daemon, by name: finding programs, the

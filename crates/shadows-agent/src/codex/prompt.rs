@@ -49,7 +49,13 @@ mod tests {
         for info in [json!("rateLimitExceeded"), Value::Null] {
             let end = ended(info).await.unwrap().end;
             assert_eq!(end, TurnEnd::Refused(said.into()));
+            assert!(!crate::SignedOut::is_told_in(said));
         }
+        // Codex's words for a lost sign-in vary; its code marks the reason.
+        let TurnEnd::Refused(reason) = ended(json!("unauthorized")).await.unwrap().end else {
+            panic!("an unauthorized turn is refused");
+        };
+        assert!(crate::SignedOut::is_told_in(&reason) && reason.ends_with(said));
     }
 
     async fn live_and_transcript_agree(totals: &[&[u64]], counts: &[u64]) {
@@ -185,10 +191,12 @@ impl Active {
                             .filter(|reason| !reason.is_empty())
                             .unwrap_or_else(|| "Codex turn failed".into());
                         let info = params.pointer("/turn/error/codexErrorInfo");
-                        if info.and_then(Value::as_str) == Some("usageLimitExceeded") {
-                            Err(ConnectionError::UsageLimit(reason))
-                        } else {
-                            Ok(TurnEnd::Refused(reason))
+                        match info.and_then(Value::as_str) {
+                            Some("usageLimitExceeded") => Err(ConnectionError::UsageLimit(reason)),
+                            Some("unauthorized") => {
+                                Ok(TurnEnd::Refused(crate::SignedOut::reason(&reason)))
+                            }
+                            _ => Ok(TurnEnd::Refused(reason)),
                         }
                     }
                     _ => Err(ConnectionError::Protocol("invalid Codex terminal status")),

@@ -12,6 +12,7 @@ purpose: Translate one managed harness process, ACP v1 or Codex app-server, into
 modules:
   connection.rs: The protocol-neutral managed connection and the session and prompt values it carries.
   account.rs: The key of the account a CLI is signed in to.
+  signed_out.rs: The words a failure carries when its CLI's account is signed out, marked from the provider's code (ACP auth_required, Codex unauthorized).
   acp.rs: Public ACP connection types, re-exporting the neutral values.
   acp/connection.rs: Transport initialization and ordered inbound dispatch.
   acp/session.rs: Session opening and configuration requests.

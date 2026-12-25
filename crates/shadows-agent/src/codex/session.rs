@@ -474,9 +474,9 @@ impl Connection {
     async fn require_account(&self) -> Result<(), ConnectionError> {
         let account = self.read_account().await?;
         if account.pointer("/account/type").and_then(Value::as_str) != Some("chatgpt") {
-            return Err(ConnectionError::Rpc(
-                "Sign in to Codex in the dedicated Shadows home".into(),
-            ));
+            return Err(ConnectionError::Rpc(crate::SignedOut::reason(
+                "Sign in to Codex in the dedicated Shadows home",
+            )));
         }
         Ok(())
     }

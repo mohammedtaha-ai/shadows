@@ -511,6 +511,30 @@ fn an_ordinary_completed_tool_is_not_a_compaction() {
     assert!(compacted(&events).is_empty());
 }
 
+/// Claude Code's own words ("Not logged in · Please run /login") never arrive: the adapter
+/// answers its `auth_required` code, with a sentence of its own after it at times.
+#[test]
+fn an_auth_required_error_says_the_account_is_signed_out() {
+    let reason = |code: i32, words: &str| {
+        let error = agent_client_protocol::Error::new(code, words);
+        match AcpError::from_rpc(error) {
+            AcpError::Rpc(reason) => reason,
+            other => panic!("{other:?}"),
+        }
+    };
+    let bare = reason(-32000, "Authentication required");
+    assert_eq!(bare, "Authentication required");
+    let long = "Authentication required: Sign in with an API key or a Console account to use \
+                this integration.";
+    assert_eq!(reason(-32000, long), long);
+    assert!(crate::SignedOut::is_told_in(&bare) && crate::SignedOut::is_told_in(long));
+    // The code decides, whatever the words.
+    let translated = reason(-32000, "انتهى الدخول");
+    assert!(crate::SignedOut::is_told_in(&translated));
+    let other = reason(-32603, "Internal error: API Error: 500");
+    assert!(!crate::SignedOut::is_told_in(&other));
+}
+
 #[test]
 fn a_rate_limit_error_is_a_usage_limit() {
     let words = "Internal error: You've hit your 5-hour limit · resets 3:20am (Asia/Aden)";

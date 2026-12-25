@@ -22,6 +22,7 @@ type OperationRow = (
     Option<String>,
     i64,
     Option<String>,
+    Option<String>,
 );
 
 impl Operations {
@@ -35,7 +36,7 @@ impl Operations {
                     o.cancel_requested_at, o.created_at, o.started_at, o.finished_at,
                     (SELECT MAX(l.seq) FROM durable_event l
                       WHERE l.operation_id = o.id AND l.kind LIKE 'Operation%'),
-                    o.limit_json
+                    o.limit_json, o.cancel_requested_by_kind
                FROM operation o WHERE o.id = ?",
         )
         .bind(op_id.as_str())
@@ -55,7 +56,7 @@ impl Operations {
                     o.cancel_requested_at, o.created_at, o.started_at, o.finished_at,
                     (SELECT MAX(l.seq) FROM durable_event l
                       WHERE l.operation_id = o.id AND l.kind LIKE 'Operation%'),
-                    o.limit_json
+                    o.limit_json, o.cancel_requested_by_kind
                FROM operation o
                JOIN durable_event e
                  ON e.operation_id = o.id AND e.kind = 'OperationCreated'
@@ -97,6 +98,7 @@ fn into_operation(r: OperationRow) -> Result<OperationRecord, StorageError> {
         interrupt_reason: r.8,
         limit: r.14.map(|cut| serde_json::from_str(&cut)).transpose()?,
         cancel_requested_at: r.9,
+        cancel_requested_by: r.15,
         created_at: r.10,
         started_at: r.11,
         finished_at: r.12,

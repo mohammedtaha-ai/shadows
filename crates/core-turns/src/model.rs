@@ -127,6 +127,9 @@ pub struct Operation {
     pub failure_stage: Option<String>,
     pub failure_reason: Option<String>,
     pub interrupt_reason: Option<String>,
+    /// Why it stopped before its end; `None` while it has not, and when the person stopped it.
+    #[schema(required)]
+    pub stop_cause: Option<core_operations::StopCause>,
     pub cancel_requested_at: Option<String>,
     pub created_at: String,
     pub started_at: Option<String>,

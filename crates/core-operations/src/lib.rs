@@ -8,7 +8,7 @@ mod testing;
 use core_db::{Storage, StorageError};
 use core_threads::ThreadId;
 pub use error::OperationsError;
-pub use model::{OperationId, OperationRecord, ReconcileReport};
+pub use model::{OperationId, OperationRecord, ReconcileReport, StopCause};
 use std::sync::Arc;
 pub use store::Transition;
 

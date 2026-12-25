@@ -38,6 +38,8 @@ shapes:
     # The usage limit that cut it, beside its Failed; no status of its own.
     limit: Option<LimitCut>
     cancel_requested_at: Option<String>
+    # The kind of who asked it to stop: User, or System when Shadows closes.
+    cancel_requested_by: Option<String>
     created_at: String
     started_at: Option<String>
     finished_at: Option<String>
@@ -52,6 +54,11 @@ dependencies:
 functions:
   new: "(storage: Arc<Storage>) -> Operations; AppCore constructs the service"
   from_recorded: Retained OperationId reconstruction for cross-owner database references.
+  stop_cause: >
+    (&self) -> Option<StopCause> on OperationRecord, the one place that says why a turn stopped:
+    limit (Failed with a limit), sign_in (Failed with a reason marked by shadows_agent::SignedOut),
+    restart (Interrupted by a lost runtime, or stopped by Shadows itself as it closed), other. None
+    while it has not stopped and when the person asked it to stop, however it then ended.
   service:
     recover_for_test: Test-support entry for explicitly testing recovery against a chosen runtime.
     recover: "(&self, current: &RuntimeInstanceId) -> Result<ReconcileReport, StorageError>"
@@ -84,6 +91,8 @@ obligations:
     tested_by: every_lifecycle_event_payload_carries_status_and_cancel_flag
   - rule: A listed operation's seq equals its latest lifecycle event's journal sequence after each transition.
     tested_by: a_listed_operation_seq_is_its_latest_event_sequence
+  - rule: A stopped turn answers its cause from its row alone; the person's Stop is no cause.
+    tested_by: a_turn_that_stopped_says_why
   - rule: Lifecycle writes and events commit atomically; a terminal operation cannot transition again.
     tested_by: every_transition_appends_its_event_atomically
   - rule: Recovery interrupts other runtime owners including Escalated owners and reports Graceful anomalies.
