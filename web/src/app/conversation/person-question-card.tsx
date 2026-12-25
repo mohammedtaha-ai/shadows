@@ -1,17 +1,21 @@
-// One job: a question the Planner asked the person, drawn as buttons until it
-// is answered, and as the chosen option after.
+// One job: a question the Planner or Shadows asked the person, drawn as buttons
+// until it is answered, and as the chosen option after.
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { ApiError } from '@/api/error'
+import { readAskedChange } from '@/api/project-changes'
 import { answerQuestion, readQuestionCard, saveAnsweredQuestion } from '@/api/questions'
 import { invalidateEntries, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { activityMessages } from './activity-messages'
+import { changeMessages } from './change-messages'
 import { conversationMessages } from './conversation-messages'
 import { useFocusReturn } from '../focus-return'
+import { ChangeReasons } from './project-change'
 
 function daemonCode(error: unknown): string | null {
   return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
@@ -19,7 +23,12 @@ function daemonCode(error: unknown): string | null {
 
 export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
   const t = useMessages(conversationMessages)
+  const say = useMessages(activityMessages)
+  const words = useMessages(changeMessages)
   const card = readQuestionCard(entry.card)
+  // Shadows' own question: Core stores it in English and says here what it is about.
+  const change = readAskedChange(entry.card)
+  const labels = change === null ? card?.options ?? [] : [words('keep'), words('makePlan')]
   const queryClient = useQueryClient()
   const attempt = useRef<Attempt | null>(null)
   const locked = useRef(false)
@@ -57,10 +66,15 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
   const refused = daemonCode(answer.error) === 'INVALID_COMMAND' ? null : answer.error
   return (
     <section aria-label={t('question')} className="surface-glow space-y-3 rounded-lg p-4">
-      <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{card.question}</p>
+      <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{change === null ? card.question : words('keepQuestion')}</p>
+      {change !== null && <>
+        <ChangeReasons reasons={change.reasons} />
+        {change.more > 0 && <p className="text-xs text-muted-foreground">{say('moreFiles', { count: change.more })}</p>}
+        <p className="text-xs text-muted-foreground">{words('inFolder')}</p>
+      </>}
       {offering ? (
         <div className="flex flex-wrap gap-2">
-          {card.options.map((label, index) => (
+          {labels.map((label, index) => (
             <Button key={index} type="button" variant="outline" disabled={answer.isPending}
               onClick={e => {
                 if (locked.current) return
@@ -73,10 +87,10 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
           ))}
         </div>
       ) : chosen !== null ? (
-        <p dir="auto" className="text-xs text-success">{t('youChose', { option: card.options[chosen] ?? '' })}</p>
+        <p dir="auto" className="text-xs text-success">{t('youChose', { option: labels[chosen] ?? '' })}</p>
       ) : (
         <ul className="list-disc space-y-0.5 ps-5 text-xs text-muted-foreground">
-          {card.options.map((label, index) => <li key={index} dir="auto">{label}</li>)}
+          {labels.map((label, index) => <li key={index} dir="auto">{label}</li>)}
         </ul>
       )}
       {refused && <ErrorLine error={refused} />}

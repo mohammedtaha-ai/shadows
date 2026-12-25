@@ -140,29 +140,6 @@ it('a_shadows_notice_names_shadows', async () => {
   expect(host.textContent).toContain('You changed files without a reason')
 })
 
-it('a_project_change_shows_its_reason', async () => {
-  const change = (reason: string | null, noted: boolean) => ({
-    ...entryOfKind('c1', 'ProjectChange', 'x'),
-    card: { paths: ['src/a.ts', 'src/b.ts'], reason, noted },
-  })
-  const noted = await draw(change('Renamed the helper', true))
-  expect(noted.textContent).toContain('src/a.ts')
-  expect(noted.textContent).toContain('src/b.ts')
-  expect(noted.textContent).toContain('Renamed the helper')
-  const unnoted = await draw(change(null, false))
-  expect(unnoted.textContent).toContain('no reason given')
-})
-
-it('a_change_by_nobody_known_is_not_the_agents', async () => {
-  const host = await draw({
-    ...entryOfKind('c1', 'ProjectChange', 'x'),
-    card: { paths: ['src/a.ts'], more: 4, reason: null, noted: false, by: 'unknown', asked: false },
-  })
-  expect(host.textContent).toContain('Not known who changed them')
-  expect(host.textContent).not.toContain('no reason given')
-  expect(host.textContent).toContain('and 4 more')
-})
-
 it('ordinary_notices_still_render', async () => {
   const host = await draw(notice('x', card()))
   expect(host.querySelector('[aria-label="Contract conflict notice"]')).toBeNull()

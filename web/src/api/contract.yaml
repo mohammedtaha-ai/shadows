@@ -198,6 +198,11 @@ questions:
   owner: questions.ts
   read: "readQuestionCard(card) -> QuestionCard | null; a PersonQuestion entry's card { question_id, thread_id, question, options[].label, chosen }, null when unreadable"
   answer: "answerQuestion(threadId, questionId, option, commandId) -> Promise<Queued>; POST /api/threads/{id}/questions/{question}/answer"
+
+project_changes:
+  owner: project-changes.ts
+  change: "readProjectChange(card) -> ProjectChange; a ProjectChange entry's card { paths, more, reason, by, written, tier, reasons[], gone[], by_name }; weight is null on a card that has no tier"
+  asked: "readAskedChange(card) -> { reasons, more } | null; the `change` of a PersonQuestion entry's card, which only Shadows' own question carries"
   saved_answer: "saveAnsweredQuestion(queryClient, threadId, questionId, option) writes the choice into the cached entry's card through writeSaved, then invalidates the entries: a card rewrite has no live frame"
   tested_by: web/src/api/questions.test.ts
 

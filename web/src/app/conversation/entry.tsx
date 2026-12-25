@@ -19,10 +19,11 @@ import { SubagentCardView } from './subagent-card'
 import { MapProposalCard, RoadmapProposalCard, VisionProposalCard } from '@/app/design'
 import { DecisionProposalCard } from './decision-proposal-card'
 import { TodoCard } from './todo-card'
-import { NoticeItem, ProjectChangeLine } from './notice-item'
+import { NoticeItem } from './notice-item'
 import { noticeOf, subagentOf } from './tool-text'
 import { PermissionCard } from './permission-card'
 import { PersonQuestionCard } from './person-question-card'
+import { ProjectChangeLine } from './project-change'
 import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
@@ -149,7 +150,7 @@ export function Entry({
     return <p dir="auto" className="whitespace-pre-wrap text-sm text-muted-foreground">{entry.body}</p>
   }
   if (entry.kind === 'PersonQuestion') return <PersonQuestionCard entry={entry} />
-  if (entry.kind === 'ProjectChange') return <ProjectChangeLine entry={entry} />
+  if (entry.kind === 'ProjectChange') return <ProjectChangeLine entry={entry} readOnly={readOnly} />
   if (entry.kind === 'PermissionAsked') {
     return <PermissionCard entry={entry} projectId={projectId} />
   }

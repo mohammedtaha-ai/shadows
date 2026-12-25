@@ -279,7 +279,11 @@ it is that folder's `contract.yaml`.
 | `web/src/api/ask-again.ts` | Asking for a reading of every project again, once for all announced together | `web/src/api/contract.yaml` |
 | `web/src/app/conversation/background-tasks.tsx` | Background task side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/background-tasks.test.tsx` | Background task interaction test | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/person-question-card.tsx` | The Planner's question as buttons, then the choice | `web/src/app/conversation/contract.yaml` |
+| `web/src/api/project-changes.ts` | What Core says of the project files an agent changed itself | `web/src/api/contract.yaml` |
+| `web/src/app/conversation/project-change.tsx` | The project files an agent changed itself, with how much could go wrong | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/project-change.test.tsx` | Changed files card checks | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/change-messages.ts` | Bilingual phrases for a change's weight | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/person-question-card.tsx` | The Planner's or Shadows' question as buttons, then the choice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.test.tsx` | Question card checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-visual.ts` | Which NYLRA state the conversation shows, from its facts | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-visual.test.ts` | NYLRA state precedence checks | `web/src/app/conversation/contract.yaml` |

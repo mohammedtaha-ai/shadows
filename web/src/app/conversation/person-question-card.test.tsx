@@ -47,6 +47,25 @@ it('an_answered_question_has_no_buttons', async () => {
   await until(() => conflicted.calls.includes(answerRoute) && conflicted.button('Postgres') === undefined)
 })
 
+it('shadows_own_question_is_asked_in_the_language_of_the_page', async () => {
+  const change = { files: [{ path: 'src/login.ts', rules: ['access'] }], more: 0 }
+  const entry = { ...asked(), card: {
+    ...card(null, 't1'), question: 'A mistake in this change could do harm: src/login.ts. Keep it?',
+    options: [{ label: 'Keep it' }, { label: 'Make a plan for it' }], change,
+  } }
+  const person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null } as const
+  app = await startApp('/projects/p1/threads/t1', { ...answers({ person }), 'GET /api/threads/t1/entries': [entry],
+    [answerRoute]: () => Response.json({ id: 'm1' }, { status: 202 }) }, person)
+  const a = app
+  await until(() => a.button('أبقِه') !== undefined)
+  expect(a.text()).toContain('src/login.ts')
+  expect(a.text()).toContain('يحدّد من يدخل')
+  expect(a.text()).not.toContain('Keep it')
+  act(() => a.button('أبقِه')!.click())
+  await until(() => a.bodies.some(body => (body as { option?: number } | null)?.option === 0))
+  await until(() => a.button('أبقِه') === undefined)
+})
+
 it('a_forked_question_has_no_buttons', async () => {
   const a = await open(asked(null, 't0'))
   expect(a.button('SQLite')).toBeUndefined()

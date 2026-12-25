@@ -7,7 +7,6 @@ import { cn } from 'cn'
 import { Bell, ChevronRight } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
 import type { AgentNotice, AgentReplyNotice, AttemptNotice, RecheckNotice } from '@/api/runs'
-import type { ThreadEntry } from '@/api/threads'
 import { useMessages } from '@/i18n'
 import { type ActivityKey, activityMessages } from './activity-messages'
 import { ConflictNotice } from './conflict-notice'
@@ -191,28 +190,5 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
         </div>
       )}
     </div>
-  )
-}
-
-/** The project files that changed in a turn: the agent's own with its reason, or that it gave
- * none, and those a writer nobody knows changed, which are never called the agent's. */
-export function ProjectChangeLine({ entry }: { entry: ThreadEntry }) {
-  const say = useMessages(activityMessages)
-  const more = typeof entry.card?.more === 'number' ? entry.card.more : 0
-  const paths = Array.isArray(entry.card?.paths)
-    ? entry.card.paths.filter((path): path is string => typeof path === 'string')
-    : []
-  const reason = typeof entry.card?.reason === 'string' && entry.card.reason !== '' ? entry.card.reason : null
-  return (
-    <section aria-label={say('projectChange')} className="surface-panel space-y-1.5 rounded-xl p-3 text-xs">
-      <p className="font-medium text-secondary-foreground">{say('changedFiles')}</p>
-      <ul className="space-y-0.5 font-mono text-2xs text-muted-foreground">
-        {paths.map(path => <li key={path} className="break-all">{path}</li>)}
-      </ul>
-      {more > 0 && <p className="text-muted-foreground">{say('moreFiles', { count: more })}</p>}
-      <p dir="auto" className={cn('text-foreground', reason === null && 'text-faint-foreground')}>
-        {reason ?? say(entry.card?.by === 'unknown' ? 'unknownWriter' : 'noReason')}
-      </p>
-    </section>
   )
 }
