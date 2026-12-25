@@ -245,6 +245,12 @@ async fn a_conversation_is_stopped_by_its_latest_turn_and_never_by_the_person() 
     started.await.unwrap();
     let marked = Turns::mark_operation_cut_for_test(&w.storage, &turn, "limit", &limit);
     marked.await.unwrap();
+    // Two that end within one second have no older one.
+    w.sql(
+        "UPDATE operation SET finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 minute')
+         WHERE thread_id = (SELECT id FROM planning_thread WHERE title = 'Failed')",
+    )
+    .await;
 
     let standing = w
         .standing_when(|s| of(s, &project)["working"] == json!([]))
