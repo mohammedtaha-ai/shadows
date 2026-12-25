@@ -143,7 +143,8 @@ it('shows element content in Arabic with names, types and routes left to right',
   expect(text).toContain('→ orgs.id')
   expect(host.querySelector('ul')?.getAttribute('aria-label')).toBe('يؤدي إلى')
   expect(host.querySelector('bdi[dir="ltr"]')?.textContent).toBe('/home')
-  expect(text).toContain('login عندما signed out')
+  // Each given name stands apart, so the page's sentence keeps its own direction around it.
+  expect(text).toContain('\u2068login\u2069 عندما \u2068signed out\u2069')
 })
 
 it('shows element content unchanged in English', async () => {
@@ -154,6 +155,6 @@ it('shows element content unchanged in English', async () => {
   expect([...host.querySelectorAll('th')].map(th => th.textContent)).toEqual(['Name', 'Type', 'Meaning', 'Key', 'References'])
   expect(text).toContain('primary key')
   expect(text).toContain('Route: /home')
-  expect(text).toContain('login when signed out')
+  expect(text.replace(/[\u2068\u2069]/g, '')).toContain('login when signed out')
   expect(host.querySelector('ul')?.getAttribute('aria-label')).toBe('Leads to')
 })

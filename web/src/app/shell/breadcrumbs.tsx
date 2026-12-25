@@ -14,7 +14,8 @@ import { ProjectSwitcher } from '@/app/sidebar'
 import { useMessages } from '@/i18n'
 import { shellMessages } from './messages'
 
-interface Crumb { key: string; label: string; link?: (content: ReactNode) => ReactNode; beside?: ReactNode }
+/** `given`: a name somebody gave, which keeps its own direction; the page's own words keep the page's. */
+interface Crumb { key: string; label: string; given?: true; link?: (content: ReactNode) => ReactNode; beside?: ReactNode }
 
 function useCrumbs(): Crumb[] {
   const t = useMessages(shellMessages)
@@ -34,17 +35,17 @@ function useCrumbs(): Crumb[] {
   }
   if (pathname.startsWith('/aylul')) {
     const root: Crumb = { key: 'aylul', label: 'AYLUL', link: content => <Link to="/aylul">{content}</Link> }
-    if (slug !== undefined) return [root, { key: 'agent', label: agents.data?.agents.find(a => a.slug === slug)?.name ?? slug }, { key: 'new', label: t('newConversation') }]
-    if (groupId !== undefined) return [root, { key: 'group', label: groups.data?.find(g => g.id === groupId)?.name ?? t('group') }]
+    if (slug !== undefined) return [root, { key: 'agent', given: true, label: agents.data?.agents.find(a => a.slug === slug)?.name ?? slug }, { key: 'new', label: t('newConversation') }]
+    if (groupId !== undefined) return [root, { key: 'group', given: true, label: groups.data?.find(g => g.id === groupId)?.name ?? t('group') }]
     return pathname === '/aylul/activity' ? [root, { key: 'activity', label: t('localActivity') }] : [{ key: 'aylul', label: 'AYLUL' }]
   }
   if (projectId === undefined) return []
   const project = projects.data?.find(entry => entry.id === projectId)
-  const crumbs: Crumb[] = [{ key: 'project', label: project?.name ?? '…',
+  const crumbs: Crumb[] = [{ key: 'project', given: true, label: project?.name ?? '…',
     link: content => <Link to="/projects/$projectId" params={{ projectId }}>{content}</Link>,
     beside: <ProjectSwitcher projectId={projectId} /> }]
   if (workflowId !== undefined) {
-    crumbs.push({ key: 'plan', label: t('plan') }, { key: 'workflow', label: plan.data?.title ?? '…',
+    crumbs.push({ key: 'plan', label: t('plan') }, { key: 'workflow', given: true, label: plan.data?.title ?? '…',
       link: content => <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}>{content}</Link> })
     const task = pathname.match(/\/tasks\/(\d+)$/)?.[1]
     if (task !== undefined) crumbs.push({ key: 'task', label: taskLabel(Number(task)) })
@@ -69,7 +70,7 @@ export function Breadcrumbs() {
       <ol className="flex min-w-0 items-center gap-1 text-sm">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1
-          const label = <bdi className="truncate">{crumb.label}</bdi>
+          const label = crumb.given ? <bdi className="truncate">{crumb.label}</bdi> : <span className="truncate">{crumb.label}</span>
           return (
             <Fragment key={crumb.key}>
               {index > 0 && <li aria-hidden className={last ? '' : 'max-sm:hidden'}><ChevronRight className="size-3.5 text-faint-foreground rtl:-scale-x-100" /></li>}

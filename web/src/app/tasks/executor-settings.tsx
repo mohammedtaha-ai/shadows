@@ -6,6 +6,7 @@ import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { fieldClass } from '@/components/ui/input'
 import { useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
 import { tasksMessages } from '../tasks-messages'
@@ -26,6 +27,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
   save: (input: ExecutorInput) => Promise<ExecutorChoice>
 }) {
   const names = useSettingNames()
+  const core = useCoreWords()
   const t = useMessages(tasksMessages)
   const [edits, setEdits] = useState<ExecutorInput | null>(null)
   const selection = edits ?? saved ?? EMPTY
@@ -69,7 +71,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
               {choices.map(item => (
                 <option key={item.kind} value={item.kind}
                   disabled={!item.available || (item.kind === harness && unavailable)}>
-                  {item.label}{!item.available && item.reason ? ` · ${item.reason}` : ''}
+                  {item.label}{!item.available && item.reason ? ` · ${core.why(item.reason)}` : ''}
                 </option>
               ))}
             </select>
@@ -92,13 +94,13 @@ export function ExecutorSettings({ saved, pending, error, save }: {
                 {effort !== null && !efforts.some(item => item.id === effort) &&
                   <option disabled value={effort}>{names.name('effort', effort)}</option>}
                 {names.named('effort', efforts).map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
-                  {item.label}{!item.enabled && item.reason ? ` · ${item.reason}` : ''}
+                  {item.label}{!item.enabled && item.reason ? ` · ${core.why(item.reason)}` : ''}
                 </option>)}
               </select>
             </label>
           )}
         </div>
-        {cli && !cli.available && cli.reason && <p className="text-xs text-muted-foreground">{cli.reason}</p>}
+        {cli && !cli.available && cli.reason && <p className="text-xs text-muted-foreground">{core.why(cli.reason)}</p>}
         {catalog.error && (unavailable ? <ErrorLine error={catalog.error} /> : (
           <div className="flex items-center gap-2 text-xs text-destructive-foreground">
             <span role="alert">{t('couldNotRead', { cli: cli?.label ?? harness })}</span>

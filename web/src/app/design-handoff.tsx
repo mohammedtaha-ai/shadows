@@ -179,7 +179,7 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
         </div>}
         <ReadLine read={catalog} />
         {confirmed && <div role="group" aria-label={t('reviewPlannerQuestion')} className="space-y-1 rounded-md border border-border p-2">
-          <p dir="auto">{t('reviewDestination', { planner: planner?.title ?? t('newPlannerWith', { label: cli?.label ?? '' }), n: revision.revision })}</p>
+          <p>{t('reviewDestination', { planner: planner === undefined ? t('newPlannerWith', { label: cli?.label ?? '' }) : `\u2068${planner.title}\u2069`, n: revision.revision })}</p>
           <p>{active?.label} · {currentMode?.label} · {currentEffort?.label ?? t('defaultEffort')}</p>
           <p dir="auto" className="whitespace-pre-wrap">{question.text}</p>
           <p>{t('busyPlannerQueues')}</p>

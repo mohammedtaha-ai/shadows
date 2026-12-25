@@ -76,7 +76,7 @@ it('an_opened_screen_shows_its_route_and_links_in_the_panel', async () => {
   const panel = a.container.querySelector('aside[aria-label="Element E1"]')!
   expect(panel.textContent).toContain('E1 · screen · Login')
   expect(panel.textContent).toContain('Route: /login')
-  expect(panel.textContent).toContain('Home when signed in')
+  expect(panel.textContent!.replace(/[\u2068\u2069]/g, '')).toContain('Home when signed in')
 })
 
 it('opens the Screen revision linked from a saved mockup', async () => {

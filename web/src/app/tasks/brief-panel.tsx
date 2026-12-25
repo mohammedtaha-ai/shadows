@@ -4,7 +4,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: an attempt's saved context drawn as Core recorded it, from the plan version the attempt began on.
 
 import { useQuery } from '@tanstack/react-query'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { attemptBriefQuery, contextNotRecorded, type AttemptBrief } from '@/api/runs'
 import { ElementContent } from '../element-content'
 import { ReadLine } from '../read-line'
@@ -71,7 +71,7 @@ function PartBlock({ part }: { part: TaskPart }) {
       <span dir="auto" className="font-medium">{title}</span>
       <span className="text-muted-foreground">{kind != null && ` · ${kind}`} · {folder}</span>
       <ul className="list-[circle] ps-5">
-        {part.paths.map((p, i) => <li key={i} dir="auto" className="break-words">{p.path} <span className="text-muted-foreground">({viaText(p.via, t)})</span></li>)}
+        {part.paths.map((p, i) => <li key={i} className="break-words"><Ltr>{p.path}</Ltr> <span className="text-muted-foreground">({viaText(p.via, t)})</span></li>)}
       </ul>
       {rules.length > 0 && (
         <details>

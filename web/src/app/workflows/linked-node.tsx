@@ -15,7 +15,7 @@ export function MissingTaskNodeView({ data }: NodeProps<MissingNode>) {
   const t = useMessages(workflowsMessages)
   return <div className="box-border h-full w-full rounded-lg border border-destructive bg-card px-3 py-2.5">
     <p className="text-[11px] text-destructive">{t('linkedUnavailableTask', { task: taskLabel(data.number) })}</p>
-    <p dir="auto" role="note" className="mt-2 text-xs text-destructive">{data.defaultReason ? t('taskMissingFromVersion', { task: taskLabel(data.number) }) : data.reason}</p>
+    <p dir={data.defaultReason ? undefined : 'auto'} role="note" className="mt-2 text-xs text-destructive">{data.defaultReason ? t('taskMissingFromVersion', { task: taskLabel(data.number) }) : data.reason}</p>
     <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0" />
     <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0" />
   </div>

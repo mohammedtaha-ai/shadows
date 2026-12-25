@@ -64,7 +64,7 @@ export function ElementContent({ element, names }: {
               <p className="text-muted-foreground">{t('leadsTo')}</p>
               <ul aria-label={t('leadsTo')} className="list-disc ps-4">
                 {(content.leads_to ?? []).map((link, index) => (
-                  <li key={`${link.screen}:${index}`} dir="auto">{t('leadsToWhen', { screen: name(link.screen), when: link.when })}</li>
+                  <li key={`${link.screen}:${index}`}>{t('leadsToWhen', { screen: `\u2068${name(link.screen)}\u2069`, when: `\u2068${link.when}\u2069` })}</li>
                 ))}
               </ul>
             </div>
