@@ -30,6 +30,8 @@ mod lessons;
 mod live;
 #[path = "runs_attempts/marks.rs"]
 mod marks;
+#[path = "runs_attempts/memory.rs"]
+mod memory;
 #[path = "runs_attempts/messages.rs"]
 mod messages;
 #[path = "runs_attempts/planner.rs"]
@@ -328,18 +330,21 @@ async fn fixture_unasked(
     }
     let (runtime, _report) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
     let runtime = Arc::new(runtime);
+    let key = Some(shadows_core::SecretKey::from_bytes([7; 32]));
+    let secrets = shadows_core::testing::secrets(storage.clone(), key);
     let sessions = AppCore::harness_for_tests(
         adapter.unwrap_or_else(acp::fake_adapter),
         storage.clone(),
         shadows_core::testing::SessionsConfig {
             codex,
+            secrets: Some(secrets.clone()),
             claude_home: Some(tmp.path().join("claude")),
             ..acp::test_config()
         },
     );
     let core = AppCore::assemble(CoreParts {
         operations: AppCore::operations_for_tests(storage.clone()),
-        secrets: shadows_core::testing::secrets(storage.clone(), None),
+        secrets,
         sessions: sessions.clone(),
         storage: storage.clone(),
         runtime: runtime.clone(),

@@ -31,6 +31,7 @@ utoipa = { workspace = true }
 # Its own recorded answers and shorter start wait.
 code-record = { path = ".", features = ["test-support"] }
 core-operations = { path = "../core-operations" }
+core-secrets = { path = "../core-secrets" }
 tempfile = { workspace = true }
 # Fixtures stop the code workers they started.
 codebase = { path = "../codebase", features = ["test-support"] }

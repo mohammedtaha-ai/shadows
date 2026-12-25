@@ -6,7 +6,9 @@ mod crypto_tests;
 mod error;
 mod master_key;
 mod model;
+mod redact;
 mod store;
+mod token_shape;
 
 use std::sync::Arc;
 
@@ -14,6 +16,7 @@ use core_db::{CommandContext, Storage};
 use crypto::{Keys, Sealed};
 pub use error::SecretsError;
 pub use model::{EnvEntry, SecretKey};
+pub use redact::Redactor;
 
 #[derive(Clone)]
 pub enum KeySource {
@@ -582,32 +585,24 @@ impl Secrets {
         Self::open_env(keys, profile, rows)
     }
 
-    /// `text` with every saved value of every scope taken out, for what a program printed. It
-    /// fails when a value cannot be read, rather than pass a text that may hold it.
-    pub async fn hide_saved(&self, text: &str) -> Result<String, SecretsError> {
-        /// A shorter value is part of ordinary text, and hiding it would garble every line.
-        const SHORTEST: usize = 4;
+    /// Takes every saved value of every scope out of what is kept of an agent's words. It fails
+    /// when a value cannot be read, rather than pass a text that may hold it.
+    pub async fn redactor(&self) -> Result<Redactor, SecretsError> {
         let rows = self.store.all_rows().await?;
         if rows.is_empty() {
-            return Ok(text.to_owned());
+            return Ok(Redactor::default());
         }
         let keys = self.keys()?;
-        let mut hidden = Vec::new();
+        let mut values = Vec::with_capacity(rows.len());
         for (scope, name, sealed) in rows {
-            for (name, value) in Self::open_rows(keys, &scope, vec![(name, sealed)])? {
-                // A program may print a value of several lines, such as a key, line by line.
-                for part in std::iter::once(value.as_str()).chain(value.lines()) {
-                    let part = part.trim();
-                    if part.len() >= SHORTEST && text.contains(part) {
-                        hidden.push((part.to_owned(), format!("[secret {name}]")));
-                    }
-                }
-            }
+            values.extend(Self::open_rows(keys, &scope, vec![(name, sealed)])?);
         }
-        // Longest first, so a value that contains another is taken out whole.
-        hidden.sort_by_key(|(value, _)| std::cmp::Reverse(value.len()));
-        let clear = |text: String, (value, mark): &(String, String)| text.replace(value, mark);
-        Ok(hidden.iter().fold(text.to_owned(), clear))
+        Ok(Redactor::new(&values))
+    }
+
+    /// `text` through `redactor`, for what a program printed.
+    pub async fn hide_saved(&self, text: &str) -> Result<String, SecretsError> {
+        Ok(self.redactor().await?.text(text))
     }
 
     /// `open_rows` for a scope whose names reach an agent's environment.

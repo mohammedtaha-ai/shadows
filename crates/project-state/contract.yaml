@@ -16,6 +16,7 @@ source: crates/project-state/src
 modules:
   lib.rs: the ProjectState service
   galaxy.rs: the whole project as nodes and links
+  memory.rs: what a new draft is told of its project's earlier work
   error.rs: project state refusals
   model.rs: the project's state as its readers receive it
   next.rs: the agent's available project steps
@@ -31,9 +32,10 @@ modules:
 
 dependencies:
   events: "crates/core-events/contract.yaml # recent: newest, last_of, recorded; drawn_on: recorded_in"
-  design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions; standing: projects_with_proposals, waiting"
-  plans: "crates/core-plans/contract.yaml # live_versions; next and standing: draft_readiness; standing: latest_drafts"
-  runs: "crates/core-runs/contract.yaml # progress; next: task, result_phase, hears; standing: standing_tasks, standing_results"
+  design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions; memory: decisions; standing: projects_with_proposals, waiting"
+  plans: "crates/core-plans/contract.yaml # live_versions; next and standing: draft_readiness; standing: latest_drafts; memory: start_draft"
+  code: "crates/codebase/contract.yaml # memory: changed_since"
+  runs: "crates/core-runs/contract.yaml # progress; memory: lessons; next: task, result_phase, hears; standing: standing_tasks, standing_results"
   code_record: "crates/code-record/contract.yaml # element_states"
   projects: "crates/core-projects/contract.yaml # ProjectId; standing: list"
   grants: "crates/core-grants/contract.yaml # agent grant identity"
@@ -52,6 +54,7 @@ shapes:
     design: Design
     plans: Plans
     runs: Runs
+    code: Codebase
     code_record: CodeRecord
     projects: Projects
     threads: Arc<Threads>
@@ -92,7 +95,19 @@ shapes:
 functions:
   service:
     new:
-      signature: "(storage: Arc<Storage>, events: Arc<Events>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces) -> ProjectState"
+      signature: "(storage: Arc<Storage>, events: Arc<Events>, design: Design, plans: Plans, runs: Runs, code: Codebase, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces) -> ProjectState"
+  drafts:
+    start_draft:
+      signature: "(&self, grant: &Grant, args: DraftStart) -> Result<DraftOpened, PlansError>"
+      rule: >
+        Plans::start_draft, then beside its answer a memory of the grant's own project: at most 5
+        of Runs' lessons and 10 of Design's accepted decisions, the newest first, in 8,000
+        characters together. Each note says where it came from, its day and age, in whose words a
+        lesson is told, and which of its files a commit changed after it (Codebase::changed_since;
+        a decision's files are the paths its texts name). It calls itself notes to check, never
+        rules; not_shown counts what was left out, unread names what could not be read. A project
+        with nothing to tell has no memory, and a reading that fails never refuses the draft. The
+        draft_start MCP tool answers it; no other turn, route or project is told it.
   reads:
     standing_for_assistant:
       signature: "(&self, grant: &Grant) -> Result<AssistantStanding, ProjectStateError>"
@@ -220,6 +235,9 @@ agreements:
     tested_by: a_parts_plans_in_the_state_are_its_design_part_plans
 
 obligations:
+  - rule: A new draft is told its own project's lessons and accepted decisions in a bounded block, each with its source, its age and its files that changed since, and no other project's.
+    tested_by: [a_lesson_opens_the_next_draft_until_the_person_removes_it, a_new_draft_is_told_no_more_than_it_can_read, a_lesson_never_reaches_another_project]
+    note: The tests live in crates/shadows-core/tests/runs_attempts/memory.rs.
   - rule: What came since a look is told once, with its place, while it is still so; what could not be read is named.
     tested_by: [a_project_tells_what_came_since_the_last_look, what_is_no_longer_so_is_not_told, a_mark_carried_to_the_next_version_is_told_there, past_thirty_changes_only_their_number_is_said, only_somebodys_work_counts_as_the_last_time, a_part_that_is_not_read_is_named_and_the_rest_is_told]
     note: The tests live in crates/shadows-core/tests/runs_attempts/recent.rs.

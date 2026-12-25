@@ -243,10 +243,10 @@ impl Shadows {
         };
         answer(
             self.core
-                .plans()
+                .project_state()
                 .start_draft(&grant, args)
                 .await
-                .map(|started| json!(started))
+                .map(|opened| json!(opened))
                 .map_err(Refusal::from),
         )
     }

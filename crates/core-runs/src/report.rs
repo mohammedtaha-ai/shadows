@@ -25,7 +25,8 @@ impl Runs {
     /// plan is the setup plan), and leave nothing uncommitted inside `writes`.
     /// What else was committed since the start is kept with it (`Range`).
     /// One accepted report per attempt, and none after its contract conflict:
-    /// the record's write decides which of the two came first.
+    /// the record's write decides which of the two came first. The executor's
+    /// words are stored without secrets, or not at all.
     pub async fn report(
         &self,
         grant: &Grant,
@@ -41,7 +42,7 @@ impl Runs {
         };
         let attempt = self.inner.store.executor_attempt(thread, scope).await?;
         Self::still_running(&attempt)?;
-        let not_verified = (not_verified
+        let not_verified: Vec<String> = (not_verified
             .ok_or(RunsError::NotVerifiedMissing)?
             .into_iter())
         .map(|line| line.trim().to_string())
@@ -71,7 +72,7 @@ impl Runs {
                 ));
             }
         }
-        let records = expected
+        let records: Vec<_> = expected
             .iter()
             .enumerate()
             .map(|(ordinal, check)| {
@@ -85,12 +86,19 @@ impl Runs {
             .collect();
         let git = Git::at(&self.folder_of(&attempt).await?);
         let (sha, range) = self.verify(&git, &attempt, commit.trim()).await?;
+        // After what refuses, so that a refusal names what the executor wrote.
+        let hide = self.inner.secrets.redactor().await?;
         let reported = Reported {
             commit: sha.clone(),
-            report: report.trim().to_string(),
-            not_verified,
+            report: hide.text(report.trim()),
+            not_verified: (not_verified.iter()).map(|line| hide.text(line)).collect(),
             range,
-            checks: records,
+            checks: (records.into_iter())
+                .map(|(task, ordinal, check, mut said)| {
+                    said.note = hide.text(&said.note);
+                    (task, ordinal, check, said)
+                })
+                .collect(),
         };
         if !self
             .inner

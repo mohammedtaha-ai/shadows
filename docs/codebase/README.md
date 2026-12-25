@@ -140,6 +140,8 @@ pattern to follow, not merely an example.
 | `crates/core-secrets/src/error.rs` | secret operation failures | `crates/core-secrets/contract.yaml` |
 | `crates/core-secrets/src/` | encrypted profile environment operations | `crates/core-secrets/contract.yaml` |
 | `crates/core-secrets/src/model.rs` | secret environment metadata | `crates/core-secrets/src/model.rs` |
+| `crates/core-secrets/src/redact.rs` | keeping secret values out of a text | `crates/core-secrets/contract.yaml` |
+| `crates/core-secrets/src/token_shape.rs` | telling an unsaved secret by its shape | `crates/core-secrets/contract.yaml` |
 | `crates/core-secrets/src/store/` | encrypted environment SQL | `crates/core-secrets/src/store/` |
 | `crates/core-speech/src/lib.rs` | speech provider use | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/` | speech in and out | `crates/core-speech/contract.yaml` |
@@ -212,6 +214,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
 | `crates/shadows-http/src/external_wait.rs` | an external connection's wait for its reports over HTTP | `crates/shadows-http/src/external_wait.rs` |
 | `crates/shadows-http/src/instructions.rs` | the routes over a project's Planner instructions | `crates/shadows-http/src/instructions.rs` |
+| `crates/shadows-http/src/lessons.rs` | the routes over a project's lessons | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/design.rs` | the routes over a project's design workspace | `crates/shadows-http/src/design.rs` |
 | `crates/shadows-http/src/project_state.rs` | ProjectState service HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/code_record.rs` | CodeRecord service HTTP translation | `crates/shadows-http/src/contract.yaml` |
@@ -275,8 +278,9 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/works.rs` | the person's word on a work whose agent may still be at it | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/combined.rs` | the runs of works' checks on their files together, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/amend.rs` | carrying an attempt on with the Planner's addition | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/lessons.rs` | the record a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/lessons.rs` | lessons records SQL | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/lessons.rs` | the lesson a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/lessons.rs` | persistence of lessons with the person's word on them | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/kept_texts.rs` | taking secrets out of what Runs stored already | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/brief.rs` | reading the context an attempt was given | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/question.rs` | answering an executor's question about its own attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/brief.rs` | saved attempt context SQL | `crates/core-runs/contract.yaml` |
@@ -501,7 +505,6 @@ pattern to follow, not merely an example.
 | `crates/project-environment/src/file.rs` | the form of an environment a repository carries | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/model.rs` | environment values | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/output.rs` | the last lines each command printed | `crates/project-environment/contract.yaml` |
-| `crates/project-environment/src/redact.rs` | keeping secret values out of printed text | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/run.rs` | the running commands of each project | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/suggest.rs` | reading a project's files for its commands | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/terminal.rs` | the terminals a person has open in a project | `crates/project-environment/contract.yaml` |
@@ -510,6 +513,7 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/galaxy.rs` | the whole project as nodes and links | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/memory.rs` | what a new draft is told of its project's earlier work | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
@@ -734,6 +738,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/codebase/src/git.rs` | asking git about a project's folder | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/folder_git.rs` | where a project's folder stands in git | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/difference.rs` | how one file differs from the last commit | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/changed.rs` | which of a note's files the project's branch changed after it | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/store/saves.rs` | the record of the files a person saved | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/store/inventory.rs` | file inventory persistence | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/lsp/` | the language servers a project's files want | `crates/codebase/contract.yaml` |

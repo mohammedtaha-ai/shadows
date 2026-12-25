@@ -8,20 +8,19 @@ mod error;
 mod file;
 mod model;
 mod output;
-mod redact;
 mod run;
 mod store;
 mod suggest;
 mod terminal;
 mod values;
 
+pub use core_secrets::Redactor;
 pub use error::EnvironmentError;
 pub use model::{
     CommandKind, CommandLine, EnvironmentContent, EnvironmentEvent, EnvironmentSource,
     EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState, RunView, SetupScripts,
     SetupWaits, TerminalView, Variable,
 };
-pub use redact::Redactor;
 pub use run::EnvironmentWatch;
 pub use terminal::{TerminalFrame, TerminalViewer};
 pub use values::EnvironmentValues;

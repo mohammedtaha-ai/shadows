@@ -1,10 +1,12 @@
-//! One job: keeping secret values out of what a program prints.
+//! One job: keeping secret values out of a text.
+use crate::token_shape::TokenShape;
 
 /// A shorter value is part of ordinary text, and hiding it would garble every line.
 const SHORTEST: usize = 4;
 
-/// Replaces each secret's value by `[secret NAME]` in a stream read in pieces. A value split
-/// across two reads is still found: the end of a piece that could begin one waits for the next.
+/// Replaces each secret's value by `[secret NAME]`: in a stream read in pieces, or in a whole
+/// text. A value split across two reads is still found: the end of a piece that could begin one
+/// waits for the next.
 #[derive(Clone, Default)]
 pub struct Redactor {
     /// Longest first, so a value that contains another is replaced whole.
@@ -13,7 +15,8 @@ pub struct Redactor {
 }
 
 impl Redactor {
-    pub(crate) fn new(secrets: &[(String, String)]) -> Self {
+    /// Over each secret's name and value.
+    pub fn new(secrets: &[(String, String)]) -> Self {
         let mut values = Vec::new();
         for (name, value) in secrets {
             // A program may print a value of several lines, such as a key, line by line.
@@ -49,13 +52,15 @@ impl Redactor {
         self.take(true)
     }
 
-    /// A whole text at once.
+    /// A whole text that is kept: without the saved values, and without what has the shape of a
+    /// secret nobody saved. A stream passes such a shape, since a person may run a command to
+    /// read a token it prints.
     pub fn text(&self, text: &str) -> String {
         let mut whole = Self {
             values: self.values.clone(),
             pending: text.as_bytes().to_vec(),
         };
-        String::from_utf8_lossy(&whole.take(true)).into_owned()
+        TokenShape::hide(&String::from_utf8_lossy(&whole.take(true)))
     }
 
     fn take(&mut self, last: bool) -> Vec<u8> {
@@ -72,6 +77,13 @@ impl Redactor {
             {
                 self.pending = rest.to_vec();
                 break;
+            }
+            // What is hidden already stays as it is, even when a value is a word of the mark:
+            // a kept text goes through here again.
+            if let Some((_, mark)) = self.values.iter().find(|(_, m)| rest.starts_with(m)) {
+                out.extend_from_slice(mark);
+                at += mark.len();
+                continue;
             }
             match self
                 .values
@@ -95,6 +107,14 @@ impl Redactor {
 #[cfg(test)]
 mod tests {
     use super::Redactor;
+
+    #[test]
+    fn what_is_hidden_already_stays_as_it_is() {
+        let redactor = Redactor::new(&[("KEY".to_string(), "secret".to_string())]);
+        let kept = redactor.text("the secret");
+        assert_eq!(kept, "the [secret KEY]");
+        assert_eq!(redactor.text(&kept), kept);
+    }
 
     #[test]
     fn a_secret_never_passes_whole_or_split_across_reads() {

@@ -5,6 +5,7 @@ use crate::decisions::DecisionRules;
 use crate::{DecisionInput, DecisionRecord, DecisionState, DesignError, OperationId, ProjectId};
 use core_db::{CommandContext, JournalEntry, Storage, StorageError};
 use core_grants::{ApprovedBy, Approver, Grants, Writer};
+use core_secrets::Redactor;
 use core_threads::ThreadEntryKind;
 use sqlx::SqliteConnection;
 
@@ -240,6 +241,55 @@ impl DesignStore {
                         entry_ordinal: None,
                         ..record
                     })
+                })
+            })
+            .await
+    }
+
+    /// Writes each kept revision's words again without what `hide` finds in them.
+    pub(crate) async fn hide_kept_decisions(&self, hide: &Redactor) -> Result<u64, DesignError> {
+        type Words = (String, String, i64, String, String, String, String);
+        let rows: Vec<Words> = sqlx::query_as(
+            "SELECT project_id, decision_id, version, title, decision, rationale, source
+               FROM design_decisions ORDER BY project_id, decision_id, version",
+        )
+        .fetch_all(self.storage.reader())
+        .await?;
+        // A revision's words never change after it is proposed, so nothing written meanwhile
+        // is lost.
+        let found: Vec<Words> = (rows.into_iter())
+            .filter_map(|row| {
+                let (project, id, version, ..) = &row;
+                let [title, decision, rationale, source] =
+                    [&row.3, &row.4, &row.5, &row.6].map(|text| hide.text(text));
+                let key = (project.clone(), id.clone(), *version);
+                let hidden = (key.0, key.1, key.2, title, decision, rationale, source);
+                (hidden != row).then_some(hidden)
+            })
+            .collect();
+        if found.is_empty() {
+            return Ok(0);
+        }
+        self.storage
+            .write_txn_as::<_, _, DesignError>(move |conn| {
+                Box::pin(async move {
+                    for (project, id, version, title, decision, rationale, source) in &found {
+                        sqlx::query(
+                            "UPDATE design_decisions
+                                SET title=?, decision=?, rationale=?, source=?
+                              WHERE project_id=? AND decision_id=? AND version=?",
+                        )
+                        .bind(title)
+                        .bind(decision)
+                        .bind(rationale)
+                        .bind(source)
+                        .bind(project)
+                        .bind(id)
+                        .bind(version)
+                        .execute(&mut *conn)
+                        .await?;
+                    }
+                    Ok(found.len() as u64)
                 })
             })
             .await

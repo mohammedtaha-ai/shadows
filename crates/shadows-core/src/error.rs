@@ -639,6 +639,7 @@ impl From<core_design::DesignError> for CoreError {
                 message,
             },
             DesignError::ReasonMissing => Self::ReasonMissing,
+            DesignError::Secrets(error) => error.into(),
             DesignError::Grants(error) => error.into(),
             DesignError::Storage(error) => error.into(),
         }

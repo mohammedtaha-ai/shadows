@@ -146,6 +146,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "run_checks",
             "run_closing_checks",
             "run_executor_saves",
+            "run_lesson_words",
             "run_lessons",
             "run_recheck_results",
             "run_rechecks",

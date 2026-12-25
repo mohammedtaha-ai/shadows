@@ -8,6 +8,7 @@
 
 mod error;
 mod galaxy;
+mod memory;
 mod model;
 mod next;
 mod recent;
@@ -18,6 +19,7 @@ pub use error::ProjectStateError;
 pub use galaxy::{
     Galaxy, GalaxyLink, GalaxyNode, GalaxyProject, GalaxyRef, LinkRole, NodeState, Progress,
 };
+pub use memory::{DraftOpened, LessonAuthor, Memory, Note};
 pub use model::{
     Actor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery, OutcomePlanProgress,
     OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess,
@@ -36,6 +38,7 @@ pub use standing::{
 use std::sync::Arc;
 
 use code_record::CodeRecord;
+use codebase::Codebase;
 use core_agents::Agents;
 use core_db::Storage;
 use core_design::Design;
@@ -59,6 +62,8 @@ pub struct ProjectState {
     design: Design,
     plans: Plans,
     runs: Runs,
+    /// Asked which files changed after a decision.
+    code: Codebase,
     code_record: CodeRecord,
     projects: Projects,
     threads: Arc<Threads>,
@@ -79,6 +84,7 @@ impl ProjectState {
         design: Design,
         plans: Plans,
         runs: Runs,
+        code: Codebase,
         code_record: CodeRecord,
         projects: Projects,
         threads: Arc<Threads>,
@@ -95,6 +101,7 @@ impl ProjectState {
             design,
             plans,
             runs,
+            code,
             code_record,
             projects,
             threads,

@@ -80,6 +80,7 @@ pub use model::{
     RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
     TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
+pub use model::{Lesson, LessonWords};
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 pub use model::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
@@ -180,6 +181,8 @@ struct Inner {
     code_record: CodeRecord,
     /// The variables and secrets a check runs with.
     environment: project_environment::Environment,
+    /// Hides every saved value in a report or a lesson before it is stored.
+    secrets: Arc<core_secrets::Secrets>,
     /// The folder and branch each work has of its own, and the mode it starts in.
     workspaces: Workspaces,
     /// Replaces the first prompt, so a test can script the fake adapter.
@@ -206,6 +209,7 @@ impl Runs {
         code: Codebase,
         code_record: CodeRecord,
         environment: project_environment::Environment,
+        secrets: Arc<core_secrets::Secrets>,
         workspaces: Workspaces,
     ) -> Self {
         Self {
@@ -229,6 +233,7 @@ impl Runs {
                 code,
                 code_record,
                 environment,
+                secrets,
                 workspaces,
                 prompt: Mutex::new(None),
             }),
@@ -581,6 +586,14 @@ impl Runs {
             return Err(RunsError::NotFound);
         }
         Ok(plan)
+    }
+
+    /// Takes out of the reports and lessons stored already what `report` and the lessons hide
+    /// before they store: a row may be older than that rule, or than the value's being saved as
+    /// a secret. Safe to repeat; answers how many texts it changed.
+    pub async fn hide_kept_secrets(&self) -> Result<u64, RunsError> {
+        let hide = self.inner.secrets.redactor().await?;
+        self.inner.store.hide_kept(&hide).await
     }
 
     /// The folder `project` works in.

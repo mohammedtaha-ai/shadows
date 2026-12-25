@@ -31,9 +31,10 @@ fn input(title: &str, id: Option<&str>, expected: Option<i64>) -> DecisionInput 
 
 async fn assemble(storage: Arc<Storage>) -> Arc<AppCore> {
     let runtime = Arc::new(AppCore::runtime_for_tests(storage.clone()).await.unwrap().0);
+    let key = Some(shadows_core::SecretKey::from_bytes([7; 32]));
     AppCore::assemble(CoreParts {
         operations: AppCore::operations_for_tests(storage.clone()),
-        secrets: shadows_core::testing::secrets(storage.clone(), None),
+        secrets: shadows_core::testing::secrets(storage.clone(), key),
         storage: storage.clone(),
         runtime,
         sessions: acp::fake_sessions(storage.clone()),
@@ -173,6 +174,58 @@ async fn an_external_agent_proposes_a_decision_the_person_accepts() {
         .await
         .unwrap();
     assert_eq!(accepted.state, DecisionState::Accepted);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_decision_is_kept_without_secrets() {
+    let f = Fixture::new().await;
+    let saved = "synthetic-order-key";
+    let token = concat!("ghp_", "0123456789abcdefghijklmnopqrstuvwxyz");
+    let secrets = f.core.secrets();
+    let scope = shadows_core::Secrets::project_scope(f.project.as_str());
+    let set = secrets.set_env("s".into(), &scope, "ORDER_KEY", saved);
+    set.await.unwrap();
+    let words = format!("Sign with {saved}, push with {token}.");
+    let kept = "Sign with [secret ORDER_KEY], push with [hidden token].";
+    let quoting = || DecisionInput {
+        decision: words.clone(),
+        ..input("Orders", None, None)
+    };
+    assert_eq!(f.propose("p1", quoting()).await.unwrap().decision, kept);
+    let card: String = sqlx::query_scalar(
+        "SELECT card_json FROM thread_entry WHERE kind = 'DecisionProposal' LIMIT 1",
+    )
+    .fetch_one(f.storage.reader())
+    .await
+    .unwrap();
+    assert!(!card.contains(saved) && !card.contains(token), "{card}");
+
+    // A row an earlier version wrote as it came.
+    sqlx::query("UPDATE design_decisions SET decision = ?")
+        .bind(&words)
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let design = f.core.design();
+    assert_eq!(design.hide_kept_secrets().await.unwrap(), 1);
+    assert_eq!(design.hide_kept_secrets().await.unwrap(), 0);
+    assert_eq!(
+        design.decisions(&f.project).await.unwrap()[0].decision,
+        kept
+    );
+
+    // While a saved value cannot be read, nobody can say that the words do not hold it.
+    sqlx::query("UPDATE secret_env SET ciphertext = x'00'")
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let refused = f.propose("p2", quoting()).await;
+    assert!(
+        matches!(refused, Err(DesignError::Secrets(_))),
+        "{refused:?}"
+    );
+    assert_eq!(f.count("SELECT count(*) FROM design_decisions").await, 1);
     f.close().await;
 }
 

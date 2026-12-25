@@ -78,6 +78,8 @@ pub use model::{
 pub struct Design {
     store: Arc<store::DesignStore>,
     operations: core_operations::Operations,
+    /// Hides every saved value in a decision before it is stored.
+    secrets: Arc<core_secrets::Secrets>,
 }
 pub use agreement::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
@@ -122,11 +124,13 @@ impl Design {
     pub fn new(
         storage: Arc<Storage>,
         operations: core_operations::Operations,
+        secrets: Arc<core_secrets::Secrets>,
         data_dir: std::path::PathBuf,
     ) -> Self {
         Self {
             store: Arc::new(store::DesignStore { storage, data_dir }),
             operations,
+            secrets,
         }
     }
 

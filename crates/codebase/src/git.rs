@@ -20,7 +20,7 @@ const LIMIT: Duration = Duration::from_secs(20);
 /// How much of git's complaint is kept.
 const COMPLAINT: u64 = 4096;
 /// How many paths one call names, so that its line stays within Windows' limit.
-const NAMED_AT_ONCE: usize = 100;
+pub(crate) const NAMED_AT_ONCE: usize = 100;
 
 /// Our folder that never holds a hook, beside the database.
 const NO_HOOKS: &str = "no-hooks";

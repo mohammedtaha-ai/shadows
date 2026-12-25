@@ -57,6 +57,7 @@ modules:
   routes/core.rs: Core's route groups
   routes/aylul.rs: AYLUL's route groups
   runs.rs: Runs service HTTP translation
+  lessons.rs: Runs service HTTP translation for a project's lessons
   works.rs: Workspaces service HTTP translation for a work and its way into the person's branch
   work_modes.rs: Workspaces service HTTP translation for modes, policy and direct permissions
   tool_calls.rs: tool call detail HTTP translation
@@ -223,6 +224,9 @@ runs:
   routes:
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task} -> Runs::task (TaskRun with needs, start, executor)'
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/proof -> Runs::proof (TaskProof: what stands behind each acceptance item now; 404 as the task read)'
+    - 'GET /api/projects/{id}/lessons -> Runs::lessons ([Lesson]) (lessons.rs)'
+    - 'PUT /api/projects/{id}/lessons/{task} { command_id, words } -> Runs::correct_lesson (Lesson; 404 for no such lesson in this project) (lessons.rs)'
+    - 'DELETE /api/projects/{id}/lessons/{task}?command_id= -> Runs::remove_lesson (204; 404 as above) (lessons.rs)'
     - 'GET /api/workflows/{workflow}/versions/{version}/progress -> Runs::progress ([TaskProgress] in task order; 404 as the task read)'
     - 'GET /api/workflows/{workflow}/versions/{version}/usage -> Runs::plan_usage (PlanUsage; 404 as progress)'
     - 'GET /api/projects/{id}/executions -> Runs::project_executions ([ProjectExecution]; 404 for a missing project)'

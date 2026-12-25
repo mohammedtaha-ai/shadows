@@ -6,7 +6,8 @@ use core_db::CommandContext;
 use core_grants::{Approver, GrantKind};
 
 impl Design {
-    /// A proposed revision with a project event and a card for a Planner's turn.
+    /// A proposed revision with a project event and a card for a Planner's turn. Its words are
+    /// stored without secrets, or not at all.
     pub async fn propose_decision(
         &self,
         grant: &Grant,
@@ -32,9 +33,25 @@ impl Design {
                 &serde_json::to_value(&input)?,
             ),
         };
+        let hide = self.secrets.redactor().await?;
+        let input = DecisionInput {
+            title: hide.text(&input.title),
+            decision: hide.text(&input.decision),
+            rationale: hide.text(&input.rationale),
+            source: hide.text(&input.source),
+            ..input
+        };
         self.store
             .propose_decision_in(&ctx, &writer, &grant.project_id, turn.as_ref(), input)
             .await
+    }
+
+    /// Takes out of the decisions stored already what `propose_decision` hides before it stores:
+    /// a row may be older than that rule, or than the value's being saved as a secret. Safe to
+    /// repeat; answers how many revisions it changed. The card in the conversation stays.
+    pub async fn hide_kept_secrets(&self) -> Result<u64, DesignError> {
+        let hide = self.secrets.redactor().await?;
+        self.store.hide_kept_decisions(&hide).await
     }
 
     /// Every revision of every decision of `project`, by id then version.

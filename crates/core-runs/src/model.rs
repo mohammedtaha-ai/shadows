@@ -1112,7 +1112,7 @@ pub struct AttemptFile {
 /// The record a task leaves when it stops on the cap: the chain of attempts
 /// from its Start, the commands its executor ran, and the Planner's account
 /// of what stopped the work. The two Planner fields are `null` until it
-/// writes them. No route serves it.
+/// writes them. No route serves it; `Lesson` is what is read of it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TaskLesson {
     pub workflow_id: WorkflowId,
@@ -1121,9 +1121,49 @@ pub struct TaskLesson {
     pub title: String,
     pub attempts: Vec<LessonAttempt>,
     pub commands: Vec<LessonCommand>,
+    /// The project's files the attempts' commits changed; empty in a record made before they
+    /// were kept, and when Git did not say.
+    #[serde(default)]
+    pub files: Vec<String>,
     pub stopped_by: Option<String>,
     pub plan_should_have_said: Option<String>,
     pub recorded_at: String,
+}
+
+/// What a stopped task taught its project, as the person reads it and the next draft is told it.
+/// A task stopped in several versions of its plan has one, from the newest stop.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct Lesson {
+    /// Names the lesson when the person corrects or removes it.
+    pub task_id: core_plans::TaskId,
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    pub plan_title: String,
+    pub task: u32,
+    pub task_title: String,
+    pub recorded_at: String,
+    /// The person's own words, which stand in place of the Planner's two.
+    #[schema(required)]
+    pub corrected: Option<LessonWords>,
+    /// What stopped the work, as the Planner wrote it; null until it does.
+    #[schema(required)]
+    pub stopped_by: Option<String>,
+    #[schema(required)]
+    pub plan_should_have_said: Option<String>,
+    /// What each addition said was missing, oldest first.
+    pub missing: Vec<String>,
+    /// The project's files the task had changed; empty when they are not known.
+    pub files: Vec<String>,
+    /// Those of `files` a commit changed since the record; null when Git did not say.
+    #[schema(required)]
+    pub files_changed: Option<Vec<String>>,
+}
+
+/// The person's words over a lesson, and when they said them.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct LessonWords {
+    pub words: String,
+    pub said_at: String,
 }
 
 /// One attempt of the chain, oldest first; `addition` is what was missing.

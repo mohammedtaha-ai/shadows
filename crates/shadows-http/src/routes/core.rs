@@ -240,6 +240,11 @@ pub(super) fn plans(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::runs::project_executions))
+        .routes(routes!(crate::lessons::lessons))
+        .routes(routes!(
+            crate::lessons::correct_lesson,
+            crate::lessons::remove_lesson
+        ))
         .routes(routes!(crate::runs::task))
         .routes(routes!(crate::runs::proof))
         .routes(routes!(crate::runs::progress))

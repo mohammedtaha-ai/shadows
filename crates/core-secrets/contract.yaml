@@ -60,7 +60,9 @@ functions:
   project_scope: public; the one place that names a project's scope `project/{id}`.
   project_secret_write, project_secret_removal, project_secrets: public; one project's secrets under its scope, any case and any name, reserved ones included. The names are listed without a master key too.
   resolve_project: public; a project's secrets in clear for its own processes; an empty scope needs no master key. The environment service drops the names that would route an agent.
-  hide_saved: public; a text without the saved values of any scope, each replaced by its name. It is refused when one cannot be read, since that one may be in it.
+  redactor: public; the Redactor over the saved values of every scope, which Runs and Design pass each report, lesson and decision through before it is written. It is refused when a value cannot be read, since that one may be in the text.
+  Redactor: public; replaces each saved value of four characters or more by [secret NAME], in a stream (push, finish) or in a whole text (text), which also loses what has the shape of a token nobody saved, marked [hidden token]. A stream keeps such a shape: a person may run a command to read a token it prints.
+  hide_saved: public; one text through redactor.
   validate_mcp_name: public; the MCP name rule beside validate_env_name, also checking a name whose value Extensions keeps unsent; 1..=128 of A-Z a-z 0-9 - _, reserved names refused.
   validate_env_name: Shared uppercase name validation including reserved names; removal checks the shape only.
 obligations:
@@ -92,7 +94,10 @@ obligations:
   - rule: Prepared MCP writes expose a keyed fingerprint that changes with the value, never the value itself.
     tested_by: [mcp_write_fingerprint_is_keyed_and_value_sensitive]
   - rule: A text that went through hide_saved holds no saved value of any scope, or it is refused.
-    tested_by: [a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused]
+    tested_by: [a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused, a_secret_never_passes_whole_or_split_across_reads]
+  - rule: A whole text loses marked tokens, signed web tokens, private keys, what follows Bearer and a password inside an address; ordinary words, commit ids and long dashed names stay.
+    tested_by: [what_has_the_shape_of_a_secret_is_hidden_where_it_stands, ordinary_words_of_a_report_stay]
+    note: A secret that was not saved here and has no such shape, such as a password that is an ordinary word, is not known and passes.
 agreements:
   - between: [set_env, provider_key_write]
     must: Validate names and values through the same rules before storing ciphertext; both go through env_write and put_in.

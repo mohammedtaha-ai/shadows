@@ -109,7 +109,7 @@ impl EventsStore {
                                'OperationCreated', 'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
                                'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted',
-                               'WorkspaceChanged', 'WorkSettingsChanged')
+                               'WorkspaceChanged', 'WorkSettingsChanged', 'LessonsChanged')
               ORDER BY e.seq LIMIT ?",
         )
         .bind(project.as_str())

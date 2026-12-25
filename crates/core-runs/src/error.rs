@@ -166,10 +166,18 @@ pub enum RunsError {
         TaskLabel(*task)
     )]
     AdditionsSpent { task: u32 },
-    #[error("{} has no record of a stop on the cap", TaskLabel(*task))]
+    #[error(
+        "{} has no record of a stop on the cap, or the person removed it",
+        TaskLabel(*task)
+    )]
     NoLesson { task: u32 },
     #[error("stopped_by and plan_should_have_said must both say something")]
     EmptyLesson,
+    #[error("the words over a lesson say something, in at most {0} characters")]
+    LessonWords(usize),
+    /// Nothing was stored, since the text may hold the value that cannot be read.
+    #[error("nothing was stored, since the text may hold a saved secret Shadows cannot read: {0}")]
+    SecretsUnread(core_secrets::SecretsError),
     #[error("the command id was used for another request")]
     CommandConflict,
     #[error(
@@ -271,6 +279,8 @@ impl RunsError {
             Self::AdditionsSpent { .. } => "additions_spent",
             Self::NoLesson { .. } => "no_lesson",
             Self::EmptyLesson => "empty_lesson",
+            Self::LessonWords(_) => "lesson_words",
+            Self::SecretsUnread(_) => "secrets_unread",
             Self::CommandConflict => "command_conflict",
             Self::ContextNotRecorded => "context_not_recorded",
             Self::InvalidQuestion(_) => "invalid_question",
@@ -400,6 +410,15 @@ impl From<core_plans::ExecutionRefusal> for RunsError {
             core_plans::ExecutionRefusal::Archived => Self::Archived,
             core_plans::ExecutionRefusal::NotFrozen => Self::NotFrozen,
             core_plans::ExecutionRefusal::Superseded => Self::Superseded,
+        }
+    }
+}
+
+impl From<core_secrets::SecretsError> for RunsError {
+    fn from(error: core_secrets::SecretsError) -> Self {
+        match error {
+            core_secrets::SecretsError::Storage(error) => Self::Storage(error),
+            other => Self::SecretsUnread(other),
         }
     }
 }

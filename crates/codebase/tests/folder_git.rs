@@ -212,6 +212,59 @@ async fn a_conflict_is_named_first_with_the_step_under_way() {
     assert_eq!(rebasing.kinds(), [("z.txt", Conflicted)]);
 }
 
+/// Commits all of `dir` at `time`, in Unix seconds.
+fn commit_at(dir: &Path, time: i64) {
+    git(dir, &["add", "-A"]);
+    let done = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(["commit", "-qm", "later"])
+        .env("GIT_COMMITTER_DATE", format!("@{time} +0300"))
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{done:?}");
+}
+
+#[tokio::test]
+async fn a_note_is_told_which_of_its_files_changed_after_it() {
+    let desk = Desk::new().await;
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    repository(d, &[("top.txt", "one\n")]);
+    // 17:46:40 on that day.
+    let at = 1_900_000_000;
+    let asked = |paths: &[&str]| paths.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+    let all = asked(&["ملف أ.txt", "b.txt", "c.txt", "none.txt", "../top.txt", ""]);
+    for name in ["ملف أ.txt", "b.txt", "c.txt"] {
+        write(d, &format!("in/{name}"), "one\n");
+    }
+    commit_at(d, at - 10);
+    let project = desk.on("after", &d.join("in")).await;
+    let (one, none) = (asked(&["ملف أ.txt"]), asked(&[]));
+    let notes = [
+        ("2030-03-17T17:46:40Z", &all[..]),
+        ("2030-03-17T20:46:47.900+03:00", &all[..]),
+        ("2030-03-17T17:46:49Z", &all[..]),
+        ("2030-03-17T17:46:40Z", &none[..]),
+    ];
+    let read = desk.code.changed_since(&project, &notes).await.unwrap();
+    assert_eq!(read, [&none[..]; 4]);
+
+    for (time, text) in [(at + 5, "two\n"), (at + 9, "three\n")] {
+        write(d, "in/ملف أ.txt", text);
+        write(d, "top.txt", text);
+        commit_at(d, time);
+    }
+    // In no commit yet.
+    write(d, "in/b.txt", "two\n");
+    let read = desk.code.changed_since(&project, &notes).await.unwrap();
+    assert_eq!(read, [&one[..], &one[..], &none[..], &none[..]]);
+
+    let bare = tempfile::tempdir().unwrap();
+    let elsewhere = desk.on("bare", bare.path()).await;
+    assert_eq!(desk.code.changed_since(&elsewhere, &notes).await, None);
+}
+
 #[tokio::test]
 async fn ahead_and_behind_are_as_the_last_fetch_left_them() {
     let desk = Desk::new().await;

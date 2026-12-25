@@ -44,5 +44,6 @@ test-support = ["core-db/test-support", "core-harness/test-support", "core-runti
 
 [dev-dependencies]
 core-design = { path = "../core-design", features = ["test-support"] }
+core-secrets = { path = "../core-secrets" }
 core-turns = { path = ".", features = ["test-support"] }
 tempfile = { workspace = true }

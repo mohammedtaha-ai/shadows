@@ -11,7 +11,6 @@ modules:
   file.rs: the committable form, .shadows/environment.json
   model.rs: environment and run values
   output.rs: the last lines each command printed
-  redact.rs: keeping secret values out of printed text
   run.rs: the running commands of each project
   suggest.rs: reading a project's files for its commands
   terminal.rs: the terminals a person has open in a project
@@ -19,7 +18,7 @@ modules:
   store/mod.rs: the environment document and its recorded processes
 
 dependencies:
-  secrets: crates/core-secrets/contract.yaml   # scope project/<id>
+  secrets: crates/core-secrets/contract.yaml   # scope project/<id>; its Redactor
   projects: crates/core-projects/contract.yaml
   grants: crates/core-grants/contract.yaml     # Writer
 

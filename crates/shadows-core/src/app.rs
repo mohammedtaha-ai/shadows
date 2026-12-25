@@ -462,6 +462,7 @@ impl AppCore {
         if let Err(error) = core.environment.start().await {
             tracing::warn!(%error, "environment.start_failed");
         }
+        core.hide_kept_secrets();
         if config.aylul.is_some() {
             core.start_messages();
         }
@@ -503,6 +504,25 @@ impl AppCore {
             }
             Err(error) => tracing::warn!(%error, "recovery.workspaces_failed"),
         }
+    }
+
+    /// Takes saved secrets and tokens out of the reports, lessons and decisions an earlier
+    /// version stored as they came, off startup. Until every saved secret can be read nothing
+    /// changes, and the next start tries again.
+    fn hide_kept_secrets(self: &Arc<Self>) {
+        let core = self.clone();
+        tokio::spawn(async move {
+            match core.runs.hide_kept_secrets().await {
+                Ok(0) => {}
+                Ok(texts) => tracing::info!(texts, "secrets.hidden_in_runs"),
+                Err(error) => tracing::warn!(%error, "secrets.runs_not_hidden"),
+            }
+            match core.design.hide_kept_secrets().await {
+                Ok(0) => {}
+                Ok(decisions) => tracing::info!(decisions, "secrets.hidden_in_decisions"),
+                Err(error) => tracing::warn!(%error, "secrets.decisions_not_hidden"),
+            }
+        });
     }
 
     fn data_dir(db_path: &Path) -> PathBuf {
@@ -556,7 +576,12 @@ impl AppCore {
             code.clone(),
             data_dir.join("works"),
         );
-        let design = Design::new(storage.clone(), operations.clone(), data_dir);
+        let design = Design::new(
+            storage.clone(),
+            operations.clone(),
+            secrets.clone(),
+            data_dir,
+        );
         let plans = Plans::new(
             storage.clone(),
             operations.clone(),
@@ -591,6 +616,7 @@ impl AppCore {
             code.clone(),
             code_record.clone(),
             environment.clone(),
+            secrets.clone(),
             workspaces.clone(),
         );
         let messages = Messages::new(storage.clone(), agents.clone(), person.clone());
@@ -609,6 +635,7 @@ impl AppCore {
             design.clone(),
             plans.clone(),
             runs.clone(),
+            code.clone(),
             code_record.clone(),
             projects.clone(),
             threads.clone(),
@@ -908,8 +935,7 @@ impl AppCore {
 impl AppCore {
     pub fn plans_for_tests(storage: Arc<Storage>) -> Plans {
         let operations = Operations::new(storage.clone());
-        let data_dir = Self::fixture_data_dir(&storage);
-        let design = Design::new(storage.clone(), operations.clone(), data_dir);
+        let design = Self::design_for_tests(storage.clone());
         let code = Codebase::new(storage.clone(), Projects::new(storage.clone()));
         Plans::new(storage, operations, design, code)
     }
@@ -920,7 +946,8 @@ impl AppCore {
     pub fn design_for_tests(storage: Arc<Storage>) -> Design {
         let operations = Operations::new(storage.clone());
         let data_dir = Self::fixture_data_dir(&storage);
-        Design::new(storage, operations, data_dir)
+        let secrets = Secrets::new(storage.clone(), None);
+        Design::new(storage, operations, secrets, data_dir)
     }
 }
 

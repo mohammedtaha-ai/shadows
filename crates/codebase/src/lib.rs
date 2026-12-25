@@ -10,13 +10,15 @@
 //! its real path, `inputs` the refusals built on it, `symbols` the questions
 //! the symbol index answers, `definitions` what one file defines right now,
 //! `lsp` the language servers, `hold` what changed while a piece of work ran
-//! and who wrote it, `content` the digests it compares.
+//! and who wrote it, `content` the digests it compares, `changed` which files
+//! the branch changed after a moment.
 //!
 //! For the person's own editor: `text_file` opens one file, `save` saves it
 //! (`endings` keeps its line endings, `replace` puts it in place whole), and
 //! `folder_git` and `difference` ask `git` where the folder and a file stand.
 
 mod active;
+mod changed;
 mod content;
 mod definitions;
 mod difference;

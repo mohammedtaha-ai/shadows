@@ -46,6 +46,7 @@ impl Fixture {
             core_design::Design::new(
                 storage.clone(),
                 core_operations::Operations::new(storage.clone()),
+                core_secrets::Secrets::new(storage.clone(), None),
                 db.path().into(),
             ),
         );

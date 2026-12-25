@@ -53,6 +53,7 @@ mod groups;
 mod guard;
 mod harness;
 mod instructions;
+mod lessons;
 mod mockups;
 mod native_extensions;
 mod openapi;
