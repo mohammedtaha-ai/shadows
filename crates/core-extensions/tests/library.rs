@@ -8,6 +8,9 @@ use core_secrets::{SecretKey, Secrets};
 use serde_json::json;
 use std::sync::Arc;
 
+#[path = "library/trials.rs"]
+mod trials;
+
 struct World {
     storage: Arc<Storage>,
     extensions: Arc<Extensions>,

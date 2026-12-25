@@ -96,6 +96,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "direct_grant",
             "durable_event",
             "environment_process",
+            "extension_trial",
             "external_connection",
             "external_connection_project",
             "harness_account",
@@ -195,7 +196,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0118 the project's environment and its running commands, \
          0119 the project's add-ons, \
          0123 each work's own folder, its modes and permissions, \
-         0126 the structures, their versions, a project's choice and its exceptions)"
+         0126 the structures, their versions, a project's choice and its exceptions, \
+         0128 what a library item's own check answered here)"
     );
 
     storage.close().await.unwrap();

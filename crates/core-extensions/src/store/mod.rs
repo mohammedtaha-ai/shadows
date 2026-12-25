@@ -3,6 +3,7 @@ use crate::mcp::PreparedMcp;
 mod add_ons;
 mod native_access;
 mod native_changes;
+mod trials;
 use crate::model::Holder;
 use crate::{
     AgentExtensions, AgentItem, AgentMcpItem, ExtensionKind, ExtensionLibrary, Extensions,
@@ -14,6 +15,7 @@ use core_projects::Projects;
 use sqlx::{Row, SqliteConnection};
 use std::path::PathBuf;
 use std::sync::Arc;
+pub(super) use trials::TrialResult;
 
 /// The scope replays of library commands are classified under.
 const COMMAND_SCOPE: (&str, &str) = ("Profiles", "aylul");

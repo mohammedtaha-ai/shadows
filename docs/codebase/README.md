@@ -104,6 +104,8 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/src/mcp.rs` | MCP configuration commands | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/add_ons.rs` | the ready add-ons and each project's switches over them | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/bundled.rs` | embedded library import | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/trial.rs` | the trial an item carries beside its files | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/trial_run.rs` | running one item's own check on this computer | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/build.rs` | embedded library file index | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/assets/library/` | bundled library source items | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/error.rs` | extension library refusals | `crates/core-extensions/contract.yaml` |

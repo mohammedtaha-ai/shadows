@@ -107,7 +107,8 @@ fn redact(text: &str, value: &str) -> String {
 
 /// What the listing process inherits from the daemon, by name: enough for `node`,
 /// `npx` or `uvx` to start, never the daemon's own keys. The item's values follow.
-const LISTING_ENV: &[&str] = &[
+/// An item's check starts from the same names.
+pub(super) const LISTING_ENV: &[&str] = &[
     "PATH",
     "HOME",
     "TMPDIR",
