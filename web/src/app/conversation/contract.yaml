@@ -1088,10 +1088,12 @@ obligations:
     tested_by: "shows the project stage in the conversation header"
 
   - rule: >
-      Enter queues a message while a turn runs. A waiting message offers Send now and Remove,
-      and each reaches the daemon. An executor's notice waits as a notice line (its title from
+      Enter, or the button in Send's place, queues a message while a turn runs, and a line under the
+      box says so. Stop stands apart, never where Send was. A waiting message offers Send now, Edit
+      and Remove, and each reaches the daemon. Edit reads its pictures, takes it out of the queue,
+      then puts it in the message box under what is there; it stays waiting when either failed. An executor's notice waits as a notice line (its title from
       the card and "Waiting for the Planner", never its prompt), with Send now and no Remove.
-    tested_by: ["queues on Enter while a turn runs, and offers Send now and Remove", a_waiting_notice_is_not_drawn_as_the_persons_message]
+    tested_by: ["queues on Enter while a turn runs, and offers Send now and Remove", a_waiting_notice_is_not_drawn_as_the_persons_message, "a visible button adds the words for the next step, once, and names its key", "Stop stands apart, never in the last place, where Send was", "comes back into the box to be edited, under what is there, and waits no more", "stays where it is when Core did not give it back", "brings its pictures back too, and stays when one cannot be read"]
 
   - rule: >
       Stop is shown while a turn runs and reads Stopping once a stop is asked for. A stop the
@@ -1361,6 +1363,11 @@ gaps:
       The regex takes the first digits after the family as the major version. A dated model id
       such as "claude-opus-4-20250514" reads "Opus 4.20250514". "claude-3-5-sonnet" reads
       "Claude 3.5", which drops the family.
+
+  - at: WaitingMessages
+    gap: >
+      Edit puts the words in the box only once Core answered. When that answer is lost after Core
+      took the message out of the queue, the words are in neither place.
 
   - at: WaitingMessages
     gap: >

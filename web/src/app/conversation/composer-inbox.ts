@@ -29,6 +29,9 @@ export function offerToComposer(offer: ComposerOffer): boolean {
   return box !== undefined
 }
 
+/** Whether there is a message box to give something to. */
+export const hasMessageBox = (): boolean => boxes.length > 0
+
 /** Presses the open message box's Send; answers whether there is one. */
 export function sendComposer(): boolean {
   const box = boxes.at(-1)

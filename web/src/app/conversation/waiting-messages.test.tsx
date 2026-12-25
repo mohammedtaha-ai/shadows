@@ -98,7 +98,7 @@ it('a_waiting_notice_is_not_drawn_as_the_persons_message', async () => {
   expect(notice?.textContent).not.toContain('the model text')
   const names = (row: Element | undefined) => [...(row?.querySelectorAll('button') ?? [])].map((b) => b.textContent)
   expect(names(notice)).toEqual(['Send now'])
-  expect(names(person)).toEqual(['Send now', 'Remove'])
+  expect(names(person)).toEqual(['Send now', 'Edit', 'Remove'])
 })
 
 it('a waiting message image opens large and has no remove button on it', async () => {
@@ -109,7 +109,7 @@ it('a waiting message image opens large and has no remove button on it', async (
   await until(() => a.button('View Queued image') !== undefined)
   const row = a.container.querySelector('ul[aria-label="Waiting messages"] > li')
   const names = [...row!.querySelectorAll('button')].map(b => b.getAttribute('aria-label') ?? b.textContent)
-  expect(names).toEqual(['View Queued image', 'Send now', 'Remove'])
+  expect(names).toEqual(['View Queued image', 'Send now', 'Edit', 'Remove'])
   act(() => a.button('View Queued image')!.click())
   await until(() => document.body.querySelector('[role="dialog"] img[alt="Queued image"]') !== null)
 })

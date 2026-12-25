@@ -5,7 +5,8 @@ import { useRef } from 'react'
 import { readAgentNotice } from '@/stream'
 import { activityMessages } from './activity-messages'
 import { noticeTitle } from './notice-item'
-import { attachmentUrl, sendQueuedNow, unqueueMessage } from '@/api/threads'
+import { attachmentUrl, readAttachment, sendQueuedNow, unqueueMessage } from '@/api/threads'
+import { hasMessageBox, offerToComposer } from './composer-inbox'
 import { ApiError } from '@/api/error'
 import { queuedQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,7 @@ import { ImageZoom } from './image-zoom'
 
 /** One thing asked of Core about a waiting message. A press while another is on its way asks nothing,
  * and an ask that may have arrived keeps its command, so pressed again it is the same one. */
-function useAsk(ask: (id: string, command: string) => Promise<unknown>, refetch: () => Promise<void>) {
+function useAsk<T>(ask: (id: string, command: string) => Promise<T>, refetch: () => Promise<void>, done?: (answer: T) => void) {
   const commands = useRef(new Map<string, string>())
   const locked = useRef(false)
   const { mutate, isPending, error } = useMutation({
@@ -25,7 +26,10 @@ function useAsk(ask: (id: string, command: string) => Promise<unknown>, refetch:
       commands.current.set(id, command)
       return ask(id, command)
     },
-    onSuccess: (_answer, id) => { commands.current.delete(id) },
+    onSuccess: (answer, id) => {
+      commands.current.delete(id)
+      done?.(answer)
+    },
     onError: (error, id) => {
       if (error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'COMMAND_CONFLICT') commands.current.delete(id)
     },
@@ -52,8 +56,17 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
   const sendNow = useAsk((id, command) => sendQueuedNow(threadId, id, command), refetch)
   const remove = useAsk((id, command) => unqueueMessage(threadId, id, command), refetch)
   const waiting = queue.data ?? []
+  // Out of the queue first, so it is never both sent and in the box; its pictures are read before that.
+  const takeBack = useAsk(async (id, command) => {
+    const message = waiting.find(m => m.id === id)
+    if (message === undefined || !hasMessageBox()) return null
+    const images = await Promise.all((message.attachments ?? []).map(image => readAttachment(threadId, image)))
+      .catch(() => { throw new Error(t('pictureUnread')) })
+    await unqueueMessage(threadId, id, command)
+    return { text: message.prompt, images }
+  }, refetch, message => { if (message !== null) offerToComposer(message) })
+  const error = sendNow.error ?? remove.error ?? takeBack.error
   if (waiting.length === 0) return null
-  const error = sendNow.error ?? remove.error
   return (
     <div className="mx-auto w-full max-w-3xl space-y-2 px-6 pb-2">
       <ul className="space-y-2" aria-label={t('waitingMessages')}>
@@ -88,7 +101,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
             <p dir="auto" className="whitespace-pre-wrap text-sm text-foreground">
               {m.prompt}
             </p>
-            <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{t('waiting')}</span>
               {m.last_error != null && (
                 <span className="text-destructive-foreground">{m.last_error}</span>
@@ -101,11 +114,14 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
               >
                 {running ? t('sendNow') : t('send')}
               </Button>
+              <Button size="sm" variant="ghost" onClick={() => takeBack.press(m.id)} disabled={takeBack.isPending || remove.isPending}>
+                {t('editWaiting')}
+              </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => remove.press(m.id)}
-                disabled={remove.isPending}
+                disabled={remove.isPending || takeBack.isPending}
               >
                 {t('remove')}
               </Button>

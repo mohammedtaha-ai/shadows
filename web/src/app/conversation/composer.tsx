@@ -2,7 +2,7 @@
 
 import { useSearch } from '@tanstack/react-router'
 import { Square } from 'lucide-react'
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { type TurnSettings } from '@/api/sessions'
 import type { CatalogModel } from '@/api/harnesses'
 import { Button } from '@/components/ui/button'
@@ -109,6 +109,7 @@ export function Composer({
   const { locale } = useLocale()
   const localMessageBox = useRef<HTMLTextAreaElement | null>(null)
   const messageBox = inputRef ?? localMessageBox
+  const waits = useId()
   const returnFromPlugins = useRef(false)
   const { settings: settingsSection } = useSearch({ from: '__root__' })
   const openSettings = useOpenSettings()
@@ -427,6 +428,7 @@ export function Composer({
               placeholder: agentRole === 'ui_ux' ? t('askDesigner') : threadId === null ? t('describeTask')
                 : harness === AYLUL_HARNESS ? t('askAylul') : t('askPlanner'),
               'aria-label': t('message'),
+              'aria-describedby': running === null ? undefined : waits,
             }}
           overlay={<>
             {menu !== null && (
@@ -465,33 +467,33 @@ export function Composer({
             } : undefined}
           />}
           action={<>
+            {/* Away from the last place, which is Send's before the agent works, while it does and after. */}
+            {running !== null && <Button
+              variant="outline"
+              size="sm"
+              onClick={e => stop(running.id, e.currentTarget)}
+              disabled={stopping}
+              className="me-2 border-destructive-border bg-destructive/15 text-destructive-foreground hover:bg-destructive/25 hover:text-destructive-foreground"
+            >
+              <Square className="size-3 fill-current" />
+              {stopLabel}
+            </Button>}
             {!talk.on && !local.listening && dictation.button}
             {heard !== undefined && !local.listening && !dictation.active &&
               <TalkButton on={talk.on} onStart={talk.start} onStop={talk.stop} />}
-            {running === null ? <>
             {!talk.on && !dictation.active && <DictationButton dictation={local} disabled={inFlight} />}
             {/* An empty box has nothing to send; the last place is the voice's until it does. */}
             <span className="grid place-items-center *:[grid-area:1/1]">
               <ComposerSendButton
                 onClick={() => submit()}
                 disabled={!canSend}
-                idle={empty}
-                label={anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
+                idle={empty && running === null}
+                label={running !== null ? t('addForNext') : anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
               />
-              {empty && !talk.on && <ReadAloudButton className="z-10" />}
+              {empty && !talk.on && running === null && <ReadAloudButton className="z-10" />}
             </span>
-          </> : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={e => stop(running.id, e.currentTarget)}
-              disabled={stopping}
-              className="border-destructive-border bg-destructive/15 text-destructive-foreground hover:bg-destructive/25 hover:text-destructive-foreground"
-            >
-              <Square className="size-3 fill-current" />
-              {stopLabel}
-            </Button>
-          )}</>} />
+          </>} />
+        {running !== null && <p id={waits} className="px-2 text-xs text-muted-foreground">{t('addWaits')}</p>}
         <ComposerBar
           harnessLabel={harnessLabel}
           elonModel={elonModel}

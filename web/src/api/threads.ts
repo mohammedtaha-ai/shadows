@@ -163,6 +163,14 @@ export function attachmentUrl(threadId: string, attachmentId: string): string {
   return `${DAEMON_URL}/api/threads/${encodeURIComponent(threadId)}/attachments/${encodeURIComponent(attachmentId)}`
 }
 
+/** A saved picture as a file again, for a message that goes back to be edited. */
+export async function readAttachment(threadId: string, attachmentId: string): Promise<File> {
+  const answer = await fetch(new Request(attachmentUrl(threadId, attachmentId)))
+  if (!answer.ok) throw new Error(`attachment ${attachmentId}: ${answer.status}`)
+  const bytes = await answer.blob()
+  return new File([bytes], attachmentId, { type: bytes.type })
+}
+
 export function listThreads(projectId: string): Promise<PlanningThread[]> {
   return unwrap(client.GET('/api/projects/{id}/threads', { params: { path: { id: projectId } } }))
 }
