@@ -38,7 +38,7 @@ export function Choice({ projectId, view, report, done }: {
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">{chosen && <Check aria-hidden className="size-4 text-accent-line" />}{CHOSEN[card.choice]}</h3>
           <p className="text-sm text-muted-foreground">{card.does}</p>
         </div>
-        <Button className="mt-auto" variant={card.needs && structure === fits && fits !== undefined ? 'default' : 'outline'}
+        <Button className="mt-auto" variant="outline"
           disabled={choose.isPending || (card.needs && structure === undefined)}
           onClick={() => choose.mutate({ choice: card.choice, structure: card.needs ? structure : undefined })}>
           {chosen ? 'Chosen' : `Choose: ${CHOSEN[card.choice].toLowerCase()}`}
