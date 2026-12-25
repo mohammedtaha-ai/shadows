@@ -172,7 +172,7 @@ impl PlannerTurn {
                 return Ok(op_id);
             }
         };
-        let activity = Arc::new(std::sync::Mutex::new((Vec::new(), None)));
+        let activity = super::model::ActivityState::default();
         let turn_end_seen = Arc::new(AtomicBool::new(false));
         let cancel_requested = Arc::new(AtomicBool::new(false));
         let (steer, steers) = mpsc::unbounded_channel();

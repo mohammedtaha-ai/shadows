@@ -357,7 +357,9 @@ functions:
       rule: Compile the index, optional anchor detail and the code record through Design, Plans and CodeRecord::digest; AYLUL and executor threads answer None.
     live_activity:
       signature: "(&self, thread: &ThreadId) -> Option<LiveActivity>"
-      # Latest open calls and list for a registered turn on this thread.
+      # Latest open calls and list for a registered turn on this thread, and what the agent
+      # said since its last entry, with how much it said in the whole turn (bytes). Each
+      # published Chunk carries that count too (`said`), so a reader can join the two.
     open_questions:
       signature: "(&self) -> Result<Vec<OpenQuestion>, TurnsError>"
       # Unanswered ones by asked_at then id. One the person wrote after in its thread is
@@ -867,7 +869,7 @@ shared_in_transaction:
 
 called_by_other_services:
   subscribe_live: Events subscribes before replay without accessing the sender.
-  live_activity: Events can read the current turn's open calls and task list.
+  live_activity: Events can read the current turn's words, open calls and task list.
 
 
 obligations:
@@ -913,8 +915,9 @@ obligations:
       - a_turns_task_list_is_kept_as_a_todo_list_entry
   - rule: >
       The entries one harness event completes are written in one transaction, in
-      their order; a failed write is logged and the turn goes on. Live activity is
-      read again only after a tool call or a task list update.
+      their order; a failed write is logged and the turn goes on. The live words are emptied
+      before the write that makes them an entry; the open calls and the list are read again
+      only after a tool call or a task list update.
     tested_by: none
     note: Structural; read in `PlannerTurn::persist` and `accept`.
   - rule: >

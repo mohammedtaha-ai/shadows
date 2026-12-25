@@ -17,7 +17,8 @@
 #  - Streamed text, labels and subagent cards are cleared on a break. Notices
 #    (usage, options, commands, plan-show) are handed on and never stored.
 #  - Durable events are replayed after a reconnect and applied once, by `seq`.
-#    Transient frames are not replayed, so a break drops whatever streamed then.
+#    Transient frames are not replayed; after `caught-up` Core sends what still
+#    stands: a running turn's words since its last entry, its open calls and lists.
 #  - `tab-id.ts` keeps its id in memory only. A reload is a new tab by design.
 
 name: web-stream

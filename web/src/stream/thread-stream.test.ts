@@ -73,8 +73,11 @@ describe('ThreadStream', () => {
     expect(sources[0]?.closed).toBe(true)
     expect(afterOf(current())).toBe('1')
     expect(stream.getState().connection).toBe('reconnecting')
-    // Dropped deltas are never resent, so the gapped text is not kept.
+    // What follows the next caught-up is the whole text so far, so the gapped one is not kept.
     expect(stream.getState().streaming).toEqual({})
+    current().caughtUp(1)
+    current().emit('delta', JSON.stringify({ op: 'a', text: 'partial and whole' }))
+    expect(stream.getState().streaming).toEqual({ a: 'partial and whole' })
   })
 
   it("keeps each operation's streamed text apart", () => {

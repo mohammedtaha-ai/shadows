@@ -112,6 +112,7 @@ fn chunk(id: &str, text: &str) -> HarnessEvent {
     HarnessEvent::Chunk {
         message_id: Some(id.into()),
         text: text.into(),
+        said: 0,
     }
 }
 fn tool(id: &str, title: Option<&str>, status: Option<&str>) -> HarnessEvent {

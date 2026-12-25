@@ -53,7 +53,7 @@ impl Turns {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner());
                 let tool = activity
-                    .0
+                    .tools
                     .iter()
                     .max_by(|a, b| (&a.started_at, &a.id).cmp(&(&b.started_at, &b.id)))
                     .map(|tool| OpenTool {

@@ -16,6 +16,13 @@
 # and again each time the committed signal moves — so each is delivered
 # once, in `seq` order; the bus's `Entry` items are never delivered.
 #
+# What a running turn said since its last entry is in neither the journal nor the
+# bus. It follows `CaughtUp` as one Delta, joined on both sides by a sequence: the
+# journal's to the entries (the turn empties its words before it writes them, and
+# they are sent only when no commit came since the journal was read), and the
+# turn's count of what was said to the bus (`told`: a queued Chunk that ends at or
+# before it is dropped).
+#
 # Trap: `Events` emits nothing of its own. It holds Turns and the UI sender
 # only to subscribe to them; a writer appends its durable event inside its
 # own transaction (`db::append_event`), `Turns` sends a turn's live items and
@@ -80,6 +87,12 @@ shapes:
     tasks: broadcast::Receiver<(ThreadId, u64, Vec<BackgroundTask>)>
     # The revision of the list last delivered; an older queued change is skipped.
     task_revision: u64
+    # The newest commit known of as the live sources were taken.
+    since: i64
+    # How much of what each turn said this subscriber has, in Deltas or in entries.
+    told: HashMap<OperationId, u64>
+    # What woke while rows committed before it were unread; delivered after them.
+    held: Option<Woke>
     # Set once the stream is over; every later `next` answers it.
     over: Option<&'static str>
   Scope:
@@ -155,7 +168,8 @@ functions:
       # CaughtUp { seq: last_seq }, after which a thread stream sends the
       # session's task list (`harness.task_snapshot`) once if it is not empty,
       # recording its revision; then the running turn's activity (`turns.live_activity`, held by a thread
-      # stream only): one Tool per open call, then one Todos if a list exists;
+      # stream only): one Delta of its words since its last entry, if any, one Tool per open
+      # call, then one Todos if a list exists; read again when a commit came meanwhile;
       # then the harness's `/` list (`harness.commands_of`) once, if it has one; else
       # `live`, whose `commands` source sends each change of the thread's list.
     live:
@@ -163,15 +177,15 @@ functions:
       private: true
       # `select!` biased: committed, bus, options, signals. Committed →
       # `reading` again (Err "shutdown: storage closed" when its sender is
-      # gone). This thread's bus item → `transient`; its offer →
+      # gone). Another that woke as the journal moved is `held` until it is read. This thread's bus item → `transient`; its offer →
       # `Harness::choices` → Options, or nothing on Err; its task list newer
       # than `task_revision` → Tasks; its signal → PlanShow. Another thread's
       # item → nothing. Lagged on any source → Lagged. Closed → Err "shutdown:
       # bus closed" / "options closed" / "tasks closed" / "signals closed".
     transient:
-      signature: "(&self, thread, op, item: HarnessEvent) -> Option<Delivery>"
+      signature: "(&mut self, thread, op, item: HarnessEvent) -> Option<Delivery>"
       private: true
-      # Usage → Usage with `Harness::limits_of`; Chunk → Delta; Subagent →
+      # Usage → Usage with `Harness::limits_of`; Chunk → Delta, or nothing up to `told`; Subagent →
       # Subagent; Tool → Tool; Todos → Todos; TurnEnd → TurnEnd; anything else
       # (ToolCall, Options, …) → None.
   testing:
@@ -243,6 +257,8 @@ enums:
 
 
 obligations:
+  - rule: Whoever opens a conversation in mid-answer reads each word of it once, from the first, whether it comes as an entry, as the words so far or as they are said.
+    tested_by: [whoever_opens_it_in_mid_answer_reads_each_word_once_from_the_first]
   - rule: RecheckStarted and RecheckFinished reach the project event tail with identifier-only payloads, in sequence order.
     tested_by: [an_asked_recheck_starts_and_finishes_on_the_project_stream, a_completing_mark_starts_a_recheck_on_the_project_stream]
   - rule: An external agent's ProjectChangeNoted reaches the project event tail, actor its grant.

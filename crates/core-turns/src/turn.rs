@@ -113,6 +113,10 @@ impl TurnWatch {
             storage: self.storage.clone(),
         }
     }
+
+    fn activity(&self) -> std::sync::MutexGuard<'_, super::model::Activity> {
+        (self.activity.lock()).unwrap_or_else(|error| error.into_inner())
+    }
 }
 
 fn turn_agent(w: &TurnWatch) -> Actor {
@@ -223,6 +227,10 @@ impl PlannerTurn {
             rows.push((kind, author, body, card, permission_change));
         }
         let said = (rows.iter()).any(|(kind, ..)| *kind == ThreadEntryKind::AgentMessage);
+        if said {
+            // Before the write: whoever reads the words after the entry must not find them twice.
+            w.activity().words.clear();
+        }
         let (thread, operation) = (w.thread_id.clone(), w.op_id.clone());
         let ts = core_db::Storage::now();
         if let Err(error) = w
@@ -309,7 +317,7 @@ async fn accept(
     collector: &mut Collector,
     bus: &broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>,
     seen: &mut Seen,
-    e: HarnessEvent,
+    mut e: HarnessEvent,
 ) {
     w.heard.mark();
     if seen.first && matches!(e, HarnessEvent::Chunk { .. }) {
@@ -345,7 +353,7 @@ async fn accept(
             tracing::error!(%error, "planner.context_forget_failed");
         }
     }
-    // Only these two change what `live` answers; streamed text does not.
+    // Only these two change what the collector's `live` answers; streamed text does not.
     let moved = matches!(e, HarnessEvent::ToolCall { .. } | HarnessEvent::Todos(_));
     let durable = collector.push(&e);
     let wrote = collector.wrote();
@@ -353,8 +361,14 @@ async fn accept(
         hold.wrote(&wrote);
     }
     PlannerTurn::persist(w, durable).await;
-    if matches!(e, HarnessEvent::Chunk { .. }) {
+    if let HarnessEvent::Chunk { text, said, .. } = &mut e {
         (seen.keep_at).get_or_insert_with(|| Instant::now() + KEPT_WITHIN);
+        // Before it is published, with its place in all that was said: whoever is given the
+        // words so far knows by it which of the published ones they already hold.
+        let mut activity = w.activity();
+        activity.words.push_str(text);
+        activity.said += text.len() as u64;
+        *said = activity.said;
     }
     let _ = bus.send((w.thread_id.clone(), w.op_id.clone(), e));
     for card in collector.changed_cards() {
@@ -372,7 +386,9 @@ async fn accept(
         ));
     }
     if moved {
-        *w.activity.lock().unwrap_or_else(|error| error.into_inner()) = collector.live();
+        let (tools, todos) = collector.live();
+        let mut activity = w.activity();
+        (activity.tools, activity.todos) = (tools, todos);
     }
 }
 

@@ -100,7 +100,9 @@ impl Collector {
     pub fn push(&mut self, event: &HarnessEvent) -> Vec<Durable> {
         let mut out = Vec::new();
         match event {
-            HarnessEvent::Chunk { message_id, text } => {
+            HarnessEvent::Chunk {
+                message_id, text, ..
+            } => {
                 // A card whose numbers did not come goes before this text.
                 self.flush_tools(&mut out);
                 let ended = self.subagents.ended();

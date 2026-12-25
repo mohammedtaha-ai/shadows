@@ -178,6 +178,7 @@ pub(super) fn event(
             emit(HarnessEvent::Chunk {
                 message_id: Some(id.into()),
                 text: delta.into(),
+                said: 0,
             });
         }
         "item/started" | "item/completed" => {
@@ -190,6 +191,7 @@ pub(super) fn event(
                     emit(HarnessEvent::Chunk {
                         message_id: Some(id.into()),
                         text: text.into(),
+                        said: 0,
                     });
                 }
                 "mcpToolCall" | "commandExecution" | "fileChange" => {

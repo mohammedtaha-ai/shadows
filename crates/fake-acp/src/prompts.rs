@@ -3,6 +3,7 @@
 //! Prompts: ordinary (two chunks), `two-messages` (tool updates),
 //! `report` (session state), `/context` (delayed first report), `hang` (cancel),
 //! `half-answer` (a call, then an answer that never ends),
+//! `long-answer` (four messages of thirty chunks each, over some half second),
 //! `steerable` (waits for a `_session/steering`, then answers with its text),
 //! `ignore-cancel` (never), `exit` (code 3), `ask-permission` (reject),
 //! `ask-for-session` (twice, with an answer that holds for the session),
@@ -352,6 +353,17 @@ pub(crate) async fn answer(
                 }
             }
             return Ok((StopReason::Cancelled, None));
+        }
+        "long-answer" => {
+            for message in 1..=4 {
+                for word in 1..=30 {
+                    let words = format!("message {message} word {word} ");
+                    chunk(cx, id, &format!("m{message}"), &words)?;
+                    if word % 3 == 0 {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
+                    }
+                }
+            }
         }
         "steerable" => {
             chunk(cx, id, "m1", "waiting")?;

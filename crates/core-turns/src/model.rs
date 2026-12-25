@@ -165,12 +165,16 @@ pub struct Operation {
 
 pub use core_harness::InvocationView;
 
-pub(crate) type ActivityState = std::sync::Arc<
-    std::sync::Mutex<(
-        Vec<shadows_agent::events::ToolLive>,
-        Option<Vec<shadows_agent::events::TodoItem>>,
-    )>,
->;
+pub(crate) type ActivityState = std::sync::Arc<std::sync::Mutex<Activity>>;
+
+/// What a running turn's watcher shares of it, for whoever asks while it runs.
+#[derive(Debug, Default)]
+pub(crate) struct Activity {
+    pub tools: Vec<shadows_agent::events::ToolLive>,
+    pub todos: Option<Vec<shadows_agent::events::TodoItem>>,
+    pub words: String,
+    pub said: u64,
+}
 
 /// A running turn's latest activity for a thread subscriber.
 #[derive(Debug, Clone)]
@@ -178,6 +182,11 @@ pub struct LiveActivity {
     pub op: OperationId,
     pub tools: Vec<shadows_agent::events::ToolLive>,
     pub todos: Option<Vec<shadows_agent::events::TodoItem>>,
+    /// What the agent said since the turn's last message became an entry: emptied before that
+    /// entry is written, so these words are never in the journal too.
+    pub words: String,
+    /// How much the agent said in the whole turn, in bytes, `words` being its end.
+    pub said: u64,
 }
 
 newtype_id! {

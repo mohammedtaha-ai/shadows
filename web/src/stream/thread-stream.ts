@@ -61,9 +61,9 @@ export interface StreamState {
   readonly caughtUp: boolean
   /** The highest durable `seq` applied. The next connection asks for events after it. */
   readonly lastSeq: number
-  /** Streamed text of each running turn, by operation id. Transient: text that
-   * streamed while the connection was broken is never resent, so a break
-   * clears it, and the turn's durable entry carries the whole reply. */
+  /** Streamed text of each running turn, by operation id. Cleared by a break:
+   * the next `caught-up` is followed by all that the turn said since its last
+   * entry, so what is here never has a gap. */
   readonly streaming: Readonly<Record<string, string>>
   /** The latest operational label of each running turn, by operation id. */
   readonly labels: Readonly<Record<string, string>>
@@ -124,7 +124,7 @@ export interface Options {
   hiddenGraceMs?: number
 }
 
-/** Everything transient: a break or a hidden page never resends it. */
+/** Everything transient: what still stands of it is sent whole after the next `caught-up`. */
 const CLEARED = { streaming: {}, labels: {}, subagents: {}, tools: {}, todos: {}, tasks: [] } satisfies Partial<StreamState>
 
 export class ThreadStream {

@@ -41,6 +41,7 @@ mod invocation_standards;
 mod native_claude;
 mod native_codex;
 mod operation_lifecycle;
+mod opened_in_mid_answer;
 mod operation_listing;
 mod person_questions;
 mod phase_dependencies;

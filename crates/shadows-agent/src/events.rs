@@ -22,6 +22,9 @@ pub enum HarnessEvent {
     Chunk {
         message_id: Option<String>,
         text: String,
+        /// How much the agent said in the turn, in bytes, up to the end of this text. The turn
+        /// counts it; a harness leaves 0.
+        said: u64,
     },
     ToolCall {
         id: String,

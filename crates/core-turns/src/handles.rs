@@ -88,8 +88,10 @@ impl LiveHandles {
             .unwrap_or_else(|error| error.into_inner());
         Some(LiveActivity {
             op: op.clone(),
-            tools: activity.0.clone(),
-            todos: activity.1.clone(),
+            tools: activity.tools.clone(),
+            todos: activity.todos.clone(),
+            words: activity.words.clone(),
+            said: activity.said,
         })
     }
     pub(crate) async fn register(

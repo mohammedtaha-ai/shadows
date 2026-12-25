@@ -366,7 +366,11 @@ durable replay
 + durable-sequence de-duplication
 ```
 
-Transient token deltas from before disconnect are not reconstructed.
+Transient token deltas from before disconnect are not replayed one by one. After the replay the
+subscriber is sent, as one delta, what the running turn said since its last entry, and the live
+deltas go on from it, so that a page opened in mid-answer reads the answer from its first word.
+Two sequences keep each word there once: the journal's joins those words to the entries, and the
+turn's own count of what was said joins them to the live deltas.
 
 Not built: the `ThreadSnapshot` and its project-scoped cursor (§5.7). Built: replay after a cursor and the no-gap handoff to live (`crates/shadows/tests/resync.rs`). Entries are read through `GET /api/threads/{id}/entries`, which has no paging.
 

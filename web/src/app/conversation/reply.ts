@@ -62,8 +62,8 @@ export function replyReducer(state: ReplyState, action: ReplyAction): ReplyState
       if (op === null || text === undefined || text === '') {
         return state.live ? { ...state, live: false } : state
       }
-      // A different turn, or the same one streaming again after a break (the
-      // text before the break is never resent): start over.
+      // A different turn, or the same one after a break, with its text from its
+      // last entry on: start over.
       if (op !== state.op || !state.live) {
         return { ...initialReply, op, tail: text, live: true }
       }
