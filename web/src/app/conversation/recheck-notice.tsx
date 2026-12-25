@@ -4,7 +4,7 @@
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Bell, CircleCheck } from 'lucide-react'
+import { Bell } from 'lucide-react'
 import type { RecheckNotice } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
 import { useMessages } from '@/i18n'
@@ -25,12 +25,13 @@ function PlanName({ workflowId, version }: { workflowId: string; version: number
 
 export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: RecheckNotice; projectId: string; body?: string }) {
   const say = useMessages(activityMessages)
-  // Core sends the all-passed notice with an empty failed list and its own sentence as the entry body.
+  // An empty failed list does not say that every check passed: some may have proved nothing. Only Core's own
+  // sentence, the entry body, tells which.
   if (recheck.failed.length === 0) {
-    return <section aria-label={say('recheckPassedLabel')} className="surface-panel space-y-2 rounded-xl border border-success/30 bg-success/10 p-3 text-xs">
-      <p className="flex items-center gap-2.5 font-medium text-success">
-        <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-        {say('recheckPassed')}
+    return <section aria-label={say('recheckLabel')} className="surface-panel space-y-2 rounded-xl p-3 text-xs">
+      <p className="flex items-center gap-2.5 font-medium text-foreground">
+        <Bell aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
+        {say('recheckNoneFailed')}
       </p>
       {body !== '' && <p dir="auto" className="whitespace-pre-wrap text-secondary-foreground">{body}</p>}
     </section>
