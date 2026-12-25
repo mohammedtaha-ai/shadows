@@ -9,6 +9,7 @@ import { elementsQuery } from '@/api/project-state'
 import { Button } from '@/components/ui/button'
 import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 
 export function ScopeList({ targets, remove }: { targets: ScreenScope[]; remove?: (id: string) => void }) {
@@ -90,7 +91,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
           <Button size="sm" variant="ghost" onClick={() => update([])}>{t('clearSelection')}</Button>
         </div>
         {page.isPending && <p>{t('loadingScreens')}</p>}
-        {page.error && <ErrorLine error={page.error} />}
+        <ReadLine read={[page, elements]} />
         {page.data?.items.filter(item => !onlySelected || pending.some(s => s.screen.id === item.screen.id)).map(target => {
           const content = elements.data?.find(v => v.element.id === target.screen.id && v.element.revision === target.screen.revision)?.element.content
           const current = pending.find(s => s.screen.id === target.screen.id)

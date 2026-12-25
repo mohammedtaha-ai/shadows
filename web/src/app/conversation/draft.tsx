@@ -19,7 +19,7 @@ import { planVersionsQuery, plansQuery } from '@/api/workflows'
 import { projectsQuery } from '@/api/projects'
 import { agentsQuery, providersQuery, type Provider } from '@/api/aylul-profiles'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 import { draftSession } from './draft-session'
 import { useFirstSend } from './first-send'
@@ -52,8 +52,8 @@ export function AgentDraftRoute() {
   const { slug } = getRouteApi('/aylul/agents/$slug/new').useParams()
   const workspace = useQuery(agentsQuery)
   const providers = useQuery(providersQuery)
-  const error = workspace.error ?? providers.error
-  if (error) return <ErrorLine error={error} />
+  // A failed refresh leaves the draft being written where it is.
+  if ([workspace, providers].some(read => read.error !== null && read.data === undefined)) return <ReadLine read={[workspace, providers]} className="p-8" />
   if (workspace.data === undefined || providers.data === undefined) return <SkeletonContent label={t('loadingAgent')} layout="conversation" className="p-8" />
   const agent = workspace.data.agents.find(a => a.slug === slug)
   const provider = providers.data.find(p => p.slug === agent?.provider)

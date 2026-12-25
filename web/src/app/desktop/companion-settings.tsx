@@ -9,6 +9,7 @@ import {retryConnection} from '@/desktop'
 import {connectBinding,useCompanionBinding,selectCompanionAgent,setCompanionPreviews,type BindingView} from '@/desktop'
 import {useMessages} from '@/i18n'
 import {agentsMessages,type AgentsKey} from '@/app/agents'
+import {ReadLine} from '@/app/read-line'
 import {desktopMessages} from './messages'
 export function CompanionSettings(){
   const t=useMessages(desktopMessages),ta=useMessages(agentsMessages)
@@ -44,7 +45,8 @@ export function CompanionSettings(){
     <label className="flex gap-2"><input type="checkbox" role="switch" checked={binding?.previews??true} disabled={busy||!binding}
       onChange={event=>{void previews(event.target.checked)}}/>{t('showPreview')}</label>
     {error&&!binding&&<button disabled={busy} onClick={()=>{void select(null)}}>{t('clearSelection')}</button>}
-    {(error||agents.error||providers.error)&&<p role="alert">{error??t('agentsLoadFailed')}</p>}
+    {error&&<p role="alert">{error}</p>}
+    <ReadLine read={[agents,providers]} unread={t('agentsLoadFailed')}/>
   </div>
 }
 

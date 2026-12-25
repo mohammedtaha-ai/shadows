@@ -2,7 +2,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { carriedContextQuery } from '@/api/planning-context'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 import { ContextState, type PlanningContextState } from './context-mark'
 
@@ -22,7 +22,7 @@ export function ContextRecordPanel({ operationId, state }: {
     </header>
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-xs">
       {record.isPending && <SkeletonContent label={t('readingContext')} layout="detail" />}
-      {record.error !== null && <ErrorLine error={record.error} />}
+      <ReadLine read={record} />
       {record.data === null && <p>{t('noContextRecord')}</p>}
       {carried !== undefined && <>
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums">

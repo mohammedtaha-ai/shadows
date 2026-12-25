@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { agentsMessages } from './messages'
 
 export function AgentEnv({ slug }: { slug: string }) {
@@ -24,7 +25,7 @@ export function AgentEnv({ slug }: { slug: string }) {
         </p>
       </div>
       {saved.isPending && <SkeletonContent label={t('envLoading')} />}
-      {saved.error !== null && <ErrorLine error={saved.error} />}
+      <ReadLine read={saved} />
       {saved.data !== undefined && <>
         <ul className="space-y-3">
           {saved.data.map((entry) => <EnvRow key={entry.name} entry={entry} slug={slug} />)}

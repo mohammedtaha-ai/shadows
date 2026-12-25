@@ -5,7 +5,7 @@ import { X } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { elementRevisionsQuery, projectStateQuery, type ElementTask, type ElementView } from '@/api/project-state'
 import { ElementContent } from '@/app/element-content'
-import { ErrorLine } from '@/app/error-line'
+import { ReadLine } from '@/app/read-line'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -102,8 +102,8 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
         <div className="space-y-2">
           <h3 className="font-medium">{t('revisions')}</h3>
           {revisions.isPending && <SkeletonContent label={t('revisionsLoading')} layout="detail" />}
-          {revisions.isError && <ErrorLine error={revisions.error} />}
-          {revisions.isSuccess && (
+          <ReadLine read={revisions} narrow />
+          {revisions.data !== undefined && (
             <>
               {state.behind && built !== undefined && latest !== undefined && (
                 <>

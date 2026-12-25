@@ -158,6 +158,20 @@ it('task_progress_on_the_project_stream_moves_a_task_to_started_without_reload',
   expect(stateReads(a)).toBe(before + 1)
 })
 
+it('a_failed_refresh_keeps_the_state_and_says_it_is_an_earlier_one', async () => {
+  let down = false
+  const a = app = await open('/projects/p1/state', () => down
+    ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }) : stateOf({ parts: [part()] }))
+  await until(() => a.text().includes('Web client') && project(a).length > 0)
+  down = true
+  act(() => project(a)[0].caughtUp(0))
+  await until(() => a.text().includes('broken'))
+  expect(a.text()).toContain('Web client')
+  down = false
+  act(() => a.button('Retry')!.click())
+  await until(() => !a.text().includes('broken'))
+})
+
 it('replayed_events_reconcile_the_state_once', async () => {
   const a = app = await open('/projects/p1/state', () => stateOf({ parts: [part()] }))
   await until(() => a.text().includes('Web client') && project(a).length > 0)

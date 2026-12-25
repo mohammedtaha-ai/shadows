@@ -4,7 +4,7 @@ import { plansQuery } from '@/api/workflows'
 import { useStateLabel } from '@/app/workflows/plan-state'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from '../conversation/conversation-messages'
 import type { SideShown } from './plan-side-panel'
 
@@ -17,7 +17,7 @@ export function PlanList({ projectId, onOpenPlan }: {
   const plans = useQuery(plansQuery(projectId))
   return (
     <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={t('projectPlans')}>
-      {plans.isError && <ErrorLine error={plans.error} />}
+      <ReadLine read={plans} narrow />
       {plans.data === undefined && plans.isPending && <SkeletonContent label={t('readingPlans')} layout="detail" />}
       {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">{t('noPlans')}</p>}
       {plans.data?.map(plan => (

@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { ChevronDown, FileCode2 } from 'lucide-react'
 import { type Attempt, type DiffHunk, attemptDiffQuery, attemptFileQuery } from '@/api/runs'
-import { ErrorLine } from '../error-line'
 import { OpenFileButton } from '../file-path'
 import { firstChange } from '../first-change'
+import { ReadLine } from '../read-line'
 import { useMessages } from '@/i18n'
 import { tasksMessages } from '../tasks-messages'
 import { FileView } from './file-view'
@@ -22,7 +22,7 @@ export function DiffTab({ attempt }: { attempt: Pick<Attempt, 'id' | 'state'> | 
 function OpenFile({ attemptId, path, hunks }: { attemptId: string; path: string; hunks: readonly DiffHunk[] }) {
   const t = useMessages(tasksMessages)
   const file = useQuery(attemptFileQuery(attemptId, path))
-  if (file.isError) return <div className="px-3 py-2"><ErrorLine error={file.error} /></div>
+  if (file.isError && file.data === undefined) return <ReadLine read={file} className="px-3 py-2" />
   if (file.data === undefined) return <SkeletonContent label={t('diffReadingFile')} className="px-3 py-2" />
   return <FileView file={file.data} hunks={hunks} />
 }
@@ -33,7 +33,7 @@ function Files({ attemptId }: { attemptId: string }) {
   // Undefined chooses the first file; null is the person's explicit collapse.
   const [chosen, setChosen] = useState<string | null>()
   const id = useId()
-  if (diff.isError) return <div className="px-6 py-4"><ErrorLine error={diff.error} /></div>
+  if (diff.isError && diff.data === undefined) return <ReadLine read={diff} className="px-6 py-4" />
   if (diff.data === undefined) return <SkeletonContent label={t('diffReading')} layout="detail" className="px-6 py-4" />
   const files = diff.data
   const open = chosen === null ? null : files.find((file) => file.path === chosen) ?? files[0] ?? null

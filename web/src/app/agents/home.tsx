@@ -9,7 +9,7 @@ import { agentsQuery, providersQuery } from '@/api/aylul-profiles'
 import { buttonVariants } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import { Planned } from '@/components/ui/planned'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useOpenSettings } from '@/app/navigation'
 import { Ltr, useMessages } from '@/i18n'
 import { ColorDot } from './color-swatches'
@@ -19,10 +19,9 @@ export function AylulHome() {
   const t = useMessages(agentsMessages)
   const providers = useQuery(providersQuery)
   const agents = useQuery(agentsQuery)
-  const error = providers.error ?? agents.error
-
-  if (error !== null) {
-    return <div className="flex flex-1 items-center justify-center p-8"><ErrorLine error={error} /></div>
+  // What was read before a failed refresh stays; only a read that never came takes the page.
+  if ([providers, agents].some(read => read.error !== null && read.data === undefined)) {
+    return <div className="flex flex-1 items-center justify-center p-8"><ReadLine read={[providers, agents]} /></div>
   }
   if (providers.data?.length === 0) {
     return <Step icon={Server} title={t('stepProviderTitle')} to="providers" action={t('stepProviderAction')}
@@ -43,6 +42,7 @@ export function AylulHome() {
   return (
     <div className="flex flex-1 flex-col overflow-y-auto px-8 py-8">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+        <ReadLine read={[providers, agents]} />
         <Panel size="lg" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-4">

@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, GitCommitHorizontal } from 'lucide-react'
 import { attemptDiffQuery, projectExecutionsQuery, type ProjectExecution } from '@/api/runs'
 import { DiffTab } from '@/app/tasks/diff-tab'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { EditsSlot } from './conversation-slot'
 import { FolderBranch } from './folder-branch'
 import { FolderChanges } from './folder-changes'
@@ -45,7 +45,7 @@ export function ChangesPanel({ context: { projectId, project, threadId }, state:
       </section>}
       {!project.assistant && <section aria-label={t('executors')} className="space-y-1">
         <h2 className="mb-2 text-xs font-semibold text-muted-foreground">{t('executors')}</h2>
-        {executions.error !== null && <ErrorLine error={executions.error} />}
+        <ReadLine read={executions} narrow />
         {executions.isPending && <SkeletonContent label={t('readingExecutions')} />}
         {executions.data !== undefined && committed.length === 0 && <p className="text-sm text-muted-foreground">{t('noCommit')}</p>}
         {committed.map(row => (

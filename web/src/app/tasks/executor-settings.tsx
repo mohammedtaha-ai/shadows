@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { fieldClass } from '@/components/ui/input'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { tasksMessages } from '../tasks-messages'
 import { useSettingNames } from '@/app/setting-names'
 
@@ -50,7 +51,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
           {saved.effort === null ? '' : ` · ${names.name('effort', saved.effort)}`}{t('execChosenBy', { who: t(CHOSEN_BY[saved.chosen_by]) })}
         </p>
       )}
-      {harnesses.error && <ErrorLine error={harnesses.error} />}
+      <ReadLine read={harnesses} />
       <form className="space-y-3" onSubmit={(event) => {
         event.preventDefault()
         if (!canSave || pending) return

@@ -35,7 +35,7 @@ function Branch({ projectId, parent, parties, disabled, onChange, onOpen }: {
   const t = useMessages(agreementsMessages)
   const page = usePartPages(projectId, parent)
   return <div className="space-y-2">
-    {page.error && <ErrorLine error={page.error} />}
+    {page.error && <ErrorLine error={page.error} onRetry={page.again} />}
     {page.items.map(part => <div key={part.id} className="flex flex-wrap items-center gap-3">
       <Button variant="outline" size="sm" onClick={() => onOpen({ id: part.id, title: part.content.title })}>
         {t('browse', { title: part.content.title })}</Button>

@@ -3,7 +3,7 @@ import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { projectStateQuery, type ScopeAccess, type ElementGap, type ElementView, type PartDetail, type PartState, type PlanProgress, type PlanTasks } from '@/api/project-state'
-import { ErrorLine } from '@/app/error-line'
+import { ReadLine } from '@/app/read-line'
 import { taskState } from '@/app/task-state'
 import { TaskStateMark } from '@/app/task-state-mark'
 import { Panel } from '@/components/ui/panel'
@@ -176,10 +176,10 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
   const names = useSettingNames()
   const state = useQuery(projectStateQuery(projectId, part))
   if (state.isPending) return <SkeletonContent label={t('stateLoading')} layout="rows" />
-  if (state.isError) {
-    return part === undefined ? <ErrorLine error={state.error} /> : (
+  if (state.data === undefined) {
+    return part === undefined ? <ReadLine read={state} /> : (
       <section aria-label={t('partLabel')} className="space-y-2">
-        <ErrorLine error={state.error} />
+        <ReadLine read={state} />
         <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state' }} className={`text-xs ${link}`}>
           {t('allParts')}
         </Link>
@@ -190,6 +190,7 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
   const partTitle = (id: string) => data.parts.find(other => other.part_id === id)?.title ?? id
   return (
     <div className="space-y-6">
+      <ReadLine read={state} />
       <Panel className="space-y-1 p-4 text-sm">
         <p>{t('stage', { stage: names.name('stage', data.stage) })}</p>
         <p>{t('mapRevision', { n: data.map_revision })}</p>

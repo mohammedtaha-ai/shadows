@@ -1,6 +1,6 @@
 // One job: the approval of a plan as a person meets it: what must be settled first, the button, a refusal.
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { type ComponentProps, useRef, useState } from 'react'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { useFocusReturn } from '../focus-return'
+import { ReadLine } from '../read-line'
 import { workflowsMessages } from './messages'
 import { daemonCode, type PlanApproval } from './use-plan-approval'
 
@@ -76,7 +77,7 @@ function Requirements({ missing, projectId, planId }: { missing: readonly string
         <li className="space-y-1">
           <Link to="/projects/$projectId/workspace" params={{ projectId }}
             search={{ view: 'map' }} className="underline">{t('linkPart')}</Link>
-          <LinkPicker kind="Part" label={t('partSelectLabel')} choose={t('choosePart')} page={parts.data} error={parts.error}
+          <LinkPicker kind="Part" label={t('partSelectLabel')} choose={t('choosePart')} read={parts}
             projectId={projectId} planId={planId} />
         </li>
       )}
@@ -84,7 +85,7 @@ function Requirements({ missing, projectId, planId }: { missing: readonly string
         <li className="space-y-1">
           <Link to="/projects/$projectId/workspace" params={{ projectId }}
             search={{ view: 'roadmap' }} className="underline">{t('linkOutcome')}</Link>
-          <LinkPicker kind="Outcome" label={t('outcomeSelectLabel')} choose={t('chooseOutcome')} page={outcomes.data} error={outcomes.error}
+          <LinkPicker kind="Outcome" label={t('outcomeSelectLabel')} choose={t('chooseOutcome')} read={outcomes}
             projectId={projectId} planId={planId} />
         </li>
       )}
@@ -94,15 +95,15 @@ function Requirements({ missing, projectId, planId }: { missing: readonly string
 
 /** Ties the draft's plan to one of the project's top-level parts or outcomes here, so it is ready
  * for approval without a trip to the map or the roadmap. */
-function LinkPicker({ kind, label, choose, page, error, projectId, planId }: {
+function LinkPicker({ kind, label, choose, read, projectId, planId }: {
   kind: 'Part' | 'Outcome'
   label: string
   choose: string
-  page: { revision: number; items: readonly { id: string; content: { title: string } }[] } | undefined
-  error: Error | null
+  read: UseQueryResult<{ revision: number; items: readonly { id: string; content: { title: string } }[] }>
   projectId: string
   planId: string
 }) {
+  const page = read.data
   const t = useMessages(workflowsMessages)
   const client = useQueryClient()
   const [chosen, setChosen] = useState('')
@@ -120,7 +121,7 @@ function LinkPicker({ kind, label, choose, page, error, projectId, planId }: {
     onError: () => void client.invalidateQueries({ queryKey: designKeys.all(projectId) }),
   })
   const pressed = useFocusReturn(link.isPending)
-  if (page === undefined) return error === null ? null : <ErrorLine error={error} />
+  if (page === undefined) return <ReadLine read={read} />
   if (page.items.length === 0) return null
   const submit = () => {
     if (chosen === '' || link.isPending) return

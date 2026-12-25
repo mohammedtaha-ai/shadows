@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { useMemo } from 'react'
 import { Nothing } from '@/app/home/section'
 import { elementsQuery } from '@/api/project-state'
-import { ErrorLine } from '@/app/error-line'
+import { ReadLine } from '@/app/read-line'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
@@ -40,7 +40,7 @@ export function ElementsView({ kind, projectId, element, revision, removed }: {
     return config.diagram(shown, words)
   }, [config, shown, t])
   if (elements.isPending) return <SkeletonContent label={t(config.loading)} layout="graph" />
-  if (elements.isError) return <ErrorLine error={elements.error} />
+  if (elements.data === undefined) return <ReadLine read={elements} />
   if (ofKind.length === 0) {
     return <Nothing>{t(config.empty)}</Nothing>
   }
@@ -54,6 +54,7 @@ export function ElementsView({ kind, projectId, element, revision, removed }: {
   return (
     <div className={cn('grid gap-6', element !== undefined && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
       <div className="min-w-0 space-y-3">
+        <ReadLine read={elements} />
         <ElementCanvas label={t(config.canvas)} nodes={diagram.nodes} edges={diagram.edges} selected={element}
           onOpen={id => open(id)} />
         <nav aria-label={t(config.list)}>

@@ -5,7 +5,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { Viewport } from '@xyflow/react'
 import type { Plan, PlanTask } from '@/api/workflows'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from '../conversation/conversation-messages'
 import { PlanGraph } from '@/app/workflows'
 import { usePlan } from '@/app/workflows'
@@ -54,7 +54,7 @@ export function PlanSidePanel({
       {p === undefined ? (
         <div className="flex items-start justify-between gap-2 px-4 py-3">
           {plan.isError ? (
-            <ErrorLine error={plan.error} />
+            <ReadLine read={plan} narrow />
           ) : (
             <SkeletonContent label={t('readingPlan')} layout="detail" />
           )}

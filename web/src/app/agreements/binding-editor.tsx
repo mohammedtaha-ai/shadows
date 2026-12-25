@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { type Plan, type PlanOp, editBindings, getPlan } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { operations as documentOperations } from './agreement-document'
 import { agreementKeys, agreementsQuery, agreementQuery } from '@/api/agreements'
 import { partQuery } from '@/api/design'
@@ -40,7 +41,7 @@ export function BindingEditor({ plan, task }: { plan: Plan; task: number }) {
   const choices = documentOperations(selected.data?.content.openapi)
   return <section className="mt-4 space-y-2 border-t border-border pt-3">
     <h3>{t('sharedContracts')}</h3>
-    {list.isError && <ErrorLine error={list.error} />}
+    <ReadLine read={list} />
     {(plan.bindings ?? []).filter(b => b.task === task).map(b => <div key={`${b.agreement_id}:${b.role}`}>
       <Link to="/projects/$projectId/agreements" params={{ projectId: plan.project_id }}
         search={{ agreement: b.agreement_id, version: b.version }}>{list.data?.find(v =>
@@ -60,7 +61,7 @@ export function BindingEditor({ plan, task }: { plan: Plan; task: number }) {
           value={v.agreement_id}>{v.content.capability}</option>)}</select>
       <label>{t('exactVersion')}<input className="w-16" dir="ltr" aria-label={t('agreementVersion')} type="number" min={1}
         value={version} onChange={e => { setVersion(Number(e.target.value)); setParty(''); setOperations([]) }} /></label>
-      {selected.isError && <ErrorLine error={selected.error} />}
+      <ReadLine read={selected} />
       {selected.data && <>
         <p>{stateText(t, selected.data.state)} v{selected.data.version}</p>
         <select className="w-full" aria-label={t('participantRole')} value={party} onChange={e => setParty(e.target.value)}>
@@ -96,7 +97,7 @@ function PinnedOperations({ projectId, binding }: { projectId: string; binding: 
   return <div className="text-xs text-faint-foreground">
     {version.data && <p>{documentOperations(version.data.content.openapi)
       .filter(op => binding.operations.includes(op.key)).map(op => op.label).join(', ')}</p>}
-    {version.isError && <ErrorLine error={version.error} />}
+    <ReadLine read={version} />
     <p>{t('executionNotRecorded')}</p>
   </div>
 }

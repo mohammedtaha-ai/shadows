@@ -62,7 +62,7 @@ function Level({ kind, projectId, pending, onChoose, parent, onBrowse }: LevelPr
   )
   return <div className="max-h-[55vh] space-y-2 overflow-y-auto">
     {pages.pending && <SkeletonContent label={t(kind === 'part' ? 'loadingParts' : 'loadingOutcomes')} />}
-    {pages.error && <ErrorLine error={pages.error} />}
+    {pages.error && <ErrorLine error={pages.error} onRetry={pages.again} />}
     {!pages.pending && !pages.error && pages.items.length === 0 && <p className="text-muted-foreground">{t(kind === 'part' ? 'noParts' : 'noOutcomes')}</p>}
     <ul className="space-y-1">
       {pages.items.map(({ id, content: { title } }) => <li key={id} className="flex items-center gap-2">

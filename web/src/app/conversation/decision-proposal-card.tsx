@@ -12,6 +12,7 @@ import { panelVariants } from '@/components/ui/panel'
 import { useMessages } from '@/i18n'
 import { Decline } from '../decline'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useFocusReturn } from '../focus-return'
 import { conversationMessages } from './conversation-messages'
 import { ApprovedBy, decisionName } from '@/app/design'
@@ -93,7 +94,7 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
       <Decline threadId={entry.thread_id} about={`decision:${snapshot.id}:${snapshot.version}`} name={decisionName(snapshot)}
         canDecline={open} busy={busy} onDecline={submitDecline} />
     </div>
-    {query.error !== null && <ErrorLine error={query.error} />}
+    <ReadLine read={query} />
     {stale ? <p role="alert" className="text-xs text-destructive-foreground">
       {t('decisionStale')}</p>
       : accept.error !== null && <ErrorLine error={accept.error} />}

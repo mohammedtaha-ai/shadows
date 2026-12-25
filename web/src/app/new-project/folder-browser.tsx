@@ -8,7 +8,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import type { Dispatch, ReactNode } from 'react'
 import { dirsQuery } from '@/api/directories'
 import { Ltr, useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { newProjectMessages } from './messages'
 import type { FolderAction, FolderState } from './folder-state'
 import { NewFolder } from './new-folder'
@@ -52,7 +52,7 @@ export function FolderBrowser({
         )}
         {listing.status === 'error' && (
           <li className="px-3 py-1.5">
-            <ErrorLine error={listing.error} />
+            <ReadLine read={listing} narrow />
           </li>
         )}
         {listing.data?.entries.map((entry) => (

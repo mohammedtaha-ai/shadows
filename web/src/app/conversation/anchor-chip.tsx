@@ -7,6 +7,7 @@ import { anchorQuery, resendContext, saveAnchorAnswer, setAnchor, type ThreadPla
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 import { AnchorPicker } from './anchor-picker'
 import { anchorWriteKey, anchorWriteRefused, readAnchorRecovery, useAnchorRecovery } from './carried-send'
@@ -69,7 +70,7 @@ export function AnchorChip({ projectId, threadId }: { projectId: string; threadI
   })
   const busy = writing || resend.isPending
   const anchorBusy = busy || recovering
-  const error = selected.error ?? (removed ? null : detailError) ?? resend.error ?? (picking ? null : change.error)
+  const error = resend.error ?? (picking ? null : change.error)
   const openPicker = () => { change.reset(); setPicking(true) }
 
   return <div className="space-y-1">
@@ -86,6 +87,7 @@ export function AnchorChip({ projectId, threadId }: { projectId: string; threadI
       <Button variant="ghost" size="xs" disabled={busy} onClick={() => resend.mutate()}>{t('sendContextAgain')}</Button>
     </div>
     {resend.isSuccess && <p role="status" className="text-xs text-muted-foreground">{t('carriesAgain')}</p>}
+    <ReadLine read={removed ? selected : [selected, kind === 'part' ? part : outcome]} />
     {error && <ErrorLine error={error} />}
     {picking && <AnchorPicker projectId={projectId} pending={anchorBusy} error={change.error}
       onChoose={value => change.mutate(value)} onClose={() => setPicking(false)} />}

@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { tabId } from '@/stream'
 import { ErrorLine } from './error-line'
+import { ReadLine } from './read-line'
 import { RoleIcon } from './role-icon'
 import { useMessages } from '@/i18n'
 import { designMessages } from './design-messages'
@@ -154,8 +155,7 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
           {clis.map(h => <option key={h.kind} value={'new:' + h.kind}>{t('newPlannerWith', { label: h.label })}</option>)}
         </select>
       </label>
-      {listing.error && <ErrorLine error={listing.error} />}
-      {harnesses.error && <ErrorLine error={harnesses.error} />}
+      <ReadLine read={[listing, harnesses]} />
       {pick && !destination && <p role="status">{t('plannerUnavailable')}</p>}
       <textarea dir="auto" aria-label={t('note')} placeholder={t('optionalNote')} className={field} value={note} onChange={e => setNote(e.target.value)} />
       <label><input type="checkbox" checked={ask} onChange={e => setAsk(e.target.checked)} /> {t('sendAndAsk')}</label>
@@ -177,7 +177,7 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
           <ErrorLine error={session.error} />
           <Button size="sm" variant="outline" onClick={() => void session.refetch()}>{t('refreshPlannerSettings')}</Button>
         </div>}
-        {catalog.error && <ErrorLine error={catalog.error} />}
+        <ReadLine read={catalog} />
         {confirmed && <div role="group" aria-label={t('reviewPlannerQuestion')} className="space-y-1 rounded-md border border-border p-2">
           <p dir="auto">{t('reviewDestination', { planner: planner?.title ?? t('newPlannerWith', { label: cli?.label ?? '' }), n: revision.revision })}</p>
           <p>{active?.label} · {currentMode?.label} · {currentEffort?.label ?? t('defaultEffort')}</p>

@@ -10,6 +10,7 @@ import { type Attempt, attemptFor } from '@/api/command-id'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { AgentEnv } from './agent-env'
 import { AgentExtensions } from './agent-extensions'
 import { AgentMemory } from './agent-memory'
@@ -76,8 +77,9 @@ function AgentFields({ slug, onDone }: { slug: string | null; onDone: () => void
     save.mutate(instructions !== null && instructions !== initialInstructions ? { ...value, instructions } : value)
   }
 
-  if (providers.error !== null) return <ErrorLine error={providers.error} />
-  if (slug !== null && agents.error !== null) return <ErrorLine error={agents.error} />
+  // A failed refresh leaves the form, and what was typed in it, where it is.
+  const reads = slug === null ? [providers] : [providers, agents]
+  if (reads.some(read => read.error !== null && read.data === undefined)) return <ReadLine read={reads} />
   if (providers.isPending || (slug !== null && agents.isPending)) return <SkeletonContent label={t('agentLoading')} layout="form" />
   if (slug !== null && original === undefined) return null
   if (providers.data === undefined) return null

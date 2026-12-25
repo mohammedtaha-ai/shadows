@@ -8,7 +8,7 @@ import { Controls, Handle, MarkerType, MiniMap, type Node, type NodeProps, Posit
 import { useMemo } from 'react'
 import type { MapPlan, PlanMap } from '@/api/workflows'
 import { planMapQuery } from '@/api/workflows'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { type PlanEdge, placeGraph } from './layout'
 import { LinkEdge } from './plan-edge'
 import { THEME } from './flow-theme'
@@ -29,7 +29,7 @@ export function PlanMapPage() {
   return <section className="flex h-full flex-col" aria-label={t('mapLabel')}>
     <h1 className="sr-only">{t('mapLabel')}</h1>
     {query.data === undefined ? <div className="p-6 text-sm text-faint-foreground">
-      {query.isError ? <ErrorLine error={query.error} /> : <SkeletonContent label={t('mapReading')} layout="graph" />}
+      {query.isError ? <ReadLine read={query} /> : <SkeletonContent label={t('mapReading')} layout="graph" />}
     </div> : query.data.plans.length === 0 ? <p className="p-6 text-sm text-faint-foreground">{t('mapEmpty')}</p> :
       <MapGraph map={query.data} />}
   </section>

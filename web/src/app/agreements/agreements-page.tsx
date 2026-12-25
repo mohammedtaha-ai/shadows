@@ -12,6 +12,7 @@ import { Nothing, rowClass } from '../home/section'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ProjectPageFrame } from '@/app/project/page-frame'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { AgreementEditor } from './agreement-editor'
 import { useMessages } from '@/i18n'
 import { agreementsMessages, stateText } from './messages'
@@ -44,7 +45,7 @@ function AgreementsView({ projectId, id, number }: { projectId: string; id?: str
     command.current = null
   } })
   return <ProjectPageFrame projectId={projectId} page="contracts">
-    {list.isError && <ErrorLine error={list.error} />}
+    <ReadLine read={list} />
     {list.isPending && <SkeletonContent label={t('contractsLoading')} />}
     <div className="flex flex-wrap items-center gap-2"><input className={cn(fieldClass, 'w-60 max-sm:w-full')} dir="auto" aria-label={t('newContractName')}
       value={title} disabled={start.isPending || start.isError} onChange={e => setTitle(e.target.value)} />
@@ -59,7 +60,7 @@ function AgreementsView({ projectId, id, number }: { projectId: string; id?: str
         <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold', v.state === 'Agreed' ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning')}>v{v.version} · {stateText(t, v.state)}</span>
       </Link>)}</nav>}
     {start.isError && <ErrorLine error={start.error} />}
-    {selected.isError && <ErrorLine error={selected.error} />}
+    <ReadLine read={selected} />
     {id !== undefined && selected.isPending && <SkeletonContent label={t('contractLoading')} layout="form" />}
     {selected.data && <>
       <label className="flex items-center gap-2 text-sm text-muted-foreground">{t('version')}<select className={cn(fieldClass, 'w-auto')} aria-label={t('contractVersion')} value={selected.data.version} onChange={e => {

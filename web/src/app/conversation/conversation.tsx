@@ -23,6 +23,7 @@ import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
 import {UseWithCompanion} from '@/app/desktop'
 import { PanelContent, usePanels } from '@/app/panels'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useCarriedSend } from './carried-send'
 import { CliPicker } from './cli-picker'
 import { AgentBoard } from './agent-board'
@@ -75,8 +76,7 @@ export function ConversationRoute() {
   const thread = listed ?? historical.data
   // A deleted thread must never mount the component that opens its session.
   if (thread === undefined) {
-    const error = list.error ?? historical.error
-    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label={t('loadingConversation')} layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
+    return <div className="p-6">{list.error !== null || historical.error !== null ? <ReadLine read={[list, historical]} /> : <><SkeletonContent label={t('loadingConversation')} layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
   }
   if (thread.removed_at != null) {
     return <DeletedConversation key={threadId} thread={thread} projectId={projectId} />

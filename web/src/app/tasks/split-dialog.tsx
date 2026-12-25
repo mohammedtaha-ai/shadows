@@ -10,6 +10,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { TaskName } from '../task-name'
 import { useMessages } from '@/i18n'
 import { tasksMessages } from '../tasks-messages'
@@ -91,7 +92,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
       </DialogDescription>
     </DialogHeader>
     {proposal.data === undefined && proposal.isPending && <SkeletonContent label={t('dividing')} layout="detail" />}
-    {proposal.error && <ErrorLine error={proposal.error} />}
+    <ReadLine read={proposal} />
     {proposal.data && <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Button size="icon-sm" variant="outline" aria-label={t('fewerParts')} disabled={parts.length <= 1} onClick={() => recount(parts.length - 1)}><Minus aria-hidden /></Button>

@@ -62,6 +62,22 @@ afterEach(() => {
   app = null
 })
 
+it('opens a conversation that could not be read once it is asked for again', async () => {
+  let down = true
+  const broken = () => Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 })
+  const table = { ...answers(), ...DAEMON }
+  const a = app = await startApp('/projects/p1/threads/t1', {
+    ...table,
+    'GET /api/projects/p1/threads': () => down ? broken() : Response.json(DAEMON['GET /api/projects/p1/threads']),
+    'GET /api/threads/t1': () => down ? broken() : Response.json(threadFixture),
+  })
+  const retry = () => [...a.container.querySelectorAll<HTMLButtonElement>('main button')].find(b => b.textContent === 'Retry')
+  await until(() => retry() !== undefined)
+  down = false
+  act(() => retry()!.click())
+  await until(() => a.text().includes('Plan the thing'))
+})
+
 it('shows a history skeleton until durable messages arrive and the stream catches up', async () => {
   let finish!: (response: Response) => void
   const pending = new Promise<Response>(resolve => { finish = resolve })

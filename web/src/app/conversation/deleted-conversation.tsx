@@ -35,7 +35,10 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
         <p className="border-b border-border bg-muted/40 px-6 py-3 text-sm text-muted-foreground">
           {t('deleted')}
         </p>
-        {error !== null && <div className="px-6 pt-3"><ErrorLine error={error} /></div>}
+        {error !== null && <div className="px-6 pt-3"><ErrorLine error={error} onRetry={() => {
+          if (entries.error !== null) void entries.refetch()
+          if (operations.error !== null) void operations.refetch()
+        }} /></div>}
         <Messages
           entries={entries.data} history={entries} loading={entries.isPending}
           reply={null} running={false} thinking={false} label={undefined}
