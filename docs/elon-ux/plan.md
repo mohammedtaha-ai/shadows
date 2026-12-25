@@ -244,6 +244,17 @@ the next step while the agent works; the permission's options are said in the pa
 The projects page and a project's own page say in words where it is, what comes next and who does it, and when something last happened; ordered by what needs the person, then by activity. *Since you were
 last here* names what changed, each with its place; the last visit is kept in this browser. A folder that already holds code gets a first step that fits, not "idea". No percentage.
 
+### S6. A reply's words outlive a sudden stop (Core)
+
+The text of a reply is written at a tool call or at the turn's end; a daemon that dies between loses it, though the files stay. Keep the words that are coming in one row of the running operation, written
+over at most every two seconds, taken out in the transaction that writes the entry. The next start turns a row it finds into the agent's entry, marked as cut. Proof: kill the daemon in the middle of a long
+reply; after the start the words are there once, and marked. Migration 0134, after S3, in the same service.
+
+### S7. What each project and agent used (Core and web)
+
+Every finished project turn leaves one measured row, as AYLUL's does. By project, by program and model, by what the session is. A subscription has tokens and no price. Turns that gave no numbers are counted
+as such. Migration 0133.
+
 ### R1. Independent review, full gate, trial instance, morning report
 
 The trial instance is one folder, `E:\tmp\elon-ux-trial`: the program, the page, a stand-in model and seven planted projects, on ports 4460 to 4462, with its own home, data and local folder. It starts, stops and begins
