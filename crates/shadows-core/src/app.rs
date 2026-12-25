@@ -1055,30 +1055,38 @@ mod startup_tests {
         let mut config = config(root.path(), false);
         config.secret_key = KeySource::Given(Some(SecretKey::from_bytes([7; 32])));
         let core = AppCore::start(&config, String::new()).await.unwrap();
-        let secrets = core.secrets();
-        let scope = Secrets::project_scope("another");
-        let set = secrets.set_env("s".into(), &scope, "BRANCH", "main");
-        set.await.unwrap();
-        core.storage
-            .write_txn(|conn| {
-                Box::pin(async move {
-                    sqlx::raw_sql(
-                        "INSERT INTO design_decisions
-                           (project_id, decision_id, version, title, decision, rationale,
-                            source, state, proposed_by, created_at)
-                         VALUES ('one', 'D1', 1, 'The domain', 'the domain stays pure',
-                            'main', '', 'accepted', 'someone', '2026-01-01T00:00:00Z');
-                         INSERT INTO run_lesson_words
-                           (task_id, project_id, words, said_at)
-                         VALUES ('t', 'one', 'Build on main.', '2026-01-01T00:00:00Z');",
-                    )
-                    .execute(conn)
-                    .await?;
-                    Ok(())
-                })
+        let folder = root.path().to_str().unwrap();
+        let project = core.projects().create("p".into(), "one", "One", folder);
+        let project = project.await.unwrap().id;
+        let grants = core.grants();
+        let outside = grants.issue_external("g".into(), None, vec![project.clone()]);
+        let outside = outside.await.unwrap().connection.id;
+        let grant = grants.external_project(&outside, &project).await.unwrap();
+        let decision = core_design::DecisionInput {
+            id: None,
+            expected_version: None,
+            title: "The domain".into(),
+            decision: "the domain stays pure".into(),
+            rationale: "main".into(),
+            source: String::new(),
+        };
+        let design = core.design();
+        let proposed = design.propose_decision(&grant, "d".into(), decision);
+        let id = proposed.await.unwrap().id;
+        let accepted = design.accept_decision("a".into(), &project, &id, 1);
+        accepted.await.unwrap();
+        let said = core.storage.write_txn(|conn| {
+            Box::pin(async move {
+                let said = "INSERT INTO run_lesson_words (task_id, project_id, words, said_at)
+                            VALUES ('t', 'one', 'Build on main.', '2026-01-01T00:00:00Z')";
+                sqlx::query(said).execute(conn).await?;
+                Ok(())
             })
-            .await
-            .unwrap();
+        });
+        said.await.unwrap();
+        let scope = Secrets::project_scope("another");
+        let set = (core.secrets()).set_env("s".into(), &scope, "BRANCH", "main");
+        set.await.unwrap();
         core.storage.close().await.unwrap();
         drop(core);
 
