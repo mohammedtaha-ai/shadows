@@ -722,6 +722,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/attempt-files.tsx` | Attempt file evidence | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-files.test.tsx` | Attempt files refresh tests | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/task-page.tsx` | The task page's tabs | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/use-decision.ts` | Whose decision a finished result waits for, with the work it is taken on | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/mark-done.tsx` | The done mark a person gives, its reason asked once they press it | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/decision.test.tsx` | Whose decision a result is, where the page sends the person to take it | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/task-header.tsx` | The task header: state, needs, Start or Stop, mark done | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-limits.tsx` | What an executor may do on its own, said where it is started | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-limits-messages.ts` | Bilingual words of what an executor may do on its own | `web/src/app/tasks/contract.yaml` |

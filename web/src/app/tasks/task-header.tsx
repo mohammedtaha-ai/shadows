@@ -2,13 +2,11 @@ import { partOf, taskLabel } from '@/api/task-label'
 import { planProgressQuery } from '@/api/workflows'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { cn } from 'cn'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Play } from 'lucide-react'
-import { attemptFinishing, awaitingJudgment,stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
-import { Button } from '@/components/ui/button'
+import { attemptFinishing, awaitingJudgment, stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { fieldClass } from '@/components/ui/input'
 import { ConfirmPanel } from '../confirm-panel'
 import { StopExecutor } from '../conversation'
 import { useMessages } from '@/i18n'
@@ -21,6 +19,8 @@ import { AttemptEnd } from './attempt-end'
 import { ExecutorLimits } from './executor-limits'
 import { BeforeDone } from './before-done'
 import { DoneMark } from './done-mark'
+import { MarkDone } from './mark-done'
+import { useDecision } from './use-decision'
 import { TaskWhere } from '@/app/works'
 
 function needName(need: Need): string {
@@ -28,12 +28,14 @@ function needName(need: Need): string {
 }
 
 /** What a person sees of the task before any tab: where it is, what it waits on, and its three actions. */
-export function TaskHeader({ projectId, workflowId, version, planTitle, task, title, writes, run, error, busy,
+export function TaskHeader({ projectId, workflowId, version, planTitle, planner, task, title, writes, run, error, busy,
   onStart, onStop, onDone, onReport }: {
   projectId: string
   workflowId: string
   version: number
   planTitle: string
+  /** A Planner of ours wrote the plan, and so hears of its results. */
+  planner: boolean
   task: number
   title: string
   /** What the task may write, as its plan version declares it. */
@@ -48,7 +50,17 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
 }) {
   const t = useMessages(tasksMessages)
   const handedBack = stoppedOnAdditionCap(run)
-  const [reason, setReason] = useState('')
+  const decision = useDecision({ workflowId, version, task, run, planner })
+  // A finished try that nobody judged yet: the next one starts after that, or when it is sent back.
+  const waits = awaitingJudgment(run)
+  const marked = useRef(false)
+  const undo = useRef<HTMLButtonElement>(null)
+  // The button that was pressed goes with the mark: the keyboard goes to the one that undoes it, once that can be pressed.
+  useEffect(() => {
+    if (!marked.current || !run.done || busy) return
+    marked.current = false
+    if (document.activeElement === document.body) undo.current?.focus()
+  }, [run.done, busy])
   const [skip, setSkip] = useState<string | null>(null)
   const conflict = JSON.stringify([run.latest?.id, run.start.clash])
   // Its parts are listed below with where each stands.
@@ -69,18 +81,13 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
           // A divided task has no attempt to check: it runs its own checks after its parts.
           checks: run.closing?.state ?? run.confirmation?.state,
           standsOver: run.stands_over, noLongerHolds: run.no_longer_holds })} />
-        {awaitingJudgment(run) && !run.author_waiting && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
+        {decision.whose === 'planner' && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
         {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
       <AttemptEnd run={run} />
-      <TaskWhere projectId={projectId} owner={{ kind: 'task', workflow_id: workflowId, version, task }} run={run} writes={writes} />
-      {/* Core also keeps how a failed try ended for the author; only a commit nobody judged waits. */}
-      {run.author_waiting && !run.done && run.latest?.state === 'committed' && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{t('headerAuthorWaiting')}</span>
-          {" "}{t('headerAuthorWaitingMore')}
-        </p>
-      )}
+      <TaskWhere projectId={projectId} owner={{ kind: 'task', workflow_id: workflowId, version, task }} run={run} writes={writes}
+        review={decision.workId === null} />
+      {decision.whose === 'person' && <p className="mt-2 text-sm font-medium">{t(run.done ? 'headerNotIn' : 'headerYours')}</p>}
       {needs.length > 0 && (
         <ul aria-label={t('needsLabel')} className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
           {needs.map((need) => (
@@ -96,19 +103,25 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
       <DoneMark run={run} projectId={projectId} workflowId={workflowId} busy={busy}
         onKeep={() => { onDone(true, run.done_reason ?? undefined) }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {decision.workId !== null && (
+          <Link data-decide to="/projects/$projectId/works/$workId" params={{ projectId, workId: decision.workId }}
+            className={buttonVariants({ size: 'lg', variant: decision.whose === 'person' ? 'default' : 'outline' })}>{t('headerDecide')}</Link>
+        )}
         {running && run.latest !== null ? (
           <StopExecutor key={run.latest.id} task={task} busy={busy} stop={() => onStop(run.latest!.id)} />
-        ) : (
-          <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden className="rtl:-scale-x-100" />{t(again ? 'headerTryAgain' : 'headerStart')}</Button>
+        ) : !waits && (
+          <Button size="lg" variant={decision.whose === 'person' ? 'outline' : 'default'} disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden className="rtl:-scale-x-100" />{t(again ? 'headerTryAgain' : 'headerStart')}</Button>
         )}
-        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
+        {!running && !waits && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
           <span className="text-xs text-muted-foreground">
             {attemptFinishing(run) ? t('headerFinishing') : <RefusalReason code={run.start.code} reason={run.start.reason} />}
           </span>
         )}
-        <Button size="lg" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
-          {run.done ? t('headerMarkNotDone') : t('headerMarkDone')}
-        </Button>
+        {run.done
+          ? <Button ref={undo} size="lg" variant="outline" disabled={busy} onClick={() => { onDone(false) }}>{t('headerMarkNotDone')}</Button>
+          : decision.workId === null && <MarkDone main={decision.whose === 'person'} busy={busy}
+            onDone={reason => { marked.current = true; onDone(true, reason) }} />}
+        {waits && <span className="text-xs text-muted-foreground">{t(decision.workId === null ? 'headerNextTry' : 'headerNextTryBack')}</span>}
       </div>
       {!running && !run.done && (run.start.allowed || run.start.code === 'saved_clash') && <ExecutorLimits writes={writes} />}
       {!running && run.start.code === 'saved_clash' && (
@@ -130,9 +143,6 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
           </Dialog>
         </div>
       )}
-      {!run.done && <textarea aria-label={t('completionLabel')} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}
-        dir="auto" rows={1} placeholder={t('completionHint')}
-        className={cn(fieldClass, 'mt-3 block max-w-xl resize-y text-xs')} />}
       {run.done && run.done_reason != null && <p dir="auto" aria-label={t('completionLabel')} className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{run.done_reason}</p>}
       {error !== null && <div className="mt-2"><ErrorLine error={error} /></div>}
     </header>

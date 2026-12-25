@@ -183,6 +183,7 @@ describe('the task page', () => {
     })))
     await until(() => a.button('Mark done') !== undefined)
     await click(a.button('Mark done'))
+    await click(a.button('Mark done'))
     await until(() => a.text().includes('Checks need a reason.'))
     const input = document.querySelector<HTMLTextAreaElement>('[aria-label="Completion reason"]')!
     typeInto(input, 'Accepted after manual review.')
@@ -199,6 +200,7 @@ describe('the task page', () => {
       throw new TypeError('network down')
     } })))
     await until(() => a.button('Mark done') !== undefined)
+    await click(a.button('Mark done'))
     const input = document.querySelector<HTMLTextAreaElement>('[aria-label="Completion reason"]')!
     typeInto(input, 'Reviewed')
     await click(a.button('Mark done'))
@@ -436,8 +438,8 @@ describe('the task page', () => {
     })))
     await until(() => modelInput() !== null)
     expect(a.text().includes('The attempt is finishing and its files are being set aside.')).toBe(finishing)
-    // A running attempt offers Stop in place of Start, so it has no reason line.
-    expect(a.text().includes(reason)).toBe(state === 'committed')
+    // A running attempt offers Stop in place of Start, and a committed one waits for its judge: neither is still writing.
+    expect(a.text()).not.toContain(reason)
   })
 
   it('labels a restored save without promising another restore', async () => {
@@ -604,39 +606,6 @@ describe('the task page', () => {
     expect(a.text()).toContain('Done')
   })
 
-  it('a_result_waiting_for_its_author_says_so', async () => {
-    const a = (app = await startApp(PAGE, answers({
-      taskRun: taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true }),
-    })))
-    await until(() => a.text().includes('Result waits for its external author'))
-    expect(a.text()).toContain('It is judged when the agent that wrote this plan waits again.')
-  })
-
-  it('names_one_judge_of_a_result_and_none_once_the_task_is_done', async () => {
-    const start = { clash: [], allowed: false, code: 'task_busy', reason: 'the task already has an attempt that can still write' }
-    const waits = { latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true, start }
-    let a = (app = await startApp(PAGE, answers({ taskRun: taskRun(waits) })))
-    await until(() => a.text().includes('Result waits for its external author'))
-    expect(a.text()).not.toContain("Waiting for the Planner's judgment")
-    a.unmount()
-
-    // The person judged it; that its author has yet to hear so holds nothing up.
-    a = app = await startApp(PAGE, answers({ taskRun: taskRun({ ...waits, done: true, done_at: '2026-11-08T11:00:00Z' }) }))
-    await until(() => a.button('Mark not done') !== undefined)
-    expect(a.text()).not.toContain('Result waits for its external author')
-  })
-
-  it('the_waiting_line_goes_when_the_stream_reports_the_acknowledgement', async () => {
-    let current = taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true })
-    const a = (app = await startApp(PAGE, answers({ taskRun: () => Response.json(current) })))
-    await until(() => a.text().includes('Result waits for its external author'))
-    current = { ...current, author_waiting: false }
-    const source = a.sources.find(item => item.url.includes('/api/projects/p1/'))!
-    await act(async () => source.caughtUp(0))
-    await act(async () => source.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a1' }))
-    await until(() => !a.text().includes('Result waits for its external author'))
-  })
-
   it('a_task_stopped_on_the_cap_does_not_wait', async () => {
     let reads = 0
     const a = (app = await startApp(PAGE, answers({
@@ -750,7 +719,10 @@ describe('the task page', () => {
     })))
     await until(() => a.button('Mark done') !== undefined)
     await click(a.button('Mark done'))
+    await click(a.button('Mark done'))
     await until(() => a.button('Mark not done') !== undefined)
+    // The button that was pressed is gone, and the keyboard is on the one that undoes it, once that can be pressed.
+    await until(() => document.activeElement === a.button('Mark not done') && !a.button('Mark not done')!.disabled)
     expect(a.bodies).toContainEqual(expect.objectContaining({ done: true }))
   })
 
