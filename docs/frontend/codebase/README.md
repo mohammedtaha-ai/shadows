@@ -247,6 +247,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/questions.test.ts` | Question transport checks | `web/src/api/contract.yaml` |
 | `web/src/api/permissions.ts` | Waiting permission transport | `web/src/api/contract.yaml` |
 | `web/src/api/permissions.test.ts` | Permission transport checks | `web/src/api/contract.yaml` |
+| `web/src/api/standing.ts` | The one reading of how every project stands | `web/src/api/contract.yaml` |
 | `web/src/app/conversation/background-tasks.tsx` | Background task side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/background-tasks.test.tsx` | Background task interaction test | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.tsx` | The Planner's question as buttons, then the choice | `web/src/app/conversation/contract.yaml` |

@@ -10,6 +10,7 @@ import { usePlanEvents } from './use-plan-events'
 import { useProjectEvents } from './use-project-events'
 import { useThreadStream } from './use-thread-stream'
 import { waitingPermissionsQuery } from '@/api/permissions'
+import * as standing from '@/api/standing'
 import { historyKey, historyQuery, loadWindow, threadKeys, type History, type ThreadEntry } from '@/api/threads'
 import { entryPageOf } from '@/test/fake-daemon'
 import { agentEntry, userEntry } from '@/test/contract-fixtures'
@@ -228,6 +229,27 @@ it('refreshes once per event however many views share a stream, and a late view 
     act(() => render(6))
     expect(invalidate).not.toHaveBeenCalled()
   } finally { act(() => root.unmount()); client.clear(); vi.unstubAllGlobals() }
+})
+
+it('reads the standing again at any event of a project’s stream, once for a whole replay', () => {
+  const client = new QueryClient()
+  const sources: FakeSource[] = []
+  vi.stubGlobal('EventSource', class extends FakeSource {
+    constructor(url: string) { super(url); sources.push(this) }
+  })
+  const read = vi.spyOn(standing, 'invalidateStanding').mockResolvedValue(undefined)
+  const root = createRoot(document.createElement('div'))
+  function View() { useProjectEvents('p1'); return null }
+  try {
+    act(() => root.render(<QueryClientProvider client={client}><View /></QueryClientProvider>))
+    act(() => { sources[0].durable(1, 'PersonQuestionChanged'); sources[0].durable(2, 'OperationCompleted') })
+    expect(read).not.toHaveBeenCalled()
+    act(() => sources[0].caughtUp(2))
+    expect(read).toHaveBeenCalledTimes(1)
+    // A kind this page has never heard of may still move what waits.
+    act(() => sources[0].durable(3, 'SomethingNew'))
+    expect(read).toHaveBeenCalledTimes(2)
+  } finally { act(() => root.unmount()); client.clear(); read.mockRestore(); vi.unstubAllGlobals() }
 })
 
 it('a conversation joining a live writer stream reads its entries and operations once', () => {

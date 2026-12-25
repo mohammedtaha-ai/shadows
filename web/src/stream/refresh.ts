@@ -11,13 +11,14 @@ import { groupKeys } from '@/api/groups'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
+import { invalidateStanding } from '@/api/standing'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
 type RefreshTarget =
   | { kind: 'design-scope'; projectId: string; threadId?: string; entryId?: string }
   | { kind: 'entry-appended'; threadId: string; ordinal: number }
-  | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' }
+  | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' | 'standing' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
   | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
@@ -143,6 +144,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         void refreshDesignScope(client, target.projectId, target.threadId, target.entryId)
         break
       case 'mockups': void invalidateMockups(client, target.projectId); break
+      case 'standing': void invalidateStanding(client); break
       case 'project-executions': invalidateProjectExecutions(client, target.projectId); break
       case 'element-revisions': invalidateElementRevisions(client, target.projectId, target.elementId); break
       case 'entries': invalidateEntries(client, target.threadId); break
@@ -165,7 +167,7 @@ interface RefreshScope { projectId?: string; threadId?: string; plansOnly?: bool
 
 function baseline(scope: RefreshScope): RefreshTarget[] {
   return scope.threadId === undefined
-    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }]
+    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }, { kind: 'standing' }]
     : scope.plansOnly ? [{ kind: 'workflows' }]
     : [{ kind: 'workflows' }, { kind: 'entries', threadId: scope.threadId }, { kind: 'operations', threadId: scope.threadId }]
 }
@@ -182,8 +184,12 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
       if (scope.threadId !== undefined && !plan) {
         targets = targets.filter(target => target.kind === 'design-scope' || target.kind === 'entries' || target.kind === 'entry-appended' || target.kind === 'operations' || target.kind === 'thread-lists')
       }
-      if (live) dispatchRefresh(client, targets)
-      else for (const target of targets) {
+      if (live) {
+        dispatchRefresh(client, targets)
+        // Which events move the standing is Core's to know: each one of a project's stream asks again,
+        // and `invalidateStanding` joins what comes close together. A replay is answered at caught-up.
+        if (scope.threadId === undefined) dispatchRefresh(client, [{ kind: 'standing' }])
+      } else for (const target of targets) {
         // Project design and agreement notices must reach dirty editors during replay.
         if (scope.threadId === undefined && target.kind !== 'workflows' && target.kind !== 'project-workflows' &&
             target.kind !== 'project-state' && target.kind !== 'project-executions' && target.kind !== 'element-revisions' &&
