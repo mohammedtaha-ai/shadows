@@ -234,6 +234,9 @@ hooks:
   useProjectConnection: "(projectId: string | undefined) -> Connection | undefined; the project stream's connection, for the connection indicator"
   usePlanEvents: "(threadId: string | undefined, projectId?: string) -> void"
 
+functions:
+  retryProjectStreams: "(client: QueryClient) -> void; begins again with every project stream that gave up, once its caller heard from the daemon since"
+
 pure:
   tabId: "() -> string; this page load's random id, in memory only"
 

@@ -98,6 +98,13 @@ export function subscribeProjectStream(client: QueryClient, projectId: string, s
   return subscribe(client, 'project', projectId, after => projectEventsUrl(projectId, after), subscriber)
 }
 
+/** Begins again with every project whose stream gave up; for a caller who heard from the daemon since. */
+export function retryProjectStreams(client: QueryClient): void {
+  for (const [key, { stream }] of channels.get(client) ?? []) {
+    if (key.startsWith('project:') && stream.getState().connection === 'failed') stream.retry()
+  }
+}
+
 /** A render can be abandoned: only subscribing acquires a connection. */
 export function threadBinding(client: QueryClient, threadId: string) {
   let state: StreamState = {

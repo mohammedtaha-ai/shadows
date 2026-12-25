@@ -17,6 +17,7 @@ import { ExternalAgentsSection } from './sections/external-agents'
 import { UsageSection } from './sections/usage'
 import { CodeSection } from './sections/code'
 import { VoiceSection } from './sections/voice'
+import { NotificationsSection } from '@/app/news/notifications-section'
 import { useCloseSettings, useOpenSettings } from '@/app/navigation'
 import { useMessages } from '@/i18n'
 import { settingsMessages } from './messages'
@@ -26,7 +27,7 @@ import { useSectionLabels } from './section-labels'
 const CONTENT: Partial<Record<SectionId, ComponentType<{ onUnsavedChange?: (unsaved: boolean) => void }>>> = {
   general: GeneralSection, account: AccountSection, providers: ProvidersSection, clis: ClisSection, agents: AgentsSection,
   'external-agents': ExternalAgentsSection, usage: UsageSection, code: CodeSection, advanced: AdvancedSection,
-  window: DesktopPreferencesControls, voice: VoiceSection,
+  window: DesktopPreferencesControls, voice: VoiceSection, notifications: NotificationsSection,
   ...Object.fromEntries(desktopSettingsSections.map(section => [section.id, section.content])),
 }
 

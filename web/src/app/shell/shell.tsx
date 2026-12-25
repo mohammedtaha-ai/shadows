@@ -9,6 +9,7 @@ import { ActivityPresenceProvider } from '@/app/activity-presence'
 import { CommandPalette, CommandPaletteProvider } from '@/app/command-palette'
 import { useSettingsShortcut } from '@/app/navigation'
 import { NewProjectProvider } from '@/app/new-project'
+import { News } from '@/app/news'
 import { PanelDock, PanelsProvider, usePanels } from '@/app/panels'
 import { Sidebar, useCurrentProject, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
@@ -46,6 +47,7 @@ export function Shell() {
         <TopBarProvider>
         <SidebarShownContext.Provider value={sidebar.shown && !sidebar.narrow}>
         <PersonTheme />
+        <News />
         <div className="flex h-dvh overflow-hidden">
           <AnimatePresence initial={false}>
             {sidebar.shown && <Sidebar key="sidebar" narrow={sidebar.narrow} onToggle={sidebar.toggle} onHide={sidebar.hide} />}

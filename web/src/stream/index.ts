@@ -1,5 +1,5 @@
 export { type SlashCommand } from './frames'
-export { onReconnected } from './thread-registry'
+export { onReconnected, retryProjectStreams } from './thread-registry'
 export { tabId } from './tab-id'
 export { type LimitWindow } from './frames'
 export { type Limits } from './frames'
