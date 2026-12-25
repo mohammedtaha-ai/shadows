@@ -314,6 +314,7 @@ pattern to follow, not merely an example.
 | `crates/core-projects/src/harness_policy.rs` | which harness a thread or a project's modes may name | `crates/core-projects/src/harness_policy.rs` |
 | `crates/core-projects/src/browse.rs` | showing a person the directories they can choose from | `crates/core-projects/src/browse.rs` |
 | `crates/core-projects/src/repository_settings.rs` | what the Claude Code settings a repository carries would start | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/lasting.rs` | what the person allowed Claude Code for good in a folder | `crates/core-projects/contract.yaml` |
 | `crates/core-threads/src/` | the planning threads, what they recorded included | `crates/core-threads/src/lib.rs` |
 | `crates/core-threads/src/error.rs` | stable thread refusals | `crates/core-threads/contract.yaml` |
 | `crates/core-threads/src/testing.rs` | test-only thread command contexts | `crates/core-threads/contract.yaml` |

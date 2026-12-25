@@ -352,6 +352,25 @@ async fn an_acceptance_holds_for_that_content_and_no_other() {
 }
 
 #[tokio::test]
+async fn a_no_holds_for_that_content_and_ends_an_acceptance_of_it() {
+    let f = fixture().await;
+    put(&f.root, ".claude/settings.json", HOOK);
+    let shown = f.accept_now("yes").await.digest.unwrap();
+    let refuse = f
+        .projects
+        .refuse_repository_settings("no".into(), &f.id, shown);
+    let refused = refuse.await.unwrap();
+    assert!(refused.refused && !refused.accepted && refused.withheld());
+
+    put(&f.root, ".claude/settings.json", format!("{HOOK} "));
+    assert!(!f.read().await.refused, "nobody said no to this");
+    put(&f.root, ".claude/settings.json", HOOK);
+    assert!(f.read().await.refused);
+    let changed_mind = f.accept_now("yes after all").await;
+    assert!(changed_mind.accepted && !changed_mind.refused);
+}
+
+#[tokio::test]
 async fn an_acceptance_of_what_changed_since_it_was_shown_is_refused() {
     let f = fixture().await;
     put(&f.root, ".claude/settings.json", HOOK);

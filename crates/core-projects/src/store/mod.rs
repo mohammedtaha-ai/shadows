@@ -8,8 +8,10 @@ use sqlx::SqliteConnection;
 
 use super::directory::ProjectDirectory;
 use super::model::{Project, ProjectId, ToolAccess};
-use super::repository_settings::Kept;
+use super::repository_settings::{Answer, Kept, LocalRule};
 use super::{Projects, RepositorySettings};
+
+mod session_folder;
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use shadows_agent::policy;
 
@@ -342,16 +344,16 @@ impl ProjectsStore {
         kept_settings(&mut *self.storage.reader().acquire().await?, project).await
     }
 
-    /// Replaces the accepted files, or clears them. `accepted` is `None` when what the person
-    /// was shown is gone: only a replay of an earlier command passes then, and `false` says the
+    /// Replaces what the person said of the settings. `answer` is `None` when what they were
+    /// shown is gone: only a replay of an earlier command passes then, and `false` says the
     /// command was refused with nothing written. `rules` are those of the local settings; the
-    /// person was shown them all while none is kept yet, so they are kept now.
-    pub(super) async fn accept_settings(
+    /// person was shown them all while none is kept yet, so an acceptance keeps them now.
+    pub(super) async fn answer_settings(
         &self,
         ctx: &CommandContext,
         project_id: &ProjectId,
-        accepted: Option<Option<Vec<String>>>,
-        rules: Option<Vec<String>>,
+        answer: Option<Answer>,
+        rules: Option<Vec<LocalRule>>,
     ) -> Result<bool, StorageError> {
         let (ctx, id, ts) = (ctx.clone(), project_id.clone(), Storage::now());
         self.storage
@@ -364,20 +366,26 @@ impl ProjectsStore {
                         return Ok(true);
                     }
                     Projects::require_live_in(conn, &id).await?;
-                    let Some(accepted) = accepted else {
-                        return Ok(false);
+                    let (accepted, refused) = match answer {
+                        None => return Ok(false),
+                        Some(Answer::Accepted(files)) => {
+                            if let Some(rules) = &rules {
+                                keep_found(conn, &id, rules).await?;
+                            }
+                            (Some(serde_json::to_string(&files)?), None)
+                        }
+                        Some(Answer::Refused(digest)) => (None, Some(digest)),
+                        Some(Answer::Nothing) => (None, None),
                     };
-                    if let (Some(_), Some(rules)) = (&accepted, &rules) {
-                        keep_found(conn, &id, rules).await?;
-                    }
-                    let accepted = accepted
-                        .map(|files| serde_json::to_string(&files))
-                        .transpose()?;
-                    sqlx::query("UPDATE project SET accepted_settings = ? WHERE id = ?")
-                        .bind(accepted)
-                        .bind(id.as_str())
-                        .execute(&mut *conn)
-                        .await?;
+                    sqlx::query(
+                        "UPDATE project SET accepted_settings = ?, refused_settings = ?
+                         WHERE id = ?",
+                    )
+                    .bind(accepted)
+                    .bind(refused)
+                    .bind(id.as_str())
+                    .execute(&mut *conn)
+                    .await?;
                     CommandContext::record_command(
                         conn,
                         &ctx,
@@ -399,11 +407,14 @@ async fn kept_settings(
     conn: &mut SqliteConnection,
     project: &ProjectId,
 ) -> Result<Kept, StorageError> {
-    let (accepted, found): (Option<String>, Option<String>) =
-        sqlx::query_as("SELECT accepted_settings, found_permissions FROM project WHERE id = ?")
-            .bind(project.as_str())
-            .fetch_one(conn)
-            .await?;
+    let (accepted, refused, found): (Option<String>, Option<String>, Option<String>) =
+        sqlx::query_as(
+            "SELECT accepted_settings, refused_settings, found_permissions
+             FROM project WHERE id = ?",
+        )
+        .bind(project.as_str())
+        .fetch_one(conn)
+        .await?;
     let list = |stored: Option<String>| -> Result<Option<BTreeSet<String>>, StorageError> {
         Ok(stored
             .map(|stored| serde_json::from_str(&stored))
@@ -411,6 +422,7 @@ async fn kept_settings(
     };
     Ok(Kept {
         accepted: list(accepted)?.unwrap_or_default(),
+        refused,
         found: list(found)?,
     })
 }
@@ -419,12 +431,13 @@ async fn kept_settings(
 async fn keep_found(
     conn: &mut SqliteConnection,
     project: &ProjectId,
-    rules: &[String],
+    rules: &[LocalRule],
 ) -> Result<(), StorageError> {
+    let rules: Vec<_> = rules.iter().map(|rule| &rule.digest).collect();
     sqlx::query(
         "UPDATE project SET found_permissions = ? WHERE id = ? AND found_permissions IS NULL",
     )
-    .bind(serde_json::to_string(rules)?)
+    .bind(serde_json::to_string(&rules)?)
     .bind(project.as_str())
     .execute(conn)
     .await?;

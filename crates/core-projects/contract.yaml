@@ -398,12 +398,39 @@ obligations:
       a null digest withdraws). The project keeps `<file> <sha256>` for each listed file, so a
       checkout that lacks one of them is still covered, and one changed byte or one more file
       is not; of `settings.local.json` the content counts, not its spacing. A digest that is no longer the current one is SettingNotOffered. A replay answers
-      what holds now. No MCP tool calls it.
+      what holds now. A no (`refuse_repository_settings`, the same command with "refused")
+      keeps that digest: the content stays out, an acceptance of it ends, and `refused` tells a
+      page not to ask about it again. No MCP tool calls either.
     tested_by:
       - an_acceptance_holds_for_that_content_and_no_other
+      - a_no_holds_for_that_content_and_ends_an_acceptance_of_it
       - an_acceptance_of_what_changed_since_it_was_shown_is_refused
       - an_acceptance_sent_twice_counts_once
       - an_acceptance_covers_the_same_files_in_another_checkout
+  - rule: >
+      What the person allowed for good in a folder (`permissions.allow` and
+      `additionalDirectories` of its `.claude/settings.local.json`) is listed by
+      `lasting_permissions`, for each live project's folder and each folder of its own that a
+      conversation opened in, and by `lasting_in` for one folder. Only what a session would
+      read is listed: nothing of a file that waits for the person, and of
+      `.claude/settings.json` its rules once accepted, as `shared`. A file that could not be
+      judged answers its problem, never an empty list.
+      `note_lasting_permissions` keeps in `session_folder` when each rule was first seen: it
+      runs at a session's opening and before each lasting answer, so the file's own time is
+      the age of what is not kept yet. A read writes nothing.
+    tested_by:
+      - one_answer_is_taken_out_and_the_file_keeps_the_rest
+      - an_answer_keeps_its_age_when_another_is_given
+      - what_came_with_the_folder_is_listed_once_accepted_and_stays_so_with_one_less
+      - a_file_that_cannot_be_read_never_looks_empty
+  - rule: >
+      `withdraw_lasting_permission` takes one rule out of that file and leaves every other key
+      as it was. The new file takes the old one's place at once, and only when nobody wrote it
+      meanwhile; a file reached through a link is refused. Settings the person had accepted
+      stay accepted without the rule. No MCP tool calls it.
+    tested_by:
+      - one_answer_is_taken_out_and_the_file_keeps_the_rest
+      - what_came_with_the_folder_is_listed_once_accepted_and_stays_so_with_one_less
 
   - rule: >
       A bad directory is refused before any write, each with its own code:

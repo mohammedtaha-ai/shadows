@@ -63,6 +63,9 @@ pub struct RepositorySettings {
     pub digest: Option<String>,
     /// While false, sessions open without these files.
     pub accepted: bool,
+    /// The person said no to exactly this content. Sessions open without it as before an answer,
+    /// and nothing has to ask again.
+    pub refused: bool,
     /// Only files that would start or allow something, or could not be judged.
     pub files: Vec<SettingsFile>,
 }
@@ -145,18 +148,48 @@ pub enum SettingsItem {
 pub(crate) struct Kept {
     /// The files the person accepted, as [`RepositorySettings::accepted_files`] names them.
     pub(crate) accepted: BTreeSet<String>,
+    /// The [`RepositorySettings::digest`] they said no to.
+    pub(crate) refused: Option<String>,
     /// The rules the local settings held before any session of Shadows' opened there, as
     /// [`Rule::digest`] names them. `None` until one has opened: every rule then counts.
     pub(crate) found: Option<BTreeSet<String>>,
 }
 
+/// What the person said of the settings they were shown.
+pub(crate) enum Answer {
+    /// Each file, as [`RepositorySettings::accepted_files`] names them.
+    Accepted(Vec<String>),
+    /// The [`RepositorySettings::digest`].
+    Refused(String),
+    /// They take back what they said.
+    Nothing,
+}
+
+/// One rule the local settings hold.
+#[derive(Debug)]
+pub(crate) struct LocalRule {
+    /// Its key of `permissions`.
+    pub(crate) name: String,
+    pub(crate) value: Value,
+    /// Names the key and the value.
+    pub(crate) digest: String,
+}
+
+impl LocalRule {
+    pub(crate) fn text(&self) -> String {
+        SettingsItem::text(&self.value)
+    }
+}
+
 impl RepositorySettings {
-    /// What a session opening in `folder` would load, with the digest of every rule its local
-    /// settings hold now; `None` when that file could not be judged.
+    pub(crate) const LOCAL: &str = LOCAL;
+
+    /// What a session opening in `folder` would load, with every rule its local settings hold
+    /// now; `None` when that file could not be judged.
     pub(crate) async fn read(
         folder: PathBuf,
         kept: Kept,
-    ) -> Result<(Self, Option<Vec<String>>), tokio::task::JoinError> {
+    ) -> Result<(Self, Option<Vec<LocalRule>>), tokio::task::JoinError> {
         let runtime = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(move || {
             let shipped = |folder: &Path| runtime.block_on(SettingsFile::shipped(folder));
@@ -169,7 +202,7 @@ impl RepositorySettings {
         folder: &Path,
         kept: &Kept,
         shipped: impl FnOnce(&Path) -> bool,
-    ) -> (Self, Option<Vec<String>>) {
+    ) -> (Self, Option<Vec<LocalRule>>) {
         let folder = dunce::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
         let shared = SHARED.to_owned();
         let shared = SettingsFile::read(&folder, SHARED, shared, SettingsItem::of_settings);
@@ -195,6 +228,7 @@ impl RepositorySettings {
         if let Some(keys) = found.accepted_files() {
             found.accepted = keys.iter().all(|key| kept.accepted.contains(key));
             found.digest = Some(SettingsFile::sha256(keys.join("\n").as_bytes()));
+            found.refused = !found.accepted && kept.refused == found.digest;
         }
         (found, rules)
     }
@@ -214,13 +248,92 @@ impl RepositorySettings {
         !self.files.is_empty() && !self.accepted
     }
 
+    /// Whether the file Claude Code keeps the person's own lasting answers in is one of them. When
+    /// it is not, a session opened without the others still reads it, and the answers hold.
+    pub fn local_counts(&self) -> bool {
+        self.files.iter().any(|file| file.path == LOCAL)
+    }
+
     /// Changes whenever a session already open no longer matches what one opened now would load.
     pub fn stamp(&self) -> &str {
         match &self.digest {
             Some(digest) if self.accepted => digest,
             _ if self.files.is_empty() => "none",
+            _ if self.local_counts() => "withheld with the person's answers",
             _ => "withheld",
         }
+    }
+
+    pub(crate) fn local_problem(&self) -> Option<SettingsProblem> {
+        self.files.iter().find(|file| file.path == LOCAL)?.problem
+    }
+
+    /// What the settings the repository shares allow, once the person accepted them: a name for
+    /// each, its key of `permissions` and the rule or the folder.
+    pub(crate) fn shared_rules(&self) -> impl Iterator<Item = (String, &str, &str)> {
+        let shared = self.files.iter().filter(|file| file.path == SHARED);
+        let items = shared.flat_map(|file| &file.items);
+        items
+            .filter(|_| self.accepted)
+            .filter_map(|item| match item {
+                SettingsItem::Permission { name, rule } => {
+                    let id = SettingsFile::sha256(format!("{SHARED}\n{name}\n{rule}").as_bytes());
+                    Some((id, name.as_str(), rule.as_str()))
+                }
+                _ => None,
+            })
+    }
+
+    /// When the local settings of `folder` were last written.
+    pub(crate) fn local_changed(folder: &Path) -> Option<String> {
+        let changed = std::fs::metadata(folder.join(LOCAL))
+            .ok()?
+            .modified()
+            .ok()?;
+        Some(core_db::Storage::format_time(changed.into()))
+    }
+
+    /// Writes the local settings of `folder` without `rule`. Everything else in them stays, in
+    /// its order. The new file takes the old one's place at once, so Claude Code never reads a
+    /// half, and only when nobody wrote the old one meanwhile.
+    pub(crate) fn take_out(folder: &Path, rule: &LocalRule) -> Result<(), String> {
+        let path = folder.join(LOCAL);
+        let own = |found: &Path| std::fs::symlink_metadata(found).is_ok_and(|m| m.is_file());
+        if !own(&path)
+            || !std::fs::symlink_metadata(folder.join(".claude")).is_ok_and(|m| m.is_dir())
+        {
+            return Err("it is reached through a link: change the file itself".into());
+        }
+        let said = |error: std::io::Error| error.to_string();
+        for _ in 0..3 {
+            let bytes = std::fs::read(&path).map_err(said)?;
+            let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+            let mut settings: Value =
+                serde_json::from_slice(text).map_err(|_| "it is not JSON".to_owned())?;
+            let list = settings
+                .get_mut("permissions")
+                .and_then(|permissions| permissions.get_mut(&rule.name))
+                .and_then(Value::as_array_mut)
+                .ok_or("it changed: read the list again")?;
+            list.retain(|value| *value != rule.value);
+            let mut written = serde_json::to_vec_pretty(&settings).map_err(|e| e.to_string())?;
+            written.push(b'\n');
+            let beside = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+            std::fs::write(&beside, written).map_err(said)?;
+            let same = std::fs::read(&path).is_ok_and(|now| now == bytes);
+            let done = if same {
+                std::fs::rename(&beside, &path).map_err(said)
+            } else {
+                Err("it is being written now: try again".into())
+            };
+            if done.is_err() {
+                let _ = std::fs::remove_file(&beside);
+            }
+            if same {
+                return done;
+            }
+        }
+        Err("it is being written now: try again".into())
     }
 }
 
@@ -240,15 +353,14 @@ impl SettingsFile {
         Self::judged(path, judged)
     }
 
-    /// The file Claude Code writes what the person allows for good into, and the digest of every
-    /// rule in it. A rule counts when it was there before any session of Shadows', or when the
+    /// The file Claude Code writes what the person allows for good into, and every rule in it. A rule counts when it was there before any session of Shadows', or when the
     /// repository ships the file. Any other is the person's own: it is in neither the items nor
     /// the content an acceptance names, so allowing one more thing does not ask again.
     fn local(
         root: &Path,
         before: Option<&BTreeSet<String>>,
         shipped: impl FnOnce(&Path) -> bool,
-    ) -> (Option<Self>, Option<Vec<String>>) {
+    ) -> (Option<Self>, Option<Vec<LocalRule>>) {
         let mut rules = Some(Vec::new());
         let judged = Self::object(root, LOCAL).map(|found| {
             found.map(|(mut object, _)| {
@@ -267,7 +379,12 @@ impl SettingsFile {
                 let mut items = SettingsItem::of_settings(&object);
                 items.extend(counted.iter().map(|rule| rule.item()));
                 let content = serde_json::to_vec(&(&object, &counted)).unwrap_or_default();
-                rules = Some(digests);
+                let held = all.iter().zip(digests).map(|(rule, digest)| LocalRule {
+                    name: rule.0.to_owned(),
+                    value: rule.1.clone(),
+                    digest,
+                });
+                rules = Some(held.collect());
                 (items, content)
             })
         });

@@ -18,7 +18,8 @@ shadows-agent = { path = "../shadows-agent" }
 shadows-process = { path = "../shadows-process" }
 tracing = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# A settings file Shadows changes keeps the order the person wrote it in.
+serde_json = { workspace = true, features = ["preserve_order"] }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
