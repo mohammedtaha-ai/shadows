@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use codebase::Codebase;
 use tokio::sync::watch;
 
 use crate::Workspaces;
@@ -104,19 +105,32 @@ struct TakenFile {
     /// The run brought a text of its own to stand there, which holds `STANDS_IN`.
     #[serde(default)]
     stand_in: bool,
+    /// Its size and time when Git was asked whether it is saved.
+    #[serde(skip)]
+    seen: Option<(u64, SystemTime)>,
 }
 
 /// How bringing one file back went.
 enum Back {
     Done,
+    /// It is back, and what stood in its place had been removed.
+    Removed,
     /// What stands there is neither the work's nor its base's.
     Written,
+    /// It is not where it waited; its commit has it.
+    Lost,
     /// It cannot be read or moved now.
     Held,
 }
 
 /// Where the files wait: `<folder>.without`, beside the work's folder and on its drive.
 struct Aside(PathBuf);
+
+/// What a save changes of a file, and a move does not.
+fn seen(file: &Path) -> io::Result<(u64, SystemTime)> {
+    let found = std::fs::symlink_metadata(file)?;
+    Ok((found.len(), found.modified()?))
+}
 
 impl AskedBack {
     /// Ends once somebody wants the folder.
@@ -303,6 +317,8 @@ impl Workspaces {
             return Ok(false);
         }
         let Some(taken) = self.inner.store.taken_out(&work.id).await? else {
+            // Without a row nothing in there is needed.
+            Aside::of(work).remove();
             return Ok(false);
         };
         let changed = self.bring_back(work, &taken).await?;
@@ -329,6 +345,10 @@ impl Workspaces {
         if named.len() > FILES {
             return stays(StaysIn::TooMany, Vec::new());
         }
+        // Before Git looks: a save after its look then shows when the file is taken.
+        let mut saved: HashMap<&String, _> = (files.keys())
+            .filter_map(|path| Some((path, seen(&Path::new(&work.top).join(path)).ok()?)))
+            .collect();
         let (head, unsaved, ours, base) = tokio::join!(
             git.commit("HEAD"),
             git.unsaved(false),
@@ -370,6 +390,7 @@ impl Workspaces {
                 work: ours.contains_key(path),
                 base: base.contains_key(path),
                 stand_in: text.is_some(),
+                seen: saved.remove(path),
             })
             .filter(|file| file.work || file.base)
             .collect();
@@ -435,7 +456,7 @@ impl Workspaces {
                 files
                     .iter()
                     .filter(|file| file.work)
-                    .try_for_each(|file| aside.take(&top, &file.path))
+                    .try_for_each(|file| aside.take(&top, file))
             })
         };
         step.await.map_err(WorkspacesError::Git)?.map_err(failed)?;
@@ -469,7 +490,7 @@ impl Workspaces {
             let mut left = taken.files.clone();
             for wait in HELD {
                 tokio::time::sleep(Duration::from_millis(wait)).await;
-                left = Self::back(&git, work, left, &mut changed).await?;
+                left = Self::back(&git, work, &taken.commit, left, &mut changed).await?;
                 if left.is_empty() {
                     break;
                 }
@@ -483,8 +504,11 @@ impl Workspaces {
                 let _ = std::fs::remove_dir(Path::new(&work.top).join(folder));
             }
         }
-        Aside::of(work).remove();
+        self.inner.seam.reached(Step::ChangesBack).await;
+        // The row first: a start that found it without the folder beside would write the work's
+        // files again, over what the person did since.
         self.inner.store.brought_back(&work.id).await?;
+        Aside::of(work).remove();
         Ok(changed.into_iter().collect())
     }
 
@@ -492,6 +516,7 @@ impl Workspaces {
     async fn back(
         git: &Git,
         work: &Workspace,
+        commit: &str,
         files: Vec<TakenFile>,
         changed: &mut BTreeSet<String>,
     ) -> Result<Vec<TakenFile>, WorkspacesError> {
@@ -499,7 +524,8 @@ impl Workspaces {
         let went = folder::blocking(move || {
             let mut went = Vec::new();
             for file in files {
-                went.push((aside.back(&top, &file), file));
+                let back = aside.back(&top, &file).unwrap_or(Back::Held);
+                went.push((back, file));
             }
             went
         });
@@ -508,18 +534,27 @@ impl Workspaces {
         for (went, file) in went.await.map_err(WorkspacesError::Git)? {
             match went {
                 Back::Done => {}
+                Back::Removed => {
+                    changed.insert(file.path);
+                }
+                Back::Lost => git.write_files(commit, &[file.path.as_str()]).await?,
                 Back::Held => left.push(file),
                 Back::Written => {
                     let at = Path::new(&work.top).join(&file.path);
                     let ours = aside.work().join(&file.path);
                     if file.work && file.is_placed() {
                         let base = aside.placed().join(&file.path);
-                        let both = git.merge_file(&at, &base, &ours).await?;
-                        if let Some(both) = both
-                            && aside.write(&at, &both).is_err()
-                        {
+                        let Ok(theirs) = std::fs::read(&at) else {
                             left.push(file);
                             continue;
+                        };
+                        if let Some(both) = git.merge_file(&at, &base, &ours).await? {
+                            // They may save again while Git joins the two: then once more.
+                            if !matches!(Codebase::replace_file(&at, &theirs, &both), Ok(true)) {
+                                left.push(file);
+                                continue;
+                            }
+                            Aside::make_newer(&at, &at);
                         }
                     }
                     // The commit still holds the work's version.
@@ -601,65 +636,118 @@ impl Aside {
         }
     }
 
-    /// Moves one of the work's files here.
-    fn take(&self, top: &Path, path: &str) -> io::Result<()> {
-        let to = self.work().join(path);
+    /// Moves one of the work's files here. Refused when somebody saved it since Git looked: it
+    /// is theirs then, and in no commit.
+    fn take(&self, top: &Path, file: &TakenFile) -> io::Result<()> {
+        let to = self.work().join(&file.path);
         Self::folder_of(&to)?;
-        std::fs::rename(top.join(path), to)
+        std::fs::rename(top.join(&file.path), &to)?;
+        match file.seen == Some(seen(&to)?) {
+            true => Ok(()),
+            false => Err(io::Error::other("a file was saved as it was taken")),
+        }
     }
 
-    /// Puts what stands in for `path` in the folder, in one step.
+    /// Puts what stands in for `path` in the folder, in one step. Refused when somebody wrote a
+    /// file there since the work's was taken.
     fn place(&self, top: &Path, path: &str) -> io::Result<()> {
         let (from, to) = (self.placed().join(path), top.join(path));
         let new = self.0.join("new");
         std::fs::copy(from, &new)?;
         Self::make_newer(&new, &self.work().join(path));
         Self::folder_of(&to)?;
-        std::fs::rename(new, to)
+        Self::move_where_nothing_is(&new, &to)
     }
 
-    fn write(&self, at: &Path, bytes: &[u8]) -> io::Result<()> {
-        let new = self.0.join("new");
-        std::fs::write(&new, bytes)?;
-        Self::make_newer(&new, at);
-        std::fs::rename(new, at)
+    /// Brings one file back. Each step can be done again after a stop, and none writes over a
+    /// file that was not looked at.
+    fn back(&self, top: &Path, file: &TakenFile) -> io::Result<Back> {
+        let at = top.join(&file.path);
+        let part = |part: &str| self.0.join(part).join(&file.path);
+        let (ours, placed) = (part("work"), part("placed"));
+        // What stood in its place, once it is out of the way; and that the work's file is back.
+        let (away, is_back) = (part("away"), part("back"));
+        if is_back.exists() {
+            return Ok(Back::Done);
+        }
+        let mut was_removed = false;
+        if !away.exists() {
+            match std::fs::symlink_metadata(&at) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    if !file.work {
+                        return Ok(Back::Done);
+                    }
+                    was_removed = file.is_placed();
+                }
+                Err(error) => return Err(error),
+                Ok(found) if found.is_symlink() => return Ok(Back::Written),
+                Ok(found) if !found.is_file() => return Ok(Back::Held),
+                Ok(_) if !Self::same(&at, &placed)? => {
+                    // Without a file that waits, it never went.
+                    let went = !file.work || ours.exists();
+                    return Ok(if went { Back::Written } else { Back::Done });
+                }
+                Ok(_) => {
+                    Self::folder_of(&away)?;
+                    std::fs::rename(&at, &away)?;
+                }
+            }
+        }
+        if away.exists() && !Self::same(&away, &placed)? {
+            // Saved between the look and the move. What was saved after that is newer.
+            match Self::move_where_nothing_is(&away, &at) {
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                    std::fs::remove_file(&away)?;
+                }
+                moved => moved?,
+            }
+            return Ok(Back::Written);
+        }
+        let was_lost = file.work && !ours.exists();
+        if file.work && !was_lost {
+            Self::make_newer(&ours, &away);
+            Self::folder_of(&at)?;
+            if let Err(error) = Self::move_where_nothing_is(&ours, &at) {
+                if error.kind() == io::ErrorKind::AlreadyExists && away.exists() {
+                    // Somebody wrote there just now: the next look finds theirs.
+                    std::fs::remove_file(&away)?;
+                }
+                return Err(error);
+            }
+            Self::folder_of(&is_back)?;
+            std::fs::write(&is_back, "")?;
+        }
+        if away.exists() {
+            std::fs::remove_file(&away)?;
+        }
+        Ok(match (was_lost, was_removed) {
+            (true, _) => Back::Lost,
+            (_, true) => Back::Removed,
+            _ => Back::Done,
+        })
     }
 
-    fn back(&self, top: &Path, file: &TakenFile) -> Back {
-        let (at, ours) = (top.join(&file.path), self.work().join(&file.path));
-        if file.work && !ours.exists() {
-            // It never went, or is back.
-            return Back::Done;
+    /// Whether `file` holds what the run put in its place.
+    fn same(file: &Path, placed: &Path) -> io::Result<bool> {
+        let stands = std::fs::read(file)?;
+        match std::fs::read(placed) {
+            Ok(placed) => Ok(placed == stands),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
         }
-        let stands = match std::fs::symlink_metadata(&at) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Ok(found) if found.is_symlink() => return Back::Written,
-            Ok(found) if found.is_file() => Some(std::fs::read(&at)),
-            _ => return Back::Held,
-        };
-        match &stands {
-            Some(Err(_)) => return Back::Held,
-            Some(Ok(stands)) => {
-                let placed = std::fs::read(self.placed().join(&file.path));
-                if !placed.is_ok_and(|placed| placed == *stands) {
-                    return Back::Written;
-                }
+    }
+
+    /// Moves a file to a name nobody has. A plain rename would write over a file somebody saved
+    /// there in this moment.
+    fn move_where_nothing_is(from: &Path, to: &Path) -> io::Result<()> {
+        match std::fs::hard_link(from, to) {
+            Ok(()) => std::fs::remove_file(from),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Err(error),
+            // A drive without such links.
+            Err(_) if std::fs::symlink_metadata(to).is_ok() => {
+                Err(io::ErrorKind::AlreadyExists.into())
             }
-            None if !file.work => return Back::Done,
-            None => {}
-        }
-        let moved = match file.work {
-            true => {
-                if stands.is_some() {
-                    Self::make_newer(&ours, &at);
-                }
-                Self::folder_of(&at).and_then(|()| std::fs::rename(&ours, &at))
-            }
-            false => std::fs::remove_file(&at),
-        };
-        match moved {
-            Ok(()) => Back::Done,
-            Err(_) => Back::Held,
+            Err(_) => std::fs::rename(from, to),
         }
     }
 

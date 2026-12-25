@@ -263,6 +263,64 @@ async fn a_file_that_git_no_longer_knows_is_not_written_over() {
     assert_eq!(files(folder), before);
 }
 
+#[tokio::test]
+async fn what_somebody_saves_as_the_files_are_taken_is_not_written_over() {
+    let world = World::new().await;
+    let (work, commit) = world.built().await;
+    let folder = Path::new(&work.folder);
+    let loan = world.workspaces.lend(&work.id).await.unwrap().unwrap();
+    let pause = world.workspaces.hold_at(Step::ChangesOut);
+    let run = async move {
+        let ran = loan.without(&commit, changed(), |_| async {
+            unreachable!("it does not run")
+        });
+        ran.await
+    };
+    let ran: tokio::task::JoinHandle<Result<Without<()>, _>> = tokio::spawn(run);
+    pause.arrived().await;
+    write(folder, "a.txt", "saved by the person\n");
+    pause.go();
+    let ran = ran.await.unwrap().unwrap();
+    assert!(matches!(ran, Without::Stays { .. }), "{ran:?}");
+    assert_eq!(read(folder, "a.txt"), "saved by the person\n");
+    assert_eq!(read(folder, "src/new/one.txt"), "new\n");
+}
+
+#[tokio::test]
+async fn a_file_removed_during_a_run_comes_back_and_is_named() {
+    let world = World::new().await;
+    let (work, commit) = world.built().await;
+    let folder = Path::new(&work.folder);
+    let before = files(folder);
+    // One that the run saw, and one of the work's own where it waits.
+    let waits = aside(&work).join("work/src/new/one.txt");
+    let ran = world.without(&work, &commit, move |folder| {
+        std::fs::remove_file(folder.join("a.txt")).unwrap();
+        std::fs::remove_file(waits).unwrap();
+    });
+    let changed = vec!["a.txt".to_string()];
+    assert_eq!(ran.await, Without::Ran { said: (), changed });
+    assert_eq!(files(folder), before);
+}
+
+#[tokio::test]
+async fn a_stop_once_the_files_are_back_undoes_nothing_the_person_did_since() {
+    let world = World::new().await;
+    let (work, commit) = world.built().await;
+    let folder = Path::new(&work.folder);
+    let loan = world.workspaces.lend(&work.id).await.unwrap().unwrap();
+    let pause = world.workspaces.hold_at(Step::ChangesBack);
+    tokio::spawn(async move { loan.without(&commit, changed(), |_| async {}).await });
+    pause.arrived().await;
+    // The person puts the earlier text back, and removes a file of the work.
+    write(folder, "a.txt", "a.txt one\na.txt two\n");
+    std::fs::remove_file(folder.join("src/new/one.txt")).unwrap();
+    let before = files(folder);
+    let found = world.restarted().recover().await.unwrap();
+    assert!(found.failed.is_empty(), "{found:?}");
+    assert_eq!(files(folder), before);
+}
+
 /// A program that holds a file for a moment, as an editor or a scanner does.
 #[cfg(windows)]
 #[tokio::test]

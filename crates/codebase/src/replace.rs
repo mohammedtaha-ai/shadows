@@ -78,6 +78,18 @@ impl Draft {
     }
 }
 
+impl Codebase {
+    /// Puts `bytes` in the place of the file at `real`, whole or not at all,
+    /// while it still holds `was`. False when somebody wrote it meanwhile.
+    pub fn replace_file(real: &Path, was: &[u8], bytes: &[u8]) -> Result<bool, Error> {
+        match Draft::over(real, bytes)?.replace(real, &Codebase::hash(was)) {
+            Ok(()) => Ok(true),
+            Err(NotReplaced::Changed) => Ok(false),
+            Err(NotReplaced::Failed(error)) => Err(error),
+        }
+    }
+}
+
 /// An empty draft beside `target`.
 fn named(target: &Path) -> Result<tempfile::NamedTempFile, Error> {
     let folder = target

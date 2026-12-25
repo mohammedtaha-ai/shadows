@@ -20,6 +20,8 @@ pub enum Step {
     BroughtIn,
     /// The work's changes are out of its folder for a run, and nothing stands in their place.
     ChangesOut,
+    /// They are back; the row still says that they are out.
+    ChangesBack,
     /// The row says the workspace is being deleted; nothing else happened.
     DeleteRecorded,
     /// What it held is kept; its folder is still there.
