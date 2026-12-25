@@ -616,6 +616,12 @@ async fn outcome_progress_counts_each_live_task_once() {
     };
     assert_eq!(counts(&seed.outcome), (2, 1, 1), "{view:?}");
     assert_eq!(counts(&fixture), (2, 1, 1), "{view:?}");
+    // Each of the two names the plan that serves both, once.
+    for id in [&seed.outcome, &fixture] {
+        let outcome = view.outcomes.iter().find(|o| &o.outcome_id == id).unwrap();
+        let named = outcome.plans.iter().filter(|plan| **plan == shared);
+        assert_eq!(named.count(), 1, "{outcome:?}");
+    }
     let ids: Vec<_> = view
         .outcomes
         .iter()

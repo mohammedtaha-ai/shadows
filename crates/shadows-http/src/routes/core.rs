@@ -91,6 +91,7 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::design::accept_decision))
         .routes(routes!(crate::design::decline_decision))
         .routes(routes!(crate::project_state::state))
+        .routes(routes!(crate::project_state::board))
         .routes(routes!(crate::project_state::elements))
         .routes(routes!(crate::project_state::galaxy))
         .routes(routes!(crate::project_state::standing))

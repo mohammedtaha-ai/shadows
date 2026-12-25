@@ -511,6 +511,9 @@ pattern to follow, not merely an example.
 | `crates/project-environment/src/values.rs` | a project's values on their way to a process | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/store/` | the environment's persistence | `crates/project-environment/contract.yaml` |
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/board/mod.rs` | what keeps one project from its goal, as its readers receive it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/board/read.rs` | asking each owner for its part of one project's board within a bound | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/board/rank.rs` | the rule that orders what is in the way | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/galaxy.rs` | the whole project as nodes and links | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/memory.rs` | what a new draft is told of its project's earlier work | `crates/project-state/contract.yaml` |

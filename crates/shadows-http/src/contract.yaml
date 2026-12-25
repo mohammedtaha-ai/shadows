@@ -77,6 +77,9 @@ elements: >
   INVALID_ELEMENT is 422. Tested by design_routes::element_routes_list_states_and_revisions,
   project_state_routes::the_state_route_answers_the_method and
   project_state_routes::an_unknown_part_is_422.
+board: >
+  GET /api/projects/{id}/board calls ProjectState::board and answers ProjectBoard. A part that could
+  not be read is named in unread with 200; an unknown or removed project is 404.
 standing: >
   GET /api/standing calls ProjectState::standing and answers Standing, every project at once. A
   part that could not be read is named in unread with 200; only a failed list of projects is an

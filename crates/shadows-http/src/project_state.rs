@@ -5,8 +5,8 @@ use axum::{
     extract::{Path, Query, State},
 };
 use shadows_core::{
-    CoreError, ElementView, Galaxy, OutcomeId, PartId, ProjectId, ProjectStateView, Recent, Since,
-    Standing,
+    CoreError, ElementView, Galaxy, OutcomeId, PartId, ProjectBoard, ProjectId, ProjectStateView,
+    Recent, Since, Standing,
 };
 
 /// How every project stands now: what waits for the person, what is working, what stopped and
@@ -92,6 +92,22 @@ pub(super) async fn elements(
 ) -> Result<Json<Vec<ElementView>>, Failure> {
     let elements = s.core.project_state().elements(&project).await;
     Ok(Json(elements.map_err(CoreError::from)?))
+}
+
+/// What stands between the project and its goal: the worst thing in the way, the done tasks that no
+/// longer hold or were never proved, and how many outcomes of its roadmap stand where. What could
+/// not be read is named under `unread`, and is no good news. It compares files, so it may take two
+/// seconds more than the state.
+#[utoipa::path(get, path = "/api/projects/{id}/board", tag = "design",
+    params(("id" = ProjectId, Path, description = "The project")),
+    responses((status = 200, body = ProjectBoard),
+        (status = 404, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn board(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+) -> Result<Json<ProjectBoard>, Failure> {
+    let board = s.core.project_state().board(&project).await;
+    Ok(Json(board.map_err(CoreError::from)?))
 }
 
 /// The whole project as nodes and links, in one consistent read.

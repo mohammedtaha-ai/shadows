@@ -48,6 +48,8 @@ pub struct ProjectStateView {
 pub struct OutcomeProgress {
     pub outcome_id: OutcomeId,
     pub title: String,
+    /// The Active plans that serve it, in the plans' list order.
+    pub plans: Vec<PlanId>,
     pub tasks: TaskCounts,
 }
 

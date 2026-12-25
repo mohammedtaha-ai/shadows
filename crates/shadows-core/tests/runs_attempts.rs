@@ -7,6 +7,8 @@
 mod accepting;
 #[path = "runs_attempts/apart.rs"]
 mod apart;
+#[path = "runs_attempts/board.rs"]
+mod board;
 #[path = "runs_attempts/carried_marks.rs"]
 mod carried_marks;
 #[path = "runs_attempts/changes.rs"]

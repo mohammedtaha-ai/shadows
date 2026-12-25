@@ -186,8 +186,10 @@ impl ProjectState {
                         .or_insert_with(|| OutcomeProgress {
                             outcome_id: outcome.outcome_id.clone(),
                             title: outcome.title.clone(),
+                            plans: Vec::new(),
                             tasks: TaskCounts::default(),
                         });
+                entry.plans.push(plan.plan_id.clone());
                 entry.tasks = Self::add(entry.tasks, plan.tasks);
             }
         }
@@ -294,7 +296,7 @@ impl ProjectState {
 
     /// Design's stage, layout and elements; Plans' live versions; Runs' progress of each; then
     /// CodeRecord's element states over the pins of the live tasks not done.
-    async fn facts(&self, project: &ProjectId) -> Result<Facts, ProjectStateError> {
+    pub(super) async fn facts(&self, project: &ProjectId) -> Result<Facts, ProjectStateError> {
         let stage = self.design.stage(project).await?;
         let layout = self.design.layout(project).await?;
         let elements = self.design.elements(project).await?;
@@ -356,7 +358,7 @@ impl ProjectState {
     }
 
     /// The elements in gap or unchecked, by their part's map order, then element number.
-    fn gaps(facts: &Facts) -> Vec<ElementGap> {
+    pub(super) fn gaps(facts: &Facts) -> Vec<ElementGap> {
         let order: HashMap<&PartId, usize> = (facts.layout.parts.iter())
             .enumerate()
             .map(|(i, p)| (&p.id, i))

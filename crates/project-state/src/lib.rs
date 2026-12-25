@@ -6,6 +6,7 @@
 //! can answer it. The standing of every project at once is composed here for
 //! the same reason.
 
+mod board;
 mod error;
 mod galaxy;
 mod memory;
@@ -15,6 +16,9 @@ mod recent;
 mod standing;
 mod state;
 
+pub use board::{
+    BlockerKind, BoardBlocker, BoardPart, BoardTask, OutcomeStates, ProjectBoard, UnreadBoard,
+};
 pub use error::ProjectStateError;
 pub use galaxy::{
     Galaxy, GalaxyLink, GalaxyNode, GalaxyProject, GalaxyRef, LinkRole, NodeState, Progress,
