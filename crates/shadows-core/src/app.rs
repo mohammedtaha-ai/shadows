@@ -43,6 +43,7 @@ use core_threads::Threads;
 use core_turns::{Bus, LiveHandles, Turns};
 use core_usage::Usage;
 use project_environment::Environment;
+use project_intake::Intake;
 use project_state::ProjectState;
 
 /// What `AppCore` is assembled from. Tests build it so the fixture keeps its
@@ -178,6 +179,10 @@ pub struct CoreParts {
          what a project needs to run and its running commands | \
          `crates/project-environment/src` | \
          `crates/project-environment/contract.yaml` |"]
+#[doc = " | `Intake` | \
+         taking in a project whose code Shadows did not build; its record is `core-intake` | \
+         `crates/project-intake/src` | \
+         `crates/project-intake/contract.yaml` |"]
 #[doc = " | `Runtime` | \
          runtime instance lifecycle | \
          `crates/core-runtime/src` | \
@@ -221,6 +226,7 @@ pub struct AppCore {
     code_record: CodeRecord,
     project_state: ProjectState,
     environment: Environment,
+    intake: Intake,
 }
 
 impl AppCore {
@@ -443,6 +449,10 @@ impl AppCore {
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
+        // Nor does a reader: what it had not read waits for the person to go on.
+        if let Err(error) = core.intake.recover().await {
+            tracing::warn!(%error, "recovery.intake_failed");
+        }
         // The active set is chosen and the workers spawned; `serve`
         // waits for no scan. The index never stops the daemon.
         if let Err(error) = core.code.start(CodebaseConfig::default()).await {
@@ -569,6 +579,17 @@ impl AppCore {
             code_record.clone(),
             standards.clone(),
         );
+        let intake = Intake::new(
+            storage.clone(),
+            code.clone(),
+            code_record.clone(),
+            standards.clone(),
+            projects.clone(),
+            threads.clone(),
+            harness.clone(),
+            turns.clone(),
+            runs.clone(),
+        );
         let events = Arc::new(Events::new(
             storage.clone(),
             harness.clone(),
@@ -613,6 +634,7 @@ impl AppCore {
             code_record,
             project_state,
             environment,
+            intake,
         })
     }
 
@@ -734,6 +756,10 @@ impl AppCore {
 
     pub fn environment(&self) -> &Environment {
         &self.environment
+    }
+
+    pub fn intake(&self) -> &Intake {
+        &self.intake
     }
 
     /// Stops Codebase's watchers and workers after their current file, then asks

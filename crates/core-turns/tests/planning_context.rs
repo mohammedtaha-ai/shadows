@@ -219,6 +219,7 @@ async fn an_outcome_anchor_lists_its_parts_and_plans() {
                 title: "Stage one".into(),
                 intended_result: "Working software".into(),
                 acceptance: vec![],
+                built_from: vec![],
             },
         },
         WorkspaceOp::OutcomePartPut {
@@ -363,6 +364,7 @@ async fn a_detail_cut_keeps_child_identities_for_both_anchor_kinds() {
                     title: "Outcome anchor".into(),
                     intended_result: "Root result".into(),
                     acceptance: vec![],
+                    built_from: vec![],
                 },
             },
             WorkspaceOp::OutcomeCreate {
@@ -373,6 +375,7 @@ async fn a_detail_cut_keeps_child_identities_for_both_anchor_kinds() {
                     title: "Outcome child identity".into(),
                     intended_result: "Optional outcome description".repeat(100),
                     acceptance: vec![],
+                    built_from: vec![],
                 },
             },
         ])

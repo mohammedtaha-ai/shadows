@@ -120,6 +120,7 @@ async fn no_get_route_changes_state() {
             title: "Ship".into(),
             intended_result: "Delivered".into(),
             acceptance: vec!["Works".into()],
+            built_from: vec![],
         },
     });
     a.core

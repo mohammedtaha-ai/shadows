@@ -99,15 +99,21 @@ impl Planning {
         }
         let outcomes = design.outcomes(project, None, None).await?;
         for outcome in &outcomes.items {
-            block
-                .index
-                .push(format!("Outcome {}: {}", outcome.id, outcome.content.title));
+            block.index.push(format!(
+                "Outcome {}: {}{}",
+                outcome.id,
+                outcome.content.title,
+                Self::works(&outcome.content)
+            ));
             block.source("outcome", outcome.id.as_str(), outcome.revision);
             let children = design.outcomes(project, Some(&outcome.id), None).await?;
             for child in children.items {
                 block.outcome_children.push(format!(
-                    "  Outcome {} (parent {}): {}",
-                    child.id, outcome.id, child.content.title
+                    "  Outcome {} (parent {}): {}{}",
+                    child.id,
+                    outcome.id,
+                    child.content.title,
+                    Self::works(&child.content)
                 ));
                 block.scoped_source(
                     SourceScope::OutcomeChildren,
@@ -175,6 +181,14 @@ impl Planning {
             .map_err(Self::record_error)?;
         block.map = Some(map::MapText::of(&map, !shown.is_empty(), map_budget));
         Ok(block.finish(index_budget, detail_budget, record_budget))
+    }
+
+    fn works(outcome: &core_design::OutcomeContent) -> &'static str {
+        if outcome.built_from.is_empty() {
+            ""
+        } else {
+            " [works already]"
+        }
     }
 
     fn record_error(error: CodeRecordError) -> TurnsError {

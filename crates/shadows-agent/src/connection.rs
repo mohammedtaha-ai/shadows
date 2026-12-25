@@ -59,6 +59,8 @@ pub struct SessionSetup {
     /// Claude Code permission rules allowed up front
     /// (`_meta.claudeCode.options.settings.permissions.allow`). Empty sends none.
     pub permissions: Vec<String>,
+    /// Claude Code permission rules refused in every mode (`permissions.deny`).
+    pub denied: Vec<String>,
     /// Local plugin folders the session loads (`_meta.claudeCode.options.plugins`),
     /// each an absolute path as text. Empty sends none.
     pub plugins: Vec<String>,

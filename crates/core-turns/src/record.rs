@@ -61,13 +61,20 @@ impl Turns {
                 detail: None,
             });
         }
-        // An executor runs in its own mode and no other: the modes a project
+        // An executor or a reader runs in its own mode and no other: the modes a project
         // allows its planning threads never decide how an attempt runs.
         let allowed = match context.kind {
-            ThreadKind::Executor => shadows_agent::policy::executor_mode(&context.harness)
+            ThreadKind::Executor => {
+                use shadows_agent::policy::{executor_mode, reader_mode};
+                [
+                    executor_mode(&context.harness),
+                    reader_mode(&context.harness),
+                ]
                 .into_iter()
+                .flatten()
                 .map(str::to_owned)
-                .collect(),
+                .collect()
+            }
             ThreadKind::Planning => {
                 self.projects
                     .allowed_modes(&context.project_id, &context.harness)

@@ -29,6 +29,8 @@ core-agents = { path = "../core-agents" }
 codebase = { path = "../codebase" }
 code-record = { path = "../code-record" }
 project-environment = { path = "../project-environment" }
+core-intake = { path = "../core-intake" }
+project-intake = { path = "../project-intake" }
 project-state = { path = "../project-state" }
 core-standards = { path = "../core-standards" }
 core-instructions = { path = "../core-instructions" }

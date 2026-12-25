@@ -268,12 +268,29 @@ impl Threads {
 
 impl Threads {
     /// A project's live threads prevent removal, checked in the removal transaction.
+    /// The threads the project's executors and readers run in, which no conversation lists.
+    pub async fn unattended_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<ThreadId>, StorageError> {
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM planning_thread
+              WHERE project_id = ? AND kind = 'executor' AND removed_at IS NULL ORDER BY id",
+        )
+        .bind(project.as_str())
+        .fetch_all(conn)
+        .await?;
+        Ok(rows.into_iter().map(ThreadId::from_recorded).collect())
+    }
+
+    /// Whether the project has a conversation the person has not removed.
     pub async fn has_live_project_threads_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<bool, StorageError> {
         let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM planning_thread WHERE project_id = ? AND removed_at IS NULL",
+            "SELECT COUNT(*) FROM planning_thread
+              WHERE project_id = ? AND kind = 'planning' AND removed_at IS NULL",
         )
         .bind(project.as_str())
         .fetch_one(conn)

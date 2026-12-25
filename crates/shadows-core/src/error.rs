@@ -747,6 +747,35 @@ impl From<core_project_lifecycle::ProjectLifecycleError> for CoreError {
     }
 }
 
+impl From<project_intake::ProjectIntakeError> for CoreError {
+    fn from(error: project_intake::ProjectIntakeError) -> Self {
+        use core_intake::IntakeError;
+        use project_intake::ProjectIntakeError as E;
+        let message = error.to_string();
+        match error {
+            E::Invalid(_) | E::Record(IntakeError::Invalid(_)) => Self::Refused {
+                code: ErrorCode::InvalidCommand,
+                message,
+            },
+            E::NotOffered(_) => Self::Refused {
+                code: ErrorCode::SettingNotOffered,
+                message,
+            },
+            E::Record(IntakeError::NotYet(_)) => Self::Refused {
+                code: ErrorCode::StageBlocked,
+                message,
+            },
+            E::Record(IntakeError::Storage(error)) | E::Storage(error) => error.into(),
+            E::Projects(error) => error.into(),
+            E::Code(error) => error.into(),
+            E::CodeRecord(error) => error.into(),
+            E::Standards(error) => error.into(),
+            E::Grants(error) => error.into(),
+            E::Harness(error) => error.into(),
+        }
+    }
+}
+
 /// The state's refusal is its inner owner's; an unknown part is the request's.
 impl From<project_state::ProjectStateError> for CoreError {
     fn from(error: project_state::ProjectStateError) -> Self {

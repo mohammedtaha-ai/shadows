@@ -288,3 +288,9 @@ impl From<shadows_core::EventsError> for Failure {
         CoreError::from(error).into()
     }
 }
+
+impl From<shadows_core::ProjectIntakeError> for Failure {
+    fn from(error: shadows_core::ProjectIntakeError) -> Self {
+        shadows_core::CoreError::from(error).into()
+    }
+}

@@ -51,6 +51,7 @@ struct Routers {
     external: ToolRouter<Shadows>,
     executor: ToolRouter<Shadows>,
     designer: ToolRouter<Shadows>,
+    reader: ToolRouter<Shadows>,
     standalone: ToolRouter<Shadows>,
 }
 
@@ -72,6 +73,7 @@ impl Tools {
             + Shadows::run_tool_router()
             + Shadows::environment_tool_router()
             + Shadows::guide_tool_router()
+            + Shadows::intake_tool_router()
             + Shadows::structure_tool_router()
             + Shadows::external_tool_router();
         let only = |names: &[&str]| {
@@ -88,6 +90,7 @@ impl Tools {
             only(shadows_core::Grants::tools_for(GrantKind::Project)),
             only(shadows_core::Grants::tools_for(GrantKind::Executor)),
         );
+        let reader = only(shadows_core::Grants::tools_for(GrantKind::Reader));
         let external = project.clone() + Shadows::external_tool_router();
         let designer = only(shadows_core::Grants::designer_tools(
             shadows_core::DesignOrigin::Linked,
@@ -102,6 +105,7 @@ impl Tools {
             external,
             executor,
             designer,
+            reader,
             standalone,
         }))
     }
@@ -119,6 +123,7 @@ impl Tools {
                 &self.0.standalone
             }
             GrantKind::Designer => &self.0.designer,
+            GrantKind::Reader => &self.0.reader,
         }
     }
 }

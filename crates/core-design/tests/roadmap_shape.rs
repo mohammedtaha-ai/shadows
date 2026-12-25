@@ -10,6 +10,7 @@ fn outcome(key: &str, parent_key: Option<&str>) -> ProposedOutcome {
             title: format!(" {key} "),
             intended_result: String::new(),
             acceptance: vec![],
+            built_from: vec![],
         },
         parts: vec![PartId::generate()],
     }

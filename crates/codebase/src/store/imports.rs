@@ -102,6 +102,23 @@ impl CodeStore {
         Ok(out)
     }
 
+    /// Every file read into the index with its size, in path order.
+    pub(crate) async fn file_sizes(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<(String, u64)>, StorageError> {
+        let rows: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT path, size FROM code_file
+              WHERE project_id = ? AND skipped_reason IS NULL ORDER BY path_key",
+        )
+        .bind(project.as_str())
+        .fetch_all(conn)
+        .await?;
+        Ok((rows.into_iter())
+            .map(|(path, size)| (path, size as u64))
+            .collect())
+    }
+
     /// What every file defines at its top, in path and file order.
     pub(crate) async fn top_symbols(
         &self,

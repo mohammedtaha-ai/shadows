@@ -55,6 +55,7 @@ async fn outcomes(core: &AppCore, p: &ProjectId, n: usize) -> Vec<OutcomeId> {
                 title: format!("Outcome {id}"),
                 intended_result: "served".into(),
                 acceptance: vec![],
+                built_from: vec![],
             },
         })
         .collect();
@@ -327,6 +328,7 @@ async fn hand_outcome_edits_wait_for_the_first_roadmap() {
             title: "Ship".into(),
             intended_result: "shipped".into(),
             acceptance: vec![],
+            built_from: vec![],
         },
     };
     blocked(
@@ -453,4 +455,35 @@ async fn an_approved_plan_keeps_its_last_outcome_and_moves_it_whole() {
         .await
         .unwrap();
     storage.close().await.unwrap();
+}
+
+/// Code nobody read stops a new plan before any other step is asked for, until the person
+/// says it need not be read.
+#[tokio::test]
+async fn a_project_of_unknown_code_is_not_planned_until_it_is_read_or_skipped() {
+    let (_tmp, core, p, grant, db) = setup().await;
+    let id = p.as_str().to_string();
+    db.write_txn(move |conn| {
+        Box::pin(async move {
+            for at in 0..12 {
+                sqlx::query(
+                    "INSERT INTO code_file
+                       (project_id, path_key, path, size, modified_ms, language)
+                     VALUES (?1, ?2, ?2, 100, 1, 'python')",
+                )
+                .bind(&id)
+                .bind(format!("old/f{at}.py"))
+                .execute(&mut *conn)
+                .await?;
+            }
+            Ok(())
+        })
+    })
+    .await
+    .unwrap();
+    let draft = core.plans().start_draft(&grant, start(vec![])).await;
+    blocked(draft.map_err(CoreError::from), "code Shadows did not build");
+    core.intake().skip_for(&grant).await.unwrap();
+    let draft = core.plans().start_draft(&grant, start(vec![])).await;
+    blocked(draft.map_err(CoreError::from), "no roadmap approved");
 }

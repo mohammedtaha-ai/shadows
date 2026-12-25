@@ -510,6 +510,7 @@ async fn approved_roadmap(app: &app::App) {
                 title: "The shop runs".into(),
                 intended_result: "The shop's service starts against its database".into(),
                 acceptance: vec!["The service answers on its health endpoint".into()],
+                built_from: vec![],
             },
         },
         DesignOp::OutcomePartPut {

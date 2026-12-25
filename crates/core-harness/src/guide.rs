@@ -4,6 +4,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GuideTopic {
+    Intake,
     Analysis,
     Structure,
     Map,
@@ -15,6 +16,7 @@ pub enum GuideTopic {
 impl GuideTopic {
     pub fn text(self) -> &'static str {
         match self {
+            Self::Intake => include_str!("guides/intake.md"),
             Self::Analysis => include_str!("guides/analysis.md"),
             Self::Structure => include_str!("guides/structure.md"),
             Self::Map => include_str!("guides/map.md"),

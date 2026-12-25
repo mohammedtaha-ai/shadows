@@ -53,6 +53,10 @@ pub struct OutcomeContent {
     pub title: String,
     pub intended_result: String,
     pub acceptance: Vec<String>,
+    /// It worked before Shadows planned here: the code it was read from, `path` or
+    /// `path:line`. Empty for every other outcome.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built_from: Vec<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Outcome {

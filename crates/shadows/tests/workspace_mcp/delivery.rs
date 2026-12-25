@@ -128,6 +128,7 @@ async fn an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back() 
                 title: format!("Outcome {i}"),
                 intended_result: "A result".into(),
                 acceptance: vec![],
+                built_from: vec![],
             },
         })
         .collect();
@@ -213,6 +214,7 @@ async fn an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back() 
                     title: "Renamed".into(),
                     intended_result: "A result".into(),
                     acceptance: vec![],
+                    built_from: vec![],
                 },
             }],
         )

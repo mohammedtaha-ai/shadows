@@ -34,7 +34,7 @@ pub use model::{
     Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry,
 };
 
-pub use structure::{Rewritten, Violation, Violations};
+pub use structure::{Rewritten, Trial, Violation, Violations};
 
 /// What a test records as one file's answer, in place of a language server's.
 #[cfg(feature = "test-support")]

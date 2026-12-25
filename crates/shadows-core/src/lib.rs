@@ -202,6 +202,16 @@ pub use project_state::{
     ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts, TaskLine,
 };
 
+pub use core_intake::{
+    AreaReport, CodeFinding, FlowRead, IntakeArea, IntakeChoice, IntakeError, IntakeLeft,
+    IntakeReport, IntakeState, IntakeView, LayerPlace, NamedAt, ReaderChoice, ReadingState,
+    StructureCandidate, StructureFit, TechnologyRead,
+};
+pub use project_intake::{
+    CandidateInput, Intake, IntakeChoose, IntakeChosen, IntakeNotice, IntakeStart, IntakeWrite,
+    ProjectIntakeError,
+};
+
 pub use code_record::{
     BuildState, CodeFile, CodeHit, CodeOutline, CodeRecord, CodeRecordError, CodeSymbols,
     Confirmation, ElementEntry, ElementState, ElementTask, FileEntry, FileTask, FolderCount, Live,

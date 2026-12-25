@@ -4,6 +4,7 @@ use super::commands::Commands;
 use super::offers::Offers;
 use super::sessions::{OpenError, OpenSession, Sessions};
 use crate::Forget;
+use crate::executor::ExecutorSession;
 use core_threads::ThreadId;
 use project_environment::EnvironmentValues;
 use shadows_agent::codex::CodexProgram;
@@ -109,7 +110,7 @@ impl Sessions {
         self.check_context(&context).await?;
         // Before a cached reuse, a replacement or any process: an executor thread
         // whose attempt is gone must not start an adapter only to be refused later.
-        self.setups
+        let executor = (self.setups)
             .executor_for_open(thread, context.kind)
             .map_err(OpenError::Start)?;
         let values = self.project_values(&context).await;
@@ -368,11 +369,9 @@ impl Sessions {
                 let tools = match context.design_origin {
                     Some(origin) => core_grants::Grants::designer_tools(origin),
                     None => core_grants::Grants::tools_for(
-                        if context.kind == core_threads::ThreadKind::Executor {
-                            core_grants::GrantKind::Executor
-                        } else {
-                            core_grants::GrantKind::Thread
-                        },
+                        executor
+                            .as_ref()
+                            .map_or(core_grants::GrantKind::Thread, ExecutorSession::grant),
                     ),
                 };
                 // Grant issuance must finish before a timeout can revoke its held grant.
