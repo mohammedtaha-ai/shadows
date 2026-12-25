@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { Attempt, AttemptBrief } from '@/api/runs'
+import { attemptFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -10,12 +11,8 @@ const PAGE = '/projects/p1/workflows/w1/versions/1/tasks/1'
 let app: TestApp | null = null
 afterEach(() => { app?.unmount(); app = null })
 
-const attempt = (id: string, number: number, extra: Partial<Attempt> = {}): Attempt => ({
-  id, saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number, thread_id: 't1', operation_id: null,
-  harness: 'claude-code', model: 'fake-large', effort: null,
-  state: 'committed', started_at: '2026-11-08T10:00:00Z', ended_at: null, commit: null,
-  reason: null, report: null, addition: null, origin: extra.addition == null ? 'start' : 'planner', ...extra,
-})
+const attempt = (id: string, number: number, extra: Partial<Attempt> = {}) =>
+  attemptFixture({ id, number, state: 'committed', ...extra })
 
 const brief = (a: Attempt, extra: Partial<AttemptBrief> = {}): AttemptBrief => ({
   attempt: a,

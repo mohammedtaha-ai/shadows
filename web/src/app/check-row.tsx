@@ -23,6 +23,8 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
   const title = own ? t('checkContract') : check.id
   const [open, setOpen] = useState(false)
   const outputId = useId()
+  // Its command ended well and tested nothing: Core keeps the outcome and says so beside it.
+  const idle = check.outcome === 'passed' && check.proved_nothing === true
   const outcome = (value: string | null | undefined) => {
     if (value == null) return t('outcomePending')
     return value in OUTCOME_KEYS ? t(OUTCOME_KEYS[value as keyof typeof OUTCOME_KEYS]) : value.replaceAll('_', ' ')
@@ -35,12 +37,13 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
     {!own && <p dir="ltr" className="break-words font-mono text-xs">{check.run.join(' ')}</p>}
     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
       {reported && <span>{t('checkReported', { value: outcome(check.reported) })}</span>}
-      <span className={check.outcome === 'passed' ? 'text-success' : check.outcome != null ? 'text-warning' : 'text-muted-foreground'}>
-        {t('checkConfirmed', { value: outcome(check.outcome) })}
+      <span className={check.outcome === 'passed' && !idle ? 'text-success' : check.outcome != null ? 'text-warning' : 'text-muted-foreground'}>
+        {t('checkConfirmed', { value: idle ? t('outcomeNoTest') : outcome(check.outcome) })}
       </span>
       {check.exit_code != null && <span>{t('checkExitCode', { code: check.exit_code })}</span>}
     </div>
     {reported && check.reported_note != null &&<p dir="auto" className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{check.reported_note}</p>}
+    {check.checked_commit === 'another' && <p className="text-xs text-warning">{t('checkOtherCommit')}</p>}
     {check.folder != null && <p className="break-all text-xs text-muted-foreground">{t('checkFolder', { folder: check.folder })}</p>}
     {showHeadRange ? <HeadRange before={check.head_before} after={check.head_after} /> : <>
       {check.head_before != null && <p dir="ltr" className="break-all font-mono text-xs text-muted-foreground">{t('checkHeadBefore', { sha: check.head_before })}</p>}

@@ -17,7 +17,8 @@ import type { TaskStates } from './phase-layout'
 /** What went wrong, then what waits for the person, then what goes on by itself. */
 const RANK: Record<TaskState, number> = {
   failed: 0, check_failed: 1, interrupted: 2, stopped: 3, handed_back: 4, done_unpassed: 5, unreadable: 6,
-  waits_for_review: 7, working: 8, begun: 9, not_started: 10, unread: 11, done: 12,
+  waits_for_review: 7, working: 8, begun: 9, not_started: 10, unread: 11,
+  done_unproved: 12, done_partly: 13, done: 14,
 }
 
 const ENTRY = 'inline-flex items-center gap-1 rounded outline-none underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring'

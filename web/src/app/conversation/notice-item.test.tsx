@@ -79,6 +79,19 @@ it('a_notice_draws_as_an_activity_item_not_a_bubble', async () => {
   expect(document.querySelector('.surface-glow')).toBeNull()
 })
 
+it('under_the_report_a_notice_says_what_was_not_verified_and_which_earlier_test_went', async () => {
+  const range = { start: 'aaa', whole: true, commits: [], more_commits: 0, changed_tests: [{ path: 'src/pay.test.ts', change: 'deleted' as const }] }
+  const host = await draw(notice('x', card({ not_verified: ['The mail was not sent'], range })))
+  expect(host.textContent).toContain('Not verified by the executor')
+  expect(host.textContent).toContain('The mail was not sent')
+  expect(host.textContent).toContain('src/pay.test.ts · deleted')
+  // Nothing to weigh, or a notice from before Core asked: the report stands alone.
+  for (const quiet of [{ not_verified: [], range: { ...range, changed_tests: [] } }, {}]) {
+    const plain = await draw(notice('x', card(quiet)))
+    expect(plain.textContent).not.toMatch(/verif|commit came with it|not known/)
+  }
+})
+
 it('a_failed_notice_shows_its_reason_and_report', async () => {
   const host = await draw(notice('x', card({ outcome: 'failed', attempt: 1, reason: 'Tests failed', report: 'Tried twice' })))
   expect(header(host).textContent).toContain('attempt 1 failed')

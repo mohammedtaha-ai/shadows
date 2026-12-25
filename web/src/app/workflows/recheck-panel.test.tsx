@@ -15,11 +15,11 @@ afterEach(() => {
 
 const row = (task: number, extra: Partial<RecheckRow> = {}): RecheckRow => ({
   workflow_id: 'w1', version: 1, task, attempt_id: `a${task}`, check_id: 'c', command: `cargo test t${task}`,
-  outcome: null, started_at: null, finished_at: null, output: null, truncated: false, ...extra,
+  outcome: null, started_at: null, finished_at: null, output: null, proved_nothing: null, truncated: false, ...extra,
 })
 const last: LastRecheck = {
   recheck_id: 'r1', began: { kind: 'person' }, created_at: '2026-11-24T09:00:00Z', finished_at: null,
-  counts: { passed: 1, failed: 1, timed_out: 0, inconclusive: 0, not_run: 0, unfinished: 1 },
+  counts: { passed: 1, failed: 1, timed_out: 0, inconclusive: 0, not_run: 0, proved_nothing: 0, unfinished: 1 },
 }
 const rows = [
   row(1, { outcome: 'passed', started_at: 'x', output: 'stored one' }),
@@ -60,13 +60,18 @@ it('shows_who_began_it_and_the_counts_and_one_line_per_check', async () => {
 
 it('the_counts_and_the_rows_tell_a_check_that_proved_nothing_alike', async () => {
   const host = await draw(undefined, { ...last, finished_at: '2026-11-24T09:05:00Z',
-    counts: { passed: 1, failed: 0, timed_out: 1, inconclusive: 1, not_run: 1, unfinished: 0 } }, [
-    row(1, { outcome: 'passed' }), row(2, { outcome: 'timed_out' }), row(3, { outcome: 'inconclusive' }), row(4, { outcome: 'not_run' }),
+    counts: { passed: 1, failed: 0, timed_out: 1, inconclusive: 1, not_run: 1, proved_nothing: 1, unfinished: 0 } }, [
+    row(1, { outcome: 'passed', proved_nothing: false }), row(2, { outcome: 'timed_out', proved_nothing: false }),
+    row(3, { outcome: 'inconclusive', proved_nothing: false }), row(4, { outcome: 'not_run', proved_nothing: true }),
+    row(5, { outcome: 'passed', proved_nothing: true }),
   ])
-  expect(host.querySelector('header')?.textContent).toContain('1 passed · 1 timed out · 1 inconclusive · 1 not run')
+  expect(host.querySelector('header')?.textContent).toContain('1 passed · 1 ran no test · 1 timed out · 1 inconclusive · 1 not run')
   expect(host.querySelector('header')?.textContent).not.toContain('failed')
-  expect([...host.querySelectorAll('li')].map(line => line.textContent?.split('T')[0]))
-    .toEqual(['passed', 'timed out', 'inconclusive', 'not run'])
+  const lines = [...host.querySelectorAll('li')]
+  expect(lines.map(line => line.textContent?.split('T')[0]))
+    .toEqual(['passed', 'timed out', 'inconclusive', 'not run', 'ran no test'])
+  // Only the check that passed and tested something wears the colour of success.
+  expect(lines.map(line => line.querySelector('.text-success') !== null)).toEqual([true, false, false, false, false])
   expect(host.querySelector('header')?.textContent).toMatch(/You asked at .*2026/)
 })
 

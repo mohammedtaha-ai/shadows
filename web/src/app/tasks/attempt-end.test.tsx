@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Person } from '@/api/person'
 import type { Attempt, TaskRun } from '@/api/runs'
 import type { Operation } from '@/api/threads'
-import { completedOperation, planFixture, planTask } from '@/test/contract-fixtures'
+import { attemptFixture, completedOperation, planFixture, planTask } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -21,15 +21,12 @@ afterEach(() => {
   app = null
 })
 
-const attempt = (extra: Partial<Attempt> = {}): Attempt => ({
-  id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
-  operation_id: 'op1', harness: 'claude-code', model: 'opus', effort: null, state: 'failed',
-  started_at: '2026-11-08T10:00:00Z', ended_at: '2026-11-08T10:01:00Z', commit: null, reason: null, report: null,
-  addition: null, origin: 'start', ...extra,
-})
+const attempt = (extra: Partial<Attempt> = {}) =>
+  attemptFixture({ operation_id: 'op1', state: 'failed', ended_at: '2026-11-08T10:01:00Z', ...extra })
 
 const taskRun = (latest: Attempt | null, extra: Partial<TaskRun> = {}): TaskRun => ({
-  task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_reason: null, latest, needs: [],
+  task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
+  no_longer_holds: false, done_reason: null, latest, needs: [],
   start: { clash: [], allowed: true, code: null, reason: null },
   executor: { harness: 'claude-code', model: 'opus', effort: null, chosen_at: 'now', chosen_by: 'person' },
   ...extra,

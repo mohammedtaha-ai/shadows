@@ -393,6 +393,21 @@ describe('the plan page', () => {
     await until(() => window.location.search.includes('task=3'))
   })
 
+  it('tells a done task that no longer holds, one that nothing proved and a proved one apart, the last alone green', async () => {
+    const done = (task: number, extra: Parameters<typeof taskProgress>[1]) => taskProgress(task, { done: true, state: 'committed', ...extra })
+    app = await startApp(PAGE, answers({ plan: begun, progress: [
+      done(1, { stands_over: 'passed' }), done(2, { stands_over: 'passed', no_longer_holds: true }),
+      done(3, { stands_over: 'proved_nothing' }), done(4, { stands_over: 'partly_proved' }), done(5, { stands_over: 'parts' }),
+    ] }))
+    await until(() => standing().length > 0)
+    expect(standing().map(entry => entry.textContent)).toEqual(
+      ['Done, but a check did not pass: 1', 'Done, not proved: 1', 'Done, partly proved: 1', 'Done: 2'])
+    expect(standing().map(entry => entry.className.includes('success'))).toEqual([false, false, false, true])
+    const progress = [...document.querySelectorAll('section[aria-label="Plan progress"] a')]
+    expect(progress.map(mark => mark.outerHTML.includes('success'))).toEqual([true, false, false, false, true])
+    expect(document.querySelector<HTMLElement>('[role="progressbar"] [class*="success"]')?.style.width).toBe('40%')
+  })
+
   it('tells no standing it did not read', async () => {
     const a = (app = await startApp(PAGE, answers({ plan: begun, progress: () => Response.json(
       { code: 'STORAGE_UNAVAILABLE', message: 'progress is unavailable' }, { status: 500 },

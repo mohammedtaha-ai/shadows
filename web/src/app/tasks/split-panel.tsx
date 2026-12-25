@@ -23,7 +23,9 @@ const OUTCOME_KEYS = {
 } as const satisfies Record<CheckOutcome, string>
 const CLOSING = {
   waiting: 'closingWaiting', running: 'closingRunning', passed: 'closingPassed', not_passed: 'closingNotPassed',
+  partly_proved: 'closingPartly', proved_nothing: 'closingNothing',
 } as const satisfies Record<Exclude<ClosingRun['state'], 'none'>, string>
+const DOUBT: readonly ClosingRun['state'][] = ['not_passed', 'partly_proved', 'proved_nothing']
 
 /** A divided task's parts and how it closes, and the way to divide one nothing has begun. */
 export function SplitPanel({ projectId, plan, task, run }: {
@@ -103,11 +105,11 @@ function Parts({ projectId, plan, task, parts, run, onSplitMore }: {
     <ReadLine read={progress} reading={t('partsReading')} unread={t('partsUnread')} />
     {run.closing && <div className="mt-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <p className={run.closing.state === 'not_passed' ? 'text-warning' : 'text-muted-foreground'}>{run.closing.state !== 'none' && t(CLOSING[run.closing.state])}</p>
+        <p className={DOUBT.includes(run.closing.state) ? 'text-warning' : 'text-muted-foreground'}>{run.closing.state !== 'none' && t(CLOSING[run.closing.state])}</p>
         {run.closing.state === 'not_passed' && !run.done && <Button size="sm" variant="outline" disabled={again.isPending} onClick={() => again.mutate()}>{t('checksAgain')}</Button>}
       </div>
-      {run.closing.checks.filter(check => check.outcome !== null && check.outcome !== 'passed').map(check => <details key={check.id} className="mt-1">
-        <summary className="cursor-pointer font-mono">{check.id} · {check.outcome !== null && t(OUTCOME_KEYS[check.outcome])}</summary>
+      {run.closing.checks.filter(check => check.outcome !== null && (check.outcome !== 'passed' || check.proved_nothing)).map(check => <details key={check.id} className="mt-1">
+        <summary className="cursor-pointer font-mono">{check.id} · {check.outcome !== null && t(check.outcome === 'passed' ? 'outcomeNoTest' : OUTCOME_KEYS[check.outcome])}</summary>
         <pre dir="ltr" className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 font-mono text-2xs whitespace-pre-wrap">{check.output || t('printedNothing')}</pre>
       </details>)}
     </div>}

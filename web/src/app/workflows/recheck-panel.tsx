@@ -4,7 +4,7 @@
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { Check, ChevronDown, CircleDashed, CircleQuestionMark, Loader, type LucideIcon, Minus, Timer, X } from 'lucide-react'
+import { Check, ChevronDown, CircleDashed, CircleOff, CircleQuestionMark, Loader, type LucideIcon, Minus, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { type CheckOutcome, type LastRecheck, type RecheckRow, lastRecheckQuery, recheckRowsQuery } from '@/api/runs'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,8 @@ import { ReadLine } from '../read-line'
 import { workflowsMessages } from './messages'
 import { RecheckCounts } from './recheck-counts'
 
-type RowState = CheckOutcome | 'running' | 'waiting'
+/** `no_test`: its command ended well and tested nothing, which is not a pass. */
+type RowState = CheckOutcome | 'no_test' | 'running' | 'waiting'
 
 /** `told` shows the word beside the icon: a check that did not pass is not left to its icon. */
 const ROWS = {
@@ -24,11 +25,13 @@ const ROWS = {
   timed_out: { icon: Timer, words: 'rowTimedOut', tone: 'text-warning', told: true },
   inconclusive: { icon: CircleQuestionMark, words: 'rowInconclusive', tone: 'text-warning', told: true },
   not_run: { icon: Minus, words: 'rowNotRun', tone: 'text-muted-foreground', told: true },
+  no_test: { icon: CircleOff, words: 'rowNoTest', tone: 'text-warning', told: true },
   running: { icon: Loader, words: 'rowRunning', tone: 'text-accent-line', told: false },
   waiting: { icon: CircleDashed, words: 'rowWaiting', tone: 'text-faint-foreground', told: false },
 } as const satisfies Record<RowState, { icon: LucideIcon; words: string; tone: string; told: boolean }>
 
 function stateOf(row: RecheckRow, live: string | null): RowState {
+  if (row.outcome === 'passed' && row.proved_nothing === true) return 'no_test'
   return row.outcome ?? (row.started_at !== null || rowKey(row) === live ? 'running' : 'waiting')
 }
 

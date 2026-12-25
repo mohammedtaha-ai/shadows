@@ -45,10 +45,9 @@ export function RecheckControl({ workflowId, onStarted }: { workflowId: string; 
     onSettled: () => { invalidateRuns(queryClient) },
   })
   if (data != null && data.counts.unfinished > 0) {
-    const { passed, failed, timed_out, inconclusive, not_run, unfinished } = data.counts
-    const total = passed + failed + timed_out + inconclusive + not_run + unfinished
+    const total = Object.values(data.counts).reduce((sum, count) => sum + count, 0)
     return <span role="status" className="px-2 text-xs tabular-nums text-muted-foreground">
-      {t('rechecking', { done: total - unfinished, total })}
+      {t('rechecking', { done: total - data.counts.unfinished, total })}
     </span>
   }
   return <>

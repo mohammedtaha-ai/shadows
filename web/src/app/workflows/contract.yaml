@@ -313,8 +313,10 @@ obligations:
 
   - rule: >
       Under an approved plan's title one line counts its tasks by how they stand, the worst first (PlanStanding): one
-      task opens at once, several open a list of them. It says nothing until some task's progress is known.
+      task opens at once, several open a list of them. It says nothing until some task's progress is known. The
+      progress bar is green only as far as the done marks hold and were proved; the rest of the done ones are grey.
     tested_by:
+      - tells a done task that no longer holds, one that nothing proved and a proved one apart, the last alone green
       - says under the title how many tasks stand how, the worst first, each opening its task
       - tells no standing it did not read
 
@@ -451,11 +453,11 @@ obligations:
   - rule: >
       The plan header's Recheck project button (after Continue this plan, before Archive) asks Core to recheck
       the project with one command id per click. The line Last project recheck, with its date and time, sits beside
-      the progress block and counts every way a check ended (RecheckCounts: passed always; failed, timed out,
+      the progress block and counts every way a check ended (RecheckCounts: passed always; ran no test, failed, timed out,
       inconclusive, not run and left when a check had it). It is absent only when Core answers that the project had
       no recheck: a read still pending or failed says so. While the newest batch counts rows unfinished the button reads Rechecking…
       in its place, as Rechecking… N of M rows finished, and the project stream's RecheckStarted and RecheckFinished refresh it; the page does not poll.
-    tested_by: the_terminal_icon_toggles_the_panel_beside_the_last_result, a_started_recheck_tells_the_page_to_open_the_panel, idle_with_a_last_result_shows_the_counts_and_the_button, no_failures_leaves_the_failed_count_out, checks_that_proved_nothing_are_told_beside_the_passed_ones, a_last_result_still_being_read_or_unreadable_says_so, no_result_shows_the_button_and_no_line, running_replaces_the_button_and_is_not_polled, a_click_posts_once_with_a_command_id (recheck-control.test.tsx)
+    tested_by: the_terminal_icon_toggles_the_panel_beside_the_last_result, a_started_recheck_tells_the_page_to_open_the_panel, idle_with_a_last_result_shows_the_counts_and_the_button, no_failures_leaves_the_failed_count_out, checks_that_proved_nothing_are_told_beside_the_passed_ones, a_last_result_still_being_read_or_unreadable_says_so, no_result_shows_the_button_and_no_line, running_replaces_the_button_and_is_not_polled, a_check_that_ran_no_test_counts_among_the_finished_ones, a_click_posts_once_with_a_command_id (recheck-control.test.tsx)
 
   - rule: >
       The recheck panel sits under the plan graph, which gets shorter, and shows the project's newest batch: Project

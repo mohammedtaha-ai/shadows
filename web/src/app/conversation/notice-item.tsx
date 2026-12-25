@@ -13,6 +13,7 @@ import { type ActivityKey, activityMessages } from './activity-messages'
 import { ConflictNotice } from './conflict-notice'
 import { inEnglish, type Say } from './say'
 import { RecheckNoticeItem } from './recheck-notice'
+import { WorkFacts } from '../work-facts'
 
 const LazyReplyText = lazy(async () => ({ default: (await import('./reply-text')).ReplyText }))
 
@@ -177,6 +178,7 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
             <>
               {card.reason != null && <p dir="auto" className="text-xs text-destructive">{card.reason}</p>}
               {card.report != null && <Report text={card.report} />}
+              <WorkFacts brief notVerified={card.not_verified ?? null} range={card.range ?? null} />
               {saved.length > 0 && <div className="text-xs">
                 <p className="font-medium text-muted-foreground">{say('savedFiles')}</p>
                 <ul>{saved.map(path => <li key={path} dir="ltr" className="break-all font-mono">{path}</li>)}</ul>

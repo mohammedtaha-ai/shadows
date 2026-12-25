@@ -3,7 +3,7 @@
 // the OpenAPI document's `/api/subscribe` entry); OpenAPI cannot type them, so
 // they are checked here, and a frame that does not match is a protocol error.
 
-import type { AgentNotice, AgentReplyNotice, AttemptNotice, RecheckNotice, TaskConflict } from '@/api/runs'
+import type { AgentNotice, AgentReplyNotice, AttemptNotice, AttemptRange, RecheckNotice, TaskConflict } from '@/api/runs'
 import type { AccountLimits, Choice, SessionChoices } from '@/api/sessions'
 import type {
   CallKind,
@@ -184,6 +184,10 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
     left_files: Array.isArray(value.left_files) && value.left_files.every((f) => typeof f === 'string')
       ? (value.left_files as string[])
       : null,
+    ...(Array.isArray(value.not_verified) && value.not_verified.every(line => typeof line === 'string')
+      ? { not_verified: value.not_verified as string[] } : {}),
+    ...(isRecord(value.range) && Array.isArray(value.range.commits) && Array.isArray(value.range.changed_tests)
+      ? { range: value.range as unknown as AttemptRange } : {}),
     // Core's snapshot of the conflict, kept whole; the notice only draws it.
     ...(isRecord(value.conflict) ? { conflict: value.conflict as unknown as TaskConflict } : {}),
   }

@@ -7,6 +7,7 @@ import { workflowsMessages } from './messages'
 
 const COUNTS = [
   ['passed', 'countPassed', undefined],
+  ['proved_nothing', 'countNoTest', 'text-warning'],
   ['failed', 'countFailed', 'text-destructive'],
   ['timed_out', 'countTimedOut', 'text-warning'],
   ['inconclusive', 'countInconclusive', 'text-warning'],

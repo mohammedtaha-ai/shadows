@@ -7,7 +7,7 @@ import type { Person } from '@/api/person'
 import type { DesignElement } from '@/api/project-state'
 import { type Attempt, type AttemptBrief, type TaskRun, taskRunQuery } from '@/api/runs'
 import {
-  agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, taskProgress, userEntry,
+  agentEntry, attemptChecksFixture, attemptFixture, planFixture, planTask, planUsageFixture, runningOperation, taskProgress, userEntry,
 } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
@@ -20,19 +20,12 @@ afterEach(() => {
   app = null
 })
 
-function attempt(extra: Partial<Attempt> = {}): Attempt {
-  return {
-    id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
-    operation_id: null, harness: 'claude-code', model: 'fake-large', effort: 'high',
-    state: 'running', started_at: '2026-11-08T10:00:00Z',
-    ended_at: null, commit: null, reason: null, report: null, addition: null,
-    origin: extra.addition == null ? 'start' : 'planner', ...extra,
-  }
-}
+const attempt = (extra: Partial<Attempt> = {}) => attemptFixture({ effort: 'high', ...extra })
 
 function taskRun(extra: Partial<TaskRun> = {}): TaskRun {
   return {
-    task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_reason: null, latest: null, needs: [],
+    task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
+    no_longer_holds: false, done_reason: null, latest: null, needs: [],
     start: { clash: [], allowed: true, code: null, reason: null },
     executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
     ...extra,
@@ -84,6 +77,7 @@ describe('the task page', () => {
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('passed', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test', './internal/service/...'], folder: '.',
       reported: 'not_run', reported_note: 'Shared build was busy', outcome: 'passed', matches: false,
+      proved_nothing: false, checked_commit: 'same',
       exit_code: 0, head_before: 'abc123', head_after: 'abc123', output: '<b>PASS</b>',
       truncated: true, started_at: 'now', finished_at: 'later',
     }], { head: 'abc123' })
@@ -110,6 +104,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 3, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'failed',
+      proved_nothing: false, checked_commit: 'same',
       output: 'T3 promises refresh_token in backend/auth/service.py; the code does not have it.',
       truncated: false, started_at: 'now', finished_at: 'later',
     }])
@@ -130,6 +125,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 2, id: 'contract', by_shadows: false, run: ['npm', 'run', 'contract'], reported: 'passed',
+      proved_nothing: false, checked_commit: 'same',
       matches: false, outcome: 'failed', truncated: false, started_at: 'now', finished_at: 'later',
     }])
     const a = (app = await startApp(PAGE, routes))
@@ -149,7 +145,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = () => Response.json(attemptChecksFixture(finished ? 'passed' : 'waiting', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test'], reported: 'passed',
-      outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
+      proved_nothing: finished ? false : null, checked_commit: finished ? 'same' : null, outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
     }]))
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)
@@ -666,7 +662,8 @@ describe('the task page', () => {
     expect(a.text()).not.toContain("Waiting for the Planner's judgment")
   })
 
-  const confirmation = (state: NonNullable<TaskRun['confirmation']>['state']) => ({ state, head: null, waiting_for: null })
+  const confirmation = (state: NonNullable<TaskRun['confirmation']>['state']) =>
+    ({ state, head: null, waiting_for: null, checked_commit: null })
   it.each([
     ['a commit nobody judged', { latest: attempt({ state: 'committed' }) }, 'Waits for review', 'تنتظر المراجعة'],
     ['a commit whose check did not pass', { latest: attempt({ state: 'committed' }), confirmation: confirmation('not_passed') },
@@ -674,6 +671,14 @@ describe('the task page', () => {
     ['a task done over a check that did not pass',
       { done: true, latest: attempt({ state: 'committed' }), confirmation: confirmation('not_passed') },
       'Done, but a check did not pass', 'مكتملة، ولم ينجح فحص'],
+    ['a done task whose check failed in a later recheck',
+      { done: true, stands_over: 'passed', no_longer_holds: true, latest: attempt({ state: 'committed' }) },
+      'Done, but a check did not pass', 'مكتملة، ولم ينجح فحص'],
+    ['a task done over checks that proved nothing', { done: true, stands_over: 'proved_nothing', latest: attempt({ state: 'committed' }) },
+      'Done, not proved', 'مكتملة بلا إثبات'],
+    ['a task the person marked with no commit', { done: true, stands_over: 'no_commit' }, 'Done, not proved', 'مكتملة بلا إثبات'],
+    ['a task done over checks that proved only part', { done: true, stands_over: 'partly_proved', latest: attempt({ state: 'committed' }) },
+      'Done, partly proved', 'مكتملة، وثبت بعضها'],
     ['a divided task whose own checks did not pass', { closing: { state: 'not_passed', checks: [] } },
       'A check did not pass', 'لم ينجح فحص'],
     ['an attempt a restart cut', { latest: attempt({ state: 'interrupted' }) }, 'Cut by a restart', 'قطعتها إعادة التشغيل'],

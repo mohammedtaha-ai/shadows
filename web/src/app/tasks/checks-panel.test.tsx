@@ -12,6 +12,7 @@ afterEach(() => { app?.unmount(); app = undefined })
 const check: CheckResult = {
   for_task: 1, id: 'build', by_shadows: false, run: ['go', 'test'], folder: null,
   reported: 'passed', reported_note: null, outcome: 'passed', matches: true, exit_code: 0,
+  proved_nothing: false, checked_commit: 'same',
   head_before: '123abcd89', head_after: '123abcd89', output: null, truncated: false,
   started_at: '2026-12-07T10:00:00Z', finished_at: '2026-12-07T10:01:00Z',
 }
@@ -43,15 +44,32 @@ it.each([
   await until(() => a.text().includes(label))
 })
 
-// Core counts a contract check that could not run as passed; the page never says so above its "not run" row.
-const contract = { ...check, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'not_run' as const }
+const contract = { ...check, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'not_run' as const, proved_nothing: true }
+const idle = { ...check, id: 'unit', proved_nothing: true }
+const headline = () => document.querySelector('section[aria-label="Checks"] [role="status"]')
 it.each([
-  ['its only check did not run', [contract], 'Nothing was proved: no check ran'],
-  ['one of its checks did not run', [check, contract], 'Not every check ran: 1 passed, 1 not run at 123abcd'],
-])('does not call an attempt passed when %s', async (_name, checks, headline) => {
-  const a = await open(() => ({ confirmation: { state: 'passed', waiting_for: null, head: '123abcd89' }, checks }))
-  await until(() => a.text().includes('Confirmed: not run'))
-  expect(document.querySelector('section[aria-label="Checks"] [role="status"]')?.textContent).toBe(headline)
+  ['nothing was proved', 'proved_nothing', [idle, contract],
+    'Nothing was proved at the reported commit 123abcd: no check failed, and none tested anything'],
+  ['only part was proved', 'partly_proved', [check, idle],
+    'Partly proved at the reported commit 123abcd: some checks passed, and the others tested nothing'],
+])('never calls an attempt passed when %s', async (_name, state, checks, words) => {
+  const a = await open(() => ({ confirmation: { state, waiting_for: null, head: '123abcd89', checked_commit: 'same' }, checks }))
+  await until(() => a.text().includes('Confirmed: ended well, but ran no test'))
+  expect(headline()?.textContent).toBe(words)
+  expect(headline()?.className).not.toContain('success')
+  const row = [...a.container.querySelectorAll('li')].find(item => item.querySelector('h4')?.textContent === 'T1 · unit')
+  expect(row?.querySelector('[class*="success"]')).toBeNull()
+})
+
+it.each([
+  ['at one other commit', '123abcd89', 'Passed at 123abcd (not the reported commit)'],
+  ['at several', null, 'Passed (not every check ran at the reported commit)'],
+])('a pass %s is not told as a pass of the reported one', async (_name, head, words) => {
+  const a = await open(() => ({ confirmation: { state: 'passed', waiting_for: null, head, checked_commit: 'another' },
+    checks: [{ ...check, checked_commit: 'another' }] }))
+  await until(() => a.text().includes('Ran at another commit than the reported one'))
+  expect(headline()?.textContent).toBe(words)
+  expect(headline()?.className).not.toContain('success')
 })
 
 it('shows the distinct and moved HEADs on their check rows', async () => {

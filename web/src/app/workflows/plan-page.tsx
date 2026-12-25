@@ -332,6 +332,9 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
   const rows = progress.data
   const count = plan.tasks.length
   const done = rows?.filter((t) => t.done).length
+  // The bar is green only as far as the done marks hold.
+  const holds = plan.tasks.filter(item => progressState(progress, item.number) === 'done').length
+  const share = (n: number) => `${count === 0 ? 0 : (n / count) * 100}%`
   return (
     <section aria-label={t('progressLabel')} className="min-w-52 space-y-1.5">
       <p className="text-xs tabular-nums">
@@ -339,9 +342,9 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
       </p>
       <div role="progressbar" aria-label={t('tasksDone')} aria-valuemin={0} aria-valuemax={count}
         aria-valuenow={done}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-accent-line/20">
-        <div className="h-full bg-success"
-          style={{ width: done === undefined || count === 0 ? '0%' : `${(done / count) * 100}%` }} />
+        className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-accent-line/20">
+        <div className="h-full bg-success" style={{ width: share(holds) }} />
+        <div className="h-full bg-muted-foreground/60" style={{ width: share((done ?? holds) - holds) }} />
       </div>
       <div className="flex flex-wrap gap-1">
         {plan.tasks.map((item) => {

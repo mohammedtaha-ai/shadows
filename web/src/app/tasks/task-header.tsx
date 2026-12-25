@@ -19,6 +19,8 @@ import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
 import { AttemptEnd } from './attempt-end'
 import { ExecutorLimits } from './executor-limits'
+import { BeforeDone } from './before-done'
+import { DoneMark } from './done-mark'
 import { TaskWhere } from '@/app/works'
 
 function needName(need: Need): string {
@@ -27,7 +29,7 @@ function needName(need: Need): string {
 
 /** What a person sees of the task before any tab: where it is, what it waits on, and its three actions. */
 export function TaskHeader({ projectId, workflowId, version, planTitle, task, title, writes, run, error, busy,
-  onStart, onStop, onDone }: {
+  onStart, onStop, onDone, onReport }: {
   projectId: string
   workflowId: string
   version: number
@@ -42,6 +44,7 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
   onStart: (withoutSaved: boolean) => void
   onStop: (attemptId: string) => void
   onDone: (done: boolean, reason?: string) => void
+  onReport: () => void
 }) {
   const t = useMessages(tasksMessages)
   const handedBack = stoppedOnAdditionCap(run)
@@ -64,7 +67,8 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
         <h1 className="text-xl font-semibold tracking-tight"><TaskName task={task} title={title} /></h1>
         <TaskStateMark pill state={divided ? progressState(progress, task) : taskState({ done: run.done, attempt: run.latest?.state ?? null, handedBack,
           // A divided task has no attempt to check: it runs its own checks after its parts.
-          checks: run.closing?.state ?? run.confirmation?.state })} />
+          checks: run.closing?.state ?? run.confirmation?.state,
+          standsOver: run.stands_over, noLongerHolds: run.no_longer_holds })} />
         {awaitingJudgment(run) && !run.author_waiting && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
         {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
@@ -87,6 +91,10 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
           ))}
         </ul>
       )}
+      {!run.done && run.latest?.state === 'committed' &&
+        <BeforeDone attempt={run.latest} confirmation={run.confirmation} onReport={onReport} />}
+      <DoneMark run={run} projectId={projectId} workflowId={workflowId} busy={busy}
+        onKeep={() => { onDone(true, run.done_reason ?? undefined) }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {running && run.latest !== null ? (
           <StopExecutor key={run.latest.id} task={task} busy={busy} stop={() => onStop(run.latest!.id)} />

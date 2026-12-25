@@ -67,7 +67,8 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
       <TaskHeader projectId={projectId} workflowId={workflowId} version={version} planTitle={plan.data.title} task={taskNumber}
         title={planTask.title} writes={planTask.writes} run={run.data} error={actionError} busy={busy}
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
-        onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
+        onDone={(value, reason) => { done.mutate({ done: value, reason }) }}
+        onReport={() => { setSelected(null); setTab('Report') }} />
       <div className="mx-auto w-full max-w-5xl px-4 pb-3 empty:hidden sm:px-8">
         <ReadLine read={run} reading={t('taskLoading')} unread={t('taskUnread')} />
       </div>

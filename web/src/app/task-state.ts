@@ -1,11 +1,12 @@
 // One job: where a task stands, told in one word, one icon and one tone wherever a page names it.
 
 import {
-  Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleQuestionMark, CircleStop, CircleX, Eye, GitCommitHorizontal,
+  Check, Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleQuestionMark, CircleStop, CircleX, Eye, GitCommitHorizontal,
   LoaderCircle, type LucideIcon, RotateCcw, UserRound,
 } from 'lucide-react'
-import type { AttemptState, Confirmation } from '@/api/runs'
+import type { AttemptState, Confirmation, StandsOver } from '@/api/runs'
 import { partOf } from '@/api/task-label'
+import type { TaskProgress } from '@/api/workflows'
 import { useMessages } from '@/i18n'
 import { taskStateMessages } from './task-state-messages'
 
@@ -14,6 +15,8 @@ export type TaskState =
   | 'handed_back' | 'done' | 'done_unpassed'
   /** A divided task some of whose parts began, and none runs now. */
   | 'begun'
+  /** Marked done with nothing behind the mark, or with checks of which only some proved anything. */
+  | 'done_unproved' | 'done_partly'
   /** Its progress has no answer yet, or the read of it failed: neither says anything of the task. */
   | 'unread' | 'unreadable'
 
@@ -23,14 +26,31 @@ export interface TaskFacts {
   attempt: AttemptState | null
   /** Shadows' own run of its checks, where the page has it. */
   checks?: Confirmation['state'] | null
+  /** What a done mark was made over; null where the page has not read it. */
+  standsOver?: StandsOver | null
+  /** It is marked done and a check of it did not pass in the project's last recheck. */
+  noLongerHolds?: boolean
   /** The Planner may add no more to it, so the person decides. */
   handedBack?: boolean
 }
 
+/** A done mark is somebody's word: only one that checks stand behind, its own or its parts', reads plainly
+ * done. A mark older than the record of it is not known to stand over nothing, so it stays done. */
+function doneState(over: StandsOver | null): TaskState {
+  switch (over) {
+    case 'not_passed': return 'done_unpassed'
+    case 'partly_proved': return 'done_partly'
+    case 'proved_nothing': case 'unchecked': case 'no_checks': case 'no_commit': return 'done_unproved'
+    case 'passed': case 'parts': case 'unknown': case null: return 'done'
+  }
+}
+
 /** A commit is work nobody judged yet: it is never told as a success. */
-export function taskState({ done, attempt, checks, handedBack = false }: TaskFacts): TaskState {
+export function taskState({
+  done, attempt, checks, standsOver = null, noLongerHolds = false, handedBack = false,
+}: TaskFacts): TaskState {
   const unpassed = checks === 'not_passed'
-  if (done) return unpassed ? 'done_unpassed' : 'done'
+  if (done) return unpassed || noLongerHolds ? 'done_unpassed' : doneState(standsOver)
   switch (attempt) {
     // A divided task runs no attempt of its own, yet its own checks can fail after its parts.
     case null: return unpassed ? 'check_failed' : 'not_started'
@@ -40,12 +60,9 @@ export function taskState({ done, attempt, checks, handedBack = false }: TaskFac
   }
 }
 
-/** Where a task stands by a plan's progress read, an unanswered or failed read included. A done task whose
- * later check did not pass says so. A divided task runs no attempt of its own, so its parts say whether it began. */
-export function progressState(
-  read: { data: readonly { task: number; done: boolean; no_longer_holds?: boolean; state: AttemptState | null }[] | undefined; error: unknown },
-  task: number,
-): TaskState {
+/** Where a task stands by a plan's progress read, an unanswered or failed read included. A divided task runs no
+ * attempt of its own, so its parts say whether it began. */
+export function progressState(read: { data: readonly TaskProgress[] | undefined; error: unknown }, task: number): TaskState {
   if (read.data === undefined) return read.error == null ? 'unread' : 'unreadable'
   const row = read.data.find(entry => entry.task === task)
   if (row !== undefined && !row.done && row.state === null) {
@@ -53,7 +70,8 @@ export function progressState(
     if (parts.some(part => part.state === 'running')) return 'working'
     if (parts.some(part => part.done || part.state !== null)) return 'begun'
   }
-  return row === undefined ? 'unreadable' : taskState({ done: row.done, attempt: row.state, checks: row.no_longer_holds ? 'not_passed' : null })
+  return row === undefined ? 'unreadable'
+    : taskState({ done: row.done, attempt: row.state, standsOver: row.stands_over, noLongerHolds: row.no_longer_holds })
 }
 
 type Tone = 'quiet' | 'active' | 'attention' | 'bad' | 'good'
@@ -72,6 +90,8 @@ export const TASK_STATE_LOOK: Record<TaskState, Look> = {
   handed_back: { icon: UserRound, tone: 'attention' },
   done: { icon: CircleCheck, tone: 'good' },
   done_unpassed: { icon: CircleAlert, tone: 'attention' },
+  done_unproved: { icon: Check, tone: 'quiet' },
+  done_partly: { icon: Check, tone: 'quiet' },
   unread: { icon: CircleDashed, tone: 'quiet' },
   unreadable: { icon: CircleQuestionMark, tone: 'attention' },
 }

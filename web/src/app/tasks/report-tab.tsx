@@ -9,6 +9,7 @@ import { useMoment } from '../moment'
 import { AttemptMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
 import { SpentLine } from '../spent-line'
+import { WorkFacts } from '../work-facts'
 import { BriefPanel } from './brief-panel'
 import { ConflictPanel } from './conflict-panel'
 import { ChecksPanel } from './checks-panel'
@@ -59,6 +60,7 @@ function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage
           <p dir="auto" aria-label={t('reportExecutor')} className="whitespace-pre-wrap break-words">{a.report}</p>
         </div>
       )}
+      {a.state === 'committed' && <WorkFacts notVerified={a.not_verified ?? null} range={a.range ?? null} />}
       {a.reason !== null && <p dir="auto" className="text-destructive-foreground">{a.reason}</p>}
       {a.state === 'committed' && <ChecksPanel attemptId={a.id} projectId={a.project_id} />}
       <div id={detailsId} role="region" aria-label={t('reportDetailsFor', { n: a.number })} hidden={!open}>
