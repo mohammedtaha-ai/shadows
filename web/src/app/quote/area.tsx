@@ -83,7 +83,10 @@ export function QuoteArea({ speaker, children }: { speaker: string; children: Re
     setSelected(null)
     setOpened({ quote, anchor: selected.anchor, record })
   }
-  const toMessageBox = () => area.current?.querySelector<HTMLTextAreaElement>('[data-composer-input] textarea')?.focus()
+  // Not on a touch screen: the box's focus would raise the keyboard over the reply being read.
+  const toMessageBox = () => {
+    if (!window.matchMedia?.('(pointer: coarse)').matches) area.current?.querySelector<HTMLTextAreaElement>('[data-composer-input] textarea')?.focus()
+  }
   const close = () => { setOpened(null); toMessageBox() }
   const keep = (reply: string) => {
     if (opened === null) return

@@ -25,5 +25,6 @@ export function textOf(range: Range): string {
   selection.addRange(range)
   const text = selection.toString()
   selection.removeAllRanges()
-  return (text === '' ? range.toString() : text).replace(/^\s*\n|\s+$/g, '')
+  // A code block's frame leaves runs of empty lines behind.
+  return (text === '' ? range.toString() : text).replace(/\n{3,}/g, '\n\n').replace(/^\s*\n|\s+$/g, '')
 }
