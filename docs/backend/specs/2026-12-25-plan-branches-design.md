@@ -1,6 +1,6 @@
 # A branch and a pull request for each plan
 
-Decided with Mohammed, 2026-12-25. **Status: Core is built; the panel is not.**
+Decided with Mohammed, 2026-12-25. **Status: built, in Core and on the web.**
 
 Until now every executor commits on whichever branch is open in the project's folder. From here a plan's
 work stands on a branch of its own and reaches the main branch in one piece.

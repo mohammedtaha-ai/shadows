@@ -600,6 +600,7 @@ top bar, and the side panel beside it.
 | `web/src/app/sidebar/` | The list of the open part: projects, one project, AYLUL, Capabilities. Pinned and archived conversations live in this browser (`thread-marks.ts`) |
 | `web/src/app/project/` | A project's pages (`pages.ts` is the one list of them), its Overview and its Tasks |
 | `web/src/app/home/` | Home, the projects page, and what waits or runs across projects (`feed.ts`) |
+| `web/src/app/branches/` | A plan's branch, pull request and merge, as the Activity panel and the plan page show it |
 | `web/src/app/panels/` | The side panel on every project page. **A new panel is one entry in `registry.ts`**; `panel.ts` says what an entry is |
 | `web/src/app/command-palette/` | Ctrl/Cmd+K: any page, conversation, plan, project, panel or setting by name |
 
