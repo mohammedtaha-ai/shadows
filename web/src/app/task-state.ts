@@ -1,16 +1,19 @@
 // One job: where a task stands, told in one word, one icon and one tone wherever a page names it.
 
 import {
-  Circle, CircleAlert, CircleCheck, CircleDashed, CircleQuestionMark, CircleStop, CircleX, Eye, GitCommitHorizontal,
+  Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleQuestionMark, CircleStop, CircleX, Eye, GitCommitHorizontal,
   LoaderCircle, type LucideIcon, RotateCcw, UserRound,
 } from 'lucide-react'
 import type { AttemptState, Confirmation } from '@/api/runs'
+import { partOf } from '@/api/task-label'
 import { useMessages } from '@/i18n'
 import { taskStateMessages } from './task-state-messages'
 
 export type TaskState =
   | 'not_started' | 'working' | 'waits_for_review' | 'check_failed' | 'failed' | 'stopped' | 'interrupted'
   | 'handed_back' | 'done' | 'done_unpassed'
+  /** A divided task some of whose parts began, and none runs now. */
+  | 'begun'
   /** Its progress has no answer yet, or the read of it failed: neither says anything of the task. */
   | 'unread' | 'unreadable'
 
@@ -38,13 +41,18 @@ export function taskState({ done, attempt, checks, handedBack = false }: TaskFac
 }
 
 /** Where a task stands by a plan's progress read, an unanswered or failed read included. A done task whose
- * later check did not pass says so. */
+ * later check did not pass says so. A divided task runs no attempt of its own, so its parts say whether it began. */
 export function progressState(
   read: { data: readonly { task: number; done: boolean; no_longer_holds?: boolean; state: AttemptState | null }[] | undefined; error: unknown },
   task: number,
 ): TaskState {
   if (read.data === undefined) return read.error == null ? 'unread' : 'unreadable'
   const row = read.data.find(entry => entry.task === task)
+  if (row !== undefined && !row.done && row.state === null) {
+    const parts = read.data.filter(entry => partOf(entry.task)?.task === task)
+    if (parts.some(part => part.state === 'running')) return 'working'
+    if (parts.some(part => part.done || part.state !== null)) return 'begun'
+  }
   return row === undefined ? 'unreadable' : taskState({ done: row.done, attempt: row.state, checks: row.no_longer_holds ? 'not_passed' : null })
 }
 
@@ -55,6 +63,7 @@ export interface Look { icon: LucideIcon; tone: Tone }
 export const TASK_STATE_LOOK: Record<TaskState, Look> = {
   not_started: { icon: Circle, tone: 'quiet' },
   working: { icon: LoaderCircle, tone: 'active' },
+  begun: { icon: CircleDot, tone: 'active' },
   waits_for_review: { icon: Eye, tone: 'attention' },
   check_failed: { icon: CircleAlert, tone: 'bad' },
   failed: { icon: CircleX, tone: 'bad' },

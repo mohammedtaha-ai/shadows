@@ -353,6 +353,22 @@ describe('the plan page', () => {
     expect([1, 2, 3, 4, 5].map(card)).toEqual([undefined, undefined, undefined, undefined, undefined])
   })
 
+  it.each([
+    ['none began', {}, 'Not started'],
+    ['one runs', { state: 'running' }, 'Working'],
+    ['one is done and one waits', { state: 'committed', done: true }, 'Begun, not finished'],
+    ['one failed', { state: 'failed' }, 'Begun, not finished'],
+  ] as const)('tells a divided task, which no try of its own runs, by its parts: %s', async (_name, first, words) => {
+    const parts = [1_001_001, 1_001_002]
+    app = await startApp(PAGE, answers({
+      plan: planFixture({ state: 'Frozen', tasks: [planTask(1, 'Whole'), ...parts.map(n => planTask(n, `Part ${n}`, { part_of: 1 }))] }),
+      progress: [taskProgress(1), taskProgress(parts[0]!, first), taskProgress(parts[1]!)],
+    }))
+    const word = () => node(1)?.querySelector('[data-task-state]')?.textContent
+    await until(() => word() !== undefined && word() !== 'Not read yet')
+    expect(word()).toBe(words)
+  })
+
   // The line under the plan's title.
   const standing = () => [...document.querySelectorAll<HTMLElement>('[data-plan-standing] a, [data-plan-standing] button')]
 

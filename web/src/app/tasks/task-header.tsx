@@ -1,4 +1,6 @@
 import { partOf, taskLabel } from '@/api/task-label'
+import { planProgressQuery } from '@/api/workflows'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { cn } from 'cn'
@@ -12,7 +14,7 @@ import { StopExecutor } from '../conversation'
 import { useMessages } from '@/i18n'
 import { ErrorLine, RefusalReason } from '../error-line'
 import { TaskName } from '../task-name'
-import { taskState } from '../task-state'
+import { progressState, taskState } from '../task-state'
 import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
 import { AttemptEnd } from './attempt-end'
@@ -23,10 +25,11 @@ function needName(need: Need): string {
 }
 
 /** What a person sees of the task before any tab: where it is, what it waits on, and its three actions. */
-export function TaskHeader({ projectId, workflowId, planTitle, task, title, writes, run, error, busy,
+export function TaskHeader({ projectId, workflowId, version, planTitle, task, title, writes, run, error, busy,
   onStart, onStop, onDone }: {
   projectId: string
   workflowId: string
+  version: number
   planTitle: string
   task: number
   title: string
@@ -46,6 +49,9 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, writ
   const conflict = JSON.stringify([run.latest?.id, run.start.clash])
   // Its parts are listed below with where each stands.
   const needs = run.needs.filter(need => typeof need.task !== 'number' || partOf(need.task)?.task !== task)
+  // It runs no attempt of its own: its parts say where it stands, until its own checks or a done mark do.
+  const divided = needs.length < run.needs.length && !run.done && run.closing?.state !== 'not_passed'
+  const progress = useQuery({ ...planProgressQuery(workflowId, version), enabled: divided })
   const running = run.latest?.state === 'running'
   // Core numbers every start as a new attempt of the same task.
   const again = run.latest !== null && !run.done
@@ -55,7 +61,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, writ
         className="text-xs text-muted-foreground hover:underline">{planTitle}</Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold tracking-tight"><TaskName task={task} title={title} /></h1>
-        <TaskStateMark pill state={taskState({ done: run.done, attempt: run.latest?.state ?? null, handedBack,
+        <TaskStateMark pill state={divided ? progressState(progress, task) : taskState({ done: run.done, attempt: run.latest?.state ?? null, handedBack,
           // A divided task has no attempt to check: it runs its own checks after its parts.
           checks: run.closing?.state ?? run.confirmation?.state })} />
         {awaitingJudgment(run) && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}

@@ -6,7 +6,9 @@ import { ApiError } from '@/api/error'
 import type { Person } from '@/api/person'
 import type { DesignElement } from '@/api/project-state'
 import { type Attempt, type AttemptBrief, type TaskRun, taskRunQuery } from '@/api/runs'
-import { agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, userEntry } from '@/test/contract-fixtures'
+import {
+  agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, taskProgress, userEntry,
+} from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -673,6 +675,16 @@ describe('the task page', () => {
       a.unmount()
       app = null
     }
+  })
+
+  it('the_header_tells_a_divided_task_by_its_parts', async () => {
+    const parts = [1_001_001, 1_001_002]
+    const a = (app = await startApp(PAGE, answers({
+      taskRun: taskRun({ needs: parts.map(task => ({ task, title: 'A part', done: false })) }),
+      progress: [taskProgress(1), taskProgress(parts[0]!, { state: 'running' }), taskProgress(parts[1]!)],
+    })))
+    const word = () => a.container.querySelector('header [data-task-state]')?.textContent
+    await until(() => word() === 'Working')
   })
 
   it('an_arabic_page_says_why_start_is_refused_in_arabic_before_cores_text', async () => {

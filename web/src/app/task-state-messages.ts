@@ -5,6 +5,7 @@ export const taskStateMessages = defineMessages({
   en: {
     not_started: 'Not started',
     working: 'Working',
+    begun: 'Begun, not finished',
     waits_for_review: 'Waits for review',
     check_failed: 'A check did not pass',
     failed: 'Failed',
@@ -20,6 +21,7 @@ export const taskStateMessages = defineMessages({
   ar: {
     not_started: 'لم تبدأ',
     working: 'قيد التنفيذ',
+    begun: 'بدأت ولم تنتهِ',
     waits_for_review: 'تنتظر المراجعة',
     check_failed: 'لم ينجح فحص',
     failed: 'فشلت',
