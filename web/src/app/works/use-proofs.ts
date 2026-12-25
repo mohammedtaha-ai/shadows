@@ -4,9 +4,10 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { type Attempt, attemptChangesQuery, attemptChecksQuery, attemptsQuery, type TaskRun, taskRunQuery } from '@/api/runs'
 import { placeOf } from '@/api/work-modes'
 import { planQuery } from '@/api/workflows'
-import type { Work, WorkChanges } from '@/api/works'
+import { combinedChecksQuery, type Work, type WorkChanges } from '@/api/works'
+import { combinedRows } from './combined-run'
 import { type CheckRow, type Claim, claimsOf, sameCommit } from './evidence'
-import type { Proofs } from './verdict'
+import type { Came, Proofs } from './verdict'
 
 /** Which checks have run on the work's own result. */
 export type Checked = 'all_passed' | 'not_all_passed' | 'none'
@@ -18,6 +19,7 @@ type Reported = Attempt & {
 }
 
 export interface WorkProofs {
+  came: Came
   proofs: Proofs
   claims: readonly Claim[]
   /** Files outside what was agreed, from the project's folder. */
@@ -57,13 +59,22 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
   const checks = useQuery({ ...attemptChecksQuery(attempt?.id ?? '', work.project_id), enabled: attempt !== undefined })
   const touched = useQuery({ ...attemptChangesQuery(attempt?.id ?? '', false), enabled: reported })
 
-  const rows = (checks.data?.checks ?? []) as readonly CheckRow[]
+  const over = work.accepted_over != null
+  const combined = useQuery({ ...combinedChecksQuery(work.id), enabled: asked && (over || work.reason?.kind === 'checks_not_passed') })
+  const latest = combined.data
+  // A run from before this attempt ended judged other files.
+  const newest = latest != null && latest.finished_at !== null && Date.parse(latest.started_at) >= Date.parse(attempt?.ended_at ?? latest.started_at)
+    ? combinedRows(latest, work.id) : []
+  const alone = (checks.data?.checks ?? []) as readonly CheckRow[]
+  const rows = [...newest, ...alone.filter(row => !newest.some(({ for_task, id }) => for_task === row.for_task && id === row.id))]
   const agreed = plan.data?.tasks.find(entry => entry.number === number)
   const editedSince = changes?.uncommitted ?? []
   const confirming = checks.data?.confirmation.state
   const claims = agreed === undefined || (attempt !== undefined && checks.data === undefined) ? [] : claimsOf({
     task: agreed, rows, running: confirming === 'running' || confirming === 'waiting',
-    changedSince: editedSince.length > 0
+    // What was let in over its checks never reads as proven. Without the run it was over, all there is ran on other files.
+    over,
+    changedSince: (over && newest.length === 0) || editedSince.length > 0
       || (work.result !== null && attempt?.commit != null && !sameCommit(work.result, attempt.commit)),
   })
   // Without a list of files in the agreement, no file can be outside it.
@@ -72,11 +83,18 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
   const changedTests = attempt?.range?.changed_tests.map(test => test.path) ?? []
   const beyondUnread = reported && touched.data === undefined && touched.error !== null
 
-  const needed = attempt === undefined ? [plan, attempts] : reported ? [plan, attempts, checks, touched] : [plan, attempts, checks]
+  const own = attempt === undefined ? [plan, attempts] : reported ? [plan, attempts, checks, touched] : [plan, attempts, checks]
+  const needed = combined.isEnabled ? [...own, combined] : own
   const lost = [plan, attempts, checks].some(read => read.data === undefined && read.error !== null)
   const waiting = needed.some(read => read.data === undefined && read.error === null)
   const passed = rows.length > 0 && rows.every(row => row.outcome === 'passed')
+  const newestRun = run.data?.latest
+  const came: Came = !asked ? 'going'
+    : run.data === undefined ? run.error === null ? 'reading' : 'unread'
+    : newestRun == null || newestRun.state === 'running' || newestRun.id !== mine?.[0]?.id ? 'going'
+    : newestRun.state === 'committed' ? 'result' : 'stopped'
   return {
+    came,
     proofs: !asked || (plan.data !== undefined && agreed === undefined) ? 'none' : lost ? 'unread' : waiting ? 'reading'
       : { claims, beyond: beyondUnread ? 'unread' : outside.length > 0 || changedTests.length > 0 },
     claims, outside, beyondUnread, changedTests, editedSince, leftOut: changes?.left_out ?? [],

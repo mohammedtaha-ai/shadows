@@ -24,6 +24,18 @@ obligations:
     why: Green over a check that tested nothing is the one mistake a person cannot see.
     tested_by: [never calls a check that tested nothing a proof, counts nothing as proven while the checks cannot be read]
   - rule: >
+      The newest run speaks for a line: what a check said on the work's files together with the person's
+      stands before what it said on the work alone.
+    tested_by: [believes the newest run]
+  - rule: >
+      A result the person let in over checks that did not pass says so for good, with the checks and the
+      reason. It never reads as proven, also when it was taken back out or its copy was deleted.
+    tested_by: [never reads as proven once it was let in over its checks]
+  - rule: >
+      A state, a reason or a rule this page does not know is drawn as a plain row that names it, and
+      offers nothing.
+    tested_by: [draws a rule and a reason it does not know as plain rows]
+  - rule: >
       What an agent wrote after its result is named first, as left out by accepting. Nothing is weighed
       while the agent still works.
     why: A person who accepts believes they have everything they see.
@@ -32,6 +44,23 @@ obligations:
       Accept never sends before `prepare` has answered and the person has seen what comes in with the
       work. When the files moved meanwhile, it is put together again and asked again.
     tested_by: [shows what comes in with a work before it moves, puts it together again when the files moved meanwhile]
+  - rule: >
+      Over checks that did not pass a result goes in only by the person's own reason, sent with the run it
+      is over. It is offered only while that run was on the very files the dialog shows; otherwise the
+      checks run again.
+    why: A word given over one result must not cover another.
+    tested_by: [lets a result in over checks that did not pass only with the person’s reason, asks for the checks again]
+  - rule: >
+      "Done" and "in my folder" are two facts and stay two. A committed attempt nobody judged offers both in
+      one visit: the task is marked done, then the files are prepared and shown as for any accept. When the
+      second step fails the page says that the task is done and the files wait, and offers that step alone.
+      A result its checks do not all speak for is asked about before it is marked done.
+    why: Core sends a result on only once its task is done, and nothing else would tell the person.
+    tested_by: [takes a committed attempt nobody judged into the folder in one visit, says that the task is done and its files still wait, asks before it marks done]
+  - rule: >
+      No decision is offered before the page knows what it is about: whether there is a result, and what
+      its checks say.
+    tested_by: [waits for what the checks say before a result can be marked done]
   - rule: >
       Closing the dialog, or leaving the page, discards the prepared result, unless an accept may have
       reached Core: then the same prepared result is offered again under the same command.
@@ -54,6 +83,8 @@ obligations:
     why: Ports, databases, services, secrets and any path a command names are shared.
 
 agreements:
+  - between: [done-line.tsx of shared, review-page.tsx, DoneMark of app/tasks]
+    must: say who marked a task done, and over what, by the one line and its words
   - between: [held-word.ts, held-notice.tsx]
     must: say the same obstacle, one in a row's few words and one as a sentence with its files
   - between: [index.ts, review-page.tsx, works-page.tsx]
@@ -62,10 +93,6 @@ agreements:
       the lists of the home pages; the two pages are lazy routes.
 
 gaps:
-  - at: WorkActions
-    gap: >
-      That an accepted result is being checked is known only from the answer to this window's accept. A
-      reload shows the work as waiting until its checks end.
   - at: useProofs
     gap: >
       A work of a conversation has no agreed lines, so its review starts from the files.

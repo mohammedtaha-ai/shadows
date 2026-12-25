@@ -3,7 +3,7 @@
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { dialogButton, startApp, type TestApp, typeInto, until } from '@/test/test-app'
-import { preparedFixture, refused, workAnswers, workChangesFixture, workFixture } from '@/test/work-fixtures'
+import { combinedFixture, preparedFixture, refused, workAnswers, workChangesFixture, workFixture } from '@/test/work-fixtures'
 
 let app: TestApp | undefined
 beforeEach(() => { window.localStorage.clear() })
@@ -33,6 +33,8 @@ it('shows what comes in with a work before it moves, and moves it once however o
   await until(() => dialog()?.textContent.includes('It is built on these') === true)
   expect(dialog()!.textContent).toContain('orders.ts')
   expect(dialog()!.textContent).toContain('the checks run again first')
+  expect(dialog()!.textContent).toContain('the branch main')
+  expect(dialog()!.textContent).not.toContain('refs/')
   expect(sent('POST /api/works/accept')).toBe(0)
   const last = dialogButton('Accept')!
   act(() => { last.click(); last.click() })
@@ -107,7 +109,7 @@ it('names the files of a clash and takes them to the agent as words the person c
 it.each([
   ['the person’s own edits', { kind: 'your_edits', files: ['shop/cart.ts'] }, 'cart.ts'],
   ['an open program', { kind: 'files_in_use', files: ['shop/data.db'] }, 'data.db'],
-  ['a failed check', { kind: 'checks_not_passed', checks: ['T1/c2'] }, 'c2'],
+  ['a failed check', { kind: 'checks_not_passed', checks: ['T1/c2'], not_run: [], proved_nothing: [] }, 'c2'],
 ])('names what keeps a work out: %s', async (_, reason, name) => {
   await open({ ...workAnswers(), 'POST /api/works/accept': { kind: 'held', reason } })
   press('Accept')
@@ -115,6 +117,71 @@ it.each([
   press('Accept')
   await until(() => dialog()?.querySelector('[role="alert"]') != null)
   expect(dialog()!.textContent).toContain(name)
+})
+
+it('lets a result in over checks that did not pass only with the person’s reason, and names the run it is over', async () => {
+  await open({
+    ...workAnswers({ work: workFixture({ reason: { kind: 'checks_not_passed', checks: ['c2'], not_run: [], proved_nothing: [] } }) }),
+    'GET /api/works/k1/combined-checks': combinedFixture(),
+    'POST /api/works/accept': { kind: 'applied', commit: 'cccccccccccc', works: ['k1'] },
+  })
+  const over = 'Accept although they did not pass'
+  press('Accept')
+  await until(() => dialogButton(over) !== undefined)
+  expect(dialog()!.textContent).toContain('c2')
+  expect(dialog()!.textContent).toContain('orders.ts')
+  expect(dialogButton(over)!.disabled).toBe(true)
+  typeInto(dialog()!.querySelector('input')!, '  The shop opens tonight ')
+  await until(() => !dialogButton(over)!.disabled)
+  press(over)
+  await until(() => dialog() === null)
+  expect(app!.bodies.at(-1)).toMatchObject({ prepared: 'r0', despite: { run: 'run1', commit: 'dddddddddddd', reason: 'The shop opens tonight' } })
+  // What was put together only to be shown goes.
+  await until(() => sent('DELETE /api/works/prepared/r1') === 1)
+})
+
+it('asks for the checks again, and for no reason, once the files are others than the ones they ran on', async () => {
+  await open({
+    ...workAnswers({ work: workFixture({ reason: { kind: 'checks_not_passed', checks: ['c2'], not_run: [], proved_nothing: [] } }) }),
+    'GET /api/works/k1/combined-checks': combinedFixture({ tree: 'tree-0' }),
+    'POST /api/works/accept': { kind: 'checking' },
+  })
+  press('Accept')
+  await until(() => dialogButton('Accept') !== undefined)
+  expect(dialog()!.querySelector('input')).toBeNull()
+  press('Accept')
+  await until(() => sent('POST /api/works/accept') === 1)
+  expect(app!.bodies.at(-1)).toMatchObject({ prepared: 'r1', despite: null })
+})
+
+it('keeps the reason that was typed when letting it in failed', async () => {
+  await open({
+    ...workAnswers({ work: workFixture({ reason: { kind: 'checks_not_passed', checks: ['c2'], not_run: [], proved_nothing: [] } }) }),
+    'GET /api/works/k1/combined-checks': combinedFixture(),
+    'POST /api/works/accept': { kind: 'held', reason: { kind: 'your_edits', files: ['shop/cart.ts'] } },
+  })
+  press('Accept')
+  await until(() => dialog()?.querySelector('input') != null)
+  typeInto(dialog()!.querySelector('input')!, 'The shop opens tonight')
+  await until(() => !dialogButton('Accept although they did not pass')!.disabled)
+  press('Accept although they did not pass')
+  await until(() => dialog()?.textContent.includes('cart.ts') === true)
+  press('Try again')
+  await until(() => dialog()?.querySelector('input') != null)
+  expect(dialog()!.querySelector('input')!.value).toBe('The shop opens tonight')
+})
+
+it('says that a running agent is stopped before its work is rejected', async () => {
+  await open(workAnswers({ work: workFixture({ state: 'open', result: null, result_tree: null }) }))
+  press('Reject')
+  await until(() => dialog() !== null)
+  expect(dialog()!.textContent).toContain('is stopped first')
+})
+
+it('offers no way back to the agent for a conversation’s own work: its conversation is that way', async () => {
+  await open(workAnswers({ work: workFixture({ owner: { kind: 'thread', thread_id: 't1' } }) }))
+  expect(app!.button('Accept')).toBeDefined()
+  expect(app!.button('Send back')).toBeUndefined()
 })
 
 it('keeps the words of a send back that failed, through a reload, and sends them as the same command', async () => {

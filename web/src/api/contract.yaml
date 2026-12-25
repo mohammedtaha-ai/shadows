@@ -93,7 +93,9 @@ works:
   workDifferenceQuery: "(id, path) -> queryOptions<FileDifference>; GET /api/works/{work}/difference?path=, asked for only when the person opens the file"
   prepareWorks: "(projectId, works) -> Promise<Preparing>; nothing of the person's moves, so it carries no command id"
   discardPrepared: "(prepared) -> Promise<void>; what was prepared for a dialog the person closed"
+  combinedChecksQuery: "(id) -> queryOptions<CombinedChecks | null>; GET /api/works/{work}/combined-checks, the newest run on its files together with the person's; null when there was none"
   acceptPrepared, undoWork, rejectWork, deleteWork, sendBackWork, takeOverWork: "each takes the caller's command id; an outcome of kind held is an answer, not an error"
+  Despite: "what acceptPrepared sends over checks that did not pass: the run, its commit and the person's reason, with the prepared result that run was on; null leaves the result to its checks"
   workRefusal: "(error) -> WorkRefusal | null; the { code, reason, works, files } inside a 409, null for any other failure"
 work_modes:
   workModesQuery: "(projectId) -> queryOptions<WorkModes>; GET /api/projects/{id}/work-modes; WorkSettingsChanged reads it again"

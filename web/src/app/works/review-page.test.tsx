@@ -3,7 +3,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { startApp, type TestApp, until } from '@/test/test-app'
-import { attemptOfWork, checkFixture, checksOfWork, passedChecks, workAnswers, workChangesFixture, workFixture } from '@/test/work-fixtures'
+import { attemptOfWork, checkFixture, checksOfWork, combinedFixture, passedChecks, runOfWork, workAnswers, workChangesFixture, workFixture } from '@/test/work-fixtures'
 
 let app: TestApp | undefined
 afterEach(() => { app?.unmount(); app = undefined })
@@ -89,6 +89,69 @@ it('starts from the files when the work came from a conversation, and calls noth
   await until(() => section('Files') !== null)
   expect(app.text()).toContain('Nothing was agreed that a check can prove. Judge it by its files.')
   expect(section('Proven')).toBeNull()
+})
+
+it('believes the newest run: a check that failed together with the person’s files is not proven by its first run', async () => {
+  app = await startApp(page, {
+    ...workAnswers({ work: workFixture({ reason: { kind: 'checks_not_passed', checks: ['c2'], not_run: [], proved_nothing: [] } }) }),
+    'GET /api/works/k1/combined-checks': combinedFixture(),
+  })
+  await until(() => section('Look at these first') !== null)
+  expect(section('Look at these first')!.textContent).toContain('A wrong price is refused')
+  expect(section('Look at these first')!.textContent).toContain('expected 5, got 0')
+  expect(section('Proven')!.textContent).not.toContain('A wrong price is refused')
+  expect(app.text()).not.toContain('The checks prove everything that was agreed.')
+})
+
+it.each([
+  ['in the files', { state: 'applied', applied_commit: 'cccccccccccc' }], ['taken back out', { state: 'undone' }],
+] as const)('never reads as proven once it was let in over its checks: %s', async (_, over) => {
+  app = await startApp(page, {
+    ...workAnswers({ work: workFixture({ ...over, accepted_over: { checks: ['c2'], reason: 'The shop opens tonight', at: '2026-12-24T12:05:00Z' } }) }),
+    'GET /api/works/k1/combined-checks': null,
+  })
+  await until(() => section('Look at these first') !== null)
+  expect(app.text()).toContain('The shop opens tonight')
+  expect(section('Proven')).toBeNull()
+  expect(document.querySelector('h1')!.parentElement!.innerHTML).not.toContain('success')
+})
+
+it('says of each line what the run it was let in over came to, and proves none of them', async () => {
+  app = await startApp(page, {
+    ...workAnswers({ work: workFixture({ state: 'applied', applied_commit: 'cccccccccccc', accepted_over: { checks: ['c2'], reason: 'The shop opens tonight', at: '2026-12-24T12:05:00Z' } }) }),
+    'GET /api/works/k1/combined-checks': combinedFixture(),
+  })
+  await until(() => section('Look at these first') !== null)
+  const lines = [...section('Look at these first')!.querySelectorAll('li')].map(line => line.textContent)
+  expect(lines.find(line => line.includes('A wrong price is refused'))).toContain('Its check did not pass')
+  expect(lines.find(line => line.includes('The order is saved'))).toContain('Its check passed, and others of this work did not')
+  expect(section('Proven')).toBeNull()
+})
+
+it('still says after a reload that its checks are running, and offers no second accept', async () => {
+  app = await startApp(page, workAnswers({ work: workFixture({ reason: { kind: 'checking' } }) }))
+  await until(() => app!.text().includes('It comes in by itself if they pass'))
+  expect(app.button('Accept')).toBeUndefined()
+})
+
+it.each([
+  ['passed', undefined], ['not_passed', 'A check of it had not passed.'], ['proved_nothing', 'Its checks proved nothing.'], ['no_checks', 'It has no checks.'],
+])('says of a done mark only what its checks had said: %s', async (over, words) => {
+  app = await startApp(page, { ...workAnswers(),
+    'GET /api/workflows/w1/versions/1/tasks/1': runOfWork({ done: true, done_by: 'person', done_at: '2026-12-24T12:00:00Z', stands_over: over }) })
+  const mark = () => document.querySelector('[data-done-mark]')?.textContent ?? ''
+  await until(() => mark() !== '')
+  expect(mark()).toContain('Marked done by you')
+  if (words !== undefined) expect(mark()).toContain(words)
+  else expect(mark()).not.toContain('check')
+})
+
+it('draws a rule and a reason it does not know as plain rows', async () => {
+  app = await startApp(page, workAnswers({ work: workFixture({ reason: { kind: 'policy', rule: { rule: 'full_moon' } } as never }) }))
+  await until(() => app!.text().includes('full_moon'))
+  app.unmount()
+  app = await startApp(page, workAnswers({ work: workFixture({ reason: { kind: 'another' } as never }) }))
+  await until(() => app!.text().includes('another'))
 })
 
 it('counts nothing as proven while the checks cannot be read, and reads them again when asked', async () => {

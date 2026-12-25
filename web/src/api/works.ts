@@ -2,6 +2,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import type { FileDifference } from './code'
 import { ApiError, retryLost } from './error'
+import type { CheckResult } from './runs'
 import { writeSaved } from './saved-answer'
 import { client, unwrap, unwrapEmpty } from './transport'
 
@@ -32,24 +33,33 @@ export interface Work {
   /** Why a ready result waits, or why a step could not be settled. */
   reason: Held | null
   applied_commit: string | null
+  /** The person let it in over checks that did not pass. It stays when the work is taken back out or deleted. */
+  accepted_over: AcceptedOver | null
   deleted: Deleted | null
   created_at: string
   updated_at: string
 }
 
+export interface AcceptedOver { checks: string[]; reason: string; at: string }
+
 /** A rule of the person's policy that a result does not meet. */
 export type PolicyRule =
-  | { rule: 'no_policy' | 'unreadable' }
+  | { rule: 'no_policy' | 'unreadable' | 'not_known' | 'changed_after_report' | 'done_over_failure' }
   | { rule: 'incomplete'; missing: string }
   | { rule: 'sensitive'; path: string; pattern: string }
   | { rule: 'outside_project' | 'binary' | 'dependencies'; path: string }
   | { rule: 'too_many_files'; files: number; limit: number }
   | { rule: 'too_many_lines'; lines: number; limit: number }
+  | { rule: 'takes_others'; works: string[] }
+  | { rule: 'unproven'; items: string[] }
+  | { rule: 'tests_changed'; paths: string[] }
 
 export type Held =
   | { kind: 'conflict' | 'your_edits' | 'files_in_use'; files: string[] }
-  | { kind: 'checks_not_passed'; checks: string[] }
-  | { kind: 'no_checks' }
+  /** `not_run` and `proved_nothing` are among `checks`. */
+  | { kind: 'checks_not_passed'; checks: string[]; not_run: string[]; proved_nothing: string[] }
+  /** `checking` waits for its checks, not for the person. */
+  | { kind: 'no_checks' | 'checking' }
   | { kind: 'policy'; rule: PolicyRule }
   | { kind: 'failed'; message: string }
 
@@ -93,6 +103,33 @@ export interface Prepared {
   files: WorkFile[]
 }
 
+/** The checks of a prepared result's works, run on their files together with the person's. */
+export interface CombinedChecks {
+  id: string
+  /** The prepared result they ran on, and its commit and files as one id. */
+  prepared: string
+  commit: string
+  tree: string
+  started_at: string
+  /** Null while they run, and for good when Shadows stopped before they ended. */
+  finished_at: string | null
+  checks: {
+    work: string
+    workflow_id: string
+    task: number
+    id: string
+    run: string[]
+    outcome: NonNullable<CheckResult['outcome']>
+    proved_nothing: boolean
+    exit_code: number | null
+    output: string
+    truncated: boolean
+  }[]
+}
+
+/** The person's word over one run that did not pass. */
+export interface Despite { run: string; commit: string; reason: string }
+
 export type Preparing = { kind: 'ready'; prepared: Prepared } | { kind: 'conflict'; work: string; files: string[] }
 export type Accepting = { kind: 'applied'; commit: string; works: string[] } | { kind: 'held'; reason: Held } | { kind: 'checking' }
 export type Undoing = { kind: 'undone'; commit: string | null } | { kind: 'held'; reason: Held }
@@ -114,6 +151,7 @@ const workKeys = {
   list: (projectId: string) => ['works', 'list', projectId] as const,
   one: (id: string) => ['works', 'one', id] as const,
   changes: (id: string) => ['works', 'one', id, 'changes'] as const,
+  combined: (id: string) => ['works', 'one', id, 'combined-checks'] as const,
   difference: (id: string, path: string) => ['works', 'one', id, 'difference', path] as const,
 }
 
@@ -149,6 +187,14 @@ export function workDifferenceQuery(id: string, path: string) {
   })
 }
 
+/** The newest run on the combined files; null when there was none. */
+export function combinedChecksQuery(id: string) {
+  return queryOptions({
+    queryKey: workKeys.combined(id), retry: retryLost,
+    queryFn: () => unwrap(get<CombinedChecks | null>('/api/works/{work}/combined-checks', { params: { path: { work: id } } })),
+  })
+}
+
 /** Combines works with the person's branch, aside. It moves nothing of theirs, so it needs no command. */
 export function prepareWorks(projectId: string, works: string[]): Promise<Preparing> {
   return unwrap(post<Preparing>('/api/projects/{id}/works/prepare', { params: { path: { id: projectId } }, body: { works } }))
@@ -159,8 +205,9 @@ export function discardPrepared(prepared: string): Promise<void> {
   return unwrapEmpty(remove('/api/works/prepared/{prepared}', { params: { path: { prepared } } }))
 }
 
-export function acceptPrepared(commandId: string, prepared: string): Promise<Accepting> {
-  return unwrap(post<Accepting>('/api/works/accept', { params: {}, body: { command_id: commandId, prepared } }))
+/** `despite` names the run that did not pass and the prepared result it ran on; null leaves it to the checks. */
+export function acceptPrepared(commandId: string, prepared: string, despite: Despite | null): Promise<Accepting> {
+  return unwrap(post<Accepting>('/api/works/accept', { params: {}, body: { command_id: commandId, prepared, despite } }))
 }
 
 export function undoWork(id: string, commandId: string): Promise<Undoing> {

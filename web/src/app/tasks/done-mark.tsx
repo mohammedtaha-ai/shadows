@@ -2,32 +2,20 @@
 
 import { Link } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
-import type { DoneBy, StandsOver, TaskRun } from '@/api/runs'
+import type { TaskRun } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
-import { useMoment } from '../moment'
+import { DoneLine } from '../done-line'
 import { proofMessages } from '../proof-messages'
-
-const BY = {
-  person: 'byPerson', planner: 'byPlanner', external: 'byExternal', shadows: 'byShadows', carried: 'byCarried', unknown: 'byUnknown',
-} as const satisfies Record<DoneBy, string>
-
-const OVER = {
-  passed: 'overPassed', partly_proved: 'overPartly', proved_nothing: 'overNothing', not_passed: 'overNotPassed',
-  unchecked: 'overUnchecked', no_checks: 'overNoChecks', no_commit: 'overNoCommit', parts: 'overParts', unknown: 'overUnknown',
-} as const satisfies Record<StandsOver, string>
 
 export function DoneMark({ run, projectId, workflowId, busy, onKeep }: {
   run: TaskRun; projectId: string; workflowId: string; busy: boolean; onKeep: () => void
 }) {
   const t = useMessages(proofMessages)
-  const moment = useMoment()
-  const { done_by: by, done_at: at, stands_over: over, no_longer_holds: broken } = run
+  const { no_longer_holds: broken } = run
   if (!run.done) return null
   return <>
-    {by != null && <p data-done-mark className="mt-2 text-xs text-muted-foreground">
-      {t(BY[by])}{at !== null && <>{' · '}<time dateTime={at}>{moment(at)}</time></>}{over != null && <>{' · '}{t(OVER[over])}</>}
-    </p>}
+    <DoneLine run={run} className="mt-2 block text-xs text-muted-foreground" />
     {broken && <section data-no-longer-holds className="mt-3 max-w-2xl space-y-1.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs">
       <p className="flex items-start gap-1.5 font-medium text-warning"><CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />{t('noLonger')}</p>
       <p className="text-muted-foreground">{t('noLongerMore')}</p>

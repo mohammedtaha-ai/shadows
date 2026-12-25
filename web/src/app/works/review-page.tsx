@@ -6,7 +6,9 @@ import { placeOf } from '@/api/work-modes'
 import { type Work, workChangesQuery, workQuery } from '@/api/works'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
+import { DoneLine } from '../done-line'
 import { ReadLine } from '../read-line'
+import { AcceptedOverNote } from './accepted-over'
 import { Findings } from './findings'
 import { HeldNotice } from './held-notice'
 import { reviewMessages } from './review-messages'
@@ -39,24 +41,25 @@ export function ReviewPage() {
 
 function Review({ work }: { work: Work }) {
   const t = useMessages(reviewMessages)
-  const open = work.state === 'open' || work.state === 'opening'
-  const changes = useQuery({ ...workChangesQuery(work.id, open), enabled: work.state !== 'opening' && work.state !== 'deleted' })
+  const changes = useQuery({ ...workChangesQuery(work.id, work.state === 'open'), enabled: work.state !== 'opening' && work.state !== 'deleted' })
   const record = useProofs(work, changes.data)
-  const { attempt, run } = record
+  const { attempt, run, came } = record
+  // Its task's done mark sends a result on, so until then a finished one still stands as open.
+  const open = work.state === 'opening' || (work.state === 'open' && came !== 'result')
   const place = attempt === undefined ? {} : placeOf(attempt)
-  const verdict = verdictOf(work, record.proofs)
+  const verdict = verdictOf(work, record.proofs, came)
   const { owner, project_id: projectId } = work
   return (
     <>
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1 className="min-w-0 text-xl font-semibold tracking-tight"><WorkName work={work} /></h1>
-          <WorkStateMark work={work} />
+          <WorkStateMark work={work} finished={came === 'result'} />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {/* A work exists only where an agent has files of its own. */}
           <WhereLine projectId={projectId} folder={work.folder} where={{ mode: place.mode ?? 'isolated', from: place.mode_from ?? null }} />
-          {run !== undefined && <span>{t(!run.done ? 'notJudged' : 'stands_over' in run && run.stands_over != null ? 'judgedOver' : 'judgedRight')}</span>}
+          {run !== undefined && (run.done ? <DoneLine run={run} brief /> : <span>{t('notJudged')}</span>)}
           {owner.kind === 'task'
             ? <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" className={linkClass}
               params={{ projectId, workflowId: owner.workflow_id, version: String(owner.version), task: String(owner.task) }}>{t('toTask')}</Link>
@@ -64,8 +67,10 @@ function Review({ work }: { work: Work }) {
         </div>
       </header>
       <p aria-live="polite" className="text-lg leading-snug font-medium">{t(`verdict_${verdict}`)}</p>
-      {work.reason !== null && <HeldNotice prefix={work.prefix} reason={work.reason} />}
-      <WorkActions work={work} checked={record.checked} clear={verdict === 'proven'} />
+      {work.accepted_over != null && <AcceptedOverNote over={work.accepted_over} />}
+      {/* The verdict says all there is to say of checks that run. */}
+      {work.reason !== null && work.reason.kind !== 'checking' && <HeldNotice work={work} reason={work.reason} />}
+      <WorkActions work={work} checked={record.checked} verdict={verdict} came={came} done={run?.done === true} byRules={place.mode === 'autonomous'} />
       {work.state !== 'deleted' && <>
         {record.reads.length > 0 && <ReadLine read={record.reads} />}
         {owner.kind === 'thread' && <p className="text-sm text-muted-foreground">{t('noTask')}</p>}

@@ -7,10 +7,15 @@ import type { CheckResult } from '@/api/runs'
 import type { PlanTask } from '@/api/workflows'
 
 /** From the worst to the best: a line stands no better than the worst of its checks. */
-const ORDER = ['failed', 'proved_nothing', 'not_run', 'no_check', 'running', 'older_files', 'proven'] as const
+const ORDER = ['failed', 'proved_nothing', 'not_run', 'no_check', 'running', 'older_files', 'beside', 'proven'] as const
 export type Proof = (typeof ORDER)[number]
 
-export type CheckRow = CheckResult & { proved_nothing?: boolean | null; checked_commit?: 'same' | 'another' | null }
+export type CheckRow = CheckResult & {
+  proved_nothing?: boolean | null
+  checked_commit?: 'same' | 'another' | null
+  /** It ran on the work's files together with the person's. */
+  together?: boolean
+}
 
 export interface Claim {
   key: string
@@ -30,16 +35,18 @@ export interface Evidence {
   running: boolean
   /** The files are not the ones the checks saw: they were changed since. */
   changedSince: boolean
+  /** The person let the files in although others of these checks did not pass, so nothing here proves them. */
+  over?: boolean
 }
 
-function proofOf(row: CheckRow | undefined, { running, changedSince }: Evidence): Proof {
+function proofOf(row: CheckRow | undefined, { running, changedSince, over = false }: Evidence): Proof {
   if (row === undefined || row.outcome == null) return running ? 'running' : 'not_run'
   if (row.proved_nothing === true) return 'proved_nothing'
   if (row.outcome === 'not_run') return 'not_run'
   if (row.outcome !== 'passed') return 'failed'
   // Null: recorded before Shadows looked whether the command tested anything.
   if (row.proved_nothing !== false) return 'proved_nothing'
-  return changedSince || row.checked_commit === 'another' ? 'older_files' : 'proven'
+  return changedSince || row.checked_commit === 'another' ? 'older_files' : over ? 'beside' : 'proven'
 }
 
 const worst = (proofs: readonly Proof[]): Proof => ORDER.find(proof => proofs.includes(proof)) ?? 'no_check'

@@ -4,23 +4,44 @@ import type { Work } from '@/api/works'
 import type { Claim } from './evidence'
 
 export type Verdict =
-  | 'opening' | 'working' | 'applying' | 'applied' | 'undone' | 'rejected' | 'deleted'
+  | 'opening' | 'working' | 'stopped' | 'applying' | 'applied' | 'undone' | 'rejected' | 'deleted'
   /** What its checks say is being read, or could not be read. */
   | 'reading' | 'unread'
   /** Nothing was agreed that a check could prove: the files are what there is to judge by. */
   | 'files_only'
   | 'failed' | 'checking' | 'unproven' | 'partly' | 'beyond' | 'beyond_unread' | 'proven'
+  /** In the person's files by their word over its checks. */
+  | 'applied_over'
+  /** Its checks run, or did not pass, on its files together with the person's. */
+  | 'checking_together' | 'not_together'
+  /** From a newer Core than this page. */
+  | 'unknown'
 
 /** `beyond`: whether the result holds something nobody agreed on, or that this could not be read. */
 export type Proofs = 'reading' | 'unread' | 'none' | { claims: readonly Claim[]; beyond: boolean | 'unread' }
 
-export function verdictOf(work: Pick<Work, 'state' | 'applied_commit'>, proofs: Proofs): Verdict {
+/** What the work's own folder has come to, as its task's newest attempt says. */
+export type Came = 'going' | 'result' | 'stopped' | 'reading' | 'unread'
+
+export function verdictOf(work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over'>, proofs: Proofs, came: Came = 'going'): Verdict {
+  const inside = work.accepted_over == null ? 'applied' : 'applied_over'
   switch (work.state) {
-    case 'open': return 'working'
-    case 'deleted': return work.applied_commit === null ? 'deleted' : 'applied'
+    case 'open':
+      if (came === 'result') break
+      return came === 'going' ? 'working' : came
+    case 'applied': return inside
+    case 'deleted': return work.applied_commit === null ? 'deleted' : inside
+    case 'opening': case 'applying': case 'undone': case 'rejected': return work.state
     case 'ready': break
-    default: return work.state
+    default: return 'unknown'
   }
+  if (work.reason?.kind === 'checking') return 'checking_together'
+  const alone = proofsVerdict(proofs)
+  // What it proved on its own files says nothing against what happened on the person's.
+  return work.reason?.kind === 'checks_not_passed' && (alone === 'proven' || alone.startsWith('beyond')) ? 'not_together' : alone
+}
+
+function proofsVerdict(proofs: Proofs): Verdict {
   if (typeof proofs === 'string') return proofs === 'none' ? 'files_only' : proofs
   const { claims, beyond } = proofs
   const has = (proof: Claim['proof']) => claims.some(claim => claim.proof === proof)

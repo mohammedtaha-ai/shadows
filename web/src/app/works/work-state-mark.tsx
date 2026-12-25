@@ -6,9 +6,13 @@ import { TONE_CLASS } from '../task-state'
 import { LookIcon } from '../task-state-mark'
 import { standingOf, useWorkStandingWord, WORK_LOOK } from './work-state'
 
-export function WorkStateMark({ work }: { work: Pick<Work, 'state' | 'reason' | 'applied_commit'> }) {
+export function WorkStateMark({ work, finished = false }: {
+  work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over'>
+  /** Its agent committed a result that nobody has judged. */
+  finished?: boolean
+}) {
   const word = useWorkStandingWord()
-  const standing = standingOf(work)
+  const standing = standingOf(work, finished)
   const look = WORK_LOOK[standing]
   const tone = TONE_CLASS[look.tone]
   return (

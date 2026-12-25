@@ -52,6 +52,10 @@ export const draftPlace = (about: string) => DRAFT + about
 export const cardPlace = (threadId: string, about: string) => `${CARD}${threadId}:${about}`
 /** The place of what a person asks for when they send a work back to its agent. */
 export const workPlace = (workId: string) => `work:${workId}`
+/** The place of a person's reason for letting a work in over its checks. */
+export const overrulePlace = (workId: string) => `overrule:${workId}`
+/** The place of a person's reason for marking a work's task done over its checks. */
+export const donePlace = (workId: string) => `done:${workId}`
 /** The place of a project's setting that is typed and not saved yet; `part` names the field. */
 export const settingPlace = (projectId: string, part: string) => `${SETTING}${projectId}:${part}`
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000

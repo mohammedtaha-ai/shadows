@@ -15,11 +15,13 @@ import { whereMessages } from './where-messages'
 
 const linkClass = 'rounded-sm underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring'
 
-export function TaskWhere({ projectId, owner, run, writes }: {
+export function TaskWhere({ projectId, owner, run, writes, review = true }: {
   projectId: string
   owner: Extract<WorkOwner, { kind: 'task' }>
   run: Pick<TaskRun, 'latest' | 'executor' | 'start' | 'done'>
   writes: readonly string[]
+  /** Not where the page already leads to the work's review. */
+  review?: boolean
 }) {
   const t = useMessages(whereMessages)
   const home = useRef<HTMLDivElement>(null)
@@ -41,7 +43,7 @@ export function TaskWhere({ projectId, owner, run, writes }: {
     <div ref={home} tabIndex={-1} className="mt-2 space-y-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
       {place.mode !== undefined && <div>
         <WhereLine projectId={projectId} where={{ mode: place.mode, from: place.mode_from ?? null, grant: running ? grant : null }}>
-          {place.workspace_id != null && <Link to="/projects/$projectId/works/$workId" params={{ projectId, workId: place.workspace_id }} className={linkClass}>{t('review')}</Link>}
+          {review && place.workspace_id != null && <Link to="/projects/$projectId/works/$workId" params={{ projectId, workId: place.workspace_id }} className={linkClass}>{t('review')}</Link>}
         </WhereLine>
       </div>}
       {ahead && (next === undefined ? <ReadLine read={modes} reading={t('reading')} unread={t('unread')} narrow />

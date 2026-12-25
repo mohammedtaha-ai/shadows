@@ -19,6 +19,7 @@ const PROOF_LOOK: Record<Proof, Look> = {
   no_check: { icon: CircleHelp, tone: 'attention' },
   running: { icon: LoaderCircle, tone: 'active' },
   older_files: { icon: RotateCcw, tone: 'attention' },
+  beside: { icon: CircleDashed, tone: 'quiet' },
   proven: { icon: CircleCheck, tone: 'good' },
 }
 
@@ -64,6 +65,7 @@ function CheckFacts({ check }: { check: CheckRow }) {
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
       {check.by_shadows ? <span>{t('ownCheck')}</span> : <bdi dir="ltr" className="font-mono break-all text-foreground/90">{check.run.join(' ')}</bdi>}
       {commit != null && <span><Sentence text={t('at')} values={{ commit: commit.slice(0, 7) }} /></span>}
+      {check.together === true && <span>{t('together')}</span>}
       {check.finished_at != null && <span>{moment(check.finished_at)}</span>}
       {check.outcome === 'timed_out' ? <span>{t('timedOut')}</span>
         : check.exit_code != null && check.exit_code !== 0 && <span><Sentence text={t('exit')} values={{ code: check.exit_code }} /></span>}

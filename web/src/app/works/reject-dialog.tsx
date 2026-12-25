@@ -36,6 +36,7 @@ export function RejectDialog({ work, open, home, onClose }: {
     <DecisionDialog open={open} title={t('rejectTitle')} about={t('rejectAbout')} home={home} danger
       confirm={t(with_ ? 'rejectAll' : 'rejectNow')} confirming={t('rejecting')} pending={reject.pending}
       onConfirm={() => reject.press({ all: with_ })} onClose={() => { if (!reject.inDoubt) reject.forget(); onClose() }}>
+      {work.state === 'open' && <p>{t('rejectStops')}</p>}
       {with_ ? <div role="alert" className="space-y-1.5">
         <p>{t('rejectWith')}</p>
         <NameList label={words('worksLabel')} names={above.map(id => ({ key: id, name: <NamedWork projectId={work.project_id} id={id} /> }))} />
