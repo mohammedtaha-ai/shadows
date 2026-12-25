@@ -52,11 +52,20 @@ obligations:
       attempt with its last lines. A script only the repository's file holds is not run.
     tested_by: setup_runs_once_for_the_executors_and_a_failed_one_says_why
   - rule: >
+      A folder a work has of its own gets the same script, by the same rules, once there
+      (`ensure_setup_in`), whatever ran in the project's folder.
+    tested_by: a_works_own_folder_is_set_up_once_whatever_ran_in_the_projects
+  - rule: >
       A setup script an agent saves runs before no executor's turn until the person has run it
       from the page (`run_for_person`) or replaced it; the attempt ends with where to do that,
-      and the view says `setup_waits`. A save that leaves the script as it was changes nothing
-      about it, whoever saves. An agent may still run it itself, as it may run any command.
-    tested_by: [an_agents_setup_script_waits_for_the_person_once, a_setup_script_the_person_wrote_waits_for_nobody]
+      and the view's `setup_waits` names the script, the conversation it came from and since
+      when. The person allows the digest they were shown: a script saved since then is not run
+      on their word (`Stale`). A save that leaves the script as it was changes nothing about it,
+      whoever saves. An agent may still run it itself, as it may run any command.
+    tested_by:
+      - an_agents_setup_script_waits_for_the_person_once
+      - the_person_allows_the_script_they_read_and_no_newer_one
+      - a_setup_script_the_person_wrote_waits_for_nobody
   - rule: >
       A terminal is the person's own shell in the project's folder, with the project's values.
       It outlives the page that shows it and ends with its shell, its project or the daemon.

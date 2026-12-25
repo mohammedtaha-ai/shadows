@@ -140,11 +140,23 @@ pub struct EnvironmentView {
     /// Why `.shadows/environment.json` could not be read.
     pub file_error: Option<String>,
     /// An agent wrote the setup script of this machine and the person has not run it: no task
-    /// starts until they run it here, or change it. Absent when nothing waits.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    #[schema(required = false)]
-    pub setup_waits: bool,
+    /// runs it until they run it here, or change it. Absent when nothing waits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setup_waits: Option<SetupWaits>,
     pub runs: Vec<RunView>,
+}
+
+/// A setup script an agent wrote and the person has not run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct SetupWaits {
+    /// Names the script as it stands; running it for the person asks for this, so that only
+    /// what they read is run.
+    pub digest: String,
+    /// The conversation whose agent wrote it; absent for an agent connected from outside.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
 }
 
 /// What the project's files suggest. Nothing is saved.

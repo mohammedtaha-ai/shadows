@@ -19,7 +19,7 @@ pub use error::EnvironmentError;
 pub use model::{
     CommandKind, CommandLine, EnvironmentContent, EnvironmentEvent, EnvironmentSource,
     EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState, RunView, SetupScripts,
-    TerminalView, Variable,
+    SetupWaits, TerminalView, Variable,
 };
 pub use redact::Redactor;
 pub use run::EnvironmentWatch;
@@ -86,6 +86,9 @@ impl Environment {
             .filter(|name| EnvironmentValues::kept_from_agents(name))
             .cloned()
             .collect();
+        // The person releases the script they were shown, so the two are one here.
+        let shown = content.setup.here().map(Self::digest);
+        let (_, waits) = self.inner.store.setup(project).await?;
         Ok(EnvironmentView {
             source,
             revision,
@@ -99,7 +102,7 @@ impl Environment {
                 _ => "linux".into(),
             },
             file_error,
-            setup_waits: self.setup_waits(project).await?,
+            setup_waits: waits.filter(|waits| Some(&waits.digest) == shown.as_ref()),
             runs: self.runs(project),
         })
     }

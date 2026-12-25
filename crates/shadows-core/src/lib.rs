@@ -246,5 +246,5 @@ pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyN
 pub use project_environment::{
     CommandKind, CommandLine, Environment, EnvironmentContent, EnvironmentError, EnvironmentEvent,
     EnvironmentSource, EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState,
-    RunView, SetupScripts, TerminalFrame, TerminalView, TerminalViewer, Variable,
+    RunView, SetupScripts, SetupWaits, TerminalFrame, TerminalView, TerminalViewer, Variable,
 };
