@@ -241,7 +241,7 @@ impl super::TurnsStore {
     }
 
     /// A replay is judged first; a new command on a gone row is
-    /// `QueuedMessageGone`, and on a notice `QueuedNoticeKept`, removing nothing.
+    /// `QueuedMessageGone`, and on another's notice `QueuedNoticeKept`, removing nothing.
     pub async fn unqueue_message(
         &self,
         ctx: &CommandContext,
@@ -265,7 +265,9 @@ impl super::TurnsStore {
                     .bind(thread.as_str())
                     .fetch_optional(&mut *conn)
                     .await?;
-                    if matches!(notice, Some((Some(_),))) {
+                    if let Some((Some(notice),)) = notice
+                        && !serde_json::from_str::<Notice>(&notice)?.person
+                    {
                         return Err(crate::TurnsError::QueuedNoticeKept);
                     }
                     Self::take_queued_in(conn, &thread, &id).await?;

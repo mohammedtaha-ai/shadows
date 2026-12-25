@@ -360,6 +360,7 @@ pattern to follow, not merely an example.
 | `crates/core-turns/src/store/changes.rs` | the stored Planner project changes | `crates/core-turns/src/store/changes.rs` |
 | `crates/core-turns/src/store/steer.rs` | recording a steered message | `crates/core-turns/src/store/steer.rs` |
 | `crates/core-turns/src/queue.rs` | the waiting messages of a conversation | `crates/core-turns/src/queue.rs` |
+| `crates/core-turns/src/pass_on.rs` | an AYLUL agent's words, passed to a Planner by the person | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/record.rs` | the checks that commit a turn's start | `crates/core-turns/src/record.rs` |
 | `crates/core-turns/src/steer.rs` | a Send now inside the turn's watcher | `crates/core-turns/src/steer.rs` |
 | `crates/core-turns/src/turn.rs` | the recorded ending of a live Planner turn | `crates/core-turns/src/turn.rs` |
@@ -518,6 +519,7 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/standing/read.rs` | asking each owner for its part of the standing within a bound | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/standing/place.rs` | giving each fact of the standing its project, its list and its order | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/standing/assistant.rs` | the standing as an AYLUL agent reads it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/standing/told.rs` | which projects an AYLUL agent was told of | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
 | `crates/core-events/src/multiplex.rs` | Connection subscription lifecycle | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/multiplex_tests.rs` | Fair subscription delivery checks | `crates/core-events/contract.yaml` |
@@ -662,7 +664,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-plans/src/store/event_projection.rs` | identifier-only plan event projection | `crates/core-plans/contract.yaml` |
 | `crates/core-events/src/store.rs` | private journal replay persistence | `crates/core-events/contract.yaml` |
-| `crates/core-events/src/store/recorded.rs` | what the journal holds of a project, for a reader who was away | `crates/core-events/contract.yaml` |
+| `crates/core-events/src/store/recorded.rs` | what the journal holds of a project or of a conversation's turns, read back later | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/store_tests.rs` | terminal turn replay tests | `crates/core-events/contract.yaml` |
 | `crates/core-messages/src/lib.rs` | group messaging boundary | `crates/core-messages/contract.yaml` |
 | `crates/core-messages/src/model.rs` | group messaging values | `crates/core-messages/contract.yaml` |

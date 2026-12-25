@@ -27,9 +27,10 @@ modules:
   standing/read.rs: asking each owner for its part of the standing within a bound
   standing/place.rs: giving each fact of the standing its project, its list and its order
   standing/assistant.rs: the standing as an AYLUL agent reads it
+  standing/told.rs: which projects an AYLUL agent was told of
 
 dependencies:
-  events: "crates/core-events/contract.yaml # recent: newest, last_of, recorded"
+  events: "crates/core-events/contract.yaml # recent: newest, last_of, recorded; drawn_on: recorded_in"
   design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions; standing: projects_with_proposals, waiting"
   plans: "crates/core-plans/contract.yaml # live_versions; next and standing: draft_readiness; standing: latest_drafts"
   runs: "crates/core-runs/contract.yaml # progress; next: task, result_phase, hears; standing: standing_tasks, standing_results"
@@ -100,7 +101,16 @@ functions:
         before the standing and again after it, so a project taken back is not told even by a
         reading under way. With nothing chosen the answer says so and names nothing else. A link
         is the page `web/src/app/home/place.ts` opens for the same row. Each time stands with how
-        many minutes before the reading it was.
+        many minutes before the reading it was. The projects told are journaled (StandingTold,
+        with the conversation and its running turn) before the answer goes; if that fails, so does
+        the reading.
+    drawn_on:
+      signature: "(&self, reply: &ThreadEntryId) -> Result<Vec<ProjectId>, ProjectStateError>"
+      rule: >
+        Every project told in the reply's conversation in a turn that has an entry up to the
+        reply, whether it may still be read or not: what the person is shown before the words go
+        to another project. A fork's copied turns keep their ids, so theirs count too. What came
+        to the agent by another road, such as another agent's message in a group, is not known.
     standing:
       signature: "(&self) -> Result<Standing, ProjectStateError>"
       rule: >

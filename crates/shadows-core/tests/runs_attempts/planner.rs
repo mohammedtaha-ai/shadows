@@ -496,6 +496,7 @@ async fn a_notice_waits_on_a_busy_planner_in_the_executors_name() {
         executor: Some(executor.clone()),
         card: serde_json::json!({ "task": 3, "attempt": 1, "outcome": "committed" }),
         waits: false,
+        person: false,
     };
     let turns = f.core.turns();
     let waiting = |queued| match queued {

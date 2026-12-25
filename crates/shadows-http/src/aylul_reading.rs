@@ -4,20 +4,50 @@
 use super::{AppState, Failure, failure::ErrorBody};
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
 };
-use shadows_core::{AgentMemory, AssistantTold, NoteOutcome, ProjectId, ReadableProjects};
+use shadows_core::{
+    AgentMemory, AssistantTold, CoreError, NoteOutcome, ProjectId, ReadableProjects, ThreadEntryId,
+};
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct OfReply {
+    /// One of the agent's replies, to ask also where its words come from.
+    reply: Option<ThreadEntryId>,
+}
+
+/// The projects the agent may read and, of a reply, those its words may draw on.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(super) struct AgentProjects {
+    #[serde(flatten)]
+    readable: ReadableProjects,
+    /// The projects that were read in the reply's conversation by the time it was written,
+    /// whether the agent may still read them or not. Absent when no reply was named.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drawn_on: Option<Vec<ProjectId>>,
+}
 
 /// The projects the agent may read; none until the person names one.
 #[utoipa::path(get, path="/api/aylul/agents/{slug}/projects", tag="aylul",
-    operation_id="agent_projects", params(("slug"=String,Path)),
-    responses((status=200,body=ReadableProjects),(status=404,body=ErrorBody),
+    operation_id="agent_projects", params(("slug"=String,Path), OfReply),
+    responses((status=200,body=AgentProjects),
+        (status=404,description="no such agent or reply",body=ErrorBody),
         (status=500,body=ErrorBody)))]
 pub(super) async fn projects(
     State(s): State<AppState>,
     Path(slug): Path<String>,
-) -> Result<Json<ReadableProjects>, Failure> {
-    Ok(Json(s.core.agents().readable_projects(&slug).await?))
+    Query(of): Query<OfReply>,
+) -> Result<Json<AgentProjects>, Failure> {
+    let readable = s.core.agents().readable_projects(&slug).await?;
+    let drawn_on = match &of.reply {
+        Some(reply) => {
+            let drawn_on = s.core.project_state().drawn_on(reply).await;
+            Some(drawn_on.map_err(CoreError::from)?)
+        }
+        None => None,
+    };
+    Ok(Json(AgentProjects { readable, drawn_on }))
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]

@@ -38,6 +38,7 @@ mod error;
 mod handles;
 mod hunks;
 mod model;
+mod pass_on;
 mod plan_show;
 mod planning;
 mod prompt;
@@ -416,7 +417,7 @@ impl Turns {
                 &thread_id,
                 &context.project_id,
                 dequeue.as_ref().map(|d| &d.0),
-                notice.is_none() && !default_effort,
+                notice.is_none_or(|notice| notice.person) && !default_effort,
             )
             .await
             .map_err(|error| error.to_string())

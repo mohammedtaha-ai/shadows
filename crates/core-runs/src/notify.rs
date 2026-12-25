@@ -73,6 +73,7 @@ impl NoticeIntent {
             executor,
             card: self.card,
             waits: self.waits,
+            person: false,
         };
         (self.planner, turn, notice)
     }

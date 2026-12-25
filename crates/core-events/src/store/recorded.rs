@@ -1,8 +1,9 @@
-//! One job: what the journal holds of a project, for a reader who was away.
+//! One job: what the journal holds of a project or of a conversation's turns, read back later.
 use super::{EventRow, EventsStore, StoredEvent};
 use crate::EventCursor;
 use core_db::StorageError;
 use core_projects::ProjectId;
+use core_threads::ThreadId;
 use std::collections::HashMap;
 
 impl EventsStore {
@@ -30,6 +31,28 @@ impl EventsStore {
             .into_iter()
             .filter_map(|(project, at)| Some((project, at?)))
             .collect())
+    }
+
+    /// What events of `kind` carry that were recorded in one of `operations`, or in `thread`
+    /// while no turn was known to run: the oldest first.
+    pub async fn recorded_in(
+        &self,
+        thread: &ThreadId,
+        operations: &[String],
+        kind: &str,
+    ) -> Result<Vec<String>, StorageError> {
+        Ok(sqlx::query_scalar(
+            "SELECT payload_json FROM durable_event
+              WHERE kind = ?
+                AND (operation_id IN (SELECT value FROM json_each(?))
+                     OR (thread_id = ? AND operation_id IS NULL))
+              ORDER BY seq",
+        )
+        .bind(kind)
+        .bind(serde_json::to_string(operations)?)
+        .bind(thread.as_str())
+        .fetch_all(self.storage.reader())
+        .await?)
     }
 
     /// A project's events of `kinds` after `after` and up to `upto`, the newest first.

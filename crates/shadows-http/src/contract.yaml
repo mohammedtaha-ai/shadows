@@ -406,6 +406,7 @@ map_refusals: 'MAP_REFUSED is HTTP 422 with one code-prefixed line per finding i
 layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP route writes a project's files from its map. Roadmap follows map approval.
 
 question_answer: 'POST /api/threads/{id}/questions/{question}/answer { command_id, option } calls Turns::answer and answers 202 Queued; a second answer is 409 COMMAND_CONFLICT, a question of another thread or an option out of range 422 INVALID_COMMAND.'
+passed_on: 'POST /api/threads/{id}/queue with passed_from (an AYLUL agent''s reply) calls Turns::pass_on: the words go as the person''s own, only to a Planner in a project that agent may read now (422 INVALID_COMMAND). GET /api/aylul/agents/{slug}/projects?reply= also answers drawn_on, every project the reply''s words may draw on.'
 queued_notices: 'QUEUED_NOTICE_KEPT is 409: DELETE of a waiting executor notice removes nothing. QueuedMessage.notice and the Notice and AttemptNotice schemas (the latter listed in openapi.rs, as the card a notice entry carries) describe it.'
 
 streams: >

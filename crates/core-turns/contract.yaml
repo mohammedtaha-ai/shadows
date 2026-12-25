@@ -73,6 +73,7 @@ modules:
   model.rs: turn transport values # Derived schema comments remain; UUID id docs are schema-independent.
   prompt.rs: prompt composition
   queue.rs: queue orchestration
+  pass_on.rs: an AYLUL agent's words, passed to a Planner by the person as their own message
   record.rs: start validation
   shutdown.rs: live shutdown orchestration
   spawn.rs: live registration
@@ -253,7 +254,8 @@ shapes:
     # Why the last send failed (§20.3).
     last_error: Option<String>
     created_at: String
-    # The executor's notice this row is (queued_message.notice_json); null for the person's.
+    # The executor's notice this row is (queued_message.notice_json), or where the person's own
+    # words were passed on from; null for any other of theirs.
     notice: Option<Notice>
   Notice:
     # A message sent to the Planner in another's name: an executor's attempt's
@@ -263,6 +265,9 @@ shapes:
     card: serde_json::Value
     # It starts no turn: the thread's next one tells it. Absent when false.
     waits: bool
+    # The person's own words (pass_on): the actor is User/local, the turn acts for the person,
+    # and they may remove the row. Absent when false.
+    person: bool
   Queued:
     # What queueing answers, tagged "status": Waiting { message } or
     # Started { operation_id } when the thread was idle.
@@ -415,6 +420,15 @@ functions:
       # their texts before the unexplained files, and once the turn is Running
       # takes each from the queue as an entry of that turn (news_told,
       # QueuedMessageSent "with_turn"). A lone slash command tells none.
+    pass_on:
+      signature: "(&self, thread: ThreadId, turn: SendTurn, reply: &ThreadEntryId) -> Result<Queued, TurnsError>"
+      # The person's words for a Planner, begun from an AYLUL agent's reply. A replay is
+      # answered first, by the turn it started when one did. Then: the reply's conversation has
+      # a profile (InvalidCommand), `thread` is a live Planner conversation (NotFound), and the
+      # agent may read its project now (Harness::may_read, InvalidCommand). Written as a notice
+      # of the person whose card is { kind: passed_on, agent, project_id, thread_id, ordinal }.
+      # The Planner is sent the prompt alone: the card is the way back, for the person. A start
+      # that fails answers Waiting with last_error, since the words are in the conversation.
     ask:
       signature: "(&self, thread: &ThreadId, question: String, options: Vec<QuestionOption>) -> Result<QuestionId, TurnsError>"
       # person_ask. Trimmed, the question is 1 to 500 characters, 2 to 5

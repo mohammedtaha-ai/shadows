@@ -97,6 +97,17 @@ impl Events {
         self.store.last_of(projects, kinds).await
     }
 
+    /// What events of `kind` carry that were recorded in one of `operations`, or in `thread`
+    /// while no turn was known to run: the oldest first.
+    pub async fn recorded_in(
+        &self,
+        thread: &ThreadId,
+        operations: &[String],
+        kind: &str,
+    ) -> Result<Vec<String>, core_db::StorageError> {
+        self.store.recorded_in(thread, operations, kind).await
+    }
+
     /// What was recorded of a project after the first cursor and up to the second, of `kinds`
     /// alone: the newest first, at most `limit`.
     pub async fn recorded(

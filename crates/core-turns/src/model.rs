@@ -28,13 +28,15 @@ pub struct QueuedMessage {
     /// Why the last attempt to send it failed, if one did.
     pub last_error: Option<String>,
     pub created_at: String,
-    /// The executor's notice this message is; `null` for the person's.
+    /// What this message carries when the person did not write it here: an executor's notice,
+    /// or where their own words were passed on from. `null` for any other of theirs.
     #[serde(default)]
     pub notice: Option<Notice>,
 }
 
 /// A message sent to the Planner in another's name: an executor's attempt's,
 /// or Shadows' own. The turn it starts is recorded in that name, with its card.
+/// One of the `person` is theirs, and its card says which reply it was begun from.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Notice {
     /// The executor's thread, its identity; `null` when Shadows sends it.
@@ -46,6 +48,9 @@ pub struct Notice {
     /// It starts no turn: the thread's next one tells it, whoever starts that.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub waits: bool,
+    /// The person's own words, passed on from an AYLUL conversation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub person: bool,
 }
 
 impl QueuedMessage {
@@ -58,6 +63,9 @@ impl QueuedMessage {
 impl Notice {
     /// The author of the entries and the principal of the commands it makes.
     pub(crate) fn actor(&self) -> core_db::Actor {
+        if self.person {
+            return core_db::Actor::user("local");
+        }
         match &self.executor {
             Some(executor) => core_db::Actor {
                 kind: "Executor".into(),

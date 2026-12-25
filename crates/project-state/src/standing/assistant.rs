@@ -142,8 +142,11 @@ impl ProjectState {
             return Ok(AssistantStanding::nothing(now));
         }
         let standing = self.standing().await?;
-        let readable = self.agents.readable_projects(&agent).await?;
-        Ok(AssistantStanding::of(standing, &readable.project_ids))
+        let mut told = self.agents.readable_projects(&agent).await?.project_ids;
+        told.retain(|id| (standing.projects.iter()).any(|project| &project.project_id == id));
+        let answer = AssistantStanding::of(standing, &told);
+        self.record_told(thread, told).await?;
+        Ok(answer)
     }
 }
 

@@ -3,7 +3,9 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use shadows_core::{Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, ThreadId};
+use shadows_core::{
+    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, ThreadEntryId, ThreadId,
+};
 
 use super::conversation::StartTurn;
 use super::failure::ErrorBody;
@@ -17,16 +19,28 @@ pub(super) struct CommandParam {
     command_id: String,
 }
 
+/// A turn for a conversation that may be busy.
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct QueueTurn {
+    #[serde(flatten)]
+    turn: StartTurn,
+    /// The reply of an AYLUL agent these words were begun from. They go to a Planner as the
+    /// person's own message, and only in a project that agent may read now. Part of the command.
+    #[serde(default)]
+    passed_from: Option<ThreadEntryId>,
+}
+
 /// Queues a message while a turn runs; on an idle thread starts it as a turn.
 #[utoipa::path(
     post, path = "/api/threads/{id}/queue", tag = "turns",
     params(("id" = ThreadId, Path, description = "The thread")),
-    request_body = StartTurn,
+    request_body = QueueTurn,
     responses(
         (status = 202, body = Queued),
-        (status = 404, description = "INVALID_COMMAND: no such thread", body = ErrorBody),
+        (status = 404, description = "INVALID_COMMAND: no such thread or reply", body = ErrorBody),
         (status = 409, description = "THREAD_BUSY; COMMAND_CONFLICT", body = ErrorBody),
-        (status = 422, description = "as POST /api/threads/{id}/turns", body = ErrorBody),
+        (status = 422, description = "as POST /api/threads/{id}/turns; INVALID_COMMAND: the \
+                                      reply's agent may not read this project", body = ErrorBody),
         (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
         (status = 502, description = "HARNESS_START_FAILED", body = ErrorBody),
         (status = 503, description = "RUNTIME_STOPPING", body = ErrorBody),
@@ -35,15 +49,17 @@ pub(super) struct CommandParam {
 pub(super) async fn queue(
     State(s): State<AppState>,
     Path(thread): Path<ThreadId>,
-    Json(body): Json<StartTurn>,
+    Json(body): Json<QueueTurn>,
 ) -> Result<(StatusCode, Json<Queued>), Failure> {
-    let turn: SendTurn = body.into();
+    let turn: SendTurn = body.turn.into();
     let core = s.core.clone();
     let answer = Transport::detached(async move {
-        core.turns()
-            .queue(thread, turn)
-            .await
-            .map_err(Failure::from)
+        let turns = core.turns();
+        match body.passed_from {
+            Some(reply) => turns.pass_on(thread, turn, &reply).await,
+            None => turns.queue(thread, turn).await,
+        }
+        .map_err(Failure::from)
     })
     .await?;
     Ok((StatusCode::ACCEPTED, Json(answer)))

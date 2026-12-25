@@ -9,6 +9,7 @@
 mod assistant;
 mod place;
 mod read;
+mod told;
 
 pub use assistant::AssistantStanding;
 

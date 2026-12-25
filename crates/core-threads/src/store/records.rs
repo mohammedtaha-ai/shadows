@@ -303,9 +303,28 @@ impl Threads {
         let (thread, ordinal): (String, i64) =
             sqlx::query_as("SELECT thread_id,ordinal FROM thread_entry WHERE id=?")
                 .bind(id.as_str())
-                .fetch_one(conn)
-                .await?;
+                .fetch_optional(conn)
+                .await?
+                .ok_or(StorageError::NotFound("thread_entry"))?;
         Ok((ThreadId::from_stored(thread), ordinal))
+    }
+
+    /// The turns told in a conversation up to one of its entries, that entry's own among them.
+    /// A turn a fork copied keeps its id, so what happened in it is still found.
+    pub async fn operations_until_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        ordinal: i64,
+    ) -> Result<Vec<String>, StorageError> {
+        Ok(sqlx::query_scalar(
+            "SELECT operation_id FROM thread_entry
+             WHERE thread_id=? AND ordinal<=? AND operation_id IS NOT NULL
+             GROUP BY operation_id ORDER BY MIN(ordinal)",
+        )
+        .bind(thread.as_str())
+        .bind(ordinal)
+        .fetch_all(conn)
+        .await?)
     }
 }
 

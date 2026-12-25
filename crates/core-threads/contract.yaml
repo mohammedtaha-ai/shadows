@@ -259,7 +259,8 @@ functions:
       signature: "(s: &str) -> Option<ThreadEntryKind>"
       # The inverse of `as_str`; `None` for text no variant names.
   store:
-    entry_in: "(conn, id: &ThreadEntryId) -> Result<(ThreadId, i64), StorageError>"
+    entry_in: "(conn, id: &ThreadEntryId) -> Result<(ThreadId, i64), StorageError>; NotFound for one that is not there"
+    operations_until_in: "(conn, thread: &ThreadId, ordinal: i64) -> Result<Vec<String>, StorageError>; the turns told up to an entry, each once; a turn a fork copied keeps its id"
     request_entry_in: "(conn, thread: &ThreadId, turn: &str) -> Result<Option<ThreadEntryId>, StorageError>"
     harness_in: "(conn, thread: &ThreadId, project: &ProjectId) -> Result<String, StorageError>"
     create_planning_thread:

@@ -3,7 +3,9 @@
 
 use serde_json::{Value, json};
 use shadows_core::testing::{SessionsConfig, acp};
-use shadows_core::{AylulConfig, ProjectId, QuestionOption, ThreadId};
+use shadows_core::{
+    AylulConfig, OperationId, ProjectId, QuestionOption, ThreadEntry, ThreadId, Threads,
+};
 
 use crate::app;
 use crate::listening::{Listening, listening_at};
@@ -92,6 +94,28 @@ impl World {
     async fn report(&self) -> Value {
         serde_json::from_str(&self.say("report").await).unwrap()
     }
+
+    async fn reply(&self) -> ThreadEntry {
+        app::last_agent_entry_on(&self.l.app, self.chat.as_str()).await
+    }
+
+    /// The projects the words of `reply` may draw on, as the person is told before they send them.
+    async fn drawn_on(&self, reply: &str) -> Vec<String> {
+        let path = format!("/api/aylul/agents/aylul/projects?reply={reply}");
+        let told: Value = app::get_json(&self.l.app, &path).await;
+        let mut projects: Vec<String> = serde_json::from_value(told["drawn_on"].clone()).unwrap();
+        projects.sort();
+        projects
+    }
+}
+
+/// The person's words for a Planner, begun from `reply`.
+fn words(prompt: &str, reply: &ThreadEntry) -> Value {
+    let mut body = app::default_settings();
+    body["command_id"] = json!(app::fresh_command());
+    body["prompt"] = json!(prompt);
+    body["passed_from"] = json!(reply.id);
+    body
 }
 
 #[tokio::test]
@@ -129,5 +153,99 @@ async fn an_agent_reads_the_chosen_projects_and_loses_one_taken_back() {
 
     w.choose(2, &[]).await;
     assert_eq!(w.say("mcp standing {}").await, "mcp: no server");
+    app::shut_down_app(w.l.app).await;
+}
+
+#[tokio::test]
+async fn words_passed_on_reach_only_a_chosen_projects_planner_and_as_the_persons_own() {
+    let w = world().await;
+    let (demo, planner) = (w.l.app.project.clone(), w.l.app.thread.clone());
+    let (_, there) = app::other_project(&w.l.app).await;
+    w.choose(0, &[&demo]).await;
+    w.say("mcp standing {}").await;
+    let reply = w.reply().await;
+    let queue = format!("/api/threads/{planner}/queue");
+
+    let shop = format!("/api/threads/{there}/queue");
+    let (status, refused) = app::post(&w.l.app, &shop, words("report", &reply)).await;
+    assert_eq!(status, 422, "{refused}");
+    assert!(app::entries_on(&w.l.app, &there).await.is_empty());
+
+    let sent = words("report", &reply);
+    let (status, started) = app::post(&w.l.app, &queue, sent.clone()).await;
+    assert_eq!((status, &started["status"]), (202, &json!("started")));
+    let turn = OperationId::from_literal(started["operation_id"].as_str().unwrap());
+    app::wait_terminal(&w.l.app, &turn).await;
+    let entries = app::entries(&w.l.app).await;
+    let told = &entries[0];
+    assert_eq!((told.author.kind.as_str(), &*told.body), ("User", "report"));
+    let from = told.card.as_ref().expect("where the words came from");
+    assert_eq!(
+        (&from["kind"], &from["agent"], &from["thread_id"]),
+        (&json!("passed_on"), &json!("aylul"), &json!(w.chat))
+    );
+    assert_eq!(from["ordinal"], json!(reply.ordinal));
+    // The Planner hears the words, and nothing of where they came from.
+    let heard = app::last_agent_entry(&w.l.app).await.body;
+    assert!(!heard.contains(w.chat.as_str()), "{heard}");
+
+    // One that waits keeps the way back too, and the person may still take it out.
+    let (_, busy) = app::post(&w.l.app, &queue, words("wait-for-release", &reply)).await;
+    assert_eq!(busy["status"], "started", "{busy}");
+    let (_, waits) = app::post(&w.l.app, &queue, words("later", &reply)).await;
+    let message = &waits["message"];
+    assert_eq!(message["notice"]["person"], json!(true), "{waits}");
+    assert_eq!(message["notice"]["card"], *from);
+    let waiting = message["id"].as_str().unwrap();
+    let path = format!("{queue}/{waiting}?command_id=out");
+    let (status, removed) = app::call(&w.l.app, "DELETE", &path, None).await;
+    assert!(status < 300, "{removed}");
+    // fake-acp ends the turn when it finds this file.
+    let context = Threads::turn_context_for_test(&w.l.app.storage, &planner).await;
+    let folder = context.unwrap().folder.expect("a project directory");
+    std::fs::write(folder.join("release"), "").unwrap();
+    let turn = OperationId::from_literal(busy["operation_id"].as_str().unwrap());
+    app::wait_terminal(&w.l.app, &turn).await;
+
+    // Taken back: nothing new goes, and what was sent is answered as it was.
+    w.choose(1, &[]).await;
+    let (status, refused) = app::post(&w.l.app, &queue, words("again", &reply)).await;
+    assert_eq!(status, 422, "{refused}");
+    let (status, replay) = app::post(&w.l.app, &queue, sent).await;
+    assert_eq!(status, 202, "{replay}");
+    let left: Value = app::get_json(&w.l.app, &queue).await;
+    assert_eq!(left, json!([]));
+    app::shut_down_app(w.l.app).await;
+}
+
+/// The words of one project may stand in a reply that is passed on to another.
+#[tokio::test]
+async fn a_reply_names_every_project_that_was_read_before_it() {
+    let w = world().await;
+    let demo = w.l.app.project.clone();
+    let (shop, there) = app::other_project(&w.l.app).await;
+    w.ask(&there, "Which database for the secret order?").await;
+    w.choose(0, &[&demo, &shop]).await;
+    w.say("hello").await;
+    let before = w.reply().await;
+    assert!(w.drawn_on(before.id.as_str()).await.is_empty());
+
+    let read = w.say("mcp standing {}").await;
+    assert!(read.contains("the secret order"), "{read}");
+    // The shop is taken back, and the words come in a later turn that reads nothing.
+    w.choose(1, &[&demo]).await;
+    w.say("hello").await;
+    let mut both = vec![demo.to_string(), shop.to_string()];
+    both.sort();
+    let reply = w.reply().await;
+    assert_eq!(w.drawn_on(reply.id.as_str()).await, both);
+    assert!(w.drawn_on(before.id.as_str()).await.is_empty());
+
+    let fork = json!({ "command_id": app::fresh_command(), "at_entry_id": reply.id });
+    let path = format!("/api/threads/{}/fork", w.chat);
+    let (status, fork) = app::post(&w.l.app, &path, fork).await;
+    assert_eq!(status, 201, "{fork}");
+    let copied = app::last_agent_entry_on(&w.l.app, fork["id"].as_str().unwrap()).await;
+    assert_eq!(w.drawn_on(copied.id.as_str()).await, both);
     app::shut_down_app(w.l.app).await;
 }

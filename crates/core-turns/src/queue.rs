@@ -20,6 +20,24 @@ fn idle_start_id(command_id: &str) -> String {
     format!("queue:{command_id}")
 }
 
+/// `turn.queue`'s command for `turn` on `thread`, in the notice's name when it is one.
+fn queue_command(thread: &ThreadId, turn: &SendTurn, notice: Option<&Notice>) -> CommandContext {
+    let mut params = serde_json::json!({
+        "thread_id": thread,
+        "prompt": turn.prompt,
+        "model": turn.model,
+        "mode": turn.mode,
+        "effort": turn.effort,
+        "focus": turn.focus,
+        "plan": turn.plan,
+    });
+    if !turn.attachments.is_empty() {
+        params["attachments"] = serde_json::json!(turn.attachments);
+    }
+    let command = CommandContext::user(turn.command_id.clone(), "turn.queue", params);
+    in_name_of(command, notice)
+}
+
 impl Turns {
     /// A waiting message on a busy thread; on an idle one, the turn
     /// it starts. A replay answers what the first call answered.
@@ -40,7 +58,35 @@ impl Turns {
         Box::pin(self.queue_with(thread, turn, Some(notice))).await
     }
 
-    async fn queue_with(
+    /// What the same words, passed on by the person before, came to: the turn they started, or
+    /// the message as it waited.
+    pub(crate) async fn passed_before(
+        &self,
+        thread: &ThreadId,
+        turn: &SendTurn,
+        notice: &Notice,
+    ) -> Result<Option<Queued>, TurnsError> {
+        let command = queue_command(thread, turn, Some(notice));
+        let Some(message) = self.store.replayed_queue(&command, thread).await? else {
+            return Ok(None);
+        };
+        let start = start_command(
+            queued_start_id(&message.id),
+            thread,
+            &queued_turn(&message),
+            Some(notice),
+        );
+        Ok(Some(
+            match self.store.replayed_turn(&start, thread).await? {
+                Some(started) => Queued::Started {
+                    operation_id: started.operation_id,
+                },
+                None => Queued::Waiting { message },
+            },
+        ))
+    }
+
+    pub(crate) async fn queue_with(
         &self,
         thread: ThreadId,
         turn: SendTurn,
@@ -66,20 +112,7 @@ impl Turns {
                 operation_id: replay.operation_id,
             });
         }
-        let mut params = serde_json::json!({
-            "thread_id": thread,
-            "prompt": turn.prompt,
-            "model": turn.model,
-            "mode": turn.mode,
-            "effort": turn.effort,
-            "focus": turn.focus,
-            "plan": turn.plan,
-        });
-        if !turn.attachments.is_empty() {
-            params["attachments"] = serde_json::json!(turn.attachments);
-        }
-        let command = CommandContext::user(turn.command_id.clone(), "turn.queue", params);
-        let command = in_name_of(command, notice.as_ref());
+        let command = queue_command(&thread, &turn, notice.as_ref());
         if let Some(message) = self.store.replayed_queue(&command, &thread).await? {
             return Ok(Queued::Waiting { message });
         }
@@ -113,7 +146,17 @@ impl Turns {
                 Err(error) => {
                     let reason = error.to_string();
                     store.fail_queued(&thread, &message.id, &reason).await?;
-                    Err(error)
+                    if !notice.person {
+                        return Err(error);
+                    }
+                    // The words are in the conversation: an error would say they are nowhere.
+                    let last_error = Some(reason);
+                    Ok(Queued::Waiting {
+                        message: QueuedMessage {
+                            last_error,
+                            ..message
+                        },
+                    })
                 }
             };
         }
@@ -160,6 +203,21 @@ impl Turns {
 /// and Send now's share it, so the second is a replay.
 fn queued_start_id(id: &QueuedMessageId) -> String {
     format!("queued:{}", id.as_str())
+}
+
+/// The turn a waiting message starts.
+fn queued_turn(row: &QueuedMessage) -> SendTurn {
+    SendTurn {
+        command_id: queued_start_id(&row.id),
+        prompt: row.prompt.clone(),
+        attachments: row.attachments.clone(),
+        model: row.model.clone(),
+        mode: row.mode.clone(),
+        effort: row.effort.clone(),
+        focus: row.focus.clone(),
+        plan: row.plan.clone(),
+        client_tab: None,
+    }
 }
 
 impl Turns {
@@ -240,21 +298,11 @@ impl Turns {
         row: &QueuedMessage,
         also: Option<CommandContext>,
     ) -> Result<OperationId, TurnsError> {
-        let turn = SendTurn {
-            command_id: queued_start_id(&row.id),
-            prompt: row.prompt.clone(),
-            attachments: row.attachments.clone(),
-            model: row.model.clone(),
-            mode: row.mode.clone(),
-            effort: row.effort.clone(),
-            focus: row.focus.clone(),
-            plan: row.plan.clone(),
-            client_tab: None,
-        };
+        let turn = queued_turn(row);
         // Send now is the person's own act, whatever the row is; a notice sent by itself is
-        // Shadows'.
+        // Shadows', unless it is the person's words.
         let begun_by = match (&also, &row.notice) {
-            (None, Some(_)) => BegunBy::Shadows,
+            (None, Some(notice)) if !notice.person => BegunBy::Shadows,
             _ => BegunBy::Person,
         };
         let dequeue = Some((row.id.clone(), also, row.notice.clone()));
