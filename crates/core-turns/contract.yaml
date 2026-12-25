@@ -80,6 +80,7 @@ modules:
   questions.rs: person question orchestration
   standing.rs: open questions, waiting messages and live signs over every conversation at once
   changes.rs: Planner project change checks
+  writes.rs: the project files a turn's own calls wrote
   stage.rs: shared normal/steered stage fact composition
   turn.rs: live completion arbitration
   entries.rs: harness entry collection
@@ -429,26 +430,34 @@ functions:
       # grant (Grants::check_live_in), so a connection revoked, or the project
       # removed from it, after the request authenticated is GrantInvalid or
       # GrantScope (through PlansError) and journals nothing.
-    check_changes:
-      signature: "(store: &TurnsStore, thread: &ThreadId, operation: &OperationId, hold: &ActiveHold, noted: &Noted)"
+    record_changes:
+      signature: "(store: &TurnsStore, thread: &ThreadId, operation: &OperationId, hold: &ActiveHold, noted: &Noted, more: bool)"
       private: true
       # The end-of-turn check, called by the turn's watcher before it claims
-      # its ending (so a Stop's ending is checked too, and the notice waits
-      # before on_completed sends the next message). ActiveHold::changed (the
-      # project's own files only, without paths a running attempt's hold or a
-      # check Runs runs claims, and, since the turn's hold is
-      # `Codebase::hold_comparing`, without a file rewritten with the bytes it
-      # held when the turn began; each one note_change accepts) less the noted
-      # paths; none is
-      # nothing. Else, in one write (record_unnoted),
-      # a ProjectChange entry on the turn authored Shadows/shadows, card
-      # { paths, reason: null, noted: false }, and a waiting notice
-      # (insert_queued_in) with executor null, card { kind: "project_change",
-      # paths }, the turn's requested settings and the text "You changed these
-      # project files in your last turn without project_change_note: <paths>.
-      # Say why with project_change_note." An executor's, AYLUL's or removed
-      # thread writes nothing. At most one notice per turn; the notice's own
-      # turn is checked the same way. A failure is logged.
+      # its ending (so a Stop's ending is looked at too). Only a Planner's turn
+      # holds the project comparing; another's hold ends it here. The files are
+      # ActiveHold::changes(more) less the noted paths, compared by path key:
+      # `own`, which the turn's completed edit calls named (writes.rs, told to the
+      # hold as each call ends), and `unknown`: one that somebody else is known to
+      # have written too, and with `more` any other: the agent ran a command, used
+      # another server's tool, or left an edit open.
+      # Each group that is not empty is one ProjectChange entry on the turn
+      # (record_unexplained). It starts no turn and queues no message.
+      # A failure is logged.
+    owed_block:
+      signature: "(owed: &[Owed]) -> Option<String>"
+      private: true
+      # What PlannerTurn::start puts before the stage line of the thread's next
+      # turn, whoever starts it: one [Shadows] block that says "You changed" of
+      # the agent's own files only, 20 by name for each group. Its cards are
+      # marked asked once that turn is Running, so it is said once. A lone
+      # slash command carries no block and leaves it owed.
+    end_old_questions:
+      signature: "(&self) -> Result<(), TurnsError>"
+      # At every start, before Runs' recovery. An earlier version asked with a
+      # queued notice (card kind project_change), which started a turn: each one
+      # still waiting is taken out (QueuedMessageRemoved, actor Shadows' own) and
+      # its entry becomes one of an unknown writer that the next turn asks about.
     answer:
       signature: "(&self, command: String, thread: &ThreadId, question: &QuestionId, option: usize) -> Result<Queued, TurnsError>"
       # "question.answer", params { thread_id, question_id, option }. The click
@@ -679,10 +688,18 @@ functions:
       signature: "(&self, grant: &Grant, paths: &[String], reason: &str) -> Result<(), TurnsError>"
       # One write: Grants::check_live_in(tx, grant), then the ProjectChangeNoted
       # event on grant.project_id, actor Grant/<grant id>.
-    record_unnoted:
-      signature: "(&self, thread: &ThreadId, operation: &OperationId, paths: &[String], settings: NoticeSettings) -> Result<bool, TurnsError>"
-      # One write: the ProjectChange entry and the notice through insert_queued_in,
-      # under command "project_change:<operation>" in Shadows' name; true when written.
+    record_unexplained:
+      signature: "(&self, thread: &ThreadId, operation: &OperationId, found: Vec<Unexplained>) -> Result<(), TurnsError>"
+      # One write: an entry for each group, authored Shadows/shadows, card { paths
+      # (100 at most), more, reason: null, noted: false, by: agent | unknown,
+      # asked: false }; asked is true from the start in a Designer's thread, which
+      # has no tool to answer with. Nothing in a removed thread.
+    owed:
+      signature: "(&self, thread: &ThreadId) -> Result<Vec<Owed>, TurnsError>"
+      # Of the thread's 50 latest ProjectChange entries, those with asked false
+      # whose turn is the thread's own: a fork's copies are its source's to answer.
+    mark_asked:
+      signature: "(&self, thread: &ThreadId, owed: &[Owed]) -> Result<(), TurnsError>"
     queued_messages:
       signature: "(&self, thread: &ThreadId) -> Result<Vec<QueuedMessage>, StorageError>"
       # In `position` order; none for a removed thread.
@@ -753,13 +770,19 @@ called_by_other_services:
 obligations:
   - rule: >
       A Planner turn's project changes are known: a noted change is a
-      ProjectChange entry with its reason; a change the project's watcher saw
-      during the turn and the turn did not note is recorded with no reason and
-      asked about in one Shadows notice; a turn with no change sends nothing.
+      ProjectChange entry with its reason; a file its own calls wrote and it did
+      not note is recorded with no reason, and one a command may have written
+      with an unknown writer. Shadows starts no turn to ask: the thread's next
+      turn asks once.
     tested_by:
       - a_noted_change_is_recorded_with_its_reason
-      - an_unnoted_shell_change_is_recorded_and_asked_about
-      - a_turn_with_no_change_sends_nothing
+      - a_change_with_no_reason_starts_no_turn_and_is_asked_about_once_by_the_next
+      - a_change_the_agent_explained_is_not_asked_about
+      - a_file_a_command_may_have_written_has_no_known_writer
+      - a_question_left_waiting_by_an_earlier_version_ends_without_a_turn
+      - a_turn_with_no_change_records_nothing
+  - rule: What the person changes while a Planner's turn runs is never recorded as the Planner's.
+    tested_by: [what_the_person_changes_meanwhile_is_not_the_agents]
   - rule: An executor's notice waits on a busy Planner with its notice, under the executor's principal, and the person cannot remove it while their own messages stay removable.
     tested_by: [a_notice_waits_on_a_busy_planner_in_the_executors_name]
   - rule: Permission asks and answers become ordered entries; unfinished asks end refused and Planner refusal stays unchanged.

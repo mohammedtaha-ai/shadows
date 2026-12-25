@@ -103,6 +103,14 @@ impl PlannerTurn {
             }
             Err(error) => Err(error.into()),
         };
+        let store = super::store::TurnsStore {
+            storage: storage.clone(),
+        };
+        // A question that cannot be read waits for a later turn; this one goes on.
+        let owed = store.owed(&thread_id).await.unwrap_or_else(|error| {
+            tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
+            Vec::new()
+        });
         let prepared: Result<Prompt, String> = async {
             let facts = facts.map_err(|error| error.to_string())?;
             let planning = planning?;
@@ -122,6 +130,7 @@ impl PlannerTurn {
                 focus,
                 continue_plan,
                 planning: planning.as_ref().map(|context| context.text.clone()),
+                unexplained: super::Turns::owed_block(&owed),
             });
             if !prompt.withholds
                 && let Some(context) = planning
@@ -134,7 +143,11 @@ impl PlannerTurn {
             Ok(prompt)
         }
         .await;
-        let Prompt { blocks, withholds } = match prepared {
+        let Prompt {
+            blocks,
+            withholds,
+            asks,
+        } = match prepared {
             Ok(prompt) => prompt,
             Err(reason) => {
                 tracing::info!(parent: &span, %reason, "planner.prepare_refused");
@@ -238,6 +251,9 @@ impl PlannerTurn {
         // Only a started turn counts as heard, so the harness learns here
         // whether this one carried its changes or a command left them waiting.
         sessions.withhold(&thread_id, withholds);
+        if asks && let Err(error) = store.mark_asked(&thread_id, &owed).await {
+            tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
+        }
         Self::watch_turn(
             TurnWatch {
                 activity,

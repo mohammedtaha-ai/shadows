@@ -290,9 +290,11 @@ pub enum ThreadEntryKind {
     /// A question the Planner asked the person; card is `{ question_id, question,
     /// options, chosen }`, `chosen` null until the person picks an option.
     PersonQuestion,
-    /// Project files the Planner changed in a turn; card is `{ paths, reason,
-    /// noted }`: `noted` when it said why with `project_change_note`, else
-    /// recorded by Shadows at the turn's end with `reason` null.
+    /// Project files that changed in a Planner's turn; card is `{ paths, reason,
+    /// noted }`. `noted` when the Planner said why with `project_change_note`; else
+    /// recorded by Shadows at the turn's end with `reason` null, `by` (`agent`, or
+    /// `unknown` when nothing says who wrote them), `asked` once a later turn
+    /// has asked the Planner, and `more`, the files beyond `paths`.
     ProjectChange,
     DesignSessionOffer,
     DesignSessionMessage,

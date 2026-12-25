@@ -89,13 +89,16 @@ whichever program runs them.
 8. **The program's questions reach the person.** A permission request from a Planner
    session (Claude Code's, through ACP; Codex's `requestApproval`) is held and shown as a
    permission card with its options, as AYLUL's are today, never refused unseen.
-9. **Shadows knows the Planner's changes.** At the end of each Planner turn, Shadows takes
-   the project files that changed during the turn without a commit (its edit tool calls,
-   which carry their path, and the project's watcher, which sees a shell's writes too).
-   Paths the Planner noted with `project_change_note` in that turn are recorded with their
-   reason. The rest are recorded as "no reason given", and Shadows sends the Planner a
-   notice naming them and asking why; its answer is recorded the same way. A change the
-   person makes by hand during a Planner turn is rare and accepted as asked about.
+9. **Shadows knows the Planner's changes, and claims no others for it.** At the end of each
+   Planner turn, Shadows takes the project files whose content is not what it was when the
+   turn began. A file is the Planner's change only when one of its own completed edit calls
+   names it and nobody else is known to have written it during the turn; when somebody is, its
+   writer is unknown. A command names no file, so after one a changed file has an unknown writer
+   too (a command, the person or another agent), and is said to; with no command, such a file is
+   somebody else's and is left out. Paths noted with `project_change_note` in that turn are
+   recorded with their reason, the rest as "no reason given". Shadows starts no turn to ask
+   about them: the next turn anybody starts in that conversation carries one short question,
+   once. Nothing waits for the answer, so nothing else asks for it.
 10. **The question card is general.** The Planner writes the question and its options
    (buttons), and the person's choice returns to the Planner as its answer, for any choice
    the person must make. It grants nothing. No session restarts: the tools exist from the
@@ -118,7 +121,7 @@ whichever program runs them.
 | Code tools | `where_is`, `who_uses`, `outline` (`shadows-mcp/src/code_tools.rs`) | `code_lsp` in their place, for the Planner and the executor |
 | Waiting for the person | the look of the permission card (`permission-card.tsx`) | `person_ask`: a stored question in Turns, and its card |
 | The program's permission requests | AYLUL's held requests and their card (`core-harness/permissions.rs`) | held for Planner sessions too, on Claude Code and Codex |
-| The Planner's file changes | tool cards with kind, path and diff (`ToolCallCard`); the project watcher | the changes of one turn, `project_change_note`, the end-of-turn notice |
+| The Planner's file changes | tool cards with kind, path and diff (`ToolCallCard`); the project watcher | the changes of one turn, `project_change_note`, the end-of-turn check |
 | Telling the Planner | the waiting notice, `Turns::queue_notice` (B-125) | a sender that is not an executor: Shadows asking about a change |
 | Settings | the settings dialog and its sections (`web/src/app/settings`) | the Code section; "Active projects" removed |
 
@@ -217,10 +220,12 @@ its own only when it needs it.
 - **`project_change_note { paths, reason }`:** a Planner MCP tool that records why it
   changed project files; each note is a thread entry.
 - **The end-of-turn check:** while a Planner turn runs, the project's `ActiveHold`
-  (Codebase) collects the paths its watcher sees change, `.git/` left out. When the turn
-  settles, Turns compares them with the turn's notes: unnoted paths are recorded as a
-  thread entry "changed with no reason given", and a Shadows notice asks the Planner why.
-  One notice per turn; the answer turn's own changes are checked the same way.
+  (Codebase) hears the paths its watcher sees change, `.git/` left out, and the paths each
+  agent's calls and the person's editor wrote. When the turn settles, Turns takes from it the
+  files whose content changed, by writer, leaves out the noted ones, and records the rest as
+  a thread entry for the Planner's own and another for those of an unknown writer. The next
+  turn's prompt asks about both. Reading is bounded (`codebase/src/content.rs`): past the
+  bound a file has an unknown writer, or none, never the Planner.
 - **Install lines** are written by us per catalog entry (the upstream manifests carry
   none), from each plugin's README, and shown by `code_lsp` and Settings › Code. The data
   has a field per system. A line through a cross-platform toolchain is the same on every

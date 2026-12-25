@@ -1,5 +1,6 @@
-//! Agents' changes to the project's files: a note records why, and a change the
-//! Planner did not explain is recorded and asked about when its turn settles.
+//! Agents' changes to the project's files: a note records why, and a change nobody
+//! explained is recorded with who wrote it, as far as that is known, and asked about
+//! once by the next turn somebody starts.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -101,9 +102,15 @@ async fn world() -> World {
 impl World {
     /// A turn that runs until it is stopped, once the project's watcher watches.
     async fn running(&self, command: &str) -> OperationId {
-        let turn = SendTurn {
+        let op = self.send(command, "hang").await;
+        self.watched().await;
+        op
+    }
+
+    fn message(&self, command: &str, prompt: &str) -> SendTurn {
+        SendTurn {
             command_id: command.into(),
-            prompt: "hang".into(),
+            prompt: prompt.into(),
             attachments: Vec::new(),
             model: "fake-large".into(),
             mode: "acceptEdits".into(),
@@ -111,28 +118,39 @@ impl World {
             focus: None,
             plan: None,
             client_tab: None,
-        };
-        let op = self
-            .core
-            .turns()
-            .send(self.thread.clone(), turn)
-            .await
-            .unwrap();
+        }
+    }
+
+    async fn send(&self, command: &str, prompt: &str) -> OperationId {
+        let turn = self.message(command, prompt);
+        let turns = self.core.turns();
+        turns.send(self.thread.clone(), turn).await.unwrap()
+    }
+
+    /// The project's watcher watches.
+    async fn watched(&self) {
         for _ in 0..200 {
             let status = self.core.codebase().status(&self.project).await.unwrap();
             if status.state == IndexState::Ready {
-                return op;
+                return;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         panic!("the project's watcher did not start");
     }
 
-    /// Stops the turn once the watcher had time to see what was written.
-    async fn settle(&self, op: &OperationId) {
-        tokio::time::sleep(Duration::from_millis(700)).await;
-        self.core.turns().stop(op).await.unwrap();
+    async fn until(&self, true_now: impl Fn() -> bool) {
         for _ in 0..200 {
+            if true_now() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("it never came true");
+    }
+
+    async fn ended(&self, op: &OperationId) {
+        for _ in 0..400 {
             let loaded = shadows_core::Turns::get_operation_for_test(&self.storage, op)
                 .await
                 .unwrap();
@@ -142,6 +160,35 @@ impl World {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         panic!("operation did not settle");
+    }
+
+    /// A turn that ended by itself.
+    async fn turn(&self, command: &str, prompt: &str) -> OperationId {
+        let op = self.send(command, prompt).await;
+        self.ended(&op).await;
+        op
+    }
+
+    /// What the agent was sent with an ordinary message, block by block.
+    async fn said_to_the_agent(&self, command: &str) -> String {
+        let op = self.turn(command, "report").await;
+        let entries = self.core.threads().entries(&self.thread).await.unwrap();
+        let answer = entries
+            .iter()
+            .find(|e| {
+                e.kind == ThreadEntryKind::AgentMessage
+                    && e.operation_id.as_deref() == Some(op.as_str())
+            })
+            .expect("the agent answered");
+        let report: serde_json::Value = serde_json::from_str(&answer.body).unwrap();
+        report["blocks"].to_string()
+    }
+
+    /// Stops the turn once the watcher had time to see what was written.
+    async fn settle(&self, op: &OperationId) {
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        self.core.turns().stop(op).await.unwrap();
+        self.ended(op).await;
     }
 
     /// An external connection to the project, and the project grant its
@@ -233,49 +280,153 @@ async fn a_noted_change_is_recorded_with_its_reason() {
 }
 
 #[tokio::test]
-async fn an_unnoted_shell_change_is_recorded_and_asked_about() {
+async fn a_change_with_no_reason_starts_no_turn_and_is_asked_about_once_by_the_next() {
     let w = world().await;
-    let op = w.running("t1").await;
-    std::fs::write(w.dir.join("setup.sh"), "echo hi\n").unwrap();
-    std::fs::create_dir(w.dir.join(".git")).unwrap();
-    std::fs::write(w.dir.join(".git").join("HEAD"), "ref: refs/heads/main\n").unwrap();
-    w.settle(&op).await;
+    let op = w.turn("t1", "edits setup.sh").await;
     let changes = w.changes().await;
     let [entry] = changes.as_slice() else {
-        panic!("one unnoted change: {changes:?}");
+        panic!("one change with no reason: {changes:?}");
     };
     assert_eq!(entry.author.kind, "Shadows");
     assert_eq!(entry.operation_id.as_deref(), Some(op.as_str()));
     let card = entry.card.clone().unwrap();
     assert_eq!(card["paths"], serde_json::json!(["setup.sh"]), "{card}");
     assert!(card["reason"].is_null());
-    assert_eq!(card["noted"], false);
-    let queued = w.core.turns().queued(&w.thread).await.unwrap();
-    let [notice] = queued.as_slice() else {
-        panic!("one notice: {queued:?}");
-    };
-    let sent = notice.notice.clone().expect("a Shadows notice");
-    assert_eq!(sent.executor, None);
-    assert_eq!(
-        sent.card,
-        serde_json::json!({ "kind": "project_change", "paths": ["setup.sh"] })
-    );
-    assert_eq!(
-        notice.prompt,
-        "You changed these project files in your last turn without project_change_note: \
-         setup.sh. Say why with project_change_note."
-    );
-    assert_eq!(notice.model, "fake-large");
+    assert_eq!(card["by"], "agent");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let turns = w.core.turns().operations(&w.thread).await.unwrap();
+    assert_eq!(turns.len(), 1, "Shadows started a turn by itself");
+    assert!(w.core.turns().queued(&w.thread).await.unwrap().is_empty());
+    // A command goes to the agent alone, so what is owed waits for the message after it.
+    w.turn("t2", "/context").await;
+    let told = w.said_to_the_agent("t3").await;
+    assert!(told.contains("setup.sh"), "{told}");
+    let again = w.said_to_the_agent("t4").await;
+    assert!(!again.contains("setup.sh"), "asked twice: {again}");
     w.close().await;
 }
 
 #[tokio::test]
-async fn a_turn_with_no_change_sends_nothing() {
+async fn a_change_the_agent_explained_is_not_asked_about() {
+    let w = world().await;
+    std::fs::write(w.dir.join("stay"), "").unwrap();
+    let op = w.send("t1", "edits Setup.sh").await;
+    w.until(|| w.dir.join("Setup.sh").exists()).await;
+    // Windows has one file under both spellings.
+    let spelled = if cfg!(windows) {
+        "setup.SH"
+    } else {
+        "Setup.sh"
+    };
+    w.core
+        .turns()
+        .note_change(
+            ChangeNoter::Planner(w.thread.clone()),
+            vec![spelled.into()],
+            "the setup".into(),
+        )
+        .await
+        .unwrap();
+    std::fs::remove_file(w.dir.join("stay")).unwrap();
+    w.ended(&op).await;
+    let changes = w.changes().await;
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0].body, "the setup");
+    w.close().await;
+}
+
+#[tokio::test]
+async fn what_the_person_changes_meanwhile_is_not_the_agents() {
+    let w = world().await;
+    std::fs::write(w.dir.join("stay"), "").unwrap();
+    let op = w.send("t1", "edits agent.txt").await;
+    w.until(|| w.dir.join("agent.txt").exists()).await;
+    w.watched().await;
+    std::fs::write(w.dir.join("person.txt"), "mine\n").unwrap();
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    std::fs::remove_file(w.dir.join("stay")).unwrap();
+    w.ended(&op).await;
+    let changes = w.changes().await;
+    let [entry] = changes.as_slice() else {
+        panic!("the agent's own change only: {changes:?}");
+    };
+    assert_eq!(
+        entry.card.clone().unwrap()["paths"],
+        serde_json::json!(["agent.txt"])
+    );
+    w.close().await;
+}
+
+#[tokio::test]
+async fn a_file_a_command_may_have_written_has_no_known_writer() {
+    let w = world().await;
+    let _watching = w.core.codebase().hold(&w.project).await;
+    w.watched().await;
+    w.turn("t1", "runs made.txt").await;
+    let changes = w.changes().await;
+    let [entry] = changes.as_slice() else {
+        panic!("one change: {changes:?}");
+    };
+    let card = entry.card.clone().unwrap();
+    assert_eq!(card["paths"], serde_json::json!(["made.txt"]));
+    assert_eq!(card["by"], "unknown");
+    w.close().await;
+}
+
+/// Before, Shadows asked by a message of its own in the queue, which the person cannot remove.
+#[tokio::test]
+async fn a_question_left_waiting_by_an_earlier_version_ends_without_a_turn() {
+    let w = world().await;
+    let op = w.running("t1").await;
+    let (thread, operation) = (w.thread.clone(), op.clone());
+    w.storage
+        .write_txn(move |conn| {
+            Box::pin(async move {
+                sqlx::query(
+                    "INSERT INTO thread_entry (id, thread_id, ordinal, kind, author_kind, author_id,
+                                               body, operation_id, created_at, card_json)
+                     VALUES ('old', ?, 900, 'ProjectChange', 'Shadows', 'shadows', 'old', ?, ?,
+                             '{\"paths\":[\"old.sh\"],\"reason\":null,\"noted\":false}')",
+                )
+                .bind(thread.as_str())
+                .bind(operation.as_str())
+                .bind(Storage::now())
+                .execute(conn)
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+    let notice = shadows_core::Notice {
+        executor: None,
+        card: serde_json::json!({ "kind": "project_change", "paths": ["old.sh"] }),
+    };
+    let asked = w.message("project_change:1", "You changed these project files");
+    w.core
+        .turns()
+        .queue_notice(w.thread.clone(), asked, notice)
+        .await
+        .unwrap();
+    w.settle(&op).await;
+    assert_eq!(w.core.turns().queued(&w.thread).await.unwrap().len(), 1);
+
+    w.core.turns().end_old_questions().await.unwrap();
+
+    assert!(w.core.turns().queued(&w.thread).await.unwrap().is_empty());
+    let turns = w.core.turns().operations(&w.thread).await.unwrap();
+    assert_eq!(turns.len(), 1);
+    let told = w.said_to_the_agent("t2").await;
+    assert!(told.contains("old.sh"), "{told}");
+    w.close().await;
+}
+
+#[tokio::test]
+async fn a_turn_with_no_change_records_nothing() {
     let w = world().await;
     let op = w.running("t1").await;
     w.settle(&op).await;
     assert!(w.changes().await.is_empty());
-    assert!(w.core.turns().queued(&w.thread).await.unwrap().is_empty());
     w.close().await;
 }
 

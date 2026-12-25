@@ -184,7 +184,7 @@ shapes:
     RoadmapProposal: unit # Immutable roadmap snapshot; current status belongs to Design.
     DecisionProposal: unit # The DecisionRecord as proposed; its live state belongs to Design.
     PersonQuestion: "{ question_id, thread_id, question, options, chosen } card; thread_id is the thread asked, kept by a fork's copy; chosen is rewritten once, by Turns"
-    ProjectChange: "{ paths, reason, noted } card; Turns writes it for a note (noted, author Agent/Planner) or an unnoted change at a turn's end (reason null, author Shadows/shadows)"
+    ProjectChange: "{ paths, reason, noted } card; Turns writes it for a note (noted, author Agent/Planner) or for unnoted files at a turn's end (reason null, author Shadows/shadows), with by agent | unknown, more (files beyond paths) and asked, which Turns sets once a later turn has asked"
   CreatedTitle:
     # Private: who named a thread at create, its first `title_source`.
     # `Client` (create_thread) is replaced by the first message and the

@@ -348,6 +348,7 @@ pattern to follow, not merely an example.
 | `crates/core-turns/src/turn.rs` | the recorded ending of a live Planner turn | `crates/core-turns/src/turn.rs` |
 | `crates/core-turns/src/entries.rs` | turning harness events into durable entries | `crates/core-turns/src/entries.rs` |
 | `crates/core-turns/src/tools.rs` | tool card collection | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/writes.rs` | the project files a turn's own calls wrote | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/hunks.rs` | edit hunk placement | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/subagents.rs` | gathering a subagent's tool calls into its card (§22) | `crates/core-turns/src/subagents.rs` |
 | `crates/core-harness/src/` | the harnesses, each thread's open session included | `crates/core-harness/src/lib.rs` |

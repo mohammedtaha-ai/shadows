@@ -109,7 +109,7 @@ impl Shadows {
         description = "Say why you changed project files yourself (executors change them through \
                        commits): the paths, relative to the project, and the reason. The \
                        Planner's note is recorded in its conversation and a change it made \
-                       without one is asked about when its turn ends; an external agent's \
+                       without one is asked about in its next turn; an external agent's \
                        note is recorded on the project."
     )]
     async fn project_change_note(

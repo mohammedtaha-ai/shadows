@@ -1,28 +1,124 @@
 //! One job: agents' project changes as stored — a noted change's entry or
-//! event, and the Planner's unnoted ones' entry with the notice that asks about them.
+//! event, and the entry of those nobody explained, which says whether the agent
+//! has been asked about them.
 
-use core_db::{Actor, CommandContext, JournalEntry, Storage};
+use core_db::{Actor, JournalEntry, Storage};
 use core_grants::{Grant, Grants};
 use core_operations::Operations;
 use core_plans::PlansError;
-use core_threads::{NewThreadEntry, ThreadEntryKind, ThreadId, ThreadKind, Threads};
+use core_threads::{
+    NewThreadEntry, ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, Threads,
+};
 
-use super::queue::QueuedFields;
 use crate::TurnsError;
-use crate::model::{Notice, OperationId, QueuedMessageId};
+use crate::model::OperationId;
 
-/// The settings the notice's turn runs under: model, mode and effort.
-pub(crate) type NoticeSettings = (String, String, Option<String>);
+/// The most files one entry names.
+const NAMED: usize = 100;
+/// How many of a thread's latest changes are looked through for owed ones.
+const LATEST: u32 = 50;
+
+/// Who wrote a change, as far as Shadows can tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Writer {
+    /// The thread's agent: its own tool calls name the file.
+    Agent,
+    /// Nobody knows: a command of the agent's, the person or another agent.
+    Unknown,
+}
 
 /// A change's card: what the conversation draws.
-fn card(paths: &[String], reason: Option<&str>, noted: bool) -> serde_json::Value {
-    serde_json::json!({ "paths": paths, "reason": reason, "noted": noted })
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Card {
+    paths: Vec<String>,
+    /// How many more files there are than `paths` names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    more: Option<usize>,
+    reason: Option<String>,
+    noted: bool,
+    /// Set on a change nobody explained; an earlier version's has neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    by: Option<Writer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    asked: Option<bool>,
+}
+
+impl Card {
+    fn of(entry: &ThreadEntry) -> Option<Self> {
+        serde_json::from_value(entry.card.clone()?).ok()
+    }
+}
+
+/// Files that changed during a turn with no reason given, by one writer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Unexplained {
+    pub(crate) by: Writer,
+    paths: Vec<String>,
+    more: usize,
+}
+
+impl Unexplained {
+    /// `None` when there are none; `more` counts files known of and not named.
+    pub(crate) fn new(by: Writer, mut paths: Vec<String>, more: usize) -> Option<Self> {
+        if paths.is_empty() {
+            return None;
+        }
+        let more = more + paths.len().saturating_sub(NAMED);
+        paths.truncate(NAMED);
+        Some(Self { by, paths, more })
+    }
+
+    /// The files in words, at most `most` by name.
+    pub(crate) fn files(&self, most: usize) -> String {
+        let named = self.paths.len().min(most);
+        let more = self.more + self.paths.len() - named;
+        let files = self.paths[..named].join(", ");
+        match more {
+            0 => files,
+            more => format!("{files} and {more} more"),
+        }
+    }
+
+    fn card(&self, asked: bool) -> Card {
+        Card {
+            paths: self.paths.clone(),
+            more: Some(self.more).filter(|more| *more > 0),
+            reason: None,
+            noted: false,
+            by: Some(self.by),
+            asked: Some(asked),
+        }
+    }
+}
+
+impl From<Card> for Unexplained {
+    fn from(card: Card) -> Self {
+        Self {
+            by: card.by.unwrap_or(Writer::Unknown),
+            more: card.more.unwrap_or_default(),
+            paths: card.paths,
+        }
+    }
+}
+
+/// A change the thread's agent has still to be asked about.
+pub(crate) struct Owed {
+    entry: ThreadEntryId,
+    pub(crate) what: Unexplained,
 }
 
 fn planner() -> Actor {
     Actor {
         kind: "Agent".into(),
         id: "Planner".into(),
+    }
+}
+
+fn shadows() -> Actor {
+    Actor {
+        kind: "Shadows".into(),
+        id: "shadows".into(),
     }
 }
 
@@ -56,7 +152,14 @@ impl super::TurnsStore {
                         ));
                     }
                     let operation = Operations::pending_or_running_in(conn, &thread).await?;
-                    let card = card(&paths, Some(&reason), true);
+                    let card = serde_json::to_value(Card {
+                        paths,
+                        more: None,
+                        reason: Some(reason.clone()),
+                        noted: true,
+                        by: None,
+                        asked: None,
+                    })?;
                     Threads::append_entry_in(
                         conn,
                         &thread,
@@ -111,82 +214,142 @@ impl super::TurnsStore {
             .await
     }
 
-    /// In one transaction: the unnoted paths' entry on `operation`, and the
-    /// notice that asks why, waiting in the thread's queue. Nothing for an
-    /// executor's or AYLUL's thread, or a removed one. Answers whether it wrote.
-    pub async fn record_unnoted(
+    /// Each group of files as one entry on `operation`, which the thread's next
+    /// turn asks about. A Designer has no tool to answer with, so its own are
+    /// for the person to read only. Nothing in a removed thread.
+    pub(crate) async fn record_unexplained(
         &self,
         thread: &ThreadId,
         operation: &OperationId,
-        paths: &[String],
-        settings: NoticeSettings,
-    ) -> Result<bool, TurnsError> {
-        let (thread, operation, paths) = (thread.clone(), operation.clone(), paths.to_vec());
+        found: Vec<Unexplained>,
+    ) -> Result<(), TurnsError> {
+        let (thread, operation) = (thread.clone(), operation.clone());
         let ts = Storage::now();
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     if !Threads::is_live_in(conn, &thread).await? {
-                        return Ok(false);
+                        return Ok(());
                     }
-                    let context = Threads::turn_context_in(conn, &thread).await?;
-                    if context.kind == ThreadKind::Executor
-                        || context.harness == shadows_agent::policy::AYLUL
-                    {
-                        return Ok(false);
+                    let asked = Threads::is_designer_in(conn, &thread).await?;
+                    for what in found {
+                        let files = what.files(what.paths.len());
+                        let body = match what.by {
+                            Writer::Agent => format!("Changed with no reason given: {files}"),
+                            Writer::Unknown => {
+                                format!("Changed during this turn, by nobody known: {files}")
+                            }
+                        };
+                        let card = serde_json::to_value(what.card(asked))?;
+                        Threads::append_entry_in(
+                            conn,
+                            &thread,
+                            NewThreadEntry {
+                                kind: ThreadEntryKind::ProjectChange,
+                                author: shadows(),
+                                body: &body,
+                                refs: &[],
+                                card: Some(&card),
+                                operation_id: Some(operation.as_str()),
+                            },
+                            &ts,
+                        )
+                        .await?;
                     }
-                    let notice = Notice {
-                        executor: None,
-                        card: serde_json::json!({ "kind": "project_change", "paths": paths }),
-                    };
-                    let card = card(&paths, None, false);
-                    let listed = paths.join(", ");
-                    Threads::append_entry_in(
-                        conn,
-                        &thread,
-                        NewThreadEntry {
-                            kind: ThreadEntryKind::ProjectChange,
-                            author: notice.actor(),
-                            body: &format!("Changed with no reason given: {listed}"),
-                            refs: &[],
-                            card: Some(&card),
-                            operation_id: Some(operation.as_str()),
-                        },
-                        &ts,
-                    )
-                    .await?;
-                    let (model, mode, effort) = settings;
-                    let prompt = format!(
-                        "You changed these project files in your last turn without \
-                         project_change_note: {listed}. Say why with project_change_note."
-                    );
-                    let params = serde_json::json!({
-                        "thread_id": thread,
-                        "operation_id": operation,
-                        "paths": paths,
-                    });
-                    let command = crate::in_name_of(
-                        CommandContext::user(
-                            format!("project_change:{}", operation.as_str()),
-                            "turn.queue",
-                            params,
-                        ),
-                        Some(&notice),
-                    );
-                    let fields: QueuedFields = (prompt, model, mode, effort, None, None);
-                    let notice = serde_json::to_string(&notice)?;
-                    Self::insert_queued_in(
-                        conn,
-                        &command,
-                        &thread,
-                        &QueuedMessageId::generate(),
-                        &fields,
-                        &[],
-                        Some(&notice),
-                        &ts,
-                    )
-                    .await?;
-                    Ok(true)
+                    Ok(())
+                })
+            })
+            .await
+    }
+
+    /// The changes `thread`'s agent has still to be asked about, oldest first.
+    pub(crate) async fn owed(&self, thread: &ThreadId) -> Result<Vec<Owed>, TurnsError> {
+        let mut conn = self.storage.reader().begin().await?;
+        let kind = ThreadEntryKind::ProjectChange;
+        let entries = Threads::latest_in(&mut conn, thread, kind, LATEST).await?;
+        let owed: Vec<(ThreadEntry, Card)> = entries
+            .into_iter()
+            .rev()
+            .filter_map(|entry| Card::of(&entry).map(|card| (entry, card)))
+            .filter(|(_, card)| card.asked == Some(false))
+            .collect();
+        if owed.is_empty() {
+            return Ok(Vec::new());
+        }
+        // A fork holds copies of its source's entries; the source's agent is asked.
+        let own = Operations::started_for_thread_in(&mut conn, thread).await?;
+        Ok(owed
+            .into_iter()
+            .filter(|(entry, _)| {
+                let turn = entry.operation_id.as_ref();
+                turn.is_some_and(|turn| own.contains(turn))
+            })
+            .map(|(entry, card)| Owed {
+                entry: entry.id,
+                what: card.into(),
+            })
+            .collect())
+    }
+
+    /// `owed` was told to the agent: no later turn tells it again.
+    pub(crate) async fn mark_asked(
+        &self,
+        thread: &ThreadId,
+        owed: &[Owed],
+    ) -> Result<(), TurnsError> {
+        let thread = thread.clone();
+        let cards: Vec<(ThreadEntryId, serde_json::Value)> = owed
+            .iter()
+            .map(|owed| {
+                let card = serde_json::to_value(owed.what.card(true))?;
+                Ok((owed.entry.clone(), card))
+            })
+            .collect::<Result<_, serde_json::Error>>()?;
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    for (entry, card) in cards {
+                        Threads::set_card_in(conn, &thread, &entry, &card).await?;
+                    }
+                    Ok(())
+                })
+            })
+            .await
+    }
+
+    /// Takes the questions an earlier version left waiting out of every queue,
+    /// and leaves each to its thread's next turn. Nothing says who wrote those
+    /// files. Answers how many.
+    pub(crate) async fn end_old_questions(&self) -> Result<usize, TurnsError> {
+        let ts = Storage::now();
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    let mut ended = 0;
+                    for (thread, id, notice) in Self::queued_notices_in(conn).await? {
+                        if notice.card["kind"] != "project_change" {
+                            continue;
+                        }
+                        Self::take_queued_in(conn, &thread, &id).await?;
+                        let payload = serde_json::json!({ "queued_id": id.as_str() });
+                        let kind = "QueuedMessageRemoved";
+                        Self::event(conn, kind, &thread, Actor::system(), payload, &ts).await?;
+                        ended += 1;
+                        let kind = ThreadEntryKind::ProjectChange;
+                        let entries = Threads::latest_in(conn, &thread, kind, LATEST).await?;
+                        let about = entries.iter().find_map(|entry| {
+                            let card = Card::of(entry)?;
+                            let same = notice.card["paths"] == serde_json::json!(card.paths);
+                            (same && !card.noted && card.by.is_none()).then_some((entry, card))
+                        });
+                        let designer = Threads::is_designer_in(conn, &thread).await?;
+                        if let Some((entry, card)) = about {
+                            let what = Unexplained::from(card);
+                            let card = serde_json::to_value(what.card(designer))?;
+                            Threads::set_card_in(conn, &thread, &entry.id, &card).await?;
+                        }
+                    }
+                    Ok(ended)
                 })
             })
             .await

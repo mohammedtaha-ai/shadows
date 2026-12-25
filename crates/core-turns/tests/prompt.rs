@@ -17,6 +17,7 @@ fn parts(text: &str) -> PromptParts {
         stage: "stage".into(),
         focus: Some("focus".into()),
         continue_plan: Some("plan".into()),
+        unexplained: None,
     }
 }
 

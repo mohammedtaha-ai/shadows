@@ -8,7 +8,9 @@
 //! the session `<text>` in a `session_info_update` after answering), and
 //! `mcp <tool> <json>` (calls the session's MCP server), and `perf-burst-100`
 //! / `perf-spaced-100` (100 completed tool calls, back to back or 100 ms
-//! apart, for the performance measurement). `report` also
+//! apart, for the performance measurement). `edits <path>` writes a file of the
+//! project with an edit call that names it, `runs <path>` with a command that
+//! does not; either then stays while the project holds a file `stay`. `report` also
 //! shows what the session opened with, the client capabilities' `_meta` that
 //! `initialize` carried, and the prompt's blocks. Models:
 //! `fake-large` (efforts, `auto`), `fake-small` (efforts, no `auto`),
@@ -469,6 +471,29 @@ pub(crate) async fn answer(
         }
         "refuse" => {
             return Ok((StopReason::MaxTokens, None));
+        }
+        line if line.starts_with("edits ") || line.starts_with("runs ") => {
+            let (how, path) = line.split_once(' ').unwrap_or_default();
+            let file = s.cwd.join(path);
+            let call = if how == "edits" {
+                json!({"toolCallId":"w1", "title":format!("Edit {path}"), "kind":"edit",
+                    "status":"pending", "locations":[{"path":file}]})
+            } else {
+                json!({"toolCallId":"w1", "title":"make it", "kind":"execute",
+                    "status":"pending", "rawInput":{"command":"make it"}})
+            };
+            let call: ToolCall = serde_json::from_value(call).unwrap();
+            update(cx, id, SessionUpdate::ToolCall(call))?;
+            std::fs::write(&file, "the agent's\n").unwrap();
+            let done: ToolCallUpdate =
+                serde_json::from_value(json!({"toolCallId":"w1", "status":"completed"})).unwrap();
+            update(cx, id, SessionUpdate::ToolCallUpdate(done))?;
+            chunk(cx, id, "m1", "written")?;
+            // The folder's watcher tells of a write a moment after it.
+            tokio::time::sleep(Duration::from_millis(700)).await;
+            while s.cwd.join("stay").exists() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
         }
         line if line.starts_with("mcp ") => {
             let text = call_mcp(&s.setup, line).await;

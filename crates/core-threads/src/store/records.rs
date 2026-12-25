@@ -1,5 +1,7 @@
 //! Thread records accessed inside another owner's transaction or read snapshot.
-use crate::{PlanningThread, ThreadEntryId, ThreadId, Threads, TurnContext};
+use crate::{
+    PlanningThread, ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, Threads, TurnContext,
+};
 use core_db::StorageError;
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
@@ -236,6 +238,27 @@ impl Threads {
         .fetch_optional(conn)
         .await?;
         Ok(id.map(ThreadEntryId::from_stored))
+    }
+    /// The latest `most` entries of `kind` in `thread`, the last one first.
+    pub async fn latest_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        kind: ThreadEntryKind,
+        most: u32,
+    ) -> Result<Vec<ThreadEntry>, StorageError> {
+        let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=? AND kind=? ORDER BY ordinal DESC LIMIT ?",
+        )
+        .bind(thread.as_str())
+        .bind(kind.as_str())
+        .bind(most)
+        .fetch_all(conn)
+        .await?;
+        rows.into_iter()
+            .map(super::ThreadsStore::into_entry)
+            .collect()
     }
     /// Immutable entry provenance in the caller's snapshot.
     pub async fn entry_in(

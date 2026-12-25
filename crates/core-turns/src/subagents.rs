@@ -34,6 +34,8 @@ pub(crate) struct Call<'a> {
     pub tool: Option<&'a str>,
     pub parent: Option<&'a str>,
     pub agent: Option<&'a AgentFacts>,
+    /// The project's files this update says it wrote.
+    pub wrote: &'a [String],
 }
 
 fn ends(status: Option<&str>) -> bool {
@@ -114,6 +116,7 @@ impl Subagents {
 
     fn step(&mut self, at: usize, call: &Call<'_>) {
         let open = &mut self.open[at];
+        open.card.wrote.extend(call.wrote.iter().cloned());
         let i = match open.steps.iter().position(|(id, _)| id == call.id) {
             Some(i) => i,
             None => {

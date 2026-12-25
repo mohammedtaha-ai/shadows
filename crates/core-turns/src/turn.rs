@@ -89,8 +89,9 @@ pub(crate) struct TurnWatch {
     pub cancel_requested: Arc<AtomicBool>,
     /// called after a `Completed` is recorded, and after nothing else.
     pub on_completed: Option<OnCompleted>,
-    /// Dropped when the watch ends: the project's idle time starts then. What
-    /// its watcher saw change is checked against `noted` when the turn settles.
+    /// Dropped when the watch ends: the project's idle time starts then. It is told
+    /// what the agent's calls wrote, and when the turn settles what changed is
+    /// checked against `noted`.
     pub hold: Option<codebase::ActiveHold>,
     pub noted: super::handles::Noted,
     pub span: tracing::Span,
@@ -316,6 +317,10 @@ async fn accept(
     // Only these two change what `live` answers; streamed text does not.
     let moved = matches!(e, HarnessEvent::ToolCall { .. } | HarnessEvent::Todos(_));
     let durable = collector.push(&e);
+    let wrote = collector.wrote();
+    if let Some(hold) = w.hold.as_ref().filter(|_| !wrote.is_empty()) {
+        hold.wrote(&wrote);
+    }
     PlannerTurn::persist(w, durable).await;
     let _ = bus.send((w.thread_id.clone(), w.op_id.clone(), e));
     for card in collector.changed_cards() {
@@ -443,11 +448,18 @@ impl PlannerTurn {
                     }
                 }
                 w.sessions.touch(&w.thread_id).await;
-                // Before the ending is claimed, so a Stop's ending is checked too, and
-                // the notice waits in the queue before `on_completed` sends the next.
+                // Before the ending is claimed, so a Stop's ending is looked at too, and
+                // the turn `on_completed` starts next can ask about what was found.
                 if let Some(hold) = &w.hold {
-                    super::Turns::check_changes(&w.store(), &w.thread_id, &w.op_id, hold, &w.noted)
-                        .await;
+                    super::Turns::record_changes(
+                        &w.store(),
+                        &w.thread_id,
+                        &w.op_id,
+                        hold,
+                        &w.noted,
+                        collector.wrote_more(),
+                    )
+                    .await;
                 }
                 if w.handles.claim(&w.op_id).await.is_none() {
                     return;

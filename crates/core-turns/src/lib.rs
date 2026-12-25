@@ -8,10 +8,11 @@
 //! atomically; only then does the turn run. `stop` is Stop as the local user.
 //!
 //! `record` is the checks and the one transaction, `queue` the waiting
-//! messages, `changes` the Planner's project changes and their end-of-turn
-//! check. `spawn` registers a committed turn and commits `Running`, `turn` records
-//! its ending and arbitrates it with Stop, `handles` is the registry of live
-//! turns, `entries` turns harness events into entries, `subagents` gathers a
+//! messages, `changes` the Planner's project changes, looked for when its turn
+//! ends and asked about by the next. `spawn` registers a committed turn and commits `Running`,
+//! `turn` records its ending and arbitrates it with Stop, `handles` is the registry of live
+//! turns, `entries` turns harness events into entries, `writes` finds the files a
+//! turn's own calls wrote, `subagents` gathers a
 //! subagent's calls into its card, `shutdown` stops every
 //! turn when the runtime stops, `model` holds the operation types and
 //! `store` the turn queries. All are private: a caller starts or stops a turn
@@ -55,6 +56,7 @@ mod subagents;
 mod testing;
 mod tools;
 mod turn;
+mod writes;
 
 use std::future::Future;
 use std::sync::Arc;
@@ -362,8 +364,15 @@ impl Turns {
         };
         self.sessions.check_idle(&thread_id, &context).await?;
         // The checks passed: a turn starts in this project, which it keeps active
-        // until it settles.
-        let hold = self.code.hold_comparing(&context.project_id).await;
+        // until it settles. Only a Planner is asked why a file changed, so only its turn
+        // needs to know what the files held.
+        let hold = if context.kind == core_threads::ThreadKind::Planning
+            && context.harness != shadows_agent::policy::AYLUL
+        {
+            self.code.hold_comparing(&context.project_id).await
+        } else {
+            self.code.hold(&context.project_id).await
+        };
         let opened = self
             .sessions
             .open_for_images(&thread_id, !attachments.is_empty())

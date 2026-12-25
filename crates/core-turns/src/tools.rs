@@ -63,6 +63,7 @@ impl Tools {
                     added: None,
                     removed: None,
                     diff: None,
+                    wrote: Vec::new(),
                     error: None,
                     started_at: now.into(),
                     finished_at: String::new(),
@@ -124,6 +125,13 @@ impl Tools {
                 .position(|call| call.card.id == id)
                 .unwrap();
             self.ended.push(self.open.remove(at));
+        }
+    }
+
+    /// The files the call `id` wrote, kept on its card.
+    pub fn wrote(&mut self, id: &str, files: Vec<String>) {
+        if let Some(call) = self.ended.iter_mut().find(|call| call.card.id == id) {
+            call.card.wrote.extend(files);
         }
     }
 
@@ -256,6 +264,7 @@ fn complete(call: &mut OpenCall, root: Option<&Path>) {
         });
     }
     if card.status == CallStatus::Failed {
+        card.wrote.clear();
         let text = facts
             .texts
             .as_ref()

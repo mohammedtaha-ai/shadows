@@ -11,6 +11,7 @@ mod steer;
 mod turn;
 mod usage;
 
+pub(crate) use changes::{Owed, Unexplained, Writer};
 pub(crate) use questions::AnswerSettings;
 pub use queue::{NewQueued, QueueAnswer};
 #[cfg(feature = "test-support")]

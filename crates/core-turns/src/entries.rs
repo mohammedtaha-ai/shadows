@@ -7,6 +7,7 @@ use shadows_agent::events::{
 };
 
 use crate::tools::Tools;
+use crate::writes::Writes;
 
 use super::subagents::{Call, Subagents};
 
@@ -49,6 +50,7 @@ pub struct Collector {
     message: String,
     tools: Tools,
     subagents: Subagents,
+    writes: Writes,
     todos: Option<Vec<TodoItem>>,
     permissions: Vec<(String, String)>,
 }
@@ -56,9 +58,20 @@ pub struct Collector {
 impl Collector {
     pub fn new(root: Option<PathBuf>) -> Self {
         Self {
-            tools: Tools::new(root),
+            tools: Tools::new(root.clone()),
+            writes: Writes::new(root),
             ..Self::default()
         }
+    }
+
+    /// The project's files the agent's own calls wrote since the last call.
+    pub fn wrote(&mut self) -> Vec<String> {
+        self.writes.take()
+    }
+
+    /// Whether the agent may have written files its calls did not name.
+    pub fn wrote_more(&self) -> bool {
+        self.writes.more()
     }
 
     fn flush_tools(&mut self, out: &mut Vec<Durable>) {
@@ -103,6 +116,11 @@ impl Collector {
                 agent,
                 facts,
             } => {
+                // Before any update is set aside: a card already given out hears no more of its
+                // steps, and what they write is the agent's work all the same.
+                let wrote = self
+                    .writes
+                    .update(id, status.as_deref(), tool.as_deref(), facts);
                 if self.tools.is_written(id) {
                     return out;
                 }
@@ -114,6 +132,7 @@ impl Collector {
                     tool: tool.as_deref(),
                     parent: parent.as_deref(),
                     agent: agent.as_deref(),
+                    wrote: &wrote,
                 };
                 if self.subagents.take(call) {
                     let ready = self.subagents.ready();
@@ -131,6 +150,7 @@ impl Collector {
                     facts,
                     &core_db::Storage::now(),
                 );
+                self.tools.wrote(id, wrote);
             }
             HarnessEvent::PermissionAsked {
                 request,

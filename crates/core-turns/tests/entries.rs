@@ -542,6 +542,65 @@ fn a_target_under_the_root_is_relative() {
 }
 
 #[test]
+fn only_a_completed_edit_inside_the_project_is_the_agents_work() {
+    use shadows_agent::events::{CallKind, ToolFacts};
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().to_path_buf();
+    let call = |kind: CallKind, path: std::path::PathBuf| ToolFacts {
+        kind: Some(kind),
+        input: Some(serde_json::json!({ "file_path": path.to_string_lossy() })),
+        ..Default::default()
+    };
+    let mut c = Collector::new(Some(root.clone()));
+    let facts = call(CallKind::Edit, root.join("failed.rs"));
+    c.push(&with_facts("1", "failed", facts));
+    c.push(&with_facts(
+        "2",
+        "completed",
+        call(CallKind::Read, root.join("read.rs")),
+    ));
+    let outside = root.parent().unwrap().join("elsewhere.rs");
+    c.push(&with_facts("3", "completed", call(CallKind::Edit, outside)));
+    assert!(c.wrote().is_empty());
+    let facts = call(CallKind::Edit, root.join("src").join("done.rs"));
+    c.push(&with_facts("4", "completed", facts));
+    assert_eq!(c.wrote(), ["src/done.rs"]);
+    assert!(!c.wrote_more());
+
+    // A subagent's own edit, which is no entry of its own.
+    c.push(&agent("sub", None, AgentFacts::default()));
+    c.push(&HarnessEvent::ToolCall {
+        id: "s".into(),
+        title: Some("Edit".into()),
+        status: Some("completed".into()),
+        tool: Some("Edit".into()),
+        parent: Some("sub".into()),
+        agent: None,
+        facts: call(CallKind::Edit, root.join("sub.rs")),
+    });
+    assert_eq!(c.wrote(), ["sub.rs"]);
+    // A command names no file.
+    c.push(&with_facts(
+        "5",
+        "completed",
+        ToolFacts {
+            kind: Some(CallKind::Execute),
+            ..Default::default()
+        },
+    ));
+    assert!(c.wrote_more() && c.wrote().is_empty());
+
+    let out = c.finish();
+    let wrote: Vec<_> = tool_cards(&out)
+        .into_iter()
+        .map(|card| card.wrote.clone())
+        .collect();
+    assert_eq!(wrote[3], ["src/done.rs"]);
+    assert!([0, 1, 2, 4].iter().all(|at| wrote[*at].is_empty()));
+    assert_eq!(cards(&out)[0].wrote, ["sub.rs"]);
+}
+
+#[test]
 fn an_update_for_a_written_call_writes_nothing() {
     use shadows_agent::events::ToolFacts;
     let mut c = Collector::new(None);

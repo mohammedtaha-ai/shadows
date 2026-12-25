@@ -84,6 +84,10 @@ pub struct ToolCallCard {
     pub added: Option<u32>,
     pub removed: Option<u32>,
     pub diff: Option<Vec<DiffHunk>>,
+    /// The project's files a completed edit named as written, relative to its
+    /// folder: what proves that a file is this agent's work. A command names none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wrote: Vec<String>,
     pub error: Option<String>,
     pub started_at: String,
     pub finished_at: String,

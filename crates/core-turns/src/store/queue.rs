@@ -106,6 +106,25 @@ impl super::TurnsStore {
 }
 
 impl super::TurnsStore {
+    /// Every waiting notice, by thread and then in `position` order.
+    pub(super) async fn queued_notices_in(
+        conn: &mut SqliteConnection,
+    ) -> Result<Vec<(ThreadId, QueuedMessageId, Notice)>, StorageError> {
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT thread_id, id, notice_json FROM queued_message
+              WHERE notice_json IS NOT NULL ORDER BY thread_id, position",
+        )
+        .fetch_all(conn)
+        .await?;
+        rows.into_iter()
+            .map(|(thread, id, notice)| {
+                let thread = ThreadId::from_recorded(thread);
+                let id = QueuedMessageId::from_stored(id);
+                Ok((thread, id, serde_json::from_str(&notice)?))
+            })
+            .collect()
+    }
+
     /// A replay answers the message as first answered; a removed
     /// thread is `NotFound`; an idle thread writes nothing and is `Idle`;
     /// a busy one gets the row, last in `position` order.
