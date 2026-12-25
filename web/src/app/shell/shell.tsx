@@ -12,6 +12,7 @@ import { NewProjectProvider } from '@/app/new-project'
 import { News } from '@/app/news'
 import { PanelDock, PanelsProvider, usePanels } from '@/app/panels'
 import { ShortcutsProvider } from '@/app/shortcuts'
+import { StopAllProvider } from '@/app/stop-all'
 import { Sidebar, useCurrentProject, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
 import { PersonTheme } from '@/app/settings'
@@ -44,6 +45,7 @@ export function Shell() {
       <NewProjectProvider>
         <CommandPaletteProvider>
         <ShortcutsProvider>
+        <StopAllProvider>
         <ActivityPresenceProvider>
         <PanelsProvider narrow={width !== null && width < TWO_PANES} startProject={startProject}>
         <TopBarProvider>
@@ -65,6 +67,7 @@ export function Shell() {
         </TopBarProvider>
         </PanelsProvider>
         </ActivityPresenceProvider>
+        </StopAllProvider>
         </ShortcutsProvider>
         </CommandPaletteProvider>
       </NewProjectProvider>

@@ -62,13 +62,13 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, works, navigation, news, shortcuts, extensions, i18n` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, works, navigation, news, shortcuts, stop-all, extensions, i18n` |
 | `shell` | `app/shell/**, app/start-screen.tsx, app/start-below.ts, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/start-below.ts, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
-| `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, works, i18n` |
+| `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, stop-all, works, i18n` |
 | `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx, app/project/new-session.tsx` | `-` | `api, ui, shared, home, shell, conversation, workflows, i18n` |
 | `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, stream, ui, shared, conversation, design, editor, environment, tasks, terminal, workflows, i18n, browser` |
 | `editor` | `app/editor/**` | `app/editor/index.ts` | `app/editor/contract.yaml` | `api, ui, shared, conversation, i18n` |
-| `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, home, navigation, new-project, panels, project, settings, shortcuts, i18n` |
+| `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, home, navigation, new-project, panels, project, settings, shortcuts, stop-all, i18n` |
 | `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared, i18n` |
 | `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared, panels, i18n, browser, desktop` |
 | `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared, panels, i18n` |
@@ -79,6 +79,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `news` | `app/news/**` | `app/news/index.ts, app/news/notifications-section.tsx, app/news/tab-sign.ts` | `app/news/contract.yaml` | `api, stream, desktop, home, i18n` |
 | `shortcuts` | `app/shortcuts/**` | `app/shortcuts/index.ts` | `app/shortcuts/contract.yaml` | `ui, home, i18n` |
+| `stop-all` | `app/stop-all/**` | `app/stop-all/index.ts` | `app/stop-all/contract.yaml` | `api, ui, shared, home, i18n` |
 | `i18n` | `i18n/**` | `i18n/index.ts` | `i18n/contract.yaml` | `api` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api, desktop` |
@@ -133,6 +134,7 @@ above.
 - `web/src/app/navigation`
 - `web/src/app/news`
 - `web/src/app/shortcuts`
+- `web/src/app/stop-all`
 - `web/src/app/extensions`
 - `web/src/app/settings`
 - `web/src/app/agents`
@@ -864,6 +866,14 @@ it is that folder's `contract.yaml`.
 | `web/src/app/shortcuts/shortcuts-context.ts` | Shares what the keys do with the menus that name them | `web/src/app/shortcuts/contract.yaml` |
 | `web/src/app/shortcuts/shortcuts-dialog.tsx` | The list of every key | `web/src/app/shortcuts/contract.yaml` |
 | `web/src/app/shortcuts/writing.ts` | Whether the keyboard belongs to something a person writes in | `web/src/app/shortcuts/contract.yaml` |
+| `web/src/app/stop-all/index.ts` | Expose app/stop-all public capabilities | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/messages.ts` | Bilingual phrases for stopping everything | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/stop-all-button.tsx` | The button beside what works | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/stop-all-context.ts` | The way to the dialog, there only while something works | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/stop-all-dialog.tsx` | Names everything that works for the person to choose what stops | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/stop-all-provider.tsx` | Owns whether the dialog is open | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/stop-one.ts` | Stops one thing that works by the route of its kind | `web/src/app/stop-all/contract.yaml` |
+| `web/src/app/stop-all/use-stops.ts` | What was asked to stop, each once, with what became of it | `web/src/app/stop-all/contract.yaml` |
 | `web/src/app/conversation/file-edits.ts` | The files a conversation's tool calls edited, one entry a file | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/session-details.tsx` | The open conversation at a glance in the side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/session-edits.tsx` | The files this conversation edited, each opening to its edits | `web/src/app/conversation/contract.yaml` |
@@ -994,6 +1004,7 @@ session; the day's dashboard is `/today`.
 - `app/news/`: what a person in another window learns: the count on the tab, and the notifications they turn on.
 - `app/shortcuts/`: the keys that lead to what waits. **A key the app answers is named in `keys.ts`**, wherever
   it is answered; the list, the palette and the account menu read it there.
+- `app/stop-all/`: names everything that works, then stops what the person left chosen, each by its own route.
 
 Core sends its stages, modes, roles and efforts by id with an English name. `app/setting-names.ts` is the one
 place that says them in another language; an id it does not know keeps Core's words, and a model's name is

@@ -1,0 +1,42 @@
+# Stopping everything that works, after naming it.
+
+name: web-stop-all
+version: 1
+status: current
+source: web/src/app/stop-all
+
+components:
+  StopAllProvider:
+    signature: "({ children }) => JSX.Element"
+    note: Mounted once in Shell. Holds the dialog, and what was asked to stop while the dialog is closed.
+  StopAllButton:
+    signature: "() => JSX.Element | false"
+    note: Beside the heading of what works on Today. Not there while nothing works.
+
+functions:
+  useStopAll:
+    signature: "() => (() => void) | null"
+    note: Opens the dialog, for the palette. Null while nothing works.
+
+rules:
+  - rule: >
+      Only what stood in the list when the dialog opened is chosen. What begins later appears, says so, and
+      stops only when the person chooses it.
+  - rule: >
+      One turn or attempt is asked to stop once, however often it is pressed. One that refused is asked again
+      by its own row alone. Closing the dialog takes no stop back.
+  - rule: >
+      A conversation's row stops the turn it showed. A turn that took its place meanwhile is left alone.
+  - rule: >
+      A task's attempt is stopped by its own route only while it runs. After its commit the row stands for an
+      answer its executor gives, so that turn is stopped: the attempt's route would close the session its
+      judge still needs.
+  - rule: >
+      A project's tasks stop before its Planner. Core tells a Planner of each task the person stopped, and an
+      idle one begins a turn on it, while one that works leaves the message unsent when it is stopped.
+
+known_gaps:
+  - A check has no route to stop it, and the reading of what stands does not list it.
+  - >
+    Commands of a project's environment and those an agent left in the background have their own routes, but
+    the reading does not list them. The dialog says that they may go on.

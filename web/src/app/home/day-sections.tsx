@@ -1,4 +1,5 @@
 // One job: a day's lists in full: what needs the person, what stopped, what works and what is not settled.
+import type { ReactNode } from 'react'
 import type { ProjectStanding } from '@/api/standing'
 import { useMessages } from '@/i18n'
 import { homeMessages } from '../home-messages'
@@ -10,8 +11,9 @@ import { Rows, Section } from './section'
 /** More rows than this are easier to read project by project. */
 const TOGETHER = 8
 
-/** A list that holds nothing is left out: whether that means anything is for the line over the lists to say. */
-export function DaySections({ day, named = false }: { day: Day; named?: boolean }) {
+/** A list that holds nothing is left out: whether that means anything is for the line over the lists to say.
+ * `workingAside` stands beside the heading of what works. */
+export function DaySections({ day, named = false, workingAside }: { day: Day; named?: boolean; workingAside?: ReactNode }) {
   const t = useMessages(homeMessages)
   const working = useTaskStateWord()('working')
   return (
@@ -21,7 +23,7 @@ export function DaySections({ day, named = false }: { day: Day; named?: boolean 
         {day.stopped.length > 0 && <Rows>{day.stopped.map(of => <StoppedRow key={rowId('stopped', of.item.at)} of={of} named={named} />)}</Rows>}
         {day.olderStopped > 0 && <p className="text-xs text-muted-foreground">{t('olderStopped', { n: day.olderStopped })}</p>}
       </Section>}
-      {day.working.length > 0 && <Section title={working} count={day.working.length}>
+      {day.working.length > 0 && <Section title={working} count={day.working.length} aside={workingAside}>
         <Rows>{day.working.map(of => <WorkingRow key={rowId('working', of.item.at)} of={of} named={named} />)}</Rows>
       </Section>}
       {day.unsettled.length > 0 && <Section title={t('unsettled')} count={day.unsettled.length}>

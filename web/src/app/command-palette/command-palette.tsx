@@ -4,7 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router'
 import { Command } from 'cmdk'
 import {
   Bot, Boxes, Clock, FolderGit2, Keyboard, LayoutDashboard, Library, ToyBrick, type LucideIcon, MessageSquare, MessageSquarePlus, Orbit,
-  PanelLeft, Plus, Search, Settings, SquareTerminal, StepForward, Sun, Workflow,
+  PanelLeft, Plus, Search, Settings, Square, SquareTerminal, StepForward, Sun, Workflow,
 } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
@@ -20,6 +20,7 @@ import { projectMessages } from '@/app/project/messages'
 import { PAGE_GROUPS } from '@/app/project/pages'
 import { useSectionLabels, visibleSections } from '@/app/settings'
 import { KEYS, shortcutMessages, useShortcutActions } from '@/app/shortcuts'
+import { stopAllMessages, useStopAll } from '@/app/stop-all'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { usePalette } from './palette-context'
 import { Ltr, useMessages } from '@/i18n'
@@ -58,6 +59,8 @@ function Palette({ startProject, onDone }: { startProject: string | undefined; o
   const standing = useStanding().read
   const go = useShortcutActions()
   const key = useMessages(shortcutMessages)
+  const stopAll = useStopAll()
+  const stopping = useMessages(stopAllMessages)
   const openSettings = useOpenSettings()
   const openNewProject = useOpenNewProject()
   const searching = text.trim() !== ''
@@ -114,6 +117,7 @@ function Palette({ startProject, onDone }: { startProject: string | undefined; o
         </Group>
         <Group heading={t('goTo')}>
           <Item id="next waiting needs you" icon={StepForward} keys={KEYS.next} onSelect={run(go.next)}>{key('next')}</Item>
+          {stopAll !== null && <Item id="stop all running agents" icon={Square} onSelect={run(stopAll)}>{stopping('stopAll')}</Item>}
           <Item id="home new session" icon={MessageSquarePlus} onSelect={run(() => navigate({ to: '/' }))}>{t('newSession')}</Item>
           <Item id="today dashboard" icon={Sun} keys={KEYS.today} onSelect={run(go.today)}>{t('today')}</Item>
           <Item id="all projects" icon={FolderGit2} onSelect={run(() => navigate({ to: '/projects' }))}>{t('allProjects')}</Item>

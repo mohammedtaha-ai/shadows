@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { personQuery } from '@/api/person'
 import { useOpenNewProject } from '@/app/new-project'
+import { StopAllButton } from '@/app/stop-all'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
@@ -49,7 +50,7 @@ function Today() {
           <StandingLine standing={standing} on="today" />
         </header>
         {standing.day === undefined && standing.read.error === null && <SkeletonContent label={t('dayReading')} />}
-        {standing.day !== undefined && <DaySections day={standing.day} named />}
+        {standing.day !== undefined && <DaySections day={standing.day} named workingAside={<StopAllButton />} />}
 
         <Section title={t('projects')} count={projects.length}
           aside={projects.length > 0 ? <Button size="sm" variant="ghost" onClick={openNewProject}><Plus aria-hidden />{t('newProject')}</Button> : undefined}>
