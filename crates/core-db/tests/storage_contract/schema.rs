@@ -93,6 +93,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_vision_proposal",
             "design_vision_version",
             "design_workspace",
+            "direct_grant",
             "durable_event",
             "environment_process",
             "external_connection",
@@ -159,7 +160,13 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "task_split_part",
             "thread_attachment",
             "thread_entry",
+            "work_mode",
+            "work_project",
             "workflow",
+            "workspace",
+            "workspace_commit",
+            "workspace_move",
+            "workspace_stands_on",
         ],
         "spec §7.1: the migrations carry only the milestones' tables \
          (0005 adds §12's four, 0007 §13.15's six, 0008 §15.4's four, \
@@ -187,6 +194,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0116 the parts of a divided task, 0117 the checks a divided task kept, \
          0118 the project's environment and its running commands, \
          0119 the project's add-ons, \
+         0123 each work's own folder, its modes and permissions, \
          0126 the structures, their versions, a project's choice and its exceptions)"
     );
 
