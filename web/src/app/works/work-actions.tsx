@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import type { Attempt } from '@/api/runs'
 import { invalidateWorks, saveWorkAnswer, takeOverWork, undoWork, type Undoing, type Work, type WorkState } from '@/api/works'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
@@ -18,12 +19,13 @@ import { Refusal } from './refusal'
 import { RejectDialog } from './reject-dialog'
 import { RemoveDialog } from './remove-dialog'
 import { SendBack } from './send-back'
+import { UnsentWords } from './unsent-words'
 import { useAccept } from './use-accept'
 import { useDone } from './use-done'
 import type { Checked } from './use-proofs'
 import { useWorkCommand } from './use-work-command'
 import { standingOf } from './work-state'
-import type { Came, Verdict } from './verdict'
+import { type Came, hasResult, type Verdict } from './verdict'
 import { waitingWords } from './waiting-words'
 
 type Action = 'doneFiles' | 'doneOnly' | 'accept' | 'sendBack' | 'takeOver' | 'reject' | 'undo' | 'remove'
@@ -40,10 +42,13 @@ const OFFERED: Record<WorkState, readonly Action[]> = {
   ready: ['accept', 'sendBack', 'takeOver', 'reject'],
   applying: [],
   applied: ['undo', 'remove'],
-  undone: ['sendBack', 'remove'],
-  rejected: ['sendBack', 'remove'],
+  undone: ['remove'],
+  rejected: ['remove'],
   deleted: [],
 }
+
+/** Its agent gets nothing more about it. */
+const OVER: readonly WorkState[] = ['applied', 'undone', 'rejected', 'deleted']
 
 /** A result nobody judged stands as open, and so does one whose task was marked done until Core has sent it on. */
 const offeredOf = (work: Work, came: Came, done: boolean): readonly Action[] =>
@@ -51,16 +56,25 @@ const offeredOf = (work: Work, came: Came, done: boolean): readonly Action[] =>
     // A state from a newer Core than this page offers nothing.
     : work.state !== 'open' ? OFFERED[work.state] ?? []
     // Buttons that change under the hand are worse than ones that come a moment later.
-    : came === 'reading' ? [] : came !== 'result' ? OFFERED.open : done ? OFFERED.ready : ['doneFiles', 'doneOnly', 'sendBack', 'takeOver', 'reject']
+    : came === 'reading' ? [] : !hasResult(came) ? OFFERED.open : done ? OFFERED.ready : ['doneFiles', 'doneOnly', 'sendBack', 'takeOver', 'reject']
 
 /** What was done, where the page's own sentence about the work does not say it. */
-type Said = { key: 'didDone' | 'didSendBack' | 'didTakeOver' | 'didUndoNothing' | 'didRemove' } | { key: 'kept'; ref: string }
+type Said = { key: 'didDone' | 'didTakeOver' | 'didUndoNothing' | 'didRemove' } | { key: 'kept'; ref: string }
+  /** `before`: the newest try when the words went, which the one they begin comes after. */
+  | { key: 'didSendBack'; before: string | undefined }
 
-export function WorkActions({ work, checked, verdict, came, done, byRules }: {
+/** Whether what was done is still so: words on their way are, until the try they began has ended. */
+const holds = (said: Said, { state }: Work, newest: Attempt | null) =>
+  said.key === 'didDone' ? state === 'open' || state === 'ready'
+    : said.key !== 'didSendBack' || newest?.id === said.before || newest?.state === 'running'
+
+export function WorkActions({ work, checked, verdict, came, newest, done, byRules }: {
   work: Work
   checked: Checked
   verdict: Verdict
   came: Came
+  /** The task's newest try, wherever it worked. */
+  newest: Attempt | null
   /** Its task is marked done. */
   done: boolean
   /** The person's rules may let a finished work in by themselves. */
@@ -118,7 +132,11 @@ export function WorkActions({ work, checked, verdict, came, done, byRules }: {
       if (clear) judged.press(action === 'doneFiles')
       else setMarking(action === 'doneFiles')
     }
-    else if (action === 'sendBack') setWriting(true)
+    else if (action === 'sendBack') {
+      // The words went with a try that came to nothing: the person need not write them again.
+      if (came === 'stands' && waitingWords(work.id) === '') setFirst(newest?.addition ?? '')
+      setWriting(true)
+    }
     else setAsking(action)
   }
   return (
@@ -129,15 +147,17 @@ export function WorkActions({ work, checked, verdict, came, done, byRules }: {
             // What its checks say decides whether a done mark is asked about first.
             disabled={judged.pending || (verdict === 'reading' && (action === 'doneFiles' || action === 'doneOnly'))}
             variant={(action === 'accept' || action === 'doneFiles') && clear ? 'default' : action === 'reject' || action === 'remove' ? 'ghost' : 'outline'}
-            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action)}</Button>
+            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && came === 'stands' ? 'sendAgain' : action)}</Button>
         ))}
       </div>}
       {offered.includes('doneOnly') && <p className="max-w-2xl text-sm text-muted-foreground">{t(byRules ? 'doneRules' : 'doneAbout')}</p>}
+      {(work.state === 'undone' || work.state === 'rejected') && work.owner.kind === 'task' && <p className="max-w-2xl text-sm text-muted-foreground">{t('beginAgain')}</p>}
+      {OVER.includes(work.state) && <UnsentWords workId={work.id} home={home} />}
       {judged.error !== null && marking === null && <ErrorLine error={judged.error} />}
       {writing && offered.includes('sendBack') && <SendBack key={first} work={work} first={first}
         onSent={() => {
           setWriting(false)
-          setSaid({ key: 'didSendBack' })
+          setSaid({ key: 'didSendBack', before: newest?.id })
           requestAnimationFrame(() => home.current?.focus())
         }}
         onClose={() => {
@@ -146,7 +166,7 @@ export function WorkActions({ work, checked, verdict, came, done, byRules }: {
         }} />}
       <p role="status" className="text-sm empty:hidden">
         {judged.pending && t('marking')}
-        {said !== null && (said.key !== 'didDone' || work.state === 'open' || work.state === 'ready') && (said.key === 'kept' ? <Sentence text={`${t('didRemove')} ${t('kept')}`} values={{ ref: said.ref }} /> : t(said.key))}
+        {said !== null && holds(said, work, newest) && (said.key === 'kept' ? <Sentence text={`${t('didRemove')} ${t('kept')}`} values={{ ref: said.ref }} /> : t(said.key))}
       </p>
       {said?.key === 'didTakeOver' && <p className="flex flex-wrap items-center gap-2 text-sm">
         <span>{t('folder')}</span><bdi dir="ltr" className="min-w-0 font-mono text-xs break-all">{work.folder}</bdi>

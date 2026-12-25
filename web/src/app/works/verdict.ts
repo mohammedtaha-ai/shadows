@@ -20,14 +20,18 @@ export type Verdict =
 /** `beyond`: whether the result holds something nobody agreed on, or that this could not be read. */
 export type Proofs = 'reading' | 'unread' | 'none' | { claims: readonly Claim[]; beyond: boolean | 'unread' }
 
-/** What the work's own folder has come to, as its task's newest attempt says. */
-export type Came = 'going' | 'result' | 'stopped' | 'reading' | 'unread'
+/** What the work's own folder has come to, as its task's newest attempt says. `stands`: a later try ended without a
+ * result, and the one from before it is still there. */
+export type Came = 'going' | 'result' | 'stands' | 'stopped' | 'reading' | 'unread'
+
+/** Whether there is a result to judge. */
+export const hasResult = (came: Came): boolean => came === 'result' || came === 'stands'
 
 export function verdictOf(work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over'>, proofs: Proofs, came: Came = 'going'): Verdict {
   const inside = work.accepted_over == null ? 'applied' : 'applied_over'
   switch (work.state) {
     case 'open':
-      if (came === 'result') break
+      if (came === 'result' || came === 'stands') break
       return came === 'going' ? 'working' : came
     case 'applied': return inside
     case 'deleted': return work.applied_commit === null ? 'deleted' : inside

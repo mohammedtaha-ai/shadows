@@ -119,7 +119,7 @@ describe('a done task', () => {
     ['the Planner, over checks that passed', { done_by: 'planner', stands_over: 'passed' },
       'Marked done by the Planner', 'Its checks had passed.', 'علّمها المخطِّط مكتملة', 'كانت فحوصها قد نجحت.'],
     ['the person, with no commit', { done_by: 'person', stands_over: 'no_commit' },
-      'Marked done by you', 'No commit of it was reported.', 'علّمتَها أنت مكتملة', 'لم يُبلَّغ عن إيداع لها.'],
+      'Marked done by you', 'No commit of it was reported.', 'علّمتها أنت مكتملة', 'لم يُبلَّغ عن إيداع لها.'],
     ['nobody known, over nothing known', { done_by: 'unknown', stands_over: 'unknown' },
       'It is not known who marked it done', 'What its checks said then is not known.', 'لا يُعرف من علّمها مكتملة', 'لا يُعرف ما قالته فحوصها حينها.'],
   ] satisfies [string, Partial<TaskRun>, string, string, string, string][])('says it was marked by %s', async (_name, mark, who, over, whoAr, overAr) => {

@@ -103,7 +103,7 @@ export const proofMessages = defineMessages({
     commitInside: 'ملفات هذه المهمة فقط',
     commitOutside: 'ملفات خارج هذه المهمة:',
     andMore: 'و{n} غيرها',
-    byPerson: 'علّمتَها أنت مكتملة',
+    byPerson: 'علّمتها أنت مكتملة',
     byPlanner: 'علّمها المخطِّط مكتملة',
     byExternal: 'علّمها وكيل خارجي مكتملة',
     byShadows: 'علّمها Shadows مكتملة',

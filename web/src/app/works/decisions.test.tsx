@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { dialogButton, startApp, type TestApp, typeInto, until } from '@/test/test-app'
+import { readWords, workPlace, writeWords } from '../kept-words'
 import { combinedFixture, preparedFixture, refused, workAnswers, workChangesFixture, workFixture } from '@/test/work-fixtures'
 
 let app: TestApp | undefined
@@ -169,6 +170,22 @@ it('keeps the reason that was typed when letting it in failed', async () => {
   press('Try again')
   await until(() => dialog()?.querySelector('input') != null)
   expect(dialog()!.querySelector('input')!.value).toBe('The shop opens tonight')
+})
+
+it.each(['undone', 'rejected'] as const)('says how the task goes on where Core takes no words for its agent: %s', async state => {
+  await open(workAnswers({ work: workFixture({ state }) }))
+  const actions = document.querySelector('section[aria-label="What you can do with it"]')!
+  expect([...actions.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Delete its copy'])
+  expect(actions.textContent).toContain('start its task again')
+})
+
+it('still shows the words for its agent when the work came in before they were sent', async () => {
+  writeWords(workPlace('k1'), { text: 'Round the total up' })
+  await open(workAnswers({ work: workFixture({ state: 'applied', applied_commit: 'cccccccccccc' }) }))
+  expect(app!.text()).toContain('Round the total up')
+  press('Remove these words')
+  await until(() => !app!.text().includes('Round the total up'))
+  expect(readWords(workPlace('k1'))?.text ?? '').toBe('')
 })
 
 it('says that a running agent is stopped before its work is rejected', async () => {

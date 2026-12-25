@@ -11,8 +11,6 @@ const ORDER = ['failed', 'proved_nothing', 'not_run', 'no_check', 'running', 'ol
 export type Proof = (typeof ORDER)[number]
 
 export type CheckRow = CheckResult & {
-  proved_nothing?: boolean | null
-  checked_commit?: 'same' | 'another' | null
   /** It ran on the work's files together with the person's. */
   together?: boolean
 }

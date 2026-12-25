@@ -42,6 +42,20 @@ it('leads from a finished attempt to its own files, and does not call an older o
   expect(where()[0]).toContain('In your folder')
 })
 
+it('leads to the work of a try that has no result without calling it one', async () => {
+  const failed = attemptOfWork({ state: 'failed', commit: null })
+  app = await startApp(page, table({ 'GET /api/workflows/w1/versions/1/tasks/1': run({ latest: failed }) }))
+  await until(() => document.querySelector('[data-where] a[href="/projects/p1/works/k1"]') !== null)
+  expect(document.querySelector('[data-where] a[href="/projects/p1/works/k1"]')!.textContent).toBe('Open this work')
+})
+
+it('names the edits of the person that were not in the copy its agent began from', async () => {
+  const running = attemptOfWork({ state: 'running', commit: null, unseen: ['src/orders.ts'] })
+  app = await startApp(page, table({ 'GET /api/workflows/w1/versions/1/tasks/1': run({ latest: running, start: { allowed: false, code: 'running', reason: 'r', clash: [] } }) }))
+  await until(() => app!.text().includes('so its agent did not see them'))
+  expect(app.text()).toContain('src/orders.ts')
+})
+
 it('lets one agent write in the folder only after its paths and its end were shown, once', async () => {
   let given = false
   app = await startApp(page, table({

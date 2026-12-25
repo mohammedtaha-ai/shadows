@@ -12,7 +12,6 @@ import { RulesForm } from './rules-form'
 import { settingsMessages } from './settings-messages'
 
 const ROLES = { executor: 'role_executor', planner: 'role_planner', designer: 'role_designer' } as const
-const isRole = (role: string): role is keyof typeof ROLES => role in ROLES
 
 export function WorkSettings({ projectId }: { projectId: string }) {
   const t = useMessages(settingsMessages)
@@ -36,7 +35,7 @@ function Parts({ projectId, modes }: { projectId: string; modes: WorkModes }) {
       {modes.roles.length > 0 && <div className="space-y-3">
         <h2 className="text-sm font-semibold">{t('roleTitle')}</h2>
         {modes.roles.map(role => <ModeChoice key={role.role} projectId={projectId} role={role.role} set={role.set} inForce={role.in_force}
-          title={isRole(role.role) ? t(ROLES[role.role]) : role.role} choices={[{ mode: null, label: t('asProject') }, ...own]} />)}
+          title={role.role in ROLES ? t(ROLES[role.role]) : role.role} choices={[{ mode: null, label: t('asProject') }, ...own]} />)}
       </div>}
       <p className="text-xs text-muted-foreground">{t('after')} {t('notSeparated')}</p>
     </section>

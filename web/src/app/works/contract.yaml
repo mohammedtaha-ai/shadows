@@ -62,14 +62,29 @@ obligations:
       its checks say.
     tested_by: [waits for what the checks say before a result can be marked done]
   - rule: >
+      A later try that ended without a result takes nothing from the one before it: that result is
+      judged as it was, with every way on, and one line says what the later try left. Sending it again
+      starts from the words that try had. "Sent back" is said only until the try it began has ended.
+    why: A good result must not be lost to a failed second try.
+    tested_by: [keeps the result from before when a later try ended with nothing, does not say that nothing changed when the later try left something, sends it again with the words, says that the words were sent only until]
+  - rule: >
+      A rejected work, and one taken back out, offers no words for its agent: Core takes none. The page
+      says how its task goes on.
+    tested_by: [says how the task goes on where Core takes no words for its agent]
+  - rule: >
+      Edits of the person that were not in the copy an agent began from are named, on the task's page and
+      beside the result made without them.
+    tested_by: [names the edits of the person that were not in the copy, names the edits of the person its agent never saw]
+  - rule: >
       Closing the dialog, or leaving the page, discards the prepared result, unless an accept may have
       reached Core: then the same prepared result is offered again under the same command.
     why: Discarding what Core is letting in would lose the answer; a new command could let it in twice.
     tested_by: [lets go of what was put together when the dialog is closed, offers the same command again after an answer that never came]
   - rule: >
       Words written for a send back stay in this browser until the agent has them, with their command.
+      When the work ended first, they are shown to copy or to remove.
       A typed setting stays until it is saved or dropped.
-    tested_by: [keeps the words of a send back that failed, keeps what was typed when saving failed]
+    tested_by: [keeps the words of a send back that failed, still shows the words for its agent when the work came in, keeps what was typed when saving failed]
   - rule: >
       Reject sends without its dependents first and names them from Core's refusal; only a second press
       includes them. Delete names what git does not keep and needs the person's word for exactly those files.

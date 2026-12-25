@@ -26,18 +26,15 @@ export const preparedFixture = (over: Partial<Prepared> = {}): Prepared => ({
   files: workChangesFixture().files, ...over,
 })
 
-/** The facts a newer daemon adds to a check, before the generated types name them. */
-type Newer = { proved_nothing?: boolean | null; checked_commit?: 'same' | 'another' | null }
-
-export const checkFixture = (id: string, over: Partial<CheckResult> & Newer = {}): CheckResult => ({
+export const checkFixture = (id: string, over: Partial<CheckResult> = {}): CheckResult => ({
   for_task: 1, id, by_shadows: false, run: ['npm', 'test', id], folder: null, reported: null, reported_note: null,
   outcome: 'passed', matches: null, exit_code: 0, proved_nothing: false, checked_commit: 'same',
   head_before: 'bbbbbbbbbbbb', head_after: 'bbbbbbbbbbbb', output: null, truncated: false,
   started_at: '2026-12-24T11:00:00Z', finished_at: '2026-12-24T11:01:00Z', ...over,
-} as CheckResult)
+})
 
-export const checksOfWork = (state: Confirmation['state'] | 'partly_proved' | 'proved_nothing', ...checks: CheckResult[]): AttemptChecks =>
-  attemptChecksFixture(state as Confirmation['state'], checks)
+export const checksOfWork = (state: Confirmation['state'], ...checks: CheckResult[]): AttemptChecks =>
+  attemptChecksFixture(state, checks)
 
 export const passedChecks = (): AttemptChecks => checksOfWork('passed', checkFixture('c1'), checkFixture('c2'))
 
@@ -53,7 +50,7 @@ export const combinedFixture = (over: Partial<CombinedChecks> = {}): CombinedChe
 /** What the task's one attempt reported. */
 export const attemptOfWork = (over: Record<string, unknown> = {}) => ({
   id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't2', harness: 'codex', model: 'fake-large',
-  state: 'committed', commit: 'bbbbbbbbbbbb', mode: 'isolated', mode_from: 'default', workspace_id: 'k1', not_verified: [],
+  state: 'committed', commit: 'bbbbbbbbbbbb', mode: 'isolated', mode_from: 'default', workspace_id: 'k1', unseen: [], addition: null, not_verified: [],
   range: { start: 'a'.repeat(40), whole: true, commits: [], more_commits: 0, changed_tests: [] }, ...over,
 })
 

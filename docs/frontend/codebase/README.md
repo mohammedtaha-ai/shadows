@@ -792,6 +792,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/held-word.ts` | Why a result waits, in the few words of a row | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/index.ts` | The pieces other pages draw | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/judge.test.tsx` | Taking in a result nobody judged, in one visit | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/later-try.test.tsx` | A result that outlives a try that failed after it | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/later-try.tsx` | What an agent's last try did to the result from before it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/list-messages.ts` | Bilingual words for the list of works | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/mode-choice.tsx` | Choosing where agents write for a project or one role | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/name-list.tsx` | The names a sentence points at | `web/src/app/works/contract.yaml` |
@@ -812,6 +814,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/task-where.test.tsx` | Where a task's agent writes, as the task page says it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/task-where.tsx` | Where a task's agent writes | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/typed-lines.ts` | The names a person typed, one on each line | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/unsent-words.tsx` | Words for a work's agent that it can no longer get | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-accept.ts` | Letting a result into the person's files | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-done.ts` | Marking a work's task done by the person's word | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-proofs.ts` | Everything the record holds for or against a result | `web/src/app/works/contract.yaml` |

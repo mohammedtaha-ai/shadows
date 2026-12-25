@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { useId } from 'react'
-import { type EffectiveMode, saveModesAnswer, setWorkMode, type WorkMode } from '@/api/work-modes'
+import { type AgentRole, type AttemptMode, type EffectiveMode, saveModesAnswer, setWorkMode, type WorkMode } from '@/api/work-modes'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { settingsMessages } from './settings-messages'
@@ -11,16 +11,16 @@ import { useWorkCommand } from './use-work-command'
 import { StricterReason } from './where-line'
 import { useWhereWords } from './where-words'
 
-/** Null leaves it to the wider setting. Direct is not here: Core gives it by a permission only. */
+/** Null leaves it to the wider setting. Direct is no choice: Core gives it by a permission only. */
 type Choice = WorkMode | null
 
 export function ModeChoice({ projectId, role, title, choices, set, inForce }: {
   projectId: string
   /** Null for the project itself. */
-  role: string | null
+  role: AgentRole | null
   title: string
   choices: readonly { mode: Choice; label: string; about?: string }[]
-  set: Choice
+  set: AttemptMode | null
   inForce: EffectiveMode
 }) {
   const t = useMessages(settingsMessages)

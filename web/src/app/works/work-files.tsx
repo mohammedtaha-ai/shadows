@@ -4,7 +4,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
-import { type Work, type WorkChanges, workDifferenceQuery, type WorkFile } from '@/api/works'
+import { type Work, type WorkChanges, workDifferenceQuery, type WrittenFile } from '@/api/works'
 import { FileDifferenceView } from '@/app/editor'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
@@ -41,7 +41,7 @@ export function WorkFiles({ work, read, outside }: {
   )
 }
 
-function FileRow({ work, file, edited, outside }: { work: Work; file: WorkFile; edited: boolean; outside: boolean }) {
+function FileRow({ work, file, edited, outside }: { work: Work; file: WrittenFile; edited: boolean; outside: boolean }) {
   const t = useMessages(filesMessages)
   const [open, setOpen] = useState(false)
   const id = useId()

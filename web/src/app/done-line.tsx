@@ -14,9 +14,6 @@ const OVER = {
   unchecked: 'overUnchecked', no_checks: 'overNoChecks', no_commit: 'overNoCommit', parts: 'overParts', unknown: 'overUnknown',
 } as const
 
-/** Typed here until the generated document names both; an older Core sends neither. */
-type Mark = Pick<TaskRun, 'done' | 'done_at'> & { done_by?: keyof typeof BY | null; stands_over?: keyof typeof OVER | null }
-
 export function DoneLine({ run, brief = false, className }: {
   run: TaskRun
   /** Where the checks themselves are shown: that they passed is not said twice. */
@@ -25,7 +22,7 @@ export function DoneLine({ run, brief = false, className }: {
 }) {
   const t = useMessages(proofMessages)
   const moment = useMoment()
-  const { done, done_at: at, done_by: by, stands_over: over }: Mark = run
+  const { done, done_at: at, done_by: by, stands_over: over } = run
   if (!done || by == null) return null
   const said = over == null || (brief && over === 'passed') ? null : OVER[over] ?? 'overUnknown'
   return (

@@ -103,6 +103,12 @@ it('believes the newest run: a check that failed together with the person’s fi
   expect(app.text()).not.toContain('The checks prove everything that was agreed.')
 })
 
+it('names the edits of the person its agent never saw beside the result it made without them', async () => {
+  app = await startApp(page, workAnswers({ attempt: { unseen: ['orders.ts'] } }))
+  await until(() => section('Look at these first') !== null)
+  expect(section('Look at these first')!.textContent).toContain('so its agent did not see them')
+})
+
 it.each([
   ['in the files', { state: 'applied', applied_commit: 'cccccccccccc' }], ['taken back out', { state: 'undone' }],
 ] as const)('never reads as proven once it was let in over its checks: %s', async (_, over) => {

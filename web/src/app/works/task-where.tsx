@@ -5,11 +5,12 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { harnessesQuery } from '@/api/harnesses'
 import type { TaskRun } from '@/api/runs'
-import { type DirectGrant, placeOf, workModesQuery } from '@/api/work-modes'
+import { type DirectGrant, workModesQuery } from '@/api/work-modes'
 import type { WorkOwner } from '@/api/works'
 import { useMessages } from '@/i18n'
 import { ReadLine } from '../read-line'
 import { GrantDialog } from './grant-dialog'
+import { PathList } from './name-list'
 import { WhereLine } from './where-line'
 import { whereMessages } from './where-messages'
 
@@ -30,7 +31,6 @@ export function TaskWhere({ projectId, owner, run, writes, review = true }: {
   const modes = useQuery(workModesQuery(projectId))
   const harnesses = useQuery(harnessesQuery)
   const { latest, executor, start, done } = run
-  const place = latest === null ? {} : placeOf(latest)
   const running = latest?.state === 'running'
   // A start that waits on something is still ahead of it, and the place may be what the person changes first.
   const ahead = !running && !done && (start.allowed || start.code === 'saved_clash')
@@ -38,13 +38,14 @@ export function TaskWhere({ projectId, owner, run, writes, review = true }: {
   const agent = harnesses.data?.find(item => item.kind === kind)?.label ?? kind
   const grant = modes.data?.direct.find(entry => isFor(entry, owner)) ?? null
   const next = modes.data?.roles.find(role => role.role === 'executor')?.in_force ?? modes.data?.in_force
-  if (place.mode === undefined && !ahead) return null
+  if (latest === null && !ahead) return null
   return (
     <div ref={home} tabIndex={-1} className="mt-2 space-y-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      {place.mode !== undefined && <div>
-        <WhereLine projectId={projectId} where={{ mode: place.mode, from: place.mode_from ?? null, grant: running ? grant : null }}>
-          {review && place.workspace_id != null && <Link to="/projects/$projectId/works/$workId" params={{ projectId, workId: place.workspace_id }} className={linkClass}>{t('review')}</Link>}
+      {latest !== null && <div>
+        <WhereLine projectId={projectId} where={{ mode: latest.mode, from: latest.mode_from, grant: running ? grant : null }}>
+          {review && latest.workspace_id !== null && <Link to="/projects/$projectId/works/$workId" params={{ projectId, workId: latest.workspace_id }} className={linkClass}>{t(latest.state === 'committed' ? 'review' : 'openWork')}</Link>}
         </WhereLine>
+        {latest.unseen.length > 0 && <div className="mt-1 space-y-0.5 text-xs"><p className="text-warning">{t('unseen')}</p><PathList label={t('unseen')} paths={latest.unseen} shown={4} /></div>}
       </div>}
       {ahead && (next === undefined ? <ReadLine read={modes} reading={t('reading')} unread={t('unread')} narrow />
         : <div>
