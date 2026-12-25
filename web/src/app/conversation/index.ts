@@ -10,3 +10,4 @@ export { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-sur
 export { initialTurnState, runningTurn, turnReducer } from './turn-state'
 
 export { StopExecutor } from './stop-executor'
+export { StopNote, type StoppedBy } from './stop-note'

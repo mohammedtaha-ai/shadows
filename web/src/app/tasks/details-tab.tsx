@@ -1,6 +1,6 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { PlanDelivery, PlanTask } from '@/api/workflows'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { useMessages } from '@/i18n'
 import { tasksMessages } from '../tasks-messages'
 import { MockupReferences } from './mockup-references'
@@ -26,16 +26,17 @@ function Paths({ name, paths, scopes, projectId, titles }: {
           {paths.map((p) => {
             const owners = scopes?.find((s) => s.path === p)?.owners
             return (
-              <li key={p} className="text-xs">
+              // The gap is the row's: a margin on a part's own link would follow the direction of its name.
+              <li key={p} className="flex flex-wrap items-baseline gap-x-2 text-xs">
                 <span dir="ltr" className="font-mono break-all">{p}</span>
                 {owners !== undefined && (owners.length === 0
-                  ? <span className="ms-2 text-faint-foreground">{t('unmapped')}</span>
-                  : owners.map((o) => (
-                    <Link key={o.part_id} to="/projects/$projectId/workspace" params={{ projectId }}
-                      search={{ view: 'map', part: o.part_id }} dir="auto" className="ms-2 underline">
+                  ? <> <span className="text-faint-foreground">{t('unmapped')}</span></>
+                  : owners.map((o) => <Fragment key={o.part_id}>
+                    {' '}<Link to="/projects/$projectId/workspace" params={{ projectId }}
+                      search={{ view: 'map', part: o.part_id }} dir="auto" className="underline">
                       {titles.get(o.part_id) ?? o.part_id}
                     </Link>
-                  )))}
+                  </Fragment>))}
               </li>
             )
           })}

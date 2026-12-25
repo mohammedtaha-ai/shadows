@@ -81,7 +81,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api, desktop` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts, desktop/capabilities.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts, app/setting-names-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts` | `-` | `api, stream, ui, i18n, home` |
+| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts, app/setting-names-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts` | `-` | `api, stream, ui, i18n, home` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
@@ -282,7 +282,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/conversation-header.tsx` | Compact header with persisted role identity | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/focus-return.ts` | Where the keyboard goes when the control it was on is disabled or gone | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/focus-return.ts` | Where the keyboard goes when the control it was on is disabled or gone | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/forget-deleted.ts` | Drops unsent words whose conversation was deleted from another place | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/kept-words.ts` | Unsent words in this browser's storage, one record for each place | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words until the person returns | `web/src/app/conversation/contract.yaml` |
@@ -341,7 +341,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/turn-settings.ts` | Model, mode, effort the next turn runs with | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-state.ts` | What the client knows of a thread's turn state | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-progress.tsx` | What a running turn is busy with, for how long | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/turn-stop.tsx` | Why a turn stopped, with what the person can do next | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/turn-stop.tsx` | A stopped turn's note, with sending its message again | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/stop-note.tsx` | Why an agent's work stopped, with the way on, for a reply or a task | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-stop-messages.ts` | Bilingual phrases for a stopped turn | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/usage.ts` | Turns harness-reported context figures into readable figures | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-commands.ts` | Keeps each thread's slash-command list in the cache | `web/src/app/conversation/contract.yaml` |
@@ -432,6 +433,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/task-state.ts` | Where a task stands: its one word, icon, tone | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/task-state-mark.tsx` | Draws where a task stands | `web/src/app/task-state.ts` |
 | `web/src/app/task-state-messages.ts` | Bilingual words for where a task stands | `web/src/app/task-state.ts` |
+| `web/src/app/task-name.tsx` | A task's number with its title, each in its own direction | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.tsx` | Measured executor usage for an attempt or plan | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.test.tsx` | Formatting of recorded usage | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/element-content.tsx` | One table or screen revision shown as text | `web/src/app/element-content.tsx` |
@@ -608,6 +610,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/sidebar/workspace-switcher.tsx` | Moves between the two workspaces, by menu or by switch | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workspace.ts` | Which workspace the sidebar shows, the page deciding before the stored choice | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/index.ts` | Expose app/sidebar public capabilities | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/tasks/attempt-end.tsx` | Why the task's last try did not finish, with what it left | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/attempt-end.test.tsx` | A try that did not finish, as the page tells it | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/file-count.ts` | A number of files in the page's language | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-files.tsx` | Attempt file evidence | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-files.test.tsx` | Attempt files refresh tests | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/task-page.tsx` | The task page's tabs | `web/src/app/tasks/contract.yaml` |

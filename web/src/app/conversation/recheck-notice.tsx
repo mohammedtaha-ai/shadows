@@ -10,6 +10,7 @@ import { planQuery } from '@/api/workflows'
 import { useMessages } from '@/i18n'
 import { activityMessages } from './activity-messages'
 import { CheckRow } from '../check-row'
+import { TaskName } from '../task-name'
 
 /** A recheck covers every plan of the project, so each failure says which plan it belongs to; until
  * the plan is read, or if it cannot be, the version alone. */
@@ -47,7 +48,7 @@ export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: 
           <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
             params={{ projectId, workflowId: failure.workflow_id, version: String(failure.version), task: String(failure.task) }}
             className="font-medium text-accent-line underline underline-offset-2">
-            <span dir="auto">{taskLabel(failure.task)} · {failure.title}</span>
+            <TaskName task={failure.task} title={failure.title} />
           </Link>
           <ul className="space-y-2">
             {failure.checks.map(check => <CheckRow key={`${check.for_task}:${check.id}`} check={check} reported={false} />)}

@@ -321,7 +321,7 @@ describe('the task page', () => {
     await until(() => a.text().includes('Stopped'))
     const source = a.sources.find(item => item.url.includes('/api/projects/p1/'))!
     await act(async () => source.caughtUp(0))
-    await click(a.button('Start'))
+    await click(a.button('Try again'))
     await act(async () => source.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a2' }))
     await until(() => a.text().includes('Working') && a.button('Stop') !== undefined)
     expect(a.text()).not.toContain('Stopped')
@@ -362,7 +362,7 @@ describe('the task page', () => {
     await click(a.button('Stop'))
     await until(() => dialog() != null)
     await click(action('Stop'))
-    await until(() => a.button('Start') !== undefined)
+    await until(() => a.button('Try again') !== undefined)
     expect(a.text()).toContain('Stopped')
     expect(a.calls.filter(c => c.endsWith('/stop'))).toHaveLength(1)
   })
@@ -402,7 +402,7 @@ describe('the task page', () => {
     current = taskRun({ latest: attempt({ state: 'stopped' }) })
     // No event and no focus: only the page's own read can see the cleaned folder.
     await until(() => a.button('Start without them') === undefined)
-    expect(a.button('Start')?.disabled).toBe(false)
+    expect(a.button('Try again')?.disabled).toBe(false)
     const before = reads
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3500)) })
     expect(reads).toBe(before)
@@ -417,8 +417,8 @@ describe('the task page', () => {
         return Response.json({ code: 'saved_clash', reason: 'Saved files clash: web/a' }, { status: 409 })
       },
     })))
-    await until(() => a.button('Start')?.disabled === false)
-    await click(a.button('Start'))
+    await until(() => a.button('Try again')?.disabled === false)
+    await click(a.button('Try again'))
     await until(() => a.button('Start without them') !== undefined)
     expect(a.text()).not.toContain('Saved files clash: web/a')
     current = taskRun({ latest: attempt({ state: 'stopped' }) })
@@ -638,7 +638,7 @@ describe('the task page', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 2500)) })
     expect(a.text()).not.toContain("Waiting for the Planner's judgment")
     expect(a.text()).toContain("Stopped after the Planner's third addition; back to you")
-    expect(a.button('Start')?.disabled).toBe(false)
+    expect(a.button('Try again')?.disabled).toBe(false)
     expect(reads).toBe(before)
   })
 
@@ -936,5 +936,9 @@ describe('the task page delivery links', () => {
     expect(hrefs).toContainEqual(['Database', '/projects/p1/workspace?view=map&part=pa'])
     expect(hrefs).toContainEqual(['People sign in', '/projects/p1/workspace?view=roadmap&outcome=o1'])
     expect(a.text()).toContain('unmapped')
+    // The part stands beside its path, not glued to it, whichever way its own name reads.
+    const row = [...a.container.querySelectorAll('li')].find(item => item.textContent?.startsWith('db/users.sql'))
+    expect(row?.textContent).toBe('db/users.sql Database')
+    expect(row?.querySelector('a')?.className).not.toMatch(/\bm[se]-/)
   })
 })

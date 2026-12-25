@@ -77,7 +77,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         {TABS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name}
             onClick={() => { setSelected(null); setTab(name) }}
-            className={`border-b-2 px-3 py-2 text-sm outline-none focus-visible:bg-muted ${tab === name ? 'border-accent-line font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+            className={`border-b-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${tab === name ? 'border-accent-line font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             {t(TAB_KEYS[name])}
           </button>
         ))}

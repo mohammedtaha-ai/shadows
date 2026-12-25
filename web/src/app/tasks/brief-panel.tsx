@@ -185,8 +185,8 @@ function Brief({ brief }: { brief: AttemptBrief }) {
         ) : (
           <ul className="list-disc ps-5">
             {brief.consumers.map((c) => (
-              <li key={`${c.task}:${c.use_index}`} dir="auto">
-                {taskLabel(c.task)} {c.title}{c.output !== null && t('consumerUses', { output: c.output })}: {c.purpose}
+              <li key={`${c.task}:${c.use_index}`}>
+                {taskLabel(c.task)} <bdi>{c.title}</bdi>{c.output !== null && t('consumerUses', { output: c.output })}: <bdi>{c.purpose}</bdi>
               </li>
             ))}
           </ul>

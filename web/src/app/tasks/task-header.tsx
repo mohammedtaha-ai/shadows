@@ -11,9 +11,11 @@ import { ConfirmPanel } from '../confirm-panel'
 import { StopExecutor } from '../conversation'
 import { useMessages } from '@/i18n'
 import { ErrorLine, RefusalReason } from '../error-line'
+import { TaskName } from '../task-name'
 import { taskState } from '../task-state'
 import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
+import { AttemptEnd } from './attempt-end'
 
 function needName(need: Need): string {
   return typeof need.task === 'number' ? taskLabel(need.task) : `${need.task.plan_id.slice(0, 8)} · ${taskLabel(need.task.task)}`
@@ -42,19 +44,23 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   // Its parts are listed below with where each stands.
   const needs = run.needs.filter(need => typeof need.task !== 'number' || partOf(need.task)?.task !== task)
   const running = run.latest?.state === 'running'
+  // Core numbers every start as a new attempt of the same task.
+  const again = run.latest !== null && !run.done
   return (
     <header className="mx-auto w-full max-w-5xl px-4 pt-6 pb-4 sm:px-8">
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}
         className="text-xs text-muted-foreground hover:underline">{planTitle}</Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 dir="auto" className="text-xl font-semibold tracking-tight">{taskLabel(task)} · {title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight"><TaskName task={task} title={title} /></h1>
         <TaskStateMark pill state={taskState({ done: run.done, attempt: run.latest?.state ?? null, handedBack,
           // A divided task has no attempt to check: it runs its own checks after its parts.
           checks: run.closing?.state ?? run.confirmation?.state })} />
         {awaitingJudgment(run) && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
         {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
-      {run.author_waiting && (
+      <AttemptEnd run={run} />
+      {/* Core also keeps how a failed try ended for the author; only a commit is a result to judge. */}
+      {run.author_waiting && run.latest?.state === 'committed' && (
         <p className="mt-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{t('headerAuthorWaiting')}</span>
           {" "}{t('headerAuthorWaitingMore')}
@@ -65,7 +71,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           {needs.map((need) => (
             <li key={needName(need)} className="flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5">
               {need.done && <Check aria-label={t('needDone')} className="size-3" />}
-              <span>{needName(need)} {need.title}</span>
+              <span>{needName(need)} <bdi>{need.title}</bdi></span>
             </li>
           ))}
         </ul>
@@ -74,7 +80,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         {running && run.latest !== null ? (
           <StopExecutor key={run.latest.id} task={task} busy={busy} stop={() => onStop(run.latest!.id)} />
         ) : (
-          <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden className="rtl:-scale-x-100" />{t('headerStart')}</Button>
+          <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden className="rtl:-scale-x-100" />{t(again ? 'headerTryAgain' : 'headerStart')}</Button>
         )}
         {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
           <span className="text-xs text-muted-foreground">

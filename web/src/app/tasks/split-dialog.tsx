@@ -10,6 +10,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+import { TaskName } from '../task-name'
 import { useMessages } from '@/i18n'
 import { tasksMessages } from '../tasks-messages'
 
@@ -84,7 +85,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
 
   return <>
     <DialogHeader>
-      <DialogTitle dir="auto" className="pe-8">{t('splitTitle', { task: taskLabel(task.number), title: task.title })}</DialogTitle>
+      <DialogTitle className="pe-8">{t('split')} <TaskName task={task.number} title={task.title} /></DialogTitle>
       <DialogDescription>
         {t('splitAbout')}
       </DialogDescription>

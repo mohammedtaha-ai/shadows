@@ -5,12 +5,7 @@ import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { useAttemptWord } from '../task-state'
 import { tasksMessages } from '../tasks-messages'
-
-/** "1 file", "2 files", "5 files" in the chosen language. */
-function useFileCount(): (n: number) => string {
-  const t = useMessages(tasksMessages)
-  return (n) => t(n === 1 ? 'filesOne' : n === 2 ? 'filesTwo' : 'filesMany', { n })
-}
+import { useFileCount } from './file-count'
 
 export function SavedAttempts({ attempts, onOpen }: {
   attempts: Attempt[]

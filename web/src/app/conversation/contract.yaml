@@ -79,7 +79,7 @@ start_screen:
   side_panel: "A draft has the project's own side panel, as every project page does. A plan opens on its own page, since no conversation is there to point its tasks at."
   tested_by: ["greets inside the same frame while the projects are read, then holds the draft", "opens the side panel beside a session that has not started", "the project menu offers a new project"]
 focus_return:
-  owner: focus-return.ts
+  owner: web/src/app/focus-return.ts
   rule: "After the first message of a new conversation, Send, Stop, and an answered permission or question, the keyboard is in the message box; when the request failed it is on the pressed control again. Focus the person has put elsewhere is never taken, and a turn that ends by itself or a link that opens a conversation moves nothing."
   tested_by: focus-return.test.tsx
 kept_words:
@@ -146,7 +146,7 @@ one_press:
   rule: "Two presses before the page is drawn again are one: of Send and Enter (composer.tsx), Send again, and Send now and Remove on a waiting message. Pressed again after an uncertain answer, each keeps its command."
   tested_by: ["goes once when Send is pressed twice at once", "Enter pressed twice at once queues one message", "%s pressed twice at once asks once", "Remove keeps its command until it is known to have worked"]
 turn_stop:
-  owner: turn-stop.tsx; withTurnNotes in transcript-items.ts places it
+  owner: turn-stop.tsx; withTurnNotes in transcript-items.ts places it. Its words are stop-note.tsx's, which the task page shares for an attempt that did not finish; there the way on is another try, not another message
   cause: "After the last thing a failed or interrupted turn left, the transcript says why it stopped, by Core's stop_cause and never by reading the error's text. A turn the person stopped says nothing more. The original text stays folded under it, in its own direction."
   next: "What to do is said for the newest turn while nothing runs; an older one keeps its reason alone. The command that signs a CLI in is shown, never run. A limit's time is shown only when the provider gave it for this cut."
   send_again: "Sends what the person wrote in that turn, with its pictures and the settings the box holds now, as a new turn through the box's own send. The box's own words stay. One press is one message, and pressed again after an uncertain send it is the same command. It is not offered for a notice, a message about a task (its revision is not in the entry), or one whose start is not loaded."
