@@ -191,9 +191,11 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
   )
 }
 
-/** The paths the Planner changed in its turn, with its reason, or that it gave none. */
+/** The project files that changed in a turn: the agent's own with its reason, or that it gave
+ * none, and those a writer nobody knows changed, which are never called the agent's. */
 export function ProjectChangeLine({ entry }: { entry: ThreadEntry }) {
   const say = useMessages(activityMessages)
+  const more = typeof entry.card?.more === 'number' ? entry.card.more : 0
   const paths = Array.isArray(entry.card?.paths)
     ? entry.card.paths.filter((path): path is string => typeof path === 'string')
     : []
@@ -204,8 +206,9 @@ export function ProjectChangeLine({ entry }: { entry: ThreadEntry }) {
       <ul className="space-y-0.5 font-mono text-2xs text-muted-foreground">
         {paths.map(path => <li key={path} className="break-all">{path}</li>)}
       </ul>
+      {more > 0 && <p className="text-muted-foreground">{say('moreFiles', { count: more })}</p>}
       <p dir="auto" className={cn('text-foreground', reason === null && 'text-faint-foreground')}>
-        {reason ?? say('noReason')}
+        {reason ?? say(entry.card?.by === 'unknown' ? 'unknownWriter' : 'noReason')}
       </p>
     </section>
   )

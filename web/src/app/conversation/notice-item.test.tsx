@@ -140,6 +140,16 @@ it('a_project_change_shows_its_reason', async () => {
   expect(unnoted.textContent).toContain('no reason given')
 })
 
+it('a_change_by_nobody_known_is_not_the_agents', async () => {
+  const host = await draw({
+    ...entryOfKind('c1', 'ProjectChange', 'x'),
+    card: { paths: ['src/a.ts'], more: 4, reason: null, noted: false, by: 'unknown', asked: false },
+  })
+  expect(host.textContent).toContain('Not known who changed them')
+  expect(host.textContent).not.toContain('no reason given')
+  expect(host.textContent).toContain('and 4 more')
+})
+
 it('ordinary_notices_still_render', async () => {
   const host = await draw(notice('x', card()))
   expect(host.querySelector('[aria-label="Contract conflict notice"]')).toBeNull()
