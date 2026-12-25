@@ -1,9 +1,24 @@
 // What another part of the page puts in the open message box: words and pictures the person sends
-// when they are ready.
+// when they are ready, or a message they sent before that goes again beside them.
 import { useEffect, useRef } from 'react'
 
 export interface ComposerOffer { readonly text: string; readonly images: File[] }
-interface Box { readonly receive: (offer: ComposerOffer) => void; readonly send: () => void }
+
+/** What the person sent in one turn; its pictures are Core's already. */
+export interface SentMessage {
+  readonly threadId: string
+  readonly operationId: string
+  readonly text: string
+  readonly attachments: readonly string[]
+}
+
+type Delivery = Promise<'delivered' | 'failed'>
+interface Box {
+  readonly threadId: string | null
+  readonly receive: (offer: ComposerOffer) => void
+  readonly send: () => void
+  readonly again: (message: SentMessage) => Delivery | null
+}
 
 const boxes: Box[] = []
 
@@ -21,11 +36,22 @@ export function sendComposer(): boolean {
   return box !== undefined
 }
 
+/** Sends `message` again as a new turn of its conversation, by that conversation's own box and with
+ * the settings it holds now. What the box holds stays. `null` when it cannot be sent now. */
+export function sendAgain(message: SentMessage): Delivery | null {
+  return boxes.findLast(box => box.threadId === message.threadId)?.again(message) ?? null
+}
+
 export function useComposerInbox(open: Box): void {
   const latest = useRef(open)
   useEffect(() => { latest.current = open })
   useEffect(() => {
-    const box: Box = { receive: offer => latest.current.receive(offer), send: () => latest.current.send() }
+    const box: Box = {
+      get threadId() { return latest.current.threadId },
+      receive: offer => latest.current.receive(offer),
+      send: () => latest.current.send(),
+      again: message => latest.current.again(message),
+    }
     boxes.push(box)
     return () => { boxes.splice(boxes.indexOf(box), 1) }
   }, [])

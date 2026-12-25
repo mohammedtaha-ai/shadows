@@ -210,7 +210,8 @@ function Conversation({
               <AnchorChip projectId={projectId} threadId={threadId} />
             </>}
         </>}
-        status={<StatusBadge running={c.running} latest={c.latest} activity={activity} />}
+        status={<StatusBadge running={c.running} latest={c.latest} activity={activity}
+          cause={c.operations?.find(op => op.id === c.latest?.id)?.stop_cause} />}
         controls={<>
             {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
               role="group"
@@ -303,6 +304,7 @@ function Conversation({
             activity={activity}
             label={c.label}
             operations={c.operations}
+            idleAfter={c.known && c.running === null ? c.latest?.id : null}
             models={session.state === 'ready' ? session.choices.models : []}
             harness={harness}
             toolSource={{ kind: 'thread', id: threadId }}

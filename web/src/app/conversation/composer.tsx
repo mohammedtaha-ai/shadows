@@ -286,6 +286,14 @@ export function Composer({
   /** Sends what is typed; answers whether it was taken. */
   const submit = (withoutAnchor = false, typed = prompt) => handOver(typed, { withoutAnchor }).kind !== 'refused'
   useComposerInbox({
+    threadId,
+    again: message => {
+      if (!ready || inFlight || preparing || running !== null) return null
+      setCarriedError(null)
+      resetSettingsError()
+      const { text } = message
+      return deliver({ text, settings, pointed: null, planId: undefined, images: [], words: text, spoken: false, again: message })
+    },
     receive: ({ text, images: offered }) => {
       clearAttempt()
       if (text !== '') setPrompt(now => now.trim() === '' ? text : `${now.trimEnd()}\n\n${text}`)

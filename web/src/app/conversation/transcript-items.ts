@@ -89,6 +89,32 @@ export function transcriptItems(
   return [...items, ...extras]
 }
 
+/** `items` with each turn's note after everything of that turn, the undurable extras that follow it
+ * included. `turnOf` names an entry's turn by its ordinal. A turn with nothing shown has no note, nor
+ * has the last one while `more` entries, perhaps its own, follow what is loaded. */
+export function withTurnNotes(
+  items: readonly TranscriptItem[],
+  notes: ReadonlyMap<string, TranscriptItem>,
+  turnOf: (ordinal: number) => string | null | undefined,
+  more: boolean,
+): TranscriptItem[] {
+  if (notes.size === 0) return [...items]
+  const lastOf = new Map<string, number>()
+  items.forEach((item, at) => item.ordinals.forEach(ordinal => {
+    const turn = turnOf(ordinal)
+    if (turn != null) lastOf.set(turn, at)
+  }))
+  const end = items.findLastIndex(item => item.ordinals.length > 0)
+  const after = new Map<number, TranscriptItem[]>()
+  for (const [turn, at] of lastOf) {
+    const note = notes.get(turn)
+    if (note === undefined || (at === end && more)) continue
+    const place = at === end ? items.length - 1 : at
+    after.set(place, [...after.get(place) ?? [], note])
+  }
+  return items.flatMap((item, at) => [item, ...after.get(at) ?? []])
+}
+
 const ordinalsOf = ordinalsOfRow
 const ordinalsOfSteps = (steps: readonly ToolStep[]): number[] =>
   steps.flatMap((step) => (step.ordinal === null ? [] : [step.ordinal]))

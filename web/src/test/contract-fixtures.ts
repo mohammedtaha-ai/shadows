@@ -194,6 +194,7 @@ function operation(status_kind: string, invocation: InvocationView | null): Oper
     created_at: '2026-09-24T00:00:00Z',
     invocation,
     limit: null,
+    stop_cause: null,
   }
 }
 

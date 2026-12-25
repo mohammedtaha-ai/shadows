@@ -1,7 +1,7 @@
 // Own delivery attempts so retries keep the command for the same message.
 
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import type { TurnSettings } from '@/api/sessions'
 import { type Focus, queueMessage, startTurn, queuedQuery } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -12,6 +12,7 @@ import { tabId } from '@/stream'
 import { type AnchorRecovery, anchorWriteKey, anchorWriteRefused, readAnchorRecovery, saveAnchorRecovery, useAnchorRecovery } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import type { SendTo } from './composer'
+import type { SentMessage } from './composer-inbox'
 import type { PointedTask } from './focus-chip'
 import type { Turn } from './turn-state'
 import { keepAttempt, type UnsentMessage } from './unsent-message'
@@ -25,6 +26,9 @@ interface Message {
   /** The person's words as typed, or said when `spoken`; `text` may add to them. */
   words: string
   spoken: boolean
+  /** A message of an earlier turn, sent again as it went. It is not the box's: nothing of the box
+   * goes with it, and nothing of it comes to the box. */
+  again?: SentMessage
 }
 
 interface Send extends Message {
@@ -60,6 +64,8 @@ export function useSend({
   // Words said aloud are a message of their own beside the box's: each keeps its
   // command only while the same words wait in the box to be sent again.
   const { waiting } = unsent
+  // By the turn whose message goes again: its own command until Core has it.
+  const repeats = useRef(new Map<string, Attempt>())
   const anchorRecovery = useAnchorRecovery(threadId)
   const anchorMutations = useIsMutating({ mutationKey: anchorWriteKey(threadId), exact: true })
   const queueMutations = useIsMutating({ mutationKey: queueWriteKey(threadId), exact: true })
@@ -70,6 +76,7 @@ export function useSend({
   function settled(commandId: string) {
     if (unsent.pending?.commandId === commandId) keepAttempt(unsent, null)
     for (const [words, attempt] of waiting) if (attempt?.commandId === commandId) waiting.set(words, null)
+    for (const [turn, attempt] of repeats.current) if (attempt.commandId === commandId) repeats.current.delete(turn)
   }
 
   const conflicted = (error: Error, { commandId }: Send) => {
@@ -110,11 +117,11 @@ export function useSend({
     // The daemon is on this machine: a lost network must not hold a message back unsaid.
     networkMode: 'always',
     scope: threadId === null ? undefined : { id: threadId },
-    mutationFn: async ({ commandId, text, settings, pointed, planId, images, withoutAnchor }: Send & { withoutAnchor: boolean }) =>{
+    mutationFn: async ({ commandId, text, settings, pointed, planId, images, again, withoutAnchor }: Send & { withoutAnchor: boolean }) =>{
       if('draft' in to)return to.draft(commandId,text,settings,images,imagesChanged)
       const recovery = readAnchorRecovery(to.threadId)
       if (recovery !== null) await finishAnchor(to.threadId, recovery, withoutAnchor)
-      const attachments = await uploadImages(to.threadId, images, imagesChanged)
+      const attachments = again === undefined ? await uploadImages(to.threadId, images, imagesChanged) : [...again.attachments]
       await noteCompanionSend(to.threadId)
       return startTurn(to.threadId,commandId,text,settings,{
         focus:focusOf(pointed),plan:planId??null,clientTab:tabId(),attachments,
@@ -122,10 +129,12 @@ export function useSend({
     },
     onError: conflicted,
     onSuccess: (operationId, message) => {
-      dropImages(message.images)
       settled(message.commandId)
-      clearContinuedPlan()
-      clearPrompt(message)
+      if (message.again === undefined) {
+        dropImages(message.images)
+        clearContinuedPlan()
+        clearPrompt(message)
+      }
       onStarted(operationId)
     },
   })
@@ -154,7 +163,12 @@ export function useSend({
   })
 
   function attempt(message: Message): Attempt {
-    const { text, settings, pointed, planId, images, words, spoken } = message
+    const { text, settings, pointed, planId, images, words, spoken, again } = message
+    if (again !== undefined) {
+      const next = attemptFor(repeats.current.get(again.operationId) ?? null, { text, settings, attachments: again.attachments })
+      repeats.current.set(again.operationId, next)
+      return next
+    }
     // The focus is part of the command: pointing elsewhere is a new one.
     const request = { text, settings, ...(images.length === 0 ? {} : { attachments: images.map(image => image.key) }), focus: focusOf(pointed), ...(planId === undefined ? {} : { plan: planId }) }
     if (spoken) return attemptFor(waiting.get(words) ?? null, request)
@@ -179,7 +193,7 @@ export function useSend({
     return answer.then(() => 'delivered', error => failed(isConflict(error) ? null : next))
   }
 
-  const sendingTyped = send.isPending && !send.variables.spoken
+  const sendingTyped = send.isPending && !send.variables.spoken && send.variables.again === undefined
   const queueingTyped = queue.isPending && !queue.variables.spoken
   // This page's own send counts among the writes; any other is the anchor's, or was started
   // here before the person left and came back.

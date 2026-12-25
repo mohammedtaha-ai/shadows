@@ -30,7 +30,8 @@ import { type Row, type ToolStep, activityRows, liveSteps, withLiveSteps } from 
 import { ToolGroup, type ToolSource } from './tool-group'
 import { type Block, turnBlocks } from './turn-blocks'
 import { TurnBox, TurnHead, useBoxOpen } from './turn-box'
-import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock } from './transcript-items'
+import { TurnStop } from './turn-stop'
+import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock, withTurnNotes } from './transcript-items'
 import { TranscriptWindow, useTranscriptState } from './transcript-window'
 import { JumpToLatest } from './jump-to-latest'
 import type { Cut, ShownReply } from './reply'
@@ -56,6 +57,7 @@ export function Messages({
   activity,
   label,
   operations,
+  idleAfter = null,
   models,
   harness,
   forkFrom: forkFromProp,
@@ -92,6 +94,8 @@ export function Messages({
   todos: Readonly<Record<string, readonly TodoItem[]>>
   /** The thread's turns, for what each asked for and was answered by. */
   operations: readonly Operation[] | undefined
+  /** The newest turn, once nothing runs: if it stopped, what to do next is said there. */
+  idleAfter?: string | null
   /** The session's models, for their labels. */
   models: readonly Choice[]
   /** The thread's harness kind, whose policy names a refused permission's modes. */
@@ -163,7 +167,9 @@ export function Messages({
   const operational = label === undefined || detached ? null : describeLabel(label, say)
   const answered = answeredNotes(shown, operations ?? [], models, t)
   const forkAt = forkAnchor(entries ?? [], shown)
-  const policy = policyOf(useQuery(harnessesQuery).data, harness)
+  const harnesses = useQuery(harnessesQuery).data
+  const policy = policyOf(harnesses, harness)
+  const turnByOrdinal = useMemo(() => new Map(entries?.map(entry => [entry.ordinal, entry.operation_id])), [entries])
   const turnCards = detached ? [] : runningCards(entries ?? [], subagents)
   const operationsById = useMemo(() => new Map(operations?.map(op => [op.id, op])), [operations])
   const invocationOf = (entry: ThreadEntry) =>
@@ -249,12 +255,18 @@ export function Messages({
       </div>
     )))
   }
-  const extras: TranscriptItem[] = []
-  if (reply !== null && reply.tail !== '') extras.push(extra('reply', <ReplyText text={reply.tail} live={reply.live} />))
-  for (const [op, items] of liveLists) extras.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
+  // What the newest turn has said and not written yet.
+  const unwritten: TranscriptItem[] = []
+  if (reply !== null && reply.tail !== '') unwritten.push(extra('reply', <ReplyText text={reply.tail} live={reply.live} />))
+  for (const [op, items] of liveLists) unwritten.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
   for (const card of turnCards) {
-    extras.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))
+    unwritten.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))
   }
+  const notes = new Map((operations ?? []).filter(op => op.stop_cause != null).map(op => [op.id, extra(`stop-${op.id}`, (
+    <TurnStop operation={op} harness={harness} label={harnesses?.find(known => known.kind === harness)?.label ?? harness}
+      newest={op.id === idleAfter && !detached} entries={entries ?? NO_ENTRIES} cut={history?.hasOlder === true} />
+  ))]))
+  const extras: TranscriptItem[] = []
   if (activity === undefined && thinking && !detached) {
     extras.push(extra('waiting', (
       <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
@@ -295,7 +307,10 @@ export function Messages({
   if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">{t('messageUnavailable')}</p>))
 
   const isOpen = (block: TurnBlock) => transcript.choice(boxKeys(block)) ?? block.live
-  const items = transcriptItems(blocks, extras, { isOpen, lead })
+  const items = [
+    ...withTurnNotes(transcriptItems(blocks, unwritten, { isOpen, lead }), notes, ordinal => turnByOrdinal.get(ordinal), detached),
+    ...extras,
+  ]
 
   const renderItem = (item: TranscriptItem): ReactNode => {
     switch (item.type) {

@@ -138,6 +138,13 @@ activity_visual:
   ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
   tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot"]
 
+turn_stop:
+  owner: turn-stop.tsx; withTurnNotes in transcript-items.ts places it
+  cause: "After the last thing a failed or interrupted turn left, the transcript says why it stopped, by Core's stop_cause and never by reading the error's text. A turn the person stopped says nothing more. The original text stays folded under it, in its own direction."
+  next: "What to do is said for the newest turn while nothing runs; an older one keeps its reason alone. The command that signs a CLI in is shown, never run. A limit's time is shown only when the provider gave it for this cut."
+  send_again: "Sends what the person wrote in that turn, with its pictures and the settings the box holds now, as a new turn through the box's own send. The box's own words stay. One press is one message, and pressed again after an uncertain send it is the same command. It is not offered for a notice, a message about a task (its revision is not in the entry), or one whose start is not loaded."
+  tested_by: turn-stop.test.tsx
+
 permission_cards:
   presentation: "A glow surface and a text-labelled warning pill distinguish a live request; palette and surfaces remain in index.css."
   owner: permission-card.tsx
@@ -1088,9 +1095,12 @@ obligations:
 
   - rule: >
       The status badge reads Running while a turn runs, then Completed, Failed, Stopped or
-      Interrupted for the latest turn.
+      Interrupted for the latest turn. When Core says the turn stopped because the agent is signed
+      out, at a usage limit or cut by a restart, the badge names that instead.
     tested_by:
       - "shows Running and a Stop that reaches the daemon, until the turn ends"
+      - "signed out: says so and how to sign in, with the original text folded beside it"
+      - "a restart that cut the turn is not called a failure"
     note: >
       Only Running and Stopped are asserted, through the body text. Starting, Stopping and
       Failed, Completed and Interrupted badge text is not tested.
