@@ -136,8 +136,8 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
           onClose={id => attempt(browser.act(id, 'close'))} onNew={() => setStarting(true)} />
       )}
       <div className="flex shrink-0 items-center gap-0.5 border-b border-border/70 px-2 py-1.5">
-        <Tool label={t('back')} disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft /></Tool>
-        <Tool label={t('forward')} disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight /></Tool>
+        <Tool label={t('back')} disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft className="rtl:-scale-x-100" /></Tool>
+        <Tool label={t('forward')} disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight className="rtl:-scale-x-100" /></Tool>
         <Tool label={active?.loading ? t('stop') : t('reload')} disabled={start}
           onClick={() => active && attempt(browser.act(active.id, active.loading ? 'stop' : 'reload'))}>{active?.loading ? <X /> : <RotateCw />}</Tool>
         <Address key={start ? 'new' : active.id} url={start ? '' : active.url} loading={!start && active.loading} focus={start}
