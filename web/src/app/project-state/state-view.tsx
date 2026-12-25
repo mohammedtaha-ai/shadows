@@ -2,30 +2,23 @@
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { projectStateQuery, type ScopeAccess, type TaskLine, type ElementGap, type ElementView, type PartDetail, type PartState, type PlanProgress, type PlanTasks } from '@/api/project-state'
+import { projectStateQuery, type ScopeAccess, type ElementGap, type ElementView, type PartDetail, type PartState, type PlanProgress, type PlanTasks } from '@/api/project-state'
 import { ErrorLine } from '@/app/error-line'
+import { taskState } from '@/app/task-state'
+import { TaskStateMark } from '@/app/task-state-mark'
 import { Panel } from '@/components/ui/panel'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { projectStateMessages } from './messages'
 import { StateBadge } from './state-badge'
 import { useSettingNames } from '@/app/setting-names'
 
 const link = 'text-accent-line hover:underline'
 
-const ATTEMPT_KEYS = {
-  running: 'statusRunning', committed: 'statusCommitted', failed: 'statusFailed',
-  stopped: 'statusStopped', interrupted: 'statusInterrupted',
-} as const satisfies Record<NonNullable<TaskLine['attempt']>, string>
 const ACCESS_KEYS = {
   read: 'accessRead', write: 'accessWrite', read_write: 'accessReadWrite',
 } as const satisfies Record<ScopeAccess, string>
-
-/** A task's status word, chosen by its done mark and attempt state, never by English text. */
-function statusKey(task: Pick<TaskLine, 'done' | 'attempt'>) {
-  return task.done ? 'statusDone' : task.attempt !== null ? ATTEMPT_KEYS[task.attempt] : 'statusNotStarted'
-}
 
 function PlanLine({ projectId, plan }: { projectId: string; plan: PlanProgress }) {
   const t = useMessages(projectStateMessages)
@@ -123,9 +116,9 @@ function PlanTasksBlock({ projectId, plan }: { projectId: string; plan: PlanTask
             <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
               params={{ projectId, workflowId: plan.workflow_id, version: String(plan.version), task: String(task.number) }}
               className={link}>
-              {taskLabel(task.number)} <span dir="auto">{task.title}</span>
+              <Ltr>{taskLabel(task.number)}</Ltr> <bdi>{task.title}</bdi>
             </Link>
-            <span className="text-muted-foreground">{t(statusKey(task))}</span>
+            <TaskStateMark state={taskState(task)} />
             {task.access != null && <span className="text-muted-foreground">{t(ACCESS_KEYS[task.access])}</span>}
           </li>
         ))}

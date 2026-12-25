@@ -6,7 +6,8 @@ import {
   ATTEMPT_LOOK, type Look, TASK_STATE_LOOK, TONE_CLASS, type TaskState, useAttemptWord, useTaskStateWord,
 } from './task-state'
 
-function LookIcon({ look: { icon: Icon, tone }, className, name }: { look: Look; className?: string; name?: string }) {
+/** The icon of any state in its tone; its word stands beside it, or names it as `name`. */
+export function LookIcon({ look: { icon: Icon, tone }, className, name }: { look: Look; className?: string; name?: string }) {
   return <Icon {...(name === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })}
     className={cn('size-3.5 shrink-0', TONE_CLASS[tone].text, tone === 'active' && 'motion-safe:animate-spin', className)} />
 }

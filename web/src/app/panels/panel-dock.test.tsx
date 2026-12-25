@@ -120,8 +120,8 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
 
   await click(view, 'Side panel')
   await click(view, 'Executors')
-  await until(() => view.button('T2 · Router checks · Attempt 1') !== undefined)
-  await click(view, 'T2 · Router checks · Attempt 1')
+  await until(() => view.button('T2 · Router checks · Attempt 1 · Working') !== undefined)
+  await click(view, 'T2 · Router checks · Attempt 1 · Working')
   await until(() => view.sources.some(source => source.param('thread_id') === 'executor-a1'))
   await act(async () => view.sources.find(source => source.param('thread_id') === 'executor-a1')?.caughtUp(0))
   await until(() => view.text().includes('git diff --stat'))
@@ -140,7 +140,7 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
   expect(view.sources.some(source => source.param('thread_id') === 'executor-a2')).toBe(false)
   expect(view.calls.some(call => /\/tasks\/\d+\/attempts$/.test(call))).toBe(false)
   await click(view, 'Back to executions')
-  await until(() => view.button('T2 · Router checks · Attempt 2') !== undefined)
+  await until(() => view.button('T2 · Router checks · Attempt 2 · Working') !== undefined)
 })
 
 it('Ctrl+Alt+B moves the side panel alone, and Ctrl+B the sidebar alone', async () => {

@@ -202,7 +202,7 @@ it('a_selected_outcome_lists_its_approved_and_draft_plans_with_task_status', asy
   await until(() => a.text().includes('Login plan'))
   const section = a.container.querySelector('section[aria-label="Related tasks"]')!
   expect(section.querySelector('a[href="/projects/p1/workflows/w7/versions/3/tasks/2"]')?.textContent).toContain('T2')
-  expect(section.textContent).toContain('Running')
+  expect(section.textContent).toContain('Working')
   expect(section.textContent).toContain('Reads and writes')
   const draft = section.querySelector('a[href="/projects/p1/workflows/w9"]')!
   expect(draft.closest('div')?.textContent).toContain('Draft')

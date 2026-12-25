@@ -10,9 +10,11 @@ import { Nothing, Section } from '../home/section'
 import { type Outcome } from '@/api/design'
 import { outcomeQuery } from '@/api/design'
 import { projectStateQuery, type OutcomeDelivery, type ProjectStateView } from '@/api/project-state'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
-import { accessText, taskStatusText } from './status-text'
+import { taskState } from '../task-state'
+import { TaskStateMark } from '../task-state-mark'
+import { accessText } from './status-text'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { WaitingLink } from './waiting-link'
@@ -71,8 +73,8 @@ function OutcomeTasks({ projectId, read }: { projectId: string; read: UseQueryRe
           {plan.workflow_id !== null && <ul className="space-y-0.5">{tasks.map(task => <li key={task.number} className="flex flex-wrap gap-x-2">
             <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
               params={{ projectId, workflowId: plan.workflow_id!, version: String(plan.version), task: String(task.number) }}
-              className="text-accent-line hover:underline">{taskLabel(task.number)} <span dir="auto">{task.title}</span></Link>
-            <span className="text-muted-foreground">{taskStatusText(task, t)}</span>
+              className="text-accent-line hover:underline"><Ltr>{taskLabel(task.number)}</Ltr> <bdi>{task.title}</bdi></Link>
+            <TaskStateMark state={taskState(task)} />
             {task.access != null && <span className="text-muted-foreground">{accessText(task.access, t)}</span>}
           </li>)}</ul>}
         </div>

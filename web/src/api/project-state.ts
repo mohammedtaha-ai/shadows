@@ -31,20 +31,6 @@ export const projectStateKeys = {
   revisions: (projectId: string, elementId: string) => ['projects', projectId, 'project-state', 'revisions', elementId],
 }
 
-const ATTEMPT_LABELS = {
-  running: 'Running', committed: 'Committed', failed: 'Failed', stopped: 'Stopped', interrupted: 'Interrupted',
-} as const
-const ACCESS_LABELS = { read: 'Reads', write: 'Writes', read_write: 'Reads and writes' } as const
-
-/** A task's status as Runs reports it, the one wording every State-backed view uses. */
-export function taskStatusLabel(task: Pick<TaskLine, 'done' | 'attempt'>): string {
-  return task.done ? 'Done' : task.attempt !== null ? ATTEMPT_LABELS[task.attempt] : 'Not started'
-}
-
-export function accessLabel(access: ScopeAccess): string {
-  return ACCESS_LABELS[access]
-}
-
 /** At most one selector: a part or an outcome. Core refuses both together. */
 export function projectStateQuery(projectId: string, partId?: string, outcomeId?: string) {
   return queryOptions({

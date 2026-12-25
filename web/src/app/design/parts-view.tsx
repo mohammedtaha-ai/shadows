@@ -4,9 +4,11 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { Link } from '@tanstack/react-router'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { projectStateQuery, type ProjectStateView } from '@/api/project-state'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
-import { accessText, taskStatusText } from './status-text'
+import { taskState } from '../task-state'
+import { TaskStateMark } from '../task-state-mark'
+import { accessText } from './status-text'
 import { useState } from 'react'
 import { type Part } from '@/api/design'
 import { partQuery, stageQuery, mapProposalsQuery, standardsQuery } from '@/api/design'
@@ -100,8 +102,8 @@ function PartTasks({ projectId, read }: { projectId: string; read: UseQueryResul
       <ul className="space-y-0.5">{plan.tasks.map(task => <li key={task.number} className="flex flex-wrap gap-x-2">
         <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
           params={{ projectId, workflowId: plan.workflow_id, version: String(plan.version), task: String(task.number) }}
-          className="text-accent-line hover:underline">{taskLabel(task.number)} <span dir="auto">{task.title}</span></Link>
-        <span className="text-muted-foreground">{taskStatusText(task, t)}</span>
+          className="text-accent-line hover:underline"><Ltr>{taskLabel(task.number)}</Ltr> <bdi>{task.title}</bdi></Link>
+        <TaskStateMark state={taskState(task)} />
         {task.access != null && <span className="text-muted-foreground">{accessText(task.access, t)}</span>}
       </li>)}</ul>
     </div>)}
