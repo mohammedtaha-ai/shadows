@@ -8,6 +8,7 @@ import { Controls, Handle, MarkerType, MiniMap, type Node, type NodeProps, Posit
 import { useMemo } from 'react'
 import type { MapPlan, PlanMap } from '@/api/workflows'
 import { planMapQuery } from '@/api/workflows'
+import { useFlowWords } from '../flow-words'
 import { ReadLine } from '../read-line'
 import { type PlanEdge, placeGraph } from './layout'
 import { LinkEdge } from './plan-edge'
@@ -37,6 +38,7 @@ export function PlanMapPage() {
 
 function MapGraph({ map }: { map: PlanMap }) {
   const t = useMessages(workflowsMessages)
+  const words = useFlowWords()
   const { nodes, edges } = useMemo(() => {
     const nodes: MapNode[] = map.plans.map(plan => ({
       id: plan.plan_id, type: 'plan', position: { x: 0, y: 0 }, width: 256, height: 170,
@@ -47,10 +49,11 @@ function MapGraph({ map }: { map: PlanMap }) {
       data: { kind: 'needs', label: `${t(link.count === 1 ? 'mapLinkOne' : 'mapLinkMany', { count: link.count })}${link.broken ? t('mapBroken') : ''}`, broken: link.broken },
     }))
     placeGraph(nodes, edges)
-    return { nodes, edges }
-  }, [map, t])
+    const titles = new Map(map.plans.map(plan => [plan.plan_id, plan.title]))
+    return { nodes: words.boxes(nodes), edges: words.lines(edges, box => titles.get(box) ?? box) }
+  }, [map, t, words])
   return <div data-plan-map className="min-h-0 flex-1">
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+    <ReactFlow nodes={nodes} edges={edges} ariaLabelConfig={words.controls} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       nodesDraggable={false} nodesConnectable={false} edgesFocusable={false} colorMode="dark" style={THEME}
       fitView fitViewOptions={{ minZoom: 0.5, maxZoom: 1, padding: 0.2 }} minZoom={0.01}
       defaultEdgeOptions={{ markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--muted-foreground)' } }}>

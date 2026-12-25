@@ -5,6 +5,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import type { EffectiveStandards, Part } from '@/api/design'
 import { Ltr, useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
+import { useFlowWords } from '../flow-words'
 import { THEME as FLOW_THEME } from '../workflows/flow-theme'
 
 type PartKind = EffectiveStandards['base']['parts'][number]
@@ -77,10 +78,13 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
     id:`allowed:${from.id}:${to.id}`, source:from.id, target:to.id, focusable:false,
     style:{stroke:'var(--muted-foreground)',strokeDasharray:DASH}, markerEnd:ARROW,
   })),[permissions])
+  const flow = useFlowWords()
+  const boxes = useMemo(() => flow.boxes(nodes),[flow,nodes])
+  const lines = useMemo(() => flow.lines(edges),[flow,edges])
   return <section aria-label={t('mapCanvas')} data-project-map className="space-y-3">
     <div className="hidden h-[32rem] min-w-0 overflow-hidden rounded-xl border border-border bg-card/40 sm:block">
-      <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodesDraggable={false} nodesConnectable={false}
-        edgesFocusable={false} colorMode="dark" fitView fitViewOptions={FIT} minZoom={0.15}
+      <ReactFlow nodes={boxes} edges={lines} onNodesChange={onNodesChange} nodesDraggable={false} nodesConnectable={false}
+        ariaLabelConfig={flow.controls} edgesFocusable={false} colorMode="dark" fitView fitViewOptions={FIT} minZoom={0.15}
         style={THEME}>
         <FitOnLayout ready={laidOut} />
         <Controls showInteractive={false} />

@@ -14,6 +14,7 @@ import { type PlanEdge, layoutPlan } from './layout'
 import { layoutExpandedPlan, markTasks, type PhaseGraphNode, type TaskStates } from './phase-layout'
 import { BoundaryNodeView, PhaseNodeView, TaskGroupView } from './phase-node'
 import { type CanvasSize, MIN_ZOOM, WHOLE_PLAN, firstFit, useCamera, useCanvasSize } from './plan-camera'
+import { useFlowWords } from '../flow-words'
 import { THEME } from './flow-theme'
 import { LinkEdge } from './plan-edge'
 import { StartNodeView, TaskNodeView } from './task-node'
@@ -55,6 +56,9 @@ export function PlanGraph({
   // Recompute positions from the plan so every surface shows the same automatic layout.
   const { nodes, edges } = useMemo(() => showPhases ? layoutExpandedPlan(plan) : layoutPlan(plan), [plan, showPhases])
   const shown = useMemo(() => markTasks(nodes, focusTask, states), [nodes, focusTask, states])
+  const words = useFlowWords()
+  const boxes = useMemo(() => words.boxes(shown), [words, shown])
+  const lines = useMemo(() => words.lines(edges), [words, edges])
   const [lastClicked, setLastClicked] = useState<number | null>(null)
   const onNodeClick: NodeMouseHandler<PhaseGraphNode> = (_event, node) => {
     if (node.type === 'phase' && node.data.foreign && node.data.endpoint) {
@@ -75,8 +79,9 @@ export function PlanGraph({
   const flow = (
     <div ref={canvas} data-plan-canvas className={compact ? 'h-72 w-full' : 'h-full w-full'}>
       <ReactFlow<PhaseGraphNode, PlanEdge>
-        nodes={shown}
-        edges={edges}
+        nodes={boxes}
+        edges={lines}
+        ariaLabelConfig={words.controls}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={{ markerEnd: ARROW }}

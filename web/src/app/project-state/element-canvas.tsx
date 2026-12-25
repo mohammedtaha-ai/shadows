@@ -2,6 +2,7 @@
 import '@xyflow/react/dist/style.css'
 import { BaseEdge, Controls, EdgeLabelRenderer, type EdgeProps, Handle, MarkerType, MiniMap, type NodeMouseHandler, type NodeProps, Position, ReactFlow } from '@xyflow/react'
 import { useMemo } from 'react'
+import { useFlowWords } from '@/app/flow-words'
 import { THEME } from '@/app/workflows/flow-theme'
 import { useMessages } from '@/i18n'
 import { projectStateMessages } from './messages'
@@ -69,13 +70,14 @@ export function ElementCanvas({ label, nodes, edges, selected, onOpen }: {
   /** Called from onNodeClick. */
   onOpen: (elementId: string) => void
 }) {
-  const shownNodes = useMemo(() => nodes.map(item => ({ ...item, selected: item.id === selected })), [nodes, selected])
-  const shownEdges = useMemo(() => edges.map(edge => ({ ...edge, focusable: false, markerEnd: ARROW })), [edges])
+  const flow = useFlowWords()
+  const shownNodes = useMemo(() => flow.boxes(nodes.map(item => ({ ...item, selected: item.id === selected }))), [flow, nodes, selected])
+  const shownEdges = useMemo(() => flow.lines(edges.map(edge => ({ ...edge, focusable: false, markerEnd: ARROW }))), [flow, edges])
   const onNodeClick: NodeMouseHandler = (_event, item) => onOpen(item.id)
   return (
     <section aria-label={label} className="space-y-3">
       <div className="hidden h-[32rem] min-w-0 overflow-hidden rounded-xl border border-border bg-card/40 sm:block">
-        <ReactFlow nodes={shownNodes} edges={shownEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodeClick={onNodeClick}
+        <ReactFlow nodes={shownNodes} edges={shownEdges} ariaLabelConfig={flow.controls} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodeClick={onNodeClick}
           nodesDraggable={false} nodesConnectable={false} edgesFocusable={false} colorMode="dark" fitView
           fitViewOptions={{ padding: 0.2, maxZoom: 1 }} minZoom={0.15} style={THEME}>
           <Controls showInteractive={false} />
