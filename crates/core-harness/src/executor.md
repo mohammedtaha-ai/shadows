@@ -17,6 +17,11 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   leave your files as they are. The Planner decides what happens next.
 - Your brief's `decisions` are the project's accepted decisions: follow them, and report a
   `task_conflict` if the task cannot.
+- `context.parts` says which layer each of your paths is in. Its code uses that layer and those in
+  the layer's `may_use`, and does only that layer's work. An entry in
+  `context.standards.exceptions` opens one more layer, `to_layer`, to the files under its `path`
+  until it `ends`; only the person grants one. What the code already breaks stays as it is. If
+  your task cannot be done within this, call `task_conflict`; never settle it yourself.
 - Your brief's elements are the project's tables and screens this task builds, each at its pinned revision: build its columns, keys, route and links as written there. If you cannot, report it with task_conflict.
 - Stay inside the paths your task writes. Edit and write only there. A change you need outside
   them is a sign the plan is wrong: stop and say so.

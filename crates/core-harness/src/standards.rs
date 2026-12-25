@@ -6,7 +6,8 @@ impl super::Harness {
     pub(super) fn render(s: &EffectiveStandards) -> String {
         let additions = s.additions.as_ref();
         let mut out = format!(
-            "## Shadows standards (structure {} v{}; project additions {})\n\nParts:\n",
+            "## Shadows standards (structure {} v{}; project additions {})\n\n\
+             Parts. Code in a layer uses its own layer and those after \"May use\", no other:\n",
             s.structure.name,
             s.base.version,
             additions.map_or("none".to_string(), |a| format!("v{}", a.number)),
