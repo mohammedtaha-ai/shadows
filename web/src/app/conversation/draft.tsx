@@ -20,6 +20,7 @@ import { projectsQuery } from '@/api/projects'
 import { agentsQuery, providersQuery, type Provider } from '@/api/aylul-profiles'
 import { roleModelOf, roleModelsQuery } from '@/api/role-models'
 import { ErrorLine } from '../error-line'
+import { forgetUnsent } from '../unsent'
 import { draftSession } from './draft-session'
 import { useFirstSend } from './first-send'
 import { AYLUL_HARNESS, CliMenu } from './cli-picker'
@@ -115,7 +116,8 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
     : exact && !exact.eligible ? exact.reason ?? 'Ask the Planner for a matching task.'
     : !targets.length ? 'Choose screens for this task before sending.'
     : undefined
-  const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets)
+  const place = `new.${profile ?? projectId}${initialDesign === undefined ? '' : JSON.stringify(initialDesign)}`
+  const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets, () => forgetUnsent(place))
   function chooseRole(next: string) {
     if (role === next) return
     if (next !== 'planner' && (planId || anchor)) {
@@ -229,7 +231,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       )}
       <Composer
         agentRole={role}
-        to={{ draft, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
+        to={{ draft, place, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
         harness={harness}
         harnessLabel={label}
         session={session}

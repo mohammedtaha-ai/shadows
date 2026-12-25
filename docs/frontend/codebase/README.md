@@ -69,13 +69,13 @@ boundaries do not exempt their sources from the other architecture rules.
 | `intake` | `app/intake/**` | `app/intake/intake-page.tsx, app/intake/status.tsx, app/intake/places.tsx, app/intake/words.ts` | `-` | `api, ui, shared, home, panels, project, structures` |
 | `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared` |
 | `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, navigation` |
-| `quote` | `app/quote/**` | `app/quote/index.ts` | `app/quote/contract.yaml` | `api, ui, voice` |
+| `quote` | `app/quote/**` | `app/quote/index.ts` | `app/quote/contract.yaml` | `api, ui, voice, shared` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts` | `-` | `api, stream, ui` |
+| `shared` | `app/error-line.tsx, app/unsent.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts` | `-` | `api, stream, ui` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation, voice, quote` |
@@ -386,6 +386,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/index.ts` | Expose app/design public capabilities | `web/src/app/design/contract.yaml` |
 | `web/src/app/request-wait.tsx` | Delayed pending feedback | `web/src/app/error-line.tsx` |
 | `web/src/app/request-wait.test.tsx` | Pending timer tests | `web/src/app/error-line.tsx` |
+| `web/src/app/unsent.ts` | A conversation's unsent message, kept on this computer | `web/src/app/copy-button.tsx` |
 | `web/src/app/error-line.tsx` | Inline line saying why a daemon call failed | `web/src/app/copy-button.tsx` |
 | `web/src/app/mockup-browser.tsx` | Saved mockup revision browser | `web/src/api/contract.yaml` |
 | `web/src/app/role-icon.tsx` | Local project role artwork | `web/src/api/contract.yaml` |

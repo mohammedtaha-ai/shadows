@@ -67,3 +67,36 @@ it('quotes only a reply, and keeps the quote until a send is taken', async () =>
   expect(bodies).toEqual(['> hello', '> hello\n\nand more'])
   expect(turnStarts(app)).toBe(2)
 })
+
+it('keeps an unsent message while the person is elsewhere, and drops one that is taken there', async () => {
+  let take = () => {}
+  const app = await start('/projects/p1/threads/t1', {
+    ...answers(),
+    'POST /api/threads/t1/turns': () => new Promise<Response>(resolve => {
+      take = () => resolve(Response.json({ operation_id: 'op1' }, { status: 202 }))
+    }),
+  })
+  const { router } = await import('@/router')
+  const go = (to: '/projects' | '/projects/$projectId/threads/$threadId') =>
+    act(async () => { await router.navigate({ to, params: { projectId: 'p1', threadId: 't1' } }) })
+  await until(ready(app))
+  await select(app, 'hello')
+  act(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Quote')!.click())
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Keep reply"]')!.click())
+  typeInto(textarea(app), 'half a thought')
+  const kept = () => [app.container.querySelector('textarea')?.value, app.container.querySelectorAll('[aria-label="Quoted words"] li').length]
+
+  await go('/projects')
+  await go('/projects/$projectId/threads/$threadId')
+  await until(() => app.container.querySelector('textarea') !== null)
+  expect(kept()).toEqual(['half a thought', 1])
+
+  await until(() => app.button('Send')?.disabled === false)
+  act(() => app.button('Send')!.click())
+  await until(() => turnStarts(app) === 1)
+  await go('/projects')
+  await act(async () => { take(); await new Promise(resolve => setTimeout(resolve, 50)) })
+  await go('/projects/$projectId/threads/$threadId')
+  await until(() => app.container.querySelector('textarea') !== null)
+  expect(kept()).toEqual(['', 0])
+})

@@ -13,6 +13,7 @@ import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
 import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
 import { QuoteChips, useQuotes, withQuotes } from '@/app/quote'
+import { inThread, useUnsent } from '@/app/unsent'
 import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
@@ -41,7 +42,7 @@ import { type SessionView } from './use-session'
  * whose `draft` makes the thread first and answers the turn's operation. */
 export type SendTo =
   | { threadId: string }
-  | { draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
+  | { place: string; draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
 
 const NONE: readonly SlashCommand[] = []
 const UNHEARD: HeardReply = { op: null, text: '', done: true }
@@ -124,7 +125,7 @@ export function Composer({
   }, [messageBox, settingsSection])
   const threadId = 'threadId' in to ? to.threadId : null
   const companionProblem=useCompanionSendProblem(threadId)
-  const [prompt, setPrompt] = useState(carried?.text ?? '')
+  const [prompt, setPrompt] = useUnsent('draft' in to ? to.place : inThread(to.threadId), 'text', carried?.text)
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
   const [continuedPlan, setContinuedPlan] = useState(carried?.planId)
   const planId = 'draft' in to ? to.planId : continuedPlan

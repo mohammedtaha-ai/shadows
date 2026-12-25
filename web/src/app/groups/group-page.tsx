@@ -9,6 +9,7 @@ import { waitingPermissionsQuery } from '@/api/permissions'
 import { colorOf } from '@/app/agents'
 import { initialTurnState, PermissionAnswer, runningTurn, turnReducer } from '@/app/conversation'
 import { QuoteArea } from '@/app/quote'
+import { inGroup } from '@/app/unsent'
 import { holdThreadRefresh, useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { GroupComposer } from './group-composer'
@@ -48,7 +49,7 @@ function OpenGroup({ group }: { group: Group }) {
   const mentionable = members.filter(member => colors.has(member.slug))
   const thinking = members.filter((_member, index) => running(operations[index].data))
   return (
-    <QuoteArea speaker="the group">
+    <QuoteArea speaker="the group" place={inGroup(group.id)}>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="border-b border-border px-5 py-4">
           <h1 dir="auto" className="text-lg font-semibold">{group.name}</h1>

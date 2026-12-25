@@ -126,6 +126,8 @@ export async function startApp(url: string, answers: Record<string, Answer>): Pr
   const unmount = () => {
     act(() => root.unmount())
     container.remove()
+    // What one test left unsent is not the next one's.
+    for (const key of Object.keys(localStorage)) if (key.startsWith('shadows.unsent.')) localStorage.removeItem(key)
     vi.unstubAllGlobals()
     vi.resetModules()
   }

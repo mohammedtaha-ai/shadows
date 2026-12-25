@@ -6,6 +6,7 @@ import { QuotesContext, SpeakerContext } from './context'
 import type { Anchor } from './floating'
 import { type Quotable, quotableSelection, textOf } from './selection'
 import type { Quote } from './wire'
+import { useUnsent } from '../unsent'
 
 interface Selected extends Quotable { readonly anchor: Anchor }
 interface Opened { readonly quote: Quote; readonly anchor: Anchor; readonly record: boolean }
@@ -17,11 +18,24 @@ function anchorOf(range: Range): Anchor {
   return { top: box?.top ?? 0, bottom: all?.bottom ?? 0, left: box?.left ?? 0, width: box?.width ?? 0 }
 }
 
+function read(kept: string): readonly Quote[] {
+  try { return kept === '' ? [] : JSON.parse(kept) as Quote[] } catch { return [] }
+}
+
 /** Holds one conversation's quotes for as long as its message box holds its draft. */
-export function QuoteArea({ speaker, children }: { speaker: string; children: ReactNode }) {
+export function QuoteArea({ speaker, place, children }: {
+  speaker: string
+  /** Where the conversation's unsent message is kept. */
+  place: string
+  children: ReactNode
+}) {
   const area = useRef<HTMLDivElement>(null)
   const first = useRef<HTMLButtonElement>(null)
-  const [quotes, setQuotes] = useState<readonly Quote[]>([])
+  const [kept, setKept] = useUnsent(place, 'quotes')
+  const quotes = useMemo(() => read(kept), [kept])
+  const setQuotes = useCallback((change: (now: readonly Quote[]) => readonly Quote[]) => {
+    setKept(now => { const next = change(read(now)); return next.length === 0 ? '' : JSON.stringify(next) })
+  }, [setKept])
   const [selected, setSelected] = useState<Selected | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
 
@@ -103,7 +117,7 @@ export function QuoteArea({ speaker, children }: { speaker: string; children: Re
   const remove = useCallback((ids: readonly string[]) => {
     setQuotes(now => now.filter(quote => !ids.includes(quote.id)))
     setOpened(now => (now !== null && ids.includes(now.quote.id) ? null : now))
-  }, [])
+  }, [setQuotes])
   const value = useMemo(() => ({ quotes, edit, remove }), [quotes, edit, remove])
 
   return (

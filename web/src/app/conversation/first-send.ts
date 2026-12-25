@@ -29,7 +29,9 @@ const DRAFT_TITLE = 'New conversation'
  * A person who left the draft while it sent stays where they went: the
  * thread shows in the sidebar, and nothing pulls them back to it. */
 export function useFirstSend(projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor,
-  role = 'planner', targets: PlanningThread['targets'] = []) {
+  role = 'planner', targets: PlanningThread['targets'] = [],
+  /** The message went to the new thread with its error; the draft no longer holds it. */
+  moved: () => void = () => {}) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useRef<Attempt | null>(null)
@@ -113,6 +115,7 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
           ? { kind: 'set', anchor: { value: anchor, attempt: anchorAttempt, refused: anchorWriteRefused(error) } }
           : undefined,
       })
+      moved()
       void open()
       throw error
     }

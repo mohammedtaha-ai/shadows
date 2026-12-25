@@ -5,12 +5,13 @@ import { groupKeys, sendToGroup } from '@/api/groups'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from '@/app/conversation'
 import { ErrorLine } from '../error-line'
 import { QuoteChips, useQuotes, withQuotes } from '@/app/quote'
+import { inGroup, useUnsent } from '@/app/unsent'
 import { useDictation } from '@/app/voice'
 import { MentionMenu, type Mentionable } from './mention-menu'
 
 export function GroupComposer({ groupId, members }: { groupId: string; members: readonly Mentionable[] }) {
   const client = useQueryClient()
-  const [text, setText] = useState('')
+  const [text, setText] = useUnsent(inGroup(groupId), 'text')
   const [caret, setCaret] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)

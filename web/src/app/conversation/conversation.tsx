@@ -23,6 +23,7 @@ import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
 import {UseWithCompanion} from '@/app/desktop'
 import { PanelContent, usePanels } from '@/app/panels'
 import { QuoteArea } from '@/app/quote'
+import { inThread } from '@/app/unsent'
 import { ErrorLine } from '../error-line'
 import { useCarriedSend } from './carried-send'
 import { CliPicker } from './cli-picker'
@@ -183,7 +184,7 @@ function Conversation({
   ]
 
   return (
-    <QuoteArea speaker={harness === 'aylul' ? agentLabel : role?.label ?? 'Planner'}>
+    <QuoteArea speaker={harness === 'aylul' ? agentLabel : role?.label ?? 'Planner'} place={inThread(threadId)}>
       <div className="flex h-full min-h-0 flex-col">
         <ConversationHeader
           title={thread?.title ?? 'Conversation'}
