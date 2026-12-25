@@ -3,9 +3,9 @@
 use super::{StandardsStore, exceptions};
 use crate::shipped::Shipped;
 use crate::{
-    BaseStandards, EffectiveStandards, NewerVersion, Standards, StandardsAdditionsVersion,
-    StandardsPin, Structure, StructureChoice, StructureContent, StructureEntry, StructureName,
-    StructureUser, StructureVersion, StructureVersionNote,
+    BaseStandards, EffectiveStandards, NewerVersion, OfferedStructure, Standards,
+    StandardsAdditionsVersion, StandardsPin, Structure, StructureChoice, StructureContent,
+    StructureEntry, StructureName, StructureUser, StructureVersion, StructureVersionNote,
 };
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError, Tx};
 use core_projects::{Project, ProjectId, Projects};
@@ -279,6 +279,33 @@ impl Standards {
             latest: latest.number,
             newer,
         })
+    }
+}
+
+impl Standards {
+    /// Every structure of the library at its newest version, as the project would be held to it
+    /// with its own additions on top. The default first, then by name.
+    pub async fn offered_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<OfferedStructure>, StorageError> {
+        Projects::require_live_in(conn, project).await?;
+        let additions = Self::current_in(conn, project).await?;
+        let rows: Vec<(String, String, i64)> = sqlx::query_as(
+            "SELECT s.id, s.about, MAX(v.number)
+               FROM structure s JOIN structure_version v ON v.structure_id = s.id
+              GROUP BY s.id ORDER BY s.id = ? DESC, s.name, s.id",
+        )
+        .bind(Self::DEFAULT)
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for (id, about, number) in rows {
+            let version = StructureVersion { id, number };
+            let standards = effective(conn, version, additions.clone()).await?;
+            out.push(OfferedStructure { about, standards });
+        }
+        Ok(out)
     }
 }
 

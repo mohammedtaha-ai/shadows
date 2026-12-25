@@ -7,7 +7,8 @@ A **structure** says how a project's code is divided: its part kinds, the layers
 use which, and the rules.
 
 **Built so far:** the four shipped structures with their versions, a project's choice of one, and the
-exceptions a person grants. Nothing checks the code against it yet: agents read it and are trusted. Writing
+exceptions a person grants, all three on the project's settings page. Nothing checks the code against it
+yet: agents are told to keep to it and to report a conflict, and are trusted. Writing
 or changing a structure, the survey, the layer check, an agent's asking for an exception, and import and
 export are not built.
 
@@ -84,6 +85,10 @@ out of their answers rather than served as a constant: `shipped`, `archived`, `e
 the list, `parts` and `layers` are counts of the newest version. The project's answer also holds
 `does_not_fit`, one line for each thing of its map, additions and exceptions the structure has no place for:
 `{what: missing_kind|unknown_kind|unknown_layer|missing_layer|unknown_rule|repeated_addition|added_rule|unknown_exception, ...}`.
+
+`GET /api/projects/{id}/structures` answers the same before the choice: each structure at its newest version,
+`{id, name, about, number, parts: [names], does_not_fit}`, held against that project. A map proposal carries
+the `structure` it was written for, so its card still names it after the project moves to another.
 
 The exceptions come with the project's structure, not from a list of their own, and every change of one
 answers with that structure: `exceptions: [{id, path, to_layer, reason, granted_by, ends, state, created_at}]`,

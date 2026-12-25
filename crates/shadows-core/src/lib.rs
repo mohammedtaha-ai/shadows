@@ -160,7 +160,7 @@ pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;
 pub use shadows_agent::{AccountKey, CliAccount, SignInMethod, ToolCallDetail};
 
-pub use core_design::{Misfit, ProjectStructure};
+pub use core_design::{Misfit, ProjectStructure, StructureOption};
 pub use core_standards::{
     AdditionalPart, BaseStandards, EffectiveStandards, ExceptionEnd, ExceptionGrant, LayerRef,
     LayerSpec, PartKind, Presence, StandardRule, Standards, StandardsAdditions,

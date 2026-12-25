@@ -47,7 +47,7 @@ pub use proposals::{ProposalStatus, VisionAction, VisionProposal, VisionPropose}
 pub use roadmap_proposals::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub mod stage;
 mod structure;
-pub use structure::{Misfit, ProjectStructure};
+pub use structure::{Misfit, ProjectStructure, StructureOption};
 mod store;
 pub use store::{Preparation, PreparedApproval, PreparedMockups};
 mod vision_items;

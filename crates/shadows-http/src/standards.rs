@@ -7,7 +7,7 @@ use axum::{
 };
 use shadows_core::{
     EffectiveStandards, ExceptionEnd, ExceptionGrant, ProjectId, ProjectStructure,
-    StandardsAdditions, StandardsAdditionsVersion, Structure, StructureEntry,
+    StandardsAdditions, StandardsAdditionsVersion, Structure, StructureEntry, StructureOption,
 };
 
 #[utoipa::path(get, path = "/api/structures", tag = "projects",
@@ -46,6 +46,18 @@ pub(super) async fn project_structure(
     Path(project): Path<ProjectId>,
 ) -> Result<Json<ProjectStructure>, Failure> {
     Ok(Json(s.core.design().project_structure(&project).await?))
+}
+
+#[utoipa::path(get, path = "/api/projects/{id}/structures", tag = "projects",
+    params(("id" = ProjectId, Path, description = "The project")),
+    responses((status = 200, body = Vec<StructureOption>,
+        description = "Every structure, with what of this project would not fit it"),
+    (status = 404, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn structure_options(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+) -> Result<Json<Vec<StructureOption>>, Failure> {
+    Ok(Json(s.core.design().structure_options(&project).await?))
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]

@@ -46,9 +46,13 @@ impl Fixture {
     }
 
     async fn choose(&self, id: &str) {
+        self.choose_version(id, 1).await;
+    }
+
+    async fn choose_version(&self, id: &str, number: i64) {
         self.core
             .standards()
-            .choose_structure(format!("choose-{id}"), &self.p, id.into(), 1)
+            .choose_structure(format!("choose-{id}"), &self.p, id.into(), number)
             .await
             .unwrap();
     }
@@ -187,6 +191,57 @@ async fn a_waiting_map_is_outdated_once_the_structure_changes() {
     assert!(f.core.design().map_proposals(&f.p).await.unwrap()[0].outdated);
     assert!(f.approve(&proposal).await.is_err());
     assert_eq!(f.parts().await.len(), 0);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_map_card_names_the_structure_it_was_written_for() {
+    let f = Fixture::new().await;
+    f.propose(full_map(), &["frontend"]).await.unwrap();
+    f.choose("small").await;
+    let card = f.core.design().map_proposals(&f.p).await.unwrap().remove(0);
+    let structure = card.structure.unwrap();
+    assert_eq!(
+        (structure.id.as_str(), structure.name.as_str()),
+        ("full", "Full")
+    );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn what_a_structure_would_not_fit_is_said_before_it_is_chosen_as_it_is_after() {
+    let f = Fixture::new().await;
+    let proposal = f.propose(full_map(), &["frontend"]).await.unwrap();
+    f.approve(&proposal).await.unwrap();
+    let additions = serde_json::from_value(serde_json::json!({
+        "rules": [], "parts": [{"name": "app", "owns": "The desktop shell"}]
+    }));
+    f.core
+        .standards()
+        .save_standards_additions("additions".into(), &f.p, additions.unwrap())
+        .await
+        .unwrap();
+    let grant = shadows_core::ExceptionGrant {
+        path: "legacy".into(),
+        to_layer: "database.schema".into(),
+        reason: "Until it is rewritten".into(),
+        ends: None,
+    };
+    f.core
+        .standards()
+        .grant_exception("grant".into(), &f.p, grant)
+        .await
+        .unwrap();
+
+    let offered = f.core.design().structure_options(&f.p).await.unwrap();
+    assert_eq!(offered.len(), 4);
+    let used = f.core.design().project_structure(&f.p).await.unwrap();
+    assert_eq!(used.structure.id, "full", "looking at them chose none");
+    for option in offered {
+        f.choose_version(&option.id, option.number).await;
+        let now = f.core.design().project_structure(&f.p).await.unwrap();
+        assert_eq!(option.does_not_fit, now.does_not_fit, "{}", option.id);
+    }
     f.close().await;
 }
 

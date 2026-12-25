@@ -27,6 +27,20 @@ pub struct ProjectStructure {
     pub exceptions: Vec<StructureException>,
 }
 
+/// A structure of the library beside one project, before the person chooses it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct StructureOption {
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    /// Its newest version, the one choosing it takes.
+    pub number: i64,
+    /// The kinds of part it has.
+    pub parts: Vec<String>,
+    /// What would not fit it, as `ProjectStructure` would say it after the choice.
+    pub does_not_fit: Vec<Misfit>,
+}
+
 /// One thing the project has that its structure does not, or the reverse.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 #[serde(tag = "what", rename_all = "snake_case")]
@@ -77,6 +91,14 @@ impl Design {
         project: &ProjectId,
     ) -> Result<ProjectStructure, DesignError> {
         self.store.project_structure(project).await
+    }
+
+    /// Every structure of the library, with what of this project would not fit it.
+    pub async fn structure_options(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<StructureOption>, DesignError> {
+        self.store.structure_options(project).await
     }
 }
 

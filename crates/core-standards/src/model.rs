@@ -134,6 +134,13 @@ pub struct StructureChoice {
     pub newer: Option<NewerVersion>,
 }
 
+/// A structure at its newest version, as a project would be held to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferedStructure {
+    pub about: String,
+    pub standards: EffectiveStandards,
+}
+
 /// The newest version of a structure, and what it changes for a project on an older one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct NewerVersion {

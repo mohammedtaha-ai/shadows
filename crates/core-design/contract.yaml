@@ -247,6 +247,11 @@ functions:
         thing of the live map, of the project's additions and of its exceptions that the
         structure has no place for. It lists; no part is changed. `exceptions` holds every one
         the person did not withdraw, the expired ones marked.
+    structure_options:
+      signature: "(&self, project: &ProjectId) -> Result<Vec<StructureOption>, DesignError>"
+      rule: >
+        Every structure at its newest version, with the `does_not_fit` that `project_structure`
+        would give after choosing it. It chooses nothing.
     owners:
       signature: "ProjectLayout::owners(&self, path: &str) -> Vec<PathOwner>"
       rule: Deepest folder first, then all matching layer places in map order; segment case folding, nonempty module markers, no absolute or traversal paths.
@@ -677,7 +682,8 @@ obligations:
     tested_by: [a_first_map_stays_valid_after_a_vision_change_it_does_not_serve, a_first_map_is_outdated_by_an_edit_of_an_item_it_serves, a_first_map_is_refused_for_a_goal_added_after_it, a_part_change_is_outdated_by_its_served_item_only]
   - rule: >
       A map is held to the structure its project uses, and each proposal and map version
-      records the structure with its version. After a project changes structure, a write is
+      records the structure with its version. A proposal's card names the structure it was
+      written for, whatever the project uses since. After a project changes structure, a write is
       refused only for the parts it changes: what no longer fits elsewhere is listed by
       project_structure and fixed one part at a time.
     tested_by: crates/shadows-core/tests/design_parts/structures.rs

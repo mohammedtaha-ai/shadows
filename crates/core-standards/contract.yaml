@@ -153,6 +153,10 @@ functions:
       # Its exceptions are read whatever became of them since.
     choice_in:
       signature: "(conn, project: &ProjectId) -> Result<StructureChoice, StorageError>"
+    offered_in:
+      signature: "(conn, project: &ProjectId) -> Result<Vec<OfferedStructure>, StorageError>"
+      # Every structure at its newest version, with the project's additions on top. The
+      # default first, then by name.
     current_in:
       signature: "(conn: &mut SqliteConnection, project: &ProjectId) -> Result<Option<StandardsAdditionsVersion>, StorageError>"
       # Checks liveness and selects the highest number in the same snapshot.
@@ -173,6 +177,7 @@ shared_in_transaction:
   effective_in: "Design's stage, map and layout reads and Harness opening use the caller's snapshot."
   recorded_in: "Design's proposals and Turns' invocation lookup resolve a turn's pin."
   choice_in: "Design reads it beside the map."
+  offered_in: "Design holds the map against each one before the person chooses."
   exceptions_in: "Design serves them with the project's structure."
 
 called_by_other_services:

@@ -63,6 +63,9 @@ pub struct MapProposal {
     #[serde(default)]
     pub old_parent: Option<PartId>,
     pub waivers: Vec<ProposedWaiver>,
+    /// The structure the map was written for; none on a card from before Shadows said it.
+    #[serde(default)]
+    pub structure: Option<core_standards::StructureName>,
     pub status: ProposalStatus,
     pub outdated: bool,
     pub created_at: String,

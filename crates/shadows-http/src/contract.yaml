@@ -85,6 +85,8 @@ item_trials: >
   within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
 structures: >
   GET /api/structures and /api/structures/{id}?number= call Standards::structures and structure. GET
+  /api/projects/{id}/structures calls Design::structure_options and answers each structure with what
+  of the project would not fit it. GET
   /api/projects/{id}/structure calls Design::project_structure and answers ProjectStructure. PUT on
   that path with { command_id, structure_id, number } calls Standards::choose_structure; POST
   …/structure/exceptions with { command_id, path, to_layer, reason, ends? } calls

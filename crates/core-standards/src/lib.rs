@@ -13,10 +13,10 @@ use core_db::{CommandContext, Storage};
 pub use error::StandardsError;
 pub use exceptions::{ExceptionEnd, ExceptionGrant, ExceptionState, StructureException};
 pub use model::{
-    AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, NewerVersion, PartKind,
-    Presence, StandardRule, StandardsAdditions, StandardsAdditionsVersion, StandardsPin, Structure,
-    StructureChoice, StructureContent, StructureEntry, StructureName, StructureUser,
-    StructureVersion, StructureVersionNote,
+    AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, NewerVersion,
+    OfferedStructure, PartKind, Presence, StandardRule, StandardsAdditions,
+    StandardsAdditionsVersion, StandardsPin, Structure, StructureChoice, StructureContent,
+    StructureEntry, StructureName, StructureUser, StructureVersion, StructureVersionNote,
 };
 use std::sync::Arc;
 use store::StandardsStore;

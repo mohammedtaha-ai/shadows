@@ -157,6 +157,7 @@ impl DesignStore {
                         old,
                         old_parent,
                         waivers: args.waivers,
+                        structure: Some(standards.structure.clone()),
                         status: ProposalStatus::Pending,
                         outdated: false,
                         created_at: ts.clone(),
