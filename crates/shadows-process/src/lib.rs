@@ -208,12 +208,10 @@ fn drain_stderr(stderr: tokio::process::ChildStderr) {
 }
 
 pub fn spawn(spec: ProcessSpec) -> io::Result<ProcessHandle> {
-    let mut wrapped = launch::Launch::managed(&spec);
-
     // The executable and working directory are
     // logged; the arguments and environment never are — a harness's arguments
     // carry the prompt, and the environment can carry credentials.
-    let mut child = wrapped.spawn().inspect_err(|error| {
+    let mut child = launch::Launch::start(&spec).inspect_err(|error| {
         tracing::warn!(
             executable = %spec.executable.display(),
             cwd = %spec.cwd.display(),

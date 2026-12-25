@@ -1,6 +1,6 @@
 //! Explicit child environments and lifetime containment.
 use crate::ProcessSpec;
-use process_wrap::tokio::{CommandWrap, KillOnDrop};
+use process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop};
 use std::process::{Command, Stdio};
 
 pub(super) struct Launch;
@@ -70,10 +70,53 @@ impl Launch {
         // JobObject enables kill-on-owner-close only when KillOnDrop is also registered.
         wrapped.wrap(KillOnDrop);
         #[cfg(windows)]
-        wrapped.wrap(process_wrap::tokio::JobObject);
+        {
+            use process_wrap::tokio::{CreationFlags, JobObject};
+            // Asked for by us, so that the job leaves waking the child to `wake`.
+            let mut suspended = CreationFlags(Default::default());
+            suspended.0.0 = windows_sys::Win32::System::Threading::CREATE_SUSPENDED;
+            wrapped.wrap(suspended);
+            wrapped.wrap(JobObject);
+        }
         #[cfg(unix)]
         wrapped.wrap(process_wrap::tokio::ProcessSession);
         wrapped
+    }
+
+    /// Starts a managed child. What ends its whole tree holds it before it runs.
+    pub(super) fn start(spec: &ProcessSpec) -> std::io::Result<Box<dyn ChildWrapper>> {
+        let child = Self::managed(spec).spawn()?;
+        #[cfg(windows)]
+        Self::wake(child.as_ref())?;
+        Ok(child)
+    }
+
+    /// Lets a child run that was made suspended, with one call on that child. Left to itself,
+    /// `JobObject` finds the child's thread by reading every thread of the machine, and Windows
+    /// answers one such reader at a time: with 13,000 threads, all of Shadows together could
+    /// start no more than 7 commands a second.
+    #[cfg(windows)]
+    #[allow(unsafe_code)] // Neither std nor windows-sys has this call.
+    fn wake(child: &dyn ChildWrapper) -> std::io::Result<()> {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::{HANDLE, NTSTATUS};
+        #[link(name = "ntdll")]
+        unsafe extern "system" {
+            fn NtResumeProcess(process: HANDLE) -> NTSTATUS;
+        }
+        let handle = child
+            .process_handle()
+            .ok_or_else(|| std::io::Error::other("the new program ended before it ran"))?;
+        // SAFETY: the handle is borrowed from the child for this call, and std opened it with
+        // every right. No other pointer is passed.
+        let status = unsafe { NtResumeProcess(handle.as_raw_handle()) };
+        if status < 0 {
+            // Dropping the child ends it, so nothing stays behind suspended.
+            return Err(std::io::Error::other(format!(
+                "the new program could not be let run: {status:#x}"
+            )));
+        }
+        Ok(())
     }
 
     pub(super) fn persistent(spec: &ProcessSpec) -> Command {
