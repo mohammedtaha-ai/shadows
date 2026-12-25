@@ -34,6 +34,7 @@ mod aylul_providers;
 mod aylul_threads;
 mod aylul_usage;
 mod code;
+mod code_file;
 mod code_record;
 mod conversation;
 mod deadline;

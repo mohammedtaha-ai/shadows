@@ -39,6 +39,19 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::speech::choose_speech))
 }
 
+/// The person's editor. A save carries a whole file, whose text JSON may write at twice its size.
+fn editor() -> OpenApiRouter<AppState> {
+    let room = 2 * shadows_core::MAX_FILE_BYTES as usize + 65536;
+    OpenApiRouter::new()
+        .routes(routes!(
+            crate::code_file::file,
+            crate::code_file::save_file
+        ))
+        .routes(routes!(crate::code_file::difference))
+        .routes(routes!(crate::code_file::folder_git))
+        .layer(axum::extract::DefaultBodyLimit::max(room))
+}
+
 #[inline(never)]
 pub(super) fn attachments(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
@@ -253,6 +266,7 @@ pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::code::status))
         .routes(routes!(crate::code::files))
         .routes(routes!(crate::code::refresh))
+        .merge(editor())
         .routes(routes!(crate::code::links))
         .routes(routes!(crate::code::put_link, crate::code::remove_link))
         .routes(routes!(crate::code::servers))

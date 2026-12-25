@@ -219,6 +219,20 @@ code_inventory:
     project is 404.
   tested_by: [the_person_and_the_planner_see_the_same_files]
 
+code_file:
+  module: code_file.rs
+  routes:
+    - 'GET /api/projects/{id}/code/file?path -> Codebase::file'
+    - 'PUT /api/projects/{id}/code/file { command_id, path, base, text } -> Codebase::save_file (Asker::Person)'
+    - 'GET /api/projects/{id}/code/difference?path -> Codebase::file_difference'
+    - 'GET /api/projects/{id}/code/git -> Codebase::folder_git'
+  refusals: >
+    What the disk or git answers is 200 with its state: missing, too_large, holds_secrets,
+    changed, not_saved, no_repository. A path outside the project, under .git or through a
+    link is 422 INVALID_COMMAND; a replay with another body is 409 COMMAND_CONFLICT. No MCP
+    tool reaches these.
+  tested_by: [the_person_opens_a_file_saves_it_and_meets_a_newer_one]
+
 code_servers:
   module: code.rs
   routes:

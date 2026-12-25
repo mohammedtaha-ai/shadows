@@ -24,6 +24,7 @@ mod agreement_journey;
 mod agreement_mcp;
 mod agreement_routes;
 mod checks_live;
+mod code_file_routes;
 mod code_lsp;
 mod code_scope;
 mod code_servers_routes;

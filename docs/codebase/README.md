@@ -201,6 +201,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/add_ons.rs` | project add-on routes | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/agreements.rs` | the routes over shared API agreements | `crates/shadows-http/src/agreements.rs` |
 | `crates/shadows-http/src/code.rs` | the routes over the code index | `crates/shadows-http/src/code.rs` |
+| `crates/shadows-http/src/code_file.rs` | the routes of the person's own editor | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/streams.rs` | Multiplexed SSE transport | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/sse.rs` | the replay-then-live stream's SSE framing | `crates/shadows-http/src/sse.rs` |
 | `crates/shadows-http/src/routes/` | the route table | `crates/shadows-http/src/routes/mod.rs` |
