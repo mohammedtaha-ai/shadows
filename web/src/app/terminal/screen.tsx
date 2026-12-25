@@ -34,8 +34,9 @@ export function TerminalScreen({ projectId, terminal, label, onEnded }: {
   useEffect(() => {
     const node = box.current
     if (node === null) return
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
     const screen = new Terminal({
-      fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12.5, cursorBlink: true, scrollback: 10_000,
+      fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12.5, cursorBlink: !still, scrollback: 10_000,
       theme: themeOf(node), allowProposedApi: false,
     })
     const fit = new FitAddon()

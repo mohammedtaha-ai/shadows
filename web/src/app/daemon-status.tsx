@@ -30,11 +30,11 @@ export function ConnectionIndicator({ projectId }: { projectId?: string }) {
         ? ['bg-success shadow-[0_0_8px_var(--success)]', t('connected')]
         : connection === 'failed'
           ? ['bg-destructive', t('notReachable')]
-          : ['animate-pulse bg-faint-foreground', t('connecting')]
+          : ['motion-safe:animate-pulse bg-faint-foreground', t('connecting')]
       : status === 'success'
       ? ['bg-success shadow-[0_0_8px_var(--success)]', t('connected')]
       : status === 'pending'
-        ? ['animate-pulse bg-faint-foreground', t('connecting')]
+        ? ['motion-safe:animate-pulse bg-faint-foreground', t('connecting')]
         : isUnreachable(error)
           ? ['bg-destructive', t('notReachable')]
           : ['bg-destructive', t('daemonError')]

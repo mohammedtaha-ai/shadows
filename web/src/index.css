@@ -283,6 +283,21 @@ html[data-theme="light"] {
   }
 }
 
+/* Someone who asked their system for less movement gets none from a stylesheet: no spinner, pulse,
+ * slide or gliding scroll, ours or a library's, whether or not its class remembered to ask. The
+ * durations stay above zero, so what waits for a transition's end still hears it. What a script
+ * moves asks for itself: MotionConfig in the shell, `useReducedMotion` or `matchMedia` elsewhere. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* The components ask for the ring at half strength (`ring-ring/50`, shadcn's way), which leaves
  * it under 3:1 on every surface. Unlayered, so this beats that utility and draws it whole. */
 [class*="ring-ring/"]:focus-within {

@@ -93,7 +93,7 @@ export function GeneralPreferences() {
       <div className="flex items-center justify-between">
         <h2 className="font-medium">{t('preferencesTitle')}</h2>
         {save.isPending && (
-          <span className="text-xs text-muted-foreground animate-pulse">{t('saving')}</span>
+          <span className="text-xs text-muted-foreground motion-safe:animate-pulse">{t('saving')}</span>
         )}
       </div>
       {unread}
