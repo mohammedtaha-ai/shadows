@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Section } from '../home/section'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { WaitingLink } from './waiting-link'
 import { VISION_FIELDS, fieldLabel } from './vision-fields'
 import { useMessages } from '@/i18n'
@@ -37,9 +38,9 @@ export function VisionEditor({projectId}: {projectId:string}) {
       <ul className="mt-1 text-xs text-muted-foreground">{[...counts].map(([threadId,count]) => <li key={threadId}><Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}} className="hover:text-foreground hover:underline"><bdi>{titles.get(threadId) ?? t('anotherConversation')}</bdi> · {t('pendingCount', { count })}</Link></li>)}</ul>
     </aside>}
     <WaitingLink projectId={projectId} kind="vision" />
-    {proposals.error !== null && <ErrorLine error={proposals.error} />}
+    <ReadLine read={proposals} unread={t('proposalsUnread')} />
     {vision.isPending && <SkeletonContent label={t('loadingVision')} layout="detail" />}
-    {vision.error !== null && <ErrorLine error={vision.error} />}
+    <ReadLine read={vision} />
     {vision.data !== undefined && <Editor key={projectId} projectId={projectId} saved={vision.data} titles={titles} />}
   </section>
 }

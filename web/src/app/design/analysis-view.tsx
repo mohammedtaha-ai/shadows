@@ -14,6 +14,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useProjectEvents } from '@/stream'
 import { Rows, Section } from '../home/section'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import type { Say } from './waiting-item'
 import { Flows, Technologies } from './analysis-cards'
 import { IdentityBoard } from './identity-board'
@@ -56,7 +57,7 @@ export function AnalysisView({ projectId }: { projectId: string }) {
     onSettled: () => client.invalidateQueries({ queryKey: designKeys.all(projectId) }),
   })
   if (analysis.isPending) return <SkeletonContent label={t('analysisLoading')} layout="cards" />
-  if (analysis.isError) return <ErrorLine error={analysis.error} />
+  if (analysis.data === undefined) return <ReadLine read={analysis} />
   const data = analysis.data
   const names = (id: string) => data.elements.find(e => e.id === id)?.content.name ?? id
   const refused = approve.data?.filter(outcome => !outcome.approved) ?? []
@@ -64,6 +65,7 @@ export function AnalysisView({ projectId }: { projectId: string }) {
   const agreed = data.areas.filter(area => area.state === 'agreed').length
   return (
     <div className="space-y-8">
+      <ReadLine read={analysis} />
       <section aria-label={t('analysisReadiness')} className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>

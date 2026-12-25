@@ -56,6 +56,28 @@ it('roadmap_navigation_keeps_old_plans_accessible', async () => {
   expect(a.button('Approve')).toBeUndefined()
 })
 
+it('says why an outcome cannot be created yet, and can once what is saved was read again', async () => {
+  let broken = true
+  const a = app = await startApp('/projects/p1/workspace?view=roadmap', {
+    ...answers(),
+    'GET /api/projects/p1/design/outcomes': () => broken
+      ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 })
+      : Response.json({ revision: 1, items: [outcome], next: null }),
+    'GET /api/projects/p1/design/parts': { revision: 1, items: [], next: null },
+    'GET /api/projects/p1/workflows': [],
+  })
+  await until(() => a.button('Create outcome') !== undefined)
+  act(() => a.button('Create outcome')?.click())
+  await until(() => a.text().includes('so nothing new can be created yet'))
+  typeInto(a.container.querySelector<HTMLInputElement>('input[aria-label="Outcome title"]')!, 'Export')
+  expect(a.button('Create')?.disabled).toBe(true)
+  broken = false
+  await act(async () => a.button('Retry')?.click())
+  await until(() => a.button('Create')?.disabled === false)
+  expect(a.text()).not.toContain('so nothing new can be created yet')
+  expect(a.text()).toContain('تسجيل الدخول')
+})
+
 // Stale saves and a reconnect may not erase locally edited acceptance/result.
 it('roadmap editor keeps local content through a stale save until Reload', async () => {
   let saved = { revision: 1, outcome, ancestors: [], parts: [], plans: [] }

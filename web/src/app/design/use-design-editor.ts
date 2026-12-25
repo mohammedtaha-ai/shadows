@@ -151,5 +151,7 @@ export function useDesignEditor<View extends ViewBasis, Content>(
     base, draft, setDraft, linked, setLinked, related, setRelated,
     moving, setMoving, before, setBefore, id, dirty, newer,
     createRevision, reloading, reloadError, save, submit, reload,
+    /** Nothing new can be created before this list is read: it carries the revision a creation is made against. */
+    root,
   }
 }

@@ -8,7 +8,7 @@ import { Nothing, Rows, rowClass } from '@/app/home/section'
 import { PlanProgressBar } from '@/app/project/plan-progress'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { designMessages } from '../design-messages'
 import { planStateText } from './status-text'
 
@@ -18,7 +18,7 @@ export function WorkspacePlans({ projectId }: { projectId: string }) {
   const plans = useQuery(plansQuery(projectId, archived))
   return <div className="space-y-3">
     <label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> {t('includeArchived')}</label>
-    {plans.isPending && <SkeletonContent label={t('loadingPlans')} />}{plans.error && <ErrorLine error={plans.error} />}
+    {plans.isPending && <SkeletonContent label={t('loadingPlans')} />}<ReadLine read={plans} />
     {plans.data?.length === 0 && <Nothing>{t('noPlansYet')}</Nothing>}
     {plans.data !== undefined && plans.data.length > 0 && <Rows>{plans.data.map(p => <li key={p.plan_id}>
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: p.id }} className={rowClass}>

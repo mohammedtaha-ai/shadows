@@ -6,7 +6,7 @@ import { decisionsQuery, type DecisionRecord } from '@/api/design'
 import { ReplyText } from '@/app/conversation'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { Nothing } from '../home/section'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { directionOf } from '../text-direction'
 import { useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
@@ -22,11 +22,11 @@ const ORDER: DecisionRecord['state'][] = ['proposed', 'accepted', 'declined', 's
 export function DecisionsView({ projectId }: { projectId: string }) {
   const t = useMessages(designMessages)
   const decisions = useQuery(decisionsQuery(projectId))
-  if (decisions.error !== null) return <ErrorLine error={decisions.error} />
-  if (decisions.data === undefined) return <SkeletonContent label={t('decisionsReading')} />
-  if (decisions.data.length === 0) return <Nothing>{t('noDecisions')}</Nothing>
+  if (decisions.data === undefined) return decisions.error === null ? <SkeletonContent label={t('decisionsReading')} /> : <ReadLine read={decisions} />
+  if (decisions.data.length === 0) return <><ReadLine read={decisions} /><Nothing>{t('noDecisions')}</Nothing></>
   const sorted = [...decisions.data].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.created_at.localeCompare(a.created_at))
-  return (
+  return (<>
+    <ReadLine read={decisions} className="mb-3" />
     <ul className="space-y-3">
       {sorted.map(decision => {
         const { label, className } = LOOKS[decision.state]
@@ -47,5 +47,5 @@ export function DecisionsView({ projectId }: { projectId: string }) {
         )
       })}
     </ul>
-  )
+  </>)
 }

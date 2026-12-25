@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { fieldClass } from '@/components/ui/input'
 import { cn } from 'cn'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useOutcomePages } from './use-outcome-pages'
 import { type DesignEditorConfig, useDesignEditor } from './use-design-editor'
 import { PartReferences } from './part-references'
@@ -48,7 +49,7 @@ export function OutcomeEditor({ projectId, saved, destination, onCreated }: {
   const {
     base, draft, setDraft, linked, setLinked, related: parts, setRelated: setParts,
     moving, setMoving, before, setBefore, id, dirty, newer,
-    createRevision, reloading, reloadError, save, submit, reload,
+    createRevision, reloading, reloadError, save, submit, reload, root,
   } = useDesignEditor(EDITOR, { projectId, saved, destination: destination?.id, onCreated })
   return <div className="space-y-4 rounded-xl border border-border bg-card p-4">
     <h3 className="text-sm font-semibold">{base ? t('outcomeDesign') : t('newOutcome')}</h3>
@@ -72,8 +73,9 @@ export function OutcomeEditor({ projectId, saved, destination, onCreated }: {
       </div>
     </fieldset>
     <Button size="sm" onClick={submit} disabled={!draft.title.trim() || !dirty || save.isPending || reloading || (!base && createRevision === undefined)}>{base ? t('saveOutcome') : t('create')}</Button>
+    {!base && createRevision === undefined && root.error && <ReadLine read={root} unread={t('createUnread')} />}
     {save.error && <ErrorLine error={save.error} />}{reloadError && <ErrorLine error={reloadError} />}
-    {plans.error && <ErrorLine error={plans.error} />}
+    <ReadLine read={plans} unread={t('linkablePlansUnread')} />
   </div>
 }
 
@@ -84,6 +86,6 @@ function OutcomeOrder({ projectId, parent, id, value, change }: { projectId: str
     <option value="">{t('endOfBranch')}</option>{branch.items.filter(p => p.id !== id).map(p => <option value={p.id} key={p.id}>{p.content.title}</option>)}
   </select></label>
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('moreDestinations')}</Button>}
-    {branch.error && <ErrorLine error={branch.error} />}
+    {branch.error && <ErrorLine error={branch.error} onRetry={branch.again} />}
   </div>
 }

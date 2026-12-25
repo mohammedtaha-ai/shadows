@@ -15,6 +15,7 @@ import { partQuery, stageQuery, mapProposalsQuery, standardsQuery } from '@/api/
 import { threadsQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { WaitingLink } from './waiting-link'
 import { PartEditor } from './part-editor'
 import { usePartPages } from '@/api/design'
@@ -56,7 +57,7 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
       {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && <aside role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
         {t('missingMandatory', { parts: stage.data.missing.join(', ') })}
       </aside>}
-      {stage.error && <ErrorLine error={stage.error} />}{proposals.error && <ErrorLine error={proposals.error} />}
+      <ReadLine read={stage} unread={t('mapStageUnread')} /><ReadLine read={proposals} unread={t('proposalsUnread')} />
       <div className="flex flex-wrap items-center gap-2">
         {approved && <Button size="lg" onClick={() => setCreating(true)}><Plus aria-hidden />{t('createPart')}</Button>}
         <Button size="lg" variant="outline" onClick={() => setCanvas(!canvas)}>{canvas ? t('showList') : t('showCanvas')}</Button>
@@ -75,7 +76,7 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
     {side && <section className="min-w-0 space-y-4">
       {creating && approved && <PartEditor key="create" projectId={projectId} destination={destination} onCreated={() => setCreating(false)} />}
       {selected !== undefined && detail.isPending && <SkeletonContent label={t('loadingPart')} layout="form" />}
-      {detail.error !== null && <ErrorLine error={detail.error} />}
+      <ReadLine read={detail} />
       {detail.data !== undefined && <Link to="/projects/$projectId/new" params={{ projectId }}
         search={{ anchor: `part:${detail.data.part.id}` }}
         className="inline-flex text-sm text-accent-line hover:underline">{t('planFromHere')}</Link>}
@@ -95,7 +96,7 @@ function PartTasks({ projectId, read }: { projectId: string; read: UseQueryResul
   return <section aria-label={t('relatedTasks')} className="space-y-2">
     <h3 className="text-sm font-medium">{t('relatedTasks')}</h3>
     {read.isPending && <SkeletonContent label={t('loadingRelatedTasks')} />}
-    {read.error && <ErrorLine error={read.error} />}
+    <ReadLine read={read} />
     {part != null && part.plans.length === 0 && <p className="text-xs text-muted-foreground">{t('noPlanTasks')}</p>}
     {part?.plans.map(plan => <div key={plan.plan_id} className="space-y-1 text-xs">
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.workflow_id }} dir="auto" className="text-sm font-medium text-accent-line hover:underline">{plan.title}</Link>
@@ -125,12 +126,12 @@ function MapScope({projectId,branch,selected}: {
   const standards = useQuery({...standardsQuery(projectId),enabled:overlay})
   return <div className="space-y-2">
     {branch.pending && <SkeletonContent label={t('loadingMapParts')} layout="graph" />}
-    {branch.error && <ErrorLine error={branch.error} />}
+    {branch.error && <ErrorLine error={branch.error} onRetry={branch.again} />}
     {!branch.pending && !branch.error && parts.length === 0 && <Nothing>{t('noPartsYet')}</Nothing>}
     {parts.length > 0 && <Button size="sm" variant="ghost" className="text-muted-foreground" aria-pressed={overlay}
       onClick={() => setOverlay(!overlay)}>{overlay ? t('hideAllowed') : t('showAllowed')}</Button>}
     {overlay && standards.isPending && <SkeletonContent label={t('loadingAllowed')} />}
-    {overlay && standards.error && <ErrorLine error={standards.error} />}
+    {overlay && <ReadLine read={standards} />}
     {parts.length > 0 && <MapCanvas parts={parts} projectId={projectId} selected={selected?.id}
       allowed={overlay ? standards.data?.base.parts : undefined} />}
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading}
@@ -151,7 +152,7 @@ function BranchRows({projectId,branch,choose}: {
     {branch.pending && <SkeletonContent label={t('loadingParts')} />}
     {branch.items.map(part => <TreeRow key={part.id} projectId={projectId} part={part} choose={choose} />)}
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('loadMore')}</Button>}
-    {branch.error && <ErrorLine error={branch.error} />}
+    {branch.error && <ErrorLine error={branch.error} onRetry={branch.again} />}
   </div>
 }
 

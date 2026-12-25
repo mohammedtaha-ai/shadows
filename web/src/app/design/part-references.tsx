@@ -6,6 +6,7 @@ import { type Part } from '@/api/design'
 import { partQuery } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { usePartPages } from '@/api/design'
 import { SkeletonContent, SkeletonText } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
@@ -22,7 +23,7 @@ function PartReference({ projectId, id }: { projectId: string; id: string }) {
   const t = useMessages(designMessages)
   const part = useQuery(partQuery(projectId, id))
   return <div className="text-sm">{part.data && <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map', part: id }} dir="auto">{part.data.part.content.title}</Link>}
-    {part.isPending && <SkeletonText label={t('loadingPart')} />}{part.error && <ErrorLine error={part.error} />}</div>
+    {part.isPending && <SkeletonText label={t('loadingPart')} />}<ReadLine read={part} /></div>
 }
 function PartChoices({ parent, ...props }: ChoiceProps & { parent?: string }) {
   const t = useMessages(designMessages)
@@ -30,7 +31,7 @@ function PartChoices({ parent, ...props }: ChoiceProps & { parent?: string }) {
   return <div className="space-y-1">{branch.pending && <SkeletonContent label={t('loadingParts')} />}
     {branch.items.map(part => <PartChoice key={part.id} part={part} {...props} />)}
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('morePartsButton')}</Button>}
-    {branch.error && <ErrorLine error={branch.error} />}
+    {branch.error && <ErrorLine error={branch.error} onRetry={branch.again} />}
   </div>
 }
 function PartChoice({ part, ...props }: ChoiceProps & { part: Part }) {

@@ -17,6 +17,7 @@ import { TaskStateMark } from '../task-state-mark'
 import { accessText } from './status-text'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { WaitingLink } from './waiting-link'
 import { OutcomeEditor } from './outcome-editor'
 import { useOutcomePages } from './use-outcome-pages'
@@ -42,7 +43,7 @@ export function RoadmapView({ projectId, selected }: { projectId: string; select
     </section>
     {side && <section className="min-w-0 space-y-4">
       {creating && <OutcomeEditor key="create" projectId={projectId} destination={destination} onCreated={() => setCreating(false)} />}
-      {detail.isPending && selected && <SkeletonContent label={t('loadingOutcome')} layout="form" />}{detail.error && <ErrorLine error={detail.error} />}
+      {detail.isPending && selected && <SkeletonContent label={t('loadingOutcome')} layout="form" />}<ReadLine read={detail} />
       {detail.data !== undefined && <Link to="/projects/$projectId/new" params={{ projectId }}
         search={{ anchor: `outcome:${detail.data.outcome.id}` }}
         className="inline-flex text-sm text-accent-line hover:underline">{t('planFromHere')}</Link>}
@@ -59,7 +60,7 @@ function OutcomeTasks({ projectId, read }: { projectId: string; read: UseQueryRe
   return <section aria-label={t('relatedTasks')} className="space-y-2">
     <h3 className="text-sm font-medium">{t('relatedTasks')}</h3>
     {read.isPending && <SkeletonContent label={t('loadingRelatedTasks')} />}
-    {read.error && <ErrorLine error={read.error} />}
+    <ReadLine read={read} />
     {outcome != null && <>
       <p className="text-xs text-muted-foreground">{t('tasksProgress', { done: outcome.tasks.done, total: outcome.tasks.total, started: outcome.tasks.started, notStarted: outcome.tasks.not_started })}</p>
       {outcome.plans.length === 0 && <p className="text-xs text-muted-foreground">{t('noPlanServes')}</p>}
@@ -89,7 +90,7 @@ function OutcomeBranch({ projectId, parent, choose, empty }: { projectId: string
   return <div className="space-y-2">{branch.pending && <SkeletonContent label={t('loadingOutcomes')} />}
     {empty !== undefined && !branch.pending && !branch.error && branch.items.length === 0 && <Nothing>{empty}</Nothing>}
     {branch.items.map(o => <OutcomeRow key={o.id} projectId={projectId} outcome={o} choose={choose} />)}
-    {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('loadMore')}</Button>}{branch.error && <ErrorLine error={branch.error} />}
+    {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('loadMore')}</Button>}{branch.error && <ErrorLine error={branch.error} onRetry={branch.again} />}
   </div>
 }
 function OutcomeRow({ projectId, outcome, choose }: { projectId: string; outcome: Outcome; choose: (outcome: Outcome) => void }) {

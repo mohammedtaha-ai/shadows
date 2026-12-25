@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { fieldClass as inputClass } from '@/components/ui/input'
 import { Nothing, Rows, Section } from '../home/section'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { Ltr, useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
 
@@ -34,7 +35,7 @@ export function StandardsView({ projectId }: { projectId: string }) {
       : value === 'optional' ? t('presenceOptional') : value
   return <section className="space-y-8">
     {saved.isPending && <SkeletonContent label={t('loadingStandards')} layout="form" />}
-    {saved.error !== null && <ErrorLine error={saved.error} />}
+    <ReadLine read={saved} />
     {saved.data !== undefined && <>
       <Section title={t('partKinds', { version: saved.data.base.version })}>
         <div className="grid gap-3">{saved.data.base.parts.map(part => <div key={part.name} className="overflow-hidden rounded-xl border border-border bg-card">

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { fieldClass } from '@/components/ui/input'
 import { cn } from 'cn'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { usePartPages } from '@/api/design'
 import { type DesignEditorConfig, useDesignEditor } from './use-design-editor'
 import { MapPartDetails } from './map-part-details'
@@ -52,7 +53,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
   const {
     base, draft, setDraft, linked, setLinked,
     moving, setMoving, before, setBefore, id, dirty, newer,
-    createRevision, reloading, reloadError, save, submit, reload,
+    createRevision, reloading, reloadError, save, submit, reload, root,
   } = useDesignEditor(EDITOR, { projectId, saved, destination: destination?.id, onCreated })
   const [adding, setAdding] = useState('')
   const kind = draft.kind
@@ -98,13 +99,13 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
           <Button size="sm" variant="secondary" disabled={!adding}
             onClick={() => { setDraft({...draft,serves:[...served,adding]}); setAdding('') }}>{t('add')}</Button>
         </div>}
-        {vision.error && <ErrorLine error={vision.error} />}
+        <ReadLine read={vision} />
       </section>
       <label className="block text-sm">{t('folder')}<input aria-label={t('partFolder')} dir="ltr"
         value={draft.folder ?? ''} onChange={e => setDraft({...draft,folder:e.target.value})}
         className={cn(fieldClass, 'mt-1')} /></label>
       {grouping && children.pending && <SkeletonContent label={t('loadingChildParts')} />}
-      {grouping && children.error && <ErrorLine error={children.error} />}
+      {grouping && children.error && <ErrorLine error={children.error} onRetry={children.again} />}
       {grouping && children.next && <div className="space-y-2 text-sm">
         <p>{t('childListIncomplete')}</p>
         <Button size="sm" variant="secondary" disabled={children.loading}
@@ -144,7 +145,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
           <Button size="sm" variant="ghost" onClick={() => removeLayer(layer.layer)}>{t('removeLayer', { id: layer.layer })}</Button>
         </div>)}
         {standards.isPending && <SkeletonContent label={t('loadingLayerCatalog')} />}
-        {standards.error && <ErrorLine error={standards.error} />}
+        <ReadLine read={standards} />
       </section>}
       <label className="block text-sm">{t('contractHeader')}<textarea aria-label={t('partContractHeader')} dir="auto"
         value={draft.contract?.header ?? ''} onChange={e => setDraft({...draft,
@@ -172,8 +173,9 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
       </div>)}
     </section>}
     <Button size="sm" onClick={submit} disabled={!draft.title.trim() || !dirty || save.isPending || reloading || (!base && createRevision === undefined)}>{base ? t('savePart') : t('create')}</Button>
+    {!base && createRevision === undefined && root.error && <ReadLine read={root} unread={t('createUnread')} />}
     {save.error && <ErrorLine error={save.error} />}{reloadError && <ErrorLine error={reloadError} />}
-    {plans.error && <ErrorLine error={plans.error} />}
+    <ReadLine read={plans} unread={t('linkablePlansUnread')} />
   </div>
 }
 
@@ -184,6 +186,6 @@ function PartOrder({ projectId, parent, id, value, change }: { projectId: string
     <option value="">{t('endOfBranch')}</option>{branch.items.filter(p => p.id !== id).map(p => <option value={p.id} key={p.id}>{p.content.title}</option>)}
   </select></label>
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('moreDestinations')}</Button>}
-    {branch.error && <ErrorLine error={branch.error} />}
+    {branch.error && <ErrorLine error={branch.error} onRetry={branch.again} />}
   </div>
 }

@@ -237,7 +237,9 @@ export function useDesignPages<T>(baseKey: readonly unknown[], load: (after?: st
     } catch (e) { setError(e instanceof Error ? e : new Error(String(e))); void client.invalidateQueries({ queryKey }) }
     finally { setLoading(false) }
   }
-  return { items: pages.flatMap(page => page.items), next, more, loading, pending: first.isPending, error: first.error ?? error }
+  /** Asks again for the page that failed: the first one, or the next one after those already here. */
+  const again = () => { if (first.error !== null) void first.refetch({ cancelRefetch: false }); else void more() }
+  return { items: pages.flatMap(page => page.items), next, more, again, loading, pending: first.isPending, error: first.error ?? error }
 }
 
 export function usePartPages(projectId: string, parent?: string) {
