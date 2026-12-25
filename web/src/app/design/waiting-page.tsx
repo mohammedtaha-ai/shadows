@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useLocation, useParams } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import {
@@ -45,17 +45,22 @@ function nextKinds(items: WaitingItem[], active: WaitingItem, t: Say) {
 
 export function WaitingPage() {
   const { projectId } = useParams({ from: '/projects/$projectId/waiting' })
-  return <ProjectWaiting key={projectId} projectId={projectId} />
+  const asked = useLocation({ select: location => location.hash })
+  return <ProjectWaiting key={`${projectId}#${asked}`} projectId={projectId} asked={asked} />
 }
 
-function ProjectWaiting({ projectId }: { projectId: string }) {
+function ProjectWaiting({ projectId, asked }: {
+  projectId: string
+  /** The proposal the address names: it opens first, while it still waits. */
+  asked: string
+}) {
   const t = useMessages(designMessages)
   useProjectEvents(projectId)
   const client = useQueryClient()
   const query = useQuery(waitingQuery(projectId))
   const items = query.data?.items ?? []
   const [selected, setSelected] = useState<{ key: string; index: number }>()
-  const selectedIndex = items.findIndex(item => waitingIdentity(item) === selected?.key)
+  const selectedIndex = items.findIndex(item => selected === undefined ? item.id === asked : waitingIdentity(item) === selected.key)
   const index = selectedIndex < 0 ? (selected?.index ?? 0) % Math.max(items.length, 1) : selectedIndex
   /** The proposal being declined: it stays until its reason has reached the conversation. */
   const [held, setHeld] = useState<WaitingItem | null>(null)

@@ -25,6 +25,16 @@ it('shows_one_item_at_a_time_and_skip_wraps', async () => {
   await until(() => a.text().includes('1 of 3'))
 })
 
+it('opens_the_proposal_the_address_names_and_goes_on_from_it', async () => {
+  const a = app = await startApp(`/projects/p1/waiting#${waitingMap.id}`, {
+    ...answers(),
+    'GET /api/projects/p1/waiting': { items: [waitingVision, waitingDecision, waitingMap], answered: [] },
+  })
+  await until(() => a.text().includes('3 of 3'))
+  act(() => a.button('Skip')?.click())
+  await until(() => a.text().includes('1 of 3'))
+})
+
 it('declines_the_selected_decision_revision_then_shows_the_next_item', async () => {
   let declined = false
   const a = app = await startApp('/projects/p1/waiting', {
@@ -45,7 +55,7 @@ it('declines_the_selected_decision_revision_then_shows_the_next_item', async () 
 
 it('empty_says_nothing_waits', async () => {
   const a = app = await startApp('/projects/p1/waiting', answers())
-  await until(() => a.text().includes('Nothing is waiting for you.'))
+  await until(() => a.text().includes('No proposal is waiting for you.'))
 })
 
 it('a_stale_accept_rereads_waiting_and_keeps_the_refusal_visible', async () => {
@@ -82,7 +92,7 @@ it('reuses_the_command_on_retry_of_the_same_accept', async () => {
   act(() => a.button('Accept')?.click())
   await until(() => a.text().includes('please retry') && a.button('Accept')?.disabled === false)
   act(() => a.button('Accept')?.click())
-  await until(() => a.text().includes('Nothing is waiting for you.'))
+  await until(() => a.text().includes('No proposal is waiting for you.'))
   expect(a.bodies[0]).toEqual(a.bodies[1])
 })
 

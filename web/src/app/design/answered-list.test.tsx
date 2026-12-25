@@ -47,7 +47,7 @@ it('a_web_accept_reads_approved_by_you', async () => {
   })
   await until(() => a.button('Accept') !== undefined)
   act(() => a.button('Accept')?.click())
-  await until(() => a.text().includes('Nothing is waiting for you.') && a.text().includes('No longer waiting · 1'))
+  await until(() => a.text().includes('No proposal is waiting for you.') && a.text().includes('No longer waiting · 1'))
   act(() => { a.container.querySelector('details')!.open = true })
   await until(() => a.text().includes('Approved by you'))
 })

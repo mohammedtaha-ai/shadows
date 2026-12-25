@@ -86,7 +86,7 @@ it('shows the waiting page, its actions and accessible names in Arabic', async (
   const waiting = { 'GET /api/projects/p1/waiting': { items: [waitingVision], answered: [] } }
   const host = await open('/projects/p1/waiting', 'ar', waiting)
   await until(() => host.textContent!.includes('Ship the terminal tool'))
-  expect(host.querySelector('h1')?.textContent).toBe('بانتظارك')
+  expect(host.querySelector('h1')?.textContent).toBe('اقتراحات تنتظرك')
   const buttons = [...host.querySelectorAll('button')].map(button => button.textContent)
   expect(buttons).toEqual(expect.arrayContaining(['قبول', 'تخطٍّ', 'رفض']))
   expect(host.querySelector('section[aria-label="الاقتراح الحالي"]')).not.toBeNull()
@@ -97,7 +97,7 @@ it('shows the waiting page unchanged in English', async () => {
   const waiting = { 'GET /api/projects/p1/waiting': { items: [waitingVision], answered: [] } }
   const host = await open('/projects/p1/waiting', 'en', waiting)
   await until(() => host.textContent!.includes('Ship the terminal tool'))
-  expect(host.querySelector('h1')?.textContent).toBe('Waiting for you')
+  expect(host.querySelector('h1')?.textContent).toBe('Proposals waiting for you')
   const buttons = [...host.querySelectorAll('button')].map(button => button.textContent)
   expect(buttons).toEqual(expect.arrayContaining(['Accept', 'Skip', 'Decline']))
   expect(host.querySelector('section[aria-label="Current proposal"]')).not.toBeNull()
