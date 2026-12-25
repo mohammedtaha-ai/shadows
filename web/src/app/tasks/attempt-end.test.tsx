@@ -104,7 +104,7 @@ describe('a try that did not finish', () => {
   it.each([
     ['nothing', null, 'The executor left no changed files.'],
     ['files set aside', { files: [{ path: 'a', state: 'cleaned' as const }, { path: 'b', state: 'kept' as const }] },
-      'What it changed is set aside (2 files) and comes back when you try again.'],
+      'What it changed is set aside (2 files), with anything you wrote in the same files, and comes back when you try again.'],
     ['files git could not copy', { files: [{ path: 'a', state: 'left' as const }] },
       'What it changed is still in the project folder (1 file).'],
     ['one file of its own beside one that may be the person\'s',
