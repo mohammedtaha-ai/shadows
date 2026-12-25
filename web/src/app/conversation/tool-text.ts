@@ -1,5 +1,6 @@
 // Distinguish entries by kind rather than text so tool output cannot masquerade as a card.
 
+import { readProjectChange } from '@/api/project-changes'
 import type { AgentNotice, RecheckNotice } from '@/api/runs'
 import type { ThreadEntry } from '@/api/threads'
 import { type SubagentCard, readAgentNotice, readRecheckNotice, readSubagentCard } from '@/stream'
@@ -46,9 +47,10 @@ export function noticeOf(entry: ThreadEntry):
   return { card: readAgentNotice(entry.card), recheck: null, sender: 'Executor' }
 }
 
-/** An entry that adds no line: a tool call whose result is another entry. */
+/** An entry that adds no line: a tool call whose result is another entry, and a note of a change that a later card tells. */
 export function silent(entry: ThreadEntry): boolean {
-  return entry.kind === 'ToolCall' && toolText(entry.body) === null
+  return (entry.kind === 'ToolCall' && toolText(entry.body) === null)
+    || (entry.kind === 'ProjectChange' && readProjectChange(entry.card).own?.told === true)
 }
 
 /** What an entry's Copy puts on the clipboard: the text as it reads, not its wrapping. A tool

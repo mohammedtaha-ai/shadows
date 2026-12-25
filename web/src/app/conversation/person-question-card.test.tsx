@@ -66,6 +66,24 @@ it('shadows_own_question_is_asked_in_the_language_of_the_page', async () => {
   await until(() => a.button('أبقِه') === undefined)
 })
 
+it('a_permission_for_this_once_names_its_files_and_why_no_copy_will_do', async () => {
+  const permission = { paths: ['src/orders.ts'], why: { kind: 'unsaved', files: ['src/orders.ts'] } }
+  const entry = { ...asked(), card: {
+    ...card(null, 't1'), question: 'May the agent write in your own files this once?',
+    options: [{ label: 'Write in my files this once' }, { label: 'I committed them' }], permission,
+  } }
+  const person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null } as const
+  const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ person }), 'GET /api/threads/t1/entries': [entry],
+    [answerRoute]: () => Response.json({ id: 'm1' }, { status: 202 }) }, person)
+  await until(() => a.button('ثبّتُّها في Git') !== undefined)
+  expect(a.text()).toContain('src/orders.ts')
+  expect(a.text()).toContain('تغييراتك التي لم تُثبَّت')
+  expect(a.text()).not.toContain('Write in my files')
+  act(() => a.button('ثبّتُّها في Git')!.click())
+  await until(() => a.bodies.some(body => (body as { option?: number } | null)?.option === 1))
+  await until(() => a.button('اكتب في ملفاتي هذه المرة') === undefined)
+})
+
 it('a_forked_question_has_no_buttons', async () => {
   const a = await open(asked(null, 't0'))
   expect(a.button('SQLite')).toBeUndefined()

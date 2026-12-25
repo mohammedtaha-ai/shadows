@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { ApiError } from '@/api/error'
-import { readAskedChange } from '@/api/project-changes'
+import { type NoCopy, readAskedChange, readAskedPermission } from '@/api/project-changes'
 import { answerQuestion, readQuestionCard, saveAnsweredQuestion } from '@/api/questions'
 import { invalidateEntries, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
@@ -15,10 +15,30 @@ import { activityMessages } from './activity-messages'
 import { changeMessages } from './change-messages'
 import { conversationMessages } from './conversation-messages'
 import { useFocusReturn } from '../focus-return'
+import { PathList } from '../works'
 import { ChangeReasons } from './project-change'
 
 function daemonCode(error: unknown): string | null {
   return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
+}
+
+const WHY = {
+  unsaved: 'whyUnsaved', ignored: 'whyIgnored', not_git: 'whyNoGit', no_commit: 'whyNoCommit',
+} as const satisfies Record<NoCopy, keyof typeof changeMessages.en>
+
+/** What the agent wants to write, and why it cannot be written in a copy. */
+function AskedPermission({ asked: { paths, why, files } }: { asked: NonNullable<ReturnType<typeof readAskedPermission>> }) {
+  const words = useMessages(changeMessages)
+  return (
+    <div className="space-y-2 text-xs text-muted-foreground">
+      <div className="space-y-1"><p>{words('onceFiles')}</p><PathList label={words('onceFiles')} paths={paths} /></div>
+      {why !== null && <div className="space-y-1">
+        <p>{words(WHY[why])}</p>
+        {files.length > 0 && <PathList label={words(WHY[why])} paths={files} />}
+      </div>}
+      <p>{words('onceEnds')}</p>
+    </div>
+  )
 }
 
 export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
@@ -28,7 +48,10 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
   const card = readQuestionCard(entry.card)
   // Shadows' own question: Core stores it in English and says here what it is about.
   const change = readAskedChange(entry.card)
-  const labels = change === null ? card?.options ?? [] : [words('keep'), words('makePlan')]
+  const permission = readAskedPermission(entry.card)
+  const labels = change !== null ? [words('keep'), words('makePlan')]
+    : permission !== null ? [words('once'), words(permission.why === 'unsaved' ? 'committed' : 'no')]
+    : card?.options ?? []
   const queryClient = useQueryClient()
   const attempt = useRef<Attempt | null>(null)
   const locked = useRef(false)
@@ -66,7 +89,10 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
   const refused = daemonCode(answer.error) === 'INVALID_COMMAND' ? null : answer.error
   return (
     <section aria-label={t('question')} className="surface-glow space-y-3 rounded-lg p-4">
-      <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{change === null ? card.question : words('keepQuestion')}</p>
+      <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">
+        {change !== null ? words('keepQuestion') : permission !== null ? words('onceQuestion') : card.question}
+      </p>
+      {permission !== null && <AskedPermission asked={permission} />}
       {change !== null && <>
         <ChangeReasons reasons={change.reasons} />
         {change.more > 0 && <p className="text-xs text-muted-foreground">{say('moreFiles', { count: change.more })}</p>}

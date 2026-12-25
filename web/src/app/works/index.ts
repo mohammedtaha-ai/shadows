@@ -1,5 +1,10 @@
 // The pieces other pages draw. The review and the list are lazy routes of their own.
+export { HeldNotice } from './held-notice'
 export { useHeldWord } from './held-word'
+export { PathList } from './name-list'
+export { RejectDialog } from './reject-dialog'
 export { RunWhere } from './run-where'
+export { TakeIn } from './take-in'
 export { TaskWhere } from './task-where'
 export { WorkSettings } from './work-settings'
+export { WorkStateMark } from './work-state-mark'

@@ -204,8 +204,9 @@ questions:
 
 project_changes:
   owner: project-changes.ts
-  change: "readProjectChange(card) -> ProjectChange; a ProjectChange entry's card { paths, more, reason, by, written, tier, reasons[], gone[], by_name }; weight is null on a card that has no tier"
+  change: "readProjectChange(card) -> ProjectChange; a ProjectChange entry's card { paths, more, reason, by, written, tier, reasons[], gone[], by_name, own, permission_over }; weight is null on a card that has no tier, own on a change in the project's folder"
   asked: "readAskedChange(card) -> { reasons, more } | null; the `change` of a PersonQuestion entry's card, which only Shadows' own question carries"
+  asked_permission: "readAskedPermission(card) -> { paths, why, files } | null; the `permission` of Shadows' own question whether an agent may write in the person's files this once"
   saved_answer: "saveAnsweredQuestion(queryClient, threadId, questionId, option) writes the choice into the cached entry's card through writeSaved, then invalidates the entries: a card rewrite has no live frame"
   tested_by: web/src/api/questions.test.ts
 

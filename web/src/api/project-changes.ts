@@ -32,7 +32,30 @@ export interface ProjectChange {
   readonly onlySaid: boolean
   /** Null on a card written before Core weighed a change. */
   readonly weight: ChangeWeight | null
+  /** The files are the conversation's own work, and not in the person's before they take it in. */
+  readonly own: OwnChange | null
+  /** Written in the person's files after they had ended their permission. */
+  readonly permissionOver: boolean
 }
+
+/** What a turn left in the conversation's own work, or, with neither `result` nor `unsettled`, is about to write there. */
+export interface OwnChange {
+  readonly work: string
+  /** The commit the person decides about; null while files hold both versions. */
+  readonly result: string | null
+  /** The files that hold the person's version beside the agent's. */
+  readonly unsettled: readonly string[]
+  /** The card of the turn's end says what this note said. */
+  readonly told: boolean
+  /** Why it is in a copy where the person had chosen otherwise, or their choice cannot be read. */
+  readonly apart: WhyApart | null
+}
+
+export type WhyApart = 'permission_ended' | 'other_files' | 'unreadable_setting'
+const APART: readonly WhyApart[] = ['permission_ended', 'other_files', 'unreadable_setting']
+
+/** Why no copy of the project will do for a change. */
+export type NoCopy = 'unsaved' | 'ignored' | 'not_git' | 'no_commit'
 
 type Card = NonNullable<ThreadEntry['card']>
 const TIERS: readonly unknown[] = ['words', 'ordinary', 'shared', 'guarded'] satisfies ChangeWeight['tier'][]
@@ -62,7 +85,30 @@ export function readProjectChange(card: ThreadEntry['card']): ProjectChange {
       gone: texts(from.gone),
       byName: count(from.by_name),
     } : null,
+    own: ownOf(from.own),
+    permissionOver: from.permission_over === true,
   }
+}
+
+function ownOf(value: unknown): OwnChange | null {
+  const own = value as Partial<OwnChange> | null | undefined
+  if (typeof own?.work !== 'string') return null
+  return {
+    work: own.work,
+    result: typeof own.result === 'string' ? own.result : null,
+    unsettled: texts(own.unsettled),
+    told: own.told === true,
+    apart: APART.find(why => why === own.apart) ?? null,
+  }
+}
+
+/** What Shadows asks for when no copy will do: the files an agent wants to change in the person's own folder, and the
+ * files that stand in the way of a copy. `why` is null for a reason this page does not know. Null for any other question. */
+export function readAskedPermission(card: ThreadEntry['card']): { paths: string[]; why: NoCopy | null; files: string[] } | null {
+  const asked = card?.permission as { paths?: unknown; why?: { kind?: unknown; files?: unknown } } | null | undefined
+  if (!Array.isArray(asked?.paths)) return null
+  const known: readonly NoCopy[] = ['unsaved', 'ignored', 'not_git', 'no_commit']
+  return { paths: texts(asked.paths), why: known.find(kind => kind === asked.why?.kind) ?? null, files: texts(asked.why?.files) }
 }
 
 /** What Shadows' own question is about: the files where a mistake could do harm, one reason a line.

@@ -43,7 +43,9 @@ obligations:
   - rule: >
       Accept never sends before `prepare` has answered and the person has seen what comes in with the
       work. When the files moved meanwhile, it is put together again and asked again.
-    tested_by: [shows what comes in with a work before it moves, puts it together again when the files moved meanwhile]
+      A place that has just shown the files of a light change lets it in on one press (TakeIn), and shows
+      the dialog when anything else would come in.
+    tested_by: [shows what comes in with a work before it moves, puts it together again when the files moved meanwhile, goes into the files on one press, asks once more when something else would come in with it]
   - rule: >
       Over checks that did not pass a result goes in only by the person's own reason, sent with the run it
       is over. It is offered only while that run was on the very files the dialog shows; otherwise the
