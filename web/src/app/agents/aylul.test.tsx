@@ -141,7 +141,7 @@ it('first_send_keeps_chosen_model', async () => {
 it('deleted_agent_conversation_reads', async () => {
   const a = open = await startApp('/projects/p1/threads/t1', { ...table(),
     'GET /api/aylul/agents': { project_id: 'p1', agents: [] },
-    'GET /api/threads/t1/entries': [{ ...userEntry, body: 'Existing history' }],
+    'GET /api/threads/t1/entries': [userEntry('e1', 'Existing history')],
     'POST /api/threads/t1/session': () => Response.json({ code: 'AYLUL_PROFILE_NOT_FOUND',
       message: 'Deleted agent' }, { status: 404 }),
   })

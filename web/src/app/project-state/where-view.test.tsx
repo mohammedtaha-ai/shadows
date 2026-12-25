@@ -128,7 +128,7 @@ it('a_blank_topic_shows_cores_refusal', async () => {
 
 it('the_budget_line_is_shown_when_core_gives_one', async () => {
   const a = app = await open(() => answer({ budget: 'stopped after 20 asks' }))
-  await until(() => a.container.querySelector('[role="status"]')?.textContent === 'stopped after 20 asks')
+  await until(() => a.container.querySelector('main [role="status"]')?.textContent === 'stopped after 20 asks')
 })
 
 it('ask_again_reads_the_answer_again', async () => {
