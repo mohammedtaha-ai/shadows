@@ -62,7 +62,7 @@ export function ExternalAgentsSection() {
           <Input type="text" value={name} onChange={event => setName(event.currentTarget.value)}
             placeholder={t('namePlaceholder')} disabled={connect.isPending || issued !== undefined} />
         </label>
-        {projects.isError && <ErrorLine error={projects.error} />}
+        {projects.isError && <ErrorLine error={projects.error} onRetry={() => void projects.refetch()} />}
         {projects.isPending && <p role="status" className="text-sm text-muted-foreground">{t('loadingProjects')}</p>}
         {available && <ProjectChoices projects={available} selected={selected} onChange={setSelected}
           disabled={connect.isPending || issued !== undefined} />}
@@ -75,7 +75,7 @@ export function ExternalAgentsSection() {
       <section aria-label={t('connections')} className="space-y-2">
         <h3 className="text-sm font-medium">{t('connections')}</h3>
         {connections.isPending && <p role="status" className="text-sm text-muted-foreground">{t('loadingConnections')}</p>}
-        {connections.isError && <ErrorLine error={connections.error} />}
+        {connections.isError && <ErrorLine error={connections.error} onRetry={() => void connections.refetch()} />}
         {connections.data?.length === 0 && <p className="text-sm text-muted-foreground">{t('noConnections')}</p>}
         <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
           {connections.data?.map(connection => (

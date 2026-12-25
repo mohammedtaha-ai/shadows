@@ -4,6 +4,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 
+import { claudeHarness, projectFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -24,6 +25,28 @@ function click(app: TestApp, name: string) {
 }
 
 describe('project settings', () => {
+  it('a section never stands empty because its reads failed: it says why and reads again', async () => {
+    const down = new Set(['projects', 'harnesses'])
+    const answer = (name: string, value: unknown) => () => down.has(name)
+      ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: `${name} is away` }, { status: 500 })
+      : Response.json(value)
+    const table = {
+      ...answers(),
+      'GET /api/projects': answer('projects', [projectFixture]),
+      'GET /api/harnesses': answer('harnesses', [claudeHarness]),
+    }
+    const app = (open = await startApp(`${PAGE}?section=modes`, table))
+    const retry = () => app.container.querySelector<HTMLButtonElement>('main [role="alert"] button')
+    await until(() => app.text().includes('projects is away') && retry() !== null)
+    down.delete('projects')
+    act(() => retry()!.click())
+    await until(() => app.text().includes('harnesses is away') && !app.text().includes('projects is away'))
+    down.delete('harnesses')
+    act(() => retry()!.click())
+    await until(() => app.container.querySelector('main input[type="checkbox"]') !== null)
+    expect(app.text()).not.toContain('is away')
+  })
+
   it('saving instructions sends the body with a command id', async () => {
     const app = (open = await startApp(
       PAGE,

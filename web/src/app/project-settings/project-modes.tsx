@@ -8,6 +8,7 @@ import { type Project, setProjectModes } from '@/api/projects'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { harnessesQuery, policyOf } from '@/api/harnesses'
 import { saveProjectAnswer } from '@/api/projects'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
@@ -19,7 +20,8 @@ export function ProjectModes({ project }: { project: Project }) {
   const names = useSettingNames()
   const queryClient = useQueryClient()
   const t = useMessages(projectSettingsMessages)
-  const harnesses = useQuery(harnessesQuery).data
+  const clis = useQuery(harnessesQuery)
+  const harnesses = clis.data
   const pending = useRef<Attempt | null>(null)
   // Keep the requested set through cache notification so rapid clicks use the latest choice.
   const [asked, setAsked] = useState<Allowed | null>(null)
@@ -62,6 +64,8 @@ export function ProjectModes({ project }: { project: Project }) {
   return (
     <section className="w-full max-w-sm space-y-3 text-start">
       <h2 className="text-sm font-medium">{t('allowedModes')}</h2>
+      {clis.error !== null && <ErrorLine error={clis.error} onRetry={() => void clis.refetch()} />}
+      {clis.isPending && <SkeletonContent label={t('loadingModes')} />}
       {(harnesses ?? []).map((h) => {
         const modes = allowed[h.kind] ?? []
         return (

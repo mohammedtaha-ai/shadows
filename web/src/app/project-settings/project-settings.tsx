@@ -7,7 +7,9 @@ import { CodeIndex } from './code-index'
 import { ProjectModes } from './project-modes'
 import { RemoveProject } from './remove-project'
 import { SettingsNav } from './settings-nav'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { Ltr, useMessages } from '@/i18n'
+import { ErrorLine } from '../error-line'
 import { projectSettingsMessages } from './messages'
 
 const route = getRouteApi('/projects/$projectId/settings')
@@ -16,7 +18,8 @@ export function ProjectSettings() {
   const t = useMessages(projectSettingsMessages)
   const { projectId } = route.useParams()
   const { section, agent_role: role, cli, panel } = route.useSearch()
-  const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
+  const projects = useQuery(projectsQuery)
+  const project = projects.data?.find((p) => p.id === projectId)
   const shown = section ?? 'agents'
 
   return (
@@ -34,6 +37,9 @@ export function ProjectSettings() {
           )}
         </header>
         <SettingsNav section={shown} />
+        {/* Most of what is below changes the project itself, so it waits for it. */}
+        {projects.error !== null && <ErrorLine error={projects.error} onRetry={() => void projects.refetch()} />}
+        {projects.isPending && <SkeletonContent label={t('loadingProject')} layout="form" />}
         <div>
           {shown === 'agents' && (
             <AgentSettings

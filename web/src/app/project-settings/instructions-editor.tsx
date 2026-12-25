@@ -47,7 +47,7 @@ export function InstructionsEditor({ projectId, open, onOpen }: {
         </p>
       </div>
       {saved.isPending && <SkeletonContent label={t('loadingInstructions')} layout="form" />}
-      {saved.error !== null && <ErrorLine error={saved.error} />}
+      {saved.error !== null && <ErrorLine error={saved.error} onRetry={() => void saved.refetch()} />}
       {saved.data !== undefined && <InstructionFields projectId={projectId} saved={saved.data} />}
     </InstructionsPanel>
   )

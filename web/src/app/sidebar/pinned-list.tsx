@@ -1,10 +1,12 @@
-// One job: the Pinned group over the projects or agents, shown while it holds a
-// conversation that still exists.
+// One job: the Pinned group over the projects or agents, shown unless every
+// conversation pinned there is known to be gone.
 
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
 import { threadsQuery } from '@/api/threads'
+import { UnreadLine } from '@/app/home'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { sidebarMessages } from './messages'
 import { usePinnedThreads } from './pinned-threads'
@@ -25,14 +27,19 @@ export function PinnedList({ workspace, selected }: { workspace: Workspace; sele
   })
   const live = lists.filter((_, index) =>
     answers[index]?.data?.some(thread => pins.some(pin => pin.thread === thread.id)))
-  if (live.length === 0) return null
+  // A pin whose list was not read may well be there, so its group does not vanish.
+  if (live.length === 0 && answers.every(answer => answer.data !== undefined)) return null
   return (
     <section>
       <SectionHeading label={t('pinned')} open={open} controls="pinned-section" onToggle={() => setOpen(!open)} />
       <div id="pinned-section" className="space-y-0.5">
-        {open && live.map(pin => (
-          <ThreadList key={pin.profile ?? pin.project} projectId={pin.project} profile={pin.profile} selected={selected} show="pinned" />
-        ))}
+        {open && <>
+          <UnreadLine reads={answers} words={t('pinsUnread')} className="px-2.5 py-1.5" />
+          {live.map(pin => (
+            <ThreadList key={pin.profile ?? pin.project} projectId={pin.project} profile={pin.profile} selected={selected} show="pinned" />
+          ))}
+          {answers.some(answer => answer.isPending) && <SkeletonContent label={t('loadThreads')} className="px-2.5" />}
+        </>}
       </div>
     </section>
   )

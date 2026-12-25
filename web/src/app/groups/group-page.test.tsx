@@ -3,7 +3,7 @@ import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
 import { startApp, typeInto, until, type Answer, type TestApp } from '@/test/test-app'
-import type { Message } from '@/api/groups'
+import { groupQuery, type Message } from '@/api/groups'
 
 const group = {
   id: 'g1', name: 'Team', needs_you: false, created_at: 'now',
@@ -61,6 +61,25 @@ it('retries a send whose committed response was lost with the same command id', 
   act(() => a.button('Send message')!.click())
   await until(() => input.value === '')
   expect(a.bodies[1]).toEqual(a.bodies[0])
+})
+
+it('a failed refresh keeps the open group with the message being written, and can be tried again', async () => {
+  let down = false
+  const a = await open({
+    'GET /api/groups/g1': () => down ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'database is locked' }, { status: 500 }) : Response.json(group),
+  })
+  await until(() => a.text().includes('Earlier'))
+  const input = a.container.querySelector('textarea')!
+  typeInto(input, 'Half a thought')
+  down = true
+  await act(async () => { await a.queryClient.refetchQueries(groupQuery('g1')) })
+  await until(() => a.text().includes('database is locked'))
+  expect(a.container.querySelector('textarea')?.value).toBe('Half a thought')
+  expect(a.text()).toContain('Earlier')
+  down = false
+  act(() => a.container.querySelector<HTMLButtonElement>('main [role="alert"] button')!.click())
+  await until(() => !a.text().includes('database is locked'))
+  expect(a.container.querySelector('textarea')?.value).toBe('Half a thought')
 })
 
 it('shows and clears thinking on thread events without a group message', async () => {

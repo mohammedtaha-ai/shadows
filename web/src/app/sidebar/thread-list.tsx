@@ -11,6 +11,7 @@ import { agentThreadsQuery } from '@/api/aylul-profiles'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { ActivityMark } from '@/app/activity-mark'
 import { useRowActivity } from '@/app/activity-presence'
+import { UnreadLine } from '@/app/home'
 import { RoleIcon } from '@/app/role-icon'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -59,7 +60,8 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
 }) {
   const names = useSettingNames()
   const t = useMessages(sidebarMessages)
-  const { data: threads, isPending } = useQuery(profile === undefined ? threadsQuery(projectId) : agentThreadsQuery(profile))
+  const list = useQuery(profile === undefined ? threadsQuery(projectId) : agentThreadsQuery(profile))
+  const { data: threads, isPending } = list
   const { data: catalog } = useQuery({
     ...conversationRolesQuery(projectId),
     enabled: profile === undefined && threads?.some(thread => thread.agent_role != null) === true,
@@ -168,6 +170,8 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
 
   return (
     <>
+      {/* The Pinned group says it once for all its lists. */}
+      {show === 'unpinned' && <UnreadLine reads={[list]} words={t('threadsUnread')} className="px-2.5 py-1.5" />}
       <ul className="space-y-0.5">
         {shown.map(thread => renderThread(thread, childrenOf(thread)))}
       </ul>

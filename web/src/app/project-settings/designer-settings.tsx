@@ -36,7 +36,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
         {t('codexChanges')}
       </p>
       {(instructions.isPending || extensions.isPending) && <SkeletonContent label={t('loadingDesigner')} />}
-      {instructions.error && <ErrorLine error={instructions.error} />}
+      {instructions.error && <ErrorLine error={instructions.error} onRetry={() => void instructions.refetch()} />}
       {instructions.data && (
         <InstructionsPanel open={instructionsOpen} onOpen={onInstructions}>
           <details className="surface-panel space-y-2 rounded-lg p-3 text-sm">
@@ -52,7 +52,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
           <InstructionFields projectId={projectId} saved={instructions.data.project ?? null} designer />
         </InstructionsPanel>
       )}
-      {extensions.error && <ErrorLine error={extensions.error} />}
+      {extensions.error && <ErrorLine error={extensions.error} onRetry={() => void extensions.refetch()} />}
       <h3 className="text-sm font-medium">{t('localLibrary')}</h3>
       {lists.filter(list => list.items.length > 0).map(({ kind, label, items }) => (
         <div key={kind} className="space-y-2">

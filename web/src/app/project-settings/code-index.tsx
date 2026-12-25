@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
@@ -33,7 +34,8 @@ export function CodeIndex({ project }: { project: Project }) {
     <section className="space-y-3">
       <div className="space-y-2">
         <h2 className="text-sm font-medium">{t('readsCodeFrom')}</h2>
-        {links.error !== null && <ErrorLine error={links.error} />}
+        {links.error !== null && <ErrorLine error={links.error} onRetry={() => void links.refetch()} />}
+        {links.isPending && <SkeletonContent label={t('loadingLinks')} />}
         {links.data !== undefined && links.data.length === 0 && (
           <p className="text-xs text-faint-foreground">{t('onlyThisProject')}</p>
         )}

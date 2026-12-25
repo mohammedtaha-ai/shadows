@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { personKeys, savePersonAnswer, type Person } from '@/api/person'
+import { personKeys, personQuery, savePersonAnswer, type Person } from '@/api/person'
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
@@ -17,6 +17,19 @@ async function open(overrides = {}) {
 it('the You card shows the saved names', async () => {
   await open({ 'GET /api/me': person })
   expect(input('Your name').value).toBe('Mohammed'); expect(input('What AYLUL calls you').value).toBe('Abu Taha')
+})
+it('a failed refresh keeps the form with the name being typed, and can be tried again', async () => {
+  let down = false
+  const a = await open({ 'GET /api/me': () => down ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'database is locked' }, { status: 500 }) : Response.json(person) })
+  typeInto(input('Your name'), 'Moh')
+  down = true
+  await act(async () => { await a.queryClient.refetchQueries(personQuery) })
+  await until(() => a.text().includes('database is locked'))
+  expect(input('Your name').value).toBe('Moh')
+  down = false
+  act(() => a.button('Retry')!.click())
+  await until(() => !a.text().includes('database is locked'))
+  expect(input('Your name').value).toBe('Moh')
 })
 // A GET after the save must answer what was saved, as Core does; a fixed GET answer would let
 // any refetch put the old name back.

@@ -15,12 +15,14 @@ import { saveRemovedProjectAnswer } from '@/api/projects'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
+import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
 
 export function RemoveProject({ project }: { project: Project }) {
   const t = useMessages(projectSettingsMessages)
-  const threads = useQuery(threadsQuery(project.id)).data
+  const talks = useQuery(threadsQuery(project.id))
+  const threads = talks.data
   const [open, setOpen] = useState(false)
   // The removal last sent and not answered. Kept here, not in the dialog,
   // which unmounts when closed: reopening after a lost answer is a retry of
@@ -42,6 +44,8 @@ export function RemoveProject({ project }: { project: Project }) {
               ? t(count === 1 ? 'hasOne' : count === 2 ? 'hasTwo' : count % 100 >= 3 && count % 100 <= 10 ? 'hasFew' : 'hasMany', { count })
               : t('removeHint')}
           </p>
+          {/* Why Remove stays off while the conversations are not known. */}
+          {talks.error !== null && <ErrorLine error={talks.error} onRetry={() => void talks.refetch()} />}
         </div>
         <Button
           size="sm"

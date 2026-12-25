@@ -14,6 +14,7 @@ import { homeMessages } from '../home-messages'
 import { ProjectsGate } from '../projects-gate'
 import { StageLine } from '../project/stage-track'
 import { NeedsMark } from './needs-mark'
+import { UnreadLine } from './unread-line'
 
 export function ProjectsPage() {
   const t = useMessages(homeMessages)
@@ -44,8 +45,9 @@ export function ProjectsPage() {
 export function ProjectCard({ project }: { project: Project }) {
   const t = useMessages(homeMessages)
   const { id: projectId } = project
-  const stage = useQuery(stageQuery(projectId)).data
-  const threads = useQuery(threadsQuery(projectId)).data
+  const stage = useQuery(stageQuery(projectId))
+  const talks = useQuery(threadsQuery(projectId))
+  const threads = talks.data
   const queue = useQuery(waitingQuery(projectId))
   const waiting = queue.data?.items.length ?? 0
   return (
@@ -57,7 +59,7 @@ export function ProjectCard({ project }: { project: Project }) {
               {project.name}
             </Link>
           </h2>
-          {queue.error !== null ? <NeedsMark count={waiting} pending={false} error={queue.error} />
+          {queue.error !== null || queue.isPending ? <NeedsMark count={waiting} pending={queue.isPending} error={queue.error} />
             : waiting > 0 && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-medium text-warning">{t('waitingCount', { n: waiting })}</span>}
         </div>
         {project.directory && (
@@ -66,7 +68,10 @@ export function ProjectCard({ project }: { project: Project }) {
           </p>
         )}
       </div>
-      <StageLine stage={stage?.stage} />
+      <div className="space-y-2">
+        <StageLine stage={stage.data?.stage} unread={stage.error !== null} />
+        <UnreadLine reads={[stage, talks, queue]} words={t('projectUnread')} />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Link to="/projects/$projectId/new" params={{ projectId }} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
           {t('openPlanner')}
@@ -79,6 +84,7 @@ export function ProjectCard({ project }: { project: Project }) {
         {threads !== undefined && <span className="ms-auto text-xs text-muted-foreground">
           {threads.length === 0 ? t('noConversation') : threads.length === 1 ? t('oneConversation') : t('manyConversations', { n: threads.length })}
         </span>}
+        {talks.isPending && <span role="img" aria-label={t('readingConversations')} className="ms-auto text-xs text-muted-foreground">…</span>}
       </div>
     </Panel>
   )

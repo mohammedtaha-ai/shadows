@@ -17,8 +17,8 @@ const STAGES: { id: Stage; label: 'stageIdea' | 'stageVision' | 'stageMap' | 'st
 ]
 const indexOf = (stage: Stage | undefined) => STAGES.findIndex(entry => entry.id === stage)
 
-/** The stage in one thin line, for a card. */
-export function StageLine({ stage }: { stage: Stage | undefined }) {
+/** The stage in one thin line, for a card; `unread` says it is missing because its read failed. */
+export function StageLine({ stage, unread = false }: { stage: Stage | undefined; unread?: boolean }) {
   const t = useMessages(projectMessages)
   const at = indexOf(stage)
   return (
@@ -26,7 +26,7 @@ export function StageLine({ stage }: { stage: Stage | undefined }) {
       <div aria-hidden className="flex flex-1 gap-1">
         {STAGES.map((entry, index) => <span key={entry.id} className={cn('h-1 flex-1 rounded-full', index <= at ? 'bg-accent-line' : 'bg-border')} />)}
       </div>
-      <span className="min-w-16 text-end text-2xs text-muted-foreground">{at < 0 ? '…' : t(STAGES[at]!.label)}</span>
+      <span className="min-w-16 text-end text-2xs text-muted-foreground">{at >= 0 ? t(STAGES[at]!.label) : unread ? t('stageUnread') : '…'}</span>
     </div>
   )
 }

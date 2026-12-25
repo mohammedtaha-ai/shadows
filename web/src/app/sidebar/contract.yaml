@@ -110,10 +110,10 @@ components:
   PinnedList:
     signature: "({ workspace: Workspace, selected?: string }) => JSX.Element | null"
     private: true
-    # Shows only while a pinned conversation of this workspace still exists; its row leaves
-    # its project's or agent's own list.
+    # Leaves only once every pinned conversation of this workspace is known to be gone; its row
+    # leaves its project's or agent's own list.
   ProjectTools:
-    signature: "({ projectId: string, waiting: number, workflow?: string, startOpen: boolean }) => JSX.Element"
+    signature: "({ projectId: string, waiting: Waiting, workflow?: string, startOpen: boolean }) => JSX.Element"
     private: true
     # The project's overview, galaxy, design and plan pages (project/pages.ts), plans, executor runs,
     # environment and settings under one fold, open for the URL's project.
@@ -122,9 +122,9 @@ components:
     # Accessible toggle with the Ctrl+B tooltip.
   ProjectList:
     signature: "({ filter?: string }) => JSX.Element"
-    # Renders nothing until the project list answers; "No projects yet." when it is empty,
-    # "No matching projects." when the filter (case-insensitive, on name, directory or a
-    # conversation's title) matches none. A match by title unfolds its project to the matches.
+    # "No projects yet." when the list is empty, "No matching projects." when the filter
+    # (case-insensitive, on name, directory or a conversation's title) matches none and every
+    # conversation list was searched. A match by title unfolds its project to the matches.
     tested_by: ["the filter narrows projects by name and by directory, and says when nothing matches", "the search finds a conversation by title inside a folded project", "Escape closes the search and clears the filter"]
   ThreadList:
     signature: "({ projectId: string, selected?: string, profile?: string, show?: 'pinned' | 'unpinned', match?: string }) => JSX.Element"
@@ -309,6 +309,21 @@ obligations:
       - "shows a sidebar error when plans cannot be listed"
 
   - rule: >
+      A list that was not read never passes for an empty one: its place says it is being read,
+      or that it could not be, with a Retry that asks only for what failed. A list read before a
+      failed refresh stays, marked as not refreshed. This holds for the projects, their
+      conversations, plans, executor runs and waiting queue, the pinned conversations, the
+      groups, the agents, and the lists a search still has to go through.
+    tested_by:
+      - "says the projects could not be read, and reads them again, in $language"
+      - "keeps the projects of the last read and says they are not refreshed, in $language"
+      - "tells unread conversations from none, and reads only them again, in $language"
+      - "tells unread executors from none, in $language"
+      - "never shows an unread queue as an empty one, in $language"
+      - "does not say nothing matches before every conversation was searched, in $language"
+      - "keeps the Pinned group while its conversations cannot be read, in $language"
+
+  - rule: >
       A project with no plans shows an invitation to ask the Planner for one. Each plan
       links to its page.
     tested_by:
@@ -437,4 +452,4 @@ feature_entry: "index.ts exposes useCurrentProject, storedWorkspace, Sidebar, Si
 
 desktop_capabilities:
   Sidebar: Renders desktop-ui's DesktopSidebarActions before the footer; desktop-ui owns capability checks, the conditional action row and its following error line.
-waiting_queue: "Each listed project feeds its waiting link and folded-row warning dot from the same Core waiting query. Zero clears both indicators."
+waiting_queue: "Each listed project feeds its waiting link and folded-row warning dot from the same Core waiting query. A read zero clears both indicators; an unfinished or failed read shows its own mark in their place."

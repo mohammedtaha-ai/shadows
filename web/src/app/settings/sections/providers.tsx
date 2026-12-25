@@ -24,7 +24,7 @@ export function ProvidersSection({ onUnsavedChange }: { onUnsavedChange?: (unsav
     return () => onUnsavedChange?.(false)
   }, [dirty, onUnsavedChange])
   return <div className="space-y-4">
-    {providers.error && <ErrorLine error={providers.error} />}
+    {providers.error && <ErrorLine error={providers.error} onRetry={() => void providers.refetch()} />}
     {step !== 'list' && <Button type="button" variant="ghost" aria-label={t('back')} disabled={dirty} onClick={() => setStep(step === 'setup' && slug === null ? 'choose' : 'list')}>←</Button>}
     {step === 'list' && <>
       <Button type="button" onClick={() => { setSlug(null); setStep('choose') }}>{t('addProvider')}</Button>
@@ -47,7 +47,7 @@ export function ProvidersSection({ onUnsavedChange }: { onUnsavedChange?: (unsav
       </ul>}
     </>}
     {step === 'choose' && <ProviderPicker onChoose={group => { setGroup(group); setStep('setup') }} />}
-    {presets.error && <ErrorLine error={presets.error} />}
+    {presets.error && <ErrorLine error={presets.error} onRetry={() => void presets.refetch()} />}
     {step === 'setup' && <ProviderForm key={slug ?? group?.name ?? 'custom'} provider={provider} group={group}
       onSaved={() => setStep('list')} onCancel={() => setStep('list')} onDirtyChange={setDirty} />}
   </div>

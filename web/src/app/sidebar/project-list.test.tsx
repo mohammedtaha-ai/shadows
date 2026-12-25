@@ -241,7 +241,8 @@ describe('the project tree', () => {
     expect(toggleOf('Demo')).toBeDefined()
     expect(toggleOf('Second')).toBeUndefined()
     typeFilter('zzz')
-    expect(document.querySelector('#app-sidebar')?.textContent).toContain('No matching projects.')
+    // Said once every conversation list was searched, since a title may match too.
+    await until(() => document.querySelector('#app-sidebar')?.textContent?.includes('No matching projects.') === true)
   })
 
   it('the search finds a conversation by title inside a folded project', async () => {

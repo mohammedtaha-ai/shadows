@@ -19,9 +19,11 @@ export function GroupPage() {
   const t = useMessages(groupsMessages)
   const { groupId } = useParams({ from: '/aylul/groups/$groupId' })
   const group = useQuery(groupQuery(groupId))
-  if (group.error) return <div className="p-6"><ErrorLine error={group.error} /></div>
-  if (!group.data) return <SkeletonContent label={t('groupLoading')} layout="conversation" className="p-6" />
-  return <OpenGroup key={groupId} group={group.data} />
+  const unread = group.error && <ErrorLine error={group.error} onRetry={() => void group.refetch()} />
+  if (!group.data) return unread ? <div className="p-6">{unread}</div>
+    : <SkeletonContent label={t('groupLoading')} layout="conversation" className="p-6" />
+  // A failed refresh leaves the open group, with whatever is being written in it, where it is.
+  return <>{unread && <div className="px-5 pt-3">{unread}</div>}<OpenGroup key={groupId} group={group.data} /></>
 }
 
 /** A member thinks while its thread has a turn that has not ended, by the conversation's one rule. */
@@ -57,7 +59,8 @@ function OpenGroup({ group }: { group: Group }) {
         {group.needs_you && <p className="text-sm text-warning">{t('needsYou')}</p>}
         {thinking.map(member => <p key={member.slug} role="status" className="text-sm text-muted-foreground">{t('isThinking', { name: member.name })}</p>)}
       </header>
-      {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} /></div>}
+      {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} onRetry={() => void log.refetch()} /></div>}
+      {log.isPending && <SkeletonContent label={t('messagesLoading')} className="px-5 pt-3" />}
       <GroupLog messages={log.data ?? []} colors={colors} />
       {permissions.error
         ? <div className="px-4"><ErrorLine error={permissions.error} onRetry={permissions.isFetching ? undefined : () => void permissions.refetch()} /></div>

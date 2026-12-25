@@ -7,15 +7,16 @@ import { ChevronRight, Map, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import type { PlanListing } from '@/api/workflows'
 import { plansQuery } from '@/api/workflows'
+import { UnreadLine } from '@/app/home'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
 import { sidebarMessages } from './messages'
 import { listRow } from './row-style'
 
 export function WorkflowList({ projectId, selected }: { projectId: string; selected?: string }) {
   const t = useMessages(sidebarMessages)
-  const { data: plans, error, isPending } = useQuery(plansQuery(projectId, true))
+  const list = useQuery(plansQuery(projectId, true))
+  const { data: plans, error, isPending } = list
   const [showArchived, setShowArchived] = useState(false)
 
   const activePlans = plans?.filter((p) => p.plan_state === 'Active') ?? []
@@ -29,7 +30,7 @@ export function WorkflowList({ projectId, selected }: { projectId: string; selec
       <p className="px-2.5 pt-1.5 pb-0.5 text-xs text-muted-foreground">{t('workflows')}</p>
       {error !== null && (
         <div className="px-2.5 py-1">
-          <ErrorLine error={error} />
+          <UnreadLine reads={[list]} />
         </div>
       )}
       {isPending && <SkeletonContent label={t('loadFlows')} className="px-2.5" />}

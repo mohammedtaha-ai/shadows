@@ -84,8 +84,8 @@ export function GeneralPreferences() {
     mutateWith({ language })
   }
 
-  if (person.error) return <ErrorLine error={person.error} />
-  if (!person.data) return <SkeletonContent label={t('preferencesLoading')} layout="form" />
+  const unread = person.error && <ErrorLine error={person.error} onRetry={() => void person.refetch()} />
+  if (!person.data) return unread || <SkeletonContent label={t('preferencesLoading')} layout="form" />
   const disabled = !person.data
 
   return (
@@ -96,6 +96,7 @@ export function GeneralPreferences() {
           <span className="text-xs text-muted-foreground animate-pulse">{t('saving')}</span>
         )}
       </div>
+      {unread}
       <fieldset disabled={disabled} className="grid gap-5">
         <label className="grid gap-2 text-sm">
           {t('language')}

@@ -5,6 +5,8 @@ import { cn } from 'cn'
 import { LoaderCircle, SquareTerminal } from 'lucide-react'
 import { projectExecutionsQuery } from '@/api/runs'
 import { taskLabel } from '@/api/task-label'
+import { UnreadLine } from '@/app/home'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { sidebarMessages } from './messages'
 import { NavFold } from './nav-item'
@@ -14,13 +16,17 @@ const SHOWN = 8
 
 export function ExecutorList({ projectId }: { projectId: string }) {
   const t = useMessages(sidebarMessages)
-  const runs = useQuery(projectExecutionsQuery(projectId)).data
-  if (runs === undefined || runs.length === 0) return null
+  const list = useQuery(projectExecutionsQuery(projectId))
+  const runs = list.data
+  if (list.isPending) return <SkeletonContent label={t('readingExecutors')} className="px-2.5" />
+  const unread = <UnreadLine reads={[list]} words={t('executorsUnread')} className="px-2.5 py-1.5" />
+  if (runs === undefined || runs.length === 0) return unread
   // Several attempts of one task are one line: its newest.
   const newest = runs.filter((run, index) => runs.findIndex(other => other.workflow_id === run.workflow_id && other.version === run.version && other.task === run.task) === index)
   const ordered = newest.sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running')).slice(0, SHOWN)
   const running = ordered.filter(run => run.state === 'running').length
-  return (
+  return <>
+    {unread}
     <NavFold label={running > 0 ? t('executorsRunning', { count: running }) : t('executors')} open={running > 0}>
       <ul className="space-y-0.5">
         {ordered.map(run => (
@@ -35,5 +41,5 @@ export function ExecutorList({ projectId }: { projectId: string }) {
         ))}
       </ul>
     </NavFold>
-  )
+  </>
 }

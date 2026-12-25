@@ -14,9 +14,10 @@ type NameDraft = Partial<{ name: string; calls: string }>
 export function YouCard() {
   const t = useMessages(accountMessages)
   const person = useQuery(personQuery)
-  if (person.error) return <ErrorLine error={person.error} />
-  if (person.isPending) return <SkeletonContent label={t('loadingProfile')} layout="form" />
-  return <YouForm saved={person.data} />
+  const unread = person.error && <ErrorLine error={person.error} onRetry={() => void person.refetch()} />
+  if (person.data === undefined) return unread || <SkeletonContent label={t('loadingProfile')} layout="form" />
+  // A failed refresh keeps the form, so a name being typed is not lost with it.
+  return <>{unread}<YouForm saved={person.data} /></>
 }
 
 function YouForm({ saved }: { saved: Person | undefined }) {

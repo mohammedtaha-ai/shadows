@@ -62,7 +62,7 @@ function Servers({ projectId }: { projectId: string }) {
   </ul>
   return (
     <div className="divide-y divide-border">
-      {servers.error && <ErrorLine error={servers.error} />}
+      {servers.error && <ErrorLine error={servers.error} onRetry={() => void servers.refetch()} />}
       {servers.isPending && !servers.error && <SkeletonContent label={t('loadingServers')} />}
       {servers.data && <div className="py-3">
         <button

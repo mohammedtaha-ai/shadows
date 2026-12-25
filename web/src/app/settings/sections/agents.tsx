@@ -24,12 +24,17 @@ export function AgentsSection() {
   const onDone = () => open('agents')
   const live = agents.data?.agents.filter(agent => !agent.deleted)
   const selected = live?.find(agent => agent.slug === slug)
-  if (agents.error || providers.error) return <ErrorLine error={agents.error ?? providers.error!} />
+  const failed = [agents, providers].filter(read => read.error !== null)
+  const unread = failed.length > 0 && <ErrorLine error={failed[0]!.error!} onRetry={() => { for (const read of failed) void read.refetch() }} />
+  if (failed.some(read => read.data === undefined)) return unread
+  // After a failed refresh the list, or the form being filled in, stays under the reason.
   if (slug === 'new' || selected) return <div className="space-y-4">
+    {unread}
     <Button type="button" variant="ghost" aria-label={t('back')} onClick={onDone}>←</Button>
     <AgentForm key={slug} slug={slug === 'new' ? null : slug!} onDone={onDone} />
   </div>
   return <div className="space-y-4">
+    {unread}
     {slug && agents.data && <p role="status" className="text-sm text-muted-foreground">{t('agentGone')}</p>}
     <Button type="button" onClick={() => open('agents', 'new')}>{t('newAgent')}</Button>
     {agents.isPending && <SkeletonContent label={t('loadingAgents')} />}

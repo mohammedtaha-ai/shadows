@@ -3,13 +3,13 @@ import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { Circle, CircleAlert, CircleCheck, CircleDot, CircleStop, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleStop, LoaderCircle, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { planProgressQuery, planQuery, plansQuery, type PlanListing, type TaskProgress } from '@/api/workflows'
+import { UnreadLine } from '@/app/home'
 import { Rows, rowClass } from '@/app/home/section'
 import { useStateLabel } from '@/app/workflows/plan-state'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { ErrorLine } from '../error-line'
 import { ProjectPageFrame } from './page-frame'
 import { PlanProgressBar } from './plan-progress'
 import { useMessages } from '@/i18n'
@@ -19,7 +19,10 @@ const route = getRouteApi('/projects/$projectId/tasks')
 const FILTERS = [['open', 'filterOpen'], ['done', 'filterDone'], ['all', 'filterAll']] as const
 type Filter = (typeof FILTERS)[number][0]
 
-function look(row: TaskProgress | undefined): { label: keyof typeof projectMessages.en; Icon: LucideIcon; className: string } {
+interface Look { label: keyof typeof projectMessages.en; Icon: LucideIcon; className: string }
+const UNREAD: Look = { label: 'lookUnread', Icon: CircleDashed, className: 'text-faint-foreground' }
+
+function look(row: TaskProgress | undefined): Look {
   if (row?.done) return { label: 'lookDone', Icon: CircleCheck, className: 'text-success' }
   switch (row?.state) {
     case 'running': return { label: 'lookRunning', Icon: LoaderCircle, className: 'text-accent-line motion-safe:animate-spin' }
@@ -43,7 +46,7 @@ export function TasksPage() {
             filter === id ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground')}>{t(label)}</button>)}
       </div>
     }>
-      {plans.error !== null && <ErrorLine error={plans.error} />}
+      <UnreadLine reads={[plans]} />
       {plans.isPending && <SkeletonContent label={t('readingTasks')} />}
       {plans.data?.length === 0 && <p className="text-sm text-muted-foreground">{t('noTasks')}</p>}
       {plans.data?.map(plan => <PlanTasks key={plan.id} projectId={projectId} plan={plan} filter={filter} />)}
@@ -57,7 +60,12 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
   const plan = useQuery(planQuery(listing.id))
   const progress = useQuery(planProgressQuery(listing.id, listing.version))
   const rowOf = (task: number) => progress.data?.find(row => row.task === task)
-  const tasks = plan.data?.tasks.filter(task => filter === 'all' || (rowOf(task.number)?.done === true) === (filter === 'done'))
+  // Without its progress no task is known to be done or not: "Done" can list none, and the
+  // other two list them all, each saying its progress was not read.
+  const known = progress.data !== undefined
+  const tasks = known || filter !== 'done'
+    ? plan.data?.tasks.filter(task => filter === 'all' || !known || (rowOf(task.number)?.done === true) === (filter === 'done'))
+    : undefined
   return (
     <section aria-label={listing.title} className="space-y-2.5">
       <header className="flex items-center gap-3">
@@ -67,11 +75,11 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
         <span className="text-xs text-muted-foreground">{stateLabel(listing)}</span>
         <span className="ms-auto"><PlanProgressBar plan={listing} /></span>
       </header>
-      {(plan.error ?? progress.error) !== null && <ErrorLine error={(plan.error ?? progress.error)!} />}
-      {plan.isPending && <SkeletonContent label={t('readingPlanTasks')} />}
+      <UnreadLine reads={[plan, progress]} />
+      {(plan.isPending || (filter === 'done' && progress.isPending)) && <SkeletonContent label={t('readingPlanTasks')} />}
       {tasks?.length === 0 && <p className="text-sm text-muted-foreground">{filter === 'done' ? t('nothingDone') : t('nothingLeft')}</p>}
       {tasks !== undefined && tasks.length > 0 && <Rows>{tasks.map(task => {
-        const { label, Icon, className } = look(rowOf(task.number))
+        const { label, Icon, className } = known ? look(rowOf(task.number)) : UNREAD
         const content = <>
           <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
           <span className="min-w-8 shrink-0 font-mono text-xs text-muted-foreground">{taskLabel(task.number)}</span>

@@ -2,10 +2,12 @@
 
 import { cn } from 'cn'
 import { Link, useLocation } from '@tanstack/react-router'
-import { Blocks, ChevronRight, Clock, Layers, LayoutDashboard, type LucideIcon, Orbit, PencilRuler, Route, Settings } from 'lucide-react'
+import { Blocks, ChevronRight, Clock, Layers, LayoutDashboard, type LucideIcon, Orbit, PencilRuler, RotateCw, Route, Settings } from 'lucide-react'
 import { useState } from 'react'
+import { NeedsMark } from '@/app/home'
 import { projectMessages } from '@/app/project/messages'
 import { PAGE_GROUPS, pageAt } from '@/app/project/pages'
+import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ExecutorList } from './executor-list'
 import { sidebarMessages } from './messages'
@@ -15,9 +17,17 @@ import { WorkflowList } from './workflow-list'
 
 const GROUP_ICONS: Record<'design' | 'plan', LucideIcon> = { design: PencilRuler, plan: Route }
 
+/** One project's queue as far as it was read: only without `pending` and `error` does 0 mean nothing waits. */
+export interface Waiting {
+  readonly count: number
+  readonly pending: boolean
+  readonly error: Error | null
+  readonly retry: () => void
+}
+
 export function ProjectTools({ projectId, waiting, workflow, startOpen }: {
   projectId: string
-  waiting: number
+  waiting: Waiting
   workflow?: string
   /** The URL's project starts with its tools open; the others stay a list of conversations. */
   startOpen: boolean
@@ -56,7 +66,7 @@ export function ProjectTools({ projectId, waiting, workflow, startOpen }: {
               <Orbit aria-hidden className="size-4 text-muted-foreground" />
               {t('galaxy')}
             </Link>
-            {waiting === 0 && <WaitingLink projectId={projectId} waiting={0} />}
+            {waiting.count === 0 && waiting.error === null && <WaitingLink projectId={projectId} waiting={waiting} />}
             {PAGE_GROUPS.map(group => (
               <NavFold key={group.id} label={page(group.label)} icon={GROUP_ICONS[group.id]} open={here?.group.id === group.id}>
                 <ul className="space-y-0.5">
@@ -94,14 +104,24 @@ export function ProjectTools({ projectId, waiting, workflow, startOpen }: {
   )
 }
 
-/** What waits for an answer in one project; its count shows while there is any. */
-export function WaitingLink({ projectId, waiting }: { projectId: string; waiting: number }) {
+/** What waits for an answer in one project; its count shows while there is any. A queue that
+ * could not be read says so on its row, with the way to read it again beside it. */
+export function WaitingLink({ projectId, waiting }: { projectId: string; waiting: Waiting }) {
   const t = useMessages(sidebarMessages)
+  const { count, pending, error, retry } = waiting
   return (
-    <Link to="/projects/$projectId/waiting" params={{ projectId }} className={listRow(false)} activeProps={{ 'aria-current': 'page', className: listRow(true) }}>
-      <Clock aria-hidden className="size-4 text-muted-foreground" />
-      {t('waitingForYou')}
-      {waiting > 0 && <span className="ms-auto rounded-full bg-warning/15 px-1.5 text-xs text-warning">{waiting}</span>}
-    </Link>
+    <div className="flex items-center">
+      <Link to="/projects/$projectId/waiting" params={{ projectId }} className={listRow(false)} activeProps={{ 'aria-current': 'page', className: listRow(true) }}>
+        <Clock aria-hidden className="size-4 text-muted-foreground" />
+        {t('waitingForYou')}
+        {pending || error !== null ? <NeedsMark count={count} pending={pending} error={error} />
+          : count > 0 && <span className="ms-auto rounded-full bg-warning/15 px-1.5 text-xs text-warning">{count}</span>}
+      </Link>
+      {error !== null && (
+        <Button size="icon-xs" variant="ghost" className="shrink-0" aria-label={t('retryWaiting')} title={t('retryWaiting')} onClick={retry}>
+          <RotateCw aria-hidden className="size-3.5" />
+        </Button>
+      )}
+    </div>
   )
 }

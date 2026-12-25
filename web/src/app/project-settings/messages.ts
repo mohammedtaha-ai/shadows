@@ -6,6 +6,9 @@ export const projectSettingsMessages = defineMessages({
     sectionEnvironment: 'Environment',
     // settings page and navigation
     pageTitle: 'Project settings',
+    loadingProject: 'Loading the project…',
+    loadingLinks: 'Loading the linked projects…',
+    loadingModes: 'Loading the modes…',
     navLabel: 'Project settings sections',
     sectionAgents: 'Agents',
     sectionGeneral: 'General',
@@ -105,6 +108,9 @@ export const projectSettingsMessages = defineMessages({
   ar: {
     sectionEnvironment: 'بيئة التشغيل',
     pageTitle: 'إعدادات المشروع',
+    loadingProject: 'جارٍ تحميل المشروع…',
+    loadingLinks: 'جارٍ تحميل المشاريع المرتبطة…',
+    loadingModes: 'جارٍ تحميل الأوضاع…',
     navLabel: 'أقسام إعدادات المشروع',
     sectionAgents: 'الوكلاء',
     sectionGeneral: 'عام',

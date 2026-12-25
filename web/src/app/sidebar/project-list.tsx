@@ -3,17 +3,18 @@
 
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { CircleAlert, Plus } from 'lucide-react'
 import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
 import { threadsQuery } from '@/api/threads'
+import { UnreadLine } from '@/app/home'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { useProjectEvents } from '@/stream'
 import { sidebarMessages } from './messages'
 import { useOpenProjects } from './open-projects'
-import { ProjectTools, WaitingLink } from './project-tools'
+import { ProjectTools, type Waiting, WaitingLink } from './project-tools'
 import { SectionHeading } from './section-heading'
 import { ThreadList } from './thread-list'
 
@@ -37,14 +38,29 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
   const { isOpen, toggle } = useOpenProjects(projectId)
 
   if (query.isPending) return <SkeletonContent label={t('loadingProjects')} className="px-2.5" />
-  if (allProjects === undefined || found === undefined) return null
-  if (allProjects.length === 0) return <EmptyLine>{t('noProjects')}</EmptyLine>
-  if (found.length === 0) return <EmptyLine>{t('noMatching')}</EmptyLine>
+  const unread = <UnreadLine reads={[query]} words={t('projectsUnread')} className="px-2.5 py-1.5" />
+  if (allProjects === undefined || found === undefined) return unread
+  // Until every list is searched, a conversation may still match.
+  const unsearched = q === '' ? [] : threads.filter(list => list.data === undefined)
+  const searching = unsearched.some(list => list.isPending)
+  const search = <>
+    {searching && <EmptyLine>{t('searching')}</EmptyLine>}
+    <UnreadLine reads={unsearched} words={t('searchUnread')} className="px-2.5 py-1.5" />
+  </>
+  if (allProjects.length === 0) return <>{unread}<EmptyLine>{t('noProjects')}</EmptyLine></>
+  if (found.length === 0) return <>{unread}{unsearched.length > 0 ? search : <EmptyLine>{t('noMatching')}</EmptyLine>}</>
 
-  return (
+  return <>
+    {unread}
     <ul className="space-y-3">
       {found.map(({ project, talks }, index) => {
-        const waiting = queues[index]?.data?.items.length ?? 0
+        const queue = queues[index]
+        const waiting: Waiting = {
+          count: queue?.data?.items.length ?? 0,
+          pending: queue === undefined || queue.isPending,
+          error: queue?.error ?? null,
+          retry: () => void queue?.refetch({ cancelRefetch: false }),
+        }
         const sectionId = `project-${project.id}-section`
         const inUrl = project.id === projectId
         const open = isOpen(project.id) || talks
@@ -59,7 +75,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
               current={inUrl}
               controls={sectionId}
               onToggle={() => toggle(project.id)}
-              mark={waiting > 0 && !open && <span role="img" aria-label={t('waitingForYou')} className="size-2 shrink-0 rounded-full bg-warning" />}
+              mark={!open && <WaitingDot waiting={waiting} />}
               action={<NewConversationLink project={project} />}
             />
             {/* Always present, so `aria-controls` names an element; filled
@@ -80,12 +96,21 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
         )
       })}
     </ul>
-  )
+    {search}
+  </>
+}
+
+/** A folded project's queue in one mark: something waits, it could not be read, or it is still being read. */
+function WaitingDot({ waiting }: { waiting: Waiting }) {
+  const t = useMessages(sidebarMessages)
+  if (waiting.error !== null) return <CircleAlert role="img" aria-label={t('waitingUnread')} className="size-3.5 shrink-0 text-warning" />
+  if (waiting.count > 0) return <span role="img" aria-label={t('waitingForYou')} className="size-2 shrink-0 rounded-full bg-warning" />
+  return waiting.pending ? <span role="img" aria-label={t('readingWaiting')} className="size-2 shrink-0 rounded-full border border-muted-foreground" /> : null
 }
 
 function OpenProject({ project, waiting, match, thread, workflow, inUrl }: {
   project: Project
-  waiting: number
+  waiting: Waiting
   match: string
   thread?: string
   workflow?: string
@@ -95,7 +120,7 @@ function OpenProject({ project, waiting, match, thread, workflow, inUrl }: {
   useProjectEvents(project.id)
   return (
     <>
-      {waiting > 0 && match === '' && <WaitingLink projectId={project.id} waiting={waiting} />}
+      {(waiting.count > 0 || waiting.error !== null) && match === '' && <WaitingLink projectId={project.id} waiting={waiting} />}
       <ThreadList projectId={project.id} selected={thread} match={match} />
       {match === '' && <ProjectTools key={String(inUrl)} projectId={project.id} waiting={waiting} workflow={workflow} startOpen={inUrl} />}
     </>

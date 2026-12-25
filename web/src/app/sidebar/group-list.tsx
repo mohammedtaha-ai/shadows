@@ -10,7 +10,7 @@ import { ColorDot } from '@/app/agents'
 import { NewGroupDialog } from '@/app/groups'
 import { Button } from '@/components/ui/button'
 import { useProjectEvents } from '@/stream'
-import { ErrorLine } from '../error-line'
+import { UnreadLine } from '../home'
 import { listRow } from './row-style'
 import { SkeletonContent } from '@/components/ui/skeleton'
 
@@ -30,8 +30,9 @@ export function GroupList({ filter }: { filter: string }) {
         <Button type="button" size="icon-xs" variant="ghost" aria-label={t('newGroup')} title={t('newGroup')}
           disabled={live.length === 0} onClick={() => setOpen(true)}><Plus aria-hidden className="size-4" /></Button>
       </div>
-      {groups.error && <ErrorLine error={groups.error} />}
-      {groups.isPending && groups.fetchStatus !== 'idle' && <SkeletonContent label={t('loadGroups')} className="px-2.5" />}
+      {/* The groups are asked for only once the agents are known, so an unread agent list hides them too. */}
+      <UnreadLine reads={agents.data === undefined ? [agents] : [groups]} words={t('groupsUnread')} className="px-2.5 py-1.5" />
+      {(agents.isPending || (agents.isSuccess && groups.isPending)) && <SkeletonContent label={t('loadGroups')} className="px-2.5" />}
       {list?.map(group => (
         <Link key={group.id} to="/aylul/groups/$groupId" params={{ groupId: group.id }}
           className={listRow(false)} activeProps={{ 'aria-current': 'page', className: listRow(true) }}>

@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { type Agent, agentsQuery, providersQuery } from '@/api/aylul-profiles'
 import { threadQuery } from '@/api/threads'
 import { useProjectEvents } from '@/stream'
-import { ErrorLine } from '../error-line'
+import { UnreadLine } from '../home'
 import { listRow } from './row-style'
 import { ThreadList } from './thread-list'
 import { colorOf } from '@/app/agents'
@@ -37,8 +37,7 @@ export function AgentList({ filter = '' }: { filter?: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {agents.error !== null && <ErrorLine error={agents.error} />}
-      {providers.error !== null && <ErrorLine error={providers.error} />}
+      <UnreadLine reads={[agents, providers]} />
       {agents.isPending && !agents.error && <SkeletonContent label={t('loadAgents')} className="px-2.5" />}
       {providers.data?.length === 0 ? (
         <EmptyHint to="providers" action={t('addProvider')}

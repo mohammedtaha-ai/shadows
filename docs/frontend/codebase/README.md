@@ -724,6 +724,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/rows.tsx` | A waiting item or an executor run as a row | `web/src/app/home/today.tsx` |
 | `web/src/app/home/section.tsx` | One titled block of a glance page | `web/src/app/home/today.tsx` |
 | `web/src/app/home/today.tsx` | The day's page at `/today` | `web/src/app/home/today.tsx` |
+| `web/src/app/home/unread-line.tsx` | The line that says a list could not be read | `web/src/app/home/unread-line.tsx` |
 | `web/src/app/panels/changes-panel.tsx` | What changed in the project's files | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/conversation-slot.tsx` | The place in a tab that the open conversation fills | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/executors-panel.tsx` | The project's executor runs in the side panel | `web/src/app/panels/panel.ts` |

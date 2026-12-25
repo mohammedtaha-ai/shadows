@@ -1,7 +1,7 @@
 // One job: the button beside the open project's name that goes to another project.
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronsUpDown, Layers, Plus } from 'lucide-react'
+import { ChevronsUpDown, Layers, Plus, RotateCw } from 'lucide-react'
 import { projectsQuery } from '@/api/projects'
 import { useOpenNewProject } from '@/app/new-project'
 import {
@@ -12,7 +12,8 @@ import { sidebarMessages } from './messages'
 
 export function ProjectSwitcher({ projectId }: { projectId: string }) {
   const t = useMessages(sidebarMessages)
-  const projects = useQuery(projectsQuery).data?.filter(project => !project.assistant)
+  const list = useQuery(projectsQuery)
+  const projects = list.data?.filter(project => !project.assistant)
   const navigate = useNavigate()
   const openNewProject = useOpenNewProject()
   return (
@@ -29,6 +30,11 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
             <bdi className="truncate">{project.name}</bdi>
           </DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
+        {list.data === undefined && list.error !== null && (
+          <DropdownMenuItem closeOnClick={false} onClick={() => void list.refetch()}>
+            <RotateCw aria-hidden />{t('projectsUnread')} {t('retry')}
+          </DropdownMenuItem>
+        )}
         <div role="separator" className="my-1 h-px bg-border" />
         <DropdownMenuItem onClick={() => void navigate({ to: '/projects' })}><Layers aria-hidden />{t('allProjects')}</DropdownMenuItem>
         <DropdownMenuItem onClick={openNewProject}><Plus aria-hidden />{t('newProject')}</DropdownMenuItem>
