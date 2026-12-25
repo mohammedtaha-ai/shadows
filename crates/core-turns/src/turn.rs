@@ -74,6 +74,7 @@ pub enum StopOutcome {
 
 pub(crate) struct TurnWatch {
     pub activity: ActivityState,
+    pub heard: super::handles::Heard,
     pub root: Option<std::path::PathBuf>,
     pub op_id: OperationId,
     pub storage: Arc<core_db::Storage>,
@@ -278,6 +279,7 @@ async fn accept(
     seen: &mut Seen,
     e: HarnessEvent,
 ) {
+    w.heard.mark();
     if seen.first && matches!(e, HarnessEvent::Chunk { .. }) {
         seen.first = false;
         tracing::info!("planner.first_output");

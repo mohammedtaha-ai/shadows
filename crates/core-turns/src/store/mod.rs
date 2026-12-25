@@ -6,6 +6,7 @@ mod questions;
 mod queue;
 mod remove;
 mod standards;
+mod standing;
 mod steer;
 mod turn;
 mod usage;

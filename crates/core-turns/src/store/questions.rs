@@ -1,7 +1,7 @@
 //! One job: the `person_question` queries — a question asked, and its one answer.
 
-use core_db::{Actor, CommandContext, Storage, StorageError};
-use core_operations::Operations;
+use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
+use core_operations::{OperationId, Operations};
 use core_threads::{NewThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, Threads};
 
 use super::queue::{QueuedFields, SCOPE};
@@ -28,6 +28,35 @@ fn card(
         "options": options,
         "chosen": chosen,
     })
+}
+
+/// Journals that `question` was asked or answered, under its project, so a page showing
+/// what waits for the person reads it again.
+async fn changed(
+    conn: &mut core_db::Tx,
+    thread: &ThreadId,
+    question: &QuestionId,
+    (state, actor): (&str, Actor),
+    operation: Option<&OperationId>,
+    ts: &str,
+) -> Result<(), StorageError> {
+    let project = Threads::project_in(conn, thread).await?;
+    let mut event = JournalEntry::new("PersonQuestionChanged", actor)
+        .with_project(project.as_str())
+        .with_thread(thread.as_str())
+        .with_payload(serde_json::json!({ "question_id": question, "state": state }));
+    if let Some(operation) = operation {
+        event = event.with_operation(operation.as_str());
+    }
+    JournalEntry::append_event(conn, event, ts).await?;
+    Ok(())
+}
+
+fn planner() -> Actor {
+    Actor {
+        kind: "Agent".into(),
+        id: "Planner".into(),
+    }
 }
 
 impl super::TurnsStore {
@@ -58,10 +87,7 @@ impl super::TurnsStore {
                         &thread,
                         NewThreadEntry {
                             kind: ThreadEntryKind::PersonQuestion,
-                            author: Actor {
-                                kind: "Agent".into(),
-                                id: "Planner".into(),
-                            },
+                            author: planner(),
                             body: &question,
                             refs: &[],
                             card: Some(&card),
@@ -84,6 +110,8 @@ impl super::TurnsStore {
                     .bind(&ts)
                     .execute(&mut *conn)
                     .await?;
+                    let asked = ("asked", planner());
+                    changed(conn, &thread, &id, asked, operation.as_ref(), &ts).await?;
                     Ok(id)
                 })
             })
@@ -148,6 +176,12 @@ impl super::TurnsStore {
                     let entry = ThreadEntryId::from_recorded(entry);
                     let card = card(&question, &thread, &text, &options, Some(option));
                     Threads::set_card_in(conn, &thread, &entry, &card).await?;
+                    let person = Actor {
+                        kind: ctx.principal_kind.clone(),
+                        id: ctx.principal_id.clone(),
+                    };
+                    let answered = ("answered", person);
+                    changed(conn, &thread, &question, answered, None, &ts).await?;
                     let idle = !Operations::has_open_in(conn, &thread).await?;
                     let (model, mode, effort) = settings;
                     let fields: QueuedFields = (

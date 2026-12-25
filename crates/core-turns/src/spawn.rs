@@ -152,6 +152,7 @@ impl PlannerTurn {
         let cancel_requested = Arc::new(AtomicBool::new(false));
         let (steer, steers) = mpsc::unbounded_channel();
         let noted = super::handles::Noted::default();
+        let heard = super::handles::Heard::begin();
         if let Err(_turn) = handles
             .register(
                 op_id.clone(),
@@ -164,6 +165,7 @@ impl PlannerTurn {
                     steer,
                     span: span.clone(),
                     activity: activity.clone(),
+                    heard: heard.clone(),
                     noted: noted.clone(),
                 },
             )
@@ -239,6 +241,7 @@ impl PlannerTurn {
         Self::watch_turn(
             TurnWatch {
                 activity,
+                heard,
                 root,
                 op_id: op_id.clone(),
                 storage,

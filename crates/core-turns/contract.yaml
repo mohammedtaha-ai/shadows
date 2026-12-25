@@ -78,6 +78,7 @@ modules:
   steer.rs: steering orchestration
   plan_show.rs: plan card live signal composition
   questions.rs: person question orchestration
+  standing.rs: open questions, waiting messages and live signs over every conversation at once
   changes.rs: Planner project change checks
   stage.rs: shared normal/steered stage fact composition
   turn.rs: live completion arbitration
@@ -93,6 +94,7 @@ modules:
   store/turn.rs: turn command persistence
   store/queue.rs: queue persistence
   store/questions.rs: person question persistence
+  store/standing.rs: open question and waiting message reads over every conversation
   store/changes.rs: project change persistence
   store/remove.rs: atomic thread removal composition
   store/steer.rs: steer persistence
@@ -342,6 +344,15 @@ functions:
     live_activity:
       signature: "(&self, thread: &ThreadId) -> Option<LiveActivity>"
       # Latest open calls and list for a registered turn on this thread.
+    open_questions:
+      signature: "(&self) -> Result<Vec<OpenQuestion>, TurnsError>"
+      # Unanswered ones by asked_at then id. One the person wrote after in its thread is
+      # no longer open (Threads::person_wrote_after_in); `answer` still accepts it.
+    queued_counts: "(&self) -> Result<HashMap<ThreadId, u32>, TurnsError>; a thread with none is left out"
+    signs:
+      signature: "(&self) -> HashMap<ThreadId, TurnSign>"
+      # Each registered turn: when its agent last reported any harness event (Unix seconds,
+      # from its registration) and the open tool call begun last. Kept in memory only.
     remove_thread:
       signature: "(&self, command_id, thread) -> Result<PlanningThread, TurnsError>"
       # Replay first; Threads marks the row, Grants revokes, Threads journals and records
@@ -401,6 +412,8 @@ functions:
       # PersonQuestion entry authored Agent/Planner, in the running turn when
       # one runs, whose card is { question_id, thread_id, question, options,
       # chosen: null }; thread_id is the thread asked, which a fork's copy keeps.
+      # The write, and the answer's, journals PersonQuestionChanged { question_id,
+      # state: asked | answered } on the thread's project.
     note_change:
       signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<(), TurnsError>"
       # project_change_note. ChangeNoter is Planner(ThreadId) or

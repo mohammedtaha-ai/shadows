@@ -47,6 +47,7 @@ mod remove;
 mod shutdown;
 mod spawn;
 mod stage;
+mod standing;
 mod steer;
 mod store;
 mod subagents;
@@ -69,6 +70,7 @@ pub use model::{
     QueuedMessage, QueuedMessageId, SentNow,
 };
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
+pub use standing::{OpenQuestion, OpenTool, TurnSign};
 pub use store::{NewQueued, QueueAnswer};
 
 use prompt::Prompt;
