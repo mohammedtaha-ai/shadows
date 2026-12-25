@@ -139,6 +139,11 @@ pub struct EnvironmentView {
     pub platform: String,
     /// Why `.shadows/environment.json` could not be read.
     pub file_error: Option<String>,
+    /// An agent wrote the setup script of this machine and the person has not run it: no task
+    /// starts until they run it here, or change it. Absent when nothing waits.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schema(required = false)]
+    pub setup_waits: bool,
     pub runs: Vec<RunView>,
 }
 

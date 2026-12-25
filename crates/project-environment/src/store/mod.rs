@@ -1,6 +1,7 @@
 //! SQL for the environment's document and its recorded processes.
-use crate::{EnvironmentContent, EnvironmentError};
-use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
+use crate::{Environment, EnvironmentContent, EnvironmentError};
+use core_db::{CommandContext, JournalEntry, Storage, StorageError};
+use core_grants::Writer;
 use core_projects::{ProjectId, Projects};
 use core_secrets::{EnvEntry, EnvRemoval, EnvWrite, Secrets};
 use shadows_process::ProcessIdentity;
@@ -55,11 +56,12 @@ impl EnvironmentStore {
         &self,
         command: CommandContext,
         project: &ProjectId,
-        actor: Actor,
+        writer: &Writer,
         expected: i64,
         content: EnvironmentContent,
     ) -> Result<i64, EnvironmentError> {
-        let project = project.clone();
+        let (project, actor) = (project.clone(), writer.actor());
+        let by_person = matches!(writer, Writer::Person);
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
@@ -71,27 +73,45 @@ impl EnvironmentStore {
                         });
                     }
                     Projects::require_live_in(conn, &project).await?;
-                    let current: i64 = sqlx::query_scalar(
-                        "SELECT COALESCE(MAX(revision), 0) FROM project_environment
+                    let before: Option<(i64, String, Option<String>)> = sqlx::query_as(
+                        "SELECT revision, content_json, setup_waits FROM project_environment
                          WHERE project_id = ?",
                     )
                     .bind(project.as_str())
-                    .fetch_one(&mut *conn)
+                    .fetch_optional(&mut *conn)
                     .await?;
+                    let (current, before, waited) = match before {
+                        Some((revision, content, waited)) => {
+                            let content: EnvironmentContent =
+                                serde_json::from_str(&content).map_err(StorageError::from)?;
+                            (revision, content, waited)
+                        }
+                        None => Default::default(),
+                    };
                     if current != expected {
                         return Err(EnvironmentError::Stale { current });
                     }
+                    // A save that leaves the script as it was says nothing about it: the
+                    // person may have changed a variable beside it without a look.
+                    let waits = match content.setup.here() {
+                        script if script == before.setup.here() => waited,
+                        Some(script) if !by_person => Some(Environment::digest(script)),
+                        _ => None,
+                    };
                     let (revision, now) = (current + 1, Storage::now());
                     sqlx::query(
                         "INSERT INTO project_environment
-                           (project_id, revision, content_json, updated_at) VALUES (?, ?, ?, ?)
+                           (project_id, revision, content_json, updated_at, setup_waits)
+                         VALUES (?, ?, ?, ?, ?)
                          ON CONFLICT (project_id) DO UPDATE SET revision = excluded.revision,
-                           content_json = excluded.content_json, updated_at = excluded.updated_at",
+                           content_json = excluded.content_json, updated_at = excluded.updated_at,
+                           setup_waits = excluded.setup_waits",
                     )
                     .bind(project.as_str())
                     .bind(revision)
                     .bind(serde_json::to_string(&content).map_err(StorageError::from)?)
                     .bind(&now)
+                    .bind(waits)
                     .execute(&mut *conn)
                     .await?;
                     let event = JournalEntry::new("EnvironmentSaved", actor)
@@ -114,17 +134,42 @@ impl EnvironmentStore {
             .await
     }
 
-    pub(crate) async fn setup_done(
+    /// The digests of the script that last ended well and of the one that waits for the person.
+    pub(crate) async fn setup(
         &self,
         project: &ProjectId,
-    ) -> Result<Option<String>, StorageError> {
-        Ok(sqlx::query_scalar(
-            "SELECT setup_done FROM project_environment
-             WHERE project_id = ? AND setup_done IS NOT NULL",
+    ) -> Result<(Option<String>, Option<String>), StorageError> {
+        let row = sqlx::query_as(
+            "SELECT setup_done, setup_waits FROM project_environment WHERE project_id = ?",
         )
         .bind(project.as_str())
         .fetch_optional(self.storage.reader())
-        .await?)
+        .await?;
+        Ok(row.unwrap_or_default())
+    }
+
+    /// The person runs the script `digest` names: it waits for them no longer.
+    pub(crate) async fn release_setup(
+        &self,
+        project: &ProjectId,
+        digest: String,
+    ) -> Result<(), StorageError> {
+        let project = project.clone();
+        self.storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE project_environment SET setup_waits = NULL
+                         WHERE project_id = ? AND setup_waits = ?",
+                    )
+                    .bind(project.as_str())
+                    .bind(digest)
+                    .execute(conn)
+                    .await?;
+                    Ok(())
+                })
+            })
+            .await
     }
 
     pub(crate) async fn record_setup(

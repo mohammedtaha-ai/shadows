@@ -52,6 +52,12 @@ obligations:
       attempt with its last lines. A script only the repository's file holds is not run.
     tested_by: setup_runs_once_for_the_executors_and_a_failed_one_says_why
   - rule: >
+      A setup script an agent saves runs before no executor's turn until the person has run it
+      from the page (`run_for_person`) or replaced it; the attempt ends with where to do that,
+      and the view says `setup_waits`. A save that leaves the script as it was changes nothing
+      about it, whoever saves. An agent may still run it itself, as it may run any command.
+    tested_by: [an_agents_setup_script_waits_for_the_person_once, a_setup_script_the_person_wrote_waits_for_nobody]
+  - rule: >
       A terminal is the person's own shell in the project's folder, with the project's values.
       It outlives the page that shows it and ends with its shell, its project or the daemon.
       Its bytes go to its viewers only, as they are. It is opened and joined only from this

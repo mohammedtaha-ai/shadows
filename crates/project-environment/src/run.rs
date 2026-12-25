@@ -241,7 +241,35 @@ impl Environment {
         Ok(view)
     }
 
-    fn digest(script: &str) -> String {
+    /// `run`, asked for by the person. A setup script an agent wrote has waited for this: from
+    /// here on it runs before a task like one of their own, even if it fails now.
+    pub async fn run_for_person(
+        &self,
+        project: &ProjectId,
+        command: &str,
+        restart: bool,
+    ) -> Result<RunView, EnvironmentError> {
+        if command == SETUP
+            && let Some((revision, content)) = self.inner.store.saved(project).await?
+            && let Some(script) = content.setup.here()
+        {
+            let digest = Self::digest(script);
+            self.inner.store.release_setup(project, digest).await?;
+            self.inner
+                .runs
+                .tell(project, EnvironmentEvent::Changed { revision });
+        }
+        self.run(project, command, restart).await
+    }
+
+    /// Whether the saved setup script is an agent's and the person has not run it: no task
+    /// starts it. One that already ended well here has nothing left to start.
+    pub(crate) async fn setup_waits(&self, project: &ProjectId) -> Result<bool, EnvironmentError> {
+        let (done, waits) = self.inner.store.setup(project).await?;
+        Ok(waits.is_some() && done != waits)
+    }
+
+    pub(crate) fn digest(script: &str) -> String {
         core_db::CommandContext::fingerprint("environment.setup", &script.into())
     }
 
@@ -255,7 +283,8 @@ impl Environment {
     }
 
     /// Runs the saved setup script unless this very script already ended well here, and
-    /// waits for it. The text of the refusal carries its last lines.
+    /// waits for it. The text of the refusal carries its last lines. A script an agent wrote is
+    /// refused until the person has run it.
     pub async fn ensure_setup(&self, project: &ProjectId) -> Result<(), EnvironmentError> {
         let Some((_, content)) = self.inner.store.saved(project).await? else {
             return Ok(());
@@ -263,8 +292,16 @@ impl Environment {
         let Some(script) = content.setup.here() else {
             return Ok(());
         };
-        if self.inner.store.setup_done(project).await? == Some(Self::digest(script)) {
+        if self.inner.store.setup(project).await?.0 == Some(Self::digest(script)) {
             return Ok(());
+        }
+        if self.setup_waits(project).await? {
+            return Err(EnvironmentError::NotStarted(
+                "an agent wrote this project's setup script, and it waits for you: read it under \
+                 Environment in the project's settings, run it there once, then start the task \
+                 again. To refuse it, change it or clear it there"
+                    .into(),
+            ));
         }
         self.run(project, SETUP, false).await?;
         let output = self.output(project, SETUP, 15, SETUP_WAIT).await?;

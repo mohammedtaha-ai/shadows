@@ -99,12 +99,14 @@ impl Environment {
                 _ => "linux".into(),
             },
             file_error,
+            setup_waits: self.setup_waits(project).await?,
             runs: self.runs(project),
         })
     }
 
     /// Replaces the whole content. `expected` is the revision the writer read, 0 before the
-    /// first save.
+    /// first save. A setup script an agent changes here waits for the person before a task
+    /// runs it.
     pub async fn save(
         &self,
         command_id: String,
@@ -125,7 +127,7 @@ impl Environment {
         let revision = self
             .inner
             .store
-            .save(command, project, writer.actor(), expected, content)
+            .save(command, project, writer, expected, content)
             .await?;
         self.inner
             .runs

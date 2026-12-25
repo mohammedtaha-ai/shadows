@@ -143,7 +143,8 @@ pub(super) struct StartRun {
 }
 
 /// Starts a command, or the setup script as `setup`, with the project's variables and
-/// secrets. Follow it on the `environment` stream.
+/// secrets. Follow it on the `environment` stream. Running a setup script an agent wrote is the
+/// person's consent to it: from then on it runs before a task.
 #[utoipa::path(post, path = "/api/projects/{id}/environment/runs/{command}",
     tag = "environment", operation_id = "start_project_command",
     params(("id" = ProjectId, Path), ("command" = String, Path)), request_body = StartRun,
@@ -155,7 +156,8 @@ pub(super) async fn start(
     Path((id, command)): Path<(ProjectId, String)>,
     EnvJson(body): EnvJson<StartRun>,
 ) -> Result<Json<RunView>, Failure> {
-    let run = s.core.environment().run(&id, &command, body.restart);
+    let environment = s.core.environment();
+    let run = environment.run_for_person(&id, &command, body.restart);
     Ok(Json(run.await?))
 }
 
