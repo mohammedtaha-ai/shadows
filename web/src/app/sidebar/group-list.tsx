@@ -10,10 +10,8 @@ import { ColorDot } from '@/app/agents'
 import { NewGroupDialog } from '@/app/groups'
 import { Button } from '@/components/ui/button'
 import { useProjectEvents } from '@/stream'
-import { dayAt, markOf, StandingMark, useStanding } from '../home'
+import { dayAt, StandingMark, useStanding } from '../home'
 import { ReadLine } from '../read-line'
-import { TASK_STATE_LOOK } from '../task-state'
-import { LookIcon } from '../task-state-mark'
 import { listRow } from './row-style'
 import { SkeletonContent } from '@/components/ui/skeleton'
 
@@ -39,7 +37,6 @@ export function GroupList({ filter }: { filter: string }) {
       {(agents.isPending || (agents.isSuccess && groups.isPending)) && <SkeletonContent label={t('loadGroups')} className="px-2.5" />}
       {list?.map(group => {
         const stands = day && dayAt(day, at => at.group_id === group.id)
-        const waits = stands !== undefined && markOf(stands) === 'needs'
         return <Link key={group.id} to="/aylul/groups/$groupId" params={{ groupId: group.id }}
           className={listRow(false)} activeProps={{ 'aria-current': 'page', className: listRow(true) }}>
           <span dir="auto" className="min-w-0 truncate">{group.name}</span>
@@ -50,8 +47,7 @@ export function GroupList({ filter }: { filter: string }) {
                 : <span key={member.slug} aria-hidden className="size-2.5 rounded-full bg-muted-foreground" />
             })}
           </span>
-          {/* A member's word to the person is the group's own to tell: the reading of the projects holds only what stops or asks. */}
-          {group.needs_you && !waits ? <LookIcon look={TASK_STATE_LOOK.handed_back} name={t('needsYou')} /> : stands && <StandingMark of={stands} />}
+          {stands && <StandingMark of={stands} />}
         </Link>
       })}
       {open && <NewGroupDialog agents={live} onClose={() => setOpen(false)} onCreated={groupId => {

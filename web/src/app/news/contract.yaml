@@ -33,8 +33,8 @@ rules:
       Notifications are off until the person turns them on, and the browser's question is asked only from
       that press. The choice, its kinds and "titles too" are one browser's, in localStorage.
   - rule: >
-      Three kinds. needs: a permission, a question, a conflict, a task handed back. stops: what the standing
-      lists as stopped; Core leaves out what the person stopped. ready: a plan or a proposal that waits, a
+      Three kinds. needs: a permission, a question, a message a group member wrote to the person, a
+      conflict, a task handed back. stops: what the standing lists as stopped; Core leaves out what the person stopped. ready: a plan or a proposal that waits, a
       task that ended, and a done task whose check no longer passes. Work that goes on is none of them.
   - rule: >
       One change is told once for all tabs and after a reload. The ledger is in IndexedDB, whose one writer

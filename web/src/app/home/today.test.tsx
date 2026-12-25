@@ -361,6 +361,26 @@ it.each(languages)('opens each of two conversations at its own request, and come
   }
 })
 
+it.each([
+  { person: english, wrote: 'Message to you in a group · Alpha · AYLUL', count: 'Needs you: 2', mark: 'Needs you', language: 'English' },
+  { person: arabic, wrote: 'رسالة إليك في مجموعة · Alpha · AYLUL', count: 'يحتاج إليك: 2', mark: 'يحتاج إليك', language: 'Arabic' },
+])('counts a message a group member wrote to the person, and opens its group, in $language', async t => {
+  // The list of groups says nothing of it here: the one reading does.
+  const group = { id: 'g1', name: 'Team', needs_you: false, created_at: 'now', members: [{ slug: 'alpha', name: 'Alpha', thread_id: 'm1' }] }
+  const wrote = waits('message', 'Which of the two do you want?', { agent: 'Alpha', at: at({ group_id: 'g1', item_id: 'n1' }) })
+  const a = await open(t.person, {
+    'GET /api/groups': [group], 'GET /api/groups/g1': group, 'GET /api/groups/g1/messages': [],
+    'GET /api/aylul/agents': { project_id: 'home', agents: [] }, 'GET /api/threads/m1/operations': [],
+    'GET /api/standing': reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] }), stands(hidden, { assistant: true, waiting: [wrote] })]),
+  })
+  await until(() => hrefOf('Which of the two do you want?') === '/aylul/groups/g1')
+  expect(linkTo('Which of the two do you want?')!.textContent).toContain(t.wrote)
+  expect(document.querySelector('#app-sidebar a[href="/today"] [role="img"]')!.getAttribute('aria-label')).toBe(t.count)
+  act(() => linkTo('Which of the two do you want?')!.click())
+  await until(() => a.path() === '/aylul/groups/g1')
+  await until(() => document.querySelector('#app-sidebar a[href="/aylul/groups/g1"] [role="img"]')?.getAttribute('aria-label') === t.mark)
+})
+
 it('opens a group member’s request on the group’s page, with the keyboard on it', async () => {
   vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
   const group = { id: 'g1', name: 'Team', needs_you: true, created_at: 'now',

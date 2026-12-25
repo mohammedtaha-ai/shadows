@@ -456,11 +456,11 @@ desktop_capabilities:
   Sidebar: Renders desktop-ui's DesktopSidebarActions before the footer; desktop-ui owns capability checks, the conditional action row and its following error line.
 standing_marks:
   source: "Every mark comes from app/home over the one standing reading (api/standing.ts), read once for the whole sidebar and followed on every project's stream. No row asks Core for its own state."
-  heading: "A project's heading, folded or open, carries the first that holds of: needs you, stopped, could not be read, quiet, working. A conversation, an agent, a group and an executor run carry their own part of the same reading."
+  heading: "A project's heading, folded or open, carries the first that holds of: needs you, stopped, could not be read, quiet, working. A conversation, an agent, a group and an executor run carry their own part of the same reading. A message a member wrote to the person marks its group and counts like anything else that waits."
   words: "Each mark is an icon with its words for a screen reader; what waits also shows its number."
   unread: "A reading that failed is said once over the lists with Retry, and on Today; the marks of the last one stay."
-  gap: "A group member's message to the person is not part of Core's reading: it is marked on the group's row from the group list, and is not in the count."
   tested_by:
+    - "counts a message a group member wrote to the person, and opens its group, in %s"
     - "a_folded_project_shows_its_mark_and_the_open_one_leads_to_its_proposals_first"
     - "a heading over several states says %s first"
     - "an open conversation whose turn ended still says that it waits for an answer"

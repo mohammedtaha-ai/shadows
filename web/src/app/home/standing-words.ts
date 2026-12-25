@@ -3,8 +3,8 @@
 // A newer Core may tell of a kind this page has no word for. It is still drawn, in the plainest words
 // that are true of its list, so one row never takes the page with it.
 import {
-  ClipboardCheck, Flag, Gavel, Hourglass, KeyRound, type LucideIcon, MessageCircleQuestionMark, Moon, Network, ShieldQuestionMark,
-  Target, TriangleAlert,
+  ClipboardCheck, Flag, Gavel, Hourglass, KeyRound, type LucideIcon, MessageCircleQuestionMark, MessageSquareText, Moon, Network,
+  ShieldQuestionMark, Target, TriangleAlert,
 } from 'lucide-react'
 import type { StandingPart, StandingStopped, StandingUnsettled, StandingWaiting } from '@/api/standing'
 import { useMessages } from '@/i18n'
@@ -19,6 +19,7 @@ import { type Marked, type MarkState, markOf } from './feed'
 const WAITING_ICON: Record<StandingWaiting['kind'], LucideIcon> = {
   permission: ShieldQuestionMark, question: MessageCircleQuestionMark, vision: Target, map: Network, roadmap: Flag, decision: Gavel,
   plan: ClipboardCheck, conflict: TriangleAlert, handed_back: TASK_STATE_LOOK.handed_back.icon, result: TASK_STATE_LOOK.waits_for_review.icon,
+  message: MessageSquareText,
 }
 
 /** What the table holds of `key`, which may be one that a newer Core brought. */
@@ -52,7 +53,7 @@ export const MARK_LOOK: Record<MarkState, Look> = {
 
 const PART = {
   permissions: 'partPermissions', questions: 'partQuestions', proposals: 'partProposals', plans: 'partPlans', turns: 'partTurns',
-  runs: 'partRuns', works: 'partWorks',
+  runs: 'partRuns', works: 'partWorks', messages: 'partMessages',
 } as const satisfies Record<StandingPart, keyof typeof homeMessages.en>
 
 const PROPOSED = { vision: 'waitsVision', map: 'waitsMap', roadmap: 'waitsRoadmap', decision: 'waitsDecision', plan: 'waitsPlan' } as const
@@ -90,6 +91,7 @@ export function useStandingWords() {
       switch (kind) {
         case 'permission': return t('asksPermission')
         case 'question': return t('asksYou')
+        case 'message': return t('waitsMessage')
         case 'conflict': return t('waitsConflict')
         case 'handed_back': return state('handed_back')
         case 'result': {

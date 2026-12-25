@@ -71,6 +71,7 @@ export function WaitingRow({ of: { project, item }, named = false }: RowOf<Stand
   return <Row projectId={project.project_id} kind={item.kind} at={item.at} look={waitingLook(item.kind)} title={bare ? waits : item.title}
     said={<Said>
       {asks ? <span><bdi>{words.agent(item.agent)}</bdi> {waits}</span> : !bare && waits}
+      {item.kind === 'message' && <bdi>{words.agent(item.agent)}</bdi>}
       {named && <bdi>{projectName(project)}</bdi>}
       <bdi>{ago(item.since * 1000)}</bdi>
     </Said>}

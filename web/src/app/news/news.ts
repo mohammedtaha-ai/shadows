@@ -21,8 +21,8 @@ export interface NewsItem {
   readonly row: NewsRow
 }
 
-/** What an agent asks, or hands back; every other thing that waits is a finished piece to look at. */
-const ASKED: readonly StandingWaiting['kind'][] = ['permission', 'question', 'conflict', 'handed_back']
+/** What an agent asks, writes or hands back; every other thing that waits is a finished piece to look at. */
+const ASKED: readonly StandingWaiting['kind'][] = ['permission', 'question', 'message', 'conflict', 'handed_back']
 
 /** In the order of the day. Work that goes on is no news, a quiet agent's either. */
 export function newsOf(day: Day): NewsItem[] {
