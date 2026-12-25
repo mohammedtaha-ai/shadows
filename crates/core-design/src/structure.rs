@@ -6,7 +6,9 @@
 use crate::map_rules::{MapPart, MapRules};
 use crate::{Design, DesignError, PartId};
 use core_projects::ProjectId;
-use core_standards::{EffectiveStandards, NewerVersion, StructureName};
+use core_standards::{
+    EffectiveStandards, ExceptionState, NewerVersion, StructureException, StructureName,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct ProjectStructure {
@@ -21,6 +23,8 @@ pub struct ProjectStructure {
     /// What of the approved map, and of the project's own additions, the structure does not
     /// have. It blocks nothing and nothing was changed.
     pub does_not_fit: Vec<Misfit>,
+    /// The exceptions the person granted and did not withdraw, in the order granted.
+    pub exceptions: Vec<StructureException>,
 }
 
 /// One thing the project has that its structure does not, or the reverse.
@@ -57,6 +61,12 @@ pub enum Misfit {
     RepeatedAddition { kind: String },
     /// A rule the project added is for a kind the structure does not have.
     AddedRule { rule: String, kind: String },
+    /// An exception is for a layer the structure does not have, so no agent is told of it.
+    UnknownException {
+        exception_id: String,
+        path: String,
+        to_layer: String,
+    },
 }
 
 impl Design {
@@ -77,6 +87,7 @@ impl Misfit {
         mapped: bool,
         waived: &[String],
         standards: &EffectiveStandards,
+        exceptions: &[StructureException],
     ) -> Vec<Misfit> {
         let mut out = Vec::new();
         if mapped {
@@ -103,6 +114,17 @@ impl Misfit {
                         });
                     }
                 }
+            }
+        }
+        for exception in exceptions {
+            if exception.state == ExceptionState::Granted
+                && standards.layer(&exception.to_layer).is_none()
+            {
+                out.push(Misfit::UnknownException {
+                    exception_id: exception.id.clone(),
+                    path: exception.path.clone(),
+                    to_layer: exception.to_layer.clone(),
+                });
             }
         }
         out

@@ -1,6 +1,7 @@
 //! Project standards: the library of structures, the one each project uses, and its additions.
 
 mod changes;
+mod exceptions;
 mod model;
 mod shipped;
 mod store;
@@ -10,9 +11,10 @@ use core_projects::{ProjectId, Projects};
 mod error;
 use core_db::{CommandContext, Storage};
 pub use error::StandardsError;
+pub use exceptions::{ExceptionEnd, ExceptionGrant, ExceptionState, StructureException};
 pub use model::{
     AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, NewerVersion, PartKind,
-    Presence, StandardRule, StandardsAdditions, StandardsAdditionsVersion, Structure,
+    Presence, StandardRule, StandardsAdditions, StandardsAdditionsVersion, StandardsPin, Structure,
     StructureChoice, StructureContent, StructureEntry, StructureName, StructureUser,
     StructureVersion, StructureVersionNote,
 };

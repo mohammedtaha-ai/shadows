@@ -83,6 +83,16 @@ item_trials: >
   GET /api/aylul/extensions/{kind}/{id}/trial calls Extensions::item_trial and runs nothing. POST on
   that path with { command_id, digest } calls Extensions::try_item and answers once the check ended,
   within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
+structures: >
+  GET /api/structures and /api/structures/{id}?number= call Standards::structures and structure. GET
+  /api/projects/{id}/structure calls Design::project_structure and answers ProjectStructure. PUT on
+  that path with { command_id, structure_id, number } calls Standards::choose_structure; POST
+  …/structure/exceptions with { command_id, path, to_layer, reason, ends? } calls
+  grant_exception; DELETE …/structure/exceptions/{exception}?command_id= calls withdraw_exception.
+  Each write answers the ProjectStructure read after it, a replay too. An unknown project, structure,
+  number or exception is 404, a grant that says too little 422 INVALID_COMMAND. No MCP tool reaches a
+  write. Tested by design_routes::structure_routes_open_the_library_and_move_a_project and
+  planner_mcp::standards::an_exception_reaches_the_planner_once_and_so_does_its_end.
 native_access: >
   GET /api/projects/{id}/native-access/{cli} calls Extensions::native_access and answers
   NativeAccess. PUT on that path with AccessEdit calls Extensions::set_native_access and answers
@@ -352,7 +362,7 @@ code_servers:
 
 map_refusals: 'MAP_REFUSED is HTTP 422 with one code-prefixed line per finding in the existing message field.'
 
-layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP structure-write route exists. Roadmap follows map approval.
+layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP route writes a project's files from its map. Roadmap follows map approval.
 
 question_answer: 'POST /api/threads/{id}/questions/{question}/answer { command_id, option } calls Turns::answer and answers 202 Queued; a second answer is 409 COMMAND_CONFLICT, a question of another thread or an option out of range 422 INVALID_COMMAND.'
 queued_notices: 'QUEUED_NOTICE_KEPT is 409: DELETE of a waiting executor notice removes nothing. QueuedMessage.notice and the Notice and AttemptNotice schemas (the latter listed in openapi.rs, as the card a notice entry carries) describe it.'

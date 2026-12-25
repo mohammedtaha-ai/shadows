@@ -86,7 +86,7 @@ impl Turns {
         // recorded so a later turn tells the session only what changed.
         let instructions = self.instructions.current(&context.project_id).await?;
         let standards = self.standards.standards(&context.project_id).await?;
-        let structure = standards.version();
+        let standards = standards.pin();
         let started = self
             .store
             .start_turn(
@@ -111,9 +111,7 @@ impl Turns {
                     settings,
                     prompt_version: Some(core_harness::Harness::prompt_version()),
                     instructions_version: instructions.as_ref().map(|v| v.id.as_str()),
-                    standards_version: Some(&structure),
-                    standards_additions_version: (standards.additions.as_ref())
-                        .map(|v| v.id.as_str()),
+                    standards: &standards,
                     focus,
                     dequeue,
                     begun_by,

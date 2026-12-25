@@ -161,6 +161,7 @@ mod tests {
             standards_base: 1,
             standards_additions: None,
             kinds: vec![],
+            exceptions: vec![],
             parts: vec![LayoutPart {
                 id: PartId::from_recorded("db".into()),
                 parent: None,

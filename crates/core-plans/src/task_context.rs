@@ -114,6 +114,11 @@ pub struct ContextStandards {
     /// The structure's version.
     pub base: i64,
     pub additions: Option<i64>,
+    /// The exceptions the person granted for what the task writes: files there may use one
+    /// layer more than `may_use` says, and no other file may.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub exceptions: Vec<core_design::LayoutException>,
 }
 
 fn default_structure() -> String {
@@ -257,6 +262,7 @@ mod tests {
             standards_base: 1,
             standards_additions: None,
             kinds: Vec::new(),
+            exceptions: Vec::new(),
             parts: vec![
                 part(&water, "water", Vec::new()),
                 part(&store, "water/internal/store", Vec::new()),

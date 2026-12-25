@@ -228,8 +228,7 @@ shapes:
     # role, the harness and agent paths and versions, the settings, the
     # prompt and instructions versions, and the focus. Borrowed, never kept.
     thread_id: "&ThreadId"
-    standards_version: "Option<&StructureVersion>"
-    standards_additions_version: "Option<&str>"
+    standards: "&StandardsPin"
     # The waiting message this turn sends (§20.3, §20.4), taken in the same
     # transaction; `Dequeue.also` is Send now's own command, recorded with the
     # turn so its replay answers the turn.

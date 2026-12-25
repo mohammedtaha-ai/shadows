@@ -27,14 +27,21 @@ impl HarnessStore {
             agent_path,
             agent_version,
         ] = identity;
+        let standards = &versions.standards;
+        let structure = standards.version.as_ref();
+        let exceptions = match standards.exceptions.as_slice() {
+            [] => None,
+            told => Some(serde_json::to_string(told)?),
+        };
         sqlx::query(
             "INSERT INTO agent_invocation
                (id, operation_id, role, harness_kind, harness_path, harness_version,
                 agent_path, agent_version, requested_model, requested_mode,
                 requested_effort, prompt_version,
                 planner_instructions_version_id, standards_structure, standards_version,
-                standards_additions_version_id, account, begun_by, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                standards_additions_version_id, standards_exceptions, account, begun_by,
+                created_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         )
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(operation)
@@ -49,14 +56,10 @@ impl HarnessStore {
         .bind(&settings.effort)
         .bind(&versions.prompt)
         .bind(&versions.instructions)
-        .bind(
-            versions
-                .standards
-                .as_ref()
-                .map_or(core_standards::Standards::DEFAULT, |v| v.id.as_str()),
-        )
-        .bind(versions.standards.as_ref().map(|v| v.number))
-        .bind(&versions.additions)
+        .bind(structure.map_or(core_standards::Standards::DEFAULT, |v| v.id.as_str()))
+        .bind(structure.map(|v| v.number))
+        .bind(&standards.additions)
+        .bind(exceptions)
         .bind(account.map(|a| a.as_str()))
         .bind(begun_by.as_str())
         .bind(ts)

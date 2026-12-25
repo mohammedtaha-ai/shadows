@@ -168,9 +168,44 @@ pub struct EffectiveStandards {
     pub structure: StructureName,
     pub base: BaseStandards,
     pub additions: Option<StandardsAdditionsVersion>,
+    /// The exceptions that hold, for the agents. The person reads all of them, the ended ones
+    /// too, with the project's structure.
+    #[serde(skip)]
+    pub exceptions: Vec<crate::StructureException>,
+}
+
+/// What a turn's session was told to work by: enough to read it again.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StandardsPin {
+    /// None on a turn from before Shadows kept it.
+    pub version: Option<StructureVersion>,
+    /// The id of the additions version.
+    pub additions: Option<String>,
+    /// The ids of the exceptions.
+    pub exceptions: Vec<String>,
 }
 
 impl EffectiveStandards {
+    pub fn pin(&self) -> StandardsPin {
+        StandardsPin {
+            version: Some(self.version()),
+            additions: self.additions.as_ref().map(|version| version.id.clone()),
+            exceptions: (self.exceptions.iter())
+                .map(|exception| exception.id.clone())
+                .collect(),
+        }
+    }
+
+    /// The layer `name` stands for, written `part.layer`; none when the structure lacks it.
+    pub fn layer(&self, name: &str) -> Option<LayerRef> {
+        let (kind, id) = name.split_once('.')?;
+        let layer = self.layers(kind).iter().find(|layer| layer.id == id)?;
+        Some(LayerRef {
+            part_kind: Some(kind.into()),
+            layer: layer.id.clone(),
+        })
+    }
+
     /// The structure and the version these standards hold.
     pub fn version(&self) -> StructureVersion {
         StructureVersion {

@@ -6,8 +6,8 @@ use axum::{
     extract::{Path, Query, State},
 };
 use shadows_core::{
-    EffectiveStandards, ProjectId, ProjectStructure, StandardsAdditions, StandardsAdditionsVersion,
-    Structure, StructureEntry,
+    EffectiveStandards, ExceptionEnd, ExceptionGrant, ProjectId, ProjectStructure,
+    StandardsAdditions, StandardsAdditionsVersion, Structure, StructureEntry,
 };
 
 #[utoipa::path(get, path = "/api/structures", tag = "projects",
@@ -71,6 +71,67 @@ pub(super) async fn choose_structure(
     s.core
         .standards()
         .choose_structure(body.command_id, &project, body.structure_id, body.number)
+        .await?;
+    Ok(Json(s.core.design().project_structure(&project).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct GrantException {
+    command_id: String,
+    /// A file or a folder of the project, from the project's folder.
+    path: String,
+    /// The layer it may use, as the structure writes it: `part.layer`.
+    to_layer: String,
+    reason: String,
+    /// The last day it holds, or what has to happen first; neither when absent.
+    ends: Option<ExceptionEnd>,
+}
+
+#[utoipa::path(post, path = "/api/projects/{id}/structure/exceptions", tag = "projects",
+    params(("id" = ProjectId, Path, description = "The project")),
+    request_body = GrantException,
+    responses((status = 200, body = ProjectStructure),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+    (status = 422, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn grant_exception(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+    Json(body): Json<GrantException>,
+) -> Result<Json<ProjectStructure>, Failure> {
+    let grant = ExceptionGrant {
+        path: body.path,
+        to_layer: body.to_layer,
+        reason: body.reason,
+        ends: body.ends,
+    };
+    s.core
+        .standards()
+        .grant_exception(body.command_id, &project, grant)
+        .await?;
+    Ok(Json(s.core.design().project_structure(&project).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct WithdrawException {
+    command_id: String,
+}
+
+#[utoipa::path(delete, path = "/api/projects/{id}/structure/exceptions/{exception}",
+    tag = "projects",
+    params(("id" = ProjectId, Path, description = "The project"),
+        ("exception" = String, Path, description = "The exception"), WithdrawException),
+    responses((status = 200, body = ProjectStructure),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+    (status = 500, body = ErrorBody)))]
+pub(super) async fn withdraw_exception(
+    State(s): State<AppState>,
+    Path((project, exception)): Path<(ProjectId, String)>,
+    Query(query): Query<WithdrawException>,
+) -> Result<Json<ProjectStructure>, Failure> {
+    s.core
+        .standards()
+        .withdraw_exception(query.command_id, &project, &exception)
         .await?;
     Ok(Json(s.core.design().project_structure(&project).await?))
 }

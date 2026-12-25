@@ -93,6 +93,8 @@ shapes:
     standards_base: i64
     standards_additions: Option<i64>
     parts: Vec<LayoutPart>
+    exceptions: Vec<LayoutException> # The person's that hold now.
+  LayoutException: "{path, to_layer, reason, ends}; `reaches(scope)` says whether a task that writes that file or glob may write under its path"
   LayoutPart:
     note: Identity, parent, title, kind, folder, grouping, joined layers and applicable rules. LayoutPart, LayoutLayer, RuleText and OwnedVia have their own API schemas, served in a task context.
   LayoutLayer:
@@ -242,8 +244,9 @@ functions:
       signature: "(&self, project: &ProjectId) -> Result<ProjectStructure, DesignError>"
       rule: >
         The version the project uses, a newer one with what it changes, and `does_not_fit`: each
-        thing of the live map and of the project's additions that the structure has no place for.
-        It lists; no part is changed.
+        thing of the live map, of the project's additions and of its exceptions that the
+        structure has no place for. It lists; no part is changed. `exceptions` holds every one
+        the person did not withdraw, the expired ones marked.
     owners:
       signature: "ProjectLayout::owners(&self, path: &str) -> Vec<PathOwner>"
       rule: Deepest folder first, then all matching layer places in map order; segment case folding, nonempty module markers, no absolute or traversal paths.

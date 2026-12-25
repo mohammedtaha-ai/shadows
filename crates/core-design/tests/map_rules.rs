@@ -9,6 +9,7 @@ fn standards() -> EffectiveStandards {
         },
         base: core_standards::Standards::base().clone(),
         additions: None,
+        exceptions: Vec::new(),
     }
 }
 

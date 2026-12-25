@@ -1,11 +1,11 @@
 //! The library of structures and each project's choice, over the shared storage handle.
 
-use super::StandardsStore;
+use super::{StandardsStore, exceptions};
 use crate::shipped::Shipped;
 use crate::{
     BaseStandards, EffectiveStandards, NewerVersion, Standards, StandardsAdditionsVersion,
-    Structure, StructureChoice, StructureContent, StructureEntry, StructureName, StructureUser,
-    StructureVersion, StructureVersionNote,
+    StandardsPin, Structure, StructureChoice, StructureContent, StructureEntry, StructureName,
+    StructureUser, StructureVersion, StructureVersionNote,
 };
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError, Tx};
 use core_projects::{Project, ProjectId, Projects};
@@ -227,7 +227,9 @@ impl Standards {
     ) -> Result<EffectiveStandards, StorageError> {
         let additions = Self::current_in(conn, project).await?;
         let version = used(conn, project).await?;
-        effective(conn, version, additions).await
+        let mut standards = effective(conn, version, additions).await?;
+        standards.exceptions = exceptions::holding(conn, project, &standards).await?;
+        Ok(standards)
     }
 
     /// What a turn recorded it was held to. A turn that recorded no version, from before
@@ -235,18 +237,19 @@ impl Standards {
     pub async fn recorded_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,
-        version: Option<StructureVersion>,
-        additions: Option<&str>,
+        pin: &StandardsPin,
     ) -> Result<EffectiveStandards, StorageError> {
-        let version = match version {
-            Some(version) => version,
+        let version = match &pin.version {
+            Some(version) => version.clone(),
             None => used(conn, project).await?,
         };
-        let additions = match additions {
+        let additions = match &pin.additions {
             Some(id) => Some(Self::load_version_in(conn, project, id).await?),
             None => None,
         };
-        effective(conn, version, additions).await
+        let mut standards = effective(conn, version, additions).await?;
+        standards.exceptions = exceptions::recorded(conn, project, &pin.exceptions).await?;
+        Ok(standards)
     }
 
     /// The structure the project uses, and what a newer version of it would change.
@@ -279,13 +282,13 @@ impl Standards {
     }
 }
 
-/// The structure the project uses, without its additions.
-pub(super) async fn base_in(
+/// The structure the project uses, without what the person put on top of it.
+pub(super) async fn alone_in(
     conn: &mut SqliteConnection,
     project: &ProjectId,
-) -> Result<BaseStandards, StorageError> {
+) -> Result<EffectiveStandards, StorageError> {
     let version = used(conn, project).await?;
-    Ok(effective(conn, version, None).await?.base)
+    effective(conn, version, None).await
 }
 
 /// The version the project chose, or the newest of the default structure.
@@ -333,6 +336,7 @@ async fn effective(
             rules: content.rules,
         },
         additions,
+        exceptions: Vec::new(),
     })
 }
 

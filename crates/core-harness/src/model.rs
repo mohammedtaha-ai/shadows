@@ -135,8 +135,7 @@ pub enum PlanningContextState {
 pub struct InvocationVersions {
     pub prompt: Option<String>,
     pub instructions: Option<String>,
-    pub standards: Option<core_standards::StructureVersion>,
-    pub additions: Option<String>,
+    pub standards: core_standards::StandardsPin,
 }
 
 /// Who a turn acts for. Recorded with the turn, never worked out from its times: a notice's

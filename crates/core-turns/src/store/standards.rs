@@ -20,8 +20,7 @@ impl crate::Turns {
         let thread = operation_row
             .thread_id
             .ok_or(StorageError::NotFound("invocation"))?;
-        let (version, additions) =
-            core_harness::Harness::invocation_standards_in(conn, operation.as_str()).await?;
+        let pin = core_harness::Harness::invocation_standards_in(conn, operation.as_str()).await?;
         let project =
             core_threads::Threads::project_in(conn, &core_threads::ThreadId::from_recorded(thread))
                 .await
@@ -35,7 +34,7 @@ impl crate::Turns {
                 StorageError::NotFound(_) => StorageError::NotFound("invocation"),
                 other => other,
             })?;
-        Standards::recorded_in(conn, &project, version, additions.as_deref())
+        Standards::recorded_in(conn, &project, &pin)
             .await
             .map_err(|error| match error {
                 StorageError::NotFound("standards additions") => {

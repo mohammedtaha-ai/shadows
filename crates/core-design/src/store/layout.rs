@@ -1,7 +1,9 @@
 //! One-snapshot reads of accepted map parts and effective standards.
 use super::map_versions::MapVersionsRows;
 use crate::map_rules::MapRules;
-use crate::{Design, DesignError, LayoutLayer, LayoutPart, PartId, ProjectLayout, RuleText};
+use crate::{
+    Design, DesignError, LayoutException, LayoutLayer, LayoutPart, PartId, ProjectLayout, RuleText,
+};
 use core_projects::ProjectId;
 use sqlx::SqliteConnection;
 
@@ -76,7 +78,16 @@ impl Design {
                 rules,
             });
         }
+        let exceptions = (effective.exceptions.iter())
+            .map(|exception| LayoutException {
+                path: exception.path.clone(),
+                to_layer: exception.to_layer.clone(),
+                reason: exception.reason.clone(),
+                ends: exception.ends.clone(),
+            })
+            .collect();
         Ok(ProjectLayout {
+            exceptions,
             map_revision,
             kinds: effective.kinds().map(str::to_owned).collect(),
             structure: effective.structure.id,

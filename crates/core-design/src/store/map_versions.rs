@@ -45,9 +45,8 @@ impl MapVersionsRows {
         let Some(turn) = turn else {
             return Standards::effective_in(conn, p).await;
         };
-        let (version, additions) =
-            core_harness::Harness::invocation_standards_in(conn, turn.as_str()).await?;
-        Standards::recorded_in(conn, p, version, additions.as_deref()).await
+        let pin = core_harness::Harness::invocation_standards_in(conn, turn.as_str()).await?;
+        Standards::recorded_in(conn, p, &pin).await
     }
 }
 

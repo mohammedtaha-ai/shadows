@@ -84,8 +84,10 @@ shapes:
   ContextPlan:
     note: Stable plan id, exact workflow id, version and title.
   ContextStandards:
-    base: i64
+    structure: String # The structure's id; `full` in a brief saved before it was kept.
+    base: i64 # The structure's version.
     additions: Option<i64>
+    exceptions: Vec<LayoutException> # The person's that hold now and that the task's writes reach; omitted when empty.
   UiSignal:
     source: signal.rs
     note: Live plan-show value consumed by Turns and Events; exact serialized fields and order are preserved.

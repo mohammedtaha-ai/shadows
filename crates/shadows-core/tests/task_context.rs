@@ -221,9 +221,30 @@ async fn task_context_joins_layout_rules_nested_owners_and_stable_paths() {
     assert!(db.paths.iter().any(|p| p.via == OwnedVia::Folder));
     assert_eq!(backend.part.layers.len(), 5);
 
-    // The same approved task after the project changed its structure: other rules, same owners.
+    // Of the person's exceptions, the ones for what the task writes, not for what it reads.
     let standards = AppCore::standards_for_tests(storage.clone());
     standards.start().await.unwrap();
+    for path in ["Backend/Database", "backend/config/database.php", "legacy"] {
+        let grant = shadows_core::ExceptionGrant {
+            path: path.into(),
+            to_layer: "integration.adapters".into(),
+            reason: "Until it is rewritten".into(),
+            ends: None,
+        };
+        standards
+            .grant_exception(path.into(), &project, grant)
+            .await
+            .unwrap();
+    }
+    let context = plans
+        .task_context(&grant(&storage).await, Some(&workflow), 1, None)
+        .await
+        .unwrap();
+    let given = context.standards.exceptions;
+    assert_eq!(given.len(), 1, "{given:?}");
+    assert_eq!(given[0].path, "Backend/Database");
+
+    // The same approved task after the project changed its structure: other rules, same owners.
     standards
         .choose_structure("small".into(), &project, "small".into(), 1)
         .await

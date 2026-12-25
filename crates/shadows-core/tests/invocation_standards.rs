@@ -50,7 +50,9 @@ async fn invocation_standards_preserve_pins_nulls_and_missing_results() {
         .await
         .unwrap();
     let mut turn = new_turn(&thread.id, &runtime, "hello", &settings);
-    turn.standards_additions_version = Some(&first.id);
+    let mut told = turn.standards.clone();
+    told.additions = Some(first.id.clone());
+    turn.standards = &told;
     let started = shadows_core::Turns::start_turn_for_test(&storage, &command, turn)
         .await
         .unwrap();

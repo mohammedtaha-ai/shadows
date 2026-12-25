@@ -1,6 +1,6 @@
 //! Accepted layout values and project-relative path ownership.
 use crate::PartId;
-use core_standards::LayerRef;
+use core_standards::{ExceptionEnd, LayerRef};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -13,6 +13,18 @@ pub struct ProjectLayout {
     /// The kinds a part can have: the structure's, then the project's own.
     pub kinds: Vec<String>,
     pub parts: Vec<LayoutPart>,
+    /// The person's exceptions that hold now.
+    pub exceptions: Vec<LayoutException>,
+}
+
+/// The person's word that what is under `path` may use a layer its own layer may not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct LayoutException {
+    pub path: String,
+    /// `part.layer`, as `may_use` names it.
+    pub to_layer: String,
+    pub reason: String,
+    pub ends: Option<ExceptionEnd>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -106,6 +118,22 @@ impl ProjectLayout {
             }
         }
         owners
+    }
+}
+
+impl LayoutException {
+    /// Whether a task that writes `scope`, a path or a pattern, may write what this is for.
+    pub fn reaches(&self, scope: &str) -> bool {
+        let named: Vec<_> = scope
+            .split('/')
+            .take_while(|step| !step.contains(['*', '?', '{']))
+            .collect();
+        let Some(excepted) = segments(&self.path) else {
+            return false;
+        };
+        // A pattern that names no folder first reaches everything.
+        let scope = segments(&named.join("/")).unwrap_or_default();
+        excepted.starts_with(&scope) || scope.starts_with(&excepted)
     }
 }
 

@@ -113,6 +113,8 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
             crate::standards::project_structure,
             crate::standards::choose_structure
         ))
+        .routes(routes!(crate::standards::grant_exception))
+        .routes(routes!(crate::standards::withdraw_exception))
         .routes(routes!(crate::standards::get_standards))
         .routes(routes!(crate::standards::save_standards_additions))
         .routes(routes!(crate::design::get_stage))

@@ -158,9 +158,9 @@ pub use shadows_agent::{AccountKey, ToolCallDetail};
 
 pub use core_design::{Misfit, ProjectStructure};
 pub use core_standards::{
-    AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,
-    StandardRule, Standards, StandardsAdditions, StandardsAdditionsVersion, Structure,
-    StructureEntry, StructureVersion,
+    AdditionalPart, BaseStandards, EffectiveStandards, ExceptionEnd, ExceptionGrant, LayerRef,
+    LayerSpec, PartKind, Presence, StandardRule, Standards, StandardsAdditions,
+    StandardsAdditionsVersion, Structure, StructureEntry, StructureVersion,
 };
 
 /// Application error translation for the existing validation entry point.

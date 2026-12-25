@@ -1,6 +1,6 @@
 //! One job: rendering effective standards for the Planner.
 
-use core_standards::{EffectiveStandards, Presence};
+use core_standards::{EffectiveStandards, ExceptionEnd, Presence};
 
 impl super::Harness {
     pub(super) fn render(s: &EffectiveStandards) -> String {
@@ -52,6 +52,23 @@ impl super::Harness {
                 r.parts.join(", ")
             };
             out.push_str(&format!("- {} [{parts}]: {}\n", r.id, r.text));
+        }
+        if !s.exceptions.is_empty() {
+            out.push_str(
+                "\nExceptions the person granted. Only what is under the path may use the layer; \
+                 only the person grants one:\n",
+            );
+        }
+        for e in &s.exceptions {
+            let until = match &e.ends {
+                None => String::new(),
+                Some(ExceptionEnd::On(day)) => format!(", through {day}"),
+                Some(ExceptionEnd::When(words)) => format!(", until: {words}"),
+            };
+            out.push_str(&format!(
+                "- `{}` may use {}{until}. Reason: {}\n",
+                e.path, e.to_layer, e.reason
+            ));
         }
         out
     }

@@ -1,7 +1,7 @@
 # Project identities and registration methods are imported from core-projects.
 # Database infrastructure: core-db; domain rules and private stores remain here.
-# Owns the library of structures with their versions, each project's choice, and the
-# project's immutable additions. Design: docs/backend/specs/2026-12-24-project-structures-design.md
+# Owns the library of structures with their versions, each project's choice, the
+# project's immutable additions, and the exceptions the person grants. Design: docs/backend/specs/2026-12-24-project-structures-design.md
 # Project liveness is checked through Projects in the caller's snapshot.
 # Invocation selection belongs to Turns; this service resolves only what a turn recorded.
 # A replay precedes validation and liveness so removal cannot change its result.
@@ -23,8 +23,10 @@ modules:
   structures/react.yaml: the structure of a frontend alone
   changes.rs: what a newer version of a structure changes, in sentences
   validation.rs: additions validation
+  exceptions.rs: granting and withdrawing an exception
   store/mod.rs: immutable additions persistence
   store/structures.rs: the library's versions and each project's choice
+  store/exceptions.rs: a project's exceptions, from the grant to the withdrawal
 
 dependencies:
   projects: crates/core-projects/contract.yaml
@@ -80,9 +82,16 @@ shapes:
     structure: StructureName
     base: BaseStandards # The project's version of its structure.
     additions: Option<StandardsAdditionsVersion>
+    exceptions: Vec<StructureException> # Those that hold now; serde skips them, the structure's own answer lists all.
+    # `pin()` is what a turn records; `layer("part.layer")` is that layer, None when the structure lacks it.
     # `mandatory_parts` leaves out the optional kinds; `required_parts(waived)` also the
     # waivable ones the person waived; `kinds` is every kind a part may have; `layers(kind)`
     # is empty for an added or unknown kind.
+  StandardsPin: "{version: Option<StructureVersion>, additions: Option<String>, exceptions: Vec<String>}: what a session was told, by id. Two pins that differ mean the session is told again."
+  StructureException: "{id, path, to_layer, reason, granted_by, ends: Option<ExceptionEnd>, state: ExceptionState, created_at}; to_layer is part.layer, granted_by is `person`"
+  ExceptionGrant: "{path, to_layer, reason, ends}: what the person sends"
+  ExceptionEnd: "{on: YYYY-MM-DD}, the last day it holds, in UTC; or {when: words}, which only the person can call met, by withdrawing"
+  ExceptionState: "granted | expired; a withdrawn one is not listed"
 
 functions:
   service:
@@ -106,6 +115,14 @@ functions:
       signature: "(&self, command_id: String, project: &ProjectId, structure: String, number: i64) -> Result<(), StandardsError>"
       # ProjectStructureChoose, User/local, Project scope. Changes no part of the map:
       # Design::project_structure says what no longer fits.
+    grant_exception:
+      signature: "(&self, command_id: String, project: &ProjectId, grant: ExceptionGrant) -> Result<(), StandardsError>"
+      # StructureExceptionGrant, User/local, Project scope. InvalidException says what is wrong:
+      # a path outside the project, a layer the structure lacks, no reason, a day that has passed.
+    withdraw_exception:
+      signature: "(&self, command_id: String, project: &ProjectId, exception: &str) -> Result<(), StandardsError>"
+      # StructureExceptionWithdraw. NotFound("structure exception") for one of another project
+      # or already withdrawn; the row stays, for the turns that recorded it.
     current:
       signature: "(&self, project: &ProjectId) -> Result<Option<StandardsAdditionsVersion>, StandardsError>"
       # A live project without saves has None; unknown/removed projects refuse.
@@ -124,11 +141,16 @@ functions:
   snapshot:
     effective_in:
       signature: "(conn: &mut SqliteConnection, project: &ProjectId) -> Result<EffectiveStandards, StorageError>"
-      # The project's version of its structure and its latest additions, in one snapshot.
+      # The project's version of its structure, its latest additions and the exceptions that
+      # hold, in one snapshot.
+    exceptions_in:
+      signature: "(conn, project: &ProjectId) -> Result<Vec<StructureException>, StorageError>"
+      # Every one not withdrawn, in the order granted, the expired ones marked.
     recorded_in:
-      signature: "(conn, project: &ProjectId, version: Option<StructureVersion>, additions: Option<&str>) -> Result<EffectiveStandards, StorageError>"
+      signature: "(conn, project: &ProjectId, pin: &StandardsPin) -> Result<EffectiveStandards, StorageError>"
       # What a turn recorded. No version, from before Shadows kept one, reads as the
       # project's. A number the library never held keeps its number over the bundled text.
+      # Its exceptions are read whatever became of them since.
     choice_in:
       signature: "(conn, project: &ProjectId) -> Result<StructureChoice, StorageError>"
     current_in:
@@ -151,9 +173,10 @@ shared_in_transaction:
   effective_in: "Design's stage, map and layout reads and Harness opening use the caller's snapshot."
   recorded_in: "Design's proposals and Turns' invocation lookup resolve a turn's pin."
   choice_in: "Design reads it beside the map."
+  exceptions_in: "Design serves them with the project's structure."
 
 called_by_other_services:
-  standards: "Turns records the structure's version and the additions id at turn start."
+  standards: "Turns records its pin at turn start."
 
 obligations:
   - rule: >
@@ -167,6 +190,13 @@ obligations:
       A choice names a version the library holds, else it writes nothing. It publishes
       ProjectStandardsSaved with the structure, the event readers of the standards follow.
     tested_by: [crates/core-standards/tests/structures.rs, structure_routes_open_the_library_and_move_a_project]
+  - rule: >
+      Only the person grants an exception: no tool of an agent reaches grant_exception. One
+      holds until the person withdraws it or its last day has passed; from then on it is
+      given to no agent. One whose layer the project's structure lacks is not given either,
+      and Design names it in `does_not_fit`. Each change publishes ProjectStandardsSaved
+      with the exception's id.
+    tested_by: [crates/core-standards/tests/exceptions.rs, an_exception_reaches_the_planner_once_and_so_does_its_end, an_exception_the_new_structure_has_no_layer_for_is_named_and_no_longer_given]
   - rule: >
       Bundled rules cannot be edited through any route or tool. Additions cannot repeat a
       part of the project's structure or refer to an unknown one. Invalid saves

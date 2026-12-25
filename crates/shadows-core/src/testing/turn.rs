@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 use core_db::CommandContext;
 use core_harness::Harness;
 use core_runtime::Runtime;
-use core_standards::{Standards, StructureVersion};
+use core_standards::{Standards, StandardsPin, StructureVersion};
 use core_threads::ThreadId;
 use core_turns::for_tests::{NewTurn, PlannerTurn, PlannerTurnRequest};
 use core_turns::{LiveHandles, OperationId, StartError};
@@ -42,11 +42,14 @@ pub fn turn_command(id: &str, thread: &ThreadId, prompt: &str, s: &TurnSettings)
 }
 
 /// What a project that chose no structure is held to.
-fn shipped_structure() -> &'static StructureVersion {
-    static VERSION: OnceLock<StructureVersion> = OnceLock::new();
-    VERSION.get_or_init(|| StructureVersion {
-        id: Standards::DEFAULT.into(),
-        number: Standards::base().version,
+fn shipped_standards() -> &'static StandardsPin {
+    static PIN: OnceLock<StandardsPin> = OnceLock::new();
+    PIN.get_or_init(|| StandardsPin {
+        version: Some(StructureVersion {
+            id: Standards::DEFAULT.into(),
+            number: Standards::base().version,
+        }),
+        ..StandardsPin::default()
     })
 }
 
@@ -72,8 +75,7 @@ pub fn new_turn<'a>(
         settings,
         prompt_version: Some(core_harness::Harness::prompt_version()),
         instructions_version: None,
-        standards_version: Some(shipped_structure()),
-        standards_additions_version: None,
+        standards: shipped_standards(),
         focus: None,
         dequeue: None,
         begun_by: core_harness::BegunBy::Person,

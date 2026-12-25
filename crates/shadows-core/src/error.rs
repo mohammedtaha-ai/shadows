@@ -400,7 +400,8 @@ impl From<core_instructions::InstructionsError> for CoreError {
 impl From<core_standards::StandardsError> for CoreError {
     fn from(error: core_standards::StandardsError) -> Self {
         match error {
-            core_standards::StandardsError::InvalidAdditions(message) => Self::Refused {
+            core_standards::StandardsError::InvalidAdditions(message)
+            | core_standards::StandardsError::InvalidException(message) => Self::Refused {
                 code: ErrorCode::InvalidCommand,
                 message,
             },

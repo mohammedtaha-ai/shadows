@@ -268,7 +268,7 @@ shapes:
     note: Requested and observed harness metadata; unknown fields stay null.
   InvocationVersions:
     source: model.rs
-    note: Recorded prompt, instructions, structure and additions versions.
+    note: Recorded prompt and instructions versions, and the standards pin (structure, additions, exceptions).
   NewInvocation:
     source: model.rs
     note: Borrowed input for the atomic invocation write. `account` is the one the turn runs on.
@@ -777,7 +777,7 @@ shared_in_transaction:
   invocations_in: "Turns enriches an operation list with bounded batches in its read snapshot, including planning context state."
   invocation_versions_in: "Turns reads recorded versions while composing delivered context from Threads and Operations."
   invocation_model_in: "Plans reads model and harness provenance without SQL into Harness tables."
-  invocation_standards_in: "The recorded structure version, absent on a turn from before Shadows kept one, and the additions id; missing invocation is NotFound(invocation). Turns and Design read it."
+  invocation_standards_in: "The recorded StandardsPin: the structure version, absent on a turn from before Shadows kept one, the additions id and the exceptions' ids; missing invocation is NotFound(invocation). Turns and Design read it."
   invocation_usage_in: "Turns composes AYLUL routing with operation thread and measured usage."
 
 
@@ -897,7 +897,8 @@ obligations:
       Standards::effective_in supplies the opening standards; Turns::standards_for_invocation_in
       resolves the recorded pin through Standards in one read snapshot.
       Effective standards reach the session at opening, then once after each
-      change of the project's structure, its version or its additions, between turns. A Claude fork keeps its
+      change of the project's structure, its version, its additions or the exceptions that
+      hold, between turns. A Claude fork keeps its
       parent's prompt, so it receives them even before it has an invocation of
       its own; a Codex fork's `thread/fork` takes them as its developer
       instructions, so it heard its opening as a new thread did and its first
@@ -907,8 +908,8 @@ obligations:
       Every person's prompt ends
       with the stage line, including Send now.
       The Planner's standards text names the structure with its version, each of its kinds
-      with its presence (`required`, `waivable with a reason` or `optional`) and its rules.
-      It carries no contract template.
+      with its presence (`required`, `waivable with a reason` or `optional`), its rules and
+      the exceptions that hold. It carries no contract template.
     tested_by:
       - a_session_opens_with_the_effective_standards
       - changed_standards_reach_the_next_turn_once
@@ -916,6 +917,7 @@ obligations:
       - a_thread_from_before_the_standards_gets_them_once
       - every_turn_ends_with_the_stage_line
       - a_pending_turn_delivers_the_standards_version_it_recorded
+      - an_exception_reaches_the_planner_once_and_so_does_its_end
       - send_now_steers_the_running_turn_after_its_streamed_text
   - rule: >
       Harness availability. `open_session` and `change_model` check

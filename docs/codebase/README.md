@@ -433,9 +433,11 @@ pattern to follow, not merely an example.
 | `crates/core-standards/src/shipped.rs` | parsing the bundled structures | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/changes.rs` | what a newer version of a structure changes, in sentences | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/validation.rs` | project additions validation | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/exceptions.rs` | granting or withdrawing an exception to a project's structure | `crates/core-standards/contract.yaml` |
 | `crates/core-design/src/stage.rs` | a project's stage from its workspace | `crates/core-design/src/stage.rs` |
 | `crates/core-standards/src/store/` | immutable additions persistence | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/store/structures.rs` | the library's versions with each project's choice | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/store/exceptions.rs` | persistence of a project's exceptions | `crates/core-standards/contract.yaml` |
 | `crates/core-turns/src/store/standards.rs` | invocation standards selection | `crates/core-turns/contract.yaml` |
 | `crates/core-design/src/store/stage.rs` | reading a project's stage inputs | `crates/core-design/src/store/stage.rs` |
 | `crates/core-design/src/store/outcomes.rs` | snapshot reads of outcomes | `crates/core-design/src/store/outcomes.rs` |

@@ -1,5 +1,6 @@
 //! Immutable project standards additions over the shared storage handle.
 
+mod exceptions;
 mod structures;
 
 use super::{EffectiveStandards, Standards, StandardsAdditions, StandardsAdditionsVersion};
@@ -39,7 +40,7 @@ impl StandardsStore {
                     {
                         return load_version(conn, &id).await;
                     }
-                    let base = structures::base_in(conn, &project).await?;
+                    let base = structures::alone_in(conn, &project).await?.base;
                     Standards::validate(&content, &base).map_err(StorageError::Constraint)?;
                     Projects::require_live_in(conn, &project).await?;
                     let last: i64 = sqlx::query_scalar(

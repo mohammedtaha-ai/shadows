@@ -48,9 +48,8 @@ pub struct NewTurn<'a> {
     pub prompt_version: Option<&'a str>,
     /// The project's current `planner_instructions_version` id, if it has one.
     pub instructions_version: Option<&'a str>,
-    /// The structure's version and the additions id selected for this turn.
-    pub standards_version: Option<&'a core_standards::StructureVersion>,
-    pub standards_additions_version: Option<&'a str>,
+    /// What the project is held to as this turn starts.
+    pub standards: &'a core_standards::StandardsPin,
     /// The task the person points at, kept with their message.
     pub focus: Option<&'a Focus>,
     /// The waiting message this turn sends, taken in the same transaction.
@@ -137,8 +136,7 @@ impl super::TurnsStore {
         let versions = (
             turn.prompt_version.map(str::to_owned),
             turn.instructions_version.map(str::to_owned),
-            turn.standards_version.cloned(),
-            turn.standards_additions_version.map(str::to_owned),
+            turn.standards.clone(),
         );
         let invocation = [
             turn.role,
@@ -215,7 +213,6 @@ impl super::TurnsStore {
                                 prompt: versions.0,
                                 instructions: versions.1,
                                 standards: versions.2,
-                                additions: versions.3,
                             },
                             snapshot: snapshot.as_ref(),
                             account: account.as_ref(),

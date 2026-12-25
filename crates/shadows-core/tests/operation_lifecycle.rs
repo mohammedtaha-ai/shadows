@@ -699,8 +699,7 @@ impl Limits {
             settings: &settings,
             prompt_version: None,
             instructions_version: None,
-            standards_version: None,
-            standards_additions_version: None,
+            standards: &Default::default(),
             focus: None,
             dequeue: None,
         };

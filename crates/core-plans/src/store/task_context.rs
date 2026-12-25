@@ -187,6 +187,12 @@ impl PlansStore {
                 structure: layout.structure,
                 base: layout.standards_base,
                 additions: layout.standards_additions,
+                exceptions: (layout.exceptions.into_iter())
+                    .filter(|exception| {
+                        let mut writes = ownership.writes.iter();
+                        writes.any(|scope| exception.reaches(&scope.path))
+                    })
+                    .collect(),
             },
             map_revision: layout.map_revision,
             outcomes,

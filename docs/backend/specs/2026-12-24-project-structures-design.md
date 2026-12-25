@@ -6,9 +6,10 @@ the details.
 A **structure** says how a project's code is divided: its part kinds, the layers in each, which layer may
 use which, and the rules.
 
-**Built so far:** the four shipped structures with their versions, and a project's choice of one. Nothing
-checks the code against it yet: agents read it and are trusted. Writing or changing a structure, the survey,
-the layer check and import and export are not built.
+**Built so far:** the four shipped structures with their versions, a project's choice of one, and the
+exceptions a person grants. Nothing checks the code against it yet: agents read it and are trusted. Writing
+or changing a structure, the survey, the layer check, an agent's asking for an exception, and import and
+export are not built.
 
 ## What a person gets
 
@@ -41,7 +42,16 @@ the layer check and import and export are not built.
 - Only imports the attempt added can refuse it. What an existing project already breaks is listed for the
   person and blocks nothing. An import Shadows cannot resolve is never a violation.
 - **An exception** is the person's: a file or folder, the layer it may use, and why. An agent asks for one;
-  only the person grants it. It is shown with the structure and can be withdrawn.
+  only the person grants it. It is shown with the structure and can be withdrawn. The Planner is given every
+  one that holds, and an executor those its task's files reach. One for a layer the project's structure does
+  not have is given to nobody and is listed with what does not fit.
+
+  > **OPEN — an exception that ends.** Built, and an addition to what was approved: an exception may name its
+  > end, either the last day it holds (in UTC) or, in words, what has to happen first. After its last day it
+  > is still shown, marked expired, and no agent is given it. Shadows cannot tell whether a condition in words
+  > is met, so that one holds until the person withdraws it. Closed by Mohammed: keep both, keep the date
+  > alone, or drop the end.
+
 - A project may be set to warn instead of refuse. The default is refuse.
 
 ## Shape
@@ -68,12 +78,18 @@ the layer check and import and export are not built.
 
 ## API
 
-Built: `GET /api/structures`, `GET /api/structures/{id}`, `GET` and `PUT /api/projects/{id}/structure`, and
-the name in `GET /api/projects/{id}/standards`. What is not built is left out of their answers rather than
-served as a constant: `shipped`, `archived`, `enforce` and `violations`. In the list, `parts` and `layers`
-are counts of the newest version. The project's answer also holds `does_not_fit`, one line for each thing of
-its map and additions the structure has no place for:
-`{what: missing_kind|unknown_kind|unknown_layer|missing_layer|unknown_rule|repeated_addition|added_rule, ...}`.
+Built: `GET /api/structures`, `GET /api/structures/{id}`, `GET` and `PUT /api/projects/{id}/structure`, `POST`
+and `DELETE` for its exceptions, and the name in `GET /api/projects/{id}/standards`. What is not built is left
+out of their answers rather than served as a constant: `shipped`, `archived`, `enforce` and `violations`. In
+the list, `parts` and `layers` are counts of the newest version. The project's answer also holds
+`does_not_fit`, one line for each thing of its map, additions and exceptions the structure has no place for:
+`{what: missing_kind|unknown_kind|unknown_layer|missing_layer|unknown_rule|repeated_addition|added_rule|unknown_exception, ...}`.
+
+The exceptions come with the project's structure, not from a list of their own, and every change of one
+answers with that structure: `exceptions: [{id, path, to_layer, reason, granted_by, ends, state, created_at}]`,
+where `to_layer` is `part.layer`, `state` is `granted` or `expired`, and `ends` is null, `{"on": "YYYY-MM-DD"}`
+or `{"when": "words"}`. `POST` takes `ends` too; `DELETE` takes `?command_id=`. The list, `asked` and `answer`
+below wait for the first agent that can ask.
 
 ```text
 GET    /api/structures                       [{id, name, about, shipped, latest, parts, layers, used_by:[{project_id,name,number}], archived}]

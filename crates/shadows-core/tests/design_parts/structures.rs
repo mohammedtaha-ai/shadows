@@ -191,6 +191,36 @@ async fn a_waiting_map_is_outdated_once_the_structure_changes() {
 }
 
 #[tokio::test]
+async fn an_exception_the_new_structure_has_no_layer_for_is_named_and_no_longer_given() {
+    let f = Fixture::new().await;
+    let grant = shadows_core::ExceptionGrant {
+        path: "legacy".into(),
+        to_layer: "database.schema".into(),
+        reason: "Until it is rewritten".into(),
+        ends: None,
+    };
+    let standards = f.core.standards();
+    standards
+        .grant_exception("grant".into(), &f.p, grant)
+        .await
+        .unwrap();
+    let given = f.core.design().layout(&f.p).await.unwrap().exceptions;
+    assert_eq!(given.len(), 1);
+
+    f.choose("react").await;
+    let now = f.core.design().project_structure(&f.p).await.unwrap();
+    let expected = Misfit::UnknownException {
+        exception_id: now.exceptions[0].id.clone(),
+        path: "legacy".into(),
+        to_layer: "database.schema".into(),
+    };
+    assert_eq!(now.does_not_fit, vec![expected]);
+    let given = f.core.design().layout(&f.p).await.unwrap().exceptions;
+    assert_eq!(given.len(), 0);
+    f.close().await;
+}
+
+#[tokio::test]
 async fn changing_the_structure_names_what_no_longer_fits_and_changes_no_part() {
     let f = Fixture::new().await;
     let proposal = f.propose(full_map(), &["frontend"]).await.unwrap();

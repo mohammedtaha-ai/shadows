@@ -21,14 +21,17 @@ impl DesignStore {
                 .bind(project.as_str())
                 .fetch_optional(&mut *tx)
                 .await?;
+        let exceptions = Standards::exceptions_in(&mut tx, project).await?;
         tx.commit().await?;
         let parts = MapVersionsRows::views(&rows, &contents);
+        let mapped = map.unwrap_or(0) > 0;
         Ok(ProjectStructure {
             structure: choice.structure,
             number: choice.number,
             latest: choice.latest,
             newer: choice.newer,
-            does_not_fit: Misfit::between(&parts, map.unwrap_or(0) > 0, &waived, &standards),
+            does_not_fit: Misfit::between(&parts, mapped, &waived, &standards, &exceptions),
+            exceptions,
         })
     }
 }
