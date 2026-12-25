@@ -3,7 +3,7 @@
 import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, Map, Workflow } from 'lucide-react'
+import { ChevronRight, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import type { PlanListing } from '@/api/workflows'
 import { plansQuery } from '@/api/workflows'
@@ -24,9 +24,6 @@ export function WorkflowList({ projectId, selected }: { projectId: string; selec
 
   return (
     <div className="space-y-0.5">
-      <Link to="/projects/$projectId/map" params={{ projectId }} className={listRow(false)} activeProps={{ 'aria-current': 'page', className: listRow(true) }}>
-        <Map className="size-4 text-muted-foreground" aria-hidden />{t('map')}
-      </Link>
       <p className="px-2.5 pt-1.5 pb-0.5 text-xs text-muted-foreground">{t('workflows')}</p>
       <ReadLine read={list} narrow className="px-2.5 py-1" />
       {isPending && <SkeletonContent label={t('loadFlows')} className="px-2.5" />}

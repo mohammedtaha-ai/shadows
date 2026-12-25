@@ -3,8 +3,8 @@
 import { cn } from 'cn'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
 import {
-  Activity, Archive, Blocks, Bot, Clock, Ellipsis, Handshake, LayoutDashboard, LibraryBig, Map, Orbit, PencilRuler, Plug, Plus,
-  Route, Search, Settings, Sun, X,
+  Archive, Blocks, Bot, Clock, Ellipsis, LayoutDashboard, LibraryBig, Orbit, PencilRuler, Plug, Plus, Route, Search, Settings,
+  Sun, X,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Project } from '@/api/projects'
@@ -217,15 +217,6 @@ function ProjectPages({ project }: { project: Project }) {
           </DropdownMenuSub>
         )
       })}
-      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/map" params={params} />}>
-        <Map aria-hidden />{t('map')}
-      </DropdownMenuLinkItem>
-      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/agreements" params={params} />}>
-        <Handshake aria-hidden />{t('agreements')}
-      </DropdownMenuLinkItem>
-      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/state" params={params} />}>
-        <Activity aria-hidden />{t('projectState')}
-      </DropdownMenuLinkItem>
       <DropdownMenuLinkItem render={<Link to="/projects/$projectId/settings" params={params} search={{ section: 'environment' }} />}>
         <Blocks aria-hidden />{t('environment')}
       </DropdownMenuLinkItem>
