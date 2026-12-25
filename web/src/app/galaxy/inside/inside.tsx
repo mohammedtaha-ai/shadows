@@ -60,7 +60,8 @@ export function Inside({ projectId, model, scope, width, selected, filter, onSel
   }, [model, node, facts, width])
 
   const drawn: Drawn = {
-    projectId, selected, lit, focus, hover, select: onSelect, open: onOpen,
+    // A page lists what is linked by name; only a drawing needs it lit.
+    projectId, selected, lit: drawing ? lit : null, focus, hover, select: onSelect, open: onOpen,
     faded: n => n.id !== CORE_ID && !matches(filter, n),
   }
   const error = details.error ?? state.error ?? standards.error ?? elements.error

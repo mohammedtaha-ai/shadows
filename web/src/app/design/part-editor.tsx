@@ -186,7 +186,7 @@ export function PartEditor({ projectId, saved, places, inside, onCreated }: {
         <p>{p.current ? 'Current' : 'Historical'} · {p.plan_state} · {p.binding.role} · contract v{p.binding.version}</p>
       </div>)}
     </section>}
-    <div className="sticky -bottom-4 -mx-4 -mb-4 space-y-2 border-t border-border bg-card px-4 py-3">
+    <div className="sticky bottom-0 space-y-2 border-t border-border bg-card py-3">
       <Button size="sm" onClick={submit} disabled={!draft.title.trim() || !dirty || save.isPending || reloading || (!base && createRevision === undefined)}>{base ? 'Save part' : 'Create'}</Button>
       {save.error && <ErrorLine error={save.error} />}{reloadError && <ErrorLine error={reloadError} />}
       {plans.error && <ErrorLine error={plans.error} />}

@@ -5,7 +5,7 @@ import {
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from '@xyflow/react'
 import { Maximize, Minus, Plus } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { THEME } from '../../workflows/flow-theme'
 import { CardFace } from './cards'
 import type { Card, Drawing, Line, Placed } from './place'
@@ -47,6 +47,8 @@ export function Canvas({ drawing, label }: { drawing: Drawing; label: string }) 
 }
 
 const PAD = 16
+// The page's own sky shows behind the cards.
+const SURFACE = { ...THEME, '--xy-background-color': 'transparent' } as CSSProperties
 
 function Surface({ drawing, label }: { drawing: Drawing; label: string }) {
   const { focus, selected } = useDrawn()
@@ -128,7 +130,7 @@ function Surface({ drawing, label }: { drawing: Drawing; label: string }) {
         else return
         event.preventDefault()
       }}>
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} style={THEME} onInit={() => { home(); reveal(selected, 0) }}
+      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} style={SURFACE} onInit={() => { home(); reveal(selected, 0) }}
         minZoom={0.15} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
         panOnScroll zoomOnDoubleClick={false} proOptions={{ hideAttribution: true }}
         translateExtent={[[-drawing.width, -200], [drawing.width * 2, drawing.height + 400]]} />
