@@ -11,6 +11,7 @@ import { ApiError } from '@/api/error'
 import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { adrift } from '../focus-return'
+import { ReadLine } from '../read-line'
 import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
 import { kindLabels, waitingIdentity, type Say } from './waiting-item'
@@ -100,7 +101,7 @@ function ProjectWaiting({ projectId, asked }: {
         {current && waits && <p aria-live="polite" className="text-sm text-muted-foreground">{t('position', { index: index + 1, total: items.length })}</p>}
       </header>
       {query.isPending && <p role="status">{t('loadingProposals')}</p>}
-      {query.error && <ErrorLine error={query.error} />}
+      <ReadLine read={query} unread={t('proposalsUnread')} />
       {stale ? <p role="alert" className="text-sm text-destructive-foreground">{t('decisionChanged')}</p>
         : error && <ErrorLine error={error} />}
       <div ref={place} tabIndex={-1} className="outline-none">

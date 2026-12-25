@@ -53,6 +53,22 @@ it('declines_the_selected_decision_revision_then_shows_the_next_item', async () 
   await until(() => a.text().includes('Ship the terminal tool') && a.text().includes('1 of 1'))
 })
 
+it('a_list_that_could_not_be_read_says_so_and_reads_again_when_asked', async () => {
+  let lost = true
+  const a = app = await startApp('/projects/p1/waiting', {
+    ...answers(),
+    'GET /api/projects/p1/waiting': () => lost
+      ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 })
+      : Response.json({ items: [waitingDecision], answered: [] }),
+  })
+  await until(() => document.querySelector('main [role="alert"]') !== null)
+  expect(a.text()).not.toContain('No proposal is waiting for you.')
+  lost = false
+  act(() => a.button('Retry')?.click())
+  await until(() => a.text().includes('Choose SQLx'))
+  expect(document.querySelector('main [role="alert"]')).toBeNull()
+})
+
 it('empty_says_nothing_waits', async () => {
   const a = app = await startApp('/projects/p1/waiting', answers())
   await until(() => a.text().includes('No proposal is waiting for you.'))
