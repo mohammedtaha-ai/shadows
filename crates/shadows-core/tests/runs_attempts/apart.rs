@@ -503,6 +503,7 @@ async fn a_permission_that_ends_stops_its_agent() {
         .grant_direct("g1".into(), request(None))
         .await
         .unwrap();
+    let (planner, _) = stops::planner_answers(&f, "judge").await;
     f.hold();
     let attempt = f.start_apart("s1", 3).await.unwrap();
     assert_eq!(attempt.mode, Mode::Direct);
@@ -515,6 +516,14 @@ async fn a_permission_that_ends_stops_its_agent() {
         f.state_of(&attempt).await.state != AttemptState::Running
     })
     .await;
-    assert_eq!(f.state_of(&attempt).await.state, AttemptState::Stopped);
+    let stopped = f.state_of(&attempt).await;
+    assert_eq!(stopped.state, AttemptState::Stopped);
+    let why = stopped.reason.expect("Shadows says why it stopped it");
+    // Nobody pressed Stop, so the idle Planner hears it at once.
+    until("the Planner was told", async || {
+        let entries = f.core.threads().entries(&planner).await.unwrap();
+        entries.iter().any(|entry| entry.body.contains(&why))
+    })
+    .await;
     f.finish().await;
 }

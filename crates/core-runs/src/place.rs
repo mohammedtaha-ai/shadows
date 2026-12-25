@@ -583,7 +583,8 @@ impl Runs {
                     _ => {}
                 }
             }
-            if let Err(error) = runs.stop(&attempt.id).await {
+            let why = "the permission to write in the project's folder ended";
+            if let Err(error) = runs.stop_for_reason(&attempt.id, why).await {
                 tracing::error!(attempt = %attempt.id, %error, "runs.permission_stop_failed");
             }
         });

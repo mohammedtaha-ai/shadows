@@ -420,6 +420,7 @@ impl Runs {
                 mode: recipient.invocation.requested_mode,
                 effort: recipient.invocation.requested_effort,
                 card: serde_json::to_value(card)?,
+                waits: false,
             };
             Some(serde_json::to_string(&intent)?)
         } else {

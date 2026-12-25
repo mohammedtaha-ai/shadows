@@ -239,7 +239,8 @@ export async function startTurn(
 
 export type Queued = components['schemas']['Queued']
 
-export type QueuedMessage = components['schemas']['QueuedMessage']
+/** A notice that `waits` starts no turn: the conversation's next one tells it. */
+export type QueuedMessage = components['schemas']['QueuedMessage'] & { notice?: { waits?: boolean } | null }
 
 export type SentNow = components['schemas']['SentNow']
 

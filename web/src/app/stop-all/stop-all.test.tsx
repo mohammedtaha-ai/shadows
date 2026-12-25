@@ -141,18 +141,3 @@ it('stops the answer of a task that has committed, and leaves its attempt as it 
   await until(() => row('Paint')!.textContent!.includes('Stopped'))
   expect(stops()).toEqual(['POST /api/operations/op-e1/stop'])
 })
-
-it('stops the tasks of a project before their Planner, whom each stop tells', async () => {
-  let answer: (response: Response) => void = () => {}
-  await open([stands(projectFixture, { working: [talk('t1', 'Count the parts'), works('Paint', { started_at: began, at: task(1) })] })], {
-    'GET /api/projects/p1/executions': [attempt('running')],
-    'POST /api/attempts/a1/stop': () => new Promise<Response>(resolve => { answer = resolve }),
-    'GET /api/threads/t1/operations': [turn('t1')], 'POST /api/operations/op-t1/stop': ended('t1'),
-  })
-  press('Stop (2)')
-  await until(() => stops().length > 0)
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-  expect(stops()).toEqual(['POST /api/attempts/a1/stop'])
-  await act(async () => answer(Response.json(attempt('stopped'))))
-  await until(() => stops().length === 2)
-})

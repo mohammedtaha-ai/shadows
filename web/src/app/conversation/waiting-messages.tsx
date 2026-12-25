@@ -82,7 +82,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
               <span dir="auto" className="font-medium text-foreground">
                 {noticeTitle(readAgentNotice(m.notice.card), say)}
               </span>
-              <span className="text-muted-foreground">{t('waitingForPlanner')}</span>
+              <span className="text-muted-foreground">{t(m.notice.waits ? 'waitingForTurn' : 'waitingForPlanner')}</span>
               {m.last_error != null && (
                 <span className="text-destructive-foreground">{m.last_error}</span>
               )}

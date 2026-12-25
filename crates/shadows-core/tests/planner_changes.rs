@@ -431,6 +431,7 @@ async fn a_question_left_waiting_by_an_earlier_version_ends_without_a_turn() {
     let notice = shadows_core::Notice {
         executor: None,
         card: serde_json::json!({ "kind": "project_change", "paths": ["old.sh"] }),
+        waits: false,
     };
     let asked = w.message("project_change:1", "You changed these project files");
     w.core

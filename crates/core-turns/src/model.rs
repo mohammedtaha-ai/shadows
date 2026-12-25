@@ -43,6 +43,16 @@ pub struct Notice {
     /// The facts the conversation draws, as the sender shaped them.
     #[schema(value_type = Object)]
     pub card: serde_json::Value,
+    /// It starts no turn: the thread's next one tells it, whoever starts that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waits: bool,
+}
+
+impl QueuedMessage {
+    /// It is told with the thread's next turn and starts none.
+    pub(crate) fn waits(&self) -> bool {
+        self.notice.as_ref().is_some_and(|notice| notice.waits)
+    }
 }
 
 impl Notice {

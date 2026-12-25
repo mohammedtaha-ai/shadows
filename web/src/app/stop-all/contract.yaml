@@ -32,8 +32,8 @@ rules:
       answer its executor gives, so that turn is stopped: the attempt's route would close the session its
       judge still needs.
   - rule: >
-      A project's tasks stop before its Planner. Core tells a Planner of each task the person stopped, and an
-      idle one begins a turn on it, while one that works leaves the message unsent when it is stopped.
+      Everything chosen is asked to stop at once. No turn begins because of it: Core tells a Planner of a task the
+      person stopped in the next turn it has, and the dialog says so while a task is listed.
 
 known_gaps:
   - A check has no route to stop it, and the reading of what stands does not list it.

@@ -495,6 +495,7 @@ async fn a_notice_waits_on_a_busy_planner_in_the_executors_name() {
     let notice = shadows_core::Notice {
         executor: Some(executor.clone()),
         card: serde_json::json!({ "task": 3, "attempt": 1, "outcome": "committed" }),
+        waits: false,
     };
     let turns = f.core.turns();
     let waiting = |queued| match queued {

@@ -253,18 +253,24 @@ impl RunsStore {
         Ok(self.storage.reader().begin().await?)
     }
 
-    /// Settles a person's Stop and records its notice obligation atomically.
-    pub async fn finish_owed(&self, id: &AttemptId) -> Result<bool, RunsError> {
+    /// Settles the Stop of an attempt and records its notice obligation atomically. `why` is
+    /// Shadows' reason for its own Stop; without one, the person stopped it.
+    pub async fn finish_owed(
+        &self,
+        id: &AttemptId,
+        why: Option<&'static str>,
+    ) -> Result<bool, RunsError> {
         let (id, ts) = (id.clone(), Storage::now());
+        let by = why.map_or_else(|| Actor::user("local"), |_| Actor::system());
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     let moved = sqlx::query(
-                "UPDATE run_attempts SET state='stopped', reason=NULL, ended_at=?, notice_due=1
+                "UPDATE run_attempts SET state='stopped', reason=?, ended_at=?, notice_due=1
                  WHERE id=? AND state='running' AND conflict_json IS NULL",
-            ).bind(&ts).bind(id.as_str()).execute(&mut *conn).await?;
+            ).bind(why).bind(&ts).bind(id.as_str()).execute(&mut *conn).await?;
                     if moved.rows_affected() == 1 {
-                        attempt_progress_in(conn, &id, Actor::user("local"), &ts).await?;
+                        attempt_progress_in(conn, &id, by, &ts).await?;
                     }
                     Ok(moved.rows_affected() == 1)
                 })

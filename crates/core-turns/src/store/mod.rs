@@ -1,5 +1,6 @@
 mod changes;
 mod images;
+mod news;
 mod operation;
 mod operation_read;
 mod questions;

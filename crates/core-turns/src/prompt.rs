@@ -19,6 +19,8 @@ pub struct PromptParts {
     pub stage: String,
     pub focus: Option<String>,
     pub continue_plan: Option<String>,
+    /// News that waited for this turn, each as its sender wrote it.
+    pub news: Vec<String>,
     /// What is asked about files that changed with no reason given.
     pub unexplained: Option<String>,
 }
@@ -29,14 +31,14 @@ pub struct Prompt {
     /// A command went without the changes or the planning context, so the session has still to
     /// hear them.
     pub withholds: bool,
-    /// It carries `PromptParts::unexplained`.
-    pub asks: bool,
+    /// It carries `PromptParts::news` and `PromptParts::unexplained`; a command goes without.
+    pub tells: bool,
 }
 
 impl Prompt {
     /// Orders the person's text, images, changes since the session last heard,
-    /// the planning context, focus, the selected plan, the unexplained files,
-    /// then the stage line.
+    /// the planning context, focus, the selected plan, the news, the unexplained
+    /// files, then the stage line.
     pub fn compose(parts: PromptParts) -> Prompt {
         let PromptParts {
             planning,
@@ -46,21 +48,22 @@ impl Prompt {
             stage,
             focus,
             continue_plan,
+            news,
             unexplained,
         } = parts;
         if images.is_empty() && Self::is_command(&text) {
             return Prompt {
                 blocks: vec![PromptBlock::Text(text.trim_start().to_string())],
                 withholds: changes.is_some() || planning.is_some(),
-                asks: false,
+                tells: false,
             };
         }
-        let asks = unexplained.is_some();
         let context = changes
             .into_iter()
             .chain(planning)
             .chain(focus)
             .chain(continue_plan)
+            .chain(news)
             .chain(unexplained)
             .chain(std::iter::once(stage))
             .filter(|part| !part.is_empty())
@@ -68,7 +71,7 @@ impl Prompt {
         Prompt {
             blocks: Self::blocks(text, images, context),
             withholds: false,
-            asks,
+            tells: true,
         }
     }
 

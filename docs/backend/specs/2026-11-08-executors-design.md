@@ -225,6 +225,11 @@ diagram above, §8 "The Planner on a failure", §12.4, §10 slice 3). D7 and D9 
   person's, and Grants refuses any approval (vision, map, roadmap, plan) in a turn that holds no
   message from the person. A waiting notice cannot be removed from the queue
   (`QUEUED_NOTICE_KEPT`); the person's own waiting messages can.
+  **Changed on this branch, 2026-12-25; Mohammed has not reviewed it.** That the person stopped
+  an attempt starts no turn: whoever stops what works does not ask for the next thing to begin.
+  The Planner hears it inside the next turn it has. An attempt that ended by itself, was cut by a
+  restart, or was stopped by Shadows, as when a permission to write in the project's folder ends,
+  is told at once as before.
 - **A committed attempt waits for the judgment.** Its session stays open and its `writes` stay
   held until the task is marked done or the attempt is stopped. This replaces "a committed
   attempt holds its scope until its turn has ended".

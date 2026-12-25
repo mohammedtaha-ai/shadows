@@ -17,6 +17,7 @@ fn parts(text: &str) -> PromptParts {
         stage: "stage".into(),
         focus: Some("focus".into()),
         continue_plan: Some("plan".into()),
+        news: vec!["news".into()],
         unexplained: None,
     }
 }
@@ -25,7 +26,7 @@ fn parts(text: &str) -> PromptParts {
 fn a_slash_command_is_sent_as_one_block() {
     let prompt = Prompt::compose(parts("/context"));
     assert_eq!(prompt.blocks, texts(&["/context"]));
-    assert!(prompt.withholds);
+    assert!(prompt.withholds && !prompt.tells, "the news is still owed");
     assert_eq!(Prompt::steered("/context", "stage"), "/context");
 
     for typed in [" /context", "\n/context", "  \n/context"] {
@@ -47,9 +48,9 @@ fn a_normal_turn_orders_its_blocks_and_withholds_nothing() {
     let prompt = Prompt::compose(parts("hello"));
     assert_eq!(
         prompt.blocks,
-        texts(&["hello", "changed", "focus", "plan", "stage"])
+        texts(&["hello", "changed", "focus", "plan", "news", "stage"])
     );
-    assert!(!prompt.withholds);
+    assert!(!prompt.withholds && prompt.tells);
     assert_eq!(Prompt::steered("hello", "stage"), "hello\n\nstage");
 
     assert_eq!(
@@ -66,6 +67,7 @@ fn a_normal_turn_orders_its_blocks_and_withholds_nothing() {
             "changed",
             "focus",
             "plan",
+            "news",
             "stage"
         ])
     );
@@ -74,7 +76,7 @@ fn a_normal_turn_orders_its_blocks_and_withholds_nothing() {
     let empty = Prompt::compose(parts(""));
     assert_eq!(
         empty.blocks,
-        texts(&["", "changed", "focus", "plan", "stage"])
+        texts(&["", "changed", "focus", "plan", "news", "stage"])
     );
     assert_eq!(Prompt::steered("", ""), "");
 }

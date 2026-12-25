@@ -259,6 +259,8 @@ shapes:
     # Shadows/shadows); the card (an object the sender shapes) is drawn.
     executor: Option<ThreadId>
     card: serde_json::Value
+    # It starts no turn: the thread's next one tells it. Absent when false.
+    waits: bool
   Queued:
     # What queueing answers, tagged "status": Waiting { message } or
     # Started { operation_id } when the thread was idle.
@@ -405,6 +407,11 @@ functions:
       # once with `send_queued`; ThreadBusy or QueuedMessageGone leaves it Waiting,
       # any other refusal is recorded as its last_error and answered. The turn's
       # prompt entry (and a steered one) has author Executor/<thread> and the card.
+      # One that `waits` is only written, and `send_next` passes it over.
+      # PlannerTurn::start reads those rows (store/news.rs, waiting_news), puts
+      # their texts before the unexplained files, and once the turn is Running
+      # takes each from the queue as an entry of that turn (news_told,
+      # QueuedMessageSent "with_turn"). A lone slash command tells none.
     ask:
       signature: "(&self, thread: &ThreadId, question: String, options: Vec<QuestionOption>) -> Result<QuestionId, TurnsError>"
       # person_ask. Trimmed, the question is 1 to 500 characters, 2 to 5
@@ -791,6 +798,8 @@ obligations:
     tested_by: [what_the_person_changes_meanwhile_is_not_the_agents]
   - rule: An executor's notice waits on a busy Planner with its notice, under the executor's principal, and the person cannot remove it while their own messages stay removable.
     tested_by: [a_notice_waits_on_a_busy_planner_in_the_executors_name]
+  - rule: A notice that waits starts no turn, is told once with the thread's next turn whoever starts it, and is an entry of that turn; it is not counted among the messages behind a turn.
+    tested_by: [the_persons_stop_starts_no_turn_and_is_told_with_their_next_message, a_slash_command_is_sent_as_one_block]
   - rule: Permission asks and answers become ordered entries; unfinished asks end refused and Planner refusal stays unchanged.
     tested_by: [permission_asked_and_answered_become_entries, an_open_ask_is_refused_at_finish, the_planner_refusal_entry_is_unchanged]
   - rule: >

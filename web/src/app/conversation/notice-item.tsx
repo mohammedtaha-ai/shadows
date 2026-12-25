@@ -27,9 +27,9 @@ export function noticeName(card: AgentNotice | null, say: Say<ActivityKey> = eng
   return card === null ? say('executor') : 'message' in card ? say('taskAgent') : say('executorModel', { model: card.model })
 }
 
-/** The outcome as the header says it; a Stop is the person's own act. */
-function outcomeWord(outcome: AttemptNotice['outcome'], say: Say<ActivityKey>): string {
-  if (outcome === 'stopped') return say('stoppedByYou')
+/** The outcome as the header says it; a Stop with no reason is the person's own act. */
+function outcomeWord({ outcome, reason }: AttemptNotice, say: Say<ActivityKey>): string {
+  if (outcome === 'stopped') return say(reason == null ? 'stoppedByYou' : 'outcomeStopped')
   if (outcome === 'committed') return say('outcomeCommitted')
   // Core tells of an attempt that has not ended only to pass on its conflict.
   if (outcome === 'running') return say('outcomeConflict')
@@ -42,7 +42,7 @@ function outcomeWord(outcome: AttemptNotice['outcome'], say: Say<ActivityKey>): 
 export function noticeTitle(card: AgentNotice | null, say: Say<ActivityKey> = english): string {
   if (card === null) return say('executor')
   if ('message' in card) return say(card.reason != null ? 'noReplyFrom' : 'replyFrom', { task: taskLabel(card.task) })
-  return say('noticeTitle', { name: noticeName(card, say), task: taskLabel(card.task), attempt: card.attempt, outcome: outcomeWord(card.outcome, say) })
+  return say('noticeTitle', { name: noticeName(card, say), task: taskLabel(card.task), attempt: card.attempt, outcome: outcomeWord(card, say) })
 }
 
 function AgentReplyItem({ card }: { card: AgentReplyNotice }) {
@@ -133,7 +133,7 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
           <>
             {say('noticeHead', { name: noticeName(card, say), task: taskLabel(card.task), attempt: card.attempt })}{' '}
             <span className={cn(card.outcome === 'failed' && 'text-destructive', card.outcome === 'interrupted' && 'text-warning',
-              card.outcome === 'stopped' && 'text-muted-foreground')}>{outcomeWord(card.outcome, say)}</span>
+              card.outcome === 'stopped' && 'text-muted-foreground')}>{outcomeWord(card, say)}</span>
           </>
         )}
       </span>

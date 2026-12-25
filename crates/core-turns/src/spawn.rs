@@ -111,6 +111,13 @@ impl PlannerTurn {
             tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
             Vec::new()
         });
+        let news = store
+            .waiting_news(&thread_id)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::error!(parent: &span, %error, "planner.waiting_news_failed");
+                Vec::new()
+            });
         let prepared: Result<Prompt, String> = async {
             let facts = facts.map_err(|error| error.to_string())?;
             let planning = planning?;
@@ -130,6 +137,7 @@ impl PlannerTurn {
                 focus,
                 continue_plan,
                 planning: planning.as_ref().map(|context| context.text.clone()),
+                news: news.iter().map(|news| news.prompt.clone()).collect(),
                 unexplained: super::Turns::owed_block(&owed),
             });
             if !prompt.withholds
@@ -146,7 +154,7 @@ impl PlannerTurn {
         let Prompt {
             blocks,
             withholds,
-            asks,
+            tells,
         } = match prepared {
             Ok(prompt) => prompt,
             Err(reason) => {
@@ -251,8 +259,18 @@ impl PlannerTurn {
         // Only a started turn counts as heard, so the harness learns here
         // whether this one carried its changes or a command left them waiting.
         sessions.withhold(&thread_id, withholds);
-        if asks && let Err(error) = store.mark_asked(&thread_id, &owed).await {
+        // What could not be marked is told again by the next turn, which is better than never.
+        if tells
+            && !owed.is_empty()
+            && let Err(error) = store.mark_asked(&thread_id, &owed).await
+        {
             tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
+        }
+        if tells
+            && !news.is_empty()
+            && let Err(error) = store.news_told(&thread_id, &op_id, news).await
+        {
+            tracing::error!(parent: &span, %error, "planner.waiting_news_failed");
         }
         Self::watch_turn(
             TurnWatch {

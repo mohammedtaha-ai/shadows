@@ -1,5 +1,5 @@
 //! One job: stopping an attempt and waiting for its turn's confirmed end,
-//! for the person or a project agent.
+//! for the person, a project agent or Shadows itself.
 use crate::model::AttemptState;
 use crate::{Attempt, AttemptId, Runs, RunsError};
 use core_db::CommandContext;
@@ -17,6 +17,15 @@ impl Runs {
         Box::pin(self.stop_by(attempt, Stopper::Person)).await
     }
 
+    /// The same Stop by Shadows itself, for `why`, which the Planner hears at once.
+    pub(crate) async fn stop_for_reason(
+        &self,
+        attempt: &AttemptId,
+        why: &'static str,
+    ) -> Result<Attempt, RunsError> {
+        Box::pin(self.stop_by(attempt, Stopper::Shadows(why))).await
+    }
+
     async fn stop_by(&self, attempt: &AttemptId, by: Stopper) -> Result<Attempt, RunsError> {
         let current = self.inner.store.get(attempt).await?;
         if let Some(operation) = &current.operation_id {
@@ -30,14 +39,19 @@ impl Runs {
                 Err(error) => tracing::info!(%attempt, %error, "runs.stop_not_live"),
             }
         }
-        let owed = matches!(by, Stopper::Person) && self.inner.store.finish_owed(attempt).await?;
+        let by_agent = matches!(by, Stopper::Planner | Stopper::External);
+        let why = match by {
+            Stopper::Shadows(why) => Some(why),
+            _ => None,
+        };
+        let owed = !by_agent && self.inner.store.finish_owed(attempt, why).await?;
         if !owed {
             let moved = (self.inner.store)
                 .finish(attempt, AttemptState::Stopped, None)
                 .await?;
             // An agent's own Stop is answered to that agent, so its notice is settled with
             // nothing to send, or the author's wait would count the attempt pending.
-            if moved && !matches!(by, Stopper::Person) {
+            if moved && by_agent {
                 self.inner.store.mark_notice_sent(attempt).await?;
             }
         }
@@ -114,4 +128,6 @@ enum Stopper {
     Person,
     Planner,
     External,
+    /// For this reason.
+    Shadows(&'static str),
 }

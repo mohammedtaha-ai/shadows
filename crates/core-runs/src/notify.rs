@@ -5,9 +5,10 @@
 //! through `Turns::queue_notice` in the executor's name, with its card (an
 //! `AttemptNotice`) and the settings of that conversation's last turn:
 //! a busy Planner hears it when its turn ends, an idle one at once, and a
-//! restart does not lose it. Its command id names the attempt, so a repeat is
-//! a replay. A notice that cannot be sent never fails the attempt; the caller
-//! logs it.
+//! restart does not lose it. That the person stopped an attempt starts no
+//! turn: the Planner hears it in the next one it has. Its command id names the
+//! attempt, so a repeat is a replay. A notice that cannot be sent never fails
+//! the attempt; the caller logs it.
 //!
 //! Every notice is resolved once, saved before its first enqueue, and every
 //! retry sends that same payload: changed Planner settings or a later attempt
@@ -41,6 +42,9 @@ pub(crate) struct NoticeIntent {
     pub(crate) mode: String,
     pub(crate) effort: Option<String>,
     pub(crate) card: serde_json::Value,
+    /// It starts no turn: the Planner's next one tells it.
+    #[serde(default)]
+    pub(crate) waits: bool,
 }
 
 impl NoticeIntent {
@@ -68,6 +72,7 @@ impl NoticeIntent {
         let notice = Notice {
             executor,
             card: self.card,
+            waits: self.waits,
         };
         (self.planner, turn, notice)
     }
@@ -214,6 +219,7 @@ impl Runs {
             mode: recipient.invocation.requested_mode,
             effort: recipient.invocation.requested_effort,
             card: serde_json::to_value(&card)?,
+            waits: false,
         })
     }
 
@@ -380,7 +386,14 @@ impl Runs {
             mode: invocation.requested_mode,
             effort: invocation.requested_effort,
             card: serde_json::to_value(&card)?,
+            // Whoever stops what works does not ask for the next thing to begin.
+            waits: Self::stopped_by_person(attempt),
         }))
+    }
+
+    /// A Stop by anybody else, or on a conflict, has its reason.
+    fn stopped_by_person(attempt: &Attempt) -> bool {
+        attempt.state == AttemptState::Stopped && attempt.reason.is_none()
     }
 
     /// The ended notice's body and card from the attempt as it stands now, for the Planner
@@ -549,7 +562,9 @@ impl Runs {
                 )
             }
             AttemptState::Interrupted | AttemptState::Stopped => {
-                card.reason = None;
+                if attempt.state == AttemptState::Interrupted {
+                    card.reason = None;
+                }
                 let (files, left) = match Self::shares(attempt) {
                     true => (&card.left_files, "Uncommitted files in its writes"),
                     false => (&card.kept_files, "What it wrote, kept on its own branch"),
@@ -570,6 +585,11 @@ impl Runs {
                         "{head} was interrupted: Shadows stopped while it ran, and nothing \
                         was reported.\n{left}\n{last}Tell the person; start it again only if they \
                         ask. A new Start continues from these files."
+                    )
+                } else if let Some(why) = &attempt.reason {
+                    format!(
+                        "{head} was stopped by Shadows: {why}.\n{left}\n{last}Tell the person; \
+                        start it again only if they ask. A new Start continues from these files."
                     )
                 } else {
                     format!(
@@ -719,6 +739,7 @@ impl Runs {
                     mode: invocation.requested_mode,
                     effort: invocation.requested_effort,
                     card: serde_json::to_value(card)?,
+                    waits: false,
                 };
                 self.inner
                     .store

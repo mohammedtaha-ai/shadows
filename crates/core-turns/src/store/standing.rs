@@ -41,7 +41,9 @@ impl super::TurnsStore {
 
     pub async fn queued_counts(&self) -> Result<HashMap<ThreadId, u32>, TurnsError> {
         let rows: Vec<(String, u32)> = sqlx::query_as(
-            "SELECT thread_id, COUNT(*) FROM queued_message GROUP BY thread_id ORDER BY thread_id",
+            "SELECT thread_id, COUNT(*) FROM queued_message
+              WHERE COALESCE(json_extract(notice_json, '$.waits'), 0) = 0
+              GROUP BY thread_id ORDER BY thread_id",
         )
         .fetch_all(self.storage.reader())
         .await?;

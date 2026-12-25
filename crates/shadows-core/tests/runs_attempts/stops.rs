@@ -55,17 +55,68 @@ async fn a_second_restart_sends_no_second_interrupted_notice() {
     f.finish().await;
 }
 
+/// The plan's Planner answers one message, with settings its next turn can start on too.
+pub(super) async fn planner_answers(
+    f: &Fixture,
+    command: &str,
+) -> (ThreadId, core_operations::OperationId) {
+    let planner = planner_grant(f).await.thread_id.unwrap();
+    let message = shadows_core::SendTurn {
+        command_id: command.into(),
+        prompt: "report".into(),
+        attachments: vec![],
+        model: "fake-large".into(),
+        mode: "acceptEdits".into(),
+        effort: Some("high".into()),
+        focus: None,
+        plan: None,
+        client_tab: None,
+    };
+    let turns = f.core.turns();
+    let turn = turns.send(planner.clone(), message).await.unwrap();
+    for _ in 0..400 {
+        let operations = turns.operations(&planner).await.unwrap();
+        if (operations.iter()).any(|op| op.id == turn && op.finished_at.is_some()) {
+            return (planner, turn);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the Planner's turn did not end");
+}
+
+/// Whoever stops what works does not ask for the next thing to begin.
 #[tokio::test]
-async fn the_persons_stop_tells_the_planner() {
+async fn the_persons_stop_starts_no_turn_and_is_told_with_their_next_message() {
     let f = fixture().await;
-    let planner = super::checks::prepare_planner(&f).await;
+    let (planner, _) = planner_answers(&f, "first").await;
     let id = running(&f).await;
     f.core.runs().stop(&id).await.unwrap();
-    let message = notice(&f, &planner).await;
-    let card = &message.notice.as_ref().unwrap().card;
+    let news = notice(&f, &planner).await;
+    let card = news.notice.as_ref().unwrap().card.clone();
     assert_eq!(card["outcome"], "stopped");
     assert!(card["reason"].is_null() && card["report"].is_null());
-    assert!(message.prompt.contains("stopped by the person"));
+    let turns = f.core.turns();
+    assert_eq!(turns.operations(&planner).await.unwrap().len(), 1);
+
+    let mut heard = Vec::new();
+    for command in ["next", "after"] {
+        let (_, turn) = planner_answers(&f, command).await;
+        let entries = f.core.threads().entries(&planner).await.unwrap();
+        let of_turn = |entry: &&shadows_core::ThreadEntry| {
+            entry.operation_id.as_deref() == Some(turn.as_str())
+        };
+        let answer = (entries.iter().filter(of_turn))
+            .find(|entry| entry.kind == shadows_core::ThreadEntryKind::AgentMessage)
+            .expect("the Planner answered");
+        heard.push(answer.body.contains("stopped by the person"));
+        let told = (entries.iter().filter(of_turn))
+            .filter(|entry| entry.card.as_ref() == Some(&card))
+            .count();
+        assert_eq!(told, usize::from(command == "next"));
+    }
+    assert_eq!(heard, [true, false], "once, in the next turn");
+    assert!(turns.queued(&planner).await.unwrap().is_empty());
+    assert_eq!(turns.operations(&planner).await.unwrap().len(), 3);
     f.finish().await;
 }
 

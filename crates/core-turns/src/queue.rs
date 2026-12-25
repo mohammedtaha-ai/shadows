@@ -30,7 +30,7 @@ impl Turns {
     /// `queue` in the executor's name: the waiting row, and the turn it
     /// starts, carry the notice, and the person cannot remove it. On an idle
     /// thread the row is written and sent at once; a turn that took the
-    /// thread meanwhile leaves it waiting.
+    /// thread meanwhile leaves it waiting. One that `waits` is only written.
     pub async fn queue_notice(
         &self,
         thread: ThreadId,
@@ -102,7 +102,7 @@ impl Turns {
             let (message, idle) = store
                 .queue_notice_message(&command, &thread, new(), notice)
                 .await?;
-            if !idle {
+            if !idle || notice.waits {
                 return Ok(Queued::Waiting { message });
             }
             return match self.send_queued(&thread, &message, None).await {
@@ -265,9 +265,10 @@ impl Turns {
     /// The first waiting message, unless it carries an error and so
     /// waits for the person. `ThreadBusy` is not a failure: the turn that took
     /// the thread sends it when it completes. A gone row was sent by Send now.
+    /// News that waits for a turn is passed over: it starts none.
     pub async fn send_next(&self, thread: &ThreadId) {
         let first = match self.store.queued_messages(thread).await {
-            Ok(list) => list.into_iter().next(),
+            Ok(list) => list.into_iter().find(|message| !message.waits()),
             Err(error) => {
                 tracing::error!(%error, thread_id = %thread, "queue.read_failed");
                 return;

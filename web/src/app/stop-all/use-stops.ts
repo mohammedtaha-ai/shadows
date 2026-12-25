@@ -42,19 +42,7 @@ export function useStops(): Stops {
       outcome => say(row, outcome),
       (error: unknown) => say(row, 'refused', error instanceof Error ? error : new Error(String(error))),
     )
-    // Core tells a Planner of each task that stopped. One that still works keeps that waiting, and its own stop
-    // sends nothing on; one that was stopped first would begin again.
-    const tasks = new Map<string, Promise<void>[]>()
-    const isTask = ({ item }: Working) => item.at.attempt_id !== null
-    for (const row of asked.filter(isTask)) {
-      const { project_id } = row.project
-      tasks.set(project_id, [...tasks.get(project_id) ?? [], one(row)])
-    }
-    const others = asked.filter(row => !isTask(row)).map(async row => {
-      if (row.item.agent === 'Planner') await Promise.all(tasks.get(row.project.project_id) ?? [])
-      await one(row)
-    })
-    void Promise.all([...others, ...[...tasks.values()].flat()]).then(() => invalidateStanding(client))
+    void Promise.all(asked.map(one)).then(() => invalidateStanding(client))
   }, [client, set])
 
   const clear = useCallback(() => set(new Map([...latest.current].filter(([, { state }]) => state === 'stopping'))), [set])
