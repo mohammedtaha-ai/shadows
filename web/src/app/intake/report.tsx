@@ -21,7 +21,7 @@ export function Report({ project, view, report }: { project: Project; view: Inta
     {view.choice !== null && <>
       <Recording project={project} view={view} />
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        You chose <strong className="font-semibold">{CHOSEN[view.choice].toLowerCase()}</strong>.
+        <span>You chose <strong className="font-semibold">{CHOSEN[view.choice].toLowerCase()}</strong>.</span>
         {view.state === 'recording' && <Button size="sm" variant="ghost" aria-expanded={changing} onClick={() => setChanging(!changing)}>Change</Button>}
       </p>
     </>}

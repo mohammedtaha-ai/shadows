@@ -66,6 +66,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared` |
 | `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx, app/extensions/add-ons-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
 | `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared` |
+| `intake` | `app/intake/**` | `app/intake/intake-page.tsx, app/intake/status.tsx, app/intake/places.tsx, app/intake/words.ts` | `-` | `api, ui, shared, home, panels, project, structures` |
 | `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared` |
 | `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, navigation` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
