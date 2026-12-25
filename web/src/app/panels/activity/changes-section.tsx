@@ -1,10 +1,12 @@
-// One job: what each task changed in the project's files. The branch of the plan, its pull request,
-// the checks and Merge come here, at the top of this section, once Core answers them.
+// One job: each plan's branch with its pull request and next step, then what each task changed.
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { FileDiff, GitCommitHorizontal } from 'lucide-react'
 import { attemptDiffQuery, projectExecutionsQuery } from '@/api/runs'
 import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { PanelBranches } from '../../branches/panel-branches'
+import { usePanelBranches } from '../../branches/use-panel-branches'
+import { standing } from '../../branches/words'
 import { ErrorLine } from '../../error-line'
 import { usePanels } from '../panels-context'
 import { Counts, type Folds, Quiet, quietLink, Rows, rowButton, Section } from './section'
@@ -18,11 +20,15 @@ export function ChangesSection({ projectId, folds }: { projectId: string; folds:
   const committed = executions.data?.filter(row => row.state === 'committed') ?? []
   const shown = committed.slice(0, TASKS)
   const diffs = useQueries({ queries: shown.map(row => attemptDiffQuery(row.id)) })
+  const branches = usePanelBranches(projectId)
+  const waiting = branches.plans.find(plan => plan.branch.state !== 'merged' && plan.branch.state !== 'closed')
   const all = diffs.flatMap(diff => diff.data ?? [])
   const sum = (files: readonly { added: number; removed: number }[], key: 'added' | 'removed') => files.reduce((total, file) => total + file[key], 0)
   return (
-    <Section id="changes" title="Changes" icon={FileDiff} folds={folds} holds={committed.length > 0}
-      summary={all.length > 0 ? <Counts added={sum(all, 'added')} removed={sum(all, 'removed')} /> : executions.data && committed.length === 0 ? 'None' : undefined}>
+    <Section id="changes" title="Changes" icon={FileDiff} folds={folds} holds={committed.length > 0 || branches.plans.length > 0}
+      summary={waiting !== undefined ? standing(waiting.branch).label
+        : all.length > 0 ? <Counts added={sum(all, 'added')} removed={sum(all, 'removed')} /> : executions.data && committed.length === 0 ? 'None' : undefined}>
+      <PanelBranches projectId={projectId} {...branches} />
       {executions.isPending && <SkeletonContent label="Reading changes…" className="p-3" />}
       {executions.isError && <div className="p-3"><ErrorLine error={executions.error} onRetry={() => void executions.refetch()} /></div>}
       <Rows>
@@ -49,7 +55,7 @@ export function ChangesSection({ projectId, folds }: { projectId: string; folds:
         })}
       </Rows>
       {committed.length > TASKS && <Quiet><button type="button" className={quietLink} onClick={() => open('changes')}>All {committed.length} tasks</button></Quiet>}
-      {executions.data !== undefined && committed.length === 0 && <Quiet>No task has changed a file yet.</Quiet>}
+      {executions.data !== undefined && committed.length === 0 && branches.plans.length === 0 && <Quiet>No task has changed a file yet.</Quiet>}
     </Section>
   )
 }

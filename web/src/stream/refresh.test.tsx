@@ -288,7 +288,7 @@ it('task_progress_and_record_changes_name_the_project_state_and_the_task', () =>
   expect(classifyRefresh({
     kind: 'TaskProgressChanged', seq: 1, threadId: null, operationId: null,
     payload: { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: null },
-  })).toEqual([...only, { kind: 'project-executions', projectId: 'p1' }, { kind: 'waiting-checks', projectId: 'p1' }, { kind: 'task-progress', workflowId: 'w1', version: 1, task: 1 }])
+  })).toEqual([...only, { kind: 'project-executions', projectId: 'p1' }, { kind: 'branches' }, { kind: 'waiting-checks', projectId: 'p1' }, { kind: 'task-progress', workflowId: 'w1', version: 1, task: 1 }])
   expect(classifyRefresh({
     kind: 'CodeRecordChanged', seq: 2, threadId: null, operationId: null, payload: { project_id: 'p1' },
   })).toEqual(only)

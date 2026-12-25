@@ -6,10 +6,11 @@ import { plainModel } from '@/api/model-groups'
 import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
-import { Bell, BookOpenText, ChevronRight } from 'lucide-react'
+import { Bell, BookOpenText, ChevronRight, GitMerge } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
 import type { AgentNotice, AgentReplyNotice, AttemptNotice, RecheckNotice } from '@/api/runs'
 import type { ThreadEntry } from '@/api/threads'
+import type { BranchNotice } from '@/api/branches'
 import type { IntakeNotice } from '@/api/intake'
 import { CHOSEN, many } from '../intake/words'
 import { ConflictNotice } from './conflict-notice'
@@ -98,17 +99,19 @@ function Report({ text }: { text: string }) {
 }
 
 /** A notice from an executor, or from Shadows itself. `body` is shown only when the card is missing or unreadable. */
-export function NoticeItem({ body, card, recheck = null, intake, projectId = '', sender = 'Executor' }: {
+export function NoticeItem({ body, card, recheck = null, intake, merged, projectId = '', sender = 'Executor' }: {
   body: string
   card: AgentNotice | null
   recheck?: RecheckNotice | null
   intake?: IntakeNotice
+  merged?: BranchNotice
   projectId?: string
   sender?: 'Executor' | 'Shadows'
 }) {
   const [open, setOpen] = useState(true)
   if (recheck !== null) return <RecheckNoticeItem recheck={recheck} projectId={projectId} body={body} />
   if (card !== null && 'message' in card) return <AgentReplyItem card={card} />
+  if (merged !== undefined) return <BranchMergedItem notice={merged} projectId={projectId} />
   if (intake !== undefined) return <IntakeNoticeItem notice={intake} projectId={projectId} />
   const conflict = card?.conflict ?? null
   const left = card !== null && (card.outcome === 'interrupted' || card.outcome === 'stopped')
@@ -214,6 +217,25 @@ export function ProjectChangeLine({ entry }: { entry: ThreadEntry }) {
       <p dir="auto" className={cn('text-foreground', reason === null && 'text-faint-foreground')}>
         {reason ?? 'no reason given'}
       </p>
+    </section>
+  )
+}
+
+/** A branch other tasks waited for is merged: what was merged, and who can start now. */
+function BranchMergedItem({ notice, projectId }: { notice: BranchNotice; projectId: string }) {
+  return (
+    <section aria-label="Branch merged" className="surface-panel space-y-1.5 rounded-xl p-3 text-xs">
+      <p className="flex items-center gap-2.5 font-medium text-foreground">
+        <GitMerge aria-hidden className="size-3.5 shrink-0 text-success" />
+        <span className="min-w-0">
+          <bdi className="font-mono">{notice.branch}</bdi> is merged into <bdi className="font-mono">{notice.base}</bdi>
+        </span>
+      </p>
+      <p className="text-muted-foreground">
+        <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: notice.workflow_id }}
+          className="font-medium text-accent-line underline underline-offset-2"><bdi>{notice.plan_title}</bdi></Link>
+      </p>
+      {notice.waiting.length > 0 && <p dir="auto" className="text-secondary-foreground">Waited for it: {notice.waiting.join(', ')}</p>}
     </section>
   )
 }

@@ -2,8 +2,9 @@ import { partOf, taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { cn } from 'cn'
-import { Check, CircleCheck, Play } from 'lucide-react'
+import { Check, CircleCheck, GitMerge, Play } from 'lucide-react'
 import { attemptFinishing, awaitingJudgment,stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
+import type { LinkedTask } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { fieldClass } from '@/components/ui/input'
@@ -16,10 +17,31 @@ function needName(need: Need): string {
   return typeof need.task === 'number' ? taskLabel(need.task) : `${need.task.plan_id.slice(0, 8)} · ${taskLabel(need.task.task)}`
 }
 
+/** A needed task that is done, its work still on a branch: the task here waits for the merge, asked for on its plan's page. */
+function WaitsForMerge({ need, projectId, workflowId, linked }: { need: Need; projectId: string; workflowId: string; linked: LinkedTask[] }) {
+  const needed = need.task
+  const other = typeof needed === 'number' ? null
+    : linked.find(one => one.plan_id === needed.plan_id)
+  const target = typeof needed === 'number' ? { projectId, workflowId }
+    : other?.workflow_id != null ? { projectId: other.project_id ?? projectId, workflowId: other.workflow_id } : null
+  const words = <>
+    Waits for {taskLabel(typeof needed === 'number' ? needed : needed.task)}
+    {other?.plan_title != null && <> of <bdi>{other.plan_title}</bdi></>} to be merged
+  </>
+  return (
+    <li className="flex items-center gap-1.5 rounded-md border border-warning/35 bg-warning/10 px-2 py-0.5 text-warning">
+      <GitMerge aria-hidden className="size-3 shrink-0" />
+      {target === null ? <span>{words}</span> : <Link to="/projects/$projectId/workflows/$workflowId" params={target}
+        title={need.waits_for_merge ?? undefined} className="underline underline-offset-2">{words}</Link>}
+    </li>
+  )
+}
+
 /** What a person sees of the task before any tab: where it is, what it waits on, and its three actions. */
 export function TaskHeader({ projectId, workflowId, planTitle, task, title, run, error, busy,
-  onStart, onStop, onDone }: {
+  onStart, onStop, onDone, linked = [] }: {
   projectId: string
+  linked?: LinkedTask[]
   workflowId: string
   planTitle: string
   task: number
@@ -68,7 +90,9 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
       )}
       {needs.length > 0 && (
         <ul aria-label="Needs" className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-          {needs.map((need) => (
+          {needs.map((need) => need.waits_for_merge != null ? (
+            <WaitsForMerge key={needName(need)} need={need} projectId={projectId} workflowId={workflowId} linked={linked} />
+          ) : (
             <li key={needName(need)} className="flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5">
               {need.done && <Check aria-label="done" className="size-3" />}
               <span>{needName(need)} {need.title}</span>
@@ -82,7 +106,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         ) : (
           <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden />Start</Button>
         )}
-        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
+        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.code !== 'waits_for_merge' && run.start.reason !== null && (
           <span dir="auto" className="text-xs text-muted-foreground">
             {attemptFinishing(run) ? 'The attempt is finishing and its files are being set aside.' : run.start.reason}
           </span>
