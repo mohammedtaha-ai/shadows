@@ -1180,6 +1180,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/code/difference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How one file differs from the last commit, whether git was told of the change or not. */
+        get: operations["project_file_difference"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/code/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One file of the project as an editor opens it: its text and the `hash` a save names, or what
+         *     stands there instead. A file whose name says it holds secrets is not opened.
+         */
+        get: operations["project_file"];
+        /**
+         * Saves the text the person edited. When the disk holds another file than the one opened,
+         *     nothing is written and the answer carries what is there.
+         */
+        put: operations["save_project_file"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code/files": {
         parameters: {
             query?: never;
@@ -1193,6 +1234,26 @@ export interface paths {
          *     read.
          */
         get: operations["files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/code/git": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the project's folder stands in git: its branch, how far it is from the branch it
+         *     follows as last fetched, a step under way, and the files not committed. Nothing is fetched.
+         */
+        get: operations["project_folder_git"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3324,6 +3385,11 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        /**
+         * @description Why this process cannot reach a file that is there.
+         * @enum {string}
+         */
+        AccessTrouble: "in_use" | "no_access" | "failed";
         /** @description An opaque key of one account of one CLI. */
         AccountKey: string;
         /**
@@ -4811,6 +4877,59 @@ export interface components {
          * @enum {string}
          */
         FileChange: "modified" | "added" | "deleted";
+        /** @description What a path holds. */
+        FileContent: {
+            /** @description It begins with a byte order mark. */
+            bom: boolean;
+            /** @description Its last line ends with a line ending. */
+            final_newline: boolean;
+            /** @description The digest of the file's bytes, which a save names as its base. */
+            hash: string;
+            line_endings: components["schemas"]["LineEndings"];
+            /** @description It is marked read-only, so a save is refused. */
+            read_only: boolean;
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            state: "text";
+            /**
+             * @description The file's text, every line ending as `\n` and without its byte order
+             *     mark; a save puts both back as they were.
+             */
+            text: string;
+        } | {
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            state: "binary";
+        } | {
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            state: "other_encoding";
+        } | {
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            state: "too_large";
+        } | {
+            /** @enum {string} */
+            state: "holds_secrets";
+        } | {
+            /** @enum {string} */
+            state: "folder";
+        } | {
+            /** @enum {string} */
+            state: "missing";
+        } | {
+            /** @description The system's own words. */
+            message: string;
+            reason: components["schemas"]["AccessTrouble"];
+            /** @enum {string} */
+            state: "unreadable";
+        };
         /**
          * @description One file of an attempt's commit: its line counts, its patch cut at 2,000
          *     lines with a marker, and the same patch read into hunks (none for a binary
@@ -4825,6 +4944,49 @@ export interface components {
             /** Format: int32 */
             removed: number;
         };
+        /** @description One file against the last commit, whether git was told of the change or not. */
+        FileDifference: {
+            /** Format: int32 */
+            added: number;
+            /** @description Lines past the bound were left out; `added` and `removed` count them. */
+            cut: boolean;
+            hunks: components["schemas"]["FileHunk"][];
+            /** Format: int32 */
+            removed: number;
+            /** @enum {string} */
+            state: "changed";
+        } | {
+            /** @enum {string} */
+            state: "unchanged";
+        } | {
+            /** @enum {string} */
+            state: "binary";
+        } | {
+            /** @enum {string} */
+            state: "other_encoding";
+        } | {
+            /** @enum {string} */
+            state: "too_large";
+        } | {
+            /** @enum {string} */
+            state: "holds_secrets";
+        } | {
+            /** @enum {string} */
+            state: "missing";
+        } | {
+            /** @enum {string} */
+            state: "no_repository";
+        } | {
+            message: string;
+            reason: components["schemas"]["AccessTrouble"];
+            /** @enum {string} */
+            state: "unreadable";
+        } | {
+            message: string;
+            reason: components["schemas"]["GitTrouble"];
+            /** @enum {string} */
+            state: "unread";
+        };
         FileEntry: {
             confirmed?: null | components["schemas"]["Confirmation"];
             /** @description The file now. */
@@ -4836,6 +4998,21 @@ export interface components {
             symbols: components["schemas"]["SymbolEntry"][];
             /** @description Newest first: version, then task, then workflow id. */
             tasks: components["schemas"]["FileTask"][];
+        };
+        /** @description A run of changed lines with the lines around them. */
+        FileHunk: {
+            lines: components["schemas"]["HunkLine"][];
+            /**
+             * Format: int32
+             * @description Its first line in the folder, from one; 0 for a deleted file.
+             */
+            new_start: number;
+            /**
+             * Format: int32
+             * @description Its first line in the last commit, from one; 0 for a new file.
+             */
+            old_start: number;
+            path: string;
         };
         FileTask: {
             action: string;
@@ -4897,6 +5074,43 @@ export interface components {
             /** Format: int32 */
             symbols: number;
         };
+        /** @description Where a project's folder stands in git. */
+        FolderGit: {
+            /** @enum {string} */
+            state: "no_folder";
+        } | {
+            /** @enum {string} */
+            state: "no_repository";
+        } | {
+            /** @description The branch checked out; null when a commit is checked out by itself. */
+            branch: string | null;
+            /**
+             * @description The files not committed: those in conflict, then changed ones, then
+             *     untracked ones, each by path. At most 500.
+             */
+            changes: components["schemas"]["GitChange"][];
+            /** @description The full id of the commit checked out; null before the first one. */
+            commit: string | null;
+            /**
+             * Format: int32
+             * @description How many more there are.
+             */
+            more: number;
+            /** @enum {string} */
+            state: "repository";
+            /**
+             * @description The project's folder inside its repository, with '/'; null when it is the
+             *     repository's own. Only this folder's files are named.
+             */
+            subfolder: string | null;
+            under_way: null | components["schemas"]["UnderWay"];
+            upstream: null | components["schemas"]["Upstream"];
+        } | {
+            message: string;
+            reason: components["schemas"]["GitTrouble"];
+            /** @enum {string} */
+            state: "unread";
+        };
         /** @description Forks the thread from its last completed entry. */
         ForkThread: {
             at_entry_id: components["schemas"]["ThreadEntryId"];
@@ -4951,6 +5165,24 @@ export interface components {
             version?: number | null;
             workflow_id?: null | components["schemas"]["WorkflowId"];
         };
+        /** @description One file not committed. */
+        GitChange: {
+            /** @description The name it had, when it was renamed. */
+            from: string | null;
+            kind: components["schemas"]["GitChangeKind"];
+            /** @description Relative to the project's folder, with '/'. */
+            path: string;
+        };
+        /**
+         * @description How a file differs from the last commit.
+         * @enum {string}
+         */
+        GitChangeKind: "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflicted";
+        /**
+         * @description Why git did not answer.
+         * @enum {string}
+         */
+        GitTrouble: "no_git" | "not_trusted" | "timed_out" | "failed";
         /** Format: uuid */
         GrantId: string;
         Group: {
@@ -5017,6 +5249,12 @@ export interface components {
             id: string;
             label: string;
         };
+        HunkLine: {
+            op: components["schemas"]["HunkOp"];
+            text: string;
+        };
+        /** @enum {string} */
+        HunkOp: "context" | "add" | "remove";
         /** @description One version of the identity as Design holds it. */
         Identity: {
             approved_at: string | null;
@@ -5309,6 +5547,11 @@ export interface components {
             /** Format: double */
             utilization: number;
         };
+        /**
+         * @description How a file ends its lines.
+         * @enum {string}
+         */
+        LineEndings: "lf" | "crlf" | "cr" | "mixed" | "none";
         /** @description `task` waits for `after`. */
         Link: {
             after: components["schemas"]["TaskParent"];
@@ -5758,6 +6001,8 @@ export interface components {
          * @enum {string}
          */
         NodeState: "idea" | "draft" | "approved" | "ready" | "running" | "waiting" | "done" | "gap";
+        /** @enum {string} */
+        NotSaved: "in_use" | "read_only" | "no_access" | "disk_full" | "holds_secrets" | "not_text" | "too_large" | "not_a_folder" | "failed";
         /**
          * @description A message sent to the Planner in another's name: an executor's attempt's,
          *     or Shadows' own. The turn it starts is recorded in that name, with its card.
@@ -6338,6 +6583,11 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
         };
+        /** @description One path of a project, as the person's editor opens it. */
+        ProjectFile: components["schemas"]["FileContent"] & {
+            /** @description Relative to the project's folder, with '/', written as the disk writes it. */
+            path: string;
+        };
         /** Format: uuid */
         ProjectId: string;
         /**
@@ -6795,6 +7045,16 @@ export interface components {
              */
             expected_revision: number;
         };
+        SaveFile: {
+            /** @description The `hash` the file was opened with; null makes a new file. */
+            base: string | null;
+            /** @description The idempotency key. */
+            command_id: string;
+            /** @description Relative to the project's folder, with '/'. */
+            path: string;
+            /** @description The whole text, every line ending as `\n`; the file's own line endings stay. */
+            text: string;
+        };
         SaveIdentity: components["schemas"]["IdentityInput"] & {
             command_id: string;
         };
@@ -6803,6 +7063,22 @@ export interface components {
             body: string;
             /** @description The idempotency key, scoped to the project. */
             command_id: string;
+        };
+        /** @description What became of a save. */
+        SaveOutcome: {
+            hash: string;
+            /** @enum {string} */
+            outcome: "saved";
+        } | {
+            current: components["schemas"]["ProjectFile"];
+            /** @enum {string} */
+            outcome: "changed";
+        } | {
+            /** @description The reason in words, the system's own when it gave any. */
+            message: string;
+            /** @enum {string} */
+            outcome: "not_saved";
+            reason: components["schemas"]["NotSaved"];
         };
         /** @description A saved file that cannot be put back as things stand, and why. */
         SavedClash: {
@@ -7760,6 +8036,11 @@ export interface components {
         TurnStarted: {
             operation_id: components["schemas"]["OperationId"];
         };
+        /**
+         * @description A step begun and not finished.
+         * @enum {string}
+         */
+        UnderWay: "merge" | "rebase" | "cherry_pick" | "revert" | "bisect" | "patches";
         UnsupportedDesignerExtension: {
             id: string;
             name: string;
@@ -7797,6 +8078,21 @@ export interface components {
             command_id: string;
             /** Format: binary */
             file: string;
+        };
+        Upstream: {
+            /**
+             * Format: int32
+             * @description Commits here that it does not have, as of the last fetch; null when this
+             *     machine has no copy of it.
+             */
+            ahead: number | null;
+            /**
+             * Format: int32
+             * @description Commits it has that are not here, as of the last fetch.
+             */
+            behind: number | null;
+            /** @description `origin/main`. */
+            name: string;
         };
         UsageReport: {
             by_model: components["schemas"]["ModelUsage"][];
@@ -13008,6 +13304,209 @@ export interface operations {
             };
         };
     };
+    project_file_difference: {
+        parameters: {
+            query: {
+                /** @description Relative to the project's folder, with '/'. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDifference"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such project */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description INVALID_COMMAND: a path outside the project, under .git or through a link */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_file: {
+        parameters: {
+            query: {
+                /** @description Relative to the project's folder, with '/'. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFile"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such project */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description INVALID_COMMAND: a path outside the project, under .git or through a link */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_project_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFile"];
+            };
+        };
+        responses: {
+            /** @description Saved, changed on disk, or not saved with the reason; or the replay of the same command */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveOutcome"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such project */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description COMMAND_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description INVALID_COMMAND: a path outside the project, under .git or through a link */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     files: {
         parameters: {
             query?: {
@@ -13055,6 +13554,55 @@ export interface operations {
             };
             /** @description INVALID_COMMAND: a limit outside 1 to 200, a path outside the project, or a cursor this listing did not give */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_folder_git: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderGit"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such project */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -95,6 +95,15 @@
         ],
         "type": "object"
       },
+      "AccessTrouble": {
+        "description": "Why this process cannot reach a file that is there.",
+        "enum": [
+          "in_use",
+          "no_access",
+          "failed"
+        ],
+        "type": "string"
+      },
       "AccountKey": {
         "description": "An opaque key of one account of one CLI.",
         "type": "string"
@@ -5551,6 +5560,193 @@
         ],
         "type": "string"
       },
+      "FileContent": {
+        "description": "What a path holds.",
+        "oneOf": [
+          {
+            "properties": {
+              "bom": {
+                "description": "It begins with a byte order mark.",
+                "type": "boolean"
+              },
+              "final_newline": {
+                "description": "Its last line ends with a line ending.",
+                "type": "boolean"
+              },
+              "hash": {
+                "description": "The digest of the file's bytes, which a save names as its base.",
+                "type": "string"
+              },
+              "line_endings": {
+                "$ref": "#/components/schemas/LineEndings"
+              },
+              "read_only": {
+                "description": "It is marked read-only, so a save is refused.",
+                "type": "boolean"
+              },
+              "size": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "text"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The file's text, every line ending as `\\n` and without its byte order\nmark; a save puts both back as they were.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "hash",
+              "size",
+              "line_endings",
+              "bom",
+              "final_newline",
+              "read_only",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "size": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "binary"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "size",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Text that is not UTF-8, such as UTF-16 or Windows-1256.",
+            "properties": {
+              "size": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "other_encoding"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "size",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "limit": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "size": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "too_large"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "size",
+              "limit",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Its name says it holds secrets; it was not opened.",
+            "properties": {
+              "state": {
+                "enum": [
+                  "holds_secrets"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "folder"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "missing"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "message": {
+                "description": "The system's own words.",
+                "type": "string"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/AccessTrouble"
+              },
+              "state": {
+                "enum": [
+                  "unreadable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "FileDiff": {
         "description": "One file of an attempt's commit: its line counts, its patch cut at 2,000\nlines with a marker, and the same patch read into hunks (none for a binary\nfile), whose lines stop at 2,000 in all.",
         "properties": {
@@ -5585,6 +5781,194 @@
           "hunks"
         ],
         "type": "object"
+      },
+      "FileDifference": {
+        "description": "One file against the last commit, whether git was told of the change or not.",
+        "oneOf": [
+          {
+            "properties": {
+              "added": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cut": {
+                "description": "Lines past the bound were left out; `added` and `removed` count them.",
+                "type": "boolean"
+              },
+              "hunks": {
+                "items": {
+                  "$ref": "#/components/schemas/FileHunk"
+                },
+                "type": "array"
+              },
+              "removed": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "changed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "added",
+              "removed",
+              "hunks",
+              "cut",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unchanged"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "binary"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "other_encoding"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "too_large"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "holds_secrets"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Neither in the folder nor in the last commit, or it is a folder.",
+            "properties": {
+              "state": {
+                "enum": [
+                  "missing"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "no_repository"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The file is there and could not be read.",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/AccessTrouble"
+              },
+              "state": {
+                "enum": [
+                  "unreadable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Git did not answer.",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/GitTrouble"
+              },
+              "state": {
+                "enum": [
+                  "unread"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "FileEntry": {
         "properties": {
@@ -5639,6 +6023,39 @@
           "tasks",
           "symbols",
           "live"
+        ],
+        "type": "object"
+      },
+      "FileHunk": {
+        "description": "A run of changed lines with the lines around them.",
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/HunkLine"
+            },
+            "type": "array"
+          },
+          "new_start": {
+            "description": "Its first line in the folder, from one; 0 for a deleted file.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "old_start": {
+            "description": "Its first line in the last commit, from one; 0 for a new file.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "old_start",
+          "new_start",
+          "lines"
         ],
         "type": "object"
       },
@@ -5829,6 +6246,141 @@
         ],
         "type": "object"
       },
+      "FolderGit": {
+        "description": "Where a project's folder stands in git.",
+        "oneOf": [
+          {
+            "description": "The project has no folder, or it is not there.",
+            "properties": {
+              "state": {
+                "enum": [
+                  "no_folder"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The folder is in no git repository.",
+            "properties": {
+              "state": {
+                "enum": [
+                  "no_repository"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "branch": {
+                "description": "The branch checked out; null when a commit is checked out by itself.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "changes": {
+                "description": "The files not committed: those in conflict, then changed ones, then\nuntracked ones, each by path. At most 500.",
+                "items": {
+                  "$ref": "#/components/schemas/GitChange"
+                },
+                "type": "array"
+              },
+              "commit": {
+                "description": "The full id of the commit checked out; null before the first one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "more": {
+                "description": "How many more there are.",
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "repository"
+                ],
+                "type": "string"
+              },
+              "subfolder": {
+                "description": "The project's folder inside its repository, with '/'; null when it is the\nrepository's own. Only this folder's files are named.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "under_way": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UnderWay",
+                    "description": "The step git waits for the person to finish; null when none is."
+                  }
+                ]
+              },
+              "upstream": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Upstream",
+                    "description": "The branch this one follows; null when it follows none."
+                  }
+                ]
+              }
+            },
+            "required": [
+              "branch",
+              "commit",
+              "upstream",
+              "under_way",
+              "subfolder",
+              "changes",
+              "more",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Git did not answer; the folder may still be a repository.",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/GitTrouble"
+              },
+              "state": {
+                "enum": [
+                  "unread"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "ForkThread": {
         "description": "Forks the thread from its last completed entry.",
         "properties": {
@@ -6018,6 +6570,53 @@
           }
         },
         "type": "object"
+      },
+      "GitChange": {
+        "description": "One file not committed.",
+        "properties": {
+          "from": {
+            "description": "The name it had, when it was renamed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GitChangeKind"
+          },
+          "path": {
+            "description": "Relative to the project's folder, with '/'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "from"
+        ],
+        "type": "object"
+      },
+      "GitChangeKind": {
+        "description": "How a file differs from the last commit.",
+        "enum": [
+          "modified",
+          "added",
+          "deleted",
+          "renamed",
+          "untracked",
+          "conflicted"
+        ],
+        "type": "string"
+      },
+      "GitTrouble": {
+        "description": "Why git did not answer.",
+        "enum": [
+          "no_git",
+          "not_trusted",
+          "timed_out",
+          "failed"
+        ],
+        "type": "string"
       },
       "GrantId": {
         "format": "uuid",
@@ -6280,6 +6879,29 @@
           "description"
         ],
         "type": "object"
+      },
+      "HunkLine": {
+        "properties": {
+          "op": {
+            "$ref": "#/components/schemas/HunkOp"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "text"
+        ],
+        "type": "object"
+      },
+      "HunkOp": {
+        "enum": [
+          "context",
+          "add",
+          "remove"
+        ],
+        "type": "string"
       },
       "Identity": {
         "description": "One version of the identity as Design holds it.",
@@ -7252,6 +7874,17 @@
           "resets_at"
         ],
         "type": "object"
+      },
+      "LineEndings": {
+        "description": "How a file ends its lines.",
+        "enum": [
+          "lf",
+          "crlf",
+          "cr",
+          "mixed",
+          "none"
+        ],
+        "type": "string"
       },
       "Link": {
         "description": "`task` waits for `after`.",
@@ -8975,6 +9608,20 @@
           "waiting",
           "done",
           "gap"
+        ],
+        "type": "string"
+      },
+      "NotSaved": {
+        "enum": [
+          "in_use",
+          "read_only",
+          "no_access",
+          "disk_full",
+          "holds_secrets",
+          "not_text",
+          "too_large",
+          "not_a_folder",
+          "failed"
         ],
         "type": "string"
       },
@@ -11237,6 +11884,26 @@
         ],
         "type": "object"
       },
+      "ProjectFile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FileContent"
+          },
+          {
+            "properties": {
+              "path": {
+                "description": "Relative to the project's folder, with '/', written as the disk writes it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "One path of a project, as the person's editor opens it."
+      },
       "ProjectId": {
         "format": "uuid",
         "type": "string"
@@ -12904,6 +13571,36 @@
         ],
         "type": "object"
       },
+      "SaveFile": {
+        "properties": {
+          "base": {
+            "description": "The `hash` the file was opened with; null makes a new file.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "command_id": {
+            "description": "The idempotency key.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Relative to the project's folder, with '/'.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The whole text, every line ending as `\\n`; the file's own line endings stay.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "path",
+          "base",
+          "text"
+        ],
+        "type": "object"
+      },
       "SaveIdentity": {
         "allOf": [
           {
@@ -12938,6 +13635,73 @@
           "body"
         ],
         "type": "object"
+      },
+      "SaveOutcome": {
+        "description": "What became of a save.",
+        "oneOf": [
+          {
+            "description": "The file holds the text; `hash` is the base of the next save.",
+            "properties": {
+              "hash": {
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "saved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "hash",
+              "outcome"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The file is not the one that was opened; nothing was written. This is\nwhat is there now.",
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/ProjectFile"
+              },
+              "outcome": {
+                "enum": [
+                  "changed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "current",
+              "outcome"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The file could not be written; it is as it was.",
+            "properties": {
+              "message": {
+                "description": "The reason in words, the system's own when it gave any.",
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "not_saved"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/NotSaved"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "outcome"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "SavedClash": {
         "description": "A saved file that cannot be put back as things stand, and why.",
@@ -16317,6 +17081,18 @@
         ],
         "type": "object"
       },
+      "UnderWay": {
+        "description": "A step begun and not finished.",
+        "enum": [
+          "merge",
+          "rebase",
+          "cherry_pick",
+          "revert",
+          "bisect",
+          "patches"
+        ],
+        "type": "string"
+      },
       "UnsupportedDesignerExtension": {
         "properties": {
           "id": {
@@ -16417,6 +17193,38 @@
         "required": [
           "command_id",
           "file"
+        ],
+        "type": "object"
+      },
+      "Upstream": {
+        "properties": {
+          "ahead": {
+            "description": "Commits here that it does not have, as of the last fetch; null when this\nmachine has no copy of it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "behind": {
+            "description": "Commits it has that are not here, as of the last fetch.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "`origin/main`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ahead",
+          "behind"
         ],
         "type": "object"
       },
@@ -23860,6 +24668,271 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/code/difference": {
+      "get": {
+        "operationId": "project_file_difference",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "Relative to the project's folder, with '/'.",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDifference"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such project"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: a path outside the project, under .git or through a link"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "How one file differs from the last commit, whether git was told of the change or not.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/code/file": {
+      "get": {
+        "operationId": "project_file",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "Relative to the project's folder, with '/'.",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFile"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such project"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: a path outside the project, under .git or through a link"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "One file of the project as an editor opens it: its text and the `hash` a save names, or what\nstands there instead. A file whose name says it holds secrets is not opened.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "save_project_file",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveOutcome"
+                }
+              }
+            },
+            "description": "Saved, changed on disk, or not saved with the reason; or the replay of the same command"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such project"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "COMMAND_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: a path outside the project, under .git or through a link"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Saves the text the person edited. When the disk holds another file than the one opened,\nnothing is written and the answer carries what is there.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/code/files": {
       "get": {
         "operationId": "files",
@@ -23966,6 +25039,69 @@
           }
         },
         "summary": "One page of the files the project's folder holds, in path order: files,\nfolders, and what is left out with its reason. A file's content is never\nread.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/code/git": {
+      "get": {
+        "operationId": "project_folder_git",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderGit"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such project"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Where the project's folder stands in git: its branch, how far it is from the branch it\nfollows as last fetched, a step under way, and the files not committed. Nothing is fetched.",
         "tags": [
           "code"
         ],
