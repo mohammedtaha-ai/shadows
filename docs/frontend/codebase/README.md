@@ -81,7 +81,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api, desktop` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts, desktop/capabilities.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/text-direction.ts, app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts, app/setting-names-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts` | `-` | `api, stream, ui, i18n, home` |
+| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts, app/setting-names-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/setting-names.ts` | `-` | `api, stream, ui, i18n, home` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
@@ -339,6 +339,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/tool-text.ts` | Reads a tool call as one line for the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-settings.ts` | Model, mode, effort the next turn runs with | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/turn-state.ts` | What the client knows of a thread's turn state | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/turn-stop.tsx` | Why a turn stopped, with what the person can do next | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/turn-stop-messages.ts` | Bilingual phrases for a stopped turn | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/usage.ts` | Turns harness-reported context figures into readable figures | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-commands.ts` | Keeps each thread's slash-command list in the cache | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/jump-to-latest.tsx` | Offer the way back to the live end | `web/src/app/conversation/contract.yaml` |
@@ -422,6 +424,12 @@ it is that folder's `contract.yaml`.
 | `web/src/app/activity-mark.test.tsx` | Mark rendering checks across motion modes | `web/src/app/activity-mark.tsx` |
 | `web/src/app/tasks/mockup-references.tsx` | Pinned mockup links | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/check-row.tsx` | One check's result row | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/error-sentences.ts` | What a failed call says first on a page that is not in English | `web/src/app/error-line.tsx` |
+| `web/src/app/moment.ts` | A moment in the reader's language, date always with time | `web/src/app/read-line.tsx` |
+| `web/src/app/read-line.tsx` | How far a read got: being read, unreadable, or read earlier | `web/src/app/error-line.tsx` |
+| `web/src/app/task-state.ts` | Where a task stands: its one word, icon, tone | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/task-state-mark.tsx` | Draws where a task stands | `web/src/app/task-state.ts` |
+| `web/src/app/task-state-messages.ts` | Bilingual words for where a task stands | `web/src/app/task-state.ts` |
 | `web/src/app/spent-line.tsx` | Measured executor usage for an attempt or plan | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.test.tsx` | Formatting of recorded usage | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/element-content.tsx` | One table or screen revision shown as text | `web/src/app/element-content.tsx` |
@@ -627,6 +635,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/workflows/plan-map.tsx` | Latest-plan map of a project | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/plan-page.tsx` | Workflows page for one plan version | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/recheck-control.tsx` | The plan header's project recheck: button, last-batch line, Rechecking… state | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/workflows/recheck-counts.tsx` | How a recheck's checks ended, each way counted | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/recheck-panel.tsx` | The plan page's terminal panel for the newest recheck | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/plan-state.ts` | How a plan version's state reads to a person | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/task-node.tsx` | Draws one node of the plan graph | `web/src/app/workflows/contract.yaml` |
