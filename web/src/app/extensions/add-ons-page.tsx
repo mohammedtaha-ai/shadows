@@ -11,6 +11,7 @@ import { projectsQuery, type Project } from '@/api/projects'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { CopyButton } from '../copy-button'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useMessages } from '@/i18n'
 import { extensionMessages } from './messages'
 import { TriedLine } from './tried-line'
@@ -41,7 +42,7 @@ export function AddOnsPage() {
             </label>
           )}
         </header>
-        {projects.isError && <ErrorLine error={projects.error} />}
+        <ReadLine read={projects} />
         {projects.data !== undefined && project === undefined && <p className="text-sm text-muted-foreground">{t('createFirst')}</p>}
         {project !== undefined && <AddOns key={project.id} project={project} />}
       </div>
@@ -53,12 +54,13 @@ function AddOns({ project }: { project: Project }) {
   const t = useMessages(extensionMessages)
   const addOns = useQuery(addOnsQuery(project.id))
   if (addOns.isPending) return <SkeletonContent label={t('readingAddOns')} layout="detail" />
-  if (addOns.isError) return <ErrorLine error={addOns.error} onRetry={() => void addOns.refetch()} />
-  return (
+  if (addOns.data === undefined) return <ReadLine read={addOns} />
+  return (<>
+    <ReadLine read={addOns} />
     <ul className="space-y-3">
       {addOns.data.add_ons.map(addOn => <Card key={addOn.id} project={project} addOn={addOn} roles={addOns.data.roles} />)}
     </ul>
-  )
+  </>)
 }
 
 function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles: readonly AddOnRole[] }) {
@@ -119,8 +121,9 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
           </div>
         </div>
       ))}
-      {on && addOn.secrets.map(secret => {
-        const set = environment.data?.secrets.some(held => held.name === secret.name)
+      {on && addOn.secrets.length > 0 && <ReadLine narrow read={environment} unread={t('secretsUnread')} />}
+      {on && environment.data !== undefined && addOn.secrets.map(secret => {
+        const set = environment.data.secrets.some(held => held.name === secret.name)
         return <p key={secret.name} className="text-xs text-muted-foreground">
           {set ? t('secretIsSet', { name: secret.name }) : <>{t('secretNotSet', { name: secret.name })} <bdi>{secret.about}</bdi>{' '}
             <Link to="/projects/$projectId/settings" params={{ projectId: project.id }} search={{ section: 'environment' }} className="text-primary underline-offset-4 hover:underline">{t('setInEnvironment')}</Link></>}

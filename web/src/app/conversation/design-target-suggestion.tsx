@@ -6,6 +6,7 @@ import { threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 import { ScopeList } from './design-targets'
 import { DesignerRunning, useScopeBusy, useScopeWrite } from './design-scope'
@@ -25,11 +26,14 @@ function Candidate({ projectId, candidate, checked, toggle }: {
   const page = useQuery(designTargetsQuery(projectId, { screen_id: screen.id, ...task }))
   const target = page.data?.items.find(item => item.screen.id === screen.id)
   const ready = target?.eligible && target.screen.revision === screen.revision
-  return <label className="flex items-center gap-2 py-1">
-    <input type="checkbox" disabled={!ready && !checked} checked={checked} onChange={toggle} />
-    <bdi>{target?.name}</bdi> {screen.id} · r{screen.revision}{task && ' · T' + task.task}
-    {!ready && !page.isPending && <span>{target?.reason ?? t('reviewScreen')}</span>}
-  </label>
+  return <div>
+    <label className="flex items-center gap-2 py-1">
+      <input type="checkbox" disabled={!ready && !checked} checked={checked} onChange={toggle} />
+      <bdi>{target?.name}</bdi> {screen.id} · r{screen.revision}{task && ' · T' + task.task}
+      {!ready && page.data !== undefined && <span>{target?.reason ?? t('reviewScreen')}</span>}
+    </label>
+    <ReadLine narrow read={page} unread={t('screenUnread')} />
+  </div>
 }
 
 export function DesignTargetSuggestion({ entry, projectId }: { entry: ThreadEntry; projectId: string }) {

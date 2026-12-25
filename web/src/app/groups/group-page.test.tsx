@@ -82,6 +82,20 @@ it('a failed refresh keeps the open group with the message being written, and ca
   expect(a.container.querySelector('textarea')?.value).toBe('Half a thought')
 })
 
+it('says when what the members are doing could not be read', async () => {
+  let down = true
+  const a = await open({
+    'GET /api/threads/hidden1/operations': () => down
+      ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'database is locked' }, { status: 500 })
+      : Response.json([{ status_kind: 'Running' }]),
+  })
+  await until(() => a.text().includes('What the members are doing now could not be read.'))
+  down = false
+  act(() => a.container.querySelector<HTMLButtonElement>('main header [role="status"] button')!.click())
+  await until(() => a.text().includes('Alpha is thinking'))
+  expect(a.text()).not.toContain('What the members are doing now could not be read.')
+})
+
 it('shows and clears thinking on thread events without a group message', async () => {
   let state: { status_kind: string }[] = []
   const a = await open({ 'GET /api/threads/hidden1/operations': () => Response.json(state) })

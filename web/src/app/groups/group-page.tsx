@@ -10,6 +10,7 @@ import { colorOf } from '@/app/agents'
 import { initialTurnState, PermissionAnswer, runningTurn, turnReducer } from '@/app/conversation'
 import { holdThreadRefresh, useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { GroupComposer } from './group-composer'
 import { GroupLog } from './group-log'
 import { useMessages } from '@/i18n'
@@ -58,6 +59,7 @@ function OpenGroup({ group }: { group: Group }) {
         <h1 dir="auto" className="text-lg font-semibold">{group.name}</h1>
         {group.needs_you && <p className="text-sm text-warning">{t('needsYou')}</p>}
         {thinking.map(member => <p key={member.slug} role="status" className="text-sm text-muted-foreground">{t('isThinking', { name: member.name })}</p>)}
+        <ReadLine narrow read={[agents, ...operations]} unread={t('membersUnread')} />
       </header>
       {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} onRetry={() => void log.refetch()} /></div>}
       {log.isPending && <SkeletonContent label={t('messagesLoading')} className="px-5 pt-3" />}

@@ -16,6 +16,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { designMessages } from './design-messages'
 import { ErrorLine } from './error-line'
+import { ReadLine } from './read-line'
 
 export function MockupBrowser({ projectId, screenId, designThreadId, selection, onSelect, parentId }: {
   projectId: string
@@ -30,7 +31,7 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
   const [cursor, setCursor] = useState<number>()
   // The designs walked through by pressing links, to go back over.
   const [trail, setTrail] = useState<MockupSelection[]>([])
-  const [missing, setMissing] = useState<string>()
+  const [missing, setMissing] = useState<{ screen: string; error?: Error }>()
   const list = useQuery(mockupsQuery(projectId, { screen_id: screenId, design_thread_id: designThreadId, after: cursor }))
   const exact = useQuery(mockupRevisionQuery(projectId, selection))
   const revision = exact.data
@@ -43,8 +44,12 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
     onSelect({ mockup_id: next.mockup_id, revision: next.revision })
   }
   const openScreen = async (screen: string) => {
-    const next = await mockupOf(client, projectId, screen).catch(() => null)
-    setMissing(next ? undefined : screen)
+    let next: MockupSelection | null
+    try { next = await mockupOf(client, projectId, screen) } catch (error) {
+      setMissing({ screen, error: error instanceof Error ? error : new Error(String(error)) })
+      return
+    }
+    setMissing(next ? undefined : { screen })
     if (!next || !selection) return
     setTrail(trail => [...trail, selection])
     onSelect({ mockup_id: next.mockup_id, revision: next.revision })
@@ -60,7 +65,7 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
   )
   return (
     <section className="@container flex h-full min-h-0 flex-col gap-3" aria-label={t('mockupRevisions')}>
-      {list.isError && <ErrorLine error={list.error} />}
+      <ReadLine read={list} />
       {list.isPending && <SkeletonContent label={t('loadingMockups')} />}
       {list.data && items.length === 0 && <Nothing>{t('noMockups')}</Nothing>}
       {items.length > 0 && (
@@ -89,10 +94,11 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
           )}
         </div>
       )}
-      {missing && <p role="status" className="text-sm text-warning">{t('noMockupFor', { screen: missing })}</p>}
+      {missing?.error && <ErrorLine error={missing.error} onRetry={() => void openScreen(missing.screen)} />}
+      {missing && !missing.error && <p role="status" className="text-sm text-warning">{t('noMockupFor', { screen: missing.screen })}</p>}
       {items.length > 0 && !selection && <Nothing>{t('pickScreen')}</Nothing>}
       {selection && exact.isPending && <SkeletonContent label={t('loadingMockupRevision')} />}
-      {exact.isError && <ErrorLine error={exact.error} />}
+      <ReadLine read={exact} />
       {revision && <RevisionPreview key={`${projectId}:${revision.mockup_id}:${revision.revision}`} projectId={projectId}
         versionPicker={versionPicker} revision={revision} parentId={parentId} onOpenScreen={screen => void openScreen(screen)} />}
     </section>

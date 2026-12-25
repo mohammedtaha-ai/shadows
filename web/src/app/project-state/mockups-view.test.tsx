@@ -52,6 +52,36 @@ it('previews and approves the exact linked mockup after a newer revision appears
   expect(view.bodies).toContainEqual(expect.objectContaining({ expected_screen_revision: 2 }))
 })
 
+it('a link whose design could not be read says so, never that the screen has none', async () => {
+  const table = answers()
+  const base = '/api/projects/p1/mockups'
+  const design = (screen: string, id: string) => ({
+    mockup_id: id, revision: 1, screen_id: screen, screen_name: screen, screen_revision: 1, design_thread_id: 'd1',
+    entry_file: 'index.html', files: [{ path: 'index.html', media_type: 'text/html' }],
+  })
+  let broken = true
+  table[`GET ${base}`] = (request: Request) => new URL(request.url).searchParams.get('screen_id') !== 'E2'
+    ? Response.json({ items: [design('E1', 'm1')], next: null })
+    : broken ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 })
+      : Response.json({ items: [design('E2', 'm2')], next: null })
+  table[`GET ${base}/m1/revisions/1`] = design('E1', 'm1')
+  table[`GET ${base}/m2/revisions/1`] = design('E2', 'm2')
+  const view = (app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table))
+  await until(() => document.querySelector('iframe') !== null)
+  const inner = {} as Window
+  Object.defineProperty(document.querySelector('iframe')!, 'contentWindow', { value: { frames: [inner] } })
+  await act(async () => {
+    const told = new MessageEvent('message', { data: { shadowsMockup: { screen: 'E2' } } })
+    Object.defineProperty(told, 'source', { value: inner })
+    window.dispatchEvent(told)
+  })
+  await until(() => view.button('Retry') !== undefined)
+  expect(view.text()).not.toContain('E2 has no mockup yet.')
+  broken = false
+  await act(async () => view.button('Retry')!.click())
+  await until(() => view.calls.includes(`GET ${base}/m2/revisions/1`))
+})
+
 it('returns a stale design to the Planner that offered it', async () => {
   const table = answers()
   const base = '/api/projects/p1/mockups'

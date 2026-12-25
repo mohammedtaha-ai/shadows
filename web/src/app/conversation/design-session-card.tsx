@@ -9,6 +9,7 @@ import { startDesignSession, threadsQuery, type ThreadEntry } from '@/api/thread
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 import { RoleIcon } from '../role-icon'
 import { useSettingNames } from '@/app/setting-names'
@@ -90,7 +91,7 @@ function Offer({ projectId, parent, offerId, screens }: {
               </option>
             ))}
           </select>
-          <Button size="sm" disabled={!offered(harness) || start.isPending}
+          <Button size="sm" disabled={!offered(harness) || listing.data === undefined || start.isPending}
             onClick={() => start.mutate(harness)}>
             {t('startSession')}
           </Button>
@@ -101,7 +102,7 @@ function Offer({ projectId, parent, offerId, screens }: {
       )}
       {!child && linked?.filter(h => !h.available).map(h =>
         <p key={h.kind} dir="auto" className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
-      {!child && roles.error && <ErrorLine error={roles.error} />}
+      {!child && <ReadLine read={[harnesses, listing, roles]} unread={t('designerUnread')} />}
       {start.error && <ErrorLine error={start.error} />}
     </section>
   )

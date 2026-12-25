@@ -147,6 +147,7 @@ export const agentsMessages = defineMessages({
     searchProviders: 'Search providers',
     custom: 'Custom',
     noProvider: 'No provider matches.',
+    presetsUnread: 'The list of ready providers could not be read. Custom still works.',
     next: 'Next',
     // Home
     stepProviderTitle: 'Add a provider first',
@@ -323,6 +324,7 @@ export const agentsMessages = defineMessages({
     searchProviders: 'ابحث في المزوّدين',
     custom: 'مخصّص',
     noProvider: 'لا يوجد مزوّد مطابق.',
+    presetsUnread: 'تعذّرت قراءة قائمة المزوّدين الجاهزين. خيار «مخصّص» ما زال متاحًا.',
     next: 'التالي',
     stepProviderTitle: 'أضف مزوّدًا أولًا',
     stepProviderAction: 'إضافة مزوّد',
