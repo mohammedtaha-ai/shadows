@@ -105,7 +105,7 @@ function Editor({projectId,saved,titles}: {projectId:string;saved:VisionView;tit
         <ul className="divide-y divide-border/70">{base.content[field].map(item => <li key={item.id} className="px-4 py-3">
           {editing?.id === item.id ? <div className="space-y-2">
             <textarea dir="auto" aria-label={t('editItem', { id: item.id })} value={editing.text} disabled={busy} rows={3}
-              onChange={e => setEditing({...editing,text:e.target.value})} className="w-full rounded-lg border border-border bg-input-background p-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50" />
+              onChange={e => setEditing({...editing,text:e.target.value})} className="w-full rounded-lg border border-input bg-input-background p-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50" />
             <div className="flex gap-2">
               <Button size="sm" onClick={() => submit({kind:'VisionItemPut',id:item.id,text:editing.text})} disabled={busy || conflict || refreshError !== null || editing.text.trim() === ''}>{t('saveItem', { id: item.id })}</Button>
               <Button size="sm" variant="ghost" onClick={() => {setEditing(null);attempt.current=null;save.reset()}} disabled={busy}>{t('cancel')}</Button>

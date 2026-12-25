@@ -125,7 +125,8 @@ function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string 
     </span>
   </>
   const look = 'flex h-full flex-col gap-1.5 bg-card px-4 py-3 outline-none'
-  const press = cn(look, 'transition-colors hover:bg-muted focus-visible:bg-muted')
+  // The ring is inside: the frame around the areas cuts what stands out of it.
+  const press = cn(look, 'transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset')
   return (
     <li>
       {view !== undefined ? <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view }} className={press}>{body}</Link>
@@ -133,7 +134,8 @@ function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string 
           : anchor !== undefined ? <a href={`#${anchor}`} onClick={event => {
             // The page scrolls in its own frame, and the address belongs to the router.
             event.preventDefault()
-            document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' })
+            const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+            document.getElementById(anchor)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' })
           }} className={press}>{body}</a>
             : <div className={look}>{body}</div>}
     </li>

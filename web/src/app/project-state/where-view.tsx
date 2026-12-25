@@ -177,7 +177,7 @@ export function WhereView({ projectId, topic }: { projectId: string; topic?: str
           void navigate({ to: '/projects/$projectId/state', params: { projectId }, search: { view: 'where', topic: typed } })
         }}>
         <input aria-label={t('topicLabel')} dir="auto" value={typed} onChange={event => setTyped(event.target.value)}
-          className="min-w-64 flex-1 rounded-lg border border-border bg-input-background px-3 py-1.5" />
+          className="min-w-64 flex-1 rounded-lg border border-input bg-input-background px-3 py-1.5" />
         <Button type="submit" size="sm">{t('ask')}</Button>
         {(answer.isSuccess || answer.isError) && (
           <Button type="button" variant="outline" size="sm" onClick={() => void answer.refetch()}>{t('askAgain')}</Button>

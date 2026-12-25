@@ -83,7 +83,7 @@ export function AttemptFiles({ attempt, attempts, select }: {
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-sm font-semibold">{t('filesHeading')}</h2>
       {attempts.length > 1 && <select aria-label={t('runAttemptLabel')} value={attempt.id}
-        className="rounded border border-border bg-background px-2 py-1"
+        className="rounded border border-input bg-background px-2 py-1"
         onChange={event => select(event.target.value === attempts[0].id ? null : event.target.value)}>
         {attempts.map(item => <option key={item.id} value={item.id}>{t('attemptOption', { n: item.number, state: stateWord(item.state) })}</option>)}
       </select>}

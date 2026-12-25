@@ -128,7 +128,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
         {writable ? <label className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-[13px] font-semibold">
           <span>{labels[r.role]}</span>
           <input type="checkbox" role="switch" checked={checked} disabled={busy || changed || !!retry}
-            className="relative h-[21px] w-[35px] shrink-0 cursor-pointer appearance-none rounded-full bg-faint-foreground/45 outline-none transition-colors before:absolute before:top-[3px] before:start-[3px] before:size-[15px] before:rounded-full before:bg-white before:transition-[inset-inline-start] checked:bg-primary checked:before:start-[17px] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transition-none motion-reduce:before:transition-none"
+            className="relative h-[21px] w-[35px] shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/70 outline-none transition-colors before:absolute before:top-[3px] before:start-[3px] before:size-[15px] before:rounded-full before:bg-white before:transition-[inset-inline-start] checked:bg-primary checked:before:start-[17px] checked:before:bg-primary-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transition-none motion-reduce:before:transition-none"
             onChange={() => {
               const next = edits.filter(e => e.role !== r.role)
               if (!checked !== original) next.push({role:r.role, item_key:item, item_revision:r.item.revision, enabled:!checked})
