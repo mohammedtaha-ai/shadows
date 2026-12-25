@@ -50,7 +50,7 @@ it('shows what the action is really about before the answers', () => {
   } })
   const said = [...document.querySelectorAll('dl > *')].map(part => part.textContent)
   expect(said).toEqual([
-    'It says', 'Saves the note', 'Why you are asked', 'The rule asks', 'Kind', 'Editing files · mcp__notes__save',
+    'It says', 'Saves the note', 'Why you are asked', 'The rule asks (in the agent’s own words)', 'Kind', 'Editing files · mcp__notes__save',
     'From the server', 'notes (.mcp.json)', 'It names', 'C:\\work\\a.md',
   ])
 })

@@ -214,7 +214,8 @@ export function HandoffCard({ projectId, entry, readOnly }: { projectId: string;
   const { data: destination } = useQuery({ ...threadQuery(entry.thread_id), enabled: !!ask })
   if (!card || typeof card.mockup_id !== 'string' || typeof card.revision !== 'number') return <p>{entry.body}</p>
   return <section className="surface-panel space-y-2 rounded-lg p-3 text-sm">
-    <div className="flex items-center gap-2"><RoleIcon label={t('uiUxDesigner')} role="ui_ux" iconKey="petals" tone="rose" />{entry.body}</div>
+    <div className="flex items-center gap-2"><RoleIcon label={t('uiUxDesigner')} role="ui_ux" iconKey="petals" tone="rose" />{typeof card.screen_name === 'string'
+      ? t('approvedDesignOf', { screen: `\u2068${card.screen_name}\u2069`, n: card.revision }) : entry.body}</div>
     {typeof card.note === 'string' && <p dir="auto">{card.note}</p>}
     {Array.isArray(card.tasks) && card.tasks.map(task => task?.ref &&
       <p key={`${task.ref.workflow_id}:${task.ref.version}:${task.ref.task}`}>

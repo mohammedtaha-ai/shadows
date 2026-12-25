@@ -15,6 +15,7 @@ import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
 import { PassedFrom } from './pass-on'
 import { useOptionWords } from './permission-words'
+import { PlanApprovedLine } from './plan-approved-line'
 import { PlanCard } from './plan-card'
 import { SubagentCardView } from './subagent-card'
 import { MapProposalCard, RoadmapProposalCard, VisionProposalCard } from '@/app/design'
@@ -123,7 +124,7 @@ export function Entry({
     )
   }
   if (entry.kind === 'DesignSessionOffer') {
-    return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
+    return readOnly ? <p>{t('uiuxSession')}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }
   if (entry.kind === 'DesignSessionMessage') return <DesignSessionMessage projectId={projectId} entry={entry} />
   if (entry.kind === 'DesignHandoff') return <HandoffCard projectId={projectId} entry={entry} readOnly={readOnly} />
@@ -132,7 +133,7 @@ export function Entry({
   }
   if (entry.kind === 'MockupSaved') {
     const { mockup_id, revision, screen_id } = entry.card ?? {}
-    if (typeof mockup_id !== 'string' || typeof revision !== 'number') return <p>{entry.body}</p>
+    if (typeof mockup_id !== 'string' || typeof revision !== 'number') return <p>{t('mockupSaved')}</p>
     const selection = { mockup_id, revision }
     return (
       <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
@@ -197,7 +198,7 @@ export function Entry({
     return (
       <p className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-        <span dir="auto">{entry.body}</span>
+        <PlanApprovedLine entry={entry} />
       </p>
     )
   }

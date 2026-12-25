@@ -390,6 +390,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/operational-label.ts` | Maps a harness meta label to a person's line | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-refs.ts` | The plan version an entry refers to, with the card that decides on it | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/plan-approved-line.tsx` | The line a conversation keeps of an approved plan version | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-decision.tsx` | The person's decision on a draft plan, on its card | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-decision-messages.ts` | Bilingual words of that decision | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/stop-executor.tsx` | Executor stop confirmation | `web/src/app/conversation/contract.yaml` |

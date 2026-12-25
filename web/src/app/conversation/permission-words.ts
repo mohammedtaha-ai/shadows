@@ -1,4 +1,4 @@
-// One job: the page's words for the permission options that the agents' adapters are known to send.
+// One job: the page's words for the permission options and reasons that the agents' adapters are known to send.
 //
 // The names are the Claude adapter's (permissions/options in harness/claude) and Codex's
 // (shadows-agent). An option none of these match keeps the words it came with.
@@ -42,6 +42,18 @@ const KNOWN: readonly Known[] = [
   { kind: 'allow_always', name: /^yes, clear context(?: \(.*\))? and bypass permissions$/i, holds: 'mode', say: 'freshBypass' },
   { kind: 'allow_always', name: /^yes, clear context(?: \(.*\))? and auto-accept edits$/i, holds: 'mode', say: 'freshEdits' },
 ]
+
+/** Why an agent asks, by the sentences its program is known to send. */
+const REASONS: Record<string, Own> = { 'This command requires approval': 'reasonApproval' }
+
+/** The page's words for a known reason; `null` for one that is the agent's own. */
+export function useReasonWords(): (reason: string) => string | null {
+  const t = useMessages(permissionMessages)
+  return reason => {
+    const known = reason.trim()
+    return Object.hasOwn(REASONS, known) ? t(REASONS[known]!) : null
+  }
+}
 
 /** Says a known option in the page's language; `null` for one that must stay as it came. `kind` is
  * left out for an answer the conversation keeps by its name alone. */

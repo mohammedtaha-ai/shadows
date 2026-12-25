@@ -10,6 +10,7 @@ import { planQuery } from '@/api/workflows'
 import { useMessages } from '@/i18n'
 import { activityMessages } from './activity-messages'
 import { CheckRow } from '../check-row'
+import { useCoreWords } from '../core-words'
 import { TaskName } from '../task-name'
 
 /** A recheck covers every plan of the project, so each failure says which plan it belongs to; until
@@ -25,6 +26,7 @@ function PlanName({ workflowId, version }: { workflowId: string; version: number
 
 export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: RecheckNotice; projectId: string; body?: string }) {
   const say = useMessages(activityMessages)
+  const core = useCoreWords()
   // An empty failed list does not say that every check passed: some may have proved nothing. Only Core's own
   // sentence, the entry body, tells which.
   if (recheck.failed.length === 0) {
@@ -33,7 +35,7 @@ export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: 
         <Bell aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
         {say('recheckNoneFailed')}
       </p>
-      {body !== '' && <p dir="auto" className="whitespace-pre-wrap text-secondary-foreground">{body}</p>}
+      {body !== '' && <p dir="auto" className="whitespace-pre-wrap text-secondary-foreground">{core.recheck(body)}</p>}
     </section>
   }
   return <section aria-label={say('recheckLabel')} className="surface-panel space-y-2.5 rounded-xl p-3 text-xs">

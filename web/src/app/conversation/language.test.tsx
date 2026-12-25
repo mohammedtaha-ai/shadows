@@ -131,6 +131,23 @@ it('shows the turn box and an executor notice in Arabic with saved paths left to
   expect(path).toBeDefined()
 })
 
+it('says in Arabic the lines that Core itself leaves in a conversation', async () => {
+  const recheck = {
+    plan_id: 'pl1', cause_workflow_id: 'w1', cause_version: 1, cause_task: 0, recheck_id: 'r1', failed: [],
+  } as unknown as ThreadEntry['card']
+  await open('ar', [
+    { ...entryOfKind('p1', 'PlanApproved', 'Plan v1 approved by the Planner at your request'), refs: [{ Workflow: 'w1' }] },
+    {
+      ...entryOfKind('r1', 'UserMessage', "[Shadows] As the person asked, Shadows reran the checks of the project's done tasks. No check failed. These ended well and ran no test: T1 unit."),
+      author: { kind: 'Shadows', id: 'daemon' }, card: recheck,
+    },
+  ])
+  await until(() => text().includes('اعتمد المخطِّط الخطة بطلبك · الإصدار 1'))
+  await act(async () => buttonText('تلقّى إشعارًا من Shadows')?.click())
+  await until(() => text().includes('T1 unit'))
+  expect(text()).not.toMatch(/approved|No check failed|ran no test/)
+})
+
 it('shows the turn box and the notice in English unchanged', async () => {
   const tools = ['one', 'two', 'three'].map(word => toolEntry(`t-${word}`, `Read ${word}.ts`))
   await open('en', [notice('failed'), ...tools])
