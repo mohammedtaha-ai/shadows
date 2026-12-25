@@ -8,11 +8,12 @@ use core_design::WaitingItem;
 use core_harness::WaitingPermission;
 use core_messages::GroupId;
 use core_operations::{OperationId, OperationRecord};
-use core_plans::LatestDraft;
+use core_plans::{LatestDraft, WorkflowId};
 use core_projects::Project;
-use core_runs::StandingTask;
+use core_runs::{StandingResult, StandingTask};
 use core_threads::{ThreadBrief, ThreadId};
 use core_turns::{OpenQuestion, TurnSign};
+use core_workspaces::{WorkOwner, Workspace};
 use tokio::time::Instant;
 
 use super::{Standing, StandingPart, place};
@@ -36,6 +37,7 @@ pub(super) struct Facts {
     pub questions: Read<Vec<OpenQuestion>>,
     pub turns: Read<TurnFacts>,
     pub runs: Read<RunFacts>,
+    pub works: Read<WorkFacts>,
     pub proposals: Read<BTreeMap<ProjectKey, Read<Vec<WaitingItem>>>>,
     pub drafts: Read<BTreeMap<ProjectKey, Read<Vec<LatestDraft>>>>,
 }
@@ -61,13 +63,19 @@ pub(super) struct RunFacts {
     pub turns: HashMap<OperationId, OperationRecord>,
 }
 
+pub(super) struct WorkFacts {
+    pub waiting: Vec<Workspace>,
+    /// What each waiting task's newest attempt left.
+    pub results: HashMap<(WorkflowId, u32), StandingResult>,
+}
+
 impl ProjectState {
     /// How every project stands. A part that fails or takes more than two seconds is named in
     /// `unread` and the rest is answered; only a failed list of projects fails the read.
     pub async fn standing(&self) -> Result<Standing, ProjectStateError> {
         let projects = self.projects.list().await?;
         // Boxed: together these futures are large for one thread's stack.
-        let (talks, permissions, questions, turns, runs, proposals, drafts) = tokio::join!(
+        let (talks, permissions, questions, turns, runs, works, proposals, drafts) = tokio::join!(
             Box::pin(bounded(StandingPart::Turns, self.talks())),
             Box::pin(bounded(StandingPart::Permissions, async {
                 let held = self.harness.waiting_permissions_within(SESSIONS_BOUND);
@@ -79,6 +87,7 @@ impl ProjectState {
             )),
             Box::pin(bounded(StandingPart::Turns, self.turn_facts())),
             Box::pin(bounded(StandingPart::Runs, self.run_facts())),
+            Box::pin(bounded(StandingPart::Works, self.work_facts())),
             Box::pin(self.proposals()),
             Box::pin(self.ready_drafts()),
         );
@@ -89,6 +98,7 @@ impl ProjectState {
             questions,
             turns,
             runs,
+            works,
             proposals,
             drafts,
         }))
@@ -122,6 +132,25 @@ impl ProjectState {
             tasks,
             turns: turns.into_iter().map(|t| (t.id.clone(), t)).collect(),
         })
+    }
+
+    async fn work_facts(&self) -> Read<WorkFacts> {
+        let waiting = self.workspaces.waiting().await.map_err(told)?;
+        let tasks: Vec<_> = (waiting.iter())
+            .filter_map(|work| match &work.owner {
+                WorkOwner::Task {
+                    workflow_id,
+                    version,
+                    task,
+                } => {
+                    let workflow = WorkflowId::from_recorded(workflow_id.clone());
+                    Some((workflow, *version, *task))
+                }
+                WorkOwner::Thread { .. } => None,
+            })
+            .collect();
+        let results = self.runs.standing_results(&tasks).await.map_err(told)?;
+        Ok(WorkFacts { waiting, results })
     }
 
     /// Each project's proposals and decisions still waiting. One project's failure is its own.

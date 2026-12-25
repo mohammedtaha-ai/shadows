@@ -4,11 +4,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use core_db::Storage;
 use core_design::WaitingItem;
 use core_operations::{OperationRecord, StopCause};
+use core_plans::WorkflowId;
 use core_projects::ProjectId;
 use core_runs::{AttemptState, StandingTask, TaskStanding};
 use core_threads::{ThreadBrief, ThreadId, ThreadKind};
+use core_workspaces::{Held, WorkOwner};
 
-use super::read::{Facts, ProjectKey, Read, RunFacts, Talks, TurnFacts};
+use super::read::{Facts, ProjectKey, Read, RunFacts, Talks, TurnFacts, WorkFacts};
 use super::{
     ProjectStanding, Standing, StandingPart, StandingPlace, StandingStopped, StandingUnsettled,
     StandingWaiting, StandingWorking, StoppedCause, StoppedHow, UnreadPart, UnsettledKind,
@@ -49,6 +51,7 @@ pub(super) fn standing(facts: Facts) -> Standing {
     let questions = placed.read(StandingPart::Questions, facts.questions);
     let turns = placed.read(StandingPart::Turns, facts.turns);
     let runs = placed.read(StandingPart::Runs, facts.runs);
+    let works = placed.read(StandingPart::Works, facts.works);
     let proposals = placed.read(StandingPart::Proposals, facts.proposals);
     let drafts = placed.read(StandingPart::Plans, facts.drafts);
 
@@ -81,8 +84,13 @@ pub(super) fn standing(facts: Facts) -> Standing {
             placed.placed(StandingPart::Turns, done);
         }
     }
+    let mut told = HashSet::new();
+    if let Some(works) = works {
+        let done = placed.works(talks, works, &mut told);
+        placed.placed(StandingPart::Works, done);
+    }
     if let Some(runs) = runs {
-        let done = placed.runs(runs, turns.as_ref());
+        let done = placed.runs(runs, turns.as_ref(), &told);
         placed.placed(StandingPart::Runs, done);
     }
     if let Some(proposals) = proposals {
@@ -221,6 +229,7 @@ impl Placed {
                 agent: Some(agent_of(Some(brief))),
                 since: seconds(&permission.asked_at)?,
                 blocks_agent: WaitingKind::Permission.blocks_agent(),
+                held: None,
                 at: StandingPlace {
                     request_id: Some(permission.request_id),
                     ..conversation(Some(talks), &permission.thread_id)
@@ -245,6 +254,7 @@ impl Placed {
                 agent: Some(agent_of(Some(brief))),
                 since: seconds(&question.asked_at)?,
                 blocks_agent: WaitingKind::Question.blocks_agent(),
+                held: None,
                 at: StandingPlace {
                     item_id: Some(question.id.as_str().to_string()),
                     ..conversation(Some(talks), &question.thread_id)
@@ -314,9 +324,77 @@ impl Placed {
         Ok(())
     }
 
-    fn runs(&mut self, runs: RunFacts, turns: Option<&TurnFacts>) -> Read<()> {
+    /// The works with a folder of their own that wait for the person; `told` takes their tasks.
+    fn works(
+        &mut self,
+        talks: Option<&Talks>,
+        works: WorkFacts,
+        told: &mut HashSet<(WorkflowId, u32)>,
+    ) -> Read<()> {
+        for work in works.waiting {
+            let Some(row) = self.rows.get_mut(&work.project_id) else {
+                continue;
+            };
+            let mut since = work.updated_at;
+            let (title, agent, needed, place) = match work.owner {
+                WorkOwner::Task {
+                    workflow_id,
+                    version,
+                    task,
+                } => {
+                    let key = (WorkflowId::from_recorded(workflow_id), task);
+                    let Some(result) = works.results.get(&key) else {
+                        return Err(format!("{} has no result to show", work.branch));
+                    };
+                    let mut place = StandingPlace {
+                        workflow_id: Some(key.0.clone()),
+                        version: Some(version),
+                        task: Some(task),
+                        ..StandingPlace::default()
+                    };
+                    if let Some((attempt, ended)) = &result.attempt {
+                        place.thread_id = Some(attempt.thread_id.clone());
+                        place.attempt_id = Some(attempt.id.clone());
+                        since = ended.clone().unwrap_or(since);
+                    }
+                    told.insert(key);
+                    let agent = Some(EXECUTOR.to_string());
+                    (result.title.clone(), agent, result.needed, place)
+                }
+                WorkOwner::Thread { thread_id } => {
+                    let thread = ThreadId::from_recorded(thread_id);
+                    let brief = talks.and_then(|talks| talks.threads.get(&thread));
+                    let title = brief.map_or(work.branch, |brief| brief.title.clone());
+                    let (agent, place) = asker(talks, Some(&thread));
+                    (title, agent, false, place)
+                }
+            };
+            row.waiting.push(StandingWaiting {
+                kind: WaitingKind::Result,
+                title,
+                agent,
+                since: seconds(&since)?,
+                blocks_agent: needed,
+                held: work.reason,
+                at: StandingPlace {
+                    work_id: Some(work.id),
+                    ..place
+                },
+            });
+        }
+        Ok(())
+    }
+
+    /// The tasks; one in `told` whose attempt ended is spoken for by its work.
+    fn runs(
+        &mut self,
+        runs: RunFacts,
+        turns: Option<&TurnFacts>,
+        told: &HashSet<(WorkflowId, u32)>,
+    ) -> Read<()> {
         let now = self.now;
         for task in runs.tasks {
+            let told = told.contains(&(task.workflow_id.clone(), task.task));
             let Some(row) = self.rows.get_mut(&task.project_id) else {
                 continue;
             };
@@ -374,11 +452,31 @@ impl Placed {
                     );
                     continue;
                 }
+                TaskStanding::Result { .. }
+                | TaskStanding::ToJudge
+                | TaskStanding::ChecksNotPassed
+                    if told =>
+                {
+                    continue;
+                }
+                TaskStanding::Result { failed, needed } => {
+                    let (failed, needed) = (failed.clone(), *needed);
+                    row.waiting.push(StandingWaiting {
+                        kind: WaitingKind::Result,
+                        title: task.title,
+                        agent: Some(EXECUTOR.into()),
+                        since,
+                        blocks_agent: needed,
+                        held: (!failed.is_empty())
+                            .then_some(Held::ChecksNotPassed { checks: failed }),
+                        at,
+                    });
+                    continue;
+                }
                 TaskStanding::Conflict => Ok(WaitingKind::Conflict),
                 TaskStanding::HandedBack => Ok(WaitingKind::HandedBack),
                 TaskStanding::ToJudge => Err(UnsettledKind::ToJudge),
                 TaskStanding::ChecksNotPassed => Err(UnsettledKind::ChecksNotPassed),
-                TaskStanding::OutsideAuthor => Err(UnsettledKind::OutsideAuthor),
                 TaskStanding::NoLongerHolds => Err(UnsettledKind::NoLongerHolds),
             };
             row.ended(kind, task, since, at);
@@ -431,6 +529,7 @@ impl Placed {
                 agent,
                 since: seconds(since)?,
                 blocks_agent: kind.blocks_agent(),
+                held: None,
                 at: StandingPlace {
                     version,
                     item_id: Some(id.clone()),
@@ -468,6 +567,7 @@ impl Placed {
                 agent,
                 since: seconds(&draft.updated_at)?,
                 blocks_agent: WaitingKind::Plan.blocks_agent(),
+                held: None,
                 at: StandingPlace {
                     workflow_id: Some(draft.workflow_id),
                     version: Some(draft.version),
@@ -577,6 +677,7 @@ impl ProjectStanding {
                 agent,
                 since,
                 blocks_agent: kind.blocks_agent(),
+                held: None,
                 at,
             }),
             Err(kind) => self.unsettled.push(StandingUnsettled {
@@ -606,6 +707,8 @@ impl ProjectStanding {
 }
 
 impl WaitingKind {
+    /// Whether the row's own agent stands still; a `Result` says of each work whether another
+    /// task waits for it.
     fn blocks_agent(self) -> bool {
         matches!(self, Self::Permission | Self::Question | Self::Conflict)
     }

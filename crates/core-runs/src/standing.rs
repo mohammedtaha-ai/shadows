@@ -4,6 +4,7 @@ use core_operations::OperationId;
 use core_plans::WorkflowId;
 use core_projects::ProjectId;
 use core_threads::ThreadId;
+use std::collections::HashMap;
 
 /// One task whose work is running, ended without settling, or no longer holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,10 +46,26 @@ pub enum TaskStanding {
     ToJudge,
     /// Committed and not judged, and a check did not pass.
     ChecksNotPassed,
-    /// Its report waits for the external agent that wrote the plan.
-    OutsideAuthor,
+    /// Committed and not judged, and no agent here hears of it: an external agent wrote the
+    /// plan, or its Planner's conversation is gone. The step is the person's.
+    Result {
+        /// The checks that did not pass.
+        failed: Vec<String>,
+        /// Another task cannot start before this one is done.
+        needed: bool,
+    },
     /// Marked done, and its latest recheck did not pass.
     NoLongerHolds,
+}
+
+/// What a task's newest attempt left, for a work of the task that waits for the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StandingResult {
+    pub title: String,
+    /// The attempt and when it ended; `None` for a task that has none.
+    pub attempt: Option<(StandingAttempt, Option<String>)>,
+    /// The task is not done, and another cannot start before it is.
+    pub needed: bool,
 }
 
 impl Runs {
@@ -57,5 +74,13 @@ impl Runs {
     /// no row.
     pub async fn standing_tasks(&self) -> Result<Vec<StandingTask>, RunsError> {
         self.inner.store.standing_tasks().await
+    }
+
+    /// What the newest attempt of each named task of a version left.
+    pub async fn standing_results(
+        &self,
+        tasks: &[(WorkflowId, i64, u32)],
+    ) -> Result<HashMap<(WorkflowId, u32), StandingResult>, RunsError> {
+        self.inner.store.standing_results(tasks).await
     }
 }

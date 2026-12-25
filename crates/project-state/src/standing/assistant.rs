@@ -344,6 +344,7 @@ mod tests {
             agent: Some("Planner".into()),
             since: 1,
             blocks_agent: true,
+            held: None,
             at: StandingPlace::default(),
         };
         ProjectStanding {

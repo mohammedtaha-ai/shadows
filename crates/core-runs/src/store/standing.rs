@@ -3,11 +3,11 @@
 use super::RunsStore;
 use super::marks::Carried;
 use crate::checks::CONTRACT_CHECK;
-use crate::standing::{StandingAttempt, StandingTask, TaskStanding};
+use crate::standing::{StandingAttempt, StandingResult, StandingTask, TaskStanding};
 use crate::{AttemptId, AttemptState, RunsError};
 use core_db::{StorageError, Tx};
 use core_operations::{OperationId, Operations};
-use core_plans::{LivePlan, Plans, WorkflowId};
+use core_plans::{LinkKind, LivePlan, Plan, Plans, TaskParent, WorkflowId, WrittenBy};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -30,8 +30,9 @@ struct Row {
     ended_at: Option<String>,
     released: bool,
     conflict_at: Option<String>,
-    check_failed: bool,
-    report_open: bool,
+    /// The ids of the checks that did not pass, as a JSON array.
+    failed: String,
+    checking: bool,
     done: Option<bool>,
 }
 
@@ -39,18 +40,26 @@ struct Row {
 struct Read<'a> {
     tx: &'a mut Tx,
     live: Vec<LivePlan>,
+    plans: HashMap<WorkflowId, Plan>,
     carried: HashMap<WorkflowId, BTreeMap<u32, Carried>>,
+}
+
+impl<'a> Read<'a> {
+    fn new(tx: &'a mut Tx, live: Vec<LivePlan>) -> Self {
+        Self {
+            tx,
+            live,
+            plans: HashMap::new(),
+            carried: HashMap::new(),
+        }
+    }
 }
 
 impl RunsStore {
     pub async fn standing_tasks(&self) -> Result<Vec<StandingTask>, RunsError> {
         let mut tx = self.storage.reader().begin().await?;
         let live = Plans::live_plans_in(&mut tx).await?;
-        let mut read = Read {
-            tx: &mut tx,
-            live,
-            carried: HashMap::new(),
-        };
+        let mut read = Read::new(&mut tx, live);
         let mut found: BTreeMap<(String, u32), StandingTask> = BTreeMap::new();
         for (row, busy) in read.attempts().await? {
             if let Some(task) = read.stands(row, busy).await? {
@@ -84,9 +93,71 @@ impl RunsStore {
         }
         Ok(found)
     }
+
+    pub async fn standing_results(
+        &self,
+        tasks: &[(WorkflowId, i64, u32)],
+    ) -> Result<HashMap<TaskKey, StandingResult>, RunsError> {
+        let mut tx = self.storage.reader().begin().await?;
+        let mut read = Read::new(&mut tx, Vec::new());
+        let mut left = read.newest(tasks).await?;
+        let named: Vec<TaskKey> = tasks.iter().map(|t| (t.0.clone(), t.2)).collect();
+        let mut titles = Plans::task_titles_in(read.tx, &named).await?;
+        let mut found = HashMap::with_capacity(tasks.len());
+        for ((_, version, _), key) in tasks.iter().zip(named) {
+            let (workflow, task) = (&key.0, key.1);
+            let done = Self::done_in(read.tx, workflow, *version, task).await?;
+            let result = StandingResult {
+                title: titles
+                    .remove(&key)
+                    .unwrap_or_else(|| core_plans::TaskLabel(task).to_string()),
+                attempt: left.remove(&key),
+                needed: !done && read.needed(workflow, *version, task).await?,
+            };
+            found.insert(key, result);
+        }
+        tx.commit().await?;
+        Ok(found)
+    }
 }
 
 impl Read<'_> {
+    /// The newest attempt of each named task, and when it ended.
+    async fn newest(
+        &mut self,
+        tasks: &[(WorkflowId, i64, u32)],
+    ) -> Result<HashMap<TaskKey, (StandingAttempt, Option<String>)>, RunsError> {
+        type Newest = (String, u32, String, String, Option<String>, Option<String>);
+        let rows: Vec<Newest> = sqlx::query_as(
+            "SELECT a.workflow_id, a.task, a.id, a.thread_id, a.operation_id, a.ended_at
+               FROM json_each(?) n
+               JOIN run_attempts a ON a.workflow_id = json_extract(n.value, '$[0]')
+                    AND a.version = json_extract(n.value, '$[1]')
+                    AND a.task = json_extract(n.value, '$[2]')
+              WHERE a.number = (SELECT MAX(l.number) FROM run_attempts l
+                                 WHERE l.workflow_id = a.workflow_id
+                                   AND l.version = a.version AND l.task = a.task)
+              ORDER BY a.workflow_id, a.task",
+        )
+        .bind(serde_json::to_string(tasks)?)
+        .fetch_all(&mut *self.tx)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(workflow, task, id, thread, operation, ended)| {
+                let attempt = StandingAttempt {
+                    id: AttemptId::from_recorded(id),
+                    thread_id: ThreadId::from_recorded(thread),
+                    operation_id: operation.map(OperationId::from_recorded),
+                };
+                (
+                    (WorkflowId::from_recorded(workflow), task),
+                    (attempt, ended),
+                )
+            })
+            .collect())
+    }
+
     /// One attempt per task, and whether its executor is at work: the one at work when there
     /// is one, else the latest attempt of a live plan's task.
     async fn attempts(&mut self) -> Result<Vec<(Row, bool)>, RunsError> {
@@ -96,13 +167,14 @@ impl Read<'_> {
             "SELECT a.id, a.project_id, a.workflow_id, a.version, a.task, a.thread_id,
                     a.operation_id, a.state, a.reason, a.started_at, a.ended_at,
                     a.released_at IS NOT NULL AS released, a.conflict_at,
+                    (SELECT json_group_array(c.check_id) FROM
+                        (SELECT check_id FROM run_checks
+                          WHERE attempt_id = a.id AND finished_at IS NOT NULL
+                            AND outcome <> 'passed'
+                            AND NOT (check_id = ? AND outcome = 'not_run')
+                          ORDER BY for_task, ordinal, check_id) c) AS failed,
                     EXISTS (SELECT 1 FROM run_checks c
-                             WHERE c.attempt_id = a.id AND c.finished_at IS NOT NULL
-                               AND c.outcome <> 'passed'
-                               AND NOT (c.check_id = ? AND c.outcome = 'not_run')) AS check_failed,
-                    a.id IN (SELECT r.attempt_id FROM run_author_report r
-                              WHERE r.kind IN ('ended', 'conflict') AND r.acked_at IS NULL
-                                AND r.attempt_id IS NOT NULL) AS report_open,
+                             WHERE c.attempt_id = a.id AND c.finished_at IS NULL) AS checking,
                     m.done
                FROM run_attempts a
                LEFT JOIN run_task_marks m ON m.workflow_id = a.workflow_id
@@ -163,9 +235,17 @@ impl Read<'_> {
                 {
                     TaskStanding::HandedBack
                 }
-                AttemptState::Committed if row.report_open => TaskStanding::OutsideAuthor,
-                AttemptState::Committed if row.check_failed => TaskStanding::ChecksNotPassed,
-                AttemptState::Committed => TaskStanding::ToJudge,
+                AttemptState::Committed => {
+                    let failed: Vec<String> = serde_json::from_str(&row.failed)?;
+                    if !row.checking && !self.heard_here(&workflow).await? {
+                        let needed = self.needed(&workflow, row.version, row.task).await?;
+                        TaskStanding::Result { failed, needed }
+                    } else if failed.is_empty() {
+                        TaskStanding::ToJudge
+                    } else {
+                        TaskStanding::ChecksNotPassed
+                    }
+                }
                 AttemptState::Failed | AttemptState::Interrupted => TaskStanding::Stopped {
                     state,
                     reason: row.reason,
@@ -206,15 +286,55 @@ impl Read<'_> {
         }
     }
 
+    /// Reads a version once, however many of its tasks ask.
+    async fn read_plan(&mut self, workflow: &WorkflowId) -> Result<(), RunsError> {
+        if !self.plans.contains_key(workflow) {
+            let plan = Plans::version_in(self.tx, workflow).await;
+            let plan = plan.map_err(RunsError::from_plans)?;
+            self.plans.insert(workflow.clone(), plan);
+        }
+        Ok(())
+    }
+
+    /// Whether a Planner of ours hears how the version's attempts end, as `recipient_for`
+    /// tells it.
+    async fn heard_here(&mut self, workflow: &WorkflowId) -> Result<bool, RunsError> {
+        self.read_plan(workflow).await?;
+        Ok(matches!(
+            &self.plans[workflow].written_by,
+            WrittenBy::Planner {
+                thread_removed: false,
+                ..
+            }
+        ))
+    }
+
+    /// Whether another task of the version, itself not done, cannot start before `task` is.
+    async fn needed(
+        &mut self,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+    ) -> Result<bool, RunsError> {
+        self.read_plan(workflow).await?;
+        for link in &self.plans[workflow].links {
+            if link.kind == LinkKind::Needs
+                && link.after == TaskParent::Local(task)
+                && !RunsStore::done_in(self.tx, workflow, version, link.task).await?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     async fn carried(
         &mut self,
         workflow: &WorkflowId,
     ) -> Result<&BTreeMap<u32, Carried>, RunsError> {
         if !self.carried.contains_key(workflow) {
-            let plan = Plans::version_in(self.tx, workflow)
-                .await
-                .map_err(RunsError::from_plans)?;
-            let carried = RunsStore::carried_in(self.tx, &plan).await?;
+            self.read_plan(workflow).await?;
+            let carried = RunsStore::carried_in(self.tx, &self.plans[workflow]).await?;
             self.carried.insert(workflow.clone(), carried);
         }
         Ok(&self.carried[workflow])

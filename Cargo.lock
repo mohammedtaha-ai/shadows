@@ -3385,6 +3385,7 @@ dependencies = [
  "core-runs",
  "core-threads",
  "core-turns",
+ "core-workspaces",
  "serde",
  "serde_json",
  "thiserror 2.0.20",

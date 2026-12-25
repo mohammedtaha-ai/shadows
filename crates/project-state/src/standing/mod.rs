@@ -17,6 +17,7 @@ use core_plans::WorkflowId;
 use core_projects::ProjectId;
 use core_runs::AttemptId;
 use core_threads::ThreadId;
+use core_workspaces::{Held, WorkspaceId};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -68,6 +69,7 @@ pub enum StandingPart {
     Plans,
     Turns,
     Runs,
+    Works,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -81,6 +83,9 @@ pub struct StandingWaiting {
     pub since: i64,
     /// An agent can do nothing more until it is answered.
     pub blocks_agent: bool,
+    /// What keeps a `result` out of the person's branch; null when nothing but their word does.
+    #[schema(required)]
+    pub held: Option<Held>,
     pub at: StandingPlace,
 }
 
@@ -99,6 +104,9 @@ pub enum WaitingKind {
     Conflict,
     /// A task whose additions are used up: the Planner gives it back.
     HandedBack,
+    /// A finished work to accept, send back or reject: it has a folder of its own, or no agent
+    /// here hears of it. Also one that Shadows stopped half way, with `held`.
+    Result,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -173,8 +181,6 @@ pub enum UnsettledKind {
     ToJudge,
     /// Committed and not judged, and a check did not pass.
     ChecksNotPassed,
-    /// The external agent that wrote the plan has not taken the report yet.
-    OutsideAuthor,
     /// Marked done, and its latest recheck did not pass.
     NoLongerHolds,
 }
@@ -196,6 +202,9 @@ pub struct StandingPlace {
     pub task: Option<u32>,
     #[schema(required)]
     pub attempt_id: Option<AttemptId>,
+    /// The work with a folder of its own.
+    #[schema(required)]
+    pub work_id: Option<WorkspaceId>,
     /// The permission request.
     #[schema(required)]
     pub request_id: Option<String>,

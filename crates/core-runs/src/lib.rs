@@ -80,7 +80,7 @@ pub use model::{ClosingCheck, ClosingRun};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
-pub use standing::{StandingAttempt, StandingTask, TaskStanding};
+pub use standing::{StandingAttempt, StandingResult, StandingTask, TaskStanding};
 
 use code_record::CodeRecord;
 use codebase::Codebase;

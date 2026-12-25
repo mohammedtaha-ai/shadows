@@ -42,6 +42,7 @@ use core_projects::Projects;
 use core_runs::Runs;
 use core_threads::Threads;
 use core_turns::Turns;
+use core_workspaces::Workspaces;
 
 /// The project's state. Cheap to clone: each service it reads is.
 #[derive(Clone)]
@@ -59,6 +60,7 @@ pub struct ProjectState {
     harness: Arc<Harness>,
     messages: Arc<Messages>,
     agents: Arc<Agents>,
+    workspaces: Workspaces,
 }
 
 impl ProjectState {
@@ -77,6 +79,7 @@ impl ProjectState {
         harness: Arc<Harness>,
         messages: Arc<Messages>,
         agents: Arc<Agents>,
+        workspaces: Workspaces,
     ) -> Self {
         Self {
             storage,
@@ -91,6 +94,7 @@ impl ProjectState {
             harness,
             messages,
             agents,
+            workspaces,
         }
     }
 }
