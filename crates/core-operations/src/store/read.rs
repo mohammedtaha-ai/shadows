@@ -47,10 +47,10 @@ impl Operations {
         op_id: &OperationId,
     ) -> Result<OperationRecord, StorageError> {
         let row: OperationRow = sqlx::query_as(select_operations!("WHERE o.id = ?"))
-        .bind(op_id.as_str())
-        .fetch_optional(&mut *conn)
-        .await?
-        .ok_or(StorageError::NotFound("operation"))?;
+            .bind(op_id.as_str())
+            .fetch_optional(&mut *conn)
+            .await?
+            .ok_or(StorageError::NotFound("operation"))?;
         into_operation(row)
     }
 
