@@ -285,6 +285,11 @@ async fn no_get_route_changes_state() {
             path.push_str("?topic=users");
         } else if template == "/api/attempts/{id}/files" {
             path.push_str("?path=src/t1.rs");
+        } else if template == "/api/projects/{id}/code/source" {
+            let project = a.core.projects().get(&a.project).await.unwrap();
+            let folder = std::path::PathBuf::from(project.directory.unwrap());
+            std::fs::write(folder.join("read.txt"), "one\ntwo\n").unwrap();
+            path.push_str("?path=read.txt&start=1&lines=2");
         }
         let before = observer.version().await.unwrap();
         if template.ends_with("/revisions/{revision}/preview") {
