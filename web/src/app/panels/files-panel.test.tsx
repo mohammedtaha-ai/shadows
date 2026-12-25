@@ -172,11 +172,13 @@ it('a file changed on disk is never written over unseen: both texts are shown, a
   folder.write('cart.ts', 'theirs\n')
   await save()
   await until(() => app.button('Save mine over it') !== undefined)
+  expect(document.activeElement).toBe(pane())
   expect(folder.text('cart.ts')).toBe('theirs\n')
   expect(pane()!.querySelector('[data-diff-frame]')!.textContent).toMatch(/theirs.*mine/s)
 
   await click('Go on editing mine')
   expect(box()!.value).toBe('mine\n')
+  expect(document.activeElement).toBe(box())
   // Pressed again without looking: still nothing is written over.
   await save()
   await until(() => app.button('Save mine over it') !== undefined)
@@ -185,6 +187,7 @@ it('a file changed on disk is never written over unseen: both texts are shown, a
   await click('Save mine over it')
   await until(() => folder.text('cart.ts') === 'mine\n')
   await until(() => status().startsWith('Saved'))
+  expect(document.activeElement).toBe(box())
 })
 
 it('taking the text on disk sets the person’s own aside, to bring back', async () => {
@@ -222,6 +225,7 @@ it('a missing file named in a reply can be made', async () => {
   await click('Open the file docs/new.md')
   await until(() => app.button('Make this file') !== undefined)
   await click('Make this file')
+  expect(document.activeElement).toBe(box())
   typeInto(box()!, '# New\n')
   await save()
   await until(() => folder.text('docs/new.md') === '# New\n')
@@ -230,11 +234,12 @@ it('a missing file named in a reply can be made', async () => {
 
 it('a path in the conversation opens at its line, and closing goes back to it', async () => {
   await start('/projects/p1/threads/t1', { 'GET /api/threads/t1/entries': [toolCardEntry('tool', 'Read', toolCardFixture({ target: 'C:\\work\\demo\\cart.ts', lines: [2, 3] }))] })
-  const name = 'Open the file C:\\work\\demo\\cart.ts'
+  const name = 'Open the file cart.ts'
   await openTurn()
   await act(async () => { app.button(name)!.focus(); app.button(name)!.click() })
   await until(() => box() !== null)
-  expect(box()!.value.slice(box()!.selectionStart, box()!.selectionEnd)).toBe('const b = 2')
+  // Nothing is chosen, so the first key pressed takes no line away.
+  expect([box()!.value.slice(0, box()!.selectionStart), box()!.selectionEnd]).toEqual(['const a = 1\n', box()!.selectionStart])
   expect(document.activeElement).toBe(box())
   // The first Escape frees Tab, the second closes; the panel was closed before, and is again.
   await key(box()!, { key: 'Escape' })

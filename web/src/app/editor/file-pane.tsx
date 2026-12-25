@@ -49,7 +49,11 @@ export function FilePane({ projectId, directory, open, arrived, onView, onClose,
 }) {
   const t = useMessages(editorMessages)
   const pane = useRef<HTMLElement>(null)
-  const it = useProjectFile(projectId, open.path, () => onView('clash'))
+  const it = useProjectFile(projectId, open.path, () => {
+    // The text goes from the page to show both, and the keyboard with it.
+    if (pane.current?.contains(document.activeElement) === true) pane.current.focus()
+    onView('clash')
+  })
   const { read, file, path, edit, clash, text, save } = it
   const [place, setPlace] = useState<TextPlace>({ line: open.line, focus: arrived && !byTouch() })
   const [line, setLine] = useState(open.line ?? 1)
@@ -62,6 +66,8 @@ export function FilePane({ projectId, directory, open, arrived, onView, onClose,
   useEffect(() => { if (arrived && !pane.current!.contains(document.activeElement)) pane.current!.focus() }, [arrived])
 
   const show = (next: FileView) => { setPlace({ line, focus: false }); onView(next) }
+  /** For a control that goes when it is pressed: the pane holds the keyboard until the text is drawn. */
+  const toText = () => { pane.current!.focus(); setPlace({ line, focus: !byTouch() }) }
   const keyDown = (event: KeyboardEvent<HTMLElement>) => {
     // A menu of this pane is drawn elsewhere on the page, and its keys are its own.
     if (!event.currentTarget.contains(event.target as Node) || event.defaultPrevented) return
@@ -108,7 +114,7 @@ export function FilePane({ projectId, directory, open, arrived, onView, onClose,
         {!read.isPending && <ReadLine read={read} reading={t('reading')} unread={t('unreadFile')} />}
         {clash !== null && view !== 'clash' && <Notice alert>
           <p>{t(CLASH_WORDS[clash.kind])}{file?.state === 'unreadable' && ` ${t(`is_${file.reason}`)}`}</p>
-          <button type="button" className={LINK} onClick={() => show('clash')}>{t('seeBoth')}</button>
+          <button type="button" className={LINK} onClick={() => { pane.current!.focus(); show('clash') }}>{t('seeBoth')}</button>
         </Notice>}
         {refused !== null && <Notice alert>
           <p><b className="font-medium">{t('notSaved')}</b> {t(`why_${refused.reason}`)}</p>
@@ -118,27 +124,27 @@ export function FilePane({ projectId, directory, open, arrived, onView, onClose,
         {it.aside.length > 0 && <Notice>
           <p>{t('asideMine')}</p>
           <span className="flex gap-3">
-            <button type="button" className={LINK} onClick={() => { it.bringBack(); show('text') }}>{t('bringBack')}</button>
-            <button type="button" className={LINK} onClick={it.dropAside}>{t('dropIt')}</button>
+            <button type="button" className={LINK} onClick={() => { it.bringBack(); show('text'); toText() }}>{t('bringBack')}</button>
+            <button type="button" className={LINK} onClick={() => { it.dropAside(); toText() }}>{t('dropIt')}</button>
           </span>
         </Notice>}
         {readOnly && <p className="text-xs text-muted-foreground">{t('readOnly')} {t('ownEditor')}</p>}
       </div>
 
       {view === 'clash' && clash !== null && edit !== null
-        ? <ClashView path={path} clash={clash} mine={edit.text} saving={save.isPending} onGoOn={() => show('text')}
-            onTake={() => { it.setAside(); show('text') }} onPut={it.putOver} />
+        ? <ClashView path={path} clash={clash} mine={edit.text} saving={save.isPending} onGoOn={() => { show('text'); toText() }}
+            onTake={() => { it.setAside(); show('text'); toText() }} onPut={() => { toText(); it.putOver() }} />
         : view === 'changes'
           ? <FileChanges projectId={projectId} path={path} saved={file?.state === 'text' ? file.text : ''} unsaved={edit?.text ?? null} />
           : text !== null
             ? <TextBox path={path} value={text} readOnly={readOnly} place={place} onChange={it.type} onLine={setLine} />
             : file !== undefined && file.state !== 'text'
-              ? <WhatStandsThere file={file} onMake={it.make} onFolder={() => onFolder(path)} onRetry={() => void read.refetch()} />
+              ? <WhatStandsThere file={file} onMake={() => { toText(); it.make() }} onFolder={() => onFolder(path)} onRetry={() => void read.refetch()} />
               : read.isPending && <SkeletonContent label={t('reading')} className="p-4" />}
 
       <footer className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-xs text-muted-foreground">
         <p role="status" className={cn('min-w-0', edit !== null && 'text-warning', saved && edit === null && 'text-success')}>{status}</p>
-        {edit !== null && clash === null && !save.isPending && <button type="button" className={cn(LINK, 'ms-auto')} onClick={it.setAside}>{t('letGo')}</button>}
+        {edit !== null && clash === null && !save.isPending && <button type="button" className={cn(LINK, 'ms-auto')} onClick={() => { it.setAside(); toText() }}>{t('letGo')}</button>}
         {!told && !saved && text !== null && !readOnly && <p className="basis-full">{t('noCommit')}</p>}
       </footer>
     </section>

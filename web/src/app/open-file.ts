@@ -35,11 +35,18 @@ export function inProject(directory: string, path: string): string | null {
   return same ? inProject(directory, plain.slice(root.length)) : null
 }
 
-/** Answers what opens the file at a path, or null when it is not one of the open project's. */
-export function useFileOpener(): (path: string, line?: number) => (() => void) | null {
+/** A file of the open project. */
+export interface ProjectPath {
+  /** As the project's folder names it, however it was written. */
+  readonly path: string
+  open(): void
+}
+
+/** Answers the project's file at a path, or null when it is not one of the open project's. */
+export function useFileOpener(): (path: string, line?: number) => ProjectPath | null {
   const opener = useContext(FileOpenerContext)
-  return useCallback((path, line) => {
-    const inside = opener === null ? null : inProject(opener.directory, path)
-    return opener === null || inside === null ? null : () => opener.open({ path: inside, line })
+  return useCallback((written, line) => {
+    const path = opener === null ? null : inProject(opener.directory, written)
+    return opener === null || path === null ? null : { path, open: () => opener.open({ path, line }) }
   }, [opener])
 }

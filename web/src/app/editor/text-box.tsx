@@ -87,9 +87,9 @@ export function TextBox({ path, value, readOnly, place, onChange, onLine }: {
     const box = area.current
     if (box === null) return
     if (place.line !== undefined) {
+      // The numbers mark the line. Choosing its text would let the first key pressed take it away.
       const start = startOf(box.value, place.line)
-      const end = box.value.indexOf('\n', start)
-      box.setSelectionRange(start, end === -1 ? box.value.length : end)
+      box.setSelectionRange(start, start)
       const height = parseFloat(getComputedStyle(box).lineHeight) || 20
       box.scrollTop = Math.max(0, (place.line - 1) * height - box.clientHeight / 2)
       box.scrollLeft = 0

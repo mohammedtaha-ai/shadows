@@ -197,7 +197,7 @@ function StepLine({
         {line.text}
       </span>
       {line.counts !== null && (
-        <span className="shrink-0 rounded-md border border-accent-line/30 bg-accent-softer/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-accent-line tabular-nums">
+        <span dir="ltr" className="shrink-0 rounded-md border border-accent-line/30 bg-accent-softer/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-accent-line tabular-nums">
           {line.counts}
         </span>
       )}

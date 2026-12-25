@@ -19,21 +19,23 @@ export function FilePath({ path, line, className, children }: {
   children?: ReactNode
 }) {
   const t = useMessages(sharedMessages)
-  const open = useFileOpener()(path, line)
-  if (open === null) return <bdi dir="ltr" className={className}>{children ?? path}</bdi>
+  const file = useFileOpener()(path, line)
+  if (file === null) return <bdi dir="ltr" className={className}>{children ?? path}</bdi>
+  const name = t('openFile', { path: file.path })
   return (
-    <button type="button" dir="ltr" data-file-row={path} title={t('openFile', { path })} aria-label={t('openFile', { path })}
-      onClick={open} className={cn('text-start', LINK, className)}>{children ?? path}</button>
+    <button type="button" dir="ltr" data-file-row={file.path} title={name} aria-label={name}
+      onClick={file.open} className={cn('text-start', LINK, className)}>{children ?? path}</button>
   )
 }
 
 /** Opens the file beside a row that is pressed for something else. Draws nothing where it cannot be opened. */
 export function OpenFileButton({ path, line, className }: { path: string; line?: number; className?: string }) {
   const t = useMessages(sharedMessages)
-  const open = useFileOpener()(path, line)
-  if (open === null) return null
+  const file = useFileOpener()(path, line)
+  if (file === null) return null
+  const name = t('openFile', { path: file.path })
   return (
-    <button type="button" data-file-row={path} title={t('openFile', { path })} aria-label={t('openFile', { path })} onClick={open}
+    <button type="button" data-file-row={file.path} title={name} aria-label={name} onClick={file.open}
       className={cn('grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring', className)}>
       <FileSymlink aria-hidden className="size-3.5 rtl:-scale-x-100" />
     </button>
@@ -45,8 +47,8 @@ const LINKS = 200
 
 /** Text of a tool or a check, with the places it names ready to press. */
 export function TextWithPaths({ text }: { text: string }) {
-  const openerOf = useFileOpener()
-  const places = placesIn(text).filter(place => openerOf(place.path) !== null).slice(0, LINKS)
+  const fileAt = useFileOpener()
+  const places = placesIn(text).filter(place => fileAt(place.path) !== null).slice(0, LINKS)
   const parts: ReactNode[] = []
   let end = 0
   for (const place of places) {
