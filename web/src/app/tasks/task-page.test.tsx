@@ -616,6 +616,20 @@ describe('the task page', () => {
     expect(a.text()).toContain('It is judged when the agent that wrote this plan waits again.')
   })
 
+  it('names_one_judge_of_a_result_and_none_once_the_task_is_done', async () => {
+    const start = { clash: [], allowed: false, code: 'task_busy', reason: 'the task already has an attempt that can still write' }
+    const waits = { latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true, start }
+    let a = (app = await startApp(PAGE, answers({ taskRun: taskRun(waits) })))
+    await until(() => a.text().includes('Result waits for its external author'))
+    expect(a.text()).not.toContain("Waiting for the Planner's judgment")
+    a.unmount()
+
+    // The person judged it; that its author has yet to hear so holds nothing up.
+    a = app = await startApp(PAGE, answers({ taskRun: taskRun({ ...waits, done: true, done_at: '2026-11-08T11:00:00Z' }) }))
+    await until(() => a.button('Mark not done') !== undefined)
+    expect(a.text()).not.toContain('Result waits for its external author')
+  })
+
   it('the_waiting_line_goes_when_the_stream_reports_the_acknowledgement', async () => {
     let current = taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true })
     const a = (app = await startApp(PAGE, answers({ taskRun: () => Response.json(current) })))

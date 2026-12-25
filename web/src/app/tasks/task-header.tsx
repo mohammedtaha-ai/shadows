@@ -64,12 +64,12 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
         <TaskStateMark pill state={divided ? progressState(progress, task) : taskState({ done: run.done, attempt: run.latest?.state ?? null, handedBack,
           // A divided task has no attempt to check: it runs its own checks after its parts.
           checks: run.closing?.state ?? run.confirmation?.state })} />
-        {awaitingJudgment(run) && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
+        {awaitingJudgment(run) && !run.author_waiting && <span className="text-xs text-muted-foreground">{t('headerWaitingJudgment')}</span>}
         {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
       <AttemptEnd run={run} />
-      {/* Core also keeps how a failed try ended for the author; only a commit is a result to judge. */}
-      {run.author_waiting && run.latest?.state === 'committed' && (
+      {/* Core also keeps how a failed try ended for the author; only a commit nobody judged waits. */}
+      {run.author_waiting && !run.done && run.latest?.state === 'committed' && (
         <p className="mt-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{t('headerAuthorWaiting')}</span>
           {" "}{t('headerAuthorWaitingMore')}
