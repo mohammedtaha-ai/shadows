@@ -10,6 +10,7 @@ import { liveSteps } from './activity-rows'
 import type { useConversation } from './use-conversation'
 
 type Ending = { op: string; state: 'completed' | 'error' }
+const NOTHING_ASKED: readonly string[] = []
 
 export function useActivityVisual(threadId: string, c: ReturnType<typeof useConversation>): ActivityVisual {
   const { running, latest, stream, entries } = c
@@ -21,9 +22,11 @@ export function useActivityVisual(threadId: string, c: ReturnType<typeof useConv
   const cards = useMemo(() => new Map((entries.data ?? []).flatMap(entry =>
     entry.kind === 'PermissionAsked' && typeof entry.card?.request_id === 'string' ? [[entry.card.request_id, entry] as const] : [])),
   [entries.data])
-  const waiting = running !== null && permissions.isSuccess && permissions.error === null
-    && permissions.data.some(request => request.thread_id === threadId
+  const asked = useMemo(() => running === null || permissions.error !== null ? NOTHING_ASKED
+    : (permissions.data ?? []).filter(request => request.thread_id === threadId
       && (cards.get(request.request_id) === undefined || asksForTurn(cards.get(request.request_id)!, running)))
+      .map(request => request.title), [running, permissions.error, permissions.data, threadId, cards])
+  const waiting = asked.length > 0
   const turnId = running?.id ?? null
   // A text delta changes neither the tools nor the entries, so it does not scan the history.
   const busy = useMemo(() => turnId !== null && liveSteps(Object.values(stream.tools), entries.data ?? [], turnId, false)
@@ -61,5 +64,6 @@ export function useActivityVisual(threadId: string, c: ReturnType<typeof useConv
     state,
     operationId: runningId ?? latestId,
     showTail: ending !== null || (running !== null && state !== 'idle'),
+    asked: state === 'waiting' ? asked : NOTHING_ASKED,
   }
 }

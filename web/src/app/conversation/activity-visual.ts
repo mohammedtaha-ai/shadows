@@ -42,6 +42,8 @@ export interface ActivityVisual {
   operationId: string | null
   /** The transcript shows the mark: while a turn works, and once for its ending. */
   showTail: boolean
+  /** What the running turn asked the person to allow and still waits for, by title. */
+  asked?: readonly string[]
 }
 
 /** The request a permission card stands for, when it is still waiting in this thread. */
@@ -55,6 +57,13 @@ export function matchingPermission(entry: ThreadEntry, waiting: readonly Waiting
 export function asksForTurn(entry: ThreadEntry, running: Turn | null): boolean {
   return entry.kind === 'PermissionAsked' && running !== null
     && (entry.operation_id === null || entry.operation_id === running.id)
+}
+
+/** What the running turn asked for and no entry has settled yet, by title, in a thread nobody answers from here. */
+export function askedIn(entries: readonly ThreadEntry[], running: Turn | null): readonly string[] {
+  const settled = new Set(entries.flatMap(entry =>
+    entry.kind === 'PermissionAnswered' || entry.kind === 'PermissionRefused' ? [entry.card?.request_id] : []))
+  return entries.filter(entry => asksForTurn(entry, running) && !settled.has(entry.card?.request_id)).map(entry => entry.body)
 }
 
 export function activityOf(facts: ActivityFacts): ActivityState {

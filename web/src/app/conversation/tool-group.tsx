@@ -13,17 +13,18 @@ import { useLocale, useMessages } from '@/i18n'
 import { OpenFileButton, TextWithPaths } from '../file-path'
 import { firstChange } from '../first-change'
 import { type ActivityKey, activityMessages } from './activity-messages'
-import type { ToolStep } from './activity-rows'
+import { type ToolStep, allWait, stepOpen } from './activity-rows'
 import { groupSummary, stepLine } from './activity-text'
 import { MessageActions } from './message-actions'
 import { duration } from './subagent-text'
 import { ToolDiff } from './tool-diff'
 import type { Say as SayOf } from './say'
+import { StepWaits } from './step-waits'
 import { useDetailShown, useOpenChoice } from './transcript-window'
 
 type Say = SayOf<ActivityKey>
 
-const running = (step: ToolStep) => step.status === 'pending' || step.status === 'in_progress'
+const running = (step: ToolStep) => stepOpen(step) && step.waits !== true
 
 /** The clock, ticking once a second while `active`. */
 function useElapsed(active: boolean): number {
@@ -45,7 +46,8 @@ const at = (time: string | null) => {
 /** How long a step took, or has taken; `null` without times. */
 function stepTime(step: ToolStep, now: number, say: Say): string | null {
   const start = at(step.startedAt)
-  if (start === null) return null
+  // Until the person allows it there is no work whose time could be counted.
+  if (start === null || step.waits === true) return null
   if (running(step)) return duration(Math.max(0, now - start), say)
   const end = at(step.finishedAt)
   return end === null ? null : duration(Math.max(0, end - start), say)
@@ -93,6 +95,7 @@ function ErrorText({ text, indent }: { text: string; indent: string }) {
 
 function StatusMark({ step }: { step: ToolStep }) {
   const say = useMessages(activityMessages)
+  if (step.waits === true) return <StepWaits />
   if (running(step)) {
     return (
       <LoaderCircle
@@ -178,7 +181,7 @@ function StepLine({
   const drawable =
     step.kind === 'edit' &&
     ((step.diff?.length ?? 0) > 0 || step.added !== null || step.removed !== null)
-  const isBusy = running(step)
+  const isBusy = stepOpen(step)
   // A live call has no transcript entry until it ends.
   const readable = source !== undefined && step.callId !== null && !isBusy
   const openable = drawable || readable
@@ -202,6 +205,7 @@ function StepLine({
         </span>
       )}
       {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">{say('failedLower')}</span>}
+      {step.waits === true && <span aria-hidden className="ms-auto shrink-0 ps-2 font-medium text-warning">{say('statusWaiting')}</span>}
       {time !== null && (
         <span className="ms-auto shrink-0 ps-2 font-mono text-2xs text-faint-foreground tabular-nums">
           {time}
@@ -215,7 +219,7 @@ function StepLine({
       id={step.ordinal === null ? undefined : `entry-${step.ordinal}`}
       className={cn(
         'px-3 py-1.5 transition-colors',
-        isBusy ? 'bg-accent/15' : openable && 'hover:bg-muted/40',
+        step.waits === true ? 'bg-warning/10' : isBusy ? 'bg-accent/15' : openable && 'hover:bg-muted/40',
       )}
     >
       <div className="flex items-center gap-1">
@@ -275,8 +279,9 @@ export const ToolGroup = memo(function ToolGroup({
   copy?: readonly ToolStep[] | null
 }) {
   const say = useMessages(activityMessages)
-  const busy = steps.some(running)
-  const now = useElapsed(busy)
+  const busy = steps.some(stepOpen)
+  const waits = allWait(steps)
+  const now = useElapsed(steps.some(running))
   // Chosen by the reader, kept under the steps' keys: a prepend that moves the first step keeps it.
   const [open, choose] = useOpenChoice(useMemo(() => steps.map((step) => step.key), [steps]), busy)
   const hash = useLocation().hash.replace(/^#/, '')
@@ -299,7 +304,7 @@ export const ToolGroup = memo(function ToolGroup({
 
   const only = steps.length === 1 ? steps[0] : undefined
   const failed = steps.filter((step) => step.status === 'failed').length
-  const time = groupTime(steps, busy, now, say)
+  const time = waits ? null : groupTime(steps, busy, now, say)
 
   const rows = (
     <ol className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
@@ -336,7 +341,7 @@ export const ToolGroup = memo(function ToolGroup({
                 open ? 'rotate-90' : 'rtl:-scale-x-100',
               )}
             />
-            {busy ? (
+            {waits ? <StepWaits /> : busy ? (
               <LoaderCircle
                 aria-label={say('running')}
                 className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
@@ -348,6 +353,7 @@ export const ToolGroup = memo(function ToolGroup({
               {groupSummary(steps, say)}
             </span>
             {failed > 0 && <span className="font-medium text-destructive">{say('failedCount', { n: failed })}</span>}
+            {waits && <span aria-hidden className="ms-auto font-medium text-warning">{say('statusWaiting')}</span>}
             {time !== null && (
               <span className="ms-auto rounded-full border border-border/70 bg-background/60 px-2 py-0.5 font-mono text-2xs text-muted-foreground tabular-nums">
                 {time}

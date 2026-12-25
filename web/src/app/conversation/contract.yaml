@@ -137,7 +137,8 @@ activity_visual:
   surfaces: "conversation.tsx calls useActivityVisual once and passes the result to Messages (one stable live tail, 33 px, replacing the Thinking pill; a hidden polite status names each change), to the header badge and to AgentBoard's badge (a 16 px still mark in place of the generic spinner or dot). Callers without an activity (executor Run tab, deleted conversation) keep the earlier Thinking pill and badge."
   presence: "conversation.tsx publishes the state (primitive values, keyed by project and thread) to the shell-level bridge; its entry is removed when the conversation closes, and a cleanup from an earlier publisher cannot clear a newer one."
   ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
-  tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot"]
+  asked: "While the state is waiting, `asked` holds the titles of the requests waited for. The tool rows, the turn box's header and AgentBoard's steps draw the calls they name as waiting for the person: no spinner and no counted time, for nothing of them has begun (withAsked, StepWaits). The executor Run tab reads `asked` from its own entries (askedIn), for nobody answers there."
+  tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot", "the step the person is asked about waits and counts nothing, while the one beside it still runs"]
 
 turn_progress:
   owner: turn-progress.tsx
@@ -702,6 +703,10 @@ pure:
   liveSteps:
     signature: "(frames: readonly ToolFrame[], entries: readonly ThreadEntry[], op: string, ended?: boolean) => ToolStep[]"
     # A frame whose call an entry already holds is dropped: the entry is final.
+  withAsked:
+    signature: "(live: readonly ToolStep[], asked: readonly string[]) => readonly ToolStep[]"
+    # Core's waiting list names no call id, only the title the call was asked under. An unnamed
+    # request is the only open call's; with several open, none is marked.
   groupSummary:
     signature: "(steps: readonly ToolStep[]) => string"
     # 'Read 3 files, ran 2 commands, edited a file +36': kinds in order of first appearance.

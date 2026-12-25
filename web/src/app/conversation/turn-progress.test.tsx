@@ -76,3 +76,21 @@ it('an agent that asked for a permission waits: nothing on the page says that it
   expect([...document.querySelectorAll('[aria-live="polite"]')].map(status => status.textContent)).toContain('Waiting for you')
   expect(document.body.textContent).not.toMatch(/\bRunning\b/)
 })
+
+it('the step the person is asked about waits and counts nothing, while the one beside it still runs', async () => {
+  const request = {
+    thread_id: 't1', request_id: 'r1', agent: 'Planner', title: 'npm publish', asked_at: ago(5),
+    options: [{ option_id: 'allow', name: 'Yes', kind: 'allow_once' }],
+  }
+  const stream = await running({ started_at: ago(30) }, 'en', { 'GET /api/aylul/permissions': [request] })
+  await act(async () => {
+    stream.emit('tool', call('a', 'in_progress', 'npm test'))
+    stream.emit('tool', call('b', 'pending', 'npm publish'))
+  })
+  const row = (target: string) => [...document.querySelectorAll('[data-entry-kind="turn"] li li')].find(li => li.textContent!.includes(target))
+  await until(() => row('npm publish')?.textContent?.includes('Waiting for you') === true)
+  expect(row('npm publish')!.textContent).not.toMatch(/\ds/)
+  expect(row('npm publish')!.querySelector('[aria-label="Running"]')).toBeNull()
+  expect(row('npm test')!.textContent).toMatch(/\ds/)
+  expect(row('npm test')!.querySelector('[aria-label="Running"]')).not.toBeNull()
+})

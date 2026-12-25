@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { entryOfKind } from '@/test/contract-fixtures'
-import { activityOf, asksForTurn, matchingPermission, type ActivityFacts } from './activity-visual'
+import { activityOf, askedIn, asksForTurn, matchingPermission, type ActivityFacts } from './activity-visual'
 import type { Status, Turn } from './turn-state'
 
 const turn = (status: Status, extra: Partial<Turn> = {}): Turn => ({ id: 'op1', status, stopRequested: false, endedAt: null, seq: 1, ...extra })
@@ -47,4 +47,12 @@ it('matches a permission only in its own thread and request, and for its own tur
   expect(asksForTurn({ ...asked, operation_id: 'old' }, turn('Running'))).toBe(false)
   expect(asksForTurn({ ...asked, operation_id: null }, turn('Running'))).toBe(true)
   expect(asksForTurn(asked, null)).toBe(false)
+})
+
+it('a thread nobody answers from here waits by its own entries, until one settles the request', () => {
+  const asked = { ...entryOfKind('p1', 'PermissionAsked', 'Run it'), card: { request_id: 'r1' } }
+  const other = { ...entryOfKind('p2', 'PermissionAsked', 'Delete it'), card: { request_id: 'r2' } }
+  const refused = { ...entryOfKind('p3', 'PermissionRefused', 'Delete it'), card: { request_id: 'r2' } }
+  expect(askedIn([asked, other, refused], turn('Running'))).toEqual(['Run it'])
+  expect(askedIn([asked], null)).toEqual([])
 })

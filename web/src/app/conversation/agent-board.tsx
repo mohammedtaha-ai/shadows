@@ -13,10 +13,11 @@ import { activityMessages } from './activity-messages'
 import { conversationMessages } from './conversation-messages'
 import { statusText } from './status-text'
 import { AgentConsole } from './agent-console'
-import { activityRows, currentTodos, liveSteps, stepsOf, withLiveSteps } from './activity-rows'
+import { activityRows, currentTodos, liveSteps, stepsOf, withAsked, withLiveSteps } from './activity-rows'
 import { stepLine } from './activity-text'
 import type { ActivityVisual } from './activity-visual'
 import { StatusBadge } from './status-badge'
+import { StepWaits } from './step-waits'
 import { SubagentCardView } from './subagent-card'
 import { duration } from './subagent-text'
 import { TodoCard } from './todo-card'
@@ -27,6 +28,7 @@ import { type ContextFigures, contextShown, formatTokens } from './usage'
 const STAGES = ['stagePlan', 'stageAnalyze', 'stageExecute', 'stageVerify', 'stageDeliver'] as const
 
 const NO_ENTRIES: readonly ThreadEntry[] = []
+const NOTHING_ASKED: readonly string[] = []
 
 export function AgentBoard({
   title,
@@ -80,10 +82,11 @@ export function AgentBoard({
         .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt) || a.id.localeCompare(b.id)),
     [frames, turnOp],
   )
+  const asked = activity?.asked ?? NOTHING_ASKED
   const steps = useMemo(() => {
-    const live = turnOp === undefined ? [] : liveSteps(frames, all, turnOp, running === null)
+    const live = turnOp === undefined ? [] : withAsked(liveSteps(frames, all, turnOp, running === null), asked)
     return stepsOf(withLiveSteps(activityRows(shown), live, shown, turnOp))
-  }, [shown, frames, all, turnOp, running])
+  }, [shown, frames, all, turnOp, running, asked])
   const list = useMemo(() => currentTodos(todos, all), [todos, all])
   const cards = useMemo(() => {
     const byId = new Map<string, SubagentCard>()
@@ -237,7 +240,7 @@ export function AgentBoard({
                                   aria-hidden
                                   className="size-3.5 shrink-0 text-success"
                                 />
-                              ) : step.status === 'in_progress' || step.status === 'pending' ? (
+                              ) : step.waits === true ? <StepWaits /> : step.status === 'in_progress' || step.status === 'pending' ? (
                                 <LoaderCircle
                                   aria-hidden
                                   className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"

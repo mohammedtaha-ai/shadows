@@ -10,6 +10,7 @@ import { useMessages } from '@/i18n'
 import { type ActivityKey, activityMessages } from './activity-messages'
 import { useOpenChoice } from './transcript-window'
 import { noticeName } from './notice-item'
+import { StepWaits } from './step-waits'
 import type { BoxNotice, TurnSummary } from './turn-blocks'
 import type { Say as SayOf } from './say'
 
@@ -30,9 +31,11 @@ function summaryLine(summary: TurnSummary, say: Say): string {
 }
 
 /** The box's header: its summary and the button that opens the run. */
-export function TurnHead({ summary, live, open, onToggle }: {
+export function TurnHead({ summary, live, waits = false, open, onToggle }: {
   summary: TurnSummary
   live: boolean
+  /** What is still open in it waits for the person's permission, so nothing runs. */
+  waits?: boolean
   open: boolean
   onToggle: () => void
 }) {
@@ -47,7 +50,7 @@ export function TurnHead({ summary, live, open, onToggle }: {
       <ChevronRight
         className={cn('size-4 shrink-0 text-accent-line transition-transform duration-150', open ? 'rotate-90' : 'rtl:-scale-x-100')}
       />
-      {live ? (
+      {live && waits ? <StepWaits /> : live ? (
         <LoaderCircle
           aria-label={say('running')}
           className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
@@ -73,6 +76,7 @@ export function useBoxOpen(keys: readonly string[], live: boolean, ordinals: rea
 export function TurnBox({
   summary,
   live,
+  waits = false,
   ordinals,
   stateKeys = [],
   children,
@@ -80,6 +84,7 @@ export function TurnBox({
   summary: TurnSummary
   /** The turn is still running and this is its last box. */
   live: boolean
+  waits?: boolean
   /** Every ordinal inside: a link to one opens the box. */
   ordinals: readonly number[]
   /** The rows' keys, under which the reader's choice is kept. */
@@ -89,7 +94,7 @@ export function TurnBox({
   const [open, toggle] = useBoxOpen(stateKeys, live, ordinals)
   return (
     <div className="surface-panel rounded-xl p-3">
-      <TurnHead summary={summary} live={live} open={open} onToggle={toggle} />
+      <TurnHead summary={summary} live={live} waits={waits} open={open} onToggle={toggle} />
       {open && <ol className="mt-2.5 flex flex-col gap-4 border-t border-border/60 pt-2.5">{children}</ol>}
     </div>
   )

@@ -27,7 +27,7 @@ import { decidingCards } from './plan-refs'
 import { describeLabel } from './operational-label'
 import type { SubagentCard, TodoItem, ToolFrame } from '@/stream'
 import { TodoCard } from './todo-card'
-import { type Row, type ToolStep, activityRows, liveSteps, withLiveSteps } from './activity-rows'
+import { type Row, type ToolStep, activityRows, allWait, liveSteps, stepsOf, withAsked, withLiveSteps } from './activity-rows'
 import { ToolGroup, type ToolSource } from './tool-group'
 import { type Block, turnBlocks } from './turn-blocks'
 import { TurnBox, TurnHead, useBoxOpen } from './turn-box'
@@ -50,6 +50,7 @@ const ACTIVITY_KEYS = {
 const NO_ENTRIES: readonly ThreadEntry[] = []
 const NO_CARDS: ReadonlySet<string> = new Set()
 const NO_CUTS: readonly Cut[] = []
+const NOTHING_ASKED: readonly string[] = []
 
 export function Messages({
   entries,
@@ -58,6 +59,7 @@ export function Messages({
   running,
   thinking,
   activity,
+  asked = activity?.asked ?? NOTHING_ASKED,
   label,
   operations,
   idleAfter = null,
@@ -118,6 +120,8 @@ export function Messages({
   thinking: boolean
   /** The conversation's NYLRA state; given, it replaces the Thinking pill with one live tail. */
   activity?: ActivityVisual
+  /** What the running turn waits for the person to allow, by title: a page without `activity` gives it here. */
+  asked?: readonly string[]
   label: string | undefined
 }) {
   const t = useMessages(conversationMessages)
@@ -158,8 +162,8 @@ export function Messages({
   const frames = useMemo(() => Object.values(tools), [tools])
   const turnOp = frames.at(-1)?.op
   const live = useMemo(
-    () => (turnOp === undefined || detached ? [] : liveSteps(frames, entries ?? NO_ENTRIES, turnOp, !running)),
-    [frames, entries, turnOp, running, detached],
+    () => (turnOp === undefined || detached ? [] : withAsked(liveSteps(frames, entries ?? NO_ENTRIES, turnOp, !running), asked)),
+    [frames, entries, turnOp, running, detached, asked],
   )
   // The turn's unwritten calls join the written rows.
   const rows = useMemo(() => withLiveSteps(written, live, shown, turnOp), [written, live, shown, turnOp])
@@ -328,7 +332,7 @@ export function Messages({
       case 'row': return drawRow(item.row)
       case 'turn': return (
         <div data-entry-kind="turn">
-          <TurnBox summary={item.block.summary} live={item.block.live} ordinals={item.block.ordinals} stateKeys={boxKeys(item.block)}>
+          <TurnBox summary={item.block.summary} live={item.block.live} waits={boxWaits(item.block)} ordinals={item.block.ordinals} stateKeys={boxKeys(item.block)}>
             {item.block.inside.map((row) => drawRow(row, true))}
           </TurnBox>
         </div>
@@ -359,12 +363,15 @@ export function Messages({
   )
 }
 
+/** Nothing in the box runs: what is open in it waits for the person. */
+const boxWaits = (block: TurnBlock) => allWait(stepsOf(block.inside))
+
 /** The header of a large open box, whose rows are items of their own. */
 function BoxHead({ block }: { block: TurnBlock }) {
   const [open, toggle] = useBoxOpen(boxKeys(block), block.live, block.ordinals)
   return (
     <div data-entry-kind="turn" className="surface-panel rounded-t-xl border-b-0 p-3">
-      <TurnHead summary={block.summary} live={block.live} open={open} onToggle={toggle} />
+      <TurnHead summary={block.summary} live={block.live} waits={boxWaits(block)} open={open} onToggle={toggle} />
     </div>
   )
 }

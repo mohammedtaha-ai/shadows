@@ -1,6 +1,8 @@
+import { useMemo } from 'react'
 import type { Attempt } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { askedIn } from './activity-visual'
 import { conversationMessages } from './conversation-messages'
 import { Messages } from './messages'
 import { useConversation } from './use-conversation'
@@ -26,10 +28,13 @@ export function RunTab({ attempt, projectId }: { attempt: ExecutorThread | null;
 function RunThread({ attempt, projectId }: { attempt: ExecutorThread; projectId: string }) {
   const t = useMessages(conversationMessages)
   const run = useConversation(attempt.thread_id, undefined, projectId)
+  // Nobody answers an executor's request here, so its own entries tell what waits and the waiting list is not read.
+  const { entries: { data: said }, running } = run
+  const asked = useMemo(() => askedIn(said ?? [], running), [said, running])
   return <>
-    {run.entries.error !== null && <div className="px-6 py-4"><ErrorLine error={run.entries.error} /></div>}
+    {run.entries.error !== null && <div className="px-6 py-4"><ErrorLine error={run.entries.error} onRetry={() => void run.entries.refetch()} /></div>}
     <Messages entries={run.entries.data} history={run.entries} loading={!run.stream.caughtUp && !run.entries.isError}
-      reply={run.reply} running={run.running !== null} thinking={run.thinking} label={run.label}
+      reply={run.reply} running={run.running !== null} thinking={run.thinking} asked={asked} label={run.label}
       operations={run.operations} models={[]} harness={attempt.harness} forkFrom={null} projectId={projectId} toolSource={{ kind: 'attempt', id: attempt.id }}
       readOnly emptyText={t('noExecutorMessages')} onPointAt={() => {}} subagents={[]} tools={run.stream.tools}
       todos={run.stream.todos} onOpenSubagent={() => {}} onOpenContext={() => {}} />

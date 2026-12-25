@@ -31,6 +31,8 @@ export interface ToolStep {
   error: string | null
   startedAt: string | null
   finishedAt: string | null
+  /** It has not begun: the agent asked the person whether it may. */
+  waits?: boolean
 }
 
 export type Row =
@@ -171,6 +173,25 @@ export function liveSteps(
       startedAt: frame.startedAt,
       finishedAt: null,
     }))
+}
+
+export const stepOpen = (step: ToolStep) => step.status === 'pending' || step.status === 'in_progress'
+
+/** Some of the steps have not ended, and each of those waits for the person. */
+export function allWait(steps: readonly ToolStep[]): boolean {
+  const open = steps.filter(stepOpen)
+  return open.length > 0 && open.every((step) => step.waits === true)
+}
+
+/** The calls whose permission the person has not given yet, marked so: none of them runs. A request
+ * names its call by its title alone; one that no open call carries is about the only call still open,
+ * and with several open it is not known which of them waits. */
+export function withAsked(live: readonly ToolStep[], asked: readonly string[]): readonly ToolStep[] {
+  if (asked.length === 0) return live
+  const open = live.filter(stepOpen)
+  const named = open.filter((step) => asked.includes(step.title))
+  const waiting = named.length > 0 ? named : open.length === 1 ? open : []
+  return waiting.length === 0 ? live : live.map((step) => (waiting.includes(step) ? { ...step, waits: true } : step))
 }
 
 /** The written rows with the turn's unwritten calls on the end. They are the
