@@ -166,6 +166,55 @@ async fn an_undo_waits_for_an_edit_in_its_way() {
     assert_eq!(theirs(&world.top), before);
 }
 
+/// In the very files the works change, typed after the works were opened and sent.
+#[tokio::test]
+async fn what_the_person_types_after_a_work_opened_outlives_every_end_of_it() {
+    let world = World::new().await;
+    let service = &world.workspaces;
+    let texts = [("a.txt", "the agent's\n"), ("made.txt", "new\n")];
+    let taken = world.done("taken", &[], &texts).await;
+    let refused = world.done("refused", &[], &texts).await;
+    let prepared = world.prepared(&[&taken]).await;
+    write(&world.top, "a.txt", "typed by me\n");
+    write(&world.top, "made.txt", "mine as well\n");
+    write(&world.top, "z.txt", "and here\n");
+    let mine = theirs(&world.top);
+
+    let outcome = world.apply(&prepared).await;
+    assert_eq!(in_the_way(&outcome), ["a.txt", "made.txt"]);
+    assert_eq!(theirs(&world.top), mine);
+    let works = service.reject(command(), &refused.id, false).await;
+    assert_eq!(works.unwrap(), from_ref(&refused.id));
+    assert_eq!(theirs(&world.top), mine);
+    let deleted = service.delete(command(), &refused.id, false).await;
+    assert!(deleted.unwrap().kept_ref.is_some());
+    assert_eq!(theirs(&world.top), mine);
+
+    // Out of the way, with the third file still open.
+    git(&world.top, &["checkout", "-q", "--", "a.txt"]);
+    std::fs::remove_file(world.top.join("made.txt")).unwrap();
+    let outcome = world.apply(&prepared).await;
+    assert!(
+        matches!(outcome, ApplyOutcome::Applied { .. }),
+        "{outcome:?}"
+    );
+    assert_eq!(read(&world.top, "z.txt"), "and here\n");
+    write(&world.top, "a.txt", "the agent's\nand mine\n");
+    let mine = theirs(&world.top);
+
+    let files = vec!["a.txt".to_string()];
+    let reason = Held::YourEdits { files };
+    let held = UndoOutcome::Held { reason };
+    let undone = service.undo(command(), &taken.id).await.unwrap();
+    assert_eq!(undone, held);
+    assert_eq!(theirs(&world.top), mine);
+    service.delete(command(), &taken.id, false).await.unwrap();
+    assert_eq!(theirs(&world.top), mine);
+    let undone = service.undo(command(), &taken.id).await.unwrap();
+    assert_eq!(undone, held);
+    assert_eq!(theirs(&world.top), mine);
+}
+
 #[tokio::test]
 async fn rejecting_changes_no_file_anywhere() {
     let world = World::new().await;

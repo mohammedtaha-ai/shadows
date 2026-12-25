@@ -1,6 +1,6 @@
 //! The same command twice, another request under its id, and two at once.
 use core_db::StorageError;
-use core_workspaces::{ApplyOutcome, UndoOutcome, WorkspacesError};
+use core_workspaces::{ApplyOutcome, UndoOutcome, WorkspaceState, WorkspacesError};
 
 use crate::support::{World, command, git, read};
 
@@ -74,13 +74,37 @@ async fn two_applies_at_once_go_one_after_the_other_and_the_second_sees_the_firs
         (applied(&a) && refused(&b)) || (refused(&a) && applied(&b)),
         "{a:?} {b:?}"
     );
+    // All of the one is there and nothing of the other, in the files and in the row.
+    let (won, last, untouched) = match applied(&a) {
+        true => (&first, &two, "m.txt"),
+        false => (&second, &one, "a.txt"),
+    };
+    assert_eq!(world.head(), won.commit);
+    assert_eq!(git(&world.top, &["status", "--porcelain"]), "");
+    let as_it_was = format!("{untouched} one\n{untouched} two\n");
+    assert_eq!(read(&world.top, untouched), as_it_was);
+    assert_eq!(world.now(last).await.state, WorkspaceState::Ready);
     // The one that waited is prepared again, on top of the other.
-    let last = if applied(&a) { &two } else { &one };
     world.applied(last).await;
     assert_eq!(read(&world.top, "a.txt"), "from one\n");
     assert_eq!(read(&world.top, "m.txt"), "from two\n");
     let merges = git(&world.top, &["rev-list", "--count", "--merges", "HEAD"]);
     assert_eq!(merges, "2");
+}
+
+/// Accepted from two windows: two commands, one result.
+#[tokio::test]
+async fn one_result_accepted_twice_at_once_is_applied_once() {
+    let world = World::new().await;
+    let work = world.done("one", &[], &[("a.txt", "from one\n")]).await;
+    let prepared = world.prepared(&[&work]).await;
+    let (a, b) = tokio::join!(world.apply(&prepared), world.apply(&prepared));
+    let commit = prepared.commit.clone();
+    let works = vec![work.id.clone()];
+    assert_eq!(a, ApplyOutcome::Applied { commit, works });
+    assert_eq!(b, a);
+    let merges = git(&world.top, &["rev-list", "--count", "--merges", "HEAD"]);
+    assert_eq!(merges, "1");
 }
 
 #[tokio::test]
