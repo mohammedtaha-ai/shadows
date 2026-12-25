@@ -1,7 +1,6 @@
 //! Opening an assistant on the agent's provider configuration.
 use super::sessions::{OpenError, Sessions};
 use crate::HarnessError;
-use core_extensions::AddOnRole;
 use core_threads::TurnContext;
 use shadows_agent::{connection::SessionSetup, policy, profile::ClaudeProfile};
 use shadows_process::ProcessSpec;
@@ -169,18 +168,10 @@ impl Sessions {
             .adapter
             .process_spec_with(&home, Some(&profile), &stored, Some(token.as_str()))
             .map_err(|_| HarnessError::AylulKeyMissing(provider.slug))?;
-        let person = self.owners.person.person().await?;
         let mut setup = Self::aylul_setup();
         setup.mcp = mcp;
-        if let Some(name) = person.aylul_calls_me.or(person.name) {
-            let quoted = serde_json::to_string(&name)
-                .map_err(|_| HarnessError::ProfileInvalid("invalid person name".into()))?;
-            setup.append = Some(format!("Call the person {quoted}."));
-        }
-        self.setups
-            .add_ons
-            .join(&mut setup, &context.project_id, AddOnRole::Aylul, &home)
-            .await;
+        self.tell_opening(&mut setup, &context.project_id, &home)
+            .await?;
         Ok(Opening {
             cwd: home,
             setup,

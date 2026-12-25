@@ -23,6 +23,7 @@ modules:
   standing/mod.rs: how every project stands, as its readers receive it
   standing/read.rs: asking each owner for its part of the standing within a bound
   standing/place.rs: giving each fact of the standing its project, its list and its order
+  standing/assistant.rs: the standing as an AYLUL agent reads it
 
 dependencies:
   design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions; standing: projects_with_proposals, waiting"
@@ -36,6 +37,7 @@ dependencies:
   turns: "crates/core-turns/contract.yaml # standing: open_questions, queued_counts, signs"
   harness: "crates/core-harness/contract.yaml # standing: waiting_permissions_within"
   messages: "crates/core-messages/contract.yaml # standing: member_threads"
+  agents: "crates/core-agents/contract.yaml # standing_for_assistant: readable_projects"
 
 shapes:
   ProjectState:
@@ -50,6 +52,8 @@ shapes:
     turns: Turns
     harness: Arc<Harness>
     messages: Arc<Messages>
+    agents: Arc<Agents>
+  AssistantStanding: "The standing cut to the projects one agent may read. Each row carries `link`, its place in the page; what was written in a project stands under `data`, cut to 200 characters (400 for a reason); 50 rows a list, `more` counts the rest; `not_read` names the missing parts without their reasons, which may name another project"
   Standing: "{ read_at, projects: [ProjectStanding] (the project list's order, AYLUL's own included and marked assistant), unread: [UnreadPart] }; its shapes and what each list means are in standing/mod.rs; all times are Unix seconds"
   ProjectStateView: "{ project_id, stage, missing, map_revision, parts: [PartState] (map order, at most 200), parts_more, unassigned: [PlanProgress] (at most 20), unassigned_more, gaps: [ElementGap] (at most 100), gaps_more, part?: PartDetail (only when asked), outcomes: [OutcomeProgress] (by outcome id, at most 100), outcomes_more, task_totals: TaskCounts (each live task once), outcome?: OutcomeDelivery (only when asked) }"
   AgentStateView: "ProjectStateView (flattened) plus next: [NextStep]; the MCP project_state answer only, never the HTTP state view"
@@ -79,8 +83,15 @@ shapes:
 functions:
   service:
     new:
-      signature: "(storage: Arc<Storage>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>) -> ProjectState"
+      signature: "(storage: Arc<Storage>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>) -> ProjectState"
   reads:
+    standing_for_assistant:
+      signature: "(&self, grant: &Grant) -> Result<AssistantStanding, ProjectStateError>"
+      rule: >
+        Only an assistant's grant; the agent is its conversation's. The person's choice is read
+        before the standing and again after it, so a project taken back is not told even by a
+        reading under way. With nothing chosen the answer says so and names nothing else. A link
+        is the page `web/src/app/home/place.ts` opens for the same row.
     standing:
       signature: "(&self) -> Result<Standing, ProjectStateError>"
       rule: >

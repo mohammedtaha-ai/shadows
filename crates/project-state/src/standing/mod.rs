@@ -4,10 +4,13 @@
 //! `read` asks each owner within a bound, and `place` gives each fact its project and its
 //! row. Every fact is its owner's; this module decides only the lists, their order, what
 //! counts as quiet and how far back a stop is listed. What could not be read is named, never
-//! left out in silence.
+//! left out in silence. `assistant` is the same reading as an AYLUL agent may see it.
 
+mod assistant;
 mod place;
 mod read;
+
+pub use assistant::AssistantStanding;
 
 use core_messages::GroupId;
 use core_plans::WorkflowId;

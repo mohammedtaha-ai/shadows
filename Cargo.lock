@@ -3372,6 +3372,7 @@ name = "project-state"
 version = "0.1.0"
 dependencies = [
  "code-record",
+ "core-agents",
  "core-db",
  "core-design",
  "core-grants",

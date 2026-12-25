@@ -93,6 +93,15 @@ impl Grants {
     ) -> Result<(Grant, model::Token), core_db::StorageError> {
         store::GrantsStore::issue_executor_grant_in(conn, project, thread, scope).await
     }
+    /// The grant of one conversation of an AYLUL agent: it reads how the projects stand and
+    /// nothing else. Which projects is asked at each call, never kept in the grant.
+    pub async fn issue_assistant_grant_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+        thread: &core_threads::ThreadId,
+    ) -> Result<(Grant, model::Token), core_db::StorageError> {
+        store::GrantsStore::issue_assistant_grant_in(conn, project, thread).await
+    }
     pub async fn revoke_thread_grant(&self, id: &GrantId) -> Result<(), core_db::StorageError> {
         self.store.revoke_thread_grant(id).await
     }

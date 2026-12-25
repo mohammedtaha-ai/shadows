@@ -23,14 +23,15 @@ pub use model::{
     StateCounts, TaskCounts, TaskLine,
 };
 pub use standing::{
-    ProjectStanding, Standing, StandingPart, StandingPlace, StandingStopped, StandingUnsettled,
-    StandingWaiting, StandingWorking, StoppedCause, StoppedHow, UnreadPart, UnsettledKind,
-    WaitingKind,
+    AssistantStanding, ProjectStanding, Standing, StandingPart, StandingPlace, StandingStopped,
+    StandingUnsettled, StandingWaiting, StandingWorking, StoppedCause, StoppedHow, UnreadPart,
+    UnsettledKind, WaitingKind,
 };
 
 use std::sync::Arc;
 
 use code_record::CodeRecord;
+use core_agents::Agents;
 use core_db::Storage;
 use core_design::Design;
 use core_harness::Harness;
@@ -57,6 +58,7 @@ pub struct ProjectState {
     turns: Turns,
     harness: Arc<Harness>,
     messages: Arc<Messages>,
+    agents: Arc<Agents>,
 }
 
 impl ProjectState {
@@ -74,6 +76,7 @@ impl ProjectState {
         turns: Turns,
         harness: Arc<Harness>,
         messages: Arc<Messages>,
+        agents: Arc<Agents>,
     ) -> Self {
         Self {
             storage,
@@ -87,6 +90,7 @@ impl ProjectState {
             turns,
             harness,
             messages,
+            agents,
         }
     }
 }

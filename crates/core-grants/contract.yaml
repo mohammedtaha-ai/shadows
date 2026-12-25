@@ -99,6 +99,7 @@ shapes:
     Project: unit
     Executor: unit
     Designer: "Internal thread grant derived from the stored role with origin-specific communication and Screen-scoped mockup tools."
+    Assistant: "Internal, an AYLUL conversation's: stored as `thread` with `mcp_grant.assistant` set, so it is revoked with the thread grants. Its one tool is `standing`, and it is no writer. Which projects that tool answers is not in the grant: ProjectState asks Agents at each call."
     executor_mockup_read: task_mockup_file reads files by the saved attempt's own approved pins.
   Token:
     # `shd_` and two simple v4 UUIDs: 68 characters, 244 random bits.

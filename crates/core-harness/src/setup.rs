@@ -678,6 +678,44 @@ impl Setups {
         })
     }
 
+    /// The server an AYLUL conversation reads the projects' standing from, under a grant that
+    /// ends with its adapter; `None` when this daemon serves no tools.
+    pub(super) async fn for_assistant(
+        &self,
+        thread: &ThreadId,
+        project: &ProjectId,
+    ) -> Result<Option<McpServerSpec>, String> {
+        let Some(url) = &self.mcp_url else {
+            return Ok(None);
+        };
+        let (thread_id, project) = (thread.clone(), project.clone());
+        let (grant, token) = self
+            .storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    core_threads::Threads::require_live_in(conn, &thread_id).await?;
+                    core_grants::Grants::issue_assistant_grant_in(conn, &project, &thread_id).await
+                })
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+        self.lock().insert(
+            thread.clone(),
+            Held {
+                grant: Some(grant.id),
+                instructions: None,
+                standards: None,
+                withheld: None,
+                pending: None,
+            },
+        );
+        Ok(Some(McpServerSpec::Http {
+            name: "shadows".into(),
+            url: url.clone(),
+            headers: vec![("Authorization".into(), format!("Bearer {}", token.as_str()))],
+        }))
+    }
+
     /// The adapter closed: revoke its grant. A failed revocation is logged;
     /// the next daemon start revokes every thread grant left live.
     pub(crate) async fn forget(&self, thread: &ThreadId) {

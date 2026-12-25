@@ -23,6 +23,8 @@ pub enum GrantKind {
     /// client reads names only the two kinds it can see.
     Executor,
     Designer,
+    /// Internal to one conversation of an AYLUL agent the person lets read projects.
+    Assistant,
 }
 
 impl utoipa::PartialSchema for GrantKind {
@@ -47,6 +49,7 @@ impl GrantKind {
             GrantKind::Project => "project",
             GrantKind::Executor => "executor",
             GrantKind::Designer => "designer",
+            GrantKind::Assistant => "assistant",
         }
     }
 }

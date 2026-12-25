@@ -200,6 +200,7 @@ impl Grants {
             GrantKind::Thread => THREAD_TOOLS,
             GrantKind::Project => &PROJECT_TOOLS,
             GrantKind::Executor => &EXECUTOR_TOOLS,
+            GrantKind::Assistant => &["standing"],
             GrantKind::Designer => &[
                 "design_session_report",
                 "design_session_transcript",

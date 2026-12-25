@@ -30,6 +30,7 @@ modules:
   decision_tools.rs: Design decisions MCP translation
   element_tools.rs: Design elements MCP translation
   state_tools.rs: ProjectState service MCP translation
+  standing_tools.rs: an AYLUL conversation's one tool, standing, over ProjectState::standing_for_assistant
   record_tools.rs: CodeRecord service MCP translation
   server.rs: composition of tool routers under Core grant policy (thread, project and executor)
   refusal.rs: stable MCP error envelope

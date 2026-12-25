@@ -827,8 +827,8 @@ obligations:
     tested_by: [cancelling_while_asked_ends_refused_and_publishes, closing_the_session_while_asked_ends_refused, permissions_changed_reaches_the_aylul_project_stream, waiting_is_listed_oldest_first_across_agents]
   - rule: A failed durable answer leaves the request waiting; shutdown refuses requests before stopping their adapters.
     tested_by: [a_failed_permission_record_leaves_the_request_waiting, stopping_all_sessions_refuses_waiting_requests, a_prepared_answer_serializes_with_cancel_and_drop_keeps_it_waiting]
-  - rule: AYLUL opening writes stored or template instructions atomically under the home lock, leaving unimported files untouched; the same library snapshot supplies enabled MCP servers and excludes Shadows' grant.
-    tested_by: [opening_writes_the_stored_instructions, opening_writes_the_template_for_empty_instructions, opening_leaves_an_unimported_home_file, opening_sends_only_enabled_mcp_items, an_aylul_opening_never_receives_shadows_mcp, mcp_values_reach_the_session_as_hashes_only]
+  - rule: AYLUL opening writes stored or template instructions atomically under the home lock, leaving unimported files untouched; the same library snapshot supplies enabled MCP servers. Shadows' own server, with an assistant's grant, its one tool and how to read it, joins only while the person lets the agent read a project; an idle session reopens when that begins or ends.
+    tested_by: [an_agent_reads_the_chosen_projects_and_loses_one_taken_back, opening_writes_the_stored_instructions, opening_writes_the_template_for_empty_instructions, opening_leaves_an_unimported_home_file, opening_sends_only_enabled_mcp_items, an_aylul_opening_never_receives_shadows_mcp, mcp_values_reach_the_session_as_hashes_only]
   - rule: >
       Deleting an agent is Harness's: the tombstone, its variables and its
       extension switches commit in one write through Agents and Extensions,

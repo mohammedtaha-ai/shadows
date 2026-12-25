@@ -27,6 +27,7 @@ mod record_tools;
 mod refusal;
 mod run_tools;
 mod server;
+mod standing_tools;
 mod state_tools;
 mod turn_tools;
 mod workspace_tools;

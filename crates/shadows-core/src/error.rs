@@ -768,6 +768,9 @@ impl From<project_state::ProjectStateError> for CoreError {
                 message: other.to_string(),
             },
             ProjectStateError::CodeRecord(error) => error.into(),
+            ProjectStateError::Grants(error) => error.into(),
+            ProjectStateError::Threads(error) => error.into(),
+            ProjectStateError::Agents(error) => error.into(),
         }
     }
 }

@@ -52,6 +52,7 @@ struct Routers {
     executor: ToolRouter<Shadows>,
     designer: ToolRouter<Shadows>,
     standalone: ToolRouter<Shadows>,
+    assistant: ToolRouter<Shadows>,
 }
 
 impl Tools {
@@ -67,6 +68,7 @@ impl Tools {
             + Shadows::element_tool_router()
             + Shadows::identity_tool_router()
             + Shadows::state_tool_router()
+            + Shadows::standing_tool_router()
             + Shadows::record_tool_router()
             + Shadows::run_tool_router()
             + Shadows::environment_tool_router()
@@ -93,6 +95,7 @@ impl Tools {
         let standalone = only(shadows_core::Grants::designer_tools(
             shadows_core::DesignOrigin::Standalone,
         ));
+        let assistant = only(shadows_core::Grants::tools_for(GrantKind::Assistant));
         Self(Arc::new(Routers {
             every,
             thread,
@@ -101,6 +104,7 @@ impl Tools {
             executor,
             designer,
             standalone,
+            assistant,
         }))
     }
 
@@ -117,6 +121,7 @@ impl Tools {
                 &self.0.standalone
             }
             GrantKind::Designer => &self.0.designer,
+            GrantKind::Assistant => &self.0.assistant,
         }
     }
 }

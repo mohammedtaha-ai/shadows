@@ -28,7 +28,8 @@ pub(super) struct Live {
     pub(super) events: Option<mpsc::UnboundedReceiver<HarnessEvent>>,
     pub(super) last_used: Instant,
     pub(super) window: Option<u32>,
-    /// The project values and switches it was opened with.
+    /// The project values, the switches and whether an AYLUL agent may read projects, as it
+    /// was opened with.
     stamp: String,
     /// A failed replacement stays owned for cleanup but must not serve another prompt.
     usable: bool,
@@ -113,8 +114,9 @@ impl Sessions {
             .executor_for_open(thread, context.kind)
             .map_err(OpenError::Start)?;
         let values = self.project_values(&context).await;
+        let reads = self.reads(&context).await?;
         let stamp = format!(
-            "{}|{}",
+            "{}|{}|{reads}",
             values.stamp(),
             self.setups.add_ons.stamp(&context.project_id).await
         );
@@ -321,7 +323,7 @@ impl Sessions {
                         .await
                         .map_err(|e| e.to_string())?,
                 };
-                let setup = if context.harness == policy::AYLUL || is_codex {
+                let mut setup = if context.harness == policy::AYLUL || is_codex {
                     setup
                 } else {
                     self.setups
@@ -335,6 +337,10 @@ impl Sessions {
                         )
                         .await?
                 };
+                if reads {
+                    self.let_read(thread, &context.project_id, &mut setup)
+                        .await?;
+                }
                 // A request still waiting at the deadline answers nothing; what the
                 // harness last logged is then the only reason there is.
                 let said = connection.clone();

@@ -32,6 +32,8 @@ mod permissions;
 mod planner_skills;
 pub use owners::AylulOwners;
 mod profile_home;
+mod reading;
+pub use reading::AssistantTold;
 mod sessions;
 mod settings;
 mod setup;

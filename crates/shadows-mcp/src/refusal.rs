@@ -261,8 +261,11 @@ impl From<shadows_core::ProjectStateError> for Refusal {
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
             ProjectStateError::Runs(error) => error.into(),
+            ProjectStateError::Grants(error) => error.into(),
             other @ (ProjectStateError::Storage(_)
             | ProjectStateError::Projects(_)
+            | ProjectStateError::Threads(_)
+            | ProjectStateError::Agents(_)
             | ProjectStateError::CodeRecord(_)
             | ProjectStateError::ConflictingSelectors) => CoreError::from(other).into(),
         }

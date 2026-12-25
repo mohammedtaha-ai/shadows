@@ -20,4 +20,10 @@ pub enum ProjectStateError {
     Runs(#[from] core_runs::RunsError),
     #[error(transparent)]
     CodeRecord(#[from] code_record::CodeRecordError),
+    #[error(transparent)]
+    Grants(#[from] core_grants::GrantsError),
+    #[error(transparent)]
+    Threads(#[from] core_threads::ThreadsError),
+    #[error(transparent)]
+    Agents(#[from] core_agents::AgentsError),
 }

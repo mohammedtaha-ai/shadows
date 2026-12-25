@@ -574,6 +574,7 @@ impl AppCore {
             turns.clone(),
             harness.clone(),
             messages.clone(),
+            agents.clone(),
         );
         let events = Arc::new(Events::new(
             storage.clone(),
