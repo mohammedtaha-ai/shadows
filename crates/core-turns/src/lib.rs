@@ -18,6 +18,7 @@
 //! `store` the turn queries. All are private: a caller starts or stops a turn
 //! through `Turns` only.
 
+mod apart;
 mod changes;
 mod design_context;
 mod design_handoff;
@@ -67,7 +68,8 @@ use std::time::Duration;
 
 use shadows_agent::TurnSettings;
 
-pub use changes::ChangeNoter;
+pub use apart::OwnWork;
+pub use changes::{ChangeNoted, ChangeNoter};
 pub use core_harness::BegunBy;
 pub use handles::LiveHandles;
 pub use model::{
@@ -77,7 +79,6 @@ pub use model::{
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
 pub use standing::{OpenQuestion, OpenTool, TurnSign};
 pub use store::{NewQueued, QueueAnswer};
-pub use weight::Weight;
 
 use prompt::Prompt;
 use record::Turn;
@@ -99,6 +100,7 @@ use core_runtime::Runtime;
 use core_runtime::StopKind;
 use core_standards::Standards;
 use core_threads::ThreadId;
+use core_workspaces::Workspaces;
 pub use error::TurnsError;
 pub use model::LiveActivity;
 
@@ -135,6 +137,8 @@ pub struct Turns {
     /// Read for the code record layer of a Planner's context.
     code_record: code_record::CodeRecord,
     ui: tokio::sync::broadcast::Sender<core_plans::UiSignal>,
+    /// Where a Planner writes its own changes.
+    workspaces: Workspaces,
 }
 
 /// A person's turn, as the route received it.
@@ -230,6 +234,7 @@ impl Turns {
         design: core_design::Design,
         code_record: code_record::CodeRecord,
         ui: tokio::sync::broadcast::Sender<core_plans::UiSignal>,
+        workspaces: Workspaces,
     ) -> Self {
         Self {
             store: store::TurnsStore::with_storage(storage.clone()),
@@ -247,6 +252,7 @@ impl Turns {
             design,
             code_record,
             ui,
+            workspaces,
         }
     }
 
@@ -422,6 +428,7 @@ impl Turns {
             .await
             .map_err(|error| error.to_string())
         };
+        let own = self.begin_own_work(&thread_id, &context).await;
         let turn = Turn {
             command: &command,
             attachments: &attachments,
@@ -474,6 +481,7 @@ impl Turns {
                 events,
                 on_completed: Some(self.on_completed()),
                 hold: Some(hold),
+                own,
             },
             self.bus.clone(),
         )

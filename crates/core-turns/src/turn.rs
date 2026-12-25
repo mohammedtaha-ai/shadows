@@ -101,6 +101,8 @@ pub(crate) struct TurnWatch {
     /// what the agent's calls wrote, and when the turn settles what changed is
     /// checked against `noted`.
     pub hold: Option<codebase::ActiveHold>,
+    /// What the agent left there is put before the person when the turn settles.
+    pub own: Option<super::OwnWork>,
     pub noted: super::handles::Noted,
     pub span: tracing::Span,
 }
@@ -503,6 +505,9 @@ impl PlannerTurn {
                         collector.wrote_more(),
                     )
                     .await;
+                }
+                if let Some(own) = &w.own {
+                    own.settle(&w.op_id, &w.noted).await;
                 }
                 if w.handles.claim(&w.op_id).await.is_none() {
                     return;

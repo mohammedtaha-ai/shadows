@@ -63,6 +63,8 @@ impl PromptHandlers {
                 }
                 (s, first, st.resumes, st.client_meta.clone())
             };
+            // A cancel ends the prompt it was sent to, and no later one.
+            s.cancel.send_replace(false);
             let turn = Turn {
                 id: &id,
                 prompt,

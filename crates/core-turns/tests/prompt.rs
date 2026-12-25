@@ -18,6 +18,7 @@ fn parts(text: &str) -> PromptParts {
         focus: Some("focus".into()),
         continue_plan: Some("plan".into()),
         news: vec!["news".into()],
+        own_work: None,
         unexplained: None,
     }
 }

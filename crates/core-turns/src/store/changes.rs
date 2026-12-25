@@ -8,16 +8,18 @@ use core_operations::Operations;
 use core_plans::PlansError;
 use core_threads::{
     NewThreadEntry, ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, Threads,
+    TurnContext,
 };
 
+use super::own::OwnCard;
 use crate::TurnsError;
 use crate::model::OperationId;
 use crate::weight::{Weighed, Weight};
 
 /// The most files one entry names.
-const NAMED: usize = 100;
+pub(super) const NAMED: usize = 100;
 /// How many of a thread's latest changes are looked through for owed ones.
-const LATEST: u32 = 50;
+pub(super) const LATEST: u32 = 50;
 
 /// Who wrote a change, as far as Shadows can tell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -30,31 +32,42 @@ pub(crate) enum Writer {
 }
 
 /// A change's card: what the conversation draws.
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Card {
-    paths: Vec<String>,
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+pub(super) struct Card {
+    pub(super) paths: Vec<String>,
     /// How many more files there are than `paths` names.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    more: Option<usize>,
-    reason: Option<String>,
-    noted: bool,
+    pub(super) more: Option<usize>,
+    pub(super) reason: Option<String>,
+    pub(super) noted: bool,
     /// Of a note: whether one of its files is known to have changed. An agent notes before
     /// it writes, and may then write nothing. None where nothing can tell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    written: Option<bool>,
+    pub(super) written: Option<bool>,
+    /// Of a note written by a permission of the person: it had ended when the turn did.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) permission_over: bool,
     /// Set on a change nobody explained; an earlier version's has neither.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    by: Option<Writer>,
+    pub(super) by: Option<Writer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    asked: Option<bool>,
+    pub(super) asked: Option<bool>,
+    /// Set where the change is in the conversation's own work and not in the project's folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) own: Option<OwnCard>,
     /// None on an earlier version's card.
     #[serde(flatten)]
-    weight: Option<Weight>,
+    pub(super) weight: Option<Weight>,
 }
 
 impl Card {
-    fn of(entry: &ThreadEntry) -> Option<Self> {
+    pub(super) fn of(entry: &ThreadEntry) -> Option<Self> {
         serde_json::from_value(entry.card.clone()?).ok()
+    }
+
+    /// The files in words, at most `most` by name.
+    pub(super) fn files(&self, most: usize) -> String {
+        Unexplained::named(&self.paths, self.more.unwrap_or_default(), most)
     }
 }
 
@@ -93,9 +106,14 @@ impl Unexplained {
 
     /// The files in words, at most `most` by name.
     pub(crate) fn files(&self, most: usize) -> String {
-        let named = self.paths.len().min(most);
-        let more = self.more + self.paths.len() - named;
-        let files = self.paths[..named].join(", ");
+        Self::named(&self.paths, self.more, most)
+    }
+
+    /// `paths` in words, at most `most` by name, with `more` that nobody names.
+    pub(crate) fn named(paths: &[String], more: usize, most: usize) -> String {
+        let named = paths.len().min(most);
+        let more = more + paths.len() - named;
+        let files = paths[..named].join(", ");
         match more {
             0 => files,
             more => format!("{files} and {more} more"),
@@ -106,12 +124,10 @@ impl Unexplained {
         Card {
             paths: self.paths.clone(),
             more: Some(self.more).filter(|more| *more > 0),
-            reason: None,
-            noted: false,
-            written: None,
             by: Some(self.by),
             asked: Some(asked),
             weight: self.weight.clone(),
+            ..Card::default()
         }
     }
 }
@@ -133,7 +149,7 @@ pub(crate) struct Owed {
     pub(crate) what: Unexplained,
 }
 
-fn planner() -> Actor {
+pub(super) fn planner() -> Actor {
     Actor {
         kind: "Agent".into(),
         id: "Planner".into(),
@@ -148,24 +164,22 @@ pub(super) fn shadows() -> Actor {
 }
 
 impl super::TurnsStore {
-    /// The project `thread` belongs to, and whether it works in a folder of its own.
-    pub async fn thread_project(
-        &self,
-        thread: &ThreadId,
-    ) -> Result<(core_projects::ProjectId, bool), TurnsError> {
-        let mut conn = self.storage.reader().acquire().await?;
-        let context = Threads::turn_context_in(&mut conn, thread).await?;
-        Ok((context.project_id, context.apart))
+    /// What `thread` is and runs on.
+    pub(crate) async fn context(&self, thread: &ThreadId) -> Result<TurnContext, TurnsError> {
+        let mut conn = self.storage.reader().begin().await?;
+        Ok(Threads::turn_context_in(&mut conn, thread).await?)
     }
 
     /// Records the Planner's note in its thread, on its running turn, with how much could go
-    /// wrong as far as is known now; an executor's thread notes nothing.
+    /// wrong as far as is known now, and the conversation's own work when it is to be written
+    /// there; an executor's thread notes nothing.
     pub async fn note_change(
         &self,
         thread: &ThreadId,
         paths: &[String],
         reason: &str,
         weight: &Weight,
+        own: Option<OwnCard>,
     ) -> Result<(), TurnsError> {
         let (thread, paths, reason) = (thread.clone(), paths.to_vec(), reason.to_owned());
         let weight = Some(weight.clone());
@@ -186,18 +200,17 @@ impl super::TurnsStore {
                     let owed = before
                         .iter()
                         .filter_map(Card::of)
-                        .filter(|card| !card.noted);
+                        .filter(|card| !card.noted && card.own.is_none());
                     let changed: Vec<String> = owed.flat_map(|card| card.paths).collect();
-                    let known = paths.iter().any(|path| changed.contains(path));
+                    let known = own.is_none() && paths.iter().any(|path| changed.contains(path));
                     let card = serde_json::to_value(Card {
                         paths,
-                        more: None,
                         reason: Some(reason.clone()),
                         noted: true,
                         written: Some(known).filter(|_| !context.apart),
-                        by: None,
-                        asked: None,
+                        own,
                         weight,
+                        ..Card::default()
                     })?;
                     Threads::append_entry_in(
                         conn,
@@ -274,7 +287,8 @@ impl super::TurnsStore {
                     }
                     let kind = ThreadEntryKind::ProjectChange;
                     for entry in Threads::latest_in(conn, &thread, kind, LATEST).await? {
-                        let Some(mut card) = Card::of(&entry).filter(|card| card.noted) else {
+                        let note = |card: &Card| card.noted && card.own.is_none();
+                        let Some(mut card) = Card::of(&entry).filter(note) else {
                             continue;
                         };
                         if entry.operation_id.as_deref() == Some(operation.as_str()) {
@@ -313,6 +327,35 @@ impl super::TurnsStore {
                     }
                     if let Some(change) = weighed.guarded() {
                         Self::ask_to_keep_in(conn, &thread, &operation, change, &ts).await?;
+                    }
+                    Ok(())
+                })
+            })
+            .await
+    }
+
+    /// The notes of `operation` that were written say that the person's permission for them had
+    /// ended when the turn did.
+    pub(crate) async fn permission_over(
+        &self,
+        thread: &ThreadId,
+        operation: &OperationId,
+    ) -> Result<(), TurnsError> {
+        let (thread, operation) = (thread.clone(), operation.clone());
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    let kind = ThreadEntryKind::ProjectChange;
+                    for entry in Threads::latest_in(conn, &thread, kind, LATEST).await? {
+                        let written = |card: &Card| card.written == Some(true);
+                        let this = entry.operation_id.as_deref() == Some(operation.as_str());
+                        if let Some(mut card) = Card::of(&entry).filter(written)
+                            && this
+                        {
+                            card.permission_over = true;
+                            let card = serde_json::to_value(card)?;
+                            Threads::set_card_in(conn, &thread, &entry.id, &card).await?;
+                        }
                     }
                     Ok(())
                 })

@@ -56,6 +56,8 @@ pub struct PlannerTurnRequest {
     pub on_completed: Option<OnCompleted>,
     /// Keeps the project active until the turn settles.
     pub hold: Option<codebase::ActiveHold>,
+    /// Where a Planner writes its own changes, for the turn's words and its ending.
+    pub own: Option<super::OwnWork>,
 }
 
 impl PlannerTurn {
@@ -83,6 +85,7 @@ impl PlannerTurn {
             events,
             on_completed,
             hold,
+            own,
         } = request;
         let span = tracing::info_span!(
             parent: None,
@@ -138,6 +141,7 @@ impl PlannerTurn {
                 continue_plan,
                 planning: planning.as_ref().map(|context| context.text.clone()),
                 news: news.iter().map(|news| news.prompt.clone()).collect(),
+                own_work: own.as_ref().and_then(|own| own.tells.clone()),
                 unexplained: super::Turns::owed_block(&owed),
             });
             if !prompt.withholds
@@ -266,6 +270,9 @@ impl PlannerTurn {
         {
             tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
         }
+        if tells && let Some(own) = own.as_ref().filter(|own| own.tells.is_some()) {
+            own.heard().await;
+        }
         if tells
             && !news.is_empty()
             && let Err(error) = store.news_told(&thread_id, &op_id, news).await
@@ -289,6 +296,7 @@ impl PlannerTurn {
                 cancel_requested,
                 on_completed,
                 hold,
+                own,
                 noted,
                 span,
             },

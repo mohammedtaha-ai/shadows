@@ -145,8 +145,8 @@ pub use core_threads::{
     ThreadEntryKind, ThreadId, Threads, WorkflowRef,
 };
 pub use core_turns::{
-    Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
-    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns, Weight,
+    Asked, BegunBy, ChangeNoted, ChangeNoter, InvocationView, Notice, Operation, QuestionId,
+    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
 pub use core_usage::{
     AgentUsage, ModelUsage, ProjectSession, ProjectTurns, ProjectUsage, ProviderUsage,

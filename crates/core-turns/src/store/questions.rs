@@ -6,7 +6,8 @@ use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use core_operations::{OperationId, Operations};
 use core_threads::{NewThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, Threads};
 
-use super::changes::shadows;
+use super::changes::{planner, shadows};
+use super::permission::AskedPermission;
 use super::queue::{QueuedFields, SCOPE};
 use crate::TurnsError;
 use crate::model::{QuestionId, QuestionOption, QueuedMessage, QueuedMessageId};
@@ -19,15 +20,16 @@ pub(crate) type AnswerSettings = (String, String, Option<String>);
 const KEEP: &str = "Keep it";
 const PLAN: &str = "Make a plan for it";
 /// How many of a thread's latest questions are looked through for those about a change.
-const LATEST: u32 = 50;
+pub(super) const LATEST: u32 = 50;
 
 /// A question to write, and who asks it.
-struct NewQuestion {
-    author: Actor,
-    question: String,
-    options: Vec<QuestionOption>,
-    /// What Shadows' own question is about.
-    change: Option<AskedChange>,
+pub(super) struct NewQuestion {
+    pub(super) author: Actor,
+    pub(super) question: String,
+    pub(super) options: Vec<QuestionOption>,
+    /// What Shadows' own question is about: a change that is there already, or a permission.
+    pub(super) change: Option<AskedChange>,
+    pub(super) permission: Option<AskedPermission>,
 }
 
 /// A question's card: what the conversation draws, `chosen` null until answered.
@@ -47,6 +49,9 @@ fn card(
     });
     if let Some(change) = &asked.change {
         card["change"] = serde_json::to_value(change)?;
+    }
+    if let Some(permission) = &asked.permission {
+        card["permission"] = serde_json::to_value(permission)?;
     }
     Ok(card)
 }
@@ -73,13 +78,6 @@ async fn changed(
     Ok(())
 }
 
-fn planner() -> Actor {
-    Actor {
-        kind: "Agent".into(),
-        id: "Planner".into(),
-    }
-}
-
 impl super::TurnsStore {
     /// Records the question and its entry in one transaction; an executor's
     /// thread asks no one.
@@ -95,6 +93,7 @@ impl super::TurnsStore {
             question: question.to_owned(),
             options: options.to_vec(),
             change: None,
+            permission: None,
         };
         let ts = Storage::now();
         self.storage
@@ -113,7 +112,7 @@ impl super::TurnsStore {
             .await
     }
 
-    async fn insert_question_in(
+    pub(super) async fn insert_question_in(
         conn: &mut core_db::Tx,
         thread: &ThreadId,
         asked: NewQuestion,
@@ -184,6 +183,7 @@ impl super::TurnsStore {
                 })
                 .into(),
             change: Some(change),
+            permission: None,
         };
         Self::insert_question_in(conn, thread, asked, Some(operation), ts).await?;
         Ok(())

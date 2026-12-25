@@ -21,6 +21,8 @@ pub struct PromptParts {
     pub continue_plan: Option<String>,
     /// News that waited for this turn, each as its sender wrote it.
     pub news: Vec<String>,
+    /// Where the agent's own change stands that the person has not taken in, or what became of it.
+    pub own_work: Option<String>,
     /// What is asked about files that changed with no reason given.
     pub unexplained: Option<String>,
 }
@@ -31,14 +33,15 @@ pub struct Prompt {
     /// A command went without the changes or the planning context, so the session has still to
     /// hear them.
     pub withholds: bool,
-    /// It carries `PromptParts::news` and `PromptParts::unexplained`; a command goes without.
+    /// It carries the news, the agent's own change and the unexplained files; a command goes
+    /// without.
     pub tells: bool,
 }
 
 impl Prompt {
     /// Orders the person's text, images, changes since the session last heard,
-    /// the planning context, focus, the selected plan, the news, the unexplained
-    /// files, then the stage line.
+    /// the planning context, focus, the selected plan, the news, the agent's own
+    /// change, the unexplained files, then the stage line.
     pub fn compose(parts: PromptParts) -> Prompt {
         let PromptParts {
             planning,
@@ -49,6 +52,7 @@ impl Prompt {
             focus,
             continue_plan,
             news,
+            own_work,
             unexplained,
         } = parts;
         if images.is_empty() && Self::is_command(&text) {
@@ -64,6 +68,7 @@ impl Prompt {
             .chain(focus)
             .chain(continue_plan)
             .chain(news)
+            .chain(own_work)
             .chain(unexplained)
             .chain(std::iter::once(stage))
             .filter(|part| !part.is_empty())

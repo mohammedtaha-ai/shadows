@@ -305,14 +305,18 @@ pub enum ThreadEntryKind {
     RoadmapProposal,
     /// A project decision revision as the Planner proposed it.
     DecisionProposal,
-    /// A question the Planner asked the person; card is `{ question_id, question,
-    /// options, chosen }`, `chosen` null until the person picks an option.
+    /// A question to the person: an agent's with `ask_person`, or one Shadows asks about what an
+    /// agent does. Card is `{ question_id, question, options, chosen }`, `chosen` null until the
+    /// person picks an option. Shadows' own also carries what it asks about: `change`, files of
+    /// theirs an agent changed that could do harm, or `permission`, files an agent wants to
+    /// write in their own folder and `why` no copy of the project will do.
     PersonQuestion,
-    /// Project files that changed in a Planner's turn; card is `{ paths, reason,
-    /// noted }`. `noted` when the Planner said why with `project_change_note`; else
-    /// recorded by Shadows at the turn's end with `reason` null, `by` (`agent`, or
-    /// `unknown` when nothing says who wrote them), `asked` once a later turn
-    /// has asked the Planner, and `more`, the files beyond `paths`.
+    /// Project files that changed in a Planner's turn; card is `{ paths, reason, noted }` with
+    /// `tier` and `reasons`, how much could go wrong and why. `noted` when the Planner said why
+    /// with `project_change_note`; else recorded by Shadows at the turn's end with `reason`
+    /// null, `by` (`agent`, or `unknown` when nothing says who wrote them), `asked` once a later
+    /// turn has asked the Planner, and `more`, the files beyond `paths`. With `own` they changed
+    /// in the conversation's own work, and are not in the person's files before they take it in.
     ProjectChange,
     DesignSessionOffer,
     DesignSessionMessage,

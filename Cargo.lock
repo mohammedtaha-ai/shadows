@@ -1175,6 +1175,7 @@ dependencies = [
  "core-threads",
  "core-turns",
  "core-usage",
+ "core-workspaces",
  "serde",
  "serde_json",
  "sha2 0.10.9",

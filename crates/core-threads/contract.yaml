@@ -186,8 +186,8 @@ shapes:
     MapProposal: unit # Immutable map snapshot; current status belongs to Design.
     RoadmapProposal: unit # Immutable roadmap snapshot; current status belongs to Design.
     DecisionProposal: unit # The DecisionRecord as proposed; its live state belongs to Design.
-    PersonQuestion: "{ question_id, thread_id, question, options, chosen } card; thread_id is the thread asked, kept by a fork's copy; chosen is rewritten once, by Turns"
-    ProjectChange: "{ paths, reason, noted } card; Turns writes it for a note (noted, author Agent/Planner) or for unnoted files at a turn's end (reason null, author Shadows/shadows), with by agent | unknown, more (files beyond paths) and asked, which Turns sets once a later turn has asked"
+    PersonQuestion: "{ question_id, thread_id, question, options, chosen } card, asked by an agent (author Agent) or by Shadows (author Shadows/shadows), whose own carries what it is about: change { files, more, marks } for guarded files an agent changed, or permission { paths, why, given } for files an agent wants to write in the person's own folder; thread_id is the thread asked, kept by a fork's copy; chosen is rewritten once, by Turns"
+    ProjectChange: "{ paths, reason, noted } card with tier, reasons, gone and by_name (how much could go wrong); Turns writes it for a note (noted, author Agent/Planner; written, permission_over) or for unnoted files at a turn's end (reason null, author Shadows/shadows), with by agent | unknown, more (files beyond paths) and asked, which Turns sets once a later turn has asked; own { work, result, unsettled, told, heard } for a change in the conversation's own work"
   CreatedTitle:
     # Private: who named a thread at create, its first `title_source`.
     # `Client` (create_thread) is replaced by the first message and the

@@ -1,7 +1,8 @@
 //! One job: how much could go wrong with the project files an agent changed itself.
 //!
-//! The name of a file is weighed first, then the lines that differ from the last commit. A file
-//! whose lines cannot be read is weighed by its name, and the answer counts it.
+//! The name of a file is weighed first, then the lines that differ from the last commit, or in a
+//! conversation's own work from the commit it started from. A file whose lines cannot be read is
+//! weighed by its name, and the answer counts it.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -9,6 +10,7 @@ use std::time::Duration;
 use codebase::{Codebase, FileContent, FileDifference, HunkOp};
 use core_plans::{ChangedFile, Tier, TierReason, TierRule};
 use core_projects::ProjectId;
+use core_workspaces::{Workspace, WorkspaceId, Workspaces};
 use sha2::{Digest, Sha256};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout_at};
@@ -30,16 +32,16 @@ const SAID: usize = 3;
 
 /// How much could go wrong with some changed files, as a change's card carries it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Weight {
-    pub tier: Tier,
+pub(crate) struct Weight {
+    pub(crate) tier: Tier,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub reasons: Vec<TierReason>,
+    pub(crate) reasons: Vec<TierReason>,
     /// The files that are gone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub gone: Vec<String>,
+    gone: Vec<String>,
     /// How many of the files were weighed by their names alone.
     #[serde(default, skip_serializing_if = "Weight::none")]
-    pub by_name: usize,
+    pub(crate) by_name: usize,
 }
 
 impl Weight {
@@ -99,6 +101,66 @@ impl AskedChange {
     }
 }
 
+/// Where the changed files are.
+#[derive(Clone)]
+pub(crate) enum Source {
+    /// The project's folder, against its last commit.
+    Project(Codebase, ProjectId),
+    /// A conversation's own work, against the commit it started from. `gone` are the files it
+    /// deletes.
+    Own {
+        works: Workspaces,
+        work: WorkspaceId,
+        prefix: String,
+        gone: HashSet<String>,
+    },
+}
+
+impl Source {
+    pub(crate) fn own(works: &Workspaces, work: &Workspace, gone: Vec<String>) -> Self {
+        Self::Own {
+            works: works.clone(),
+            work: work.id.clone(),
+            prefix: work.prefix.clone(),
+            gone: gone.into_iter().collect(),
+        }
+    }
+
+    /// A file of a work as the project names it. One outside the project's part of the
+    /// repository keeps its whole path, begun with `/`.
+    pub(crate) fn shown(prefix: &str, path: &str) -> String {
+        let below = path.strip_prefix(prefix).map(str::to_string);
+        below.unwrap_or_else(|| format!("/{path}"))
+    }
+
+    async fn missing(&self, path: &str) -> bool {
+        match self {
+            Self::Project(code, project) => (code.file(project, path).await)
+                .is_ok_and(|found| matches!(found.content, FileContent::Missing)),
+            Self::Own { gone, .. } => gone.contains(path),
+        }
+    }
+
+    /// How the file differs; none where that cannot be read.
+    async fn difference(&self, path: &str) -> Option<FileDifference> {
+        match self {
+            Self::Project(code, project) => code.file_difference(project, path).await.ok(),
+            Self::Own {
+                works,
+                work,
+                prefix,
+                ..
+            } => {
+                let whole = match path.strip_prefix('/') {
+                    Some(outside) => outside.to_string(),
+                    None => format!("{prefix}{path}"),
+                };
+                works.difference(work, &whole).await.ok()
+            }
+        }
+    }
+}
+
 /// One changed file, as far as it was read.
 struct Looked {
     path: String,
@@ -124,24 +186,17 @@ impl Looked {
     }
 
     /// Reads what became of the file and, with `compare`, its changed lines up to that moment.
-    async fn read(
-        code: Codebase,
-        project: ProjectId,
-        mut file: Self,
-        compare: Option<Instant>,
-    ) -> Self {
-        let on_disk = code.file(&project, &file.path).await;
-        let missing = on_disk.is_ok_and(|found| matches!(found.content, FileContent::Missing));
+    async fn read(source: Source, mut file: Self, compare: Option<Instant>) -> Self {
+        let missing = source.missing(&file.path).await;
         file.gone = file.changed && missing;
         let Some(until) = compare else {
             return file;
         };
-        let Ok(difference) = timeout_at(until, code.file_difference(&project, &file.path)).await
-        else {
+        let Ok(difference) = timeout_at(until, source.difference(&file.path)).await else {
             return file;
         };
         match difference {
-            Ok(FileDifference::Changed { hunks, cut, .. }) => {
+            Some(FileDifference::Changed { hunks, cut, .. }) => {
                 let lines = hunks.iter().flat_map(|hunk| &hunk.lines);
                 let changed = lines.filter(|line| line.op != HunkOp::Context);
                 let changed: Vec<&str> = changed.map(|line| line.text.as_str()).collect();
@@ -150,10 +205,10 @@ impl Looked {
                 file.by_name = cut;
             }
             // Nothing of it differs, or it has no lines, or it is not written yet.
-            Ok(FileDifference::Unchanged | FileDifference::Binary | FileDifference::Missing) => {
+            Some(FileDifference::Unchanged | FileDifference::Binary | FileDifference::Missing) => {
                 file.by_name = false;
             }
-            Ok(_) | Err(_) => {}
+            _ => {}
         }
         file
     }
@@ -191,12 +246,8 @@ impl Looked {
 pub(crate) struct Weighed(Vec<Looked>);
 
 impl Weighed {
-    /// Reads `files` of the project, each with whether it is known to have changed.
-    pub(crate) async fn look(
-        code: &Codebase,
-        project: &ProjectId,
-        files: Vec<(String, bool)>,
-    ) -> Self {
+    /// Reads `files`, each with whether it is known to have changed.
+    pub(crate) async fn look(source: &Source, files: Vec<(String, bool)>) -> Self {
         let until = Instant::now() + WAIT;
         let (mut looked, mut compared) = (Vec::with_capacity(files.len()), 0);
         for some in files.chunks(AT_ONCE) {
@@ -206,8 +257,7 @@ impl Weighed {
                 let compare = file.by_name && compared < COMPARED;
                 compared += usize::from(compare);
                 if Instant::now() < until + AFTER {
-                    let (code, project) = (code.clone(), project.clone());
-                    reading.spawn(Looked::read(code, project, file, compare.then_some(until)));
+                    reading.spawn(Looked::read(source.clone(), file, compare.then_some(until)));
                 }
             }
             let mut read = HashMap::new();

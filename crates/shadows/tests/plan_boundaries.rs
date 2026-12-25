@@ -211,6 +211,7 @@ async fn deletion_waits_for_a_committed_turn_before_live_registration() {
                             events,
                             on_completed: None,
                             hold: None,
+                            own: None,
                         },
                         app.bus.clone(),
                     )

@@ -450,6 +450,7 @@ impl AppCore {
         core.turns.end_old_questions().await?;
         core.recover_workspaces().await;
         core.runs.keep_interrupted(&unfinished.interrupted).await?;
+        core.turns.settle_interrupted(&unfinished.interrupted).await;
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
@@ -590,6 +591,7 @@ impl AppCore {
             design.clone(),
             code_record.clone(),
             ui.clone(),
+            workspaces.clone(),
         );
         let runs = Runs::new(
             storage.clone(),

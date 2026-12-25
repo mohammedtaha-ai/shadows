@@ -228,6 +228,7 @@ async fn a_pending_turn_delivers_the_standards_version_it_recorded() {
             events: leased,
             on_completed: None,
             hold: None,
+            own: None,
         },
         app.bus.clone(),
     )

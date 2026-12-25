@@ -110,7 +110,9 @@ impl Shadows {
                        commits), before you write them: the paths, relative to the project, and \
                        the reason. The answer's `tier` says how much could go wrong: `words` and \
                        `ordinary` are a small change; `shared` and `guarded` are not, and \
-                       `reasons` say why. The Planner's note is recorded in its conversation and \
+                       `reasons` say why. With `folder`, write in that folder as `write` says, \
+                       and never in the project's. With `wait`, write nothing: Shadows asks the \
+                       person, so end your turn. The Planner's note is recorded in its conversation and \
                        a change it made without one is asked about in its next turn; an external \
                        agent's note is recorded on the project."
     )]
@@ -133,11 +135,6 @@ impl Shadows {
                 .turns()
                 .note_change(by, args.paths, args.reason)
                 .await
-                .map(|weight| {
-                    serde_json::json!({
-                        "noted": true, "tier": weight.tier, "reasons": weight.reasons,
-                    })
-                })
                 .map_err(Refusal::from),
         )
     }

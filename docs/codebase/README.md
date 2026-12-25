@@ -658,6 +658,9 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/plan_show.rs` | plan show boundary | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/questions.rs` | the Planner's questions to the person | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/changes.rs` | the Planner's project file changes | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/apart.rs` | a conversation's own work, where its Planner writes | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/store/own.rs` | the cards of a conversation's own work | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/store/permission.rs` | the question whether an agent may write in the person's own files this once | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/weight.rs` | how much could go wrong with the files an agent changed itself | `crates/core-turns/contract.yaml` |
 
 | `crates/core-turns/src/remove.rs` | thread removal orchestration | `crates/core-turns/contract.yaml` |

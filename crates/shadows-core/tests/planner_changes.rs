@@ -2,7 +2,7 @@
 //! explained is recorded with who wrote it, as far as that is known, and asked about
 //! once by the next turn somebody starts.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,11 +10,14 @@ use shadows_agent::policy;
 use shadows_core::testing::{
     CommandContext, EventCursor, LiveHandles, ProjectDirectory, Storage, acp, create_project,
 };
+use shadows_core::workspaces::{DirectGrant, DirectRequest, WorkOwner};
 use shadows_core::{
-    AppCore, ChangeNoter, CodebaseConfig, CoreParts, ExternalConnectionId, Grant, IndexState,
-    OperationId, ProjectId, QuestionOption, Queued, SendTurn, ThreadEntry, ThreadEntryKind,
-    ThreadId, Threads, Weight,
+    AppCore, ChangeNoted, ChangeNoter, CodebaseConfig, CoreParts, ExternalConnectionId, Grant,
+    IndexState, OperationId, ProjectId, QuestionOption, Queued, SendTurn, ThreadEntry,
+    ThreadEntryKind, ThreadId, Threads,
 };
+
+mod own_work;
 
 struct World {
     core: Arc<AppCore>,
@@ -44,7 +47,6 @@ async fn world() -> World {
     let dir = tmp.path().join("project");
     std::fs::create_dir(&dir).unwrap();
     let storage = Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
-    let (runtime, _report) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
     let project = create_project(
         &storage,
         &ctx("c1", "project.create"),
@@ -66,9 +68,23 @@ async fn world() -> World {
     .await
     .unwrap()
     .id;
+    World {
+        core: core_over(&storage, tmp.path()).await,
+        storage,
+        project: project.id,
+        dir,
+        thread,
+        _tmp: tmp,
+    }
+}
+
+/// A daemon over what `storage` holds, with its works below `home`.
+async fn core_over(storage: &Arc<Storage>, home: &Path) -> Arc<AppCore> {
+    let (runtime, _report) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
     let secrets = shadows_core::testing::secrets(storage.clone(), None);
     let config = shadows_core::testing::SessionsConfig {
         secrets: Some(secrets.clone()),
+        works: Some(home.join("works")),
         ..acp::test_config()
     };
     let sessions = AppCore::harness_for_tests(acp::fake_adapter(), storage.clone(), config);
@@ -90,14 +106,7 @@ async fn world() -> World {
         })
         .await
         .unwrap();
-    World {
-        core,
-        storage,
-        project: project.id,
-        dir,
-        thread,
-        _tmp: tmp,
-    }
+    core
 }
 
 impl World {
@@ -172,6 +181,11 @@ impl World {
 
     /// What the agent was sent with an ordinary message, block by block.
     async fn said_to_the_agent(&self, command: &str) -> String {
+        self.report(command).await["blocks"].to_string()
+    }
+
+    /// A turn whose agent says what it was opened with and sent.
+    async fn report(&self, command: &str) -> serde_json::Value {
         let op = self.turn(command, "report").await;
         let entries = self.core.threads().entries(&self.thread).await.unwrap();
         let answer = entries
@@ -181,8 +195,7 @@ impl World {
                     && e.operation_id.as_deref() == Some(op.as_str())
             })
             .expect("the agent answered");
-        let report: serde_json::Value = serde_json::from_str(&answer.body).unwrap();
-        report["blocks"].to_string()
+        serde_json::from_str(&answer.body).unwrap()
     }
 
     /// Stops the turn once the watcher had time to see what was written.
@@ -235,8 +248,27 @@ impl World {
         entries.into_iter().filter(|e| e.kind == kind).collect()
     }
 
+    /// The person lets this conversation's agent write in their own files.
+    async fn in_my_files(&self) -> DirectGrant {
+        let request = DirectRequest {
+            project_id: self.project.clone(),
+            owner: self.owner(),
+            agent: "Planner".into(),
+            paths: vec!["**".into()],
+            ends_at: None,
+        };
+        let works = self.core.workspaces();
+        works.grant_direct("direct".into(), request).await.unwrap()
+    }
+
+    fn owner(&self) -> WorkOwner {
+        WorkOwner::Thread {
+            thread_id: self.thread.as_str().into(),
+        }
+    }
+
     /// The Planner's own note, and what it was answered.
-    async fn note(&self, paths: &[&str], reason: &str) -> Weight {
+    async fn note(&self, paths: &[&str], reason: &str) -> ChangeNoted {
         let paths = paths.iter().map(|path| path.to_string()).collect();
         let by = ChangeNoter::Planner(self.thread.clone());
         let turns = self.core.turns();
@@ -257,20 +289,20 @@ impl World {
             std::fs::create_dir_all(at.parent().unwrap()).unwrap();
             std::fs::write(at, text).unwrap();
         }
-        for args in [
-            &["init", "-q"][..],
-            &["add", "."],
-            &["commit", "-qm", "first"],
-        ] {
-            let done = std::process::Command::new("git")
-                .current_dir(&self.dir)
-                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
-                .args(["-c", "core.autocrlf=false"])
-                .args(args)
-                .output()
-                .unwrap();
-            assert!(done.status.success(), "{done:?}");
-        }
+        self.git(&["init", "-q"]);
+        self.git(&["add", "."]);
+        self.git(&["commit", "-qm", "first"]);
+    }
+
+    fn git(&self, args: &[&str]) {
+        let done = std::process::Command::new("git")
+            .current_dir(&self.dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(["-c", "core.autocrlf=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
     }
 
     async fn close(self) {
@@ -284,6 +316,7 @@ impl World {
 #[tokio::test]
 async fn a_noted_change_is_recorded_with_its_reason() {
     let w = world().await;
+    w.in_my_files().await;
     let op = w.running("t1").await;
     std::fs::write(w.dir.join("notes.txt"), "installed gopls\n").unwrap();
     w.core
@@ -336,6 +369,7 @@ const ORDERS: &str = "export function remove(order) {\n  \
 async fn a_removed_permission_check_waits_for_the_person_whatever_the_agent_called_it() {
     let w = world().await;
     w.committed(&[("src/orders.ts", ORDERS)]);
+    w.in_my_files().await;
     std::fs::write(w.dir.join("stay"), "").unwrap();
     let op = w.send("t1", "edits src/orders.ts").await;
     let written = || std::fs::read_to_string(w.dir.join("src/orders.ts")).unwrap() != ORDERS;
@@ -498,6 +532,7 @@ async fn a_change_with_no_reason_starts_no_turn_and_is_asked_about_once_by_the_n
 #[tokio::test]
 async fn a_change_the_agent_explained_is_not_asked_about() {
     let w = world().await;
+    w.in_my_files().await;
     std::fs::write(w.dir.join("stay"), "").unwrap();
     let op = w.send("t1", "edits Setup.sh").await;
     w.until(|| w.dir.join("Setup.sh").exists()).await;

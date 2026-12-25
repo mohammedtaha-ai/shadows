@@ -82,6 +82,7 @@ modules:
   questions.rs: person question orchestration
   standing.rs: open questions, waiting messages and live signs over every conversation at once
   changes.rs: Planner project change checks
+  apart.rs: a conversation's own work, where its Planner writes instead of the person's files
   weight.rs: how much could go wrong with the files an agent changed itself
   writes.rs: the project files a turn's own calls wrote
   stage.rs: shared normal/steered stage fact composition
@@ -100,6 +101,8 @@ modules:
   store/questions.rs: person question persistence
   store/standing.rs: open question and waiting message reads over every conversation
   store/changes.rs: project change persistence
+  store/own.rs: the cards of a conversation's own work
+  store/permission.rs: the question whether an agent may write in the person's own files this once
   store/remove.rs: atomic thread removal composition
   store/steer.rs: steer persistence
   store/standards.rs: invocation standards composition
@@ -121,6 +124,7 @@ dependencies:
   code: crates/codebase/contract.yaml
   projects: crates/core-projects/contract.yaml
   code_record: crates/code-record/contract.yaml # digest, for the planning context's code record
+  workspaces: crates/core-workspaces/contract.yaml # the work of WorkOwner::Thread, and the person's permission to write directly
 
 shapes:
   LiveActivity:
@@ -440,10 +444,24 @@ functions:
       # The write, and the answer's, journals PersonQuestionChanged { question_id,
       # state: asked | answered } on the thread's project.
     note_change:
-      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<Weight, TurnsError>"
-      # project_change_note. Answers how much could go wrong with these files as they are
-      # now (Weight, see record_changes), for an agent that asks before it writes; for a
-      # conversation that works in a folder of its own, by the names alone. ChangeNoter is Planner(ThreadId) or
+      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<ChangeNoted, TurnsError>"
+      # project_change_note. ChangeNoted is { noted, tier, reasons, folder?, write?, wait? }:
+      # how much could go wrong with these files as they are now (Weight, see record_changes),
+      # for an agent that asks before it writes, and where a Planner is to write.
+      # - A permission of the person (DirectGrant) that admits every path: the project's
+      #   folder, no `folder`.
+      # - Else the conversation's own work, opened or gone on in: `folder` names it, `write`
+      #   says how and what the copy does not have. A work that waited is sent back first
+      #   (Workspaces::send_back), which brings the person's branch in over a conflict.
+      # - No copy will do (Workspaces::cannot_carry: a path the person has not committed, or
+      #   that Git ignores; no repository; no commit): nothing is noted or written, `wait` says
+      #   why, and Shadows asks the person with a PersonQuestion that carries `permission`
+      #   (TurnsStore::ask_permission), once for the same paths.
+      # In Autonomous it is the same: the change waits, since a conversation has no checks.
+      # A Designer, an AYLUL agent and a thread that runs in a folder of its own write where
+      # they run, the last weighed by the names alone; so does an external agent, which has no
+      # conversation to put the change in and no turn whose end is seen.
+      # ChangeNoter is Planner(ThreadId) or
       # External(Grant), the grant as the request authenticated it, whose
       # project_id is the note's project; one validation for both. Trimmed, the reason is 1 to 2000 characters and
       # 1 to 100 paths; each is checked as code_lsp's file is
@@ -454,7 +472,9 @@ functions:
       # An agent notes before it writes, so `written` is false until the turn's end finds one
       # of the files changed, true at once when an earlier card of the thread told of one with
       # no reason, and absent in a thread with a folder of its own, where nothing tells. The running
-      # turn's noted set takes the paths. An External note instead journals
+      # turn's noted set takes the paths. For the conversation's own work the card has
+      # `own: { work }` instead, `written` stays false and the noted set takes nothing, so what
+      # the agent writes in the project's folder all the same is found and asked about. An External note instead journals
       # ProjectChangeNoted { project_id, paths, reason } on its project (its weight is
       # answered and not kept, and nothing weighs that agent's files afterwards), actor
       # Grant/<grant id>, and touches no thread; that write first rechecks the
@@ -481,6 +501,30 @@ functions:
       # is in no group and is not weighed. The guarded files become one question of
       # Shadows' own (TurnsStore::record_changes). It starts no turn and queues no message.
       # A failure is logged.
+    begin_own_work:
+      signature: "(&self, thread: &ThreadId, context: &TurnContext) -> Option<OwnWork>"
+      private: true
+      # Asked by `send` once the turn holds the session; no git where the conversation has no
+      # work. What lies uncommitted there is the person's (keep_person_work), but for a work they
+      # took over. The turn's [Shadows] block says where the change stands: waiting in its
+      # folder, taken over, or once, that it was taken in, not taken or taken back out.
+    OwnWork::settle:
+      signature: "(&self, operation: &OperationId, noted: &Noted)"
+      private: true
+      # At the turn's end, after record_changes and before its ending is claimed. What lies in
+      # the conversation's work is committed in the agent's name and sent ready; an empty work is
+      # deleted; one the person took over is left. In Autonomous the policy is asked and its
+      # reason kept on the work (Workspaces::hold); nothing is taken in without the person. Then
+      # one ProjectChange entry: every file of the work, its weight against the base, the
+      # reasons of its notes, `own: { work, result }`, or `own: { work, unsettled }` while files
+      # hold both versions. The notes it says become `told`. A work that is as the last card
+      # said gets none. A guarded one asks no question: its card opens the review.
+      # A noted file written in the project's folder whose permission had ended is marked
+      # `permission_over`. The permissions for this once that the turn began with end here, and
+      # the person's own that one took the place of comes back. A failure is logged.
+    settle_interrupted:
+      signature: "(&self, operations: &[OperationId])"
+      # At every start, once Workspaces has recovered: the same for the turns a stop cut off.
     owed_block:
       signature: "(owed: &[Owed]) -> Option<String>"
       private: true
@@ -507,7 +551,9 @@ functions:
       # with its last_error. Refusals: NotFound for no such question;
       # InvalidCommand for a question of another thread (a fork's copied card),
       # an option out of range, or a thread with no turn yet; CommandConflict
-      # for a second answer. A replay answers as the first did.
+      # for a second answer. A replay answers as the first did. The first option of a question
+      # with `permission` gives the permission before the message is sent (ask_permission); a
+      # failure to give it is logged, and the agent is asked for once more.
     queued:
       signature: "(&self, thread: &ThreadId) -> Result<Vec<QueuedMessage>, TurnsError>"
       # §20.5: the thread's waiting messages in `position` order.
@@ -724,11 +770,14 @@ functions:
       # answered with the first option, "Keep it": digests of the lines that made an
       # ordinary file guarded. A later look leaves those lines out, so what was kept is not
       # asked about again. A line that holds a secret has no mark.
-    thread_project:
-      signature: "(&self, thread: &ThreadId) -> Result<(ProjectId, bool), TurnsError>"
-      # The bool says that the thread works in a folder of its own.
     note_change:
-      signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str, weight: &Weight) -> Result<(), TurnsError>"
+      signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str, weight: &Weight, own: Option<OwnCard>) -> Result<(), TurnsError>"
+    ask_permission:
+      signature: "(&self, thread: &ThreadId, paths: Vec<String>, why: NoCopy) -> Result<(), TurnsError>"
+      # One PersonQuestion authored Shadows/shadows, options "Write in my files this once" and
+      # "I committed them" (or "No"), its card with `permission` { paths, why }. The first gives
+      # a DirectGrant for those paths alone before the agent hears the answer, kept on the card
+      # as `given`; it ends with the turn that hears it, or after a day.
     note_external_change:
       signature: "(&self, grant: &Grant, paths: &[String], reason: &str) -> Result<(), TurnsError>"
       # One write: Grants::check_live_in(tx, grant), then the ProjectChangeNoted

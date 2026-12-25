@@ -87,8 +87,14 @@ whichever program runs them.
    project's files takes one of two roads (2026-12-25, `docs/elon-ux/plan.md` H5). A small one
    the person asks for the Planner makes itself, with nothing planned before it: it calls
    `project_change_note` with the paths and the reason before it writes, and the answer says
-   whether the change is a small one. Every other change goes through a plan, and executors
-   make it through commits.
+   whether the change is a small one and where it is written. It is written apart, in a copy of
+   the project that belongs to the conversation, and enters the person's files when they take
+   it in from its card (2026-12-25, S5b): the session runs and reads in the project's folder,
+   and may write in that one folder beside it. Only a permission of the person moves the
+   writing into their own files: one they gave in the work modes, or one for this once, which
+   Shadows asks for when no copy will do (a file they have not committed, one Git ignores, a
+   project without Git or without a commit). It covers the named files and ends with that turn.
+   Every other change goes through a plan, and executors make it through commits.
 8. **The program's questions reach the person.** A permission request from a Planner
    session (Claude Code's, through ACP; Codex's `requestApproval`) is held and shown as a
    permission card with its options, as AYLUL's are today, never refused unseen.
@@ -106,6 +112,10 @@ whichever program runs them.
    (`Tier::of_change`), and names the deleted ones. A guarded change is asked about on a
    question card of Shadows' own, "Keep it" or "Make a plan for it", which stays open until it
    is answered; anything lighter is only told. By then the change is in the project's folder.
+   A change written apart has one card at the turn's end instead, with everything that waits:
+   the files, the weight and the reasons, and what the person can do with it. A guarded one is
+   taken in from its review alone. An agent outside Shadows writes in the folder it runs in: it
+   has no conversation here whose card could hold the change, nor a turn whose end is seen.
 10. **The question card is general.** The Planner writes the question and its options
    (buttons), and the person's choice returns to the Planner as its answer, for any choice
    the person must make. It grants nothing. No session restarts: the tools exist from the
@@ -225,8 +235,8 @@ its own only when it needs it.
   of declined. The person's answer goes back through the route that exists
   (`/api/threads/{id}/session/permissions/{request_id}`).
 - **`project_change_note { paths, reason }`:** a Planner MCP tool that records why it
-  changes project files and answers their `tier` with the reasons; each note is a thread
-  entry.
+  changes project files and answers their `tier` with the reasons, and the `folder` to write
+  them in, or `wait` when the person is asked first; each note is a thread entry.
 - **The end-of-turn check:** while a Planner turn runs, the project's `ActiveHold`
   (Codebase) hears the paths its watcher sees change, `.git/` left out, and the paths each
   agent's calls and the person's editor wrote. When the turn settles, Turns takes from it the

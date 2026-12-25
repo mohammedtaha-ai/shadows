@@ -27,6 +27,7 @@ core-runtime = { path = "../core-runtime" }
 core-standards = { path = "../core-standards" }
 core-threads = { path = "../core-threads" }
 core-usage = { path = "../core-usage" }
+core-workspaces = { path = "../core-workspaces" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

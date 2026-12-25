@@ -3,6 +3,8 @@ mod images;
 mod news;
 mod operation;
 mod operation_read;
+mod own;
+mod permission;
 mod questions;
 mod queue;
 mod remove;
@@ -14,6 +16,8 @@ mod usage;
 mod words;
 
 pub(crate) use changes::{Owed, Unexplained, Writer};
+pub(crate) use own::{Apart, LastLeft, Left, OwnCard};
+pub(crate) use permission::{Given, NoCopy};
 pub(crate) use questions::AnswerSettings;
 pub use queue::{NewQueued, QueueAnswer};
 #[cfg(feature = "test-support")]

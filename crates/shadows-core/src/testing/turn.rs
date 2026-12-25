@@ -134,6 +134,7 @@ pub async fn start_direct(
             events,
             on_completed: None,
             hold: None,
+            own: None,
         },
         bus.clone(),
     )
