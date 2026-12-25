@@ -49,7 +49,7 @@ export function Finder({ model, onPick }: { model: Model; onPick: (id: string) =
           else if (e.key === 'Enter' && found[at]) pick(found[at].id)
           else if (e.key === 'Escape') { e.stopPropagation(); setQuery(''); input.current?.blur() }
         }}
-        className="h-8 w-full rounded-xl border border-border bg-card/80 pr-2 pl-8 text-xs text-foreground backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-8 w-full rounded-xl border border-border bg-card/80 pr-2 pl-8 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {shown && (
         <ul id={list} role="listbox" className="surface-panel absolute top-full right-0 z-30 mt-1 w-full min-w-64 rounded-xl p-1 text-xs">

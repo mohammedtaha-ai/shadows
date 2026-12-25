@@ -40,7 +40,7 @@ export function SideCard({ projectId, model, node, inside, onSelect, onClose, on
   )
   return (
     <aside aria-label="Selected item"
-      className="surface-panel absolute inset-x-2 bottom-2 z-20 flex max-h-[48%] flex-col rounded-2xl backdrop-blur-md sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-80">
+      className="surface-panel absolute inset-x-2 bottom-2 z-20 flex max-h-[48%] flex-col rounded-2xl sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-80">
       <header className="flex items-start gap-3 border-b border-border/60 p-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="flex items-center gap-2 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">

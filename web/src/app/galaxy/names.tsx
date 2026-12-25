@@ -13,7 +13,7 @@ export function Names({ nodes, selected, hovered }: { nodes: GalaxyNode[]; selec
       <div key={node.id} data-id={node.id} data-forced={forced} data-min={SMALLEST[node.kind] ?? 4.5}
         className={`invisible absolute top-0 left-0 max-w-44 rounded-lg px-1.5 py-0.5 text-center whitespace-nowrap ${
           forced ? 'z-10 border border-accent-line/50 bg-card text-foreground shadow-lg'
-            : sun ? 'bg-card/55 text-foreground backdrop-blur-[2px]' : 'bg-card/45 text-muted-foreground'
+            : sun ? 'bg-card/55 text-foreground' : 'bg-card/45 text-muted-foreground'
         } ${sun ? 'text-xs font-semibold' : 'text-2xs'}`}>
         <span dir="auto" className="block truncate">{node.title}</span>
         {node.id === hovered && (

@@ -11,7 +11,9 @@
 # after its siblings is sure to move none of them.
 #
 # Trap: the canvas draws only when something changes (frameloop="demand"). Whatever
-# changes what is drawn must invalidate.
+# changes what is drawn must invalidate. A running body beats only while the person
+# has lately moved, so a project left open costs nothing; a blur over the canvas
+# would be recomputed on every frame.
 #
 # Picking and labels work in screen space; labels are HTML so the browser shapes
 # Arabic. The outline is the same project for a keyboard, a screen reader, and a

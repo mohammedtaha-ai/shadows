@@ -131,7 +131,7 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
   return (
     <div ref={frame} className="relative min-h-0 flex-1">
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center gap-2 p-3 *:pointer-events-auto max-sm:flex-wrap">
-        <nav aria-label="Where you are" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-xl border border-border/60 bg-card/75 px-2 py-1 text-xs backdrop-blur-sm max-sm:order-2 max-sm:w-full">
+        <nav aria-label="Where you are" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-xl border border-border/60 bg-card/75 px-2 py-1 text-xs max-sm:order-2 max-sm:w-full">
           {trail.map((step, i) => (
             <span key={step.id} className={`flex items-center gap-0.5 ${i === trail.length - 1 ? 'shrink-0' : 'min-w-8'}`}>
               {i > 0 && <ChevronRight aria-hidden className="size-3 shrink-0 text-faint-foreground" />}
@@ -147,11 +147,11 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
           <Finder model={model} onPick={select} />
           {approved && (
             <button type="button" onClick={() => setEditing({ inside: under })} aria-label="Add part" title="Add part"
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card/80 px-2.5 text-xs font-medium text-muted-foreground backdrop-blur-sm hover:text-foreground">
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card/80 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground">
               <Plus aria-hidden className="size-3.5" /><span className="max-md:hidden">Add part</span>
             </button>
           )}
-          <div role="group" aria-label="Shown as" className="flex h-8 shrink-0 items-center gap-0.5 rounded-xl border border-border bg-card/80 p-0.5 backdrop-blur-sm">
+          <div role="group" aria-label="Shown as" className="flex h-8 shrink-0 items-center gap-0.5 rounded-xl border border-border bg-card/80 p-0.5">
             {forms.map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" aria-pressed={form === id}
                 onClick={() => { storeForm(id); change({ view: id }) }}
