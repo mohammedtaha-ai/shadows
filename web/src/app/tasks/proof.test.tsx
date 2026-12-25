@@ -29,7 +29,7 @@ const committed = (extra: Partial<Attempt> = {}) => attemptFixture({
 
 const taskRun = (extra: Partial<TaskRun> = {}): TaskRun => ({
   task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
-  no_longer_holds: false, done_reason: null, latest: null, needs: [],
+  no_longer_holds: false, done_reason: null, latest: null, needs: [], set_aside: null,
   start: { clash: [], allowed: false, code: 'task_busy', reason: 'Waits for judgment' },
   executor: { harness: 'claude-code', model: 'opus', effort: null, chosen_at: 'now', chosen_by: 'person' },
   ...extra,
@@ -89,6 +89,19 @@ describe('before a task is marked done', () => {
     await press(a.button('Report'))
     await until(() => a.text().includes('The executor named nothing that it did not verify.'))
     expect(a.text()).toContain('No other commit came with it, and no earlier test was changed.')
+  })
+
+  it('names what the agent wrote outside its folder, the first three and how many more', async () => {
+    const paths = ['a', 'b', 'c', 'd', 'e'].map(name => `C:/of-the-person/${name}.txt`)
+    const wrote = { wrote_outside: paths }
+    await open(taskRun({ latest: committed(wrote) }), 'ar', { attempts: [committed({ ...wrote, id: 'a0', state: 'stopped', commit: null })] })
+    const named = () => document.querySelector('header ul[aria-label="كتب أيضًا خارج مجلده:"]')
+    await until(() => named() !== null)
+    expect([...named()!.querySelectorAll('li')].map(line => line.textContent)).toEqual(paths.slice(0, 3))
+    expect(named()!.parentElement!.textContent).toContain('عرض البقية (2)')
+    // An attempt that never reported says it too.
+    await press(app!.button('التقرير'))
+    await until(() => document.querySelector('#attempt-a0')?.textContent.includes(paths[0]) === true)
   })
 
   it('names in Arabic whom the checks wait for', async () => {

@@ -163,13 +163,15 @@ fn ids_errors_and_the_stream_are_described_as_clients_rely_on() {
                     // code and reason, the pair a task's `start` answer carries;
                     // reading a file outside the task's writes is one, and so is the
                     // brief of an attempt whose context was not recorded, the
-                    // changes of an attempt whose project has no git folder, and
+                    // changes of an attempt whose project has no git folder, its
+                    // files that cannot be put back, and
                     // the person's word on the lesson of a stopped task.
                     let runs = path.contains("/versions/{version}/tasks/{task}/")
                         || path == "/api/projects/{id}/lessons/{task}"
                         || path == "/api/workflows/{workflow}/recheck"
                         || path == "/api/attempts/{id}/files"
                         || path == "/api/attempts/{id}/brief"
+                        || path == "/api/attempts/{id}/put-back"
                         || path == "/api/attempts/{id}/changes";
                     // A refused work names the works and files it is about too.
                     let works = path.starts_with("/api/works/")

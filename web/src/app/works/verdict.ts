@@ -17,7 +17,7 @@ export type Verdict =
   /** From a newer Core than this page. */
   | 'unknown'
 
-/** `beyond`: whether the result holds something nobody agreed on, or that this could not be read. */
+/** `beyond`: whether its agent changed something nobody agreed on, or that this could not be read. */
 export type Proofs = 'reading' | 'unread' | 'none' | { claims: readonly Claim[]; beyond: boolean | 'unread' }
 
 /** What the work's own folder has come to, as its task's newest attempt says. `stands`: a later try ended without a

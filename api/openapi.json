@@ -791,6 +791,10 @@
               "null"
             ]
           },
+          "stopped": {
+            "description": "The person's own Stop left it without a reply: `reason` is then no fault.",
+            "type": "boolean"
+          },
           "task": {
             "format": "int32",
             "minimum": 0,
@@ -813,7 +817,8 @@
           "task",
           "title",
           "attempt_id",
-          "message"
+          "message",
+          "stopped"
         ],
         "type": "object"
       },
@@ -1958,6 +1963,13 @@
                 "description": "The folder of its own it works in; null when it works in the project's folder."
               }
             ]
+          },
+          "wrote_outside": {
+            "description": "The files its own tool calls wrote outside the folder it worked in, as whole paths. What a\ncommand wrote is not known, so an empty list does not say that nothing was written there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -1986,7 +1998,8 @@
           "workspace_id",
           "mode",
           "mode_from",
-          "unseen"
+          "unseen",
+          "wrote_outside"
         ],
         "type": "object"
       },
@@ -2622,6 +2635,35 @@
         ],
         "type": "object"
       },
+      "BoardCheck": {
+        "description": "The finished run of a check that a judgment rests on.",
+        "properties": {
+          "at": {
+            "description": "When it ended.",
+            "type": "string"
+          },
+          "commit": {
+            "description": "The commit it ran on; null when it is not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "ran": {
+            "$ref": "#/components/schemas/ProofRun"
+          }
+        },
+        "required": [
+          "id",
+          "ran",
+          "at",
+          "commit"
+        ],
+        "type": "object"
+      },
       "BoardPart": {
         "description": "What a part of the board is read from: those of the standing, and two of its own.",
         "enum": [
@@ -2643,6 +2685,17 @@
         "properties": {
           "at": {
             "$ref": "#/components/schemas/StandingPlace"
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BoardCheck",
+                "description": "The check that says so; null when none ran, and when it could not be read."
+              }
+            ]
           },
           "done_by": {
             "$ref": "#/components/schemas/DoneBy",
@@ -2684,6 +2737,7 @@
           "title",
           "state",
           "item",
+          "check",
           "why",
           "why_more",
           "done_by",
@@ -3095,6 +3149,17 @@
               "$ref": "#/components/schemas/CheckAged"
             },
             "type": "array"
+          },
+          "witness": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckWitness",
+                "description": "What it said without the work when the task's attempt was confirmed. It says that of a\nlater run too, while the tests are the same: `proved_nothing` then stays its state,\nwhatever passes. Null when it was not asked, or the tests changed since."
+              }
+            ]
           }
         },
         "required": [
@@ -3105,7 +3170,8 @@
           "commit",
           "at",
           "why",
-          "others_changed"
+          "others_changed",
+          "witness"
         ],
         "type": "object"
       },
@@ -3200,7 +3266,7 @@
             ]
           },
           "proved_nothing": {
-            "description": "The check judged nothing: its command ended well and ran no test, or did not show that\nthe tests the plan names ran; or it is the `contract` check and could not run. Null until\nit finishes, and for a command recorded before Shadows looked.",
+            "description": "The check judged nothing: its command ended well and ran no test, did not show that the\ntests the plan names ran, or passed without the work as well (`witness`); or it is the\n`contract` check and could not run. Null until it finishes, and for a command recorded\nbefore Shadows looked.",
             "type": [
               "boolean",
               "null"
@@ -3236,6 +3302,17 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "witness": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckWitness",
+                "description": "What it says without the work. Null for one that did not pass, for the `contract` check,\nfor a recheck, and for one recorded before Shadows tried."
+              }
+            ]
           }
         },
         "required": [
@@ -3246,7 +3323,73 @@
           "proved_nothing",
           "checked_commit",
           "truncated",
-          "basis"
+          "basis",
+          "witness"
+        ],
+        "type": "object"
+      },
+      "CheckWitness": {
+        "description": "What a check that passed says without the work.",
+        "properties": {
+          "files": {
+            "description": "The files `why` is about, or those that somebody wrote while it ran.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "millis": {
+            "description": "How long trying it took.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "output": {
+            "description": "The end of what the check printed without the work.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said": {
+            "$ref": "#/components/schemas/WitnessSaid"
+          },
+          "stood_in": {
+            "description": "The files the work made or added to that were there with their new names and nothing\nbehind them. Its other files were as they are at the work's base.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tests": {
+            "description": "The files with the check's tests that the work itself wrote or changed. They stayed in\nthe folder, and the verdict holds until one of them changes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WitnessWhy",
+                "description": "Why it was not tried, or could not be."
+              }
+            ]
+          }
+        },
+        "required": [
+          "said",
+          "why",
+          "tests",
+          "stood_in",
+          "files",
+          "millis",
+          "output"
         ],
         "type": "object"
       },
@@ -6321,6 +6464,13 @@
           },
           "source": {
             "$ref": "#/components/schemas/EnvironmentSource"
+          },
+          "unreadable_secrets": {
+            "description": "Set, and no longer readable: the person saves them again. Until they do, no agent's text\nof this project is stored.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -6329,6 +6479,7 @@
           "content",
           "secrets",
           "missing_secrets",
+          "unreadable_secrets",
           "secrets_available",
           "kept_from_agents",
           "platform",
@@ -7709,11 +7860,45 @@
         ],
         "type": "string"
       },
+      "GitPrograms": {
+        "description": "The programs a folder's own Git settings name, and whether the person accepted exactly those.",
+        "properties": {
+          "accepted": {
+            "description": "While false and a file is listed, no work starts in the folder.",
+            "type": "boolean"
+          },
+          "digest": {
+            "description": "Names every program listed with its command; accepting sends it back. Absent when there\nis none, and when a file could not be read: that one has to be mended first.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "description": "Only files that name a program, or could not be read.",
+            "items": {
+              "$ref": "#/components/schemas/SettingsFile"
+            },
+            "type": "array"
+          },
+          "refused": {
+            "description": "The person said no to exactly these, and nothing has to ask again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "refused",
+          "files"
+        ],
+        "type": "object"
+      },
       "GitTrouble": {
         "description": "Why git did not answer.",
         "enum": [
           "no_git",
           "not_trusted",
+          "programs_waiting",
           "timed_out",
           "failed"
         ],
@@ -13554,6 +13739,10 @@
       "PlanTasks": {
         "description": "A plan's live version with each task's line.",
         "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TaskCounts",
+            "description": "Every task of the version, not only those listed here."
+          },
           "plan_id": {
             "$ref": "#/components/schemas/PlanId"
           },
@@ -13579,6 +13768,7 @@
           "title",
           "workflow_id",
           "version",
+          "counts",
           "tasks"
         ],
         "type": "object"
@@ -14158,6 +14348,13 @@
             },
             "type": "array"
           },
+          "unread_tasks": {
+            "description": "Those tasks by name, in the plans' order, at most 20.",
+            "items": {
+              "$ref": "#/components/schemas/UnreadTask"
+            },
+            "type": "array"
+          },
           "worst": {
             "oneOf": [
               {
@@ -14174,6 +14371,7 @@
           "read_at",
           "unread",
           "tasks_unread",
+          "unread_tasks",
           "worst",
           "others",
           "no_longer_holds",
@@ -16078,6 +16276,10 @@
             },
             "type": "array"
           },
+          "git": {
+            "$ref": "#/components/schemas/GitPrograms",
+            "description": "What the folder's own Git settings would start, answered by its own digest. A session's\nown reading of the files above leaves it out."
+          },
           "refused": {
             "description": "The person said no to exactly this content. Sessions open without it as before an answer,\nand nothing has to ask again.",
             "type": "boolean"
@@ -16086,7 +16288,8 @@
         "required": [
           "accepted",
           "refused",
-          "files"
+          "files",
+          "git"
         ],
         "type": "object"
       },
@@ -16917,7 +17120,7 @@
             "type": "array"
           },
           "restored_at": {
-            "description": "When a later attempt got the files back.",
+            "description": "When a later attempt, or the person, got the files back.",
             "type": [
               "string",
               "null"
@@ -17439,6 +17642,44 @@
         ],
         "type": "object"
       },
+      "SetAside": {
+        "description": "Files of a task that lie outside the project's folder: an attempt changed them there and\nended without a commit. What the person had written in the same files lies with them.",
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/AttemptId",
+            "description": "The attempt that left them, whose files `put-back` puts back."
+          },
+          "clash": {
+            "description": "Those that cannot go back as things stand; while there is one, none does.",
+            "items": {
+              "$ref": "#/components/schemas/SavedClash"
+            },
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "number": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "saved_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "number",
+          "files",
+          "saved_at",
+          "clash"
+        ],
+        "type": "object"
+      },
       "SetDesignTargets": {
         "properties": {
           "command_id": {
@@ -17813,6 +18054,29 @@
             "required": [
               "name",
               "rule",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A program Git itself runs in the folder, by the key that names it: `filter.<name>.clean`,\n`merge.<name>.driver` and their like.",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "git_program"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "command",
               "kind"
             ],
             "type": "object"
@@ -18857,6 +19121,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "wrote_outside": {
+            "description": "As `StandingWaiting::wrote_outside`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -18891,6 +19162,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "wrote_outside": {
+            "description": "As `StandingWaiting::wrote_outside`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -18938,6 +19216,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "wrote_outside": {
+            "description": "The files the task's agent wrote outside the folder it worked in, as whole paths; absent\nwhen none is known.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -20830,6 +21115,17 @@
             "description": "It is marked done, and a check of it did not pass when the project was last rechecked.\nThe mark stays: the Planner or the person decides. A later recheck that passes clears\nit, and so does marking the task again.",
             "type": "boolean"
           },
+          "set_aside": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SetAside",
+                "description": "Its files that lie outside the project's folder, whether or not it is done."
+              }
+            ]
+          },
           "stands_over": {
             "oneOf": [
               {
@@ -20863,7 +21159,8 @@
           "start",
           "executor",
           "author_waiting",
-          "confirmation"
+          "confirmation",
+          "set_aside"
         ],
         "type": "object"
       },
@@ -21517,6 +21814,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "wrote_outside": {
+            "description": "The files a completed edit named outside that folder, as whole paths.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -22015,6 +22319,22 @@
         "required": [
           "part",
           "reason"
+        ],
+        "type": "object"
+      },
+      "UnreadTask": {
+        "description": "A done task that nobody could compare with the files.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StandingPlace"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "at"
         ],
         "type": "object"
       },
@@ -22929,6 +23249,38 @@
         ],
         "type": "string"
       },
+      "WitnessSaid": {
+        "enum": [
+          "fails_without",
+          "passes_without",
+          "could_not_try",
+          "not_tried"
+        ],
+        "type": "string"
+      },
+      "WitnessWhy": {
+        "enum": [
+          "no_tests_of_the_work",
+          "only_words",
+          "shared_folder",
+          "nothing_else_changed",
+          "subject_is_new",
+          "only_called",
+          "tests_did_not_run",
+          "asked_back",
+          "in_persons_hands",
+          "folder_moved",
+          "unsaved",
+          "not_plain_files",
+          "too_many_files",
+          "in_use",
+          "timed_out",
+          "did_not_start",
+          "not_put_back",
+          "failed"
+        ],
+        "type": "string"
+      },
       "Work": {
         "properties": {
           "accepted_over": {
@@ -23145,6 +23497,39 @@
           "both",
           "taken",
           "settled"
+        ],
+        "type": "object"
+      },
+      "WorkCare": {
+        "description": "How much care a task asks for now that work was done on it.",
+        "properties": {
+          "raised_from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Tier",
+                "description": "What held before the work, when the work raised it."
+              }
+            ]
+          },
+          "reasons": {
+            "description": "What in the work raised it; empty when nothing did. The path is the project's, one\noutside the project's part of the repository begun with `/`.",
+            "items": {
+              "$ref": "#/components/schemas/TierReason"
+            },
+            "type": "array"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/Tier",
+            "description": "The one that holds."
+          }
+        },
+        "required": [
+          "tier",
+          "raised_from",
+          "reasons"
         ],
         "type": "object"
       },
@@ -24010,6 +24395,28 @@
             "type": "object"
           },
           {
+            "description": "What it changed needs the most care, more than its task had.",
+            "properties": {
+              "paths": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rule": {
+                "enum": [
+                  "risk_grew"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "paths",
+              "rule"
+            ],
+            "type": "object"
+          },
+          {
             "description": "It was marked done, with a reason, over a check that did not pass.",
             "properties": {
               "rule": {
@@ -24020,6 +24427,28 @@
               }
             },
             "required": [
+              "rule"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Its agent wrote these files outside the folder it worked in: they are whole paths, and no\ncommit shows them.",
+            "properties": {
+              "paths": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rule": {
+                "enum": [
+                  "wrote_outside"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "paths",
               "rule"
             ],
             "type": "object"
@@ -24734,6 +25163,89 @@
           }
         },
         "summary": "One file of the task as the attempt's commit holds it, changed by it or\nnot; text is null for a deleted or binary file, and cut is true when a\nlong file was shortened.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/attempts/{id}/put-back": {
+      "post": {
+        "operationId": "put_back",
+        "parameters": [
+          {
+            "description": "The attempt that left the files",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttemptId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such attempt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "a file changed since (saved_clash), an attempt may write them now (task_busy, overlap), or none lies aside (nothing_aside)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "the files could not be put back"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Puts the files set aside from the attempt back in the project's folder, all of them or none.\nAsked again once they are back, it answers the same.",
         "tags": [
           "runs"
         ],
@@ -41132,7 +41644,7 @@
                 }
               }
             },
-            "description": "Server-sent events for one thread: the durable journal after `after`, then `caught-up`, then live. Each frame's `event:` names its kind and its `data:` is JSON unless stated.\n\n- `durable` — `{seq, kind, operation_id, thread_id, payload}`: one journal event. `operation_id` and `thread_id` are the ids it names, `null` where it names none; `payload` is the event's JSON object. Sent once each, in `seq` order, in the replay and live alike; remember the highest `seq` and resubscribe with it as `after`.\n- `caught-up` — `{seq}`: the last replayed `seq`. The replay is over.\n- `delta` — `{op, text}`: streamed text of a running turn. Transient: never replayed.\n- `subagent` — `{op, card}`: a running turn's subagent card, whole, after each change: `{id, title, agent_type, model, status, prompt, steps, report, duration_ms, tokens, tool_count}`. Its entry, kind `Subagent` with this `card`, is written when it ends. Transient.\n- `tool` — `{op, id, tool, kind, title, target, lines, status, started_at}`: a running turn's tool call, whole, after each change; `status` is `pending`, `in_progress`, `completed` or `failed`. Its entry, kind `ToolCall` with the card, is written when it ends. After `caught-up`, each call still open is sent again. Transient.\n- `todos` — `{op, entries}`: a running turn's task list, whole, after each update, each entry `{content, status}`. After `caught-up` the turn's list is sent again. Transient.\n- `tasks` — `{op, tasks}`: the open session's background tasks, in start order. `op` is the active turn or null. Sent after `caught-up` when nonempty and on changes. Each task carries `{id, name, description, task_type, state, started_at, ended_at, summary, can_stop}`. Times are Unix milliseconds. Transient.\n- `turn-end` — `{op, subtype, stop_reason}`: the harness finished a turn. Transient.\n- `usage` — `{thread_id, context_used, context_window, limits}`: the session's context use and the account's limits as the harness last reported them; each is `null` when not reported. Transient.\n- `options` — `{thread_id, choices}`: the session's `SessionChoices` changed. Transient.\n- `commands` — `{thread_id, commands}`: the harness's `/` list, each `{name, description, hint}`; sent after `caught-up` when there is one, and on every change. Transient.\n- `plan-show` — `{thread_id, target_tab, workflow_id, version, task_number, place}`: the Planner showed a plan. Its card arrives first, as the `durable` `PlanShown` event. Only the tab whose id is `target_tab` opens the panel or the page for `side` or `page`. Transient: never replayed.\n- `lagged` — empty: this client fell behind and transient frames were dropped; durable ones were not.\n- `fatal` — data is a message as plain text: the journal could not be read and the stream ends.\n\nThe stream also ends when the daemon stops. Reconnect with the last `seq`.\n\nA `durable` frame of kind `OperationCompleted` carries `payload.invocation`: the turn's `InvocationView`."
+            "description": "Server-sent events for one thread: the durable journal after `after`, then `caught-up`, then live. Each frame's `event:` names its kind and its `data:` is JSON unless stated.\n\n- `durable` — `{seq, kind, operation_id, thread_id, payload}`: one journal event. `operation_id` and `thread_id` are the ids it names, `null` where it names none; `payload` is the event's JSON object. Sent once each, in `seq` order, in the replay and live alike; remember the highest `seq` and resubscribe with it as `after`.\n- `caught-up` — `{seq}`: the last replayed `seq`. The replay is over.\n- `delta` — `{op, text}`: streamed text of a running turn. After `caught-up`, what the turn said since its last entry is sent as one, and what follows goes on from it. Transient.\n- `subagent` — `{op, card}`: a running turn's subagent card, whole, after each change: `{id, title, agent_type, model, status, prompt, steps, report, duration_ms, tokens, tool_count}`. Its entry, kind `Subagent` with this `card`, is written when it ends. Transient.\n- `tool` — `{op, id, tool, kind, title, target, lines, status, started_at}`: a running turn's tool call, whole, after each change; `status` is `pending`, `in_progress`, `completed` or `failed`. Its entry, kind `ToolCall` with the card, is written when it ends. After `caught-up`, each call still open is sent again. Transient.\n- `todos` — `{op, entries}`: a running turn's task list, whole, after each update, each entry `{content, status}`. After `caught-up` the turn's list is sent again. Transient.\n- `tasks` — `{op, tasks}`: the open session's background tasks, in start order. `op` is the active turn or null. Sent after `caught-up` when nonempty and on changes. Each task carries `{id, name, description, task_type, state, started_at, ended_at, summary, can_stop}`. Times are Unix milliseconds. Transient.\n- `turn-end` — `{op, subtype, stop_reason}`: the harness finished a turn. Transient.\n- `usage` — `{thread_id, context_used, context_window, limits}`: the session's context use and the account's limits as the harness last reported them; each is `null` when not reported. Transient.\n- `options` — `{thread_id, choices}`: the session's `SessionChoices` changed. Transient.\n- `commands` — `{thread_id, commands}`: the harness's `/` list, each `{name, description, hint}`; sent after `caught-up` when there is one, and on every change. Transient.\n- `plan-show` — `{thread_id, target_tab, workflow_id, version, task_number, place}`: the Planner showed a plan. Its card arrives first, as the `durable` `PlanShown` event. Only the tab whose id is `target_tab` opens the panel or the page for `side` or `page`. Transient: never replayed.\n- `lagged` — empty: this client fell behind and transient frames were dropped; durable ones were not.\n- `fatal` — data is a message as plain text: the journal could not be read and the stream ends.\n\nThe stream also ends when the daemon stops. Reconnect with the last `seq`.\n\nA `durable` frame of kind `OperationCompleted` carries `payload.invocation`: the turn's `InvocationView`."
           }
         },
         "summary": "Durable replay, then a no-gap handoff to live, then\nde-duplication by durable sequence.",
@@ -44528,6 +45040,100 @@
         "x-shadows-timeout-ms": 65000
       }
     },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/care": {
+      "get": {
+        "operationId": "care",
+        "parameters": [
+          {
+            "description": "The plan version",
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "description": "Its version number",
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The task's number",
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCare"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "what the task changed cannot be read: not_git, or git_programs_waiting until the person accepts them"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE, or its files could not be read"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "How much care the task asks for with what its work changed so far. It runs nothing.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/workflows/{workflow}/versions/{version}/tasks/{task}/done": {
       "put": {
         "operationId": "mark_done",
@@ -44602,7 +45208,7 @@
                 }
               }
             },
-            "description": "command_conflict, checks_not_passed (a check failed), or checks_not_confirmed (Shadows has not checked it yet)"
+            "description": "command_conflict, checks_not_passed (a check failed), checks_not_confirmed (Shadows has not checked it yet) or checks_proved_nothing (a check passed and shows nothing of the work)"
           },
           "500": {
             "content": {

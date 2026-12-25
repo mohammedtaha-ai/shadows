@@ -23,18 +23,19 @@ export function Findings({ record, task, prefix }: {
   const t = useMessages(reviewMessages)
   const words = useMessages(heldMessages)
   const where = useMessages(whereMessages)
-  const { claims, outside, changedTests, editedSince, leftOut, unseen, notVerified, beyondUnread } = record
+  const { claims, outside, changedTests, editedSince, leftOut, unseen, elsewhere, notVerified, beyondUnread } = record
   const open = claims.filter(claim => claim.proof !== 'proven')
   const proven = claims.filter(claim => claim.proof === 'proven')
   const names = (paths: readonly string[], from?: string) => <PathList label={words('filesLabel')} prefix={from} paths={paths} shown={4} />
   return (
     <>
-      {(open.length > 0 || outside.length > 0 || changedTests.length > 0 || editedSince.length > 0 || leftOut.length > 0 || unseen.length > 0 || beyondUnread) && <Part title={t('first')}>
+      {(open.length > 0 || outside.length > 0 || changedTests.length > 0 || editedSince.length > 0 || leftOut.length > 0 || unseen.length > 0 || elsewhere.length > 0 || beyondUnread) && <Part title={t('first')}>
         <Lines>
           {open.map(claim => <ClaimLine key={claim.key} claim={claim} task={task} />)}
           {editedSince.length > 0 && <Line look={ATTENTION} text={t('editedSince')}>{names(editedSince, prefix)}</Line>}
           {leftOut.length > 0 && <Line look={FILES} text={t('leftOut')}>{names(leftOut, prefix)}</Line>}
           {unseen.length > 0 && <Line look={ATTENTION} text={where('unseen')}>{names(unseen)}</Line>}
+          {elsewhere.length > 0 && <Line look={FILES} text={where('wroteOutside')}>{names(elsewhere)}</Line>}
           {outside.length > 0 && <Line look={FILES} text={t('outside')}>{names(outside)}</Line>}
           {changedTests.length > 0 && <Line look={FILES} text={t('changedTests')}>{names(changedTests)}</Line>}
           {beyondUnread && <Line look={ATTENTION} text={t('unreadBeyond')} />}

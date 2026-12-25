@@ -112,6 +112,22 @@ it('believes the newest run: a check that failed together with the person’s fi
   expect(app.text()).not.toContain('The checks prove everything that was agreed.')
 })
 
+it('never reads as plainly proven once its agent wrote outside its folder, and says what holds it', async () => {
+  const paths = ['C:/of-the-person/notes.txt']
+  const attempt = { wrote_outside: paths }
+  app = await startApp(page, workAnswers({ attempt }))
+  await until(() => section('Look at these first') !== null)
+  expect(section('Look at these first')!.textContent).toContain('C:/of-the-person/notes.txt')
+  expect(app.text()).not.toContain('The checks prove everything that was agreed.')
+  app.unmount()
+  const rule = { rule: 'wrote_outside', paths } as const
+  app = await startApp(page, workAnswers({ attempt, work: workFixture({ reason: { kind: 'policy', rule } }) }))
+  await until(() => document.querySelector('[data-held="policy"]') !== null)
+  const held = document.querySelector('[data-held="policy"]')!.textContent
+  expect(held).toContain('its agent also wrote outside its folder.')
+  expect(held).toContain('C:/of-the-person/notes.txt')
+})
+
 it('names the edits of the person its agent never saw beside the result it made without them', async () => {
   app = await startApp(page, workAnswers({ attempt: { unseen: ['orders.ts'] } }))
   await until(() => section('Look at these first') !== null)

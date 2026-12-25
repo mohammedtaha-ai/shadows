@@ -24,7 +24,7 @@ async function open(state: Attempt['state'], data: object, saved: Attempt['saved
   const latest = attemptFixture({ saved, state, commit: state === 'committed' ? 'deadbeef' : null })
   const taskRun: TaskRun = { task: 1, author_waiting: false, confirmation: null, done: false,
     done_at: null, done_by: null, stands_over: null, no_longer_holds: false, done_reason: null, latest, needs: [], executor: null,
-    start: { allowed: false, code: 'task_busy', reason: 'Running', clash: [] } }
+    set_aside: null, start: { allowed: false, code: 'task_busy', reason: 'Running', clash: [] } }
   const routes = answers({ taskRun, attempts: [latest] })
   routes[route] = data
   const view = (app = await startApp('/projects/p1/workflows/w1/versions/1/tasks/1', routes))

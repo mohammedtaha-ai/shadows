@@ -121,6 +121,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts/{id}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Puts the files set aside from the attempt back in the project's folder, all of them or none.
+         *     Asked again once they are back, it answers the same.
+         */
+        post: operations["put_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attempts/{id}/stop": {
         parameters: {
             query?: never;
@@ -3782,6 +3802,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/care": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much care the task asks for with what its work changed so far. It runs nothing. */
+        get: operations["care"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflows/{workflow}/versions/{version}/tasks/{task}/done": {
         parameters: {
             query?: never;
@@ -4320,6 +4357,8 @@ export interface components {
             message: string;
             reason?: string | null;
             reply?: string | null;
+            /** @description The person's own Stop left it without a reply: `reason` is then no fault. */
+            stopped: boolean;
             /** Format: int32 */
             task: number;
             title: string;
@@ -4647,6 +4686,11 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
             workspace_id: null | components["schemas"]["WorkspaceId"];
+            /**
+             * @description The files its own tool calls wrote outside the folder it worked in, as whole paths. What a
+             *     command wrote is not known, so an empty list does not say that nothing was written there.
+             */
+            wrote_outside: string[];
         };
         /**
          * @description What an attempt was given: the attempt itself, the task context saved when
@@ -4842,6 +4886,15 @@ export interface components {
              */
             title: string;
         };
+        /** @description The finished run of a check that a judgment rests on. */
+        BoardCheck: {
+            /** @description When it ended. */
+            at: string;
+            /** @description The commit it ran on; null when it is not known. */
+            commit: string | null;
+            id: string;
+            ran: components["schemas"]["ProofRun"];
+        };
         /**
          * @description What a part of the board is read from: those of the standing, and two of its own.
          * @enum {string}
@@ -4850,6 +4903,7 @@ export interface components {
         /** @description A done task with less behind it than its mark says. */
         BoardTask: {
             at: components["schemas"]["StandingPlace"];
+            check: null | components["schemas"]["BoardCheck"];
             /** @description Who says it is done: the person's own mark is never a blocker for want of a proof. */
             done_by: components["schemas"]["DoneBy"];
             /**
@@ -4982,6 +5036,7 @@ export interface components {
             state: components["schemas"]["ProofState"];
             /** @description What it stands on and changed since; only when it needs a recheck. */
             why: components["schemas"]["CheckAged"][];
+            witness: null | components["schemas"]["CheckWitness"];
         };
         /** @description What the executor reported alongside what Shadows independently observed. */
         CheckResult: {
@@ -5005,9 +5060,10 @@ export interface components {
             outcome?: null | components["schemas"]["CheckOutcome"];
             output?: string | null;
             /**
-             * @description The check judged nothing: its command ended well and ran no test, or did not show that
-             *     the tests the plan names ran; or it is the `contract` check and could not run. Null until
-             *     it finishes, and for a command recorded before Shadows looked.
+             * @description The check judged nothing: its command ended well and ran no test, did not show that the
+             *     tests the plan names ran, or passed without the work as well (`witness`); or it is the
+             *     `contract` check and could not run. Null until it finishes, and for a command recorded
+             *     before Shadows looked.
              */
             proved_nothing: boolean | null;
             reported?: null | components["schemas"]["ReportedOutcome"];
@@ -5015,6 +5071,31 @@ export interface components {
             run: string[];
             started_at?: string | null;
             truncated: boolean;
+            witness: null | components["schemas"]["CheckWitness"];
+        };
+        /** @description What a check that passed says without the work. */
+        CheckWitness: {
+            /** @description The files `why` is about, or those that somebody wrote while it ran. */
+            files: string[];
+            /**
+             * Format: int64
+             * @description How long trying it took.
+             */
+            millis: number | null;
+            /** @description The end of what the check printed without the work. */
+            output: string | null;
+            said: components["schemas"]["WitnessSaid"];
+            /**
+             * @description The files the work made or added to that were there with their new names and nothing
+             *     behind them. Its other files were as they are at the work's base.
+             */
+            stood_in: string[];
+            /**
+             * @description The files with the check's tests that the work itself wrote or changed. They stayed in
+             *     the folder, and the verdict holds until one of them changes.
+             */
+            tests: string[];
+            why: null | components["schemas"]["WitnessWhy"];
         };
         /**
          * @description Where the project stood while a check of an attempt ran, against the commit it reported.
@@ -5891,6 +5972,11 @@ export interface components {
             secrets_available: boolean;
             setup_waits?: null | components["schemas"]["SetupWaits"];
             source: components["schemas"]["EnvironmentSource"];
+            /**
+             * @description Set, and no longer readable: the person saves them again. Until they do, no agent's text
+             *     of this project is stored.
+             */
+            unreadable_secrets: string[];
         };
         /**
          * @description The body of every error this API answers: the stable code a client
@@ -6276,11 +6362,25 @@ export interface components {
          * @enum {string}
          */
         GitChangeKind: "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflicted";
+        /** @description The programs a folder's own Git settings name, and whether the person accepted exactly those. */
+        GitPrograms: {
+            /** @description While false and a file is listed, no work starts in the folder. */
+            accepted: boolean;
+            /**
+             * @description Names every program listed with its command; accepting sends it back. Absent when there
+             *     is none, and when a file could not be read: that one has to be mended first.
+             */
+            digest?: string | null;
+            /** @description Only files that name a program, or could not be read. */
+            files: components["schemas"]["SettingsFile"][];
+            /** @description The person said no to exactly these, and nothing has to ask again. */
+            refused: boolean;
+        };
         /**
          * @description Why git did not answer.
          * @enum {string}
          */
-        GitTrouble: "no_git" | "not_trusted" | "timed_out" | "failed";
+        GitTrouble: "no_git" | "not_trusted" | "programs_waiting" | "timed_out" | "failed";
         GrantDirect: {
             /** @description The agent, as the person sees it named. */
             agent: string;
@@ -7854,6 +7954,8 @@ export interface components {
         };
         /** @description A plan's live version with each task's line. */
         PlanTasks: {
+            /** @description Every task of the version, not only those listed here. */
+            counts: components["schemas"]["TaskCounts"];
             plan_id: components["schemas"]["PlanId"];
             tasks: components["schemas"]["TaskLine"][];
             title: string;
@@ -8042,6 +8144,8 @@ export interface components {
              *     may say that nothing is in the way.
              */
             unread: components["schemas"]["UnreadBoard"][];
+            /** @description Those tasks by name, in the plans' order, at most 20. */
+            unread_tasks: components["schemas"]["UnreadTask"][];
             worst: null | components["schemas"]["BoardBlocker"];
         };
         /** @description The recorded identity and display fields needed to inspect an executor. */
@@ -8620,6 +8724,11 @@ export interface components {
             /** @description Only files that would start or allow something, or could not be judged. */
             files: components["schemas"]["SettingsFile"][];
             /**
+             * @description What the folder's own Git settings would start, answered by its own digest. A session's
+             *     own reading of the files above leaves it out.
+             */
+            git: components["schemas"]["GitPrograms"];
+            /**
              * @description The person said no to exactly this content. Sessions open without it as before an answer,
              *     and nothing has to ask again.
              */
@@ -8865,7 +8974,7 @@ export interface components {
         /** @description What an ended attempt left uncommitted, and what became of it. */
         SavedWork: {
             files: components["schemas"]["SavedFile"][];
-            /** @description When a later attempt got the files back. */
+            /** @description When a later attempt, or the person, got the files back. */
             restored_at: string | null;
             saved_at: string;
             /** @description The person started a later attempt without them. */
@@ -8994,6 +9103,20 @@ export interface components {
             anchor: null | components["schemas"]["ThreadPlanningAnchor"];
             command_id: string;
         };
+        /**
+         * @description Files of a task that lie outside the project's folder: an attempt changed them there and
+         *     ended without a commit. What the person had written in the same files lies with them.
+         */
+        SetAside: {
+            /** @description The attempt that left them, whose files `put-back` puts back. */
+            attempt_id: components["schemas"]["AttemptId"];
+            /** @description Those that cannot go back as things stand; while there is one, none does. */
+            clash: components["schemas"]["SavedClash"][];
+            files: string[];
+            /** Format: int32 */
+            number: number;
+            saved_at: string;
+        };
         SetDesignTargets: {
             command_id: string;
             /** Format: int64 */
@@ -9087,6 +9210,11 @@ export interface components {
             name: string;
             /** @description The rule, the folder or the value; a very long one is cut. */
             rule: string;
+        } | {
+            command: string;
+            /** @enum {string} */
+            kind: "git_program";
+            name: string;
         } | {
             /** @enum {string} */
             kind: "other";
@@ -9370,6 +9498,8 @@ export interface components {
              */
             resets_at: number | null;
             title: string;
+            /** @description As `StandingWaiting::wrote_outside`. */
+            wrote_outside?: string[];
         };
         StandingUnsettled: {
             agent: string | null;
@@ -9378,6 +9508,8 @@ export interface components {
             /** Format: int64 */
             since: number;
             title: string;
+            /** @description As `StandingWaiting::wrote_outside`. */
+            wrote_outside?: string[];
         };
         StandingWaiting: {
             /**
@@ -9393,6 +9525,11 @@ export interface components {
             /** Format: int64 */
             since: number;
             title: string;
+            /**
+             * @description The files the task's agent wrote outside the folder it worked in, as whole paths; absent
+             *     when none is known.
+             */
+            wrote_outside?: string[];
         };
         StandingWorking: {
             agent: string;
@@ -9962,6 +10099,7 @@ export interface components {
              *     it, and so does marking the task again.
              */
             no_longer_holds: boolean;
+            set_aside: null | components["schemas"]["SetAside"];
             stands_over: null | components["schemas"]["StandsOver"];
             start: components["schemas"]["StartAnswer"];
             /** Format: int32 */
@@ -10172,6 +10310,8 @@ export interface components {
              *     folder: what proves that a file is this agent's work. A command names none.
              */
             wrote?: string[];
+            /** @description The files a completed edit named outside that folder, as whole paths. */
+            wrote_outside?: string[];
         };
         /**
          * @description What the tool call ran and what it returned. `available` is false when the
@@ -10325,6 +10465,11 @@ export interface components {
             part: components["schemas"]["RecentPart"];
             /** @description The error as it was, for details. */
             reason: string;
+        };
+        /** @description A done task that nobody could compare with the files. */
+        UnreadTask: {
+            at: components["schemas"]["StandingPlace"];
+            title: string;
         };
         /** @enum {string} */
         UnsettledKind: "to_judge" | "checks_not_passed" | "no_longer_holds";
@@ -10558,6 +10703,10 @@ export interface components {
         });
         /** @enum {string} */
         Withdraw: "here" | "with_repository_settings" | "ending";
+        /** @enum {string} */
+        WitnessSaid: "fails_without" | "passes_without" | "could_not_try" | "not_tried";
+        /** @enum {string} */
+        WitnessWhy: "no_tests_of_the_work" | "only_words" | "shared_folder" | "nothing_else_changed" | "subject_is_new" | "only_called" | "tests_did_not_run" | "asked_back" | "in_persons_hands" | "folder_moved" | "unsaved" | "not_plain_files" | "too_many_files" | "in_use" | "timed_out" | "did_not_start" | "not_put_back" | "failed";
         Work: {
             accepted_over: null | components["schemas"]["WorkAcceptedOver"];
             /** @description The commit that holds the result in the person's branch. */
@@ -10617,6 +10766,17 @@ export interface components {
             taken: string[];
             /** @description The person's commit, with the results the work stands on. The work begins there since. */
             theirs: string;
+        };
+        /** @description How much care a task asks for now that work was done on it. */
+        WorkCare: {
+            raised_from: null | components["schemas"]["Tier"];
+            /**
+             * @description What in the work raised it; empty when nothing did. The path is the project's, one
+             *     outside the project's part of the repository begun with `/`.
+             */
+            reasons: components["schemas"]["TierReason"][];
+            /** @description The one that holds. */
+            tier: components["schemas"]["Tier"];
         };
         /** @description What a work changed, against its base. */
         WorkChanges: {
@@ -10848,8 +11008,16 @@ export interface components {
             /** @enum {string} */
             rule: "tests_changed";
         } | {
+            paths: string[];
+            /** @enum {string} */
+            rule: "risk_grew";
+        } | {
             /** @enum {string} */
             rule: "done_over_failure";
+        } | {
+            paths: string[];
+            /** @enum {string} */
+            rule: "wrote_outside";
         };
         /** @description A work the person made ready, and what of its folder is not in the result. */
         WorkReady: {
@@ -11237,6 +11405,73 @@ export interface operations {
             };
             /** @description STORAGE_UNAVAILABLE */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt that left the files */
+                id: components["schemas"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            /** @description no such attempt */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description a file changed since (saved_clash), an attempt may write them now (task_busy, overlap), or none lies aside (nothing_aside) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description the files could not be put back */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23355,7 +23590,7 @@ export interface operations {
              *
              *     - `durable` — `{seq, kind, operation_id, thread_id, payload}`: one journal event. `operation_id` and `thread_id` are the ids it names, `null` where it names none; `payload` is the event's JSON object. Sent once each, in `seq` order, in the replay and live alike; remember the highest `seq` and resubscribe with it as `after`.
              *     - `caught-up` — `{seq}`: the last replayed `seq`. The replay is over.
-             *     - `delta` — `{op, text}`: streamed text of a running turn. Transient: never replayed.
+             *     - `delta` — `{op, text}`: streamed text of a running turn. After `caught-up`, what the turn said since its last entry is sent as one, and what follows goes on from it. Transient.
              *     - `subagent` — `{op, card}`: a running turn's subagent card, whole, after each change: `{id, title, agent_type, model, status, prompt, steps, report, duration_ms, tokens, tool_count}`. Its entry, kind `Subagent` with this `card`, is written when it ends. Transient.
              *     - `tool` — `{op, id, tool, kind, title, target, lines, status, started_at}`: a running turn's tool call, whole, after each change; `status` is `pending`, `in_progress`, `completed` or `failed`. Its entry, kind `ToolCall` with the card, is written when it ends. After `caught-up`, each call still open is sent again. Transient.
              *     - `todos` — `{op, entries}`: a running turn's task list, whole, after each update, each entry `{content, status}`. After `caught-up` the turn's list is sent again. Transient.
@@ -25858,6 +26093,68 @@ export interface operations {
             };
         };
     };
+    care: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The plan version */
+                workflow: components["schemas"]["WorkflowId"];
+                /** @description Its version number */
+                version: number;
+                /** @description The task's number */
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCare"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description what the task changed cannot be read: not_git, or git_programs_waiting until the person accepts them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE, or its files could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     mark_done: {
         parameters: {
             query?: never;
@@ -25895,7 +26192,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description command_conflict, checks_not_passed (a check failed), or checks_not_confirmed (Shadows has not checked it yet) */
+            /** @description command_conflict, checks_not_passed (a check failed), checks_not_confirmed (Shadows has not checked it yet) or checks_proved_nothing (a check passed and shows nothing of the work) */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -19,7 +19,7 @@ export const attemptFixture = (extra: Partial<Attempt> = {}): Attempt => ({
   id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1', operation_id: null,
   harness: 'claude-code', model: 'fake-large', effort: null, mode: 'direct', mode_from: null, workspace_id: null, unseen: [],
   state: 'running', started_at: '2026-11-08T10:00:00Z', ended_at: null, commit: null, reason: null, report: null,
-  not_verified: null, range: null, saved: null, addition: null, origin: extra.addition == null ? 'start' : 'planner', ...extra,
+  not_verified: null, range: null, wrote_outside: [], saved: null, addition: null, origin: extra.addition == null ? 'start' : 'planner', ...extra,
 })
 
 export function attemptChecksFixture(state: Confirmation['state'] = 'none', checks: CheckResult[] = [],

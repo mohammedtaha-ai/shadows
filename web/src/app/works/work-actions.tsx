@@ -43,10 +43,12 @@ const holds = (said: Said, { state }: Work, newest: Attempt | null) =>
   said.key === 'didDone' ? state === 'open' || state === 'ready'
     : said.key !== 'didSendBack' || newest?.id === said.before || newest?.state === 'running'
 
-export function WorkActions({ work, checked, verdict, came, newest, done, byRules }: {
+export function WorkActions({ work, checked, verdict, hollow, came, newest, done, byRules }: {
   work: Work
   checked: Checked
   verdict: Verdict
+  /** One of its checks passed and proved nothing. */
+  hollow: boolean
   came: Came
   /** The task's newest try, wherever it worked. */
   newest: Attempt | null
@@ -147,7 +149,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
         {judged.pending && t('marking')}
         {said !== null && holds(said, work, newest) && (said.key === 'kept' ? <Sentence text={`${t('didRemove')} ${t('kept')}`} values={{ ref: said.ref }} /> : t(said.key))}
       </p>
-      <DoneDialog done={judged} takeIn={marking} verdict={verdicts(`verdict_${verdict}`)} failed={verdict === 'failed'} home={home} onClose={() => setMarking(null)} />
+      <DoneDialog done={judged} takeIn={marking} verdict={verdicts(`verdict_${verdict}`)} against={verdict === 'failed' || hollow} home={home} onClose={() => setMarking(null)} />
       <AcceptDialog work={work} marked={said?.key === 'didDone'} accept={accept} checked={checked} home={home}
         onSendBack={start => { setFirst(start); setWriting(true) }} />
       <DecisionDialog open={asking === 'takeOver'} title={t(own ? 'goOnTitle' : 'takeOverTitle')} about={t(own ? 'goOnAbout' : 'takeOverAbout')} home={home}

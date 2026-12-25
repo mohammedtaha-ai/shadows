@@ -10,22 +10,22 @@ import { DecisionDialog } from './decision-dialog'
 import type { useDone } from './use-done'
 
 /** Core's refusals of a done mark that came without a reason. */
-const WANTS_REASON = ['checks_not_passed', 'checks_not_confirmed']
+const WANTS_REASON = ['checks_not_passed', 'checks_not_confirmed', 'checks_proved_nothing']
 
-export function DoneDialog({ done, takeIn, verdict, failed, home, onClose }: {
+export function DoneDialog({ done, takeIn, verdict, against, home, onClose }: {
   done: ReturnType<typeof useDone>
   /** Whether the files are to come in after it; null while nothing is asked. */
   takeIn: boolean | null
   /** The page's own sentence about what its checks came to. */
   verdict: string
-  /** A check failed, and Core takes no mark over that without a reason. */
-  failed: boolean
+  /** A check failed, or passed and proved nothing: Core takes no mark over that without a reason. */
+  against: boolean
   home: RefObject<HTMLElement | null>
   onClose: () => void
 }) {
   const t = useMessages(actionMessages)
   const field = useId()
-  const must = failed || (done.error instanceof ApiError && done.error.problem.kind === 'daemon' && WANTS_REASON.includes(done.error.problem.code))
+  const must = against || (done.error instanceof ApiError && done.error.problem.kind === 'daemon' && WANTS_REASON.includes(done.error.problem.code))
   return (
     <DecisionDialog open={takeIn !== null} title={t('doneTitle')} about={verdict} home={home}
       confirm={t('doneNow')} confirming={t('marking')} pending={done.pending} blocked={must && done.why.text.trim() === ''}

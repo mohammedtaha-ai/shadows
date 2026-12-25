@@ -20,7 +20,7 @@ const passed: Confirmation = { state: 'passed', head: '123abcd89', waiting_for: 
 const committed = (extra: Partial<Attempt> = {}) => attemptFixture({ state: 'committed', commit: '123abcd89', report: 'Kept.', ...extra })
 const taskRun = (extra: Partial<TaskRun> = {}): TaskRun => ({
   task: 1, author_waiting: true, confirmation: passed, done: false, done_at: null, done_by: null, stands_over: null,
-  no_longer_holds: false, done_reason: null, needs: [], start: busy, executor: null, latest: committed(), ...extra,
+  no_longer_holds: false, done_reason: null, needs: [], set_aside: null, start: busy, executor: null, latest: committed(), ...extra,
 })
 /** An agent of the person's own wrote the plan, so no Planner of ours hears of its results. */
 const external: Partial<Plan> = { written_by: { kind: 'external', grant_id: 'g1' } }

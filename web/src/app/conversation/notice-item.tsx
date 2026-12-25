@@ -6,7 +6,7 @@ import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Bell, ChevronRight } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
-import type { AgentNotice, AgentReplyNotice, AttemptNotice, RecheckNotice } from '@/api/runs'
+import { type AgentNotice, type AgentReplyNotice, type AttemptNotice, type RecheckNotice, stoppedByPerson } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { type ActivityKey, activityMessages } from './activity-messages'
 import { ConflictNotice } from './conflict-notice'
@@ -59,7 +59,8 @@ function AgentReplyItem({ card }: { card: AgentReplyNotice }) {
       <p dir="auto" className="whitespace-pre-wrap break-words">{card.message}</p>
       {card.reply != null && <><p className="text-xs font-medium text-muted-foreground">{say('agentsReply')}</p>
         <p dir="auto" className="whitespace-pre-wrap break-words">{card.reply}</p></>}
-      {card.reason != null && <p dir="auto" className="whitespace-pre-wrap break-words text-destructive">{card.reason}</p>}
+      {stoppedByPerson(card) ? <p className="text-muted-foreground">{say('replyStopped')}</p>
+        : card.reason != null && <p dir="auto" className="whitespace-pre-wrap break-words text-destructive">{card.reason}</p>}
     </div>}
   </section>
 }

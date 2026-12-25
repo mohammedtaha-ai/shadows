@@ -55,7 +55,7 @@ async function startApp(url: string, routes: Record<string, Answer>): Promise<Pa
 const check: CheckResult = {
   for_task: 1, id: 'build', by_shadows: false, run: ['go', 'test', './...'], folder: 'web',
   reported: 'passed', reported_note: null, outcome: 'timed_out', matches: false, exit_code: 2,
-  proved_nothing: false, checked_commit: 'same', basis: null,
+  proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
   head_before: '123abcd89', head_after: '123abcd89', output: 'ok  pkg 0.1s', truncated: false,
   started_at: '2026-12-07T10:00:00Z', finished_at: '2026-12-07T10:01:00Z',
 }
@@ -95,7 +95,7 @@ it('shows the task page, a check row and its status in Arabic, with identifiers 
 it('says that the task it waits for is finished and not judged, in the page’s language, and leads there', async () => {
   const run: TaskRun = {
     task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
-    no_longer_holds: false, done_reason: null, latest: null, needs: [],
+    no_longer_holds: false, done_reason: null, latest: null, needs: [], set_aside: null,
     start: { clash: [], allowed: false, code: 'overlap', reason: 'T2 is finished and its result waits to be judged',
       held_by: { workflow_id: 'w1', version: 1, task: 2, why: 'unjudged' } } as TaskRun['start'],
     executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },

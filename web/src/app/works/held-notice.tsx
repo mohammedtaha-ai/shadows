@@ -30,6 +30,8 @@ export function RuleSentence({ rule }: { rule: PolicyRule }) {
     case 'changed_after_report': return t('ruleChangedAfter')
     case 'unproven': return t('ruleUnproven')
     case 'tests_changed': return t('ruleTestsChanged')
+    case 'risk_grew': return t('ruleRiskGrew')
+    case 'wrote_outside': return t('ruleWroteOutside')
     case 'done_over_failure': return t('ruleDoneOver')
     default: return <Sentence text={t('ruleAnother')} values={{ rule: (rule as { rule: string }).rule }} />
   }
@@ -42,6 +44,8 @@ function RuleNames({ work, rule }: { work: Pick<Work, 'project_id' | 'prefix'>; 
     case 'takes_others': return <NameList label={t('worksLabel')} names={rule.works.map(id => ({ key: id, name: <NamedWork projectId={work.project_id} id={id} /> }))} />
     case 'unproven': return <NameList label={t('linesLabel')} names={rule.items.map(item => ({ key: item, name: <bdi>{item}</bdi> }))} />
     case 'tests_changed': return <PathList label={t('filesLabel')} prefix={work.prefix} paths={rule.paths} />
+    case 'risk_grew': return <PathList label={t('filesLabel')} paths={rule.paths} />
+    case 'wrote_outside': return <PathList label={t('filesLabel')} paths={rule.paths} shown={3} />
     default: return null
   }
 }

@@ -43,9 +43,22 @@ components:
   ProjectStatePage:
     signature: "() => JSX.Element"
     # Route body: the header, the section nav, and the body the view selects.
+  BoardView:
+    signature: "({ projectId: string }) => JSX.Element"
+    # What could not be read, then the worst thing in the way with the way to it, then the outcomes by
+    # state in counts, then the done tasks that no longer hold and those never proved. The order, the
+    # lists and the counts are Core's; nothing here is a percentage. The first thing on the page, read by
+    # itself: neither it nor the state waits for the other or fails with it.
   StateView:
     signature: "({ projectId: string, part?: string, removed: boolean }) => JSX.Element"
-    # Stage, parts with plans and counts, plans with no part, gaps, and one part in full.
+    # Outcomes with their own count and the plans that serve them by name, parts, plans with no part, gaps,
+    # and one part in full. How far a plan came stands under every part it touches, or among the plans with
+    # no part; no total stands in for it. A draft has nothing approved to count and says that it is one.
+    # Plans a list leaves out are one press away with their progress. A part with nothing recorded says so,
+    # and where nothing is recorded at all nobody says that there are no gaps.
+  StageLine:
+    signature: "({ projectId: string, part?: string }) => JSX.Element"
+    # The stage, the map's revision and what the stage lacks, in one line under the page's title.
   StateBadge:
     signature: "({ state: BuildState }) => JSX.Element"
     # An icon and a label per build state, marked data-element-state.

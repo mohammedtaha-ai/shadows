@@ -12,7 +12,7 @@ afterEach(() => { app?.unmount(); app = undefined })
 const check: CheckResult = {
   for_task: 1, id: 'build', by_shadows: false, run: ['go', 'test'], folder: null,
   reported: 'passed', reported_note: null, outcome: 'passed', matches: true, exit_code: 0,
-  proved_nothing: false, checked_commit: 'same', basis: null,
+  proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
   head_before: '123abcd89', head_after: '123abcd89', output: null, truncated: false,
   started_at: '2026-12-07T10:00:00Z', finished_at: '2026-12-07T10:01:00Z',
 }
@@ -42,6 +42,18 @@ it.each([
 ])('draws confirmation %j', async (confirmation, label) => {
   const a = await open(() => ({ confirmation: { head: null, waiting_for: null, ...confirmation }, checks: [] }))
   await until(() => a.text().includes(label))
+})
+
+it.each([
+  ['fails_without', null, { proved_nothing: false }, 'Confirmed: passed', 'it does look at this work'],
+  ['passes_without', null, { proved_nothing: true }, 'Confirmed: passed, and proves nothing', 'it proves nothing about this work'],
+  ['could_not_try', 'subject_is_new', { proved_nothing: false }, 'Confirmed: passed', 'what it tests is new'],
+  ['could_not_try', 'in_use', { proved_nothing: false }, 'Confirmed: passed', 'a program has these files open: src/a.js'],
+  ['not_tried', 'only_words', { proved_nothing: false }, 'Confirmed: passed', 'did not try it without this work: only words changed.'],
+])('says what a passed check says without the work: %s %s', async (said, why, over, confirmed, words) => {
+  const witness = { said, why, tests: ['src/a.test.js'], stood_in: [], files: why === 'in_use' ? ['src/a.js'] : [], millis: 900, output: null }
+  const a = await open(() => ({ confirmation: { state: 'passed', waiting_for: null, head: null }, checks: [{ ...check, ...over, witness }] }))
+  await until(() => a.text().includes(confirmed) && a.text().includes(words))
 })
 
 const contract = { ...check, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'not_run' as const, proved_nothing: true }

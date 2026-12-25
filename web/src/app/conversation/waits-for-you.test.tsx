@@ -11,7 +11,8 @@ afterEach(() => { app?.unmount(); app = undefined; vi.restoreAllMocks() })
 const SETTINGS = 'GET /api/projects/p1/repository-settings'
 const ENVIRONMENT = 'GET /api/projects/p1/environment'
 const TASK = '/projects/p1/workflows/w1/versions/1/tasks/1'
-const asks: RepositorySettings = { digest: 'd', accepted: false, refused: false, files: [{ path: '.mcp.json', digest: 'a', problem: null, items: [] }] }
+const none = { digest: null, accepted: false, refused: false, files: [] }
+const asks: RepositorySettings = { digest: 'd', accepted: false, refused: false, files: [{ path: '.mcp.json', digest: 'a', problem: null, items: [] }], git: none }
 const link = (section: string) => [...document.querySelectorAll('a')].find(one => one.getAttribute('href')?.includes(`section=${section}`))
 
 async function open(url: string, given: Record<string, Answer>) {
@@ -38,6 +39,16 @@ it('a task names what waits for the person before it starts', async () => {
   })
   await until(() => link('environment') !== undefined && link('permissions') !== undefined)
   expect(page.text()).toContain('No task starts until you have read it')
+})
+
+it('a task says that Git’s programs keep it from starting, also after a no', async () => {
+  const git = { digest: 'g', accepted: false, refused: false, files: [{ path: '.git/config', digest: 'a', problem: null, items: [] }] }
+  const page = await open(TASK, { [SETTINGS]: { ...none, git } })
+  await until(() => page.text().includes('No work starts here until you accept them.'))
+  expect(link('permissions')?.textContent).toBe('Look and answer')
+  page.unmount()
+  const after = await open(TASK, { [SETTINGS]: { ...none, git: { ...git, refused: true } } })
+  await until(() => after.text().includes('so no work starts here.'))
 })
 
 it('a task says when it could not be read whether something waits', async () => {

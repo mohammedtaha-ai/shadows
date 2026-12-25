@@ -197,7 +197,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/harnesses/claude-code/account': signedInBefore,
     'GET /api/harnesses/codex/account': signedInBefore,
     'GET /api/harnesses/permissions': { permissions: [], unread: [] },
-    'GET /api/projects/p1/repository-settings': { digest: null, accepted: false, refused: false, files: [] },
+    'GET /api/projects/p1/repository-settings': { digest: null, accepted: false, refused: false, files: [], git: { digest: null, accepted: false, refused: false, files: [] } },
     'GET /api/projects/p1/environment': noEnvironment,
     'GET /api/projects': () => Response.json([project]),
     'GET /api/projects/p1/threads': [threadFixture],
@@ -286,6 +286,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
       confirmation: null,
     },
+    'GET /api/workflows/w1/versions/1/tasks/1/care': { tier: 'ordinary', raised_from: null, reasons: [] },
     'GET /api/workflows/w1/versions/1/tasks/1/attempts': o.attempts ?? [],
     'POST /api/workflows/w1/versions/1/tasks/1/attempts': o.startAttempt ??
       (() => Response.json({ code: 'task_busy', reason: 'Another attempt is running.' }, { status: 409 })),

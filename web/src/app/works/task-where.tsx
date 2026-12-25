@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { harnessesQuery } from '@/api/harnesses'
-import type { TaskRun } from '@/api/runs'
+import { type TaskRun, wroteOutside } from '@/api/runs'
 import { type DirectGrant, workModesQuery } from '@/api/work-modes'
 import type { WorkOwner } from '@/api/works'
 import { useMessages } from '@/i18n'
@@ -13,6 +13,7 @@ import { GrantDialog } from './grant-dialog'
 import { PathList } from './name-list'
 import { WhereLine } from './where-line'
 import { whereMessages } from './where-messages'
+import { WroteOutside } from './wrote-outside'
 
 const linkClass = 'rounded-sm underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -48,6 +49,7 @@ export function TaskWhere({ projectId, owner, run, writes, review = true }: {
           {review && latest.workspace_id !== null && <Link to="/projects/$projectId/works/$workId" params={{ projectId, workId: latest.workspace_id }} className={linkClass}>{t(latest.state === 'committed' ? 'review' : 'openWork')}</Link>}
         </WhereLine>
         {latest.unseen.length > 0 && <div className="mt-1 space-y-0.5 text-xs"><p className="text-warning">{t('unseen')}</p><PathList label={t('unseen')} paths={latest.unseen} shown={4} /></div>}
+        <WroteOutside paths={wroteOutside(latest)} />
       </div>}
       {ahead && (next === undefined ? <ReadLine read={modes} reading={t('reading')} unread={t('unread')} narrow />
         : <div>

@@ -10,6 +10,7 @@ import { invalidatePermissions } from '@/api/permissions'
 import { groupKeys } from '@/api/groups'
 import { invalidateLessons } from '@/api/lessons'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
+import { invalidateProjectBoard } from '@/api/project-board'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
 import { invalidateRecent } from '@/api/recent'
@@ -24,7 +25,7 @@ type RefreshTarget =
   | { kind: 'entry-appended'; threadId: string; ordinal: number }
   | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' | 'standing' | 'works' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
-  | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups' | 'work-modes' | 'lessons'; projectId: string }
+  | { kind: 'project-state' | 'project-board' | 'waiting-checks' | 'project-executions' | 'mockups' | 'work-modes' | 'lessons'; projectId: string }
   | { kind: 'work'; projectId: string; workId: string }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
@@ -151,6 +152,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         invalidateProjectState(client, target.projectId)
         void refreshDesignScope(client, target.projectId)
         break
+      case 'project-board': void invalidateProjectBoard(client, target.projectId); break
       case 'design-scope':
         void refreshDesignScope(client, target.projectId, target.threadId, target.entryId)
         break
@@ -185,7 +187,7 @@ interface RefreshScope { projectId?: string; threadId?: string; plansOnly?: bool
 
 function baseline(scope: RefreshScope): RefreshTarget[] {
   return scope.threadId === undefined
-    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }, { kind: 'works' }, { kind: 'work-modes', projectId: scope.projectId! }, { kind: 'lessons', projectId: scope.projectId! }, { kind: 'standing' }]
+    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-board', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }, { kind: 'works' }, { kind: 'work-modes', projectId: scope.projectId! }, { kind: 'lessons', projectId: scope.projectId! }, { kind: 'standing' }]
     : scope.plansOnly ? [{ kind: 'workflows' }]
     : [{ kind: 'workflows' }, { kind: 'entries', threadId: scope.threadId }, { kind: 'operations', threadId: scope.threadId }]
 }
@@ -207,6 +209,10 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
         // Which events move the standing is Core's to know: each one of a project's stream asks again,
         // and `askAgain` joins what comes close together. A replay is answered at caught-up.
         if (scope.threadId === undefined) dispatchRefresh(client, [{ kind: 'standing' }])
+        // The board is made of the same facts and compares files besides: a line of a conversation moves none of it.
+        if (scope.threadId === undefined && scope.projectId !== undefined && event.kind !== 'ThreadEntryAppended') {
+          dispatchRefresh(client, [{ kind: 'project-board', projectId: scope.projectId }])
+        }
       } else for (const target of targets) {
         // Project design and agreement notices must reach dirty editors during replay.
         if (scope.threadId === undefined && target.kind !== 'workflows' && target.kind !== 'project-workflows' &&

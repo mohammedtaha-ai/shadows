@@ -1,7 +1,7 @@
 import { defineMessages } from '@/i18n'
 
-/** How much could go wrong with a task, said as the care it gets. It says what was read from the
- * files and promises no check: the care itself starts nothing and stops nothing. */
+/** How much could go wrong with a task, said as the care it gets, and what that decides in Core: when a check that
+ * passed is tried again without the work, and when a result that rules would apply waits for the person. */
 export const taskCareMessages = defineMessages({
   en: {
     words: 'Light care',
@@ -18,7 +18,13 @@ export const taskCareMessages = defineMessages({
     filesAsk: 'Its files ask for: {care}',
     ended: 'Your choice, {care}, no longer holds: the danger grew after it.',
     why: 'Why',
-    about: 'Read from the files this task may change. The Planner sees it with the plan. It starts nothing and stops nothing by itself.',
+    about: 'Read from the files this task may change, and from what its work really changed. In a folder of the work’s own it decides when a check that passed is tried again without the work: never with light care, always with the most care, otherwise when the work wrote or changed the check’s tests. Where results apply by your rules, work that came to need the most care while it was done waits for you.',
+    raised: 'It rose by itself while the work was done; before it was: {care}.',
+    raisedOverYours: 'What was changed asks for more than your choice, {care}.',
+    lookAt: 'Look at:',
+    moreThanWords: 'more than text was changed',
+    listComma: ', ',
+    unread: 'What the work changed could not be read, so it may need more care than this.',
     change: 'Change',
     changeCare: 'Change how much care',
     asFiles: 'What its files say',
@@ -50,7 +56,13 @@ export const taskCareMessages = defineMessages({
     filesAsk: 'ما تطلبه ملفاتها: {care}',
     ended: 'اختيارك «{care}» لم يعد ساريًا: كبر الخطر بعده.',
     why: 'السبب',
-    about: 'مقروء من الملفات التي يحق لهذه المهمة تغييرها. يراه المخطِّط مع الخطة. وهو لا يبدأ شيئًا ولا يوقف شيئًا وحده.',
+    about: 'مقروء من الملفات التي يحق لهذه المهمة تغييرها، ومما غيّره عملها فعلًا. وحين يكون للعمل مجلد خاص به، يحدد متى يُجرَّب الفحص الناجح ثانيةً بدون العمل: لا يُجرَّب أبدًا مع العناية الخفيفة، ويُجرَّب دائمًا مع أقصى عناية، وفيما بينهما حين يكون العمل قد كتب اختبارات الفحص أو غيّرها. وحيث تُطبَّق النتائج بقواعدك، ينتظرك العمل الذي احتاج أقصى عناية أثناء تنفيذه.',
+    raised: 'ارتفعت العناية وحدها أثناء العمل، وكانت: {care}.',
+    raisedOverYours: 'ما تغيّر يطلب أكثر من اختيارك «{care}».',
+    lookAt: 'انظر إلى:',
+    moreThanWords: 'تغيّر أكثر من النص',
+    listComma: '، ',
+    unread: 'تعذّرت قراءة ما غيّره العمل، فقد يحتاج عناية أكثر من هذه.',
     change: 'تغيير',
     changeCare: 'تغيير مقدار العناية',
     asFiles: 'ما تقوله ملفاتها',

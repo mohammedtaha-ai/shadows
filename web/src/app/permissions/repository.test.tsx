@@ -18,6 +18,7 @@ const asked = (given: Partial<RepositorySettings> = {}, command = 'node setup.js
     ] },
     { path: '.mcp.json', digest: 'b', problem: null, items: [{ kind: 'server', name: 'notes', command: 'npx notes', env: ['NOTES_KEY'] }] },
   ],
+  git: given.git ?? { digest: null, accepted: false, refused: false, files: [] },
 })
 
 async function open(settings: RepositorySettings, put?: Answer) {
@@ -61,6 +62,19 @@ it('shows the files again when they changed under the answer', async () => {
   act(() => app.button('Accept and load')!.click())
   await until(() => says().includes('node other.js'))
   expect(says()).toContain('your answer was not saved')
+  expect(says()).toContain('Not loaded.')
+})
+
+it('asks about the programs of Git apart, and a yes to them says nothing of the other files', async () => {
+  const git = { digest: 'git-shown', accepted: false, refused: false, files: [{ path: '.git/config', digest: 'g', problem: null, items: [
+    { kind: 'git_program' as const, name: 'filter.pack.clean', command: 'node pack.js %f' }] }] }
+  const { app } = await open(asked({ git }), async (request: Request) => Response.json(asked({ git: { ...git, accepted: (await request.json() as { digest: string }).digest === 'git-shown' } })))
+  const own = () => document.querySelector('section[aria-labelledby="git-asks"]')!.textContent!
+  expect(own()).toContain('No work starts in this folder until you accept these programs.')
+  expect(own()).toContain('Runs when a file is saved into Gitnode pack.js %ffilter.pack.clean')
+  act(() => app.button('Accept these programs')!.click())
+  await until(() => own().includes('You accepted this. Git runs these programs here.'))
+  expect(app.bodies).toEqual([{ command_id: expect.any(String), digest: 'git-shown', refuse: false }])
   expect(says()).toContain('Not loaded.')
 })
 

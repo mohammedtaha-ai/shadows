@@ -167,6 +167,19 @@ it('says why each thing stopped, and keeps the recorded reason under a fold, lef
   expect(link.querySelector('bdi[dir="auto"]')?.textContent).toBe('اقرأ المستندات')
 })
 
+it('names the first files an agent wrote outside its folder and counts the rest, in a row that still opens its task', async () => {
+  const paths = ['a', 'b', 'c', 'd', 'e'].map(name => `C:/of-the-person/${name}.txt`)
+  await open(arabic, {
+    'GET /api/standing': reading([stands(projectFixture, { stopped: [stopped('no_commit', 'Sort the list', { wrote_outside: paths })] })]),
+  })
+  await until(() => hrefOf('Sort the list') !== undefined)
+  const row = linkTo('Sort the list')!.textContent
+  expect(row).toContain('كتب أيضًا خارج مجلده:')
+  expect(row).toContain(paths[2])
+  expect(row).not.toContain(paths[3])
+  expect(row).toContain('وغيرها: 2')
+})
+
 it('opens each row at the exact place it is dealt with', async () => {
   await open(english, {
     'GET /api/standing': reading([stands(projectFixture, {

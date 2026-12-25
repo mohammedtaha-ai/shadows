@@ -82,6 +82,9 @@ project_state:
   invalidateElementRevisions: Invalidates one element's revisions.
   retry: retryLost permits one transient GET retry after at least 2 s. A 429 needs Retry-After within 30 s. Session opens and mutations never retry automatically.
   aliases: PlanProgress is the generated name of a plan's progress line; PlanState is Active/Archived.
+project_board:
+  projectBoardQuery: "(projectId) -> queryOptions<ProjectBoard>; GET /api/projects/{id}/board: what stands between one project and its goal, the worst first. Each visit asks, since it compares files and an edited file sends no event."
+  invalidateProjectBoard: "Asks again, joined as the standing's is (ask-again.ts)."
 standing:
   standingQuery: "GET /api/standing: how every project stands at one moment, what waits, works, stopped and is not settled, with the parts that could not be read. The only reading the marks, Today and Start draw from. Asked again by the project streams (stream/refresh.ts) and once a minute while the page is visible. A lost read has its second try only while the page is visible: hidden, it is said at once, so the next event reads again."
   invalidateStanding: "Asks again. While one reading runs, whatever else is announced is answered by one more after it, never by one each."
@@ -116,7 +119,8 @@ runs:
   stoppedOnAdditionCap: True when the latest attempt is committed, carries a non-null addition, the task is not done and Core allows Start; the only place the web reads the cap, without counting additions.
   awaitingJudgment: True when the task's latest attempt is committed, the task is not done and Core refuses Start with task_busy (a task stopped on the cap may be started, so it does not wait); the only place the web reads it.
   attemptFinishing: True when the latest attempt ended without a commit and Core still refuses Start with task_busy; the only place the web reads it.
-  refusedByClash: True when Core refused a Start with saved_clash.
+  refusedByClash: True when Core refused a Start, or putting files back, with saved_clash.
+  putBackSaved: "(attemptId) -> Promise<Attempt>; POST /api/attempts/{id}/put-back: the files set aside from the attempt return to the project's folder, all or none. No command id: a repeat changes nothing."
   taskRunQuery: Read a task's run state; no interval of its own (the task page adds one while Core answers saved_clash), TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   projectExecutionsQuery: Reads one project's executions from GET /api/projects/{id}/executions. TaskProgressChanged and the project catch-up invalidate the exact project-executions key. The query has no interval.

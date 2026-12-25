@@ -349,7 +349,9 @@ async fn no_get_route_changes_state() {
             || (template.ends_with("/runs/{command}/output") && status == 422)
             || (template.ends_with("/socket") && (status == 400 || status == 426))
             || (template.contains("/mockups/{mockup_id}/") && status == 404)
-            // The project has no Git folder, so no work of it has a folder of its own.
+            // The project has no Git folder, so what the task's attempt changed cannot be read,
+            // and no work of it has a folder of its own.
+            || (template.ends_with("/care") && status == 409)
             || (template.starts_with("/api/works/{work}") && status == 404)
             || (template.ends_with("/{kind}/{id}/trial") && status == 404);
         assert!(

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Hand } from 'lucide-react'
 import { environmentQuery } from '@/api/environment'
-import { repositorySettingsQuery, settingsWait } from '@/api/repository-settings'
+import { gitWaits, repositorySettingsQuery, settingsWait } from '@/api/repository-settings'
 import { useMessages } from '@/i18n'
 import { ReadLine } from '../read-line'
 import { waitsMessages } from './waits-messages'
@@ -20,9 +20,10 @@ export function SettingsWithheld({ projectId }: { projectId: string }) {
 /** On a task: what its next run goes without, and what stops it. `claude` when Claude Code runs it. */
 export function TaskWaits({ projectId, claude }: { projectId: string; claude: boolean }) {
   const t = useMessages(waitsMessages)
-  const settings = useQuery({ ...repositorySettingsQuery(projectId), enabled: claude })
+  const settings = useQuery(repositorySettingsQuery(projectId))
   const environment = useQuery(environmentQuery(projectId))
   return <>
+    {settings.data !== undefined && gitWaits(settings.data) && <SettingsLine projectId={projectId} say={settings.data.git.refused ? 'gitRefused' : 'git'} />}
     {environment.data?.setup_waits !== undefined && (
       <p className={line}><Hand aria-hidden className="size-3.5 shrink-0 self-center text-warning" /><span>{t('setup')}</span>
         <Link to="/projects/$projectId/settings" params={{ projectId }} search={{ section: 'environment' }}
@@ -30,11 +31,11 @@ export function TaskWaits({ projectId, claude }: { projectId: string; claude: bo
     )}
     {claude && settings.data !== undefined && settingsWait(settings.data) && <SettingsLine projectId={projectId} say="ask" />}
     <ReadLine className="px-4 sm:px-6" read={environment} unread={t('setupUnread')} />
-    {claude && <ReadLine className="px-4 sm:px-6" read={settings} unread={t('settingsUnread')} />}
+    <ReadLine className="px-4 sm:px-6" read={settings} unread={t('settingsUnread')} />
   </>
 }
 
-function SettingsLine({ projectId, say }: { projectId: string; say: 'withheld' | 'ask' }) {
+function SettingsLine({ projectId, say }: { projectId: string; say: 'withheld' | 'ask' | 'git' | 'gitRefused' }) {
   const t = useMessages(waitsMessages)
   return (
     <p className={line}><Hand aria-hidden className="size-3.5 shrink-0 self-center text-warning" /><span>{t(say)}</span>

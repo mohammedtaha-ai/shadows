@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { type Attempt, type ExecutorInput, type TaskRun, attemptsQuery, invalidateExecutorChoices,
-  invalidateRuns, markTaskDone, saveTaskRunAnswer, setTaskExecutor, startAttempt, stopAttempt, taskRunQuery } from '@/api/runs'
+  invalidateRuns, markTaskDone, saveTaskRunAnswer, setAsideOf, setTaskExecutor, startAttempt, stopAttempt, taskRunQuery, workCareQuery } from '@/api/runs'
 import { chooseTaskTier, saveTaskTier, type TaskTier } from '@/api/workflows'
 import { ApiError } from '@/api/error'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
@@ -49,7 +49,8 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
   const run = useQuery({
     ...taskRunQuery(workflowId, version, task),
     // The person clears a clash in the project folder, and no event reports that: read again only while it stands.
-    refetchInterval: ({ state }) => state.data?.start.code === 'saved_clash' ? CLASH_REREAD_MS : false,
+    refetchInterval: ({ state: { data } }) => data !== undefined
+      && (data.start.code === 'saved_clash' || (setAsideOf(data)?.clash.length ?? 0) > 0) ? CLASH_REREAD_MS : false,
   })
   const attempts = useQuery(attemptsQuery(workflowId, version, task))
 
@@ -87,6 +88,7 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
     onSuccess: async (answer) => {
       tierCommand.current = null
       await saveTaskTier(queryClient, workflowId, answer)
+      void queryClient.invalidateQueries({ queryKey: workCareQuery(workflowId, version, task).queryKey })
     },
     onError: (error) => { if (answered(error)) tierCommand.current = null },
   })

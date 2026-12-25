@@ -2,10 +2,11 @@
 
 import { taskLabel } from '@/api/task-label'
 import { useId, useState } from 'react'
-import type { CheckResult } from '@/api/runs'
+import { type CheckResult, hollow } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { TextWithPaths } from './file-path'
 import { tasksMessages } from './tasks-messages'
+import { WitnessLine } from './witness-line'
 
 const OUTCOME_KEYS = {
   passed: 'outcomePassed', failed: 'outcomeFailed', timed_out: 'outcomeTimedOut',
@@ -38,10 +39,11 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
       {reported && <span>{t('checkReported', { value: outcome(check.reported) })}</span>}
       <span className={check.outcome === 'passed' && !idle ? 'text-success' : check.outcome != null ? 'text-warning' : 'text-muted-foreground'}>
-        {t('checkConfirmed', { value: idle ? t('outcomeNoTest') : outcome(check.outcome) })}
+        {t('checkConfirmed', { value: hollow(check) ? t('outcomeHollow') : idle ? t('outcomeNoTest') : outcome(check.outcome) })}
       </span>
       {check.exit_code != null && <span>{t('checkExitCode', { code: check.exit_code })}</span>}
     </div>
+    <WitnessLine check={check} />
     {reported && check.reported_note != null &&<p dir="auto" className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{check.reported_note}</p>}
     {check.checked_commit === 'another' && <p className="text-xs text-warning">{t('checkOtherCommit')}</p>}
     {check.folder != null && <p className="break-all text-xs text-muted-foreground">{t('checkFolder', { folder: check.folder })}</p>}

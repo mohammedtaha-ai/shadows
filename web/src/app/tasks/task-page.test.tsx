@@ -25,7 +25,7 @@ const attempt = (extra: Partial<Attempt> = {}) => attemptFixture({ effort: 'high
 function taskRun(extra: Partial<TaskRun> = {}): TaskRun {
   return {
     task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
-    no_longer_holds: false, done_reason: null, latest: null, needs: [],
+    no_longer_holds: false, done_reason: null, latest: null, needs: [], set_aside: null,
     start: { clash: [], allowed: true, code: null, reason: null },
     executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
     ...extra,
@@ -77,7 +77,7 @@ describe('the task page', () => {
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('passed', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test', './internal/service/...'], folder: '.',
       reported: 'not_run', reported_note: 'Shared build was busy', outcome: 'passed', matches: false,
-      proved_nothing: false, checked_commit: 'same', basis: null,
+      proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
       exit_code: 0, head_before: 'abc123', head_after: 'abc123', output: '<b>PASS</b>',
       truncated: true, started_at: 'now', finished_at: 'later',
     }], { head: 'abc123' })
@@ -104,7 +104,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 3, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'failed',
-      proved_nothing: false, checked_commit: 'same', basis: null,
+      proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
       output: 'T3 promises refresh_token in backend/auth/service.py; the code does not have it.',
       truncated: false, started_at: 'now', finished_at: 'later',
     }])
@@ -125,7 +125,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 2, id: 'contract', by_shadows: false, run: ['npm', 'run', 'contract'], reported: 'passed',
-      proved_nothing: false, checked_commit: 'same', basis: null,
+      proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
       matches: false, outcome: 'failed', truncated: false, started_at: 'now', finished_at: 'later',
     }])
     const a = (app = await startApp(PAGE, routes))
@@ -145,7 +145,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = () => Response.json(attemptChecksFixture(finished ? 'passed' : 'waiting', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test'], reported: 'passed',
-      proved_nothing: finished ? false : null, checked_commit: finished ? 'same' : null, basis: null, outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
+      proved_nothing: finished ? false : null, checked_commit: finished ? 'same' : null, basis: null, witness: null, outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
     }]))
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)

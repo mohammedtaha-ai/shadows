@@ -161,6 +161,9 @@ pub(super) async fn proof(
     responses(
         (status = 200, body = shadows_core::WorkCare),
         (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 409, description = "what the task changed cannot be read: not_git, or \
+                                      git_programs_waiting until the person accepts them",
+         body = RunRefusal),
         (status = 500, description = "STORAGE_UNAVAILABLE, or its files could not be read", body = ErrorBody),
     )
 )]

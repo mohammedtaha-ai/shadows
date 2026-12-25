@@ -26,7 +26,7 @@ const attempt = (extra: Partial<Attempt> = {}) =>
 
 const taskRun = (latest: Attempt | null, extra: Partial<TaskRun> = {}): TaskRun => ({
   task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
-  no_longer_holds: false, done_reason: null, latest, needs: [],
+  no_longer_holds: false, done_reason: null, latest, needs: [], set_aside: null,
   start: { clash: [], allowed: true, code: null, reason: null },
   executor: { harness: 'claude-code', model: 'opus', effort: null, chosen_at: 'now', chosen_by: 'person' },
   ...extra,

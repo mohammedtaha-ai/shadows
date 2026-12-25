@@ -1,7 +1,7 @@
 // One job: everything the record holds for and against a work's result, read together.
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { type Attempt, attemptChangesQuery, attemptChecksQuery, attemptsQuery, type TaskRun, taskRunQuery } from '@/api/runs'
+import { type Attempt, attemptChangesQuery, attemptChecksQuery, attemptsQuery, type TaskRun, taskRunQuery, wroteOutside } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
 import { combinedChecksQuery, type Work, type WorkChanges } from '@/api/works'
 import { combinedRows } from './combined-run'
@@ -26,6 +26,8 @@ export interface WorkProofs {
   leftOut: readonly string[]
   /** Edits of the person that were not in the copy it began from; from the project's folder. */
   unseen: readonly string[]
+  /** What its agents wrote outside the work's own folder, by whole paths: none of it is in the result. */
+  elsewhere: readonly string[]
   /** Null: its report was never asked. Undefined: there is no report. */
   notVerified: readonly string[] | null | undefined
   attempt: Attempt | undefined
@@ -74,6 +76,7 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
   const outside = touched.data !== undefined && touched.data.declared.length > 0
     ? touched.data.files.filter(file => !file.declared).map(file => file.path) : []
   const changedTests = attempt?.range?.changed_tests.map(test => test.path) ?? []
+  const elsewhere = [...new Set(mine?.flatMap(wroteOutside))]
   const beyondUnread = reported && touched.data === undefined && touched.error !== null
 
   const own = attempt === undefined ? [plan, attempts] : reported ? [plan, attempts, checks, touched] : [plan, attempts, checks]
@@ -91,8 +94,8 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
   return {
     came,
     proofs: !asked || (plan.data !== undefined && agreed === undefined) ? 'none' : lost ? 'unread' : waiting ? 'reading'
-      : { claims, beyond: beyondUnread ? 'unread' : outside.length > 0 || changedTests.length > 0 },
-    claims, outside, beyondUnread, changedTests, editedSince, leftOut: changes?.left_out ?? [], unseen: attempt?.unseen ?? [],
+      : { claims, beyond: beyondUnread ? 'unread' : outside.length + changedTests.length + elsewhere.length > 0 },
+    claims, outside, beyondUnread, changedTests, editedSince, leftOut: changes?.left_out ?? [], unseen: attempt?.unseen ?? [], elsewhere,
     notVerified: reported ? attempt.not_verified : undefined,
     attempt, run: run.data,
     checked: another && (agreed?.contract?.checks?.length ?? 0) > 0 ? 'other_files' : rows.length === 0 ? 'none' : passed ? 'all_passed' : 'not_all_passed',

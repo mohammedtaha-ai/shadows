@@ -165,7 +165,8 @@ before its scope is freed.
   the folder as it is and is named: the person works in the same folder, and it may be theirs.
   What a command wrote is among these, because a command names no file.
 - The copy is a commit under `refs/shadows/saved/<attempt id>`: in no branch, and not in the
-  person's stash list. What was staged is kept as the copy's second parent.
+  person's stash list. What was staged is kept as the copy's second parent. A file that Git would
+  write back with other line endings is kept with its own bytes too, and comes back with them.
 - Each file is recorded, then copied, then put back as HEAD has it. A failed copy changes no
   file. A file changed after the copy is left as it is, and the attempt's record says so.
 - Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
@@ -390,9 +391,12 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   `contract` check that could not run, and a command that ended well while its runner says that no
   test ran, **proved nothing**. It is served on the check's row beside its outcome, which stays
   what the program answered. The runner is read only when the command is plainly one known runner
-  and nothing else: a false alarm on a good check costs more than a miss. The gate does not
-  change: the wait ends, the Planner is told, nothing returns to the executor and a done mark asks
-  no reason.
+  and nothing else: a false alarm on a good check costs more than a miss. The wait ends, the
+  Planner is told and nothing returns to the executor. A command that ended well and proved
+  nothing, also one that passes without the work, is taken for done only with a written reason
+  (`checks_proved_nothing`), and the mark goes on saying what it stands over. A `contract` check
+  that could not run asks none: that is Shadows' own lack, and in a project with no language
+  server it would ask at every task.
 - **The commit checked may not be the commit reported.** The project's folder may hold later
   commits by the time it is quiet. The confirmation and each row say `same` or `another`, and a
   return names the commit the checks ran at (2026-12-25).
@@ -418,8 +422,8 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   start reaches the project stream as its finish does. Who it waits for is live state
   Runs holds in memory, never written; after a restart a confirmation recovery has not reached
   yet reads `waiting` with no one named. The task's run carries the same confirmation, so whatever
-  reads a task's progress sees it. A done mark without a reason is refused in one of two ways:
-  `checks_not_confirmed` when no check failed but some have no result yet (it names them and says
+  reads a task's progress sees it. A done mark without a reason, over checks
+  that ended badly or not at all, is refused in one of two ways: `checks_not_confirmed` when no check failed but some have no result yet (it names them and says
   to wait for the report), and `checks_not_passed` when a finished check did not pass (it names
   them and the HEAD they ran at). The quiet-project rule does not change.
 - **A restart loses nothing.** A committed attempt whose checks did not all finish runs them again

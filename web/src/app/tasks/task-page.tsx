@@ -3,7 +3,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
-import { refusedByClash } from '@/api/runs'
+import { refusedByClash, workCareQuery } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
 import { TaskWaits } from '@/app/conversation'
 import { useMessages } from '@/i18n'
@@ -18,6 +18,7 @@ import { ReportTab } from './report-tab'
 import { RunTab } from './run-tab'
 import { SplitPanel } from './split-panel'
 import { TaskCare } from './task-care'
+import { taskCareMessages } from './task-care-messages'
 import { TaskHeader } from './task-header'
 import { useTaskRun } from './use-task-run'
 
@@ -37,8 +38,10 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   projectId: string; workflowId: string; version: number; taskNumber: number
 }) {
   const t = useMessages(tasksMessages)
+  const tCare = useMessages(taskCareMessages)
   const plan = useQuery(planQuery(workflowId))
   const { run, attempts, start, stop, done, executor, tier } = useTaskRun(workflowId, version, taskNumber)
+  const work = useQuery(workCareQuery(workflowId, version, taskNumber))
   // A link to one attempt's report (`#attempt-<id>`) opens the Report tab.
   const hash = useLocation({ select: (l) => l.hash })
   const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? 'Report' : 'Details')
@@ -73,9 +76,10 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }}
         onReport={() => { setSelected(null); setTab('Report') }} />
-      {care !== undefined && !run.data.done && <div className="mx-auto w-full max-w-5xl px-4 pb-3 sm:px-8">
-        <TaskCare care={care} pending={tier.isPending} error={tier.error}
-          choose={plan.data.plan_state === 'Active' ? chosen => { tier.mutate(chosen) } : undefined} />
+      {care !== undefined && (!run.data.done || work.data?.raised_from != null) && <div className="mx-auto w-full max-w-5xl space-y-1 px-4 pb-3 sm:px-8">
+        <TaskCare care={care} work={work.data} pending={tier.isPending} error={tier.error}
+          choose={plan.data.plan_state === 'Active' && !run.data.done ? chosen => { tier.mutate(chosen) } : undefined} />
+        <ReadLine read={work} unread={tCare('unread')} narrow />
       </div>}
       <div className="mx-auto w-full max-w-5xl px-4 pb-3 empty:hidden sm:px-8">
         <ReadLine read={run} reading={t('taskLoading')} unread={t('taskUnread')} />

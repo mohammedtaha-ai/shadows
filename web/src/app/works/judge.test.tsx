@@ -73,13 +73,15 @@ it('leaves the files out when the person says so, and keeps the way in', async (
   expect(app!.text()).toContain('Its files are not in your folder yet.')
 })
 
-it('asks before it marks done a result its checks do not all speak for, and sends the reason', async () => {
-  const failed = checksOfWork('not_passed', checkFixture('c1'), checkFixture('c2', { outcome: 'failed', exit_code: 1 }))
-  await open(unjudgedAnswers({ checks: failed }))
+it.each([
+  ['a check failed', checksOfWork('not_passed', checkFixture('c1'), checkFixture('c2', { outcome: 'failed', exit_code: 1 }))],
+  ['a check passed and proved nothing', checksOfWork('partly_proved', checkFixture('c1'), checkFixture('c2', { proved_nothing: true }))],
+])('asks before it marks done a result its checks do not all speak for, and sends the reason: %s', async (_, checks) => {
+  await open(unjudgedAnswers({ checks }))
   press(BOTH)
   await until(() => dialog() !== null)
   expect(sent(DONE)).toBe(0)
-  // Core takes no done mark over a failed check without one.
+  // Core takes no done mark over it without one.
   expect(dialogButton('Mark it done')!.disabled).toBe(true)
   typeInto(dialog()!.querySelector('input')!, 'The check is out of date')
   press('Mark it done')

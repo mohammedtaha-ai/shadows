@@ -69,6 +69,10 @@ export function claimsOf(evidence: Evidence): Claim[] {
   }))]
 }
 
+/** Whether one of their checks ended well and showed nothing of the work, which nobody may take for a pass unsaid. */
+export const passedForNothing = (claims: readonly Claim[]): boolean =>
+  claims.some(claim => claim.rows.some(row => row.outcome === 'passed' && row.proved_nothing === true))
+
 /** Whether two commit ids name one commit, when either may be shortened. */
 export function sameCommit(a: string, b: string): boolean {
   return a !== '' && b !== '' && (a.startsWith(b) || b.startsWith(a))

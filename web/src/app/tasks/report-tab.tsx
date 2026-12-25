@@ -2,8 +2,9 @@ import { useLocation } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, GitCommitHorizontal } from 'lucide-react'
-import { type Attempt, type AttemptUsage, planUsageQuery } from '@/api/runs'
+import { type Attempt, type AttemptUsage, planUsageQuery, wroteOutside } from '@/api/runs'
 import { useMessages } from '@/i18n'
+import { WroteOutside } from '@/app/works'
 import { ReadLine } from '../read-line'
 import { useMoment } from '../moment'
 import { AttemptMark } from '../task-state-mark'
@@ -61,6 +62,7 @@ function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage
         </div>
       )}
       {a.state === 'committed' && <WorkFacts notVerified={a.not_verified ?? null} range={a.range ?? null} />}
+      <WroteOutside paths={wroteOutside(a)} />
       {a.reason !== null && <p dir="auto" className="text-destructive-foreground">{a.reason}</p>}
       {a.state === 'committed' && <ChecksPanel attemptId={a.id} projectId={a.project_id} />}
       <div id={detailsId} role="region" aria-label={t('reportDetailsFor', { n: a.number })} hidden={!open}>

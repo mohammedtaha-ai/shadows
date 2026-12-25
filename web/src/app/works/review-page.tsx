@@ -9,6 +9,7 @@ import { DoneLine } from '../done-line'
 import { ReadLine } from '../read-line'
 import { AcceptedOverNote } from './accepted-over'
 import { BothVersions } from './both-versions'
+import { passedForNothing } from './evidence'
 import { Findings } from './findings'
 import { HeldNotice } from './held-notice'
 import { LaterTry } from './later-try'
@@ -78,7 +79,7 @@ function Review({ work }: { work: Work }) {
       {work.brought_in != null && (work.state === 'open' || work.state === 'ready') && <BothVersions brought={work.brought_in} prefix={work.prefix} yours={yours} />}
       {/* The verdict says all there is to say of checks that run. */}
       {work.reason !== null && work.reason.kind !== 'checking' && <HeldNotice work={work} reason={work.reason} />}
-      <WorkActions work={work} checked={record.checked} verdict={verdict} came={came} newest={run?.latest ?? null} done={run?.done === true} byRules={attempt?.mode === 'autonomous'} />
+      <WorkActions work={work} checked={record.checked} verdict={verdict} hollow={passedForNothing(record.claims)} came={came} newest={run?.latest ?? null} done={run?.done === true} byRules={attempt?.mode === 'autonomous'} />
       {work.state !== 'deleted' && <>
         {record.reads.length > 0 && <ReadLine read={record.reads} />}
         {owner.kind === 'thread' && <p className="text-sm text-muted-foreground">{t('noTask')}</p>}

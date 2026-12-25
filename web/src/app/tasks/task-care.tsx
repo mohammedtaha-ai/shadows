@@ -2,7 +2,9 @@
 
 import { ChevronDown, Info, Scale, ShieldAlert } from 'lucide-react'
 import { cn } from 'cn'
+import { Fragment } from 'react'
 import { taskLabel } from '@/api/task-label'
+import type { WorkCare } from '@/api/runs'
 import type { TaskTier } from '@/api/workflows'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
@@ -28,22 +30,27 @@ const WHY = {
 /** No tier: the person leaves it to what the files say. */
 const FILES = 'files'
 
-export function TaskCare({ care, pending, error, choose }: {
+export function TaskCare({ care, work, pending, error, choose }: {
   care: TaskTier
+  /** The same care with what the work really changed; undefined until it was read. */
+  work?: WorkCare
   pending: boolean
   error: Error | null
   /** Left out where nothing can be chosen any more. */
   choose?: (tier: Tier | null) => void
 }) {
   const t = useMessages(taskCareMessages)
-  const { tier, computed, chosen, reasons } = care
+  const raised = work !== undefined && work.raised_from !== null ? work : undefined
+  const { computed, chosen } = care
+  const { tier, reasons } = raised ?? care
   // Core keeps naming a lower choice that the danger outgrew.
   const ended = chosen !== null && chosen !== tier
   const yours = chosen !== null && !ended
   // A rule a newer Core knows and this page does not.
   const say = (rule: Reason['rule']) => rule in WHY ? t(WHY[rule]) : rule
   const rules = [...new Set(reasons.map(reason => reason.rule))]
-  const why = rules[0] === undefined ? t('nothing') : say(rules[0])
+  const why = rules[0] !== undefined ? say(rules[0]) : t(raised === undefined ? 'nothing' : 'moreThanWords')
+  const paths = [...new Set(reasons.flatMap(reason => reason.path ?? []))]
   const Icon = tier === 'guarded' ? ShieldAlert : Scale
   return (
     <div data-care={tier} className="text-xs text-muted-foreground">
@@ -57,8 +64,8 @@ export function TaskCare({ care, pending, error, choose }: {
             <Info aria-hidden className="size-3.5" />
           </PopoverTrigger>
           <PopoverContent align="start" aria-label={t('why')} className="w-80 max-w-[calc(100vw-2rem)] space-y-2 text-xs leading-relaxed">
-            <p className="text-sm font-medium">{t(computed)}</p>
-            {rules.length === 0 ? <p>{t('nothing')}</p> : (
+            <p className="text-sm font-medium">{t(raised === undefined ? computed : tier)}</p>
+            {rules.length === 0 ? <p>{why}</p> : (
               <ul className="space-y-1.5">
                 {rules.map(rule => <li key={rule}>
                   {say(rule)}
@@ -90,7 +97,13 @@ export function TaskCare({ care, pending, error, choose }: {
           </DropdownMenuContent>
         </DropdownMenu>}
       </p>
-      {ended && <p className="mt-0.5 text-warning">{t('ended', { care: t(chosen) })}</p>}
+      {raised?.raised_from != null && <p data-care-raised className="mt-0.5 text-warning">
+        {t(chosen === raised.raised_from ? 'raisedOverYours' : 'raised', { care: t(raised.raised_from) })}
+        {paths.length > 0 && <>{' '}{t('lookAt')}{' '}{paths.map((path, at) => <Fragment key={path}>
+          {at > 0 && t('listComma')}<span className="font-mono break-all"><Ltr>{path}</Ltr></span>
+        </Fragment>)}</>}
+      </p>}
+      {ended && raised === undefined && <p className="mt-0.5 text-warning">{t('ended', { care: t(chosen) })}</p>}
       {error !== null && <div className="mt-1"><ErrorLine error={error} /></div>}
     </div>
   )

@@ -85,7 +85,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api, desktop` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts, desktop/capabilities.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/core-words.ts, app/core-words.test.ts, app/flow-words.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/work-facts.tsx, app/proof-messages.ts, app/done-line.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/places-in-text.ts, app/places-in-text.test.ts, app/first-change.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/setting-names-messages.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx, app/decline.test.tsx, app/decline-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/core-words.ts, app/flow-words.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/work-facts.tsx, app/proof-messages.ts, app/done-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/first-change.ts, app/places-in-text.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx` | `-` | `api, stream, ui, i18n, home` |
+| `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/core-words.ts, app/core-words.test.ts, app/flow-words.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/work-facts.tsx, app/proof-messages.ts, app/done-line.tsx, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/witness-line.tsx, app/witness-messages.ts, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/places-in-text.ts, app/places-in-text.test.ts, app/first-change.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/setting-names-messages.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx, app/decline.test.tsx, app/decline-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/core-words.ts, app/flow-words.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/work-facts.tsx, app/proof-messages.ts, app/done-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/witness-line.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/first-change.ts, app/places-in-text.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx` | `-` | `api, stream, ui, i18n, home` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/turn-stop-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx, app/conversation/permission-words.ts` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, works, i18n, voice, page-marks` |
@@ -101,7 +101,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements, i18n` |
 | `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx, app/tasks/diff-tab.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation, works, i18n` |
-| `works` | `app/works/**` | `app/works/index.ts, app/works/held-word.ts, app/works/review-page.tsx, app/works/works-page.tsx` | `app/works/contract.yaml` | `api, ui, shared, editor, home, project, i18n` |
+| `works` | `app/works/**` | `app/works/index.ts, app/works/held-word.ts, app/works/wrote-outside-brief.tsx, app/works/review-page.tsx, app/works/works-page.tsx` | `app/works/contract.yaml` | `api, ui, shared, editor, home, project, i18n` |
 | `test-support` | `test/**, architecture.test.ts, architecture.fixtures.ts, codemap.test.ts` | `test/**, architecture.fixtures.ts` | `-` | `composition, api, stream, desktop, ui, shared, i18n` |
 
 The two `startup.ts` entries expose only pre-readiness dependencies; their static
@@ -190,6 +190,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/command-id.ts` | Idempotency key reused on each retry of a send | `web/src/api/contract.yaml` |
 | `web/src/api/conversation-roles.ts` | Project role catalog reads | `web/src/api/contract.yaml` |
 | `web/src/api/project-state.ts` | ProjectState server state | `web/src/api/contract.yaml` |
+| `web/src/api/project-board.ts` | Core's answer to what keeps a project from its goal | `web/src/api/contract.yaml` |
 | `web/src/api/project-state.test.ts` | ProjectState request checks | `web/src/api/contract.yaml` |
 | `web/src/api/code-record.ts` | Where a topic is, as CodeRecord answers it | `web/src/api/contract.yaml` |
 | `web/src/api/code-record.test.ts` | code_where request checks | `web/src/api/contract.yaml` |
@@ -286,11 +287,6 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/change-messages.ts` | Bilingual phrases for a change's weight | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.tsx` | The Planner's or Shadows' question as buttons, then the choice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.test.tsx` | Question card checks | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/pass-on.tsx` | The way from an AYLUL agent's reply to a project's Planner, in both directions | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/pass-on-form.tsx` | The last look at an agent's words before the person sends them as their own | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/use-pass-on.ts` | Sending the words of an agent's reply to a Planner | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/pass-on-messages.ts` | Bilingual words of passing a reply on | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/pass-on.test.tsx` | Passing a reply on to a Planner | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-visual.ts` | Which NYLRA state the conversation shows, from its facts | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-visual.test.ts` | NYLRA state precedence checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-activity-visual.ts` | The open conversation's live NYLRA state | `web/src/app/conversation/contract.yaml` |
@@ -378,6 +374,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/focus-chip.tsx` | Chip naming the task a turn points at | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/map-proposal-card.tsx` | Card for an immutable map proposal, with approval state | `web/src/app/design/contract.yaml` |
 | `web/src/app/conversation/message-actions.tsx` | Hover actions under one message: copy, fork | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on.tsx` | The way from an AYLUL agent's reply to a project's Planner, in both directions | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on-form.tsx` | The last look at an agent's words before the person sends them as their own | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-pass-on.ts` | Sending the words of an agent's reply to a Planner | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on-messages.ts` | Bilingual words of passing a reply on | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on.test.tsx` | Passing a reply on to a Planner | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-rows.ts` | Groups tool calls into rows, joins live calls, picks the current task list | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-text.ts` | Words a tool group with its steps | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/tool-group.tsx` | A run of tool calls drawn as one line of framed rows | `web/src/app/conversation/contract.yaml` |
@@ -485,6 +486,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/decision-card.tsx` | Decision revision content | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/workspace-plans.tsx` | Project plan list, with its archive filter | `web/src/app/design/contract.yaml` |
 | `web/src/app/project-state/state-page.tsx` | Project state page with its section tabs | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/board-view.tsx` | Draw what keeps a project from its goal, the worst first | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/board-view.test.tsx` | Check what the board says first, in both languages | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/board-messages.ts` | Bilingual phrases for what stands in the way | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-badge.tsx` | One build state drawn as icon plus label | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-view.tsx` | Core's project state shown read only | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-view.test.tsx` | State view checks over the fake daemon | `web/src/app/project-state/contract.yaml` |
@@ -516,6 +520,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/activity-mark.test.tsx` | Mark rendering checks across motion modes | `web/src/app/activity-mark.tsx` |
 | `web/src/app/tasks/mockup-references.tsx` | Pinned mockup links | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/check-row.tsx` | One check's result row | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/witness-line.tsx` | What a passed check says without the work it judges | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/witness-messages.ts` | Bilingual words for a check tried without the work | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/error-sentences.ts` | What a failed call says first on a page that is not in English | `web/src/app/error-line.tsx` |
 | `web/src/app/moment.ts` | A moment in the reader's language, date always with time | `web/src/app/read-line.tsx` |
 | `web/src/app/read-line.tsx` | How far a read got: being read, unreadable, or read earlier | `web/src/app/error-line.tsx` |
@@ -719,19 +725,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/sidebar/workspace-switcher.tsx` | Moves between the two workspaces, by menu or by switch | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workspace.ts` | Which workspace the sidebar shows, the page deciding before the stored choice | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/index.ts` | Expose app/sidebar public capabilities | `web/src/app/sidebar/contract.yaml` |
-| `web/src/app/structure/exception-dialog.tsx` | Granting an exception to a project's structure | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/exception-list.tsx` | The exceptions the person granted, each with a way to withdraw it | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/follows-structure.tsx` | Which structure a proposed map was written for | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/index.ts` | The line other pages draw | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/messages.ts` | Bilingual words for a project's structure | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/misfit-list.tsx` | What of the project a structure has no place for | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/structure-choice.tsx` | Choosing the structure a project follows | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/structure-settings.test.tsx` | Choosing a structure, with the exceptions to it | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/structure-settings.tsx` | A project's settings for the structure it follows | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/structure-words.ts` | What a structure is called in the reader's language | `web/src/app/structure/contract.yaml` |
-| `web/src/app/structure/use-structure-change.ts` | One press as one command on a project's structure | `web/src/app/structure/contract.yaml` |
 | `web/src/app/tasks/attempt-end.tsx` | Why the task's last try did not finish, with what it left | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-end.test.tsx` | A try that did not finish, as the page tells it | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/aside.tsx` | The task's files outside the person's folder, with their way back | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/aside.test.tsx` | Files set aside, as the page tells them | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/clash-words.ts` | Why a saved file cannot go back | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/file-count.ts` | A number of files in the page's language | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/before-done.tsx` | What to know of a committed task before it is marked done | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/done-mark.tsx` | Who marked a task done, over what, whether it still holds | `web/src/app/tasks/contract.yaml` |
@@ -791,6 +789,17 @@ it is that folder's `contract.yaml`.
 | `web/src/app/workflows/use-task-states.ts` | Where each task of an approved version stands | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/version-line.tsx` | Line naming a version's writer, with its reason | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/index.ts` | Expose app/workflows public capabilities | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/structure/exception-dialog.tsx` | Granting an exception to a project's structure | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/exception-list.tsx` | The exceptions the person granted, each with a way to withdraw it | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/follows-structure.tsx` | Which structure a proposed map was written for | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/index.ts` | The line other pages draw | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/messages.ts` | Bilingual words for a project's structure | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/misfit-list.tsx` | What of the project a structure has no place for | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-choice.tsx` | Choosing the structure a project follows | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-settings.test.tsx` | Choosing a structure, with the exceptions to it | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-settings.tsx` | A project's settings for the structure it follows | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-words.ts` | What a structure is called in the reader's language | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/use-structure-change.ts` | One press as one command on a project's structure | `web/src/app/structure/contract.yaml` |
 | `web/src/app/works/accept-dialog.tsx` | What comes into the person's files, shown before the last press | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/accepted-over.tsx` | The person's word over checks that did not pass, said for good | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/action-messages.ts` | Bilingual words for the decisions on a work | `web/src/app/works/contract.yaml` |
@@ -876,6 +885,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/work-state.ts` | Where a work stands, as a word with its icon | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/works-page.test.tsx` | Finding a work without its conversation | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/works-page.tsx` | A project's works in one list | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/wrote-outside-brief.tsx` | The first files an agent changed outside its folder, inside a row that leads to them all | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/wrote-outside.tsx` | The files an agent changed outside the folder it worked in | `web/src/app/works/contract.yaml` |
 | `web/src/components/ui/alert.tsx` | Alert box with its title, body, action | `web/src/components/ui/input.tsx` |
 | `web/src/components/ui/button.tsx` | Button, styled by its variant props | `web/src/components/ui/input.tsx` |
 | `web/src/components/ui/dialog.tsx` | Modal dialog built on Base UI's Dialog | `web/src/components/ui/button.tsx` |
@@ -1011,9 +1022,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/finished-section.tsx` | The runs that ended lately, told by no other list | `web/src/app/home/feed.ts` |
 | `web/src/app/home/follow-projects.tsx` | Follows every project's events while a page shows how they stand | `web/src/stream/contract.yaml` |
 | `web/src/app/home/index.ts` | Expose app/home public capabilities | `web/src/app/home/today.tsx` |
+| `web/src/app/home/new-since.tsx` | How much is new in a project since its last visit, in one line | `web/src/app/home/last-look.ts` |
 | `web/src/app/home/permission-choice.tsx` | Answers a permission beside its row, this one time only | `web/src/app/home/rows.tsx` |
 | `web/src/app/home/place.ts` | The exact address where a thing is answered or read | `web/src/api/standing.ts` |
-| `web/src/app/home/new-since.tsx` | How much is new in a project since its last visit, in one line | `web/src/app/home/last-look.ts` |
 | `web/src/app/home/last-look.ts` | When the person last looked at each project, kept in this browser | `web/src/api/recent.ts` |
 | `web/src/app/home/project-card.tsx` | One project as a card with the ways into it | `web/src/app/home/projects-page.tsx` |
 | `web/src/app/home/project-cards.tsx` | The projects as cards in the order they need the person | `web/src/app/home/projects-page.tsx` |

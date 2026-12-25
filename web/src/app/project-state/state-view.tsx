@@ -1,8 +1,9 @@
-// One job: show Core's project state (stage, parts, plans, gaps, one part in full) as Core gave it.
+// One job: show Core's project state (stage, plans, parts, gaps, one part in full) as Core gave it.
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
+import { Fragment, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { projectStateQuery, type ScopeAccess, type ElementGap, type ElementView, type PartDetail, type PartState, type PlanProgress, type PlanTasks } from '@/api/project-state'
+import { projectStateQuery, type ScopeAccess, type ElementGap, type ElementView, type PartDetail, type PartState, type PlanProgress, type PlanTasks, type ProjectStateView, type TaskCounts } from '@/api/project-state'
 import { ReadLine } from '@/app/read-line'
 import { taskState } from '@/app/task-state'
 import { TaskStateMark } from '@/app/task-state-mark'
@@ -20,6 +21,12 @@ const ACCESS_KEYS = {
   read: 'accessRead', write: 'accessWrite', read_write: 'accessReadWrite',
 } as const satisfies Record<ScopeAccess, string>
 
+function Totals({ tasks }: { tasks: TaskCounts }) {
+  const t = useMessages(projectStateMessages)
+  return t('totalsLine', { done: tasks.done, total: tasks.total, started: tasks.started, notStarted: tasks.not_started })
+}
+
+/** A plan with how far it came; a draft has no approved tasks to count, and says that it is one. */
 function PlanLine({ projectId, plan }: { projectId: string; plan: PlanProgress }) {
   const t = useMessages(projectStateMessages)
   const target = plan.workflow_id ?? plan.draft
@@ -31,23 +38,82 @@ function PlanLine({ projectId, plan }: { projectId: string; plan: PlanProgress }
           {plan.title}{plan.workflow_id === null ? t('draftSuffix') : ''}
         </Link>
       ) : <span dir="auto">{plan.title}</span>}
-      {' '}
-      {t('totalsLine', { done: plan.tasks.done, total: plan.tasks.total, started: plan.tasks.started, notStarted: plan.tasks.not_started })}
+      {plan.workflow_id !== null && <>{' '}<Totals tasks={plan.tasks} /></>}
     </li>
   )
 }
 
-function PlanList({ projectId, plans, more }: { projectId: string; plans: PlanProgress[]; more: number }) {
-  const t = useMessages(projectStateMessages)
+function PlanList({ projectId, plans, children }: { projectId: string; plans: readonly PlanProgress[]; children?: ReactNode }) {
   return (
     <>
       {plans.length > 0 && <ul className="mt-1 space-y-0.5">
         {plans.map(plan => <PlanLine key={plan.plan_id} projectId={projectId} plan={plan} />)}
       </ul>}
-      {more > 0 && <p className="mt-1 text-xs text-muted-foreground">{t('plansMore', { n: more })}</p>}
+      {children}
     </>
   )
 }
+
+/** Plans that a list leaves out, and the page that has every plan with its progress. */
+function MorePlans({ projectId, more }: { projectId: string; more: number }) {
+  const t = useMessages(projectStateMessages)
+  if (more <= 0) return null
+  return (
+    <p className="mt-1 text-xs">
+      <Link to="/projects/$projectId/tasks" params={{ projectId }} className={link}>{t('plansMore', { n: more })}</Link>
+    </p>
+  )
+}
+
+/** The roadmap's outcomes, each with its own tasks and the plans that serve it by name; how far a plan came stands
+ * with its part. */
+function Outcomes({ projectId, data }: { projectId: string; data: ProjectStateView }) {
+  const t = useMessages(projectStateMessages)
+  const plans = new Map([...data.parts.flatMap(part => part.plans), ...data.unassigned].map(plan => [plan.plan_id, plan]))
+  const outcomes = data.outcomes ?? []
+  if (outcomes.length === 0) return null
+  return (
+    <section aria-label={t('outcomesLabel')} className="space-y-1">
+      <h2 className="text-sm font-medium">{t('outcomesWithPlans')}</h2>
+      <ul className="space-y-2">
+        {outcomes.map(outcome => {
+          const known = outcome.plans.flatMap(id => plans.get(id) ?? [])
+          return (
+            <li key={outcome.outcome_id} className="text-xs text-muted-foreground">
+              <Link to="/projects/$projectId/workspace" params={{ projectId }}
+                search={{ view: 'roadmap', outcome: outcome.outcome_id }} dir="auto" className={`text-sm ${link}`}>
+                {outcome.title}
+              </Link>
+              {' '}{t('outcomeTasksDone', { done: outcome.tasks.done, total: outcome.tasks.total })}
+              {known.length > 0 && <p>{t('servedBy')}{' '}{known.map((plan, at) => {
+                const target = plan.workflow_id ?? plan.draft
+                return <Fragment key={plan.plan_id}>{at > 0 && t('listComma')}{target === null ? <bdi>{plan.title}</bdi>
+                  : <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: target }} className={link}><bdi>{plan.title}</bdi></Link>}</Fragment>
+              })}</p>}
+              <MorePlans projectId={projectId} more={outcome.plans.length - known.length} />
+            </li>
+          )
+        })}
+      </ul>
+      {(data.outcomes_more ?? 0) > 0 && <p className="text-xs text-muted-foreground">{t('outcomesMore', { n: data.outcomes_more ?? 0 })}</p>}
+    </section>
+  )
+}
+
+function ProjectTotals({ data }: { data: ProjectStateView }) {
+  const t = useMessages(projectStateMessages)
+  const plans = new Set([...data.parts.flatMap(part => part.plans), ...data.unassigned].map(plan => plan.plan_id))
+  // Of one plan the total says nothing that its own line does not.
+  if (data.task_totals === undefined || (plans.size < 2 && data.unassigned_more === 0)) return null
+  return (
+    <section aria-label={t('taskTotalsLabel')} className="space-y-1">
+      <h2 className="text-sm font-medium">{t('tasksHeading')}</h2>
+      <p className="text-xs text-muted-foreground"><Totals tasks={data.task_totals} /></p>
+    </section>
+  )
+}
+
+const nothingRecorded = (elements: PartState['elements']) => Object.values(elements).every(n => n === 0)
 
 function PartCard({ projectId, part, parts }: { projectId: string; part: PartState; parts: PartState[] }) {
   const t = useMessages(projectStateMessages)
@@ -58,15 +124,22 @@ function PartCard({ projectId, part, parts }: { projectId: string; part: PartSta
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state', part: part.part_id }}
           dir="auto" className={`text-sm font-medium ${link}`}>
-          {part.title}
+          {part.title.trim() || part.kind || part.part_id}
         </Link>
-        <span dir="auto" className="text-xs text-muted-foreground">{part.kind ?? t('noKind')}</span>
         {parent !== null && <span dir="auto" className="text-xs text-muted-foreground">{t('inParent', { parent })}</span>}
+        {/* What kind a part is, the map tells; that it still has none is something to do. */}
+        {!part.kind && <span className="text-xs text-muted-foreground">{t('noKind')}</span>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {t('elementCounts', { planned: c.planned, built: c.built, gap: c.gap, unchecked: c.unchecked })}
+        {nothingRecorded(c) ? t('nothingRecorded') : t('elementCounts', { planned: c.planned, built: c.built, gap: c.gap, unchecked: c.unchecked })}
       </p>
-      <PlanList projectId={projectId} plans={part.plans} more={part.plans_more} />
+      <PlanList projectId={projectId} plans={part.plans}>
+        {part.plans_more > 0 && <p className="mt-1 text-xs">
+          <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state', part: part.part_id }} className={link}>
+            {t('plansMore', { n: part.plans_more })}
+          </Link>
+        </p>}
+      </PlanList>
     </article>
   )
 }
@@ -110,6 +183,7 @@ function PlanTasksBlock({ projectId, plan }: { projectId: string; plan: PlanTask
         dir="auto" className={`text-sm font-medium ${link}`}>
         {plan.title}
       </Link>
+      <p className="text-xs text-muted-foreground"><Totals tasks={plan.counts} /></p>
       <ul className="space-y-0.5 text-xs">
         {plan.tasks.map(task => (
           <li key={task.number} className="flex flex-wrap gap-x-2">
@@ -144,7 +218,7 @@ function PartDetailSection({ projectId, title, detail, removed }: {
           </Link>
         </div>
         {detail.plans.map(plan => <PlanTasksBlock key={plan.plan_id} projectId={projectId} plan={plan} />)}
-        {detail.plans_more > 0 && <p className="text-xs text-muted-foreground">{t('plansMore', { n: detail.plans_more })}</p>}
+        <MorePlans projectId={projectId} more={detail.plans_more} />
         <div className="space-y-2">
           <h3 className="text-sm font-medium">{t('tablesAndScreens')}</h3>
           {shown.length === 0 && <p className="text-xs text-muted-foreground">{t('noTablesOrScreens')}</p>}
@@ -171,9 +245,20 @@ function PartDetailSection({ projectId, title, detail, removed }: {
   )
 }
 
-export function StateView({ projectId, part, removed }: { projectId: string; part?: string; removed: boolean }) {
+/** Where the project stands on its way, in one line; what cannot be read is said by the state itself. */
+export function StageLine({ projectId, part }: { projectId: string; part?: string }) {
   const t = useMessages(projectStateMessages)
   const names = useSettingNames()
+  const { data } = useQuery(projectStateQuery(projectId, part))
+  const said = data === undefined ? [] : [
+    t('stage', { stage: names.name('stage', data.stage) }), t('mapRevision', { n: data.map_revision }),
+    ...(data.missing.length > 0 ? [t('missing', { items: names.lacking(data.missing) })] : []),
+  ]
+  return <p dir="auto" className="min-h-5 text-sm text-muted-foreground">{said.join(' · ')}</p>
+}
+
+export function StateView({ projectId, part, removed }: { projectId: string; part?: string; removed: boolean }) {
+  const t = useMessages(projectStateMessages)
   const state = useQuery(projectStateQuery(projectId, part))
   if (state.isPending) return <SkeletonContent label={t('stateLoading')} layout="rows" />
   if (state.data === undefined) {
@@ -191,39 +276,11 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
   return (
     <div className="space-y-6">
       <ReadLine read={state} />
-      <Panel className="space-y-1 p-4 text-sm">
-        <p>{t('stage', { stage: names.name('stage', data.stage) })}</p>
-        <p>{t('mapRevision', { n: data.map_revision })}</p>
-        {data.missing.length > 0 && <p dir="auto">{t('missing', { items: names.lacking(data.missing) })}</p>}
-      </Panel>
       {data.parts.length === 0 && data.unassigned.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('noParts')}</p>
       )}
-      {data.task_totals !== undefined && (
-        <section aria-label={t('taskTotalsLabel')} className="space-y-1">
-          <h2 className="text-sm font-medium">{t('tasksHeading')}</h2>
-          <p className="text-xs text-muted-foreground">
-            {t('totalsLine', { done: data.task_totals.done, total: data.task_totals.total, started: data.task_totals.started, notStarted: data.task_totals.not_started })}
-          </p>
-        </section>
-      )}
-      {data.outcomes !== undefined && data.outcomes.length > 0 && (
-        <section aria-label={t('outcomesLabel')} className="space-y-1">
-          <h2 className="text-sm font-medium">{t('outcomesWithPlans')}</h2>
-          <ul className="space-y-0.5">
-            {data.outcomes.map(outcome => (
-              <li key={outcome.outcome_id} className="text-xs text-muted-foreground">
-                <Link to="/projects/$projectId/workspace" params={{ projectId }}
-                  search={{ view: 'roadmap', outcome: outcome.outcome_id }} dir="auto" className={link}>
-                  {outcome.title}
-                </Link>
-                {' '}{t('outcomeTasksDone', { done: outcome.tasks.done, total: outcome.tasks.total })}
-              </li>
-            ))}
-          </ul>
-          {(data.outcomes_more ?? 0) > 0 && <p className="text-xs text-muted-foreground">{t('outcomesMore', { n: data.outcomes_more ?? 0 })}</p>}
-        </section>
-      )}
+      <ProjectTotals data={data} />
+      <Outcomes projectId={projectId} data={data} />
       {data.part != null && part !== undefined && (
         <PartDetailSection projectId={projectId} title={partTitle(data.part.part_id)} detail={data.part} removed={removed} />
       )}
@@ -234,17 +291,22 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
       {data.unassigned.length > 0 && (
         <section aria-label={t('plansNoPartLabel')} className="space-y-1">
           <h2 className="text-sm font-medium">{t('plansNoPartLabel')}</h2>
-          <PlanList projectId={projectId} plans={data.unassigned} more={data.unassigned_more} />
+          <PlanList projectId={projectId} plans={data.unassigned}>
+            <MorePlans projectId={projectId} more={data.unassigned_more} />
+          </PlanList>
         </section>
       )}
-      <section aria-label={t('gapsLabel')} className="space-y-2">
-        <h2 className="text-sm font-medium">{t('gapsLabel')}</h2>
-        {data.gaps.length === 0 && <p className="text-xs text-muted-foreground">{t('noGaps')}</p>}
-        <ul className="space-y-2">
-          {data.gaps.map(gap => <GapLine key={gap.element_id} projectId={projectId} gap={gap} parts={data.parts} />)}
-        </ul>
-        {data.gaps_more > 0 && <p className="text-xs text-muted-foreground">{t('gapsMore', { n: data.gaps_more })}</p>}
-      </section>
+      {/* Where nothing is recorded, nothing was compared: no gap is then no news. */}
+      {(data.gaps.length > 0 || data.parts.some(item => !nothingRecorded(item.elements))) && (
+        <section id="gaps" aria-label={t('gapsLabel')} className="scroll-mt-4 space-y-2">
+          <h2 className="text-sm font-medium">{t('gapsLabel')}</h2>
+          {data.gaps.length === 0 && <p className="text-xs text-muted-foreground">{t('noGaps')}</p>}
+          <ul className="space-y-2">
+            {data.gaps.map(gap => <GapLine key={gap.element_id} projectId={projectId} gap={gap} parts={data.parts} />)}
+          </ul>
+          {data.gaps_more > 0 && <p className="text-xs text-muted-foreground">{t('gapsMore', { n: data.gaps_more })}</p>}
+        </section>
+      )}
     </div>
   )
 }

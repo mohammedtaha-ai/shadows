@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { ChevronRight } from 'lucide-react'
 import { Children, Fragment, type ReactNode } from 'react'
+import { wroteOutside } from '@/api/runs'
 import type { StandingPlace, StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking } from '@/api/standing'
 import { taskLabel } from '@/api/task-label'
 import { Ltr, useMessages } from '@/i18n'
@@ -10,6 +11,7 @@ import { turnStopMessages } from '../conversation/turn-stop-messages'
 import { homeMessages } from '../home-messages'
 import { ATTEMPT_LOOK, type Look, TASK_STATE_LOOK, TONE_CLASS, useAttemptWord } from '../task-state'
 import { LookIcon } from '../task-state-mark'
+import { WroteOutsideBrief } from '../works/wrote-outside-brief'
 import { useAgo } from './ago'
 import { type FinishedRun, type Placed, projectName, rowId } from './feed'
 import { PermissionChoice } from './permission-choice'
@@ -75,6 +77,7 @@ export function WaitingRow({ of: { project, item }, named = false }: RowOf<Stand
       {named && <bdi>{projectName(project)}</bdi>}
       <bdi>{ago(item.since * 1000)}</bdi>
     </Said>}
+    more={<WroteOutsideBrief paths={wroteOutside(item)} />}
     under={item.kind === 'permission' && <PermissionChoice at={item.at} title={item.title} />} />
 }
 
@@ -90,6 +93,7 @@ export function StoppedRow({ of: { project, item }, named = false }: RowOf<Stand
       {named && <bdi>{projectName(project)}</bdi>}
       <bdi>{ago(item.ended_at * 1000)}</bdi>
     </Said>}
+    more={<WroteOutsideBrief paths={wroteOutside(item)} />}
     under={item.reason !== null && item.reason !== '' && (
       <details className="px-4 pb-3 ps-11 text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{stop('original')}</summary>
@@ -128,7 +132,8 @@ export function UnsettledRow({ of: { project, item }, named = false }: RowOf<Sta
       {item.agent !== null && <bdi>{words.agent(item.agent)}</bdi>}
       {named && <bdi>{projectName(project)}</bdi>}
       <bdi>{ago(item.since * 1000)}</bdi>
-    </Said>} />
+    </Said>}
+    more={<WroteOutsideBrief paths={wroteOutside(item)} />} />
 }
 
 /** An ended run, in the words of its attempt: a commit is a fact, not a success. */

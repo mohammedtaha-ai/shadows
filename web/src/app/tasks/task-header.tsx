@@ -15,7 +15,9 @@ import { TaskName } from '../task-name'
 import { progressState, taskState } from '../task-state'
 import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
+import { Aside } from './aside'
 import { AttemptEnd } from './attempt-end'
+import { CLASH_KEYS } from './clash-words'
 import { ExecutorLimits } from './executor-limits'
 import { BeforeDone } from './before-done'
 import { DoneMark } from './done-mark'
@@ -86,6 +88,7 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, planner,
         {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
       <AttemptEnd run={run} />
+      <Aside run={run} busy={busy} />
       <TaskWhere projectId={projectId} owner={{ kind: 'task', workflow_id: workflowId, version, task }} run={run} writes={writes}
         review={decision.workId === null} />
       {decision.whose === 'person' && <p className="mt-2 text-sm font-medium">{t(run.done ? 'headerNotIn' : 'headerYours')}</p>}
@@ -133,9 +136,7 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, planner,
         <div className="mt-2 space-y-2 text-xs">
           <p className="font-medium">{t('headerClashIntro')}</p>
           <ul className="max-h-28 space-y-1 overflow-y-auto">{run.start.clash.map(file => <li key={file.path}>
-            <bdi dir="ltr" className="break-all font-mono">{file.path}</bdi> · {t({
-              changed: 'clashChanged', committed: 'clashCommitted', outside_writes: 'clashOutside',
-            }[file.why] as 'clashChanged')}
+            <bdi dir="ltr" className="break-all font-mono">{file.path}</bdi> · {t(CLASH_KEYS[file.why])}
           </li>)}</ul>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setSkip(conflict)}>{t('headerStartWithout')}</Button>
           <Dialog open={skip === conflict} onOpenChange={open => { if (!open) setSkip(null) }}>

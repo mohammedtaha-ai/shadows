@@ -58,11 +58,19 @@ it('an_agent_reply_shows_the_question_and_answer_as_plain_text', async () => {
 
 it('a_failed_agent_reply_shows_the_saved_reason', async () => {
   const reply = { workflow_id: 'w1', version: 1, task: 2, title: 'Login', attempt_id: 'a3',
-    message: 'Why?', reply: null, reason: 'The reply turn was interrupted' }
+    message: 'Why?', reply: null, reason: 'The reply turn was interrupted', stopped: false }
   const host = await draw(notice('raw prompt', reply as unknown as AttemptNotice))
   expect(host.textContent).toContain('No reply from task agent · T2')
   expect(host.textContent).toContain('The reply turn was interrupted')
   expect(noticeTitle(reply)).toBe('No reply from task agent · T2')
+})
+
+it('tells a question that a stop left without a reply in the words of the page', async () => {
+  const reply = { workflow_id: 'w1', version: 1, task: 2, title: 'Login', attempt_id: 'a3',
+    message: 'Why?', reply: null, reason: "Core's own words", stopped: true }
+  const host = await draw(notice('raw prompt', reply as unknown as AttemptNotice))
+  expect(host.textContent).toContain('You stopped the agent')
+  expect(host.textContent).not.toContain("Core's own words")
 })
 
 it('a_notice_draws_as_an_activity_item_not_a_bubble', async () => {

@@ -9,6 +9,7 @@ import { useMoment } from '../moment'
 import { Sentence } from '../sentence'
 import { type Look, TONE_CLASS } from '../task-state'
 import { LookIcon } from '../task-state-mark'
+import { WitnessLine } from '../witness-line'
 import type { CheckRow, Claim, Proof } from './evidence'
 import { reviewMessages } from './review-messages'
 
@@ -50,7 +51,10 @@ export function ClaimLine({ claim, task }: { claim: Claim; task: number | null }
     : row !== undefined && row.for_task !== task ? <Sentence text={t('checkOfTask')} values={{ task: taskLabel(row.for_task) }} /> : t('checkOf'))
   return (
     <Line look={PROOF_LOOK[claim.proof]} text={text} word={t(`proof_${claim.proof}`)}>
-      {claim.rows.map(check => <CheckFacts key={`${check.for_task}-${check.id}`} check={check} />)}
+      {claim.rows.map(check => <div key={`${check.for_task}-${check.id}`} className="space-y-1">
+        <CheckFacts check={check} />
+        <WitnessLine check={check} />
+      </div>)}
       {claim.missing.length > 0 && <p className="text-xs text-muted-foreground"><Sentence text={t('noRow')} values={{ checks: claim.missing.join(', ') }} /></p>}
     </Line>
   )

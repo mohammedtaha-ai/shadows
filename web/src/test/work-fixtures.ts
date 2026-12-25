@@ -29,7 +29,7 @@ export const preparedFixture = (over: Partial<Prepared> = {}): Prepared => ({
 export const checkFixture = (id: string, over: Partial<CheckResult> = {}): CheckResult => ({
   for_task: 1, id, by_shadows: false, run: ['npm', 'test', id], folder: null, reported: null, reported_note: null,
   outcome: 'passed', matches: null, exit_code: 0, proved_nothing: false, checked_commit: 'same',
-  head_before: 'bbbbbbbbbbbb', head_after: 'bbbbbbbbbbbb', output: null, truncated: false, basis: null,
+  head_before: 'bbbbbbbbbbbb', head_after: 'bbbbbbbbbbbb', output: null, truncated: false, basis: null, witness: null,
   started_at: '2026-12-24T11:00:00Z', finished_at: '2026-12-24T11:01:00Z', ...over,
 })
 
