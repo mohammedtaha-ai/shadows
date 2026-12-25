@@ -672,6 +672,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/said": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What people and agents wrote that holds the words, in every conversation that can be opened.
+         *     It reads the newest for a moment, and says where to go on.
+         */
+        get: operations["said"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desktop/browser": {
         parameters: {
             query?: never;
@@ -3593,6 +3613,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{id}/tasks/{task}/tier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets how much care a task needs, for this version and the later ones that carry the task. A
+         *     lower choice stops holding when the task's paths come to mean more than the person saw.
+         */
+        put: operations["set_tier"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflows/{workflow}/recheck": {
         parameters: {
             query?: never;
@@ -3708,6 +3748,26 @@ export interface paths {
         get?: never;
         /** Saves the executor choice for this task on the newest version. */
         put: operations["set_executor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What stands behind each acceptance item of the task now: the newest result of each check,
+         *     compared with the files as they stand. It runs no check.
+         */
+        get: operations["proof"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3839,8 +3899,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Stops the work's agent and removes its folder and branch. What was nowhere else is kept under a reference of
-         *     the repository, which the answer names.
+         * Stops the work's agent and removes its folder and branch. What was nowhere else is kept
+         *     under a reference of the repository, which the answer names.
          */
         delete: operations["delete_work"];
         options?: never;
@@ -3899,6 +3959,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/works/{work}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The person's word that a work they took over is ready. Its result is the last commit of its
+         *     branch, with what they had not committed in it under their name. The task stays as it is
+         *     marked, and the checks run on the result when it is accepted.
+         */
+        post: operations["make_work_ready"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/works/{work}/reject": {
         parameters: {
             query?: never;
@@ -3942,7 +4023,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Leaves a work to the person: its agent is stopped, and `folder` is where they go on. */
+        /**
+         * Leaves a work to the person: its agent is stopped, and `folder` is where they go on. A work
+         *     that was ready is open again, with all that is in it.
+         */
         post: operations["take_over_work"];
         delete?: never;
         options?: never;
@@ -4556,6 +4640,11 @@ export interface components {
             checks?: components["schemas"]["CheckResult"][];
             commit?: string | null;
             conflict?: null | components["schemas"]["TaskConflict"];
+            /**
+             * @description The files its work changed so far, all kept in its own folder, where the next attempt
+             *     goes on; left out of a notice of an attempt in the project's folder.
+             */
+            kept_files?: string[] | null;
             /** @description The attempt carried the task's third and last addition. */
             last_addition: boolean;
             /** @description Uncommitted files left by a Stop or interruption; unknown when git failed. */
@@ -4643,6 +4732,11 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        BesideFile: {
+            /** @description Git's id of its bytes then, or `deleted`. */
+            id: string;
+            path: string;
+        };
         BindingEdit: {
             command_id: string;
             /** Format: int64 */
@@ -4725,10 +4819,59 @@ export interface components {
             change: components["schemas"]["FileChange"];
             path: string;
         };
+        /** @description Why a result has to be checked again. */
+        CheckAged: {
+            kind: components["schemas"]["CheckAgedKind"];
+            /** @description The file that changed; null when it is no file. */
+            path: string | null;
+        };
+        /** @enum {string} */
+        CheckAgedKind: "test" | "written" | "used" | "dependency" | "named" | "values" | "gone";
+        /** @description What a check's result stood on. */
+        CheckBasis: {
+            /**
+             * @description Files in no commit that stood in the folder when it ran, and so were judged with the
+             *     work. At most 20 are named.
+             */
+            beside: components["schemas"]["BesideFile"][];
+            /** @description The commit it ran on. */
+            commit: string;
+            /** Format: int32 */
+            more_beside: number;
+            /** @description What the plan says its output must show and it did not: names of tests, as a rule. */
+            not_shown: string[];
+            /** @description The program that ran, where it was found. */
+            program: string | null;
+            system: string;
+            /** @description The files that hold its tests, as the plan names them. */
+            tests: components["schemas"]["JudgedTest"][];
+            /** @description That commit's files as one id: two commits that hold the same files share it. */
+            tree: string;
+            /** @description Changes when a saved variable or secret does, and tells nothing of it. */
+            values: string;
+        };
         /** @enum {string} */
         CheckOutcome: "passed" | "failed" | "timed_out" | "inconclusive" | "not_run";
+        /** @description One check of the task, by its newest result. */
+        CheckProof: {
+            at: string | null;
+            /** @description The commit it ran on. */
+            commit: string | null;
+            id: string;
+            /**
+             * Format: int32
+             * @description Files it does not stand on that changed since.
+             */
+            others_changed: number;
+            outcome: null | components["schemas"]["CheckOutcome"];
+            ran: null | components["schemas"]["ProofRun"];
+            state: components["schemas"]["ProofState"];
+            /** @description What it stands on and changed since; only when it needs a recheck. */
+            why: components["schemas"]["CheckAged"][];
+        };
         /** @description What the executor reported alongside what Shadows independently observed. */
         CheckResult: {
+            basis: null | components["schemas"]["CheckBasis"];
             /**
              * @description True for a check Shadows runs itself (the contract check), which has no command and
              *     nothing an executor reports.
@@ -4748,9 +4891,9 @@ export interface components {
             outcome?: null | components["schemas"]["CheckOutcome"];
             output?: string | null;
             /**
-             * @description The check judged nothing: its command ended well and ran no test, or it is the
-             *     `contract` check and could not run. Null until it finishes, and for a command recorded
-             *     before Shadows looked.
+             * @description The check judged nothing: its command ended well and ran no test, or did not show that
+             *     the tests the plan names ran; or it is the `contract` check and could not run. Null until
+             *     it finishes, and for a command recorded before Shadows looked.
              */
             proved_nothing: boolean | null;
             reported?: null | components["schemas"]["ReportedOutcome"];
@@ -4774,6 +4917,11 @@ export interface components {
             id: string;
             label: string;
             reason: string | null;
+        };
+        ChooseTier: {
+            /** @description The idempotency key, scoped to the plan version. */
+            command_id: string;
+            tier: null | components["schemas"]["Tier"];
         };
         /** @enum {string} */
         Chooser: "person" | "planner" | "external";
@@ -4873,6 +5021,7 @@ export interface components {
             table: string;
         };
         CombinedCheck: {
+            basis: null | components["schemas"]["CheckBasis"];
             /** Format: int32 */
             exit_code: number | null;
             id: string;
@@ -6311,6 +6460,14 @@ export interface components {
             id: string;
             name: string;
         };
+        ItemProof: {
+            /** @description The checks that prove it, by id; empty when the plan names none. */
+            checks: string[];
+            /** Format: int32 */
+            item: number;
+            state: components["schemas"]["ProofState"];
+            text: string;
+        };
         /** @description An item's trial and what running it here gave. */
         ItemTrial: {
             /** @description Names the content this view shows. A run names it too, so what runs is what was shown. */
@@ -6325,6 +6482,13 @@ export interface components {
             running: boolean;
             trial?: null | components["schemas"]["Trial"];
             tried?: null | components["schemas"]["Tried"];
+        };
+        /** @description A file that holds tests a check ran. */
+        JudgedTest: {
+            by: components["schemas"]["TestWriter"];
+            /** @description The last commit that changed it; null while it is in none. */
+            commit: string | null;
+            path: string;
         };
         Key: {
             id: components["schemas"]["ThreadId"];
@@ -7024,6 +7188,8 @@ export interface components {
             /** @description The facts the conversation draws, as the sender shaped them. */
             card: Record<string, never>;
             executor: null | components["schemas"]["ThreadId"];
+            /** @description It starts no turn: the thread's next one tells it, whoever starts that. */
+            waits?: boolean;
         };
         /** @description The durable operation record; its thread reference is stored as plain text. */
         Operation: {
@@ -7826,6 +7992,17 @@ export interface components {
             image: boolean;
             image_reason?: string | null;
         };
+        /**
+         * @description What ran a check last.
+         * @enum {string}
+         */
+        ProofRun: "attempt" | "recheck" | "closing" | "combined";
+        /**
+         * @description What stands behind an acceptance item or a check, the best first: of an item's checks, the
+         *     worst one is its state.
+         * @enum {string}
+         */
+        ProofState: "proven" | "proven_earlier" | "not_checked" | "needs_recheck" | "could_not_run" | "proved_nothing" | "failed";
         /** @enum {string} */
         ProposalStatus: "Pending" | "Approved" | "Superseded" | "Declined";
         /** @description One outcome of a proposal, with the parts it references. */
@@ -8019,6 +8196,12 @@ export interface components {
              */
             revision: number;
         };
+        ReadyWork: {
+            /** @description The idempotency key. */
+            command_id: string;
+            /** @description The person's own line on what they did; empty for none. */
+            words: string;
+        };
         /** @description Every project at one moment. All times are in Unix seconds. */
         Recent: {
             /** @description The projects as the project list orders them. */
@@ -8040,6 +8223,7 @@ export interface components {
         RecentChange: {
             at: components["schemas"]["StandingPlace"];
             kind: components["schemas"]["ChangeKind"];
+            stands_over: null | components["schemas"]["StandsOver"];
             title: string;
             /**
              * Format: int64
@@ -8325,6 +8509,45 @@ export interface components {
         };
         /** Format: uuid */
         RuntimeInstanceId: string;
+        /**
+         * @description The messages found for some words, the conversation last written in first and its newest
+         *     message first.
+         */
+        Said: {
+            hits: components["schemas"]["SaidHit"][];
+            /**
+             * @description The search ended before the oldest conversation: give this as `from` to go on. Null when
+             *     every one was searched.
+             */
+            next: string | null;
+        };
+        /** @enum {string} */
+        SaidBy: "person" | "agent";
+        /** @description One message that holds the words. */
+        SaidHit: {
+            /** @description The AYLUL agent whose conversation it is; null for a project's own. */
+            agent: string | null;
+            /** @description When it was written. */
+            at: string;
+            by: components["schemas"]["SaidBy"];
+            /** @description The part of it around the words, as it was written. */
+            excerpt: string;
+            /** @description Where the words stand in `excerpt`, in order. */
+            marks: components["schemas"]["SaidMark"][];
+            /** Format: int64 */
+            ordinal: number;
+            project_id: components["schemas"]["ProjectId"];
+            thread_id: components["schemas"]["ThreadId"];
+            /** @description The conversation's title. */
+            title: string;
+        };
+        /** @description A stretch of a text, counted in UTF-16 units as a page counts its strings. */
+        SaidMark: {
+            /** Format: int32 */
+            length: number;
+            /** Format: int32 */
+            start: number;
+        };
         SaveEnvironment: {
             command_id: string;
             content: components["schemas"]["EnvironmentContent"];
@@ -9470,6 +9693,11 @@ export interface components {
             /** Format: int32 */
             task: number;
         };
+        /** @description What each acceptance item of a task has behind it now. */
+        TaskProof: {
+            checks: components["schemas"]["CheckProof"][];
+            items: components["schemas"]["ItemProof"][];
+        };
         /**
          * @description A task as the runs see it: marked done or not, its latest attempt, the
          *     tasks it needs, whether Start may run now, and the model to offer first.
@@ -9515,10 +9743,14 @@ export interface components {
         };
         /** @description The tier of one task of a plan version. */
         TaskTier: {
-            /** @description Why it is not lower; empty for an ordinary task. */
+            chosen: null | components["schemas"]["Tier"];
+            /** @description What the task's paths mean, or the plan's own raise above it. */
+            computed: components["schemas"]["Tier"];
+            /** @description Why `computed` is not lower; empty for an ordinary task. */
             reasons: components["schemas"]["TierReason"][];
             /** Format: int32 */
             task: number;
+            /** @description The one that holds: the person's choice while it stands, else `computed`. */
             tier: components["schemas"]["Tier"];
         };
         TaskUsage: {
@@ -9577,6 +9809,11 @@ export interface components {
         };
         /** @enum {string} */
         TestRefusal: "key_refused" | "unreachable" | "unexpected";
+        /**
+         * @description Who last changed a test: a test its own worker wrote says less than one that was there.
+         * @enum {string}
+         */
+        TestWriter: "before" | "work" | "person" | "unknown";
         /** @enum {string} */
         Theme: "dark" | "light" | "system";
         ThreadEntry: {
@@ -9640,7 +9877,7 @@ export interface components {
          * @description Why a task stands in its tier.
          * @enum {string}
          */
-        TierRule: "only_words" | "sensitive" | "agent_instructions" | "stored_data" | "access" | "money" | "dependencies" | "api_contract" | "whole_project" | "used_by_task" | "asked";
+        TierRule: "only_words" | "sensitive" | "agent_instructions" | "stored_data" | "access" | "money" | "dependencies" | "api_contract" | "whole_project" | "used_by_task" | "asked" | "removed";
         TodoItem: {
             content: string;
             status: components["schemas"]["TodoStatus"];
@@ -10085,6 +10322,7 @@ export interface components {
             /** @description The project's folder inside the workspace: where the work's sessions, tools and checks run. */
             folder: string;
             id: components["schemas"]["WorkspaceId"];
+            made_ready: null | components["schemas"]["WorkMadeReady"];
             /**
              * Format: int64
              * @description The project's workspaces are numbered in the order they were made.
@@ -10103,6 +10341,11 @@ export interface components {
             result_tree: string | null;
             stands_on: components["schemas"]["WorkspaceId"][];
             state: components["schemas"]["WorkState"];
+            /**
+             * @description In the person's hands since then; null while an agent has it, and again once one goes on
+             *     in it.
+             */
+            taken_over_at: string | null;
             updated_at: string;
         };
         /** @description A result the person accepted although checks did not pass on it. It stays so for good. */
@@ -10201,6 +10444,12 @@ export interface components {
             /** @enum {string} */
             kind: "failed";
             message: string;
+        };
+        /** @description The person's own word that a work they took over is ready. The task's done mark is another. */
+        WorkMadeReady: {
+            at: string;
+            /** @description Their line on what they did; empty when they wrote none. */
+            words: string;
         };
         /**
          * @description Where an agent's files go.
@@ -10332,6 +10581,12 @@ export interface components {
         } | {
             /** @enum {string} */
             rule: "done_over_failure";
+        };
+        /** @description A work the person made ready, and what of its folder is not in the result. */
+        WorkReady: {
+            /** @description The files and folders Git ignores in the work's folder: they are not taken. */
+            not_taken: string[];
+            work: components["schemas"]["Work"];
         };
         /** @description A command on a work that was refused, with nothing changed. */
         WorkRefusal: {
@@ -13210,6 +13465,65 @@ export interface operations {
             };
             /** @description Shadows is busy; retry after Retry-After */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    said: {
+        parameters: {
+            query: {
+                /** @description What to look for: a message must hold every word of it. At least two letters. */
+                words: string;
+                /** @description The `next` of the answer before, to go on from there. */
+                from?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Said"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description INVALID_COMMAND */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24610,6 +24924,89 @@ export interface operations {
             };
         };
     };
+    set_tier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The plan version */
+                id: components["schemas"]["WorkflowId"];
+                /** @description The task's number */
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseTier"];
+            };
+        };
+        responses: {
+            /** @description The task's tier as it stands now, also for a repeated command */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTier"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such plan version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description COMMAND_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such task in the version, or the plan is archived */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     last_recheck: {
         parameters: {
             query?: never;
@@ -25082,6 +25479,59 @@ export interface operations {
             };
             /** @description Shadows is busy; retry after Retry-After */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The plan version */
+                workflow: components["schemas"]["WorkflowId"];
+                /** @description Its version number */
+                version: number;
+                /** @description The task's number */
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskProof"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25848,6 +26298,86 @@ export interface operations {
             };
             /** @description STORAGE_UNAVAILABLE */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    make_work_ready: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The work */
+                work: components["schemas"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadyWork"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkReady"];
+                };
+            };
+            /** @description no such work */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description refused: `not_taken_over` when an agent has it, `empty_result` when nothing in it changed; an `ErrorBody` when it is COMMAND_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkRefusal"];
+                };
+            };
+            /** @description INVALID_COMMAND: more than one line */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2159,6 +2159,16 @@
               }
             ]
           },
+          "kept_files": {
+            "description": "The files its work changed so far, all kept in its own folder, where the next attempt\ngoes on; left out of a notice of an attempt in the project's folder.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "last_addition": {
             "description": "The attempt carried the task's third and last addition.",
             "type": "boolean"
@@ -2457,6 +2467,22 @@
           "version",
           "parts",
           "rules"
+        ],
+        "type": "object"
+      },
+      "BesideFile": {
+        "properties": {
+          "id": {
+            "description": "Git's id of its bytes then, or `deleted`.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "id"
         ],
         "type": "object"
       },
@@ -2771,6 +2797,103 @@
         ],
         "type": "object"
       },
+      "CheckAged": {
+        "description": "Why a result has to be checked again.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CheckAgedKind"
+          },
+          "path": {
+            "description": "The file that changed; null when it is no file.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "path"
+        ],
+        "type": "object"
+      },
+      "CheckAgedKind": {
+        "enum": [
+          "test",
+          "written",
+          "used",
+          "dependency",
+          "named",
+          "values",
+          "gone"
+        ],
+        "type": "string"
+      },
+      "CheckBasis": {
+        "description": "What a check's result stood on.",
+        "properties": {
+          "beside": {
+            "description": "Files in no commit that stood in the folder when it ran, and so were judged with the\nwork. At most 20 are named.",
+            "items": {
+              "$ref": "#/components/schemas/BesideFile"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "description": "The commit it ran on.",
+            "type": "string"
+          },
+          "more_beside": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "not_shown": {
+            "description": "What the plan says its output must show and it did not: names of tests, as a rule.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "program": {
+            "description": "The program that ran, where it was found.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "system": {
+            "type": "string"
+          },
+          "tests": {
+            "description": "The files that hold its tests, as the plan names them.",
+            "items": {
+              "$ref": "#/components/schemas/JudgedTest"
+            },
+            "type": "array"
+          },
+          "tree": {
+            "description": "That commit's files as one id: two commits that hold the same files share it.",
+            "type": "string"
+          },
+          "values": {
+            "description": "Changes when a saved variable or secret does, and tells nothing of it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "tree",
+          "beside",
+          "more_beside",
+          "tests",
+          "not_shown",
+          "program",
+          "values",
+          "system"
+        ],
+        "type": "object"
+      },
       "CheckOutcome": {
         "enum": [
           "passed",
@@ -2781,9 +2904,88 @@
         ],
         "type": "string"
       },
+      "CheckProof": {
+        "description": "One check of the task, by its newest result.",
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "description": "The commit it ran on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "others_changed": {
+            "description": "Files it does not stand on that changed since.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckOutcome"
+              }
+            ]
+          },
+          "ran": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProofRun"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProofState"
+          },
+          "why": {
+            "description": "What it stands on and changed since; only when it needs a recheck.",
+            "items": {
+              "$ref": "#/components/schemas/CheckAged"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "ran",
+          "outcome",
+          "commit",
+          "at",
+          "why",
+          "others_changed"
+        ],
+        "type": "object"
+      },
       "CheckResult": {
         "description": "What the executor reported alongside what Shadows independently observed.",
         "properties": {
+          "basis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckBasis",
+                "description": "What the result stood on. Null until the check finishes, for one that did not begin, for\nthe `contract` check, and for one recorded before Shadows kept it."
+              }
+            ]
+          },
           "by_shadows": {
             "description": "True for a check Shadows runs itself (the contract check), which has no command and\nnothing an executor reports.",
             "type": "boolean"
@@ -2861,7 +3063,7 @@
             ]
           },
           "proved_nothing": {
-            "description": "The check judged nothing: its command ended well and ran no test, or it is the\n`contract` check and could not run. Null until it finishes, and for a command recorded\nbefore Shadows looked.",
+            "description": "The check judged nothing: its command ended well and ran no test, or did not show that\nthe tests the plan names ran; or it is the `contract` check and could not run. Null until\nit finishes, and for a command recorded before Shadows looked.",
             "type": [
               "boolean",
               "null"
@@ -2906,7 +3108,8 @@
           "run",
           "proved_nothing",
           "checked_commit",
-          "truncated"
+          "truncated",
+          "basis"
         ],
         "type": "object"
       },
@@ -2949,6 +3152,30 @@
           "description",
           "enabled",
           "reason"
+        ],
+        "type": "object"
+      },
+      "ChooseTier": {
+        "properties": {
+          "command_id": {
+            "description": "The idempotency key, scoped to the plan version.",
+            "type": "string"
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Tier",
+                "description": "Null gives the task back to what Shadows reads from its paths."
+              }
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "tier"
         ],
         "type": "object"
       },
@@ -3294,6 +3521,17 @@
       },
       "CombinedCheck": {
         "properties": {
+          "basis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckBasis",
+                "description": "Null in a run from before it was kept."
+              }
+            ]
+          },
           "exit_code": {
             "format": "int32",
             "type": [
@@ -3347,7 +3585,8 @@
           "proved_nothing",
           "exit_code",
           "output",
-          "truncated"
+          "truncated",
+          "basis"
         ],
         "type": "object"
       },
@@ -8325,6 +8564,35 @@
         ],
         "type": "object"
       },
+      "ItemProof": {
+        "properties": {
+          "checks": {
+            "description": "The checks that prove it, by id; empty when the plan names none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "item": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProofState"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "text",
+          "state",
+          "checks"
+        ],
+        "type": "object"
+      },
       "ItemTrial": {
         "description": "An item's trial and what running it here gave.",
         "properties": {
@@ -8373,6 +8641,30 @@
         "required": [
           "digest",
           "running"
+        ],
+        "type": "object"
+      },
+      "JudgedTest": {
+        "description": "A file that holds tests a check ran.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/TestWriter"
+          },
+          "commit": {
+            "description": "The last commit that changed it; null while it is in none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "commit",
+          "by"
         ],
         "type": "object"
       },
@@ -11061,6 +11353,10 @@
                 "description": "The executor's thread, its identity; `null` when Shadows sends it."
               }
             ]
+          },
+          "waits": {
+            "description": "It starts no turn: the thread's next one tells it, whoever starts that.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14039,6 +14335,29 @@
         ],
         "type": "object"
       },
+      "ProofRun": {
+        "description": "What ran a check last.",
+        "enum": [
+          "attempt",
+          "recheck",
+          "closing",
+          "combined"
+        ],
+        "type": "string"
+      },
+      "ProofState": {
+        "description": "What stands behind an acceptance item or a check, the best first: of an item's checks, the\nworst one is its state.",
+        "enum": [
+          "proven",
+          "proven_earlier",
+          "not_checked",
+          "needs_recheck",
+          "could_not_run",
+          "proved_nothing",
+          "failed"
+        ],
+        "type": "string"
+      },
       "ProposalStatus": {
         "enum": [
           "Pending",
@@ -14751,6 +15070,23 @@
         ],
         "type": "object"
       },
+      "ReadyWork": {
+        "properties": {
+          "command_id": {
+            "description": "The idempotency key.",
+            "type": "string"
+          },
+          "words": {
+            "description": "The person's own line on what they did; empty for none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "words"
+        ],
+        "type": "object"
+      },
       "Recent": {
         "description": "Every project at one moment. All times are in Unix seconds.",
         "properties": {
@@ -14795,6 +15131,17 @@
           "kind": {
             "$ref": "#/components/schemas/ChangeKind"
           },
+          "stands_over": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StandsOver",
+                "description": "What a done task's mark stands over; null for every other kind."
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -14808,6 +15155,7 @@
           "kind",
           "title",
           "when",
+          "stands_over",
           "at"
         ],
         "type": "object"
@@ -15730,6 +16078,112 @@
       "RuntimeInstanceId": {
         "format": "uuid",
         "type": "string"
+      },
+      "Said": {
+        "description": "The messages found for some words, the conversation last written in first and its newest\nmessage first.",
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SaidHit"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The search ended before the oldest conversation: give this as `from` to go on. Null when\nevery one was searched.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hits",
+          "next"
+        ],
+        "type": "object"
+      },
+      "SaidBy": {
+        "enum": [
+          "person",
+          "agent"
+        ],
+        "type": "string"
+      },
+      "SaidHit": {
+        "description": "One message that holds the words.",
+        "properties": {
+          "agent": {
+            "description": "The AYLUL agent whose conversation it is; null for a project's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "description": "When it was written.",
+            "type": "string"
+          },
+          "by": {
+            "$ref": "#/components/schemas/SaidBy"
+          },
+          "excerpt": {
+            "description": "The part of it around the words, as it was written.",
+            "type": "string"
+          },
+          "marks": {
+            "description": "Where the words stand in `excerpt`, in order.",
+            "items": {
+              "$ref": "#/components/schemas/SaidMark"
+            },
+            "type": "array"
+          },
+          "ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          },
+          "title": {
+            "description": "The conversation's title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "thread_id",
+          "title",
+          "agent",
+          "ordinal",
+          "by",
+          "at",
+          "excerpt",
+          "marks"
+        ],
+        "type": "object"
+      },
+      "SaidMark": {
+        "description": "A stretch of a text, counted in UTF-16 units as a page counts its strings.",
+        "properties": {
+          "length": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "length"
+        ],
+        "type": "object"
       },
       "SaveEnvironment": {
         "properties": {
@@ -19779,6 +20233,28 @@
         ],
         "type": "object"
       },
+      "TaskProof": {
+        "description": "What each acceptance item of a task has behind it now.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckProof"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemProof"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "checks"
+        ],
+        "type": "object"
+      },
       "TaskRun": {
         "description": "A task as the runs see it: marked done or not, its latest attempt, the\ntasks it needs, whether Start may run now, and the model to offer first.",
         "properties": {
@@ -19947,8 +20423,23 @@
       "TaskTier": {
         "description": "The tier of one task of a plan version.",
         "properties": {
+          "chosen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Tier",
+                "description": "The person's own choice. A lower one stops holding when `computed` rises above what they\nsaw, and is still named here."
+              }
+            ]
+          },
+          "computed": {
+            "$ref": "#/components/schemas/Tier",
+            "description": "What the task's paths mean, or the plan's own raise above it."
+          },
           "reasons": {
-            "description": "Why it is not lower; empty for an ordinary task.",
+            "description": "Why `computed` is not lower; empty for an ordinary task.",
             "items": {
               "$ref": "#/components/schemas/TierReason"
             },
@@ -19960,12 +20451,15 @@
             "type": "integer"
           },
           "tier": {
-            "$ref": "#/components/schemas/Tier"
+            "$ref": "#/components/schemas/Tier",
+            "description": "The one that holds: the person's choice while it stands, else `computed`."
           }
         },
         "required": [
           "task",
           "tier",
+          "computed",
+          "chosen",
           "reasons"
         ],
         "type": "object"
@@ -20131,6 +20625,16 @@
           "key_refused",
           "unreachable",
           "unexpected"
+        ],
+        "type": "string"
+      },
+      "TestWriter": {
+        "description": "Who last changed a test: a test its own worker wrote says less than one that was there.",
+        "enum": [
+          "before",
+          "work",
+          "person",
+          "unknown"
         ],
         "type": "string"
       },
@@ -20337,7 +20841,8 @@
           "api_contract",
           "whole_project",
           "used_by_task",
-          "asked"
+          "asked",
+          "removed"
         ],
         "type": "string"
       },
@@ -21965,6 +22470,17 @@
           "id": {
             "$ref": "#/components/schemas/WorkspaceId"
           },
+          "made_ready": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkMadeReady",
+                "description": "The person made the result ready themselves; null for one an agent reported."
+              }
+            ]
+          },
           "number": {
             "description": "The project's workspaces are numbered in the order they were made.",
             "format": "int64",
@@ -22012,6 +22528,13 @@
           "state": {
             "$ref": "#/components/schemas/WorkState"
           },
+          "taken_over_at": {
+            "description": "In the person's hands since then; null while an agent has it, and again once one goes on\nin it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "updated_at": {
             "type": "string"
           }
@@ -22032,6 +22555,8 @@
           "reason",
           "applied_commit",
           "accepted_over",
+          "taken_over_at",
+          "made_ready",
           "deleted",
           "created_at",
           "updated_at"
@@ -22383,6 +22908,23 @@
             "type": "object"
           }
         ]
+      },
+      "WorkMadeReady": {
+        "description": "The person's own word that a work they took over is ready. The task's done mark is another.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "words": {
+            "description": "Their line on what they did; empty when they wrote none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "at"
+        ],
+        "type": "object"
       },
       "WorkMode": {
         "description": "Where an agent's files go.",
@@ -22892,6 +23434,26 @@
             "type": "object"
           }
         ]
+      },
+      "WorkReady": {
+        "description": "A work the person made ready, and what of its folder is not in the result.",
+        "properties": {
+          "not_taken": {
+            "description": "The files and folders Git ignores in the work's folder: they are not taken.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work"
+          }
+        },
+        "required": [
+          "work",
+          "not_taken"
+        ],
+        "type": "object"
       },
       "WorkRefusal": {
         "description": "A command on a work that was refused, with nothing changed.",
@@ -26872,6 +27434,88 @@
         "summary": "Switches a server off, or back on. Shadows' code answers get worse without it.",
         "tags": [
           "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/conversations/said": {
+      "get": {
+        "operationId": "said",
+        "parameters": [
+          {
+            "description": "What to look for: a message must hold every word of it. At least two letters.",
+            "in": "query",
+            "name": "words",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next` of the answer before, to go on from there.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Said"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What people and agents wrote that holds the words, in every conversation that can be opened.\nIt reads the newest for a moment, and says where to go on.",
+        "tags": [
+          "threads"
         ],
         "x-shadows-timeout-ms": 35000
       }
@@ -42338,6 +42982,120 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/workflows/{id}/tasks/{task}/tier": {
+      "put": {
+        "operationId": "set_tier",
+        "parameters": [
+          {
+            "description": "The plan version",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "description": "The task's number",
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseTier"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskTier"
+                }
+              }
+            },
+            "description": "The task's tier as it stands now, also for a repeated command"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such plan version"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "COMMAND_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such task in the version, or the plan is archived"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Sets how much care a task needs, for this version and the later ones that carry the task. A\nlower choice stops holding when the task's paths come to mean more than the person saw.",
+        "tags": [
+          "workflows"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/workflows/{workflow}/recheck": {
       "get": {
         "operationId": "last_recheck",
@@ -43067,6 +43825,90 @@
           }
         },
         "summary": "Saves the executor choice for this task on the newest version.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/proof": {
+      "get": {
+        "operationId": "proof",
+        "parameters": [
+          {
+            "description": "The plan version",
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "description": "Its version number",
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The task's number",
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskProof"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What stands behind each acceptance item of the task now: the newest result of each check,\ncompared with the files as they stand. It runs no check.",
         "tags": [
           "runs"
         ],
@@ -43831,7 +44673,7 @@
             "description": "The request ran past its deadline"
           }
         },
-        "summary": "Stops the work's agent and removes its folder and branch. What was nowhere else is kept under a reference of\nthe repository, which the answer names.",
+        "summary": "Stops the work's agent and removes its folder and branch. What was nowhere else is kept\nunder a reference of the repository, which the answer names.",
         "tags": [
           "works"
         ],
@@ -44133,6 +44975,109 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/works/{work}/ready": {
+      "post": {
+        "operationId": "make_work_ready",
+        "parameters": [
+          {
+            "description": "The work",
+            "in": "path",
+            "name": "work",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadyWork"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkReady"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such work"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRefusal"
+                }
+              }
+            },
+            "description": "refused: `not_taken_over` when an agent has it, `empty_result` when nothing in it changed; an `ErrorBody` when it is COMMAND_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: more than one line"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The person's word that a work they took over is ready. Its result is the last commit of its\nbranch, with what they had not committed in it under their name. The task stays as it is\nmarked, and the checks run on the result when it is accepted.",
+        "tags": [
+          "works"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/works/{work}/reject": {
       "post": {
         "operationId": "reject_work",
@@ -44415,7 +45360,7 @@
             "description": "The request ran past its deadline"
           }
         },
-        "summary": "Leaves a work to the person: its agent is stopped, and `folder` is where they go on.",
+        "summary": "Leaves a work to the person: its agent is stopped, and `folder` is where they go on. A work\nthat was ready is open again, with all that is in it.",
         "tags": [
           "works"
         ],
