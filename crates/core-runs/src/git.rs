@@ -4,6 +4,7 @@
 //! no shell between. Paths are relative to the project folder, with `/`.
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use shadows_process::{ProcessSpec, spawn};
@@ -12,6 +13,38 @@ use tokio::io::AsyncReadExt;
 pub(crate) struct Git {
     root: PathBuf,
 }
+
+/// Where Shadows' git looks for hooks: an empty folder of its own, new in each run of the
+/// program, so nothing that ran before knew its name.
+static NO_HOOKS: LazyLock<String> = LazyLock::new(|| {
+    let folder = format!("shadows-no-hooks-{}", uuid::Uuid::new_v4());
+    let folder = std::env::temp_dir().join(folder);
+    // Git reads a relative one from the repository, which could hold it.
+    let folder = std::path::absolute(&folder).unwrap_or(folder);
+    // Not made, it holds no hook all the same.
+    let _ = std::fs::create_dir(&folder);
+    format!("core.hooksPath={}", folder.display())
+});
+
+/// Before every call: none of the programs a repository's configuration can name for git to
+/// start by itself. An agent can write that configuration, and a commit of Shadows' runs
+/// outside every permission the agent has.
+const NO_PROGRAMS: [&str; 13] = [
+    "core.fsmonitor=false",
+    "commit.gpgsign=false",
+    // A hook named in the configuration runs whatever `core.hooksPath` is.
+    "hook.applypatch-msg.enabled=false",
+    "hook.commit-msg.enabled=false",
+    "hook.post-checkout.enabled=false",
+    "hook.post-commit.enabled=false",
+    "hook.post-index-change.enabled=false",
+    "hook.post-merge.enabled=false",
+    "hook.pre-auto-gc.enabled=false",
+    "hook.pre-commit.enabled=false",
+    "hook.pre-merge-commit.enabled=false",
+    "hook.prepare-commit-msg.enabled=false",
+    "hook.reference-transaction.enabled=false",
+];
 
 /// How many paths one call names: Windows bounds a command line's length.
 const AT_ONCE: usize = 100;
@@ -89,6 +122,9 @@ impl Git {
         vars.push(("GIT_TERMINAL_PROMPT".into(), "0".into()));
         vars.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
         let mut argv = vec!["--literal-pathspecs".to_string()];
+        for setting in std::iter::once(NO_HOOKS.as_str()).chain(NO_PROGRAMS) {
+            argv.extend(["-c".to_string(), setting.to_string()]);
+        }
         argv.extend(args.iter().map(|a| a.to_string()));
         let mut handle = spawn(ProcessSpec {
             executable: PathBuf::from("git"),
@@ -480,7 +516,7 @@ impl Git {
         let mut differ = HashSet::new();
         for chunk in paths.chunks(AT_ONCE) {
             let mut args = vec!["diff", "--name-only", "-z", "--no-ext-diff"];
-            args.extend(["--no-renames", "--relative", "--"]);
+            args.extend(["--no-textconv", "--no-renames", "--relative", "--"]);
             args.extend(chunk.iter().map(String::as_str));
             let out = self.run_with(&args, index).await?;
             let names = String::from_utf8_lossy(&out).into_owned();

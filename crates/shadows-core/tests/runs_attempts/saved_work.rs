@@ -118,6 +118,42 @@ async fn a_stopped_attempt_saves_only_its_own_files() {
     f.finish().await;
 }
 
+/// A repository names programs for git in three ways: a hook file, a hook in its configuration
+/// and a file watcher. The commit Shadows makes of an attempt's files starts none of them.
+#[tokio::test]
+async fn a_save_runs_no_hook_the_repository_holds() {
+    let (f, id) = at_work().await;
+    let ran = f.root.join(".git").join("ran.txt");
+    let plant = |name: &str| format!("echo {name} >> \"{}\"", ran.to_string_lossy());
+    for event in ["reference-transaction", "post-index-change"] {
+        let hook = f.root.join(".git").join("hooks").join(event);
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        std::fs::write(&hook, format!("#!/bin/sh\n{}\n", plant(event))).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    f.git(&["config", "hook.planted.event", "reference-transaction"]);
+    f.git(&["config", "hook.planted.command", &plant("configured")]);
+    f.git(&["config", "core.fsmonitor", &plant("watcher")]);
+    let _ = std::fs::remove_file(&ran);
+    f.put("web/a.txt", "changed\n");
+
+    f.core.runs().stop(&id).await.unwrap();
+
+    assert_eq!(std::fs::read_to_string(&ran).ok(), None);
+    // The person's own git still runs them, so they were there to run.
+    assert_eq!(saved_text(&f, &id, "", "web/a.txt"), "changed\n");
+    f.git(&["update-ref", "refs/heads/other", "HEAD"]);
+    f.git(&["status"]);
+    let theirs = std::fs::read_to_string(&ran).unwrap();
+    assert!(theirs.contains("reference-transaction"), "{theirs}");
+    assert!(theirs.contains("watcher"), "{theirs}");
+    f.finish().await;
+}
+
 #[tokio::test]
 async fn a_failed_turn_saves_its_files_too() {
     let f = fixture().await;

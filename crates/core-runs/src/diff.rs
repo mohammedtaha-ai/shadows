@@ -94,6 +94,7 @@ impl Runs {
                     "--format=",
                     "--no-color",
                     "--no-ext-diff",
+                    "--no-textconv",
                     "--no-renames",
                     &commit,
                     "--",
