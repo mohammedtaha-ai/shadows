@@ -6,6 +6,7 @@ import type { Attempt } from '@/api/command-id'
 import { ApiError, uncertain } from '@/api/error'
 import { dropMarks } from '@/app/page-marks'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
+import { receiveFirst } from './unsent-message'
 
 export interface PendingAnchor {
   readonly value: ThreadPlanningAnchor
@@ -47,6 +48,8 @@ export function carrySend(threadId: string, send: CarriedSend): void {
   // The message carries its page marks in its words and images from here on.
   if (send.text !== '') dropMarks()
   carried.set(threadId, send)
+  // In its conversation's box at once: a reload before the person opens it must find the words.
+  receiveFirst(threadId, send)
   if (send.anchor !== undefined) anchorListeners.forEach(listener => listener())
 }
 

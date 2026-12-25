@@ -24,7 +24,6 @@ import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 import { ComposerTools } from './composer-tools'
 import { FocusChip, type PointedTask } from './focus-chip'
-import { keepText } from './kept-drafts'
 import { type SessionCommand, sessionCommand } from './session-commands'
 import { slashMatches } from './slash-filter'
 import { SlashMenu } from './slash-menu'
@@ -135,10 +134,8 @@ export function Composer({
   const threadId = 'threadId' in to ? to.threadId : null
   const companionProblem=useCompanionSendProblem(threadId)
   const place = 'draft' in to ? to.place : null
-  const { message: unsentMessage, text: prompt, setText: setPrompt, planId: continuedPlan, clearPlan } = useUnsentMessage(threadId, place, carried)
-  useEffect(() => {
-    if (place !== null) keepText(place, prompt)
-  }, [place, prompt])
+  const { message: unsentMessage, text: prompt, setText: setPrompt, planId: continuedPlan, clearPlan, setPictures, kept } =
+    useUnsentMessage(threadId, place, carried)
   const unsent = useUnsentWords(prompt, setPrompt, unsentMessage.waiting)
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
   const planId = 'draft' in to ? to.planId : continuedPlan
@@ -151,7 +148,11 @@ export function Composer({
   const { deliver, clearAttempt, sending, inFlight, boxInFlight, error: sendError, anchorRecovery } = useSend({
     to, threadId, running, unsent: unsentMessage, keep: unsent.keep,
     imagesChanged: () => imagesChanged(),
-    dropImages: sent => dropImages(sent),
+    dropImages: sent => {
+      dropImages(sent)
+      // Also when the person left meanwhile, and no page counts them any more.
+      if (threadId !== null) setPictures(0)
+    },
     clearPrompt: ({ words, spoken }) => {
       if (spoken) unsent.sent(words)
       // What joined the box while its text was on its way is not sent yet.
@@ -186,8 +187,8 @@ export function Composer({
       return
     }
     const text = `/${command.name} `
-    clearAttempt()
     setPrompt(text)
+    clearAttempt()
     setHint(command.hint === null ? null : { text, hint: command.hint })
   }
   /** Answers whether the command was carried out; the box is emptied only of one typed there. */
@@ -207,9 +208,11 @@ export function Composer({
   }
 
   const choices = session.state === 'ready' ? session.choices : null
-  const { images, imageReason, filePicker, add: addImages, pick: pickPhotos, retry, remove, drop: dropImages, imagesChanged } = useImages(
-    choices, threadId, boxInFlight, clearAttempt, setCarriedError, carried?.images,
+  const { images, missing, imageReason, filePicker, add: addImages, pick: pickPhotos, retry, remove, drop: dropImages, imagesChanged } = useImages(
+    choices, threadId, boxInFlight, clearAttempt, setCarriedError, carried?.images, unsentMessage.pictures,
   )
+  const pictures = images.length || missing
+  useEffect(() => setPictures(pictures), [setPictures, pictures])
   const busy = sending || running !== null
   const { settings, note, choose: chooseSetting, switching, error: settingsError, resetError: resetSettingsError } =
     useSessionSettings(choices, busy, threadId, clearAttempt, threadId === null ? harness : undefined)
@@ -288,8 +291,8 @@ export function Composer({
 
   const dictation = useDictation((words, send) => {
     const text = prompt.trim() === '' ? words : `${prompt.trimEnd()} ${words}`
-    clearAttempt()
     setPrompt(text)
+    clearAttempt()
     setDismissed(text)
     if (send) submit(false, text)
     else requestAnimationFrame(() => messageBox.current?.focus())
@@ -366,9 +369,9 @@ export function Composer({
                 addImages(files)
               },
               onChange: e => {
+                setPrompt(e.target.value)
                 clearAttempt()
                 setSlashFromMenu(false)
-                setPrompt(e.target.value)
                 // Any change reopens a dismissed menu if the text still qualifies.
                 setHighlighted(0)
                 setDismissed(null)
@@ -485,6 +488,8 @@ export function Composer({
           onOpened={setOpened}
         />
         {error !== null && <ErrorLine error={error} />}
+        {missing > 0 && <p role="status" className="text-xs text-muted-foreground">{t('picturesNotKept')}</p>}
+        {!kept && prompt !== '' && <p role="status" className="text-xs text-muted-foreground">{t('wordsNotKept')}</p>}
         {local.problem !== null && (
           <p role="status" className="text-xs text-muted-foreground">{t(local.problem === 'refused' ? 'micRefused' : 'dictationFailed')}</p>
         )}

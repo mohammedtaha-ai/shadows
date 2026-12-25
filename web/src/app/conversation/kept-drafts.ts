@@ -1,71 +1,104 @@
 // One job: what a person wrote in a draft they left, until they come back to it.
 //
-// Held in this tab's memory and nowhere else: an unsent message may name things
-// the person would not write to disk. Each draft has its own place — its project
-// or agent, with the plan, anchor or screens it is about — and only that place
-// gets it back. A send takes the text away as it starts, so what was sent never
-// returns; a send that made no thread puts it back.
+// Each draft has its own place — its project or agent, with the plan, anchor or screens it is about —
+// and only that place gets it back, also after a reload (kept-words.ts says why it is on disk). A send
+// takes the text away as it starts, so what was sent never returns; a send that made no thread puts it
+// back. A reload that cuts a send finds the text too, with the send's commands: nobody knows then
+// whether it arrived, and sent again it is the same message.
 
 import { useSyncExternalStore } from 'react'
-import type { ScreenScope } from '@/api/design-targets'
+import type { Attempt } from '@/api/command-id'
+import { type DraftChoices, type KeptWords, type Written, readWords, watchWords, writeWords } from './kept-words'
 
-/** Whom the text is for, so it comes back addressed as it was. */
-export interface DraftChoices {
-  readonly harness: string
-  readonly role: string
-  /** Undefined while the draft follows the screens its link names. */
-  readonly targets: ScreenScope[] | undefined
-}
-
-interface Kept {
-  text: string
-  choices?: DraftChoices
-}
-
-const drafts = new Map<string, Kept>()
+const drafts = new Map<string, KeptWords>()
 /** How often a failed send came back to a place its draft had left. */
 const returns = new Map<string, number>()
 const listeners = new Set<() => void>()
+/** What the open page of a place does when another window changes the draft. */
+const pages = new Map<string, Set<(words: KeptWords | null) => void>>()
 
-/** The draft left at `place`, when it holds text. */
-export function keptDraft(place: string): Readonly<Kept> | undefined {
-  const kept = drafts.get(place)
-  return kept === undefined || kept.text === '' ? undefined : kept
+const recordOf = (place: string) => `draft:${place}`
+const holds = (kept: KeptWords | undefined) => kept !== undefined && (kept.text !== '' || (kept.pictures ?? 0) > 0)
+
+/** The place's record as this window has it, read from the browser once. */
+function at(place: string): KeptWords | undefined {
+  if (!drafts.has(place)) {
+    drafts.set(place, readWords(recordOf(place)) ?? { text: '' })
+    watchWords(recordOf(place), words => {
+      drafts.set(place, words ?? { ...drafts.get(place), text: '', pictures: 0 })
+      pages.get(place)?.forEach(page => page(words))
+    })
+  }
+  return drafts.get(place)
 }
 
-export function keepText(place: string, text: string): void {
-  drafts.set(place, { ...drafts.get(place), text })
+function save(place: string, words: KeptWords): Written {
+  const written = writeWords(recordOf(place), words)
+  drafts.set(place, { ...words, text: written.text })
+  return written
+}
+
+/** The draft left at `place`, when it holds anything. */
+export function keptDraft(place: string): KeptWords | undefined {
+  const kept = at(place)
+  return holds(kept) ? kept : undefined
+}
+
+/** Answers what now stands there, or `null` when that is what stood. */
+export function keepText(place: string, text: string): Written | null {
+  const before = at(place)
+  if (before?.text === text) return null
+  // Changed words are another message. The conversation a lost answer may have made is still theirs,
+  // until they are cleared.
+  return save(place, { ...before, text, pending: undefined, create: text === '' ? undefined : before?.create })
+}
+
+/** How many pictures stand with the words: they are not kept, so a reload has only their number. */
+export function keepPictures(place: string, pictures: number): void {
+  const before = at(place)
+  if ((before?.pictures ?? 0) !== pictures) save(place, { ...before, text: before?.text ?? '', pictures })
 }
 
 export function keepChoices(place: string, choices: DraftChoices): void {
-  drafts.set(place, { text: '', ...drafts.get(place), choices })
+  const next = { ...at(place), text: at(place)?.text ?? '', choices }
+  drafts.set(place, next)
+  if (holds(next)) save(place, next)
 }
 
 /** Readdresses the open draft, as when its plan is taken off it. Text already
  * waiting at `to` is kept above it; the answer then is false, and the page must
  * read the draft again. */
 export function moveDraft(from: string, to: string): boolean {
-  const moving = drafts.get(from)
-  drafts.delete(from)
+  const moving = at(from)
   const waiting = keptDraft(to)?.text
-  const text = [waiting, moving?.text].filter(Boolean).join('\n\n')
-  drafts.set(to, { ...moving, text })
+  save(from, { text: '' })
+  save(to, { ...moving, text: [waiting, moving?.text].filter(Boolean).join('\n\n') })
   return waiting === undefined
 }
 
-/** Takes the draft at `place` for a send. Call the answer when the send made no
+/** Takes the draft at `place` for a send made by `commands`. Call the answer when the send made no
  * thread; `left` when the page it came from is gone. */
-export function takeDraft(place: string): (left: boolean) => void {
-  const taken = drafts.get(place)
-  if (taken !== undefined) drafts.set(place, { ...taken, text: '' })
+export function takeDraft(place: string, commands: { create: Attempt; pending: Attempt } | null = null): (left: boolean) => void {
+  const taken = keptDraft(place)
+  if (taken !== undefined) {
+    save(place, { ...taken, ...commands })
+    // The browser holds it until `draftSent`, for a reload; this window no longer shows it.
+    drafts.set(place, { choices: taken.choices, text: '' })
+  }
   return (left) => {
     // Newer words at the same place win over the ones that failed to leave.
     if (taken === undefined || keptDraft(place) !== undefined) return
-    drafts.set(place, taken)
+    save(place, { ...taken, ...commands })
     if (!left) return
     returns.set(place, (returns.get(place) ?? 0) + 1)
     listeners.forEach((listener) => listener())
   }
+}
+
+/** The words taken from `place` are a conversation's now. Newer ones written there stay. */
+export function draftSent(place: string): void {
+  const kept = at(place)
+  if (!holds(kept)) save(place, { text: '', choices: kept?.choices })
 }
 
 function subscribe(listener: () => void) {
@@ -77,4 +110,11 @@ function subscribe(listener: () => void) {
  * since reopened. Key the draft's page by it. */
 export function useReturnedDrafts(place: string): number {
   return useSyncExternalStore(subscribe, () => returns.get(place) ?? 0)
+}
+
+/** Tells the open page of `place` what another window made of its draft. */
+export function watchDraft(place: string, page: (words: KeptWords | null) => void): () => void {
+  const open = pages.get(place) ?? new Set()
+  pages.set(place, open.add(page))
+  return () => { open.delete(page) }
 }

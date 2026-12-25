@@ -14,6 +14,7 @@ afterEach(() => {
   open?.unmount()
   open = null
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 const draftAnchor: ThreadPlanningAnchor = { kind: 'part', id: 'auth' }

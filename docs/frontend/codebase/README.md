@@ -281,8 +281,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/conversation-header.tsx` | Compact header with persisted role identity | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words in the tab's memory until the person returns | `web/src/app/conversation/contract.yaml` |
-| `web/src/app/conversation/unsent-message.ts` | Holds what an open conversation's message box has unsent, in the tab's memory | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/kept-words.ts` | Unsent words in this browser's storage, one record for each place | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words until the person returns | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/unsent-message.ts` | Holds what an open conversation's message box has unsent | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/project-picker.tsx` | Picks the project a new conversation starts in | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/setting-menu.tsx` | One session setting as a menu | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/composer-tools.tsx` | Controls at the start of the message box's foot | `web/src/app/conversation/contract.yaml` |

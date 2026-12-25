@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 //
-// An unsent draft's words over the real routes: they wait in the tab for their
-// own project, reach no other draft, never come back once sent, and are never
-// written to the browser's storage.
+// An unsent draft's words over the real routes: they wait in this browser for their
+// own project, also through a reload, reach no other draft, and never come back once
+// sent. A reload is the app started again over the same storage.
 
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
@@ -78,8 +78,11 @@ it('switching the project and coming back keeps each project its own words', asy
   await pick(app, 'Demo', 'Second')
   expect(words()).toBe('For the second')
 
-  expect(stored()).not.toContain(WORDS)
-  expect(stored()).not.toContain('For the second')
+  app.unmount()
+  await start('/projects/p1/new')
+  expect(words()).toBe(WORDS)
+  await goTo('/projects/p2/new')
+  expect(words()).toBe('For the second')
   expect(app.calls.filter(call => !call.startsWith('GET '))).toEqual([])
 })
 
@@ -134,6 +137,7 @@ it('what was sent does not come back', async () => {
   typeInto(box()!, WORDS)
   await send(app)
   await until(() => app.path() === '/projects/p1/threads/t1')
+  expect(stored()).not.toContain(WORDS)
   await goTo('/projects/p1/new')
   expect(words()).toBe('')
 })
@@ -155,10 +159,70 @@ it('leaving while it sends does not bring it back, unless no conversation was ma
   expect(app.path()).toBe('/projects/p1/new')
 })
 
-it('a reload starts empty: the words were only in the tab', async () => {
+it('a reload brings the words back to the CLI they were written for', async () => {
   const app = await start('/projects/p1/new')
+  await until(() => app.button('Claude Code') !== undefined)
+  await choose(app, 'Claude Code', 'Codex')
+  await until(() => app.button('Codex') !== undefined)
   typeInto(box()!, WORDS)
   app.unmount()
+  const again = await start('/projects/p1/new')
+  expect(words()).toBe(WORDS)
+  await until(() => again.button('Codex') !== undefined)
+})
+
+it('a reload that cuts the first send brings the words back, and sent again they make one conversation', async () => {
+  const commands = (app: TestApp) => app.bodies.map(body => (body as { command_id?: string }).command_id).filter(Boolean)
+  const cut = await start('/projects/p1/new', {
+    ...twoProjects(),
+    'POST /api/projects/p1/threads': () => Response.json(threadFixture, { status: 201 }),
+    'POST /api/threads/t1/turns': () => new Promise<Response>(() => {}),
+  })
+  typeInto(box()!, WORDS)
+  await send(cut)
+  await until(() => cut.calls.includes('POST /api/threads/t1/turns'))
+  const asked = commands(cut)
+  expect(asked).toHaveLength(2)
+  cut.unmount()
+
+  const app = await start('/projects/p1/new', {
+    ...twoProjects(), 'POST /api/projects/p1/threads': () => Response.json(threadFixture, { status: 201 }),
+  })
+  expect(words()).toBe(WORDS)
+  await send(app)
+  await until(() => app.path() === '/projects/p1/threads/t1')
+  expect(commands(app)).toEqual(asked)
+  expect(stored()).not.toContain(WORDS)
+})
+
+it('a first message whose turn never started waits in its conversation, also after a reload', async () => {
+  const routes = (): Record<string, Answer> => ({
+    ...twoProjects(),
+    'POST /api/projects/p1/threads': () => Response.json(threadFixture, { status: 201 }),
+    'POST /api/threads/t1/turns': () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Not started.' }, { status: 500 }),
+  })
+  const app = await start('/projects/p1/new', routes())
+  typeInto(box()!, WORDS)
+  await send(app)
+  await until(() => app.path() === '/projects/p1/threads/t1' && words() === WORDS)
+  app.unmount()
+  await start('/projects/p1/new', routes())
+  expect(words()).toBe('')
+  await goTo('/projects/p1/threads/t1')
+  await until(() => words() === WORDS)
+})
+
+it('another window of the same draft shows its words, and lets go of them once they are sent there', async () => {
   await start('/projects/p1/new')
+  typeInto(box()!, WORDS)
+  const key = Object.keys(localStorage).find(name => localStorage.getItem(name)?.includes(WORDS))!
+  const told = (text: string | null) => {
+    if (text === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify({ text, at: Date.now() }))
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key })) })
+  }
+  told(`${WORDS}, longer`)
+  expect(words()).toBe(`${WORDS}, longer`)
+  told(null)
   expect(words()).toBe('')
 })

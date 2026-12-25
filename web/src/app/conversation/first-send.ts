@@ -17,7 +17,7 @@ import { conversationMessages } from './conversation-messages'
 import { anchorWriteKey, anchorWriteRefused, carrySend } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import { DRAFT_SESSION_MODEL } from './draft-session'
-import { takeDraft } from './kept-drafts'
+import { draftSent, keptDraft, takeDraft } from './kept-drafts'
 
 /** The API requires a title; the first message and harness supply its meaningful replacements. */
 const DRAFT_TITLE = 'New conversation'
@@ -52,13 +52,20 @@ export function useFirstSend(place: string, projectId: string, harness: string, 
         targets: [...targets].sort((a, b) => a.screen.id.localeCompare(b.screen.id)),
       }),
     }
-    create.current = attemptFor(create.current, request)
+    // A reload, or another window, may have asked for this conversation already.
+    const asked = create.current = attemptFor(create.current ?? keptDraft(place)?.create ?? null, request)
+    /** The first turn as the composer fingerprints it, there and on the thread's page: the same text
+     * and settings sent again, from either, replay its command. */
+    const turn = (settings: TurnSettings) => ({
+      text, settings, ...(images.length === 0 ? {} : { attachments: images.map(image => image.key) }),
+      focus: null, ...(planId === undefined ? {} : { plan: planId }),
+    })
     // From here the text is the send's: a revisit finds an empty draft, unless
     // no thread came of it.
-    const putBack = takeDraft(place)
+    const putBack = takeDraft(place, { create: asked, pending: attemptFor(null, turn(chosen), () => commandId) })
     let thread: PlanningThread
     try {
-      thread = await createThread(projectId, { ...request, command_id: create.current.commandId })
+      thread = await createThread(projectId, { ...request, command_id: asked.commandId })
       await noteCompanionSend(thread.id)
     } catch (error) {
       putBack(!shown.current)
@@ -106,22 +113,21 @@ export function useFirstSend(place: string, projectId: string, harness: string, 
         clientTab: tabId(),
         attachments,
       })
+      draftSent(place)
       void open()
       return operationId
     } catch (error) {
-      // The thread page's composer fingerprints what it sends the same way,
-      // so sending the same text and settings there replays this command.
-      const request = { text, settings: settings ?? chosen, ...(images.length === 0 ? {} : { attachments: images.map(image => image.key) }), focus: null, ...(planId === undefined ? {} : { plan: planId }) }
       carrySend(thread.id, {
         text,
         images,
-        attempt: attemptFor(null, request, error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'COMMAND_CONFLICT' ? undefined : () => commandId),
+        attempt: attemptFor(null, turn(settings ?? chosen), error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'COMMAND_CONFLICT' ? undefined : () => commandId),
         error: error instanceof Error ? error : new Error(String(error)),
         planId,
         anchor: anchorAttempt !== null && anchor !== undefined
           ? { kind: 'set', anchor: { value: anchor, attempt: anchorAttempt, refused: anchorWriteRefused(error) } }
           : undefined,
       })
+      draftSent(place)
       void open()
       throw error
     }

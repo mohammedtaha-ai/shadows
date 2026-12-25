@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 //
-// What an open conversation's box holds unsent, over the real routes: it waits in the tab for that
-// conversation alone, is one message however often the person leaves and returns, and goes once
-// sent or cleared.
+// What an open conversation's box holds unsent, over the real routes: it waits in this browser for
+// that conversation alone, is one message however often the person leaves, returns or reloads, and
+// goes once sent or cleared. A reload is the app started again over the same storage.
 
 import { act } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Person } from '@/api/person'
 import { fakeChoices, runningOperation, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
@@ -16,6 +16,7 @@ let open: TestApp | null = null
 afterEach(() => {
   open?.unmount()
   open = null
+  vi.restoreAllMocks()
   localStorage.clear()
   sessionStorage.clear()
 })
@@ -88,11 +89,12 @@ describe('a message that could not be sent', () => {
     typeInto(box(), words.second)
     await go('t1')
     expect(box().value).toBe(words.first)
-    expect(stored()).not.toContain(words.first)
+    expect(stored()).toContain(words.first)
 
     failing = false
     await send()
     await until(() => box().value === '')
+    expect(stored()).not.toContain(words.first)
     expect(sent.map(message => message.prompt)).toEqual([words.first, words.first])
     expect(sent[1]!.command_id).toBe(sent[0]!.command_id)
 
@@ -130,12 +132,124 @@ describe('a message that could not be sent', () => {
     expect(sent[1]!.command_id).not.toBe(sent[0]!.command_id)
   })
 
-  it('a reload starts empty: it was only in the tab', async () => {
-    const first = await conversations()
+  it.each([TEXT.en, TEXT.ar])('survives a reload as the same message, and leaves nothing once it is sent ($language)', async words => {
+    const before = await conversations({ words, start: refused })
+    typeInto(box(), words.first)
+    await before.send()
+    await until(() => before.app.text().includes('database is locked'))
+    before.app.unmount()
+
+    const after = await conversations({ words })
+    expect(box().value).toBe(words.first)
+    expect(after.sent).toEqual([])
+    await after.send()
+    await until(() => box().value === '')
+    expect(after.sent.map(message => message.prompt)).toEqual([words.first])
+    expect(after.sent[0]!.command_id).toBe(before.sent[0]!.command_id)
+    expect(stored()).not.toContain(words.first)
+    after.app.unmount()
+    await conversations({ words })
+    expect(box().value).toBe('')
+  })
+
+  it('stays cleared after a reload once the person clears it', async () => {
+    const { app } = await conversations()
     typeInto(box(), TEXT.en.first)
-    first.app.unmount()
+    typeInto(box(), '')
+    expect(stored()).not.toContain(TEXT.en.first)
+    app.unmount()
     await conversations()
     expect(box().value).toBe('')
+  })
+
+  it('waits thirty days and no longer', async () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now')
+    const { app } = await conversations()
+    typeInto(box(), TEXT.en.first)
+    app.unmount()
+    clock.mockReturnValue(now + 29 * DAY)
+    const later = await conversations()
+    expect(box().value).toBe(TEXT.en.first)
+    later.app.unmount()
+    clock.mockReturnValue(now + 31 * DAY)
+    await conversations()
+    expect(box().value).toBe('')
+    expect(stored()).not.toContain(TEXT.en.first)
+  })
+
+  it('says so when the browser cannot keep it, and still sends it', async () => {
+    vi.stubGlobal('localStorage', Object.create({
+      getItem: () => null, removeItem: () => {}, clear: () => {},
+      setItem: () => { throw new DOMException('full', 'QuotaExceededError') },
+    }))
+    const { app, sent, send, go } = await conversations()
+    typeInto(box(), TEXT.en.first)
+    await until(() => app.text().includes('could not save these words'))
+    await go('t2')
+    expect(app.text()).not.toContain('could not save these words')
+    await go('t1')
+    expect(box().value).toBe(TEXT.en.first)
+    await send()
+    await until(() => box().value === '')
+    expect(sent).toHaveLength(1)
+    expect(app.text()).not.toContain('could not save these words')
+  })
+})
+
+describe('the same conversation in two windows', () => {
+  const KEY = 'shadows.unsent.thread:t1'
+  /** What another window's box would have written, with the browser's word of it unless `untold`. */
+  const elsewhere = (text: string | null, { untold = false } = {}) => {
+    if (text === null) localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, JSON.stringify({ text, at: Date.now() }))
+    if (!untold) act(() => { window.dispatchEvent(new StorageEvent('storage', { key: KEY })) })
+  }
+
+  it('is one box: each shows what the other holds, and lets go of what the other sent', async () => {
+    await conversations()
+    typeInto(box(), TEXT.en.first)
+    elsewhere(`${TEXT.en.first} and lint`)
+    expect(box().value).toBe(`${TEXT.en.first} and lint`)
+    elsewhere(null)
+    expect(box().value).toBe('')
+  })
+
+  it('keeps both texts when it was not told of the other yet', async () => {
+    const { app } = await conversations()
+    typeInto(box(), TEXT.en.first)
+    elsewhere(TEXT.en.second, { untold: true })
+    typeInto(box(), `${TEXT.en.first} now`)
+    await until(() => box().value === `${TEXT.en.second}\n\n${TEXT.en.first} now`)
+    app.unmount()
+    await conversations()
+    expect(box().value).toBe(`${TEXT.en.second}\n\n${TEXT.en.first} now`)
+  })
+})
+
+describe('pictures beside unsent words', () => {
+  it('are said to be gone after a reload, until one is added again', async () => {
+    const image = () => new File(['x'], 'shot.png', { type: 'image/png' })
+    const paste = async () => {
+      const event = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: { files: [image()] } })
+      await act(async () => { box().dispatchEvent(event) })
+    }
+    const table = { 'POST /api/threads/t1/attachments': { id: 'a1', name: 'shot.png' } }
+    const { app } = await conversations({ table })
+    typeInto(box(), TEXT.en.first)
+    await paste()
+    await until(() => document.querySelector('[data-upload]') !== null)
+    expect(app.text()).not.toContain('only words are kept')
+    app.unmount()
+
+    const after = await conversations({ table })
+    expect(box().value).toBe(TEXT.en.first)
+    expect(after.app.text()).toContain('The pictures you added are gone: only words are kept.')
+    await paste()
+    await until(() => document.querySelector('[data-upload]') !== null)
+    expect(after.app.text()).not.toContain('only words are kept')
   })
 })
 
@@ -162,6 +276,21 @@ describe('a message on its way when the person leaves', () => {
     } }, { status: 202 })))
     await until(() => box().value === '' && !box().readOnly)
     expect(sent).toHaveLength(1)
+  })
+
+  it('comes back when a reload cut the send, and is the same message sent again', async () => {
+    const before = await conversations({ start: () => new Promise<Response>(() => {}) })
+    typeInto(box(), TEXT.en.first)
+    await before.send()
+    await until(() => before.sent.length === 1)
+    before.app.unmount()
+
+    const after = await conversations()
+    expect(box().value).toBe(TEXT.en.first)
+    expect(box().readOnly).toBe(false)
+    await after.send()
+    await until(() => box().value === '')
+    expect(after.sent[0]!.command_id).toBe(before.sent[0]!.command_id)
   })
 
   it('is gone on return when it was taken meanwhile', async () => {

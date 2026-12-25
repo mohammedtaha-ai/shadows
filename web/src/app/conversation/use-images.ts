@@ -13,10 +13,14 @@ export function useImages(
   changed: () => void,
   refuse: (error: Error) => void,
   initialImages: PendingImage[] = [],
+  /** How many pictures stood with the words when they were left. */
+  left = 0,
 ) {
   const t = useMessages(conversationMessages)
   const filePicker = useRef<HTMLInputElement | null>(null)
   const [images, setImages] = useState<PendingImage[]>(initialImages)
+  // Told until the person adds one again or sends without them.
+  const [missing, setMissing] = useState(() => initialImages.length > 0 ? 0 : left)
   const imagesChanged = () => setImages(now => [...now])
   const imageReason = choices === null ? t('sessionNotReady')
     : !choices.capabilities.image ? choices.capabilities.image_reason ?? t('noImages') : null
@@ -28,6 +32,7 @@ export function useImages(
     if (inFlight) return
     const added = files.map(file => ({ key: crypto.randomUUID(), file }))
     changed()
+    setMissing(0)
     setImages(now => [...now, ...added])
     if (threadId !== null) void uploadImages(threadId, added, imagesChanged).catch(() => {})
   }
@@ -43,7 +48,10 @@ export function useImages(
     changed()
     setImages(now => now.filter(item => item !== image))
   }
-  const drop = (sent: PendingImage[]) => setImages(now => now.filter(image => !sent.includes(image)))
+  const drop = (sent: PendingImage[]) => {
+    setMissing(0)
+    setImages(now => now.filter(image => !sent.includes(image)))
+  }
 
-  return { images, imageReason, filePicker, add, pick, retry, remove, drop, imagesChanged }
+  return { images, missing, imageReason, filePicker, add, pick, retry, remove, drop, imagesChanged }
 }

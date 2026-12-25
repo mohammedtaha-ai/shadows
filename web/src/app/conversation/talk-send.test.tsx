@@ -61,6 +61,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   delete (window as unknown as Record<string, unknown>).speechSynthesis
+  localStorage.clear()
 })
 
 const person: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
