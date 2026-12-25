@@ -65,7 +65,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, works, navigation, news, shortcuts, stop-all, extensions, i18n` |
 | `shell` | `app/shell/**, app/start-screen.tsx, app/start-below.ts, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/start-below.ts, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
 | `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, stop-all, works, i18n` |
-| `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx, app/project/new-session.tsx` | `-` | `api, ui, shared, home, shell, conversation, workflows, i18n` |
+| `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx, app/project/new-session.tsx` | `-` | `api, ui, shared, home, panels, shell, conversation, workflows, i18n` |
 | `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, stream, ui, shared, conversation, design, editor, environment, tasks, terminal, workflows, i18n, browser` |
 | `editor` | `app/editor/**` | `app/editor/index.ts` | `app/editor/contract.yaml` | `api, ui, shared, conversation, i18n` |
 | `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, home, navigation, new-project, panels, project, settings, shortcuts, stop-all, i18n` |
@@ -274,6 +274,8 @@ it is that folder's `contract.yaml`.
 | `web/src/api/standing-permissions.ts` | Permissions that are not asked about again, with withdrawing one | `web/src/api/contract.yaml` |
 | `web/src/api/repository-settings.ts` | What a project's own files want started, with the person's answer to it | `web/src/api/contract.yaml` |
 | `web/src/api/standing.ts` | The one reading of how every project stands | `web/src/api/contract.yaml` |
+| `web/src/api/recent.ts` | How far each project has come, with what came since a look | `web/src/api/contract.yaml` |
+| `web/src/api/ask-again.ts` | Asking for a reading of every project again, once for all announced together | `web/src/api/contract.yaml` |
 | `web/src/app/conversation/background-tasks.tsx` | Background task side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/background-tasks.test.tsx` | Background task interaction test | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.tsx` | The Planner's question as buttons, then the choice | `web/src/app/conversation/contract.yaml` |
@@ -951,7 +953,10 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/index.ts` | Expose app/home public capabilities | `web/src/app/home/today.tsx` |
 | `web/src/app/home/permission-choice.tsx` | Answers a permission beside its row, this one time only | `web/src/app/home/rows.tsx` |
 | `web/src/app/home/place.ts` | The exact address where a thing is answered or read | `web/src/api/standing.ts` |
-| `web/src/app/home/projects-page.tsx` | Every project with the ways into it | `web/src/app/home/projects-page.tsx` |
+| `web/src/app/home/project-card.tsx` | One project as a card with the ways into it | `web/src/app/home/projects-page.tsx` |
+| `web/src/app/home/project-cards.tsx` | The projects as cards in the order they need the person | `web/src/app/home/projects-page.tsx` |
+| `web/src/app/home/projects-page.tsx` | The page of every project | `web/src/app/home/projects-page.tsx` |
+| `web/src/app/home/projects-page.test.tsx` | Where each project is, in words, order, filter | `web/src/app/home/projects-page.tsx` |
 | `web/src/app/home/row-return.ts` | Comes back to the row a person left by | `web/src/app/home/rows.tsx` |
 | `web/src/app/home/rows.tsx` | Each thing a day holds as a row that opens where it is dealt with | `web/src/app/home/feed.ts` |
 | `web/src/app/home/section.tsx` | One titled block of a glance page | `web/src/app/home/today.tsx` |
@@ -961,6 +966,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/start-lists.tsx` | The day under a new session's box | `web/src/app/start-page.tsx` |
 | `web/src/app/home/start-place.ts` | Whether Start's box stands high, over rows to read | `web/src/app/start-screen.tsx` |
 | `web/src/app/home/today.tsx` | The day's page at `/today` | `web/src/app/home/today.tsx` |
+| `web/src/app/home/where.ts` | Where a project is, with its next step | `web/src/api/recent.ts` |
+| `web/src/app/home/where-lines.tsx` | Draws where a project is in three short lines | `web/src/app/home/where.ts` |
+| `web/src/app/home/where-messages.ts` | Bilingual words for where a project is | `web/src/app/home/where.ts` |
 | `web/src/app/panels/changes-panel.tsx` | What changed in the project's files | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/conversation-slot.tsx` | The place in a tab that the open conversation fills | `web/src/app/panels/panel.ts` |
 | `web/src/app/panels/executors-panel.tsx` | The project's executor runs in the side panel | `web/src/app/panels/panel.ts` |

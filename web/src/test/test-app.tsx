@@ -10,7 +10,7 @@ import { savePersonAnswer, type Person } from '@/api/person'
 import { BUILT_FOR } from '@/api/protocols.generated'
 import { entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
-import { reading } from '@/test/standing-fixtures'
+import { reading, recently } from '@/test/standing-fixtures'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -105,8 +105,8 @@ const matchingCore = {
   protocols: Object.fromEntries(Object.entries(BUILT_FOR).map(([name, version]) => [name, [version]])),
 }
 
-/** What every page asks, answered so unless a test answers it itself: a matching Core, where nothing waits. */
-const unless: Record<string, Answer> = { 'GET /api/version': matchingCore, 'GET /api/standing': reading() }
+/** What every page asks, answered so unless a test answers it itself: a matching Core, where nothing waits and nothing came. */
+const unless: Record<string, Answer> = { 'GET /api/version': matchingCore, 'GET /api/standing': reading(), 'GET /api/recent': recently() }
 
 /** Starts the app's real router at `url`, with each `METHOD /path` in
  * `answers` answered as given, those in `unless` as they stand there unless given,

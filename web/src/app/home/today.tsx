@@ -13,7 +13,7 @@ import { DaySections } from './day-sections'
 import { useStanding, useWorkProjects } from './feed'
 import { FinishedSection } from './finished-section'
 import { FollowProjects } from './follow-projects'
-import { ProjectCard } from './projects-page'
+import { ProjectCards } from './project-cards'
 import { useRowReturn } from './row-return'
 import { Section } from './section'
 import { StandingLine } from './standing-line'
@@ -56,9 +56,7 @@ function Today() {
           aside={projects.length > 0 ? <Button size="sm" variant="ghost" onClick={openNewProject}><Plus aria-hidden />{t('newProject')}</Button> : undefined}>
           {projects.length === 0
             ? <ProjectsGate pending={<SkeletonContent label={t('loading')} />}>{() => null}</ProjectsGate>
-            : <div className="grid gap-3 sm:grid-cols-2">
-              {projects.map(project => <ProjectCard key={project.id} project={project} />)}
-            </div>}
+            : <ProjectCards projects={projects} />}
         </Section>
 
         {(standing.day !== undefined || standing.read.error !== null) && <FinishedSection day={standing.day} />}

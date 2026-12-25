@@ -25,6 +25,7 @@ afterEach(() => { app?.unmount(); app = null; window.localStorage.clear() })
 async function open(url: string, person: Person, overrides: Record<string, Answer> = {}) {
   return app = await startApp(url, {
     ...answers({ person }), 'GET /api/projects/p1/threads': [], 'GET /api/projects/p1/executions': [],
+    'GET /api/projects/p1/code/git': { state: 'no_repository' },
     'GET /api/projects/p1/code/files': listing('src/main.rs'), ...overrides,
   }, person)
 }

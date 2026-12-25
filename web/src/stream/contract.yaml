@@ -33,7 +33,7 @@ refresh_pinning:
   group_members: "The group page holds the normal refresh for each member thread while open."
   project: "pins project refresh for %s covers all five plan event kinds: design, agreement versions, project maps/lists, plan versions, sibling versions and project neighbours."
   permissions: "PermissionsChanged on the project stream invalidates the waiting permissions query. Every project caught-up also reconciles it, covering reconnects and late subscribers."
-  standing: "Every live event of a project stream, whatever its kind, and every project caught-up ask for the standing of all projects again; api/standing joins what comes while one reading runs."
+  standing: "Every live event of a project stream, whatever its kind, and every project caught-up ask for the standing of all projects, and for how far each has come, again; api/ask-again joins what comes while one reading runs."
 
   works: "WorkspaceChanged reads the list of works of the project and the work it names again, WorkSettingsChanged the project's work modes; a project caught-up reads them all."
 connection_registry:

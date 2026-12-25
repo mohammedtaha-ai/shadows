@@ -1,4 +1,5 @@
 // One job: readings of how the projects stand, for tests to answer with.
+import type { ProjectRecent, Recent, RecentChange } from '@/api/recent'
 import type {
   ProjectStanding, Standing, StandingPart, StandingPlace, StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking,
 } from '@/api/standing'
@@ -28,3 +29,16 @@ export const stands = (project: { id: string; name: string }, over: Partial<Proj
 })
 export const lost = (part: StandingPart) => ({ part, reason: 'database is locked' })
 export const reading = (projects: ProjectStanding[] = [], over: Partial<Standing> = {}): Standing => ({ read_at: secondsAgo(0), projects, unread: [], ...over })
+
+/** A project where nothing was planned yet, and nobody said when they last looked. */
+export const came = (project: { id: string }, over: Partial<ProjectRecent> = {}): ProjectRecent => ({
+  project_id: project.id, last_at: null, plans: { approved: 0, draft: 0 }, tasks: { total: 0, done: 0, started: 0, not_started: 0 }, changes: null, unread: [], ...over,
+})
+/** How far one approved plan's tasks are. */
+export const tasks = (done: number, total: number, started = 0): Pick<ProjectRecent, 'plans' | 'tasks'> => ({
+  plans: { approved: 1, draft: 0 }, tasks: { total, done, started, not_started: total - done - started },
+})
+export const change = (kind: RecentChange['kind'], title: string, over: Partial<RecentChange> = {}): RecentChange => ({
+  kind, title, when: secondsAgo(600), stands_over: kind === 'task_done' ? 'passed' : null, at: task(1), ...over,
+})
+export const recently = (projects: ProjectRecent[] = [], over: Partial<Recent> = {}): Recent => ({ read_at: secondsAgo(0), upto: 100, projects, unread: [], ...over })

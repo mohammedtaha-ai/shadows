@@ -5,10 +5,12 @@ import { ArrowRight, MessageSquarePlus, Workflow } from 'lucide-react'
 import { stageQuery, visionQuery } from '@/api/design'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery } from '@/api/projects'
+import { recentQuery } from '@/api/recent'
 import { threadsQuery } from '@/api/threads'
 import { planProgressQuery, plansQuery } from '@/api/workflows'
-import { DaySections, FinishedSection, StandingLine, useRowReturn, useStanding } from '@/app/home'
+import { DaySections, FinishedSection, StandingLine, useRowReturn, useStanding, WhereLines } from '@/app/home'
 import { Nothing, ownLine, Rows, Section, rowClass } from '@/app/home/section'
+import { FolderBranch } from '@/app/panels'
 import { useStateLabel } from '@/app/workflows/plan-state'
 import { buttonVariants } from '@/components/ui/button'
 import { SkeletonContent, SkeletonText } from '@/components/ui/skeleton'
@@ -37,6 +39,7 @@ export function ProjectOverview() {
   const vision = useQuery(visionQuery(projectId))
   const purpose = vision.data?.content.purpose[0]
   const standing = useStanding(projectId)
+  const recent = useQuery(recentQuery(''))
   const plans = useQuery(plansQuery(projectId))
   const shownPlans = plans.data?.slice(0, 4) ?? []
   // Each row draws its own progress; read here too, so one line can say what is missing and ask again.
@@ -54,15 +57,17 @@ export function ProjectOverview() {
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-72 space-y-1">
             <h1 className="font-display text-3xl text-foreground"><bdi>{project.name}</bdi></h1>
-            {purpose !== undefined && <p dir="auto" className="max-w-2xl text-start text-sm text-muted-foreground">{purpose.text}</p>}
+            {purpose !== undefined && <p dir="auto" className="w-fit max-w-2xl text-start text-sm text-muted-foreground">{purpose.text}</p>}
+            {project.directory !== null && <div className="pt-1"><FolderBranch projectId={projectId} /></div>}
           </div>
           <Link to="/projects/$projectId/new" params={{ projectId }} className={buttonVariants()}>
             <MessageSquarePlus aria-hidden />{t('talk')}
           </Link>
         </header>
-        <ReadLine read={[stage, vision]} />
+        <ReadLine read={[stage, vision, recent]} />
         {stage.isPending && <SkeletonText label={t('readingStage')} className="h-9 w-64" />}
         <FirstSteps projectId={projectId} />
+        {!folder.holds && !folder.looking && <WhereLines projectId={projectId} recent={recent} day={standing.day} stage={stage.data?.stage} />}
         {stage.data !== undefined && !folder.holds && !folder.looking && <StageTrack projectId={projectId} stage={stage.data.stage} missing={stage.data.missing} />}
 
         <StandingLine standing={standing} on="project" />

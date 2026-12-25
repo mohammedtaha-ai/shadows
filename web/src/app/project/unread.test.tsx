@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import type { Person } from '@/api/person'
 import { planFixture, planListing, projectFixture, taskProgress, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
-import { reading, stands, waits } from '@/test/standing-fixtures'
+import { came, reading, recently, stands, waits } from '@/test/standing-fixtures'
 import { startApp, until, type Answer, type TestApp } from '@/test/test-app'
 
 const english: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
@@ -119,12 +119,12 @@ it.each(languages)('a project’s card says what it could not read and reads it 
   let down = true
   const answer = (value: unknown) => () => down ? fails('Away.')() : Response.json(value)
   await open('/projects', t.person, {
+    'GET /api/recent': recently([came(projectFixture)]),
     'GET /api/projects/p1/stage': answer({ stage: 'map', missing: [], drift: [], map_revision: 1, blocking: [] }),
     'GET /api/projects/p1/threads': answer([]),
     'GET /api/standing': answer(reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] })])),
   })
-  await until(() => said().includes(t.card))
-  expect(said()).toContain(t.stage)
+  await until(() => said().includes(t.card) && said().includes(t.stage))
   expect(said()).not.toContain(t.needs)
   expect(said()).not.toContain(t.noTalkCard)
   down = false

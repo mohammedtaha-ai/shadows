@@ -1,5 +1,6 @@
 // One job: the one reading of how every project stands, and asking for it again.
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { askAgain } from './ask-again'
 import { retryLost } from './error'
 import { client, unwrap } from './transport'
 
@@ -110,24 +111,4 @@ export const standingQuery = queryOptions({
   refetchIntervalInBackground: false,
 })
 
-const asking = new WeakMap<QueryClient, { again: boolean }>()
-
-/** Asks for the reading again. Each reading asks every part of Core, and ten projects can report at
- * once: what is announced while one runs is answered by one more after it, never by one each. */
-export async function invalidateStanding(client: QueryClient): Promise<void> {
-  const running = asking.get(client)
-  if (running !== undefined) { running.again = true; return }
-  const mine = { again: false }
-  asking.set(client, mine)
-  const read = () => client.invalidateQueries({ queryKey: standingKey }, { cancelRefetch: false })
-  try {
-    // One already under way may have passed the part that just changed: it ends first, then a new one.
-    if (client.isFetching({ queryKey: standingKey }) > 0) await read()
-    do {
-      mine.again = false
-      await read()
-    } while (mine.again)
-  } finally {
-    asking.delete(client)
-  }
-}
+export const invalidateStanding = (client: QueryClient): Promise<void> => askAgain(client, standingKey)

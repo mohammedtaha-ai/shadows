@@ -11,6 +11,7 @@ import { groupKeys } from '@/api/groups'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
+import { invalidateRecent } from '@/api/recent'
 import { invalidateStanding } from '@/api/standing'
 import { invalidateWorkModes } from '@/api/work-modes'
 import { invalidateWork, invalidateWorks } from '@/api/works'
@@ -82,7 +83,7 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
       targets.push({ kind: 'element-revisions', projectId, elementId: payload.element_id })
     }
   }
-  if (event.kind === 'TaskSplitChanged') targets.push({ kind: 'workflows' })
+  if (event.kind === 'TaskSplitChanged' || event.kind === 'TaskTierChosen') targets.push({ kind: 'workflows' })
   if ((event.kind === 'TaskProgressChanged' || event.kind === 'TaskSplitChanged') && typeof payload === 'object' && payload !== null &&
       'workflow_id' in payload && typeof payload.workflow_id === 'string' &&
       'version' in payload && typeof payload.version === 'number' &&
@@ -152,7 +153,10 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         void refreshDesignScope(client, target.projectId, target.threadId, target.entryId)
         break
       case 'mockups': void invalidateMockups(client, target.projectId); break
-      case 'standing': void invalidateStanding(client); break
+      case 'standing':
+        void invalidateStanding(client)
+        void invalidateRecent(client)
+        break
       case 'project-executions': invalidateProjectExecutions(client, target.projectId); break
       case 'works': void invalidateWorks(client); break
       case 'work': invalidateWork(client, target.projectId, target.workId); break
@@ -198,7 +202,7 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
       if (live) {
         dispatchRefresh(client, targets)
         // Which events move the standing is Core's to know: each one of a project's stream asks again,
-        // and `invalidateStanding` joins what comes close together. A replay is answered at caught-up.
+        // and `askAgain` joins what comes close together. A replay is answered at caught-up.
         if (scope.threadId === undefined) dispatchRefresh(client, [{ kind: 'standing' }])
       } else for (const target of targets) {
         // Project design and agreement notices must reach dirty editors during replay.

@@ -86,6 +86,9 @@ standing:
   standingQuery: "GET /api/standing: how every project stands at one moment, what waits, works, stopped and is not settled, with the parts that could not be read. The only reading the marks, Today and Start draw from. Asked again by the project streams (stream/refresh.ts) and once a minute while the page is visible. A lost read has its second try only while the page is visible: hidden, it is said at once, so the next event reads again."
   invalidateStanding: "Asks again. While one reading runs, whatever else is announced is answered by one more after it, never by one each."
   tested_by: ["answers a burst of events with one more reading, begun after the one they interrupted", "reads at the next event after one lost reading, though the page is hidden"]
+recent:
+  recentQuery: "(since) -> queryOptions<Recent>; GET /api/recent?since=<project id>@<upto>,...: how far each project has come and, for each one `since` names, what came after that look. An empty `since` asks for no changes. Asked again beside the standing."
+  invalidateRecent: "Asks again, joined as the standing's is (ask-again.ts)."
 works:
   worksQuery: "(projectId) -> queryOptions<Work[]>; GET /api/projects/{id}/works, every work of the project in the order made; WorkspaceChanged reads it again"
   workQuery: "(id) -> queryOptions<Work>; GET /api/works/{work}"
