@@ -257,6 +257,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/use-activity-visual.ts` | The open conversation's live NYLRA state | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-card.tsx` | Permission request interaction | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-answer.tsx` | Shared permission option submission | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/permission-words.ts` | The page's words for the options the agents' adapters are known to send | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/permission-messages.ts` | Bilingual words of those options, with what each group covers | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-answer.test.tsx` | Shared permission option submission checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/composer-surface.tsx` | Shared composer chrome | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-card.test.tsx` | Permission request interaction checks | `web/src/app/conversation/contract.yaml` |

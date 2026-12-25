@@ -99,15 +99,17 @@ const lasting = [
   { option_id: 'always', name: 'Always allow npm test', kind: 'allow_always' },
   ...options,
 ]
+/** A machine's words, set apart in their own direction. */
+const ltr = (words: string) => `\u2066${words}\u2069`
 const offered = () => [...document.querySelectorAll<HTMLButtonElement>('[data-permission-request] button')]
-it('a lasting grant comes after the one-time answers, in the provider words too, under what it means', async () => {
+it('a lasting grant comes after the one-time answers, naming what it covers, under what it means', async () => {
   const a = await open({
     'GET /api/aylul/permissions': [{ ...request, options: lasting }],
     'POST /api/threads/t1/session/permissions/r1': () => Response.json({ request_id: 'r1', option_id: 'always' }),
   })
   await until(() => offered().length === 3)
   // The keyboard and a screen reader meet them in this order, whatever order the provider sent.
-  expect(offered().map(button => button.textContent)).toEqual(['Allow once', 'Reject', 'Always allow npm test'])
+  expect(offered().map(button => button.textContent)).toEqual(['Allow once', 'Reject', `Always allow ${ltr('npm test')}`])
   const always = offered()[2]!
   const meaning = document.getElementById(always.getAttribute('aria-describedby')!)!
   expect(meaning.textContent).toBe('A lasting answer stays for this project until it is withdrawn.')
@@ -122,30 +124,46 @@ it('one-time answers alone promise nothing lasting', async () => {
   await until(() => offered().length === 2)
   expect(a.text()).not.toContain('stays for this project')
 })
-it('says what a choice does in its own words, beside the provider words when they differ', async () => {
+it('says a known choice in its own words, and leaves an unknown one as it came beside what its kind does', async () => {
   await open({ 'GET /api/aylul/permissions': [{ ...request, options: [
-    { option_id: 'x', name: 'Ask my lead', kind: 'ask_lead' },
+    { option_id: 'x', name: 'Ask my lead', kind: 'ask_lead' }, { option_id: 'y', name: 'Sure, for a while', kind: 'allow_always' },
     { option_id: 'always', name: "Yes, and don't ask again for npm test", kind: 'allow_always' },
     { option_id: 'allow', name: 'Yes', kind: 'allow_once' }, { option_id: 'reject', name: 'No', kind: 'reject_once' },
   ] }] })
-  await until(() => offered().length === 4)
+  await until(() => offered().length === 5)
   expect(offered().map(button => button.textContent)).toEqual([
-    'Allow once Yes', 'Reject No', 'Ask my lead', "Always allow Yes, and don't ask again for npm test",
+    'Allow once', 'Reject', 'Ask my lead', 'Always allow Sure, for a while', `Always allow ${ltr('npm test')}`,
   ])
+})
+it('says how long each kind of lasting answer holds, by what the agent really does with it', async () => {
+  const a = await open({ 'GET /api/aylul/permissions': [{ ...request, options: [
+    { option_id: 'session', name: 'Yes, allow all edits in src/ during this session', kind: 'allow_always' },
+    { option_id: 'project', name: "Yes, and don't ask again for git push commands", kind: 'allow_always' },
+    { option_id: 'mode', name: 'Yes, clear context (42% used) and auto-accept edits', kind: 'allow_always' },
+    { option_id: 'allow', name: 'Yes', kind: 'allow_once' },
+  ] }] })
+  await until(() => offered().length === 4)
+  const covered = (id: number) => document.getElementById(offered()[id]!.getAttribute('aria-describedby')!)!.textContent
+  expect(offered()[1]!.textContent).toBe(`Allow every edit in ${ltr('src/')}`)
+  expect(covered(1)).toContain('until this session ends')
+  expect(covered(2)).toContain('how the agent works')
+  expect(offered()[3]!.textContent).toBe(`Always allow ${ltr('git push')} commands`)
+  expect(covered(3)).toContain('stays for this project')
+  expect(a.text()).not.toContain('Yes,')
 })
 it('says which agent asks and since when', async () => {
   const a = await open({ 'GET /api/aylul/agents': { project_id: 'p1', agents: [{ slug: 'work', name: 'Workmate', deleted: false }] } })
   const since = new Date(request.asked_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   await until(() => a.text().includes(`Workmate asks, since ${since}`))
 })
-it('speaks Arabic, with the provider words beside its own', async () => {
+it('speaks Arabic for the options it knows, with the command as it is', async () => {
   const person: Person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null }
   const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ entries: [asked] }), 'GET /api/me': person,
     'GET /api/aylul/permissions': [{ ...request, agent: 'Planner', options: lasting }],
   }, person)
   await until(() => offered().length === 3)
   expect(offered().map(button => button.textContent)).toEqual([
-    'اسمح هذه المرة Allow once', 'ارفض Reject', 'اسمح دائمًا Always allow npm test',
+    'اسمح هذه المرة', 'ارفض', `اسمح دائمًا بـ ${ltr('npm test')}`,
   ])
   expect(a.text()).toContain('الإجابة الدائمة تبقى لهذا المشروع حتى تُسحب.')
   await until(() => a.text().includes('المخطِّط يطلب، منذ'))

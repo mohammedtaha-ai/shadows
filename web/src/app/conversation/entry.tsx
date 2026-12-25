@@ -13,6 +13,7 @@ import { attachmentUrl, type ThreadEntry } from '@/api/threads'
 import { readTodoList } from '@/stream'
 import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
+import { useOptionWords } from './permission-words'
 import { PlanCard } from './plan-card'
 import { SubagentCardView } from './subagent-card'
 import { MapProposalCard, RoadmapProposalCard, VisionProposalCard } from '@/app/design'
@@ -79,6 +80,7 @@ export function Entry({
 }) {
   const t = useMessages(conversationMessages)
   const names = useSettingNames()
+  const optionWords = useOptionWords()
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
     if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} answerable={readOnly !== true} />
@@ -146,7 +148,7 @@ export function Entry({
       <p
         className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success"
       >
-        <span dir="auto">{entry.body}</span> · {t('byYou')}
+        <bdi>{optionWords(entry.body)?.text ?? entry.body}</bdi> · {t('byYou')}
       </p>
     )
   }

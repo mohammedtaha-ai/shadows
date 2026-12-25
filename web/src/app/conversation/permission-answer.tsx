@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, type ReactNode } from 'react'
 import { answerPermission, invalidatePermissions, type WaitingPermission } from '@/api/permissions'
@@ -9,6 +10,8 @@ import { ErrorLine } from '../error-line'
 import { useMoment } from '../moment'
 import { conversationMessages } from './conversation-messages'
 import { useFocusReturn } from '../focus-return'
+import { permissionMessages } from './permission-messages'
+import { type Holds, useOptionWords } from './permission-words'
 
 type Option = WaitingPermission['options'][number]
 
@@ -20,6 +23,9 @@ const KINDS = {
   reject_always: { rank: 3, label: 'rejectAlways', lasting: true },
   allow_always: { rank: 4, label: 'allowAlways', lasting: true },
 } as const satisfies Record<string, { rank: number; label: keyof typeof conversationMessages.en; lasting: boolean }>
+
+/** The groups in the order they are offered, each under what its answers cover, where that is known. */
+const GROUPS = ['once', 'unknown', 'session', 'mode', 'project'] as const satisfies readonly (Holds | 'unknown')[]
 
 const kindOf = (option: Option) => Object.hasOwn(KINDS, option.kind) ? KINDS[option.kind as keyof typeof KINDS] : undefined
 
@@ -54,16 +60,23 @@ export function PermissionAnswer({ request, agent, children }: {
   const pressed = useFocusReturn(answer.isPending)
   const waiting = request && !answer.isSuccess
   const options = [...request?.options ?? []].sort((a, b) => (kindOf(a)?.rank ?? 2) - (kindOf(b)?.rank ?? 2))
-  const lasting = options.filter(option => kindOf(option)?.lasting)
+  const words = useOptionWords()
+  const own = useMessages(permissionMessages)
+  // A lasting option in words this page does not know is said to last the longest it may.
+  const holds = (option: Option): Holds | 'unknown' => {
+    const known = words(option.name, option.kind)
+    const kind = kindOf(option)
+    return known !== null ? known.holds : kind === undefined ? 'unknown' : kind.lasting ? 'project' : 'once'
+  }
 
   const choice = (option: Option) => {
     const kind = kindOf(option)
-    const label = kind && t(kind.label)
-    // The provider's own words may say more, such as which command: they stay, once.
-    const said = label === undefined || option.name.trim().toLowerCase().startsWith(label.toLowerCase())
+    const known = words(option.name, option.kind)
+    // What it does by its kind, beside words that only their provider can explain.
+    const label = known === null && kind ? t(kind.label) : undefined
     return (
       <Button key={option.option_id} type="button" variant={kind?.lasting ? 'ghost' : 'outline'} disabled={answer.isPending}
-        aria-describedby={kind?.lasting ? meaning : undefined}
+        aria-describedby={kind?.lasting ? `${meaning}-${holds(option)}` : undefined} title={known === null ? undefined : option.name}
         className="h-auto min-h-8 max-w-full shrink flex-wrap justify-start py-1 text-start whitespace-normal"
         onClick={e => {
           if (locked.current || request === undefined) return
@@ -71,7 +84,8 @@ export function PermissionAnswer({ request, agent, children }: {
           pressed(e.currentTarget)
           answer.mutate({ request, optionId: option.option_id })
         }}>
-        {said ? <bdi>{option.name}</bdi> : <>{label} <bdi className="text-xs font-normal text-muted-foreground">{option.name}</bdi></>}
+        {known !== null ? <span>{known.text}</span> : label === undefined ? <bdi>{option.name}</bdi>
+          : <>{label} <bdi className="text-xs font-normal text-muted-foreground">{option.name}</bdi></>}
       </Button>
     )
   }
@@ -88,11 +102,16 @@ export function PermissionAnswer({ request, agent, children }: {
         </p>
       </div>}
       {children}
-      {waiting && <div className="flex flex-wrap gap-2">{options.filter(option => !lasting.includes(option)).map(choice)}</div>}
-      {waiting && lasting.length > 0 && <div className="space-y-1 border-t border-border/60 pt-2">
-        <p id={meaning} className="text-xs text-muted-foreground">{t('lastingAnswer')}</p>
-        <div className="flex flex-wrap gap-2">{lasting.map(choice)}</div>
-      </div>}
+      {waiting && GROUPS.map(group => {
+        const offered = options.filter(option => holds(option) === group)
+        if (offered.length === 0) return null
+        const covers = { once: own('onceAnswer'), unknown: null, session: own('sessionAnswer'), mode: own('modeAnswer'), project: t('lastingAnswer') }[group]
+        return <div key={group} role="group" aria-labelledby={covers === null ? undefined : `${meaning}-${group}`}
+          className={cn('space-y-1', group !== 'once' && group !== 'unknown' && 'border-t border-border/60 pt-2')}>
+          {covers !== null && <p id={`${meaning}-${group}`} className="text-xs text-muted-foreground">{covers}</p>}
+          <div className="flex flex-wrap gap-2">{offered.map(choice)}</div>
+        </div>
+      })}
       {answer.error && <ErrorLine error={answer.error} />}
     </>
   )
