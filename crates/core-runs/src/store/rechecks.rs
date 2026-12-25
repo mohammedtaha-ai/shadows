@@ -5,7 +5,7 @@ use crate::{AttemptId, RunsError};
 use core_db::{Actor, JournalEntry, Storage, Tx};
 use core_grants::GrantId;
 use core_plans::{Plan, PlanId, Plans, TaskCheck, TaskContext, WorkflowId};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct Batch {
@@ -547,6 +547,40 @@ impl RunsStore {
             recheck_event_in(conn, "RecheckFinished", id, &at).await?;
         }
         Ok(())
+    }
+
+    /// Of the tasks of `versions` marked done there, those with a check that did not pass in
+    /// their project's newest recheck that ran to its end, and that nobody marked again since.
+    /// A `contract` check that could not run says nothing against a task.
+    pub(super) async fn no_longer_held_in(
+        conn: &mut Tx,
+        versions: &BTreeSet<&str>,
+    ) -> Result<HashSet<(WorkflowId, u32)>, RunsError> {
+        if versions.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let rows: Vec<(String, u32)> = sqlx::query_as(
+            "SELECT DISTINCT m.workflow_id,m.task FROM run_task_marks m
+             JOIN run_recheck_results r ON r.workflow_id=m.workflow_id AND r.version=m.version
+              AND r.task=m.task
+             JOIN run_rechecks b ON b.id=r.recheck_id
+             WHERE m.workflow_id IN (SELECT value FROM json_each(?)) AND m.done=1
+              AND m.done_at<=b.created_at
+              AND r.outcome<>'passed' AND NOT (r.check_id=? AND r.outcome='not_run')
+              AND b.id=(SELECT n.id FROM run_rechecks n
+                WHERE n.project_id=b.project_id AND n.finished_at IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM run_recheck_results x
+                                 WHERE x.recheck_id=n.id AND x.started_at IS NULL)
+                ORDER BY n.created_at DESC,n.id DESC LIMIT 1)
+             ORDER BY m.workflow_id,m.task",
+        )
+        .bind(serde_json::to_string(versions)?)
+        .bind(CONTRACT_CHECK)
+        .fetch_all(conn)
+        .await?;
+        Ok((rows.into_iter())
+            .map(|(workflow, task)| (WorkflowId::from_recorded(workflow), task))
+            .collect())
     }
 
     pub async fn recheck_sent(&self, id: &str) -> Result<(), RunsError> {

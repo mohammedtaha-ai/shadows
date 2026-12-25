@@ -15,6 +15,8 @@ type ProgressRow = (i64, Option<bool>, Option<String>, Option<String>);
 pub(super) struct Carried {
     pub done_at: Option<String>,
     pub from_version: i64,
+    /// The marked copy: its version's id and its number there.
+    pub from: (WorkflowId, u32),
 }
 
 impl Carried {
@@ -154,6 +156,7 @@ impl RunsStore {
                             Carried {
                                 done_at,
                                 from_version: earlier.version,
+                                from: (workflow.clone(), copy.content.number),
                             },
                         );
                         break;

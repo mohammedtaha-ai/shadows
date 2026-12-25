@@ -16,6 +16,7 @@ pub(super) mod rechecks;
 mod recover;
 pub(super) mod saved;
 mod split;
+mod standing;
 
 use std::sync::Arc;
 
@@ -892,6 +893,17 @@ impl RunsStore {
         version: i64,
         task: u32,
     ) -> Result<u32, RunsError> {
+        let mut conn = self.storage.reader().acquire().await?;
+        Self::additions_in(&mut conn, workflow, version, task).await
+    }
+
+    /// `additions_since_start`, as `conn` sees it.
+    async fn additions_in(
+        conn: &mut SqliteConnection,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+    ) -> Result<u32, RunsError> {
         let additions: Vec<String> = sqlx::query_scalar(
             "SELECT origin FROM run_attempts
              WHERE workflow_id = ? AND version = ? AND task = ? ORDER BY number DESC",
@@ -899,7 +911,7 @@ impl RunsStore {
         .bind(workflow.as_str())
         .bind(version)
         .bind(i64::from(task))
-        .fetch_all(self.storage.reader())
+        .fetch_all(conn)
         .await?;
         let count = additions
             .iter()
