@@ -20,7 +20,7 @@ rules:
   - A recording that a passing failure stopped is written down again from memory, at most three more times. After that, and after a definite refusal, it is held until the person asks again or lets it go. Words refused for a passing reason are offered again for about five seconds.
   - A microphone that goes away while the person speaks ends the sentence into the message box. Offline, a provider outside this device is not recorded for at all.
   - Ending the talk, Escape or leaving the page aborts the request and every wait. Nothing is sent after it; words already written down but not taken go to the message box, which keeps them for its conversation also when the page is gone. Sound not yet written down is dropped.
-  - A voice failure is a `VoiceError` whose code is its message, shown in the reader's language; Core's own errors are shown as everywhere else.
+  - A voice failure is a `VoiceError` whose code is its message, shown in the reader's language. What a provider did is Core's sentence, said in the page's language with the original folded under it (problem-text.tsx); Core's other errors are shown as everywhere else.
   - The choices are kept in this browser, since its microphone and voices are this device's.
 gaps:
   - Talk is not offered with this device's own recognition.

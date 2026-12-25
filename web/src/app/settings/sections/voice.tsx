@@ -11,7 +11,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { say, stopSpeaking, useSpeaking } from '@/app/voice'
+import { ProblemText, say, stopSpeaking, useSpeaking } from '@/app/voice'
+import { useCoreWords } from '../../core-words'
 import { ErrorLine } from '../../error-line'
 import { VoiceChoices } from './voice-choices'
 
@@ -133,6 +134,7 @@ function ProviderSettings({ provider, onSpeech, onUnsavedChange }: {
       })
     },
   })
+  const core = useCoreWords()
   const test = useMutation({ mutationFn: () => testSpeechProvider(provider.id) })
   const forget = useMutation({
     mutationFn: () => removeSpeechKey(provider.id),
@@ -190,9 +192,9 @@ function ProviderSettings({ provider, onSpeech, onUnsavedChange }: {
         </Button>
         {provider.key_set && <Button type="button" size="sm" variant="ghost" disabled={forget.isPending} onClick={() => forget.mutate()}>{t('removeKey')}</Button>}
       </div>
-      {test.data !== undefined && <p role="status" className={test.data.ok ? 'text-sm text-success' : 'text-sm text-destructive-foreground'}>{test.data.message}</p>}
+      {test.data !== undefined && <p role="status" className={test.data.ok ? 'text-sm text-success' : 'text-sm text-destructive-foreground'}>{core.speech(test.data.message) ?? test.data.message}</p>}
       {[save.error, test.error, forget.error].map((error, index) => error !== null && <ErrorLine key={index} error={error} />)}
-      {speaking.error !== null && <p role="status" className="text-sm text-destructive-foreground">{speaking.error}</p>}
+      {speaking.problem !== null && <div role="status" className="text-sm text-destructive-foreground"><ProblemText problem={speaking.problem} /></div>}
     </form>
   )
 }

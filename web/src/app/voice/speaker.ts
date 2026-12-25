@@ -2,12 +2,10 @@
 // device's own voices, and stopping at once when asked.
 import { useSyncExternalStore } from 'react'
 import { speak, speechQuery, type SpeechProvider } from '@/api/speech'
-import { useMessages } from '@/i18n'
 import type { QueryClient } from '@tanstack/react-query'
 import { byLanguage } from './by-language'
 import { within } from './clean-text'
 import { deviceVoices, utter, voiceFor } from './device-voice'
-import { voiceMessages } from './messages'
 import { VoiceError } from './voice-error'
 
 export interface Speaking {
@@ -122,12 +120,9 @@ async function sayHere(text: string, mine: number) {
   }
 }
 
-/** `error` is `problem` in the reader's language, for a line of text. */
-export function useSpeaking(): Speaking & { readonly error: string | null } {
-  const t = useMessages(voiceMessages)
-  const now = useSyncExternalStore(
+export function useSpeaking(): Speaking {
+  return useSyncExternalStore(
     listener => { listeners.add(listener); return () => listeners.delete(listener) },
     () => state,
   )
-  return { ...now, error: now.problem instanceof VoiceError ? t(now.problem.code) : now.problem?.message ?? null }
 }
