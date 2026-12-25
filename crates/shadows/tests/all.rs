@@ -111,8 +111,8 @@ mod tool_rules_routes;
 mod turn_command;
 mod version_route;
 mod vision_proposal_ids;
-mod workspace_mcp;
 mod work_routes;
+mod workspace_mcp;
 
 /// A file nobody names here would never run.
 #[test]

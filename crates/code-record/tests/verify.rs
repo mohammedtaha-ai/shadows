@@ -400,7 +400,10 @@ async fn a_work_with_a_folder_of_its_own_is_compared_there() {
     let states: Vec<SymbolState> = verdict.symbols.iter().map(|s| s.state).collect();
     use SymbolState::{Found, Missing, Unchecked};
     assert_eq!(states, [Found, Unchecked, Missing], "{verdict:?}");
-    assert!(verdict.lines().contains("not this work's own"), "{verdict:?}");
+    assert!(
+        verdict.lines().contains("not this work's own"),
+        "{verdict:?}"
+    );
     f.close().await;
 }
 

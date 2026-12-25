@@ -418,9 +418,7 @@ fn validate_svg(path: &str, bytes: &[u8]) -> Result<(), DesignError> {
                 }
             }
             Event::End(_) => depth = depth.checked_sub(1).ok_or_else(invalid)?,
-            Event::Text(text)
-                if depth == 0 && !text.iter().all(u8::is_ascii_whitespace) =>
-            {
+            Event::Text(text) if depth == 0 && !text.iter().all(u8::is_ascii_whitespace) => {
                 return Err(invalid());
             }
             Event::Eof if seen && depth == 0 => return Ok(()),
