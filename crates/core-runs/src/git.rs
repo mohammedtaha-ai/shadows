@@ -66,6 +66,17 @@ impl Standing {
         self.folder != GONE
     }
 
+    /// The id of the file's own bytes; none for a link, or where there is no file.
+    pub(crate) fn bytes(&self) -> Option<&str> {
+        let hash = |id: &str| id.bytes().all(|byte| byte.is_ascii_hexdigit());
+        Some(self.folder.as_str()).filter(|id| hash(id))
+    }
+
+    /// Whether the folder holds the same here, byte for byte.
+    pub(crate) fn as_in_folder(&self, other: &Self) -> bool {
+        self.folder == other.folder
+    }
+
     /// The index entry, `<mode> <blob>`; none when the path is not in the index.
     pub(crate) fn staged(&self) -> Option<&String> {
         Some(&self.staged).filter(|entry| *entry != UNSTAGED)
@@ -671,8 +682,9 @@ impl Git {
     /// Copies exactly `paths`, as the folder holds them, into a commit on HEAD that
     /// `refs/shadows/saved/<name>` names, and answers its SHA. When any of them is staged with
     /// content that is not HEAD's, the staged content is a commit of its own, the second
-    /// parent. No file, branch or index entry of the project changes. A branch with no commit
-    /// gets an empty first parent, so the first parent always tells what the work began from.
+    /// parent. Files that Git would write back with other bytes, such as other line endings, are
+    /// kept with their own in one more commit, the last parent, for `write_bytes`. No file,
+    /// branch or index entry of the project changes. A branch with no commit gets an empty first parent, so the first parent always tells what the work began from.
     pub(crate) async fn copy_paths(
         &self,
         name: &str,
@@ -792,21 +804,69 @@ impl Git {
             args.extend(chunk.iter().map(String::as_str));
             self.run_with(&args, index).await?;
         }
+        let tree = self.tree_in(index).await?;
+        if self.index_bytes(index, &tree, paths).await? {
+            parents.push(self.record_index(index, &[&base], "Own bytes").await?);
+        }
         let parents: Vec<&str> = parents.iter().map(String::as_str).collect();
-        self.record_index(index, &parents, message).await
+        self.record_tree(&tree, &parents, message).await
     }
 
-    /// Commits the tree `index` holds, in Shadows' name: a machine with no Git identity still
-    /// records it.
+    /// Gives the entries of `index` whose files have other bytes than `tree` keeps of them those
+    /// bytes. Answers whether there was one.
+    async fn index_bytes(
+        &self,
+        index: &[(&str, &str)],
+        tree: &str,
+        paths: &[String],
+    ) -> Result<bool, String> {
+        let kept = self.entries_at(Some(tree), paths).await?;
+        let plain = |path: &&String| {
+            let entry = kept.get(*path);
+            entry.is_some_and(|entry| entry.starts_with("100"))
+        };
+        let files = paths.iter().filter(plain).collect();
+        let ids = self.ids(&["-w", "--no-filters"], files).await?;
+        let prefix = self.prefix().await.unwrap_or_default();
+        let mut entries = String::new();
+        for (path, id) in &ids {
+            let (mode, blob) = kept[path].split_once(' ').unwrap_or_default();
+            if blob != id {
+                entries.push_str(&format!("{mode} {id}\t{prefix}{path}\0"));
+            }
+        }
+        if entries.is_empty() {
+            return Ok(false);
+        }
+        let args = ["update-index", "-z", "--index-info"];
+        self.run_fed(&args, index, entries.as_bytes()).await?;
+        Ok(true)
+    }
+
+    async fn tree_in(&self, index: &[(&str, &str)]) -> Result<String, String> {
+        let tree = self.run_with(&["write-tree"], index).await?;
+        Ok(String::from_utf8_lossy(&tree).trim().to_string())
+    }
+
     async fn record_index(
         &self,
         index: &[(&str, &str)],
         parents: &[&str],
         message: &str,
     ) -> Result<String, String> {
+        let tree = self.tree_in(index).await?;
+        self.record_tree(&tree, parents, message).await
+    }
+
+    /// Commits `tree` in Shadows' name: a machine with no Git identity still records it.
+    async fn record_tree(
+        &self,
+        tree: &str,
+        parents: &[&str],
+        message: &str,
+    ) -> Result<String, String> {
         let text = |out: Vec<u8>| String::from_utf8_lossy(&out).trim().to_string();
-        let tree = text(self.run_with(&["write-tree"], index).await?);
-        let mut args = vec!["commit-tree", tree.as_str(), "-m", message];
+        let mut args = vec!["commit-tree", tree, "-m", message];
         for parent in parents {
             args.extend(["-p", *parent]);
         }
@@ -894,6 +954,28 @@ impl Git {
         let source = format!("--source={commit}");
         self.run_on_index(&["restore", &source, "--worktree", "--", path])
             .await
+    }
+
+    /// Gives the file that `write_file` wrote at `path` the bytes that `id` names, where Git
+    /// wrote others. A copy from before a file's own bytes were kept has none under that id, and
+    /// what Git wrote stays. Refused when somebody writes the file meanwhile.
+    pub(crate) async fn write_bytes(&self, path: &str, id: &str) -> Result<(), String> {
+        let at = self.root.join(path);
+        let failed = |error: std::io::Error| format!("{path}: {error}");
+        let written = tokio::fs::read(&at).await.map_err(failed)?;
+        let Ok(bytes) = self.run(&["cat-file", "blob", id]).await else {
+            return Ok(());
+        };
+        if written == bytes {
+            return Ok(());
+        }
+        let replace = move || codebase::Codebase::replace_file(&at, &written, &bytes);
+        let replaced = tokio::task::spawn_blocking(replace).await;
+        match replaced.map_err(|error| format!("{path}: {error}"))? {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(format!("{path} was changed meanwhile")),
+            Err(error) => Err(failed(error)),
+        }
     }
 
     /// Removes the file at `path` and the folders it leaves empty.

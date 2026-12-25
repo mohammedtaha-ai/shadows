@@ -1,7 +1,8 @@
 //! The scripted answers to a prompt.
 //!
 //! Prompts: ordinary (two chunks), `two-messages` (tool updates),
-//! `report` (session state), `/context` (delayed first report), `hang` (cancel),
+//! `report` (session state), `/context` (delayed first report), `hang` (cancel; also as one
+//! line of a longer prompt),
 //! `half-answer` (a call, then an answer that never ends),
 //! `long-answer` (four messages of thirty chunks each, over some half second),
 //! `steerable` (waits for a `_session/steering`, then answers with its text),
@@ -144,6 +145,11 @@ pub(crate) async fn answer(
         resumes,
         client_meta,
     } = turn;
+    // Shadows puts words of its own around a question to a task's agent.
+    let prompt = match prompt.lines().any(|line| line == "hang") {
+        true => "hang",
+        false => prompt,
+    };
     match prompt {
         "async-tasks" => {
             for update in [

@@ -85,3 +85,31 @@ async fn dirty_files_without_an_ended_attempt_still_refuse_start() {
     ));
     f.finish().await;
 }
+
+#[tokio::test]
+async fn a_program_the_folders_git_settings_name_waits_for_the_person_before_a_start() {
+    let f = fixture().await;
+    let trace = f.root.join(".git/trace.txt");
+    let at = trace.display().to_string().replace('\\', "/");
+    let run = format!("sh -c 'echo ran >> \"{at}\"; cat'");
+    git(&f.root, &["config", "filter.x.clean", &run]);
+    std::fs::write(f.root.join(".git/info/attributes"), "* filter=x\n").unwrap();
+    // Git compares this one's content, through the filter.
+    std::fs::write(f.root.join("README.md"), "mine\n").unwrap();
+
+    let refused = f.start("waits", 3).await.unwrap_err();
+    assert_eq!(refused.code(), "git_programs_waiting", "{refused}");
+    let task = f.core.runs().task(&f.workflow, 1, 3).await.unwrap();
+    assert!(!task.start.allowed);
+    assert!(!trace.exists());
+
+    let projects = f.core.projects();
+    let found = projects.repository_settings(&f.project).await.unwrap();
+    let digest = found.git.digest;
+    assert!(digest.is_some());
+    let yes = projects.accept_repository_settings("yes".into(), &f.project, digest);
+    yes.await.unwrap();
+    f.start("starts", 3).await.unwrap();
+    assert!(trace.exists());
+    f.finish().await;
+}

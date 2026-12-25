@@ -9,10 +9,10 @@ mod accepting;
 mod apart;
 #[path = "runs_attempts/board.rs"]
 mod board;
-#[path = "runs_attempts/carried_marks.rs"]
-mod carried_marks;
 #[path = "runs_attempts/care.rs"]
 mod care;
+#[path = "runs_attempts/carried_marks.rs"]
+mod carried_marks;
 #[path = "runs_attempts/changes.rs"]
 mod changes;
 #[path = "runs_attempts/checks.rs"]
@@ -48,10 +48,10 @@ mod project_state;
 mod proof;
 #[path = "runs_attempts/ranges.rs"]
 mod ranges;
-#[path = "runs_attempts/rechecks.rs"]
-mod rechecks;
 #[path = "runs_attempts/recent.rs"]
 mod recent;
+#[path = "runs_attempts/rechecks.rs"]
+mod rechecks;
 #[path = "runs_attempts/report.rs"]
 mod report;
 #[path = "runs_attempts/saved_work.rs"]
@@ -993,6 +993,12 @@ impl Fixture {
 
     /// The attempt's conversation holds a finished edit call that names each of `paths`.
     async fn wrote(&self, attempt: &AttemptId, paths: &[&str]) {
+        self.edited(attempt, serde_json::json!({ "wrote": paths }))
+            .await;
+    }
+
+    /// The attempt's conversation holds a finished edit call with `card`.
+    async fn edited(&self, attempt: &AttemptId, card: serde_json::Value) {
         let attempt = self.core.runs().attempt(attempt).await.unwrap();
         shadows_core::Threads::append_thread_entry_for_test(
             &self.storage,
@@ -1002,7 +1008,7 @@ impl Fixture {
                 author: shadows_core::Actor::system(),
                 body: "",
                 refs: &[],
-                card: Some(&serde_json::json!({ "wrote": paths })),
+                card: Some(&card),
                 operation_id: None,
             },
         )

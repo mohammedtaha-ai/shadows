@@ -507,6 +507,35 @@ async fn a_stopped_conflict_keeps_its_one_notice() {
     f.finish().await;
 }
 
+/// Whoever stops what works does not ask for the next thing to begin, also when the notice of the
+/// conflict before it could not be delivered then, or not before Shadows starts again.
+#[tokio::test]
+async fn an_undelivered_conflict_notice_starts_no_turn_after_the_persons_stop() {
+    for restart in [false, true] {
+        let f = fixture().await;
+        let attempt = f.start("s1", 1, "hang").await;
+        let grant = f.executor(&attempt).await;
+        // The Planner has no turn yet to take settings from.
+        let acked = (f.core.runs().conflict_for(&grant, input("c1")).await).unwrap();
+        assert_eq!(acked.delivery, ConflictDelivery::Pending);
+        if restart {
+            f.core.runs().stop(&attempt.id).await.unwrap();
+            assert_eq!(f.conflict(&attempt).await.delivery, acked.delivery);
+            f.planner_turn("p1", "fake-large").await;
+            f.core.runs().recover().await.unwrap();
+        } else {
+            f.planner_turn("p1", "fake-large").await;
+            f.core.runs().stop(&attempt.id).await.unwrap();
+        }
+        f.conflict_until(&attempt, |c| c.delivery == ConflictDelivery::Delivered)
+            .await;
+        assert_eq!(f.notices().await.len(), 1);
+        let turns = f.core.turns().operations(&f.planner).await.unwrap();
+        assert_eq!(turns.len(), 1, "restart: {restart}");
+        f.finish().await;
+    }
+}
+
 /// The watcher settles the conflicted attempt once its turn ended: Stopped,
 /// its session closed and its scope freed. Its sibling keeps running, and the
 /// Planner hears no second, generic notice.

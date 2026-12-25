@@ -43,10 +43,7 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
 fn editor() -> OpenApiRouter<AppState> {
     let room = 2 * shadows_core::MAX_FILE_BYTES as usize + 65536;
     OpenApiRouter::new()
-        .routes(routes!(
-            crate::code_file::file,
-            crate::code_file::save_file
-        ))
+        .routes(routes!(crate::code_file::file, crate::code_file::save_file))
         .routes(routes!(crate::code_file::difference))
         .routes(routes!(crate::code_file::folder_git))
         .layer(axum::extract::DefaultBodyLimit::max(room))
@@ -261,6 +258,7 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::recheck_rows))
         .routes(routes!(crate::runs::recheck_output))
         .routes(routes!(crate::runs::stop))
+        .routes(routes!(crate::runs::put_back))
         .routes(routes!(crate::runs::changes))
         .routes(routes!(crate::runs::diff))
         .routes(routes!(crate::runs::brief))

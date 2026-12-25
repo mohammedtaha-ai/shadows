@@ -8,6 +8,7 @@ use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
 use crate::shown::Shown;
 use crate::store::{Continued, checks::Finished};
+use crate::witness::Trial;
 use crate::{Attempt, AttemptId, AttemptOrigin, CheckOutcome, CheckResult, Runs, RunsError};
 use crate::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 use code_record::VerdictOutcome;
@@ -17,7 +18,7 @@ use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// How long a check's claim on the project's changes outlives the check: longer than
@@ -608,9 +609,18 @@ impl Runs {
         self.wait_for_quiet(&work, &ground).await?;
         self.set_live(&attempt.id, Live::Running);
         for (task, ordinal, check) in checks {
-            let result = self
+            let start = Instant::now();
+            let mut result = self
                 .run_check(&work, &ground, task, ordinal, &check)
                 .await?;
+            self.try_without(
+                attempt,
+                &ground,
+                (task, &check),
+                &mut result,
+                start.elapsed(),
+            )
+            .await;
             self.inner
                 .store
                 .finish_check(&attempt.id, task, &check.id, result)
@@ -698,6 +708,7 @@ impl Runs {
             proved_nothing: outcome == CheckOutcome::NotRun,
             foreign_leftovers: false,
             basis: None,
+            witness: None,
         })
     }
 
@@ -781,6 +792,20 @@ impl Runs {
         let watched = |path: &String| own.admits(path) || scopes.iter().any(|s| s.admits(path));
         for repetition in 0..3 {
             self.wait_for_quiet(work, ground).await?;
+            // Asked each time: a turn can have named a program since.
+            if let Err(error) = self.git_on(project, folder).await {
+                return Ok(Finished {
+                    outcome: CheckOutcome::Inconclusive,
+                    exit_code: None,
+                    head: git.head().await,
+                    output: error.to_string(),
+                    truncated: false,
+                    proved_nothing: false,
+                    foreign_leftovers: false,
+                    basis: None,
+                    witness: None,
+                });
+            }
             let dirty = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let leftovers: Vec<_> = dirty.iter().filter(|p| watched(p)).cloned().collect();
             let before = git.head().await;
@@ -814,6 +839,7 @@ impl Runs {
                     proved_nothing: false,
                     foreign_leftovers: foreign,
                     basis: None,
+                    witness: None,
                 });
             }
             let hashes = git.hash(&dirty).await.map_err(RunsError::Unavailable)?;
@@ -833,7 +859,7 @@ impl Runs {
                 true => Some(self.inner.code.hold_claiming(project, |_| true).await),
                 false => None,
             };
-            let mut result = Self::execute_check(folder, check, &values, live, basis).await;
+            let mut result = Self::execute_check(folder, check, &values, live, basis, None).await;
             tokio::spawn(async move {
                 tokio::time::sleep(CHECK_CLAIM_AFTER).await;
                 drop(claim);
@@ -928,13 +954,15 @@ impl Runs {
     }
 
     /// Runs the check's command; `live`, for a recheck row, hears its output as it is printed.
-    /// `basis`, what it stands on, comes back with what only the run could tell.
+    /// `basis`, what it stands on, comes back with what only the run could tell. A `trial` ends
+    /// also when its folder is asked back, as one that did not end in time.
     pub(crate) async fn execute_check(
         root: &Path,
         check: &TaskCheck,
         values: &project_environment::EnvironmentValues,
         mut live: Option<LiveRow>,
         basis: Option<Basis>,
+        trial: Option<Trial>,
     ) -> Finished {
         let mut result = Finished {
             outcome: CheckOutcome::NotRun,
@@ -945,6 +973,7 @@ impl Runs {
             proved_nothing: false,
             foreign_leftovers: false,
             basis,
+            witness: None,
         };
         let folder = root.join(check.folder.as_deref().unwrap_or("."));
         let canonical = match (root.canonicalize(), folder.canonicalize()) {
@@ -983,6 +1012,7 @@ impl Runs {
                         .any(|s| key.starts_with(s)))
             })
             .chain(values.for_commands())
+            .chain(trial.iter().flat_map(Trial::told))
             .collect();
         if let Some(basis) = &mut result.basis {
             // A value saved for the project stands after the program's own.
@@ -1044,10 +1074,21 @@ impl Runs {
             }
             (bytes.into_iter().collect::<Vec<_>>(), truncated)
         };
+        let limit = trial.as_ref().map_or(check.timeout(), |trial| trial.limit);
+        let asked_back = async {
+            match trial {
+                Some(mut trial) => trial.asked.wait().await,
+                None => std::future::pending().await,
+            }
+        };
         let wait = async {
-            match tokio::time::timeout(check.timeout(), handle.wait()).await {
-                Ok(status) => (false, status.map_err(|e| e.to_string())),
-                Err(_) => {
+            let ended = tokio::select! {
+                ended = tokio::time::timeout(limit, handle.wait()) => ended.ok(),
+                () = asked_back => None,
+            };
+            match ended {
+                Some(status) => (false, status.map_err(|e| e.to_string())),
+                None => {
                     let killed = handle.terminate_tree().map_err(|e| e.to_string());
                     let status = if killed.is_ok() {
                         handle.wait().await.map_err(|e| e.to_string())
@@ -1060,7 +1101,9 @@ impl Runs {
         };
         let ((timed_out, status), (bytes, truncated)) = tokio::join!(wait, collect);
         let reads = tokio::join!(out, err);
-        result.output = String::from_utf8_lossy(&bytes).into_owned();
+        // Whole at last: a token nobody saved is told by its shape, which a stream lets pass.
+        let kept = values.redactor();
+        result.output = kept.text(&String::from_utf8_lossy(&bytes));
         result.truncated = truncated;
         result.outcome = if timed_out {
             CheckOutcome::TimedOut
@@ -1127,9 +1170,10 @@ impl Runs {
                 "Shadows ran {}'s checks {at} once the project was free, \
                 and they did not all pass:\n{details}\nThe project is free now: run the checks and \
                 finish inside the task's writes, then commit and report as before. \
-                If nothing needs to change, report the same commit {sha}. {}",
+                If nothing needs to change, report the same commit {sha}. {}{}",
                 core_plans::TaskLabel(attempt.task),
-                Self::how_to_commit(attempt)
+                Self::how_to_commit(attempt),
+                Self::outside_asked(attempt).map_or_else(String::new, |told| format!("\n{told}"))
             );
             // A question's turn on this thread would make the return's turn fail to send:
             // wait for it to end under the lock `pump` sends under, so none starts before
@@ -1209,7 +1253,12 @@ impl Runs {
             Some(CheckOutcome::Passed) if check.proved_nothing == Some(true) => {
                 let unseen = check.basis.iter().flat_map(|basis| &basis.not_shown);
                 let unseen: Vec<&str> = unseen.map(String::as_str).collect();
+                let hollow = check.witness.as_ref().filter(|w| w.proves_nothing());
                 match unseen.is_empty() {
+                    true if hollow.is_some() => line.push_str(
+                        " passed, and passed again without the work, with only its tests in \
+                         place: it proves nothing of the work",
+                    ),
                     true => line.push_str(" ended well and ran no test"),
                     false => line.push_str(&format!(
                         " ended well and did not show that these tests ran: {}",

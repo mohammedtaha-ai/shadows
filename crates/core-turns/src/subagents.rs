@@ -2,6 +2,8 @@
 
 use shadows_agent::events::{AgentFacts, SubagentCard};
 
+use crate::writes::Wrote;
+
 /// The tool that hands a subagent's report back: the report, not a step.
 const HANDBACK: &str = "SubagentHandback";
 
@@ -34,8 +36,8 @@ pub(crate) struct Call<'a> {
     pub tool: Option<&'a str>,
     pub parent: Option<&'a str>,
     pub agent: Option<&'a AgentFacts>,
-    /// The project's files this update says it wrote.
-    pub wrote: &'a [String],
+    /// The files this update says it wrote.
+    pub wrote: &'a Wrote,
 }
 
 fn ends(status: Option<&str>) -> bool {
@@ -116,7 +118,10 @@ impl Subagents {
 
     fn step(&mut self, at: usize, call: &Call<'_>) {
         let open = &mut self.open[at];
-        open.card.wrote.extend(call.wrote.iter().cloned());
+        open.card.wrote.extend(call.wrote.files.iter().cloned());
+        open.card
+            .wrote_outside
+            .extend(call.wrote.outside.iter().cloned());
         let i = match open.steps.iter().position(|(id, _)| id == call.id) {
             Some(i) => i,
             None => {

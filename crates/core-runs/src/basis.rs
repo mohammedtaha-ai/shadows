@@ -170,6 +170,14 @@ impl Asked {
     }
 }
 
+impl FilesNow {
+    /// Whether one of `paths` is known to differ from what `then` stood on.
+    pub(crate) fn changed(&self, then: &Basis, paths: &[String]) -> bool {
+        let since = self.since.get(&then.tree).and_then(Option::as_ref);
+        since.is_some_and(|since| paths.iter().any(|path| since.contains(path)))
+    }
+}
+
 impl Runs {
     /// What `check` of `work` stands on when it begins now on `ground`, at `commit`. `beside` is
     /// every file there in no commit, with Git's id of its bytes; `stamp` is that of the values
@@ -387,6 +395,12 @@ impl<'a> StandsOn<'a> {
         } else {
             None
         }
+    }
+
+    /// Whether `path` holds tests this check runs, as its plan or its own command says.
+    pub(crate) fn tests_in(&self, path: &str) -> bool {
+        self.check.tests.iter().any(|test| test == path)
+            || (crate::test_file::TestFile::is(path) && self.names(path))
     }
 
     fn folder(&self) -> &str {

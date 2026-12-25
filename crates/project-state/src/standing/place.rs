@@ -249,6 +249,7 @@ impl Placed {
                 since: seconds(&permission.asked_at)?,
                 blocks_agent: WaitingKind::Permission.blocks_agent(),
                 held: None,
+                wrote_outside: Vec::new(),
                 at: StandingPlace {
                     request_id: Some(permission.request_id),
                     ..conversation(Some(talks), &permission.thread_id)
@@ -274,6 +275,7 @@ impl Placed {
                 since: seconds(&question.asked_at)?,
                 blocks_agent: WaitingKind::Question.blocks_agent(),
                 held: None,
+                wrote_outside: Vec::new(),
                 at: StandingPlace {
                     item_id: Some(question.id.as_str().to_string()),
                     ..conversation(Some(talks), &question.thread_id)
@@ -335,6 +337,7 @@ impl Placed {
                         cause: cause.into(),
                         reason: reason.or(turn.interrupt_reason.as_ref()).cloned(),
                         resets_at: turn.limit.as_ref().and_then(|limit| limit.resets_at),
+                        wrote_outside: Vec::new(),
                         ended_at: seconds(turn.finished_at.as_ref().unwrap_or(&turn.created_at))?,
                     },
                 );
@@ -355,6 +358,7 @@ impl Placed {
                 continue;
             };
             let mut since = work.updated_at;
+            let mut wrote_outside = Vec::new();
             let (title, agent, needed, place) = match work.owner {
                 WorkOwner::Task {
                     workflow_id,
@@ -376,6 +380,7 @@ impl Placed {
                         place.attempt_id = Some(attempt.id.clone());
                         since = ended.clone().unwrap_or(since);
                     }
+                    wrote_outside = result.wrote_outside.clone();
                     told.insert(key);
                     let agent = Some(EXECUTOR.to_string());
                     (result.title.clone(), agent, result.needed, place)
@@ -403,6 +408,7 @@ impl Placed {
                 since: seconds(&since)?,
                 blocks_agent: needed,
                 held: work.reason,
+                wrote_outside,
                 at: StandingPlace {
                     work_id: Some(work.id),
                     ..place
@@ -474,6 +480,7 @@ impl Placed {
                             cause,
                             reason: reason.clone(),
                             resets_at: turn.and_then(|t| t.limit.as_ref()?.resets_at),
+                            wrote_outside: task.wrote_outside,
                             title: task.title,
                             agent: EXECUTOR.into(),
                             ended_at: since,
@@ -503,6 +510,7 @@ impl Placed {
                             not_run: vec![],
                             proved_nothing: vec![],
                         }),
+                        wrote_outside: task.wrote_outside,
                         at: StandingPlace {
                             work_id: work,
                             ..at
@@ -567,6 +575,7 @@ impl Placed {
                 since: seconds(since)?,
                 blocks_agent: kind.blocks_agent(),
                 held: None,
+                wrote_outside: Vec::new(),
                 at: StandingPlace {
                     version,
                     item_id: Some(id.clone()),
@@ -605,6 +614,7 @@ impl Placed {
                 since: seconds(&draft.updated_at)?,
                 blocks_agent: WaitingKind::Plan.blocks_agent(),
                 held: None,
+                wrote_outside: Vec::new(),
                 at: StandingPlace {
                     workflow_id: Some(draft.workflow_id),
                     version: Some(draft.version),
@@ -703,6 +713,7 @@ impl ProjectStanding {
                 since: seconds(&call.created_at)?,
                 blocks_agent: WaitingKind::Message.blocks_agent(),
                 held: None,
+                wrote_outside: Vec::new(),
                 at: StandingPlace {
                     group_id: Some(call.group_id),
                     item_id: Some(call.id.as_str().to_string()),
@@ -738,6 +749,7 @@ impl ProjectStanding {
                 since,
                 blocks_agent: kind.blocks_agent(),
                 held: None,
+                wrote_outside: task.wrote_outside,
                 at,
             }),
             Err(kind) => self.unsettled.push(StandingUnsettled {
@@ -745,6 +757,7 @@ impl ProjectStanding {
                 title: task.title,
                 agent,
                 since,
+                wrote_outside: task.wrote_outside,
                 at,
             }),
         }

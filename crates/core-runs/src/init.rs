@@ -45,6 +45,8 @@ impl Runs {
         git.exclude(&left_out)
             .await
             .map_err(RunsError::Unavailable)?;
+        // A template of the person's own is theirs; what the folder brought waits.
+        self.git_on(&grant.project_id, &folder).await?;
         let commit = git
             .commit_all("Initial commit")
             .await

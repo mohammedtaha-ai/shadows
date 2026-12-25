@@ -212,14 +212,20 @@ impl RunsStore {
     }
 
     /// Every attempt whose conflict notice is still pending, oldest first.
-    pub async fn pending_conflicts(&self) -> Result<Vec<AttemptId>, RunsError> {
-        let ids: Vec<String> = sqlx::query_scalar(
-            "SELECT id FROM run_attempts WHERE conflict_delivery = 'pending'
+    ///
+    /// Each with whether the person stopped it: a Stop by Shadows and a confirmed conflict have
+    /// their reason, and one by an agent settled its ended notice.
+    pub async fn pending_conflicts(&self) -> Result<Vec<(AttemptId, bool)>, RunsError> {
+        let rows: Vec<(String, bool)> = sqlx::query_as(
+            "SELECT id, state = 'stopped' AND reason IS NULL AND notice_sent_at IS NULL
+             FROM run_attempts WHERE conflict_delivery = 'pending'
              ORDER BY conflict_at, id",
         )
         .fetch_all(self.storage.reader())
         .await?;
-        Ok(ids.into_iter().map(AttemptId::from_recorded).collect())
+        Ok((rows.into_iter())
+            .map(|(id, by_person)| (AttemptId::from_recorded(id), by_person))
+            .collect())
     }
 
     /// The turn of a running attempt ended: one write decides its state. With

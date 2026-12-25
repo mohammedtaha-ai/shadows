@@ -1,4 +1,4 @@
-//! One job: which of the project's files a turn's own tool calls wrote.
+//! One job: which files a turn's own tool calls wrote, the project's and others apart.
 //!
 //! A completed edit that names a file is the only proof that the agent wrote
 //! it. A command names none, so once the agent ran one, a file that changed may
@@ -17,13 +17,22 @@ pub(crate) struct Writes {
     root: Option<PathBuf>,
     /// The calls that write what they name and have not ended, with the files
     /// named so far.
-    open: HashMap<String, Vec<String>>,
+    open: HashMap<String, Wrote>,
     /// The calls that ended: a later report of one, its lines or its patch, says
     /// nothing new.
     ended: HashSet<String>,
-    /// Written, and not yet taken.
+    /// The project's files written, and not yet taken.
     wrote: Vec<String>,
     unnamed: bool,
+}
+
+/// The files one call wrote.
+#[derive(Default)]
+pub(crate) struct Wrote {
+    /// The project's, relative to its folder.
+    pub(crate) files: Vec<String>,
+    /// Those outside that folder, as whole paths.
+    pub(crate) outside: Vec<String>,
 }
 
 impl Writes {
@@ -34,17 +43,17 @@ impl Writes {
         }
     }
 
-    /// One update of the call `id`. Answers the files it wrote, relative to the
-    /// project's folder, when this is the update that completes it.
+    /// One update of the call `id`. Answers the files it wrote when this is the
+    /// update that completes it.
     pub(crate) fn update(
         &mut self,
         id: &str,
         status: Option<&str>,
         tool: Option<&str>,
         facts: &ToolFacts,
-    ) -> Vec<String> {
+    ) -> Wrote {
         if self.ended.contains(id) {
-            return Vec::new();
+            return Wrote::default();
         }
         match facts.kind {
             Some(CallKind::Edit | CallKind::Delete | CallKind::Move) => {
@@ -54,26 +63,30 @@ impl Writes {
             Some(CallKind::Other) if !writes_nothing(tool) => self.unnamed = true,
             _ => {}
         }
-        let Some(files) = self.open.get_mut(id) else {
-            return Vec::new();
+        let Some(wrote) = self.open.get_mut(id) else {
+            return Wrote::default();
         };
         if let Some(root) = &self.root {
-            for path in named(facts).filter_map(|path| Codebase::named_inside(root, path)) {
-                if !files.contains(&path) {
-                    files.push(path);
+            for named in named(facts) {
+                let (list, path) = match Codebase::named_inside(root, named) {
+                    Some(path) => (&mut wrote.files, Some(path)),
+                    None => (&mut wrote.outside, Codebase::named_outside(root, named)),
+                };
+                if let Some(path) = path.filter(|path| !list.contains(path)) {
+                    list.push(path);
                 }
             }
         }
         if !matches!(status, Some("completed" | "failed")) {
-            return Vec::new();
+            return Wrote::default();
         }
-        let files = self.open.remove(id).unwrap_or_default();
+        let wrote = self.open.remove(id).unwrap_or_default();
         self.ended.insert(id.to_owned());
         if status == Some("failed") {
-            return Vec::new();
+            return Wrote::default();
         }
-        self.wrote.extend(files.iter().cloned());
-        files
+        self.wrote.extend(wrote.files.iter().cloned());
+        wrote
     }
 
     /// The files written since the last call.

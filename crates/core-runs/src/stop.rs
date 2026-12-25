@@ -2,7 +2,7 @@
 //! for the person, a project agent or Shadows itself.
 use crate::model::AttemptState;
 use crate::{Attempt, AttemptId, Runs, RunsError};
-use core_db::CommandContext;
+use core_db::{CommandContext, Storage};
 use core_grants::{Grant, GrantKind};
 use core_turns::TurnsError;
 
@@ -40,6 +40,7 @@ impl Runs {
             }
         }
         let by_agent = matches!(by, Stopper::Planner | Stopper::External);
+        let person = matches!(by, Stopper::Person);
         let why = match by {
             Stopper::Shadows(why) => Some(why),
             _ => None,
@@ -47,7 +48,7 @@ impl Runs {
         let owed = !by_agent && self.inner.store.finish_owed(attempt, why).await?;
         if !owed {
             let moved = (self.inner.store)
-                .finish(attempt, AttemptState::Stopped, None)
+                .finish(attempt, AttemptState::Stopped, why.map(Into::into))
                 .await?;
             // An agent's own Stop is answered to that agent, so its notice is settled with
             // nothing to send, or the author's wait would count the attempt pending.
@@ -56,16 +57,31 @@ impl Runs {
             }
         }
         let thread = &current.thread_id;
+        // Before the release, which lets a question that waits be sent.
+        let unasked = if person {
+            let lock = self.message_lock(thread).await;
+            let _held = lock.lock().await;
+            self.refuse_questions(thread, &Storage::now()).await?
+        } else {
+            Vec::new()
+        };
         let freed = self.release(attempt, thread).await?;
         let (runs, stopped) = (self.clone(), attempt.clone());
-        let then = Box::pin(async move { runs.after_stop(&stopped, owed).await });
+        let then = Box::pin(async move { runs.after_stop(&stopped, owed, person, unasked).await });
         self.once_free(freed, attempt, thread, then).await;
         self.inner.store.get(attempt).await
     }
 
     /// What a Stop tells once the attempt's files are settled, so a notice says what became
-    /// of them.
-    async fn after_stop(&self, attempt: &AttemptId, owed: bool) {
+    /// of them, and of the questions that were not asked. For a `person`'s Stop none of it
+    /// starts a turn.
+    async fn after_stop(
+        &self,
+        attempt: &AttemptId,
+        owed: bool,
+        person: bool,
+        unasked: Vec<String>,
+    ) {
         let now = match self.inner.store.get(attempt).await {
             Ok(now) => now,
             Err(error) => {
@@ -76,8 +92,11 @@ impl Runs {
         if owed && let Err(error) = self.notify(&now).await {
             tracing::warn!(%attempt, %error, "runs.notify_due_failed");
         }
-        if let Err(error) = self.retry_conflict_notice(&now).await {
+        if let Err(error) = self.retry_conflict_notice(&now, person).await {
             tracing::warn!(%attempt, %error, "runs.conflict_notice_pending");
+        }
+        for id in unasked {
+            self.notify_reply_logged(&id).await;
         }
         self.pump(&now.thread_id).await;
     }

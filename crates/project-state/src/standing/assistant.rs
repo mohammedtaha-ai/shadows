@@ -402,6 +402,7 @@ mod tests {
             since: 1,
             blocks_agent: true,
             held: None,
+            wrote_outside: Vec::new(),
             at: StandingPlace::default(),
         };
         ProjectStanding {
@@ -509,6 +510,7 @@ mod tests {
             cause: StoppedCause::Other,
             reason: Some(written.clone()),
             resets_at: None,
+            wrote_outside: vec![written.clone()],
             ended_at: 1,
         });
         clinic.unsettled.push(StandingUnsettled {
@@ -516,6 +518,7 @@ mod tests {
             title: written.clone(),
             agent: Some(written),
             since: 1,
+            wrote_outside: Vec::new(),
             at: StandingPlace::default(),
         });
         let told = serde_json::to_string(&of_the_clinic(clinic)).unwrap();

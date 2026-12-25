@@ -202,6 +202,18 @@ impl Runs {
         Ok(folder)
     }
 
+    /// The Git of `folder`, a checkout of `project`, where it looks at files or writes them.
+    /// Refused while the folder's own settings name programs the person has not accepted, for
+    /// Git would start them.
+    pub(crate) async fn git_on(
+        &self,
+        project: &ProjectId,
+        folder: &Path,
+    ) -> Result<Git, RunsError> {
+        self.inner.workspaces.git_may_run(project, folder).await?;
+        Ok(Git::at(folder))
+    }
+
     /// The folder `attempt` ran in, whether or not it is still there.
     pub(crate) async fn ran_in(&self, attempt: &Attempt) -> Result<PathBuf, RunsError> {
         match &attempt.workspace_id {

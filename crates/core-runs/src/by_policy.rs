@@ -148,6 +148,8 @@ impl Runs {
         let Some(risk_grew) = self.risk_grew(attempt).await else {
             return Ok(None);
         };
+        // The done mark can come before the watcher has read what the agent's last turn wrote.
+        self.note_outside(&attempt.id).await;
         let rows = store.check_results(&attempt.id).await?;
         let checks = context.task.contract.map(|contract| contract.checks);
         let proving = checks.unwrap_or_default().into_iter().filter(|check| {
@@ -166,6 +168,7 @@ impl Runs {
                 .filter(|id| **id != work.id)
                 .cloned()
                 .collect(),
+            wrote_outside: store.outside_of(attempt).await?,
             changed_after_report: work.result != attempt.commit,
             unproven: unproven.map(|item| item.text).collect(),
             tests_changed,

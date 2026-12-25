@@ -266,6 +266,7 @@ async fn no_get_route_changes_state() {
                 "command" => "never-run".into(),
                 "terminal" => "missing-terminal".into(),
                 "work" => "missing-work".into(),
+                "kind" | "id" if template.ends_with("/{kind}/{id}/trial") => "skill".into(),
                 "mockup_id" => "missing-mockup".into(),
                 "entry_id" => entry.to_string(),
                 "revision" if template.contains("/mockups/") => "1".into(),
@@ -349,7 +350,8 @@ async fn no_get_route_changes_state() {
             || (template.ends_with("/socket") && (status == 400 || status == 426))
             || (template.contains("/mockups/{mockup_id}/") && status == 404)
             // The project has no Git folder, so no work of it has a folder of its own.
-            || (template.starts_with("/api/works/{work}") && status == 404);
+            || (template.starts_with("/api/works/{work}") && status == 404)
+            || (template.ends_with("/{kind}/{id}/trial") && status == 404);
         assert!(
             (200..300).contains(&status) || not_found,
             "{path}: {status} {body}"

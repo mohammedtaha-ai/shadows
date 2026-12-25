@@ -4,7 +4,7 @@ use core_plans::WorkflowId;
 use super::RunsStore;
 use crate::basis::Basis;
 use crate::proof::{Judged, ProofRun};
-use crate::{Attempt, CheckOutcome, RunsError};
+use crate::{Attempt, CheckOutcome, RunsError, Witness};
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -13,6 +13,9 @@ struct Row {
     proved_nothing: Option<bool>,
     head: Option<String>,
     basis_json: Option<String>,
+    /// Only an attempt's own results have one.
+    #[sqlx(default)]
+    witness_json: Option<String>,
     finished_at: String,
 }
 
@@ -29,6 +32,7 @@ impl Row {
             proved_nothing: self.proved_nothing == Some(true),
             head: self.head,
             basis: Basis::read(self.basis_json)?,
+            witness: Witness::read(self.witness_json)?,
             at: self.finished_at,
         }))
     }
@@ -38,7 +42,8 @@ impl RunsStore {
     /// What the checks of the task of `attempt` came to on it, at its end and in every recheck.
     pub async fn attempt_judged(&self, attempt: &Attempt) -> Result<Vec<Judged>, RunsError> {
         let own: Vec<Row> = sqlx::query_as(
-            "SELECT check_id, outcome, proved_nothing, head_after AS head, basis_json, finished_at
+            "SELECT check_id, outcome, proved_nothing, head_after AS head, basis_json,
+                    witness_json, finished_at
                FROM run_checks
               WHERE attempt_id=? AND for_task=? AND finished_at IS NOT NULL ORDER BY ordinal",
         )

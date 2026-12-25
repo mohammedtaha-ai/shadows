@@ -159,6 +159,23 @@ async fn long_output_keeps_its_end() {
 }
 
 #[tokio::test]
+async fn a_token_a_check_prints_is_not_kept() {
+    use std::io::Write;
+    let token = concat!("ghp_", "0123456789abcdefghijklmnopqrstuvwxyz");
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "config", "--get", "check.key"])]).await;
+    let mut config = std::fs::OpenOptions::new()
+        .append(true)
+        .open(f.root.join(".git/config"))
+        .unwrap();
+    writeln!(config, "\n[check]\n key = signed in with {token}").unwrap();
+    drop(config);
+    f.core.runs().recover().await.unwrap();
+    let kept = Some("signed in with [hidden token]\n");
+    assert_eq!(results(&f, &id, 1).await[0].output.as_deref(), kept);
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn return_without_change_reconfirms_previous_commit() {
     let (f, id, grant, sha) = candidate(vec![cmd(&["git", "--version"])]).await;
     let next = clone_attempt(&f, &id, "returned", "checks").await;
@@ -212,6 +229,30 @@ async fn failed_confirmation_returns_to_executor() {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     panic!("failed confirmation never returned to the executor");
+}
+
+#[tokio::test]
+async fn an_agent_sent_back_hears_what_it_wrote_outside_its_folder() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "rev-parse", "no-such-ref"])]).await;
+    let home = if cfg!(windows) { "C:" } else { "" };
+    let away = format!("{home}/of-the-person/notes.txt");
+    let scratch = std::env::temp_dir().join("an-agents-scratch.txt");
+    f.edited(&id, json!({ "wrote_outside": [scratch, away] }))
+        .await;
+    f.core.runs().recover().await.unwrap();
+    results(&f, &id, 1).await;
+    for _ in 0..300 {
+        let attempts = f.core.runs().attempts(&f.workflow, 1, 3).await.unwrap();
+        if attempts.len() > 1 {
+            let addition = attempts[0].addition.as_deref().unwrap();
+            assert!(addition.contains(&away), "{addition}");
+            assert_eq!(attempts[1].wrote_outside, [away], "and no scratch file");
+            f.finish().await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("it was never sent back");
 }
 
 #[tokio::test]

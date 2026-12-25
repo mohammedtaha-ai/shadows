@@ -8,7 +8,6 @@ pub use core_extensions::{
     NativeCli, NativeFilter, NativeItem, NativeOrder, NativePage, NativeProfiles, NativeStatus,
     NativeTab,
 };
-pub use core_runs::{Accepting, CombinedCheck, CombinedChecks, DespiteChecks};
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
@@ -246,19 +245,21 @@ pub use core_runs::{
     Attempt, AttemptId, AttemptState, RecoverReport, Runs, RunsError, TaskProgress, TaskRun,
 };
 pub use core_runs::{AttemptBrief, ReportedCheck, ReportedOutcome, StartAnswer};
-pub use core_runs::{HeldBy, HeldWhy};
 pub use core_runs::{AttemptFile, AttemptNotice, DoneMark, FileDiff, Need, ReadyGroup, ReadyTask};
 pub use core_runs::{ClosingCheck, ClosingRun};
 pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConflict};
+pub use core_runs::{HeldBy, HeldWhy};
 pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
 pub use core_runs::AttemptChecks;
-pub use core_runs::{Lesson, LessonWords};
-pub use project_state::{DraftOpened, LessonAuthor, Memory, Note};
+pub use core_runs::{Accepting, CombinedCheck, CombinedChecks, DespiteChecks};
 pub use core_runs::{Aged, AgedKind, Basis, BesideFile, JudgedTest, TestWriter};
-pub use core_runs::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof, WorkCare};
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 pub use core_runs::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
+pub use core_runs::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof, WorkCare};
+pub use core_runs::{Lesson, LessonWords};
+pub use core_runs::{Witness, WitnessSaid, WitnessWhy};
+pub use project_state::{DraftOpened, LessonAuthor, Memory, Note};
 
 pub use core_extensions::{AddOn, AddOnChoice, AddOnRole, ProjectAddOns};
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};

@@ -298,6 +298,8 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/stop.rs` | stopping an attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/saved.rs` | the uncommitted files an ended attempt left, from their copy to their return | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/saved.rs` | saved work SQL | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/outside.rs` | the files an attempt's agent changed outside the folder it worked in | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/outside.rs` | SQL of the files changed outside an attempt's folder | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/git.rs` | git calls in a project folder | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/init.rs` | giving a project folder its repository | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/planner.rs` | the Planner's calls on its project's tasks | `crates/core-runs/contract.yaml` |
@@ -308,6 +310,8 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/shown.rs` | whether the tests a check names were run | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/basis.rs` | what a check's result stood on | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/proof.rs` | what proves each acceptance item now | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/witness.rs` | trying a passed check without the work it judges | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/stand_in.rs` | what stands in for a new module during such a run | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/proof.rs` | the finished results of a task's own checks, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/changes.rs` | an attempt's file list by source | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/diff.rs` | reading an attempt's commit | `crates/core-runs/contract.yaml` |
@@ -337,6 +341,8 @@ pattern to follow, not merely an example.
 | `crates/core-projects/src/harness_policy.rs` | which harness a thread or a project's modes may name | `crates/core-projects/src/harness_policy.rs` |
 | `crates/core-projects/src/browse.rs` | showing a person the directories they can choose from | `crates/core-projects/src/browse.rs` |
 | `crates/core-projects/src/repository_settings.rs` | what the Claude Code settings a repository carries would start | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/git_programs.rs` | which programs a folder's own Git settings name | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/git_answer.rs` | the person's answer to those programs | `crates/core-projects/contract.yaml` |
 | `crates/core-projects/src/lasting.rs` | what the person allowed Claude Code for good in a folder | `crates/core-projects/contract.yaml` |
 | `crates/core-threads/src/` | the planning threads, what they recorded included | `crates/core-threads/src/lib.rs` |
 | `crates/core-threads/src/error.rs` | stable thread refusals | `crates/core-threads/contract.yaml` |

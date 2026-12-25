@@ -15,9 +15,11 @@
 //! its own attempt, `conflict` an executor's contract conflict, `start`,
 //! `stop`, `report`, `watch` and `recover` the transitions, `saved` the
 //! files an attempt left in the project's folder when it ended without a commit, `place`
-//! the folder an attempt works in and what is kept in one of its own, `diff` the
-//! reading of a commit, `range` the reading of every commit since the start,
-//! `test_file` which paths are tests, `no_test` the check that ran none.
+//! the folder an attempt works in and what is kept in one of its own, `outside` what
+//! its calls wrote elsewhere, `diff` the reading of a commit, `range` the reading of every
+//! commit since the start,
+//! `test_file` which paths are tests, `no_test` the check that ran none, `witness` the check
+//! that passes without the work too, `stand_in` what is in place of a new module then.
 
 mod accept;
 mod amend;
@@ -40,6 +42,7 @@ mod message;
 mod model;
 mod no_test;
 mod notify;
+mod outside;
 mod place;
 mod planner;
 mod proof;
@@ -55,6 +58,7 @@ mod saved;
 mod scope;
 mod shown;
 mod split;
+mod stand_in;
 mod standing;
 mod start;
 mod stop;
@@ -63,6 +67,7 @@ mod test_file;
 mod transcript;
 mod usage;
 mod watch;
+mod witness;
 mod works;
 
 use std::path::PathBuf;
@@ -83,20 +88,21 @@ pub use model::{
     RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
     TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
-pub use model::{Lesson, LessonWords};
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 pub use model::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
-pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
+pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork, SetAside};
 pub use model::{ClosingCheck, ClosingRun};
 pub use model::{HeldBy, HeldWhy};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
+pub use model::{Lesson, LessonWords};
 pub use proof::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
 pub use standing::{StandingAttempt, StandingResult, StandingTask, TaskStanding};
+pub use witness::{Witness, WitnessSaid, WitnessWhy};
 
 use code_record::CodeRecord;
 use codebase::Codebase;
@@ -289,6 +295,7 @@ impl Runs {
             author_waiting,
             confirmation,
             closing: self.closing_run(&plan, task).await?,
+            set_aside: self.set_aside(workflow, task).await?,
         })
     }
 

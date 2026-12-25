@@ -100,9 +100,13 @@ impl RunsStore {
                     .bind(&ts)
                     .execute(&mut *conn)
                     .await?;
+                    // Also a return the person asked for, cut short: its attempt ended before.
                     let pending: Vec<String> = sqlx::query_scalar(
-                        "SELECT id FROM run_attempts WHERE released_at IS NULL
-                         AND state <> 'committed' AND commit_sha IS NULL ORDER BY started_at, id",
+                        "SELECT id FROM run_attempts WHERE (released_at IS NULL
+                         AND state <> 'committed' AND commit_sha IS NULL)
+                         OR id IN (SELECT attempt_id FROM run_attempt_saved
+                                   WHERE restoring_by = attempt_id)
+                         ORDER BY started_at, id",
                     )
                     .fetch_all(&mut *conn)
                     .await?;

@@ -26,12 +26,14 @@ pub(crate) struct Save {
     pub(crate) number: u32,
     pub(crate) commit: String,
     pub(crate) files: Vec<SavedEntry>,
+    pub(crate) saved_at: String,
     /// The files recorded beside them that were never copied: they are not put back.
     beside: Vec<SavedEntry>,
 }
 
-/// The attempt's id and number, the copy, its files and when the attempt started.
-type SaveRow = (String, i64, String, String, String);
+/// The attempt's id and number, the copy, its files, when the attempt started and when they
+/// were saved.
+type SaveRow = (String, i64, String, String, String, String);
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -194,7 +196,7 @@ impl RunsStore {
         let mut newest: Option<SaveRow> = None;
         for (workflow, task) in Self::copies_in(&mut read, workflow, task).await? {
             let found: Option<SaveRow> = sqlx::query_as(
-                "SELECT a.id, a.number, s.commit_sha, s.files_json, a.started_at
+                "SELECT a.id, a.number, s.commit_sha, s.files_json, a.started_at, s.saved_at
                  FROM run_attempt_saved s JOIN run_attempts a ON a.id=s.attempt_id
                  WHERE a.workflow_id=? AND a.task=? AND a.released_at IS NOT NULL
                    AND s.commit_sha IS NOT NULL AND s.restored_at IS NULL
@@ -217,10 +219,36 @@ impl RunsStore {
         newest.map(Self::into_save).transpose()
     }
 
+    /// The copy of what attempt `id` left, while no attempt took it, skipped it or is taking it.
+    pub async fn save_of(&self, id: &AttemptId) -> Result<Option<Save>, RunsError> {
+        let found: Option<SaveRow> = sqlx::query_as(
+            "SELECT a.id, a.number, s.commit_sha, s.files_json, a.started_at, s.saved_at
+             FROM run_attempt_saved s JOIN run_attempts a ON a.id=s.attempt_id
+             WHERE s.attempt_id=? AND a.released_at IS NOT NULL AND s.commit_sha IS NOT NULL
+               AND s.restored_at IS NULL AND s.skipped_by IS NULL AND s.restoring_by IS NULL",
+        )
+        .bind(id.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?;
+        found.map(Self::into_save).transpose()
+    }
+
+    /// Whether what attempt `id` left went back to the folder because the person asked: it is
+    /// recorded as put back for that attempt itself, which no Start is.
+    pub async fn put_back_by_person(&self, id: &AttemptId) -> Result<bool, RunsError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM run_attempt_saved
+                           WHERE attempt_id=?1 AND restored_by=?1)",
+        )
+        .bind(id.as_str())
+        .fetch_one(self.storage.reader())
+        .await?)
+    }
+
     /// The copy `by` began to put back and did not finish.
     pub async fn restoring(&self, by: &AttemptId) -> Result<Option<Save>, RunsError> {
         let found: Option<SaveRow> = sqlx::query_as(
-            "SELECT a.id, a.number, s.commit_sha, s.files_json, a.started_at
+            "SELECT a.id, a.number, s.commit_sha, s.files_json, a.started_at, s.saved_at
              FROM run_attempt_saved s JOIN run_attempts a ON a.id=s.attempt_id
              WHERE s.restoring_by=? AND s.commit_sha IS NOT NULL",
         )
@@ -247,7 +275,7 @@ impl RunsStore {
         Ok(files)
     }
 
-    fn into_save((id, number, commit, files, _): SaveRow) -> Result<Save, RunsError> {
+    fn into_save((id, number, commit, files, _, saved_at): SaveRow) -> Result<Save, RunsError> {
         let recorded: Vec<SavedEntry> = serde_json::from_str(&files)?;
         let (beside, files) =
             (recorded.into_iter()).partition(|file| file.state == SavedState::Unproven);
@@ -257,6 +285,7 @@ impl RunsStore {
                 .map_err(|_| StorageError::Constraint("run_attempts number".into()))?,
             commit,
             files,
+            saved_at,
             beside,
         })
     }

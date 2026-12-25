@@ -13,6 +13,7 @@ mod executor_choice;
 pub(super) mod lessons;
 pub(super) mod marks;
 pub(super) mod messages;
+mod outside;
 mod proof;
 pub(super) mod rechecks;
 mod recover;
@@ -64,6 +65,7 @@ struct AttemptRow {
     mode: String,
     mode_from: Option<String>,
     unseen_json: Option<String>,
+    wrote_outside_json: Option<String>,
 }
 
 /// An accepted report, as the attempt keeps it.
@@ -488,7 +490,7 @@ impl RunsStore {
                     }
                     Runs::admit_in(conn, &new.workflow, new.version, new.task).await?;
                     let task = (&new.workflow, new.version, new.task);
-                    Self::check_free(conn, &new.project, task, &new.writes).await?;
+                    Self::check_free(conn, &new.project, task, &new.writes, false).await?;
                     let choice = Self::executor_choice_in(conn, &new.workflow, new.task)
                         .await?
                         .ok_or(RunsError::NoExecutorChoice)?;
@@ -636,24 +638,37 @@ impl RunsStore {
             .await
             .map_err(StorageError::from)?;
         let task = (&plan.id, plan.version, content.number);
-        Self::check_free(&mut conn, &plan.project_id, task, &content.writes).await
+        Self::check_free(&mut conn, &plan.project_id, task, &content.writes, false).await
     }
 
-    /// An attempt holds its scope until `released_at`, whatever its state.
+    /// Refuses while an attempt that works in the project's own folder may write what `attempt`
+    /// may, itself included. One with a folder of its own is in nobody's way there.
+    pub async fn check_folder(&self, attempt: &Attempt) -> Result<(), RunsError> {
+        let writes = self.writes(&attempt.id).await?;
+        let mut conn = (self.storage.reader().acquire().await).map_err(StorageError::from)?;
+        let task = (&attempt.workflow_id, attempt.version, attempt.task);
+        Self::check_free(&mut conn, &attempt.project_id, task, &writes, true).await
+    }
+
+    /// An attempt holds its scope until `released_at`, whatever its state. `in_folder` asks only
+    /// of those that work in the project's own folder.
     async fn check_free(
         conn: &mut SqliteConnection,
         project: &ProjectId,
         (workflow, version, task): (&WorkflowId, i64, u32),
         wanted: &[String],
+        in_folder: bool,
     ) -> Result<(), RunsError> {
         let held: Vec<(i64, i64, String, String, String, bool)> = sqlx::query_as(
             "SELECT a.task, a.version, a.workflow_id, a.writes_json, a.state,
                     COALESCE(m.done, 0)
              FROM run_attempts a LEFT JOIN run_task_marks m
                ON m.workflow_id = a.workflow_id AND m.version = a.version AND m.task = a.task
-             WHERE a.project_id = ? AND a.released_at IS NULL ORDER BY a.started_at, a.id",
+             WHERE a.project_id = ?1 AND a.released_at IS NULL
+               AND (?2 = 0 OR a.workspace_id IS NULL) ORDER BY a.started_at, a.id",
         )
         .bind(project.as_str())
+        .bind(in_folder)
         .fetch_all(&mut *conn)
         .await?;
         let mut others = Vec::new();
@@ -710,7 +725,7 @@ impl RunsStore {
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
                     report, addition, origin, harness, effort, not_verified_json, range_json,
-                    workspace_id, mode, mode_from, unseen_json
+                    workspace_id, mode, mode_from, unseen_json, wrote_outside_json
                  FROM run_attempts WHERE id = ?",
         )
         .bind(id.as_str())
@@ -774,6 +789,10 @@ impl RunsStore {
             mode: Self::wire(row.mode)?,
             mode_from: row.mode_from.map(Self::wire).transpose()?,
             unseen: (row.unseen_json.as_deref())
+                .map(serde_json::from_str)
+                .transpose()?
+                .unwrap_or_default(),
+            wrote_outside: (row.wrote_outside_json.as_deref())
                 .map(serde_json::from_str)
                 .transpose()?
                 .unwrap_or_default(),
@@ -1223,7 +1242,7 @@ impl RunsStore {
         }
         if released.is_some() {
             let writes: Vec<String> = serde_json::from_str(&writes)?;
-            Self::check_free(conn, &project, (&workflow, version, task), &writes).await?;
+            Self::check_free(conn, &project, (&workflow, version, task), &writes, false).await?;
         }
         Ok((project, workflow, task))
     }
@@ -1269,7 +1288,7 @@ impl RunsStore {
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
                     report, addition, origin, harness, effort, not_verified_json, range_json,
-                    workspace_id, mode, mode_from, unseen_json
+                    workspace_id, mode, mode_from, unseen_json, wrote_outside_json
              FROM run_attempts
              WHERE workflow_id = ? AND version = ? AND task = ? ORDER BY number DESC",
         )

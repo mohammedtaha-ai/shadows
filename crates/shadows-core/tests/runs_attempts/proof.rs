@@ -21,10 +21,13 @@ async fn a_command_that_ran_no_test_proved_nothing_and_holds_no_one() {
     let runs = f.core.runs();
     let attempts = runs.attempts(&f.workflow, 1, 3).await.unwrap();
     assert_eq!(attempts.len(), 1, "it is not returned to its executor");
-    let run = runs
-        .mark_done("judge".into(), &f.workflow, 1, 3, true, None)
-        .await
-        .unwrap();
+    // Nothing waits for it but the person, who says why it is done all the same.
+    let done = |command: &str, why: Option<String>| {
+        runs.mark_done(command.into(), &f.workflow, 1, 3, true, why)
+    };
+    let refused = done("silent", None).await.unwrap_err();
+    assert_eq!(refused.code(), "checks_proved_nothing");
+    let run = done("judge", Some("I looked.".into())).await.unwrap();
     assert_eq!(run.stands_over, Some(StandsOver::ProvedNothing));
     f.finish().await;
 }

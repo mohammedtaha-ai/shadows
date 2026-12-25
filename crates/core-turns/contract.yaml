@@ -84,7 +84,7 @@ modules:
   changes.rs: Planner project change checks
   apart.rs: a conversation's own work, where its Planner writes instead of the person's files
   weight.rs: how much could go wrong with the files an agent changed itself
-  writes.rs: the project files a turn's own calls wrote
+  writes.rs: the files a turn's own calls wrote, inside the folder it works in and outside it
   stage.rs: shared normal/steered stage fact composition
   turn.rs: live completion arbitration
   entries.rs: harness entry collection

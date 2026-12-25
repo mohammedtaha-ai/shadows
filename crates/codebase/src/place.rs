@@ -38,29 +38,41 @@ pub(crate) enum Place {
     },
 }
 
+/// The names on the way to an absolute path, `.` and `..` walked.
+fn parts(path: &Path) -> Option<Vec<String>> {
+    let mut path = path.to_str()?.to_string();
+    if cfg!(windows) {
+        path = path.replace('\\', "/");
+        path = path.strip_prefix("//?/").unwrap_or(&path).to_string();
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => drop(parts.pop()?),
+            part => parts.push(part.to_string()),
+        }
+    }
+    Some(parts)
+}
+
 /// `full` below `dir`, both absolute, as the file system compares names; `None`
 /// when it is not below it.
 fn below(dir: &Path, full: &Path) -> Option<String> {
-    let parts = |path: &Path| -> Option<Vec<String>> {
-        let mut path = path.to_str()?.to_string();
-        if cfg!(windows) {
-            path = path.replace('\\', "/");
-            path = path.strip_prefix("//?/").unwrap_or(&path).to_string();
-        }
-        let mut parts: Vec<String> = Vec::new();
-        for part in path.split('/') {
-            match part {
-                "" | "." => {}
-                ".." => drop(parts.pop()?),
-                part => parts.push(part.to_string()),
-            }
-        }
-        Some(parts)
-    };
     let (dir, full) = (parts(dir)?, parts(full)?);
     let same = |(a, b): (&String, &String)| Codebase::path_key(a) == Codebase::path_key(b);
     let below = full.len() > dir.len() && dir.iter().zip(&full).all(same);
     below.then(|| full[dir.len()..].join("/"))
+}
+
+/// What a tool working in `dir` means by `path`, as a whole path.
+fn whole(dir: &Path, path: &str) -> PathBuf {
+    let drive = |path: &str| {
+        // A shell on Windows writes `C:\a` as `/c/a`.
+        let (drive, rest) = path.strip_prefix('/')?.split_once('/')?;
+        (cfg!(windows) && drive.len() == 1).then(|| format!("{drive}:/{rest}"))
+    };
+    dir.join(drive(path).unwrap_or_else(|| path.to_string()))
 }
 
 impl Codebase {
@@ -69,13 +81,7 @@ impl Codebase {
     /// case. Answers it relative to `dir` with '/', or `None` outside it. The
     /// disk is asked only for one that is not below `dir` by its name.
     pub fn named_inside(dir: &Path, path: &str) -> Option<String> {
-        let drive = |path: &str| {
-            // A shell on Windows writes `C:\a` as `/c/a`.
-            let (drive, rest) = path.strip_prefix('/')?.split_once('/')?;
-            (cfg!(windows) && drive.len() == 1).then(|| format!("{drive}:/{rest}"))
-        };
-        let path = drive(path).unwrap_or_else(|| path.to_string());
-        let full = dir.join(path);
+        let full = whole(dir, path);
         below(dir, &full).or_else(|| {
             // One of the two may be reached through a link or a short name.
             let real = std::fs::canonicalize(full.parent()?).ok()?;
@@ -83,6 +89,24 @@ impl Codebase {
                 &std::fs::canonicalize(dir).ok()?,
                 &real.join(full.file_name()?),
             )
+        })
+    }
+
+    /// The whole path, with '/', of what a tool working in `dir` named, when it lies outside
+    /// `dir`; `None` for what `named_inside` answers, and for `dir` itself.
+    pub fn named_outside(dir: &Path, path: &str) -> Option<String> {
+        if Self::named_inside(dir, path).is_some() {
+            return None;
+        }
+        let named = parts(&whole(dir, path))?.join("/");
+        if Self::path_key(&named) == Self::path_key(&parts(dir)?.join("/")) {
+            return None;
+        }
+        Some(match (cfg!(windows), named.contains(':')) {
+            // A share: `//server/folder`.
+            (true, false) => format!("//{named}"),
+            (true, true) => named,
+            (false, _) => format!("/{named}"),
         })
     }
 
@@ -239,5 +263,13 @@ mod tests {
         }
         assert_eq!(named("../elsewhere/a.txt"), None);
         assert_eq!(named(dir.path().to_str().unwrap()), None);
+
+        let outside = |path: &str| Codebase::named_outside(dir.path(), path);
+        let beside = dir.path().parent().unwrap().join("elsewhere").join("a.txt");
+        let beside = beside.to_str().unwrap().replace('\\', "/");
+        assert_eq!(outside("../elsewhere/a.txt"), Some(beside.clone()));
+        assert_eq!(outside(&beside), Some(beside));
+        assert_eq!(outside(full), None);
+        assert_eq!(outside(dir.path().to_str().unwrap()), None);
     }
 }

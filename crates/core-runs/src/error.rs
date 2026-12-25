@@ -28,6 +28,12 @@ pub enum RunsError {
     )]
     ChecksNotConfirmed { checks: Vec<String> },
     #[error(
+        "nothing shows that this work does what it should: {} ended well and proved nothing; mark \
+         it done only with a reason",
+        checks.join(", ")
+    )]
+    ChecksProvedNothing { checks: Vec<String> },
+    #[error(
         "{} has no commit an attempt reported; mark it done only with a reason",
         TaskLabel(*task)
     )]
@@ -56,11 +62,13 @@ pub enum RunsError {
     #[error("uncommitted changes inside the task's writes: {}", paths.join(", "))]
     DirtyScope { paths: Vec<String> },
     #[error(
-        "files an earlier attempt of this task left cannot be put back: {}; clear them and start \
+        "files an earlier attempt of this task left cannot be put back: {}; clear them and try \
          again, or the person starts without them on the task page",
         RunsError::clashing(files)
     )]
     SavedClash { files: Vec<SavedClash> },
+    #[error("no file of this attempt lies aside: it left none, or a later attempt has them")]
+    NothingAside,
     #[error("the task's required files do not exist: {}", paths.join(", "))]
     MissingInput { paths: Vec<String> },
     #[error(
@@ -238,6 +246,7 @@ impl RunsError {
             Self::AgentAnswering { .. } => "agent_answering",
             Self::ChecksNotPassed { .. } => "checks_not_passed",
             Self::ChecksNotConfirmed { .. } => "checks_not_confirmed",
+            Self::ChecksProvedNothing { .. } => "checks_proved_nothing",
             Self::NothingCommitted { .. } => "nothing_committed",
             Self::ReportedChecks(_) => "reported_checks",
             Self::NotVerifiedMissing => "not_verified_missing",
@@ -250,6 +259,7 @@ impl RunsError {
             Self::NotGit => "not_git",
             Self::DirtyScope { .. } => "dirty_scope",
             Self::SavedClash { .. } => "saved_clash",
+            Self::NothingAside => "nothing_aside",
             Self::MissingInput { .. } => "missing_input",
             Self::UncommittedInput { .. } => "uncommitted_input",
             Self::ResultsWaiting { .. } => "results_waiting",

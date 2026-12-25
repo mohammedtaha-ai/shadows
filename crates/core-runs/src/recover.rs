@@ -20,14 +20,15 @@ impl Runs {
         let runs = self.clone();
         tokio::spawn(async move {
             for id in scopes {
+                runs.note_outside(&id).await;
                 if let Err(error) = runs.recover_scope(&id).await {
                     tracing::error!(%id, %error, "runs.recover_scope_failed");
                 }
             }
             runs.send_unsent().await;
-            for id in pending {
+            for (id, by_person) in pending {
                 let sent = match runs.inner.store.get(&id).await {
-                    Ok(attempt) => runs.retry_conflict_notice(&attempt).await,
+                    Ok(attempt) => runs.retry_conflict_notice(&attempt, by_person).await,
                     Err(error) => Err(error),
                 };
                 if let Err(error) = sent {
@@ -59,6 +60,8 @@ impl Runs {
                 }
             };
             for id in attempts {
+                // Its checks may send the agent back, which hears of it then.
+                runs.note_outside(&id).await;
                 let attempt = match runs.inner.store.get(&id).await {
                     Ok(attempt) => attempt,
                     Err(error) => {
@@ -90,6 +93,7 @@ impl Runs {
     pub async fn keep_interrupted(&self, turns: &[OperationId]) -> Result<(), RunsError> {
         for turn in turns {
             if let Some(id) = self.inner.store.committed_apart(turn).await? {
+                self.note_outside(&id).await;
                 self.keep_left(&self.inner.store.get(&id).await?).await;
             }
         }

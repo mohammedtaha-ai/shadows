@@ -2,7 +2,7 @@
 use super::RunsStore;
 use crate::basis::Basis;
 use crate::{
-    AttemptId, CheckOutcome, CheckResult, CheckedCommit, ReportedOutcome, Runs, RunsError,
+    AttemptId, CheckOutcome, CheckResult, CheckedCommit, ReportedOutcome, Runs, RunsError, Witness,
 };
 use core_db::{Actor, Storage};
 use core_plans::{TaskCheck, WorkflowId};
@@ -23,6 +23,8 @@ pub(crate) struct Finished {
     pub foreign_leftovers: bool,
     /// None for a check that did not begin, and for the `contract` check.
     pub basis: Option<Basis>,
+    /// What it says without the work; only for an attempt's own check that passed.
+    pub witness: Option<Witness>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -247,6 +249,7 @@ impl RunsStore {
                     started_at: r.try_get("started_at")?,
                     finished_at,
                     basis: Basis::read(r.try_get("basis_json")?)?,
+                    witness: Witness::read(r.try_get("witness_json")?)?,
                 })
             })
             .collect()
@@ -288,7 +291,7 @@ impl RunsStore {
                 started_at=excluded.started_at,head_before=excluded.head_before,
                 outcome=NULL,finished_at=NULL,exit_code=NULL,head_after=NULL,
                  output=NULL,truncated=0,foreign_leftovers=0,proved_nothing=NULL,
-                 basis_json=NULL",
+                 basis_json=NULL,witness_json=NULL",
                     )
                     .bind(id.as_str())
                     .bind(i64::from(task))
@@ -321,7 +324,8 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_checks SET outcome=?,exit_code=?,head_after=?,output=?,
-                truncated=?,foreign_leftovers=?,proved_nothing=?,basis_json=?,finished_at=?
+                truncated=?,foreign_leftovers=?,proved_nothing=?,basis_json=?,witness_json=?,
+                finished_at=?
                 WHERE attempt_id=? AND for_task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -332,6 +336,7 @@ impl RunsStore {
                     .bind(result.foreign_leftovers)
                     .bind(result.proved_nothing)
                     .bind(Basis::written(result.basis.as_ref())?)
+                    .bind(Witness::written(result.witness.as_ref())?)
                     .bind(Storage::now())
                     .bind(id.as_str())
                     .bind(i64::from(task))

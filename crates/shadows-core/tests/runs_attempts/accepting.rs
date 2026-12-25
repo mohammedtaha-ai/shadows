@@ -301,7 +301,9 @@ async fn a_result_that_fails_beside_others_waits_until_the_person_overrules_that
 
 #[tokio::test]
 async fn an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_proved() {
-    for proves in [&[1][..], &[]] {
+    let home = if cfg!(windows) { "C:" } else { "" };
+    let away = format!("{home}/of-the-person/notes.txt");
+    for (proves, outside) in [(&[1][..], false), (&[], false), (&[1], true)] {
         let built = Built::new(no_web, proves, "autonomous").await;
         let held = built.once(|work| work.reason.is_some()).await;
         let rule = |rule| Some(Held::Policy { rule });
@@ -318,11 +320,25 @@ async fn an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_p
         let set = works.set_policy("policy".into(), &built.f.project, Some(policy));
         set.await.unwrap();
         let runs = built.f.core.runs();
+        if outside {
+            let attempt = AttemptId::from_recorded("attempt-3".into());
+            let card = json!({ "wrote_outside": [away] });
+            built.f.edited(&attempt, card).await;
+        }
         for (command, done) in [("undone", false), ("again", true)] {
             let mark = runs.mark_done(command.into(), &built.f.workflow, 1, 3, done, None);
             mark.await.unwrap();
         }
-        if proves.is_empty() {
+        if outside {
+            let paths = vec![away.clone()];
+            let left = rule(PolicyRule::WroteOutside { paths });
+            let held = built.once(|work| work.reason == left).await;
+            assert_eq!(
+                held.state,
+                WorkspaceState::Ready,
+                "a proof does not cover it"
+            );
+        } else if proves.is_empty() {
             let items = vec!["The result works".to_string()];
             let unproven = rule(PolicyRule::Unproven { items });
             let held = built.once(|work| work.reason == unproven).await;

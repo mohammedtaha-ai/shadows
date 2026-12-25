@@ -3,7 +3,10 @@
 use super::checks::cmd;
 use super::*;
 use core_runs::{Aged, AgedKind, CheckResult, ProofRun, ProofState, TestWriter};
+use core_runs::{CheckOutcome, StandsOver, WitnessSaid, WitnessWhy};
 use serde_json::json;
+use shadows_core::workspaces::WorkOwner;
+use std::collections::BTreeMap;
 
 const TEST: &str = "backend/app/orders.test.js";
 const ONE: &str = "a retry makes one order";
@@ -13,9 +16,40 @@ pub(super) const REAL: &str = "require('node:test')('a retry makes one order', (
 /// Says that all is well, and looks at nothing.
 const WEAK: &str = "require('./orders.js');\nconsole.log('orders work');\n";
 
+/// Runs the named test, which passes whatever the work does.
+const HOLLOW: &str = "require('node:test')('a retry makes one order', () => {\n  \
+    require('./orders.js');\n});\n";
+const BUILT: &str = "exports.retry = () => 1;\n";
+
 /// T3 with two acceptance items, the first proved by a check that names its test, built in the
 /// project's folder with `test` as that test's file, reported and checked.
 pub(super) async fn built(test: &str) -> (Fixture, AttemptId, String) {
+    let (f, id, sha, _) = built_in(test, false).await;
+    (f, id, sha)
+}
+
+/// Every file under `folder` but Git's own, with its bytes.
+fn all_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut open = vec![folder.to_path_buf()];
+    while let Some(dir) = open.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            match path.is_dir() {
+                _ if path.ends_with(".git") => {}
+                true => open.push(path),
+                false => {
+                    found.insert(path.clone(), std::fs::read(path).unwrap());
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The same, in a folder of the work's own when it stands `apart`; answers that folder too.
+/// Whatever its checks said, such a folder is after them what it was before.
+async fn built_in(test: &str, apart: bool) -> (Fixture, AttemptId, String, PathBuf) {
     let f = fixture_with(false, None).await;
     f.put("package.json", "{}\n");
     f.commit(&["package.json"], "the project");
@@ -52,18 +86,46 @@ pub(super) async fn built(test: &str) -> (Fixture, AttemptId, String) {
     );
     let keep = keep.bind(id.as_str()).bind(context);
     keep.execute(f.storage.reader()).await.unwrap();
-    f.put("backend/app/orders.js", "exports.retry = () => 1;\n");
-    f.put(TEST, test);
-    let sha = f.commit(&["backend/app/orders.js", TEST], "build");
-    // The person's own note, in no commit.
-    f.put("notes.txt", "a private thought\n");
+    let folder = match apart {
+        true => {
+            let owner = WorkOwner::Task {
+                workflow_id: f.workflow.as_str().into(),
+                version: 1,
+                task: 3,
+            };
+            let opened = f.core.workspaces().open(&f.project, &owner, &[]);
+            let work = opened.await.unwrap().workspace;
+            let there = sqlx::query("UPDATE run_attempts SET workspace_id=? WHERE id=?");
+            let there = there.bind(work.id.as_str()).bind(id.as_str());
+            there.execute(f.storage.reader()).await.unwrap();
+            PathBuf::from(work.folder)
+        }
+        false => f.root.clone(),
+    };
+    std::fs::create_dir_all(folder.join("backend/app")).unwrap();
+    std::fs::write(folder.join("backend/app/orders.js"), BUILT).unwrap();
+    std::fs::write(folder.join(TEST), test).unwrap();
+    git(&folder, &["add", "--", "backend/app/orders.js", TEST]);
+    git(&folder, &["commit", "-q", "-m", "build"]);
+    let sha = git(&folder, &["rev-parse", "HEAD"]).trim().to_string();
+    if !apart {
+        // The person's own note, in no commit. In a work's own folder nobody could say whose it
+        // is, and the report is refused (`apart`).
+        f.put("notes.txt", "a private thought\n");
+    }
     let said = serde_json::from_value(json!([{ "id": "c1", "outcome": "passed" }])).unwrap();
     let runs = f.core.runs();
     let report = runs.report(&grant, &sha, "Built.".into(), said, Some(vec![]));
     report.await.unwrap();
+    let before = all_in(&folder);
     // Telling a Planner is not what these tests read; there is none to tell.
     let _ = runs.confirm_for_test(&id).await;
-    (f, id, sha)
+    if apart {
+        assert_eq!(all_in(&folder), before);
+        assert_eq!(git(&folder, &["rev-parse", "HEAD"]).trim(), sha);
+        assert_eq!(git(&folder, &["status", "--porcelain", "-uall"]), "");
+    }
+    (f, id, sha, folder)
 }
 
 async fn row(f: &Fixture, id: &AttemptId) -> CheckResult {
@@ -139,6 +201,60 @@ async fn a_result_ages_by_what_it_stands_on_and_by_nothing_else() {
         path: None,
     };
     assert_eq!(first(&f).await.1, [values]);
+    f.finish().await;
+}
+
+/// The work wrote its own test, so the test is asked whether it can tell the work from nothing.
+#[tokio::test]
+async fn a_test_that_passes_without_the_work_too_proves_nothing() {
+    let (f, id, _, _) = built_in(HOLLOW, true).await;
+    let checked = row(&f, &id).await;
+    assert_eq!(checked.outcome, Some(CheckOutcome::Passed));
+    assert_eq!(checked.proved_nothing, Some(true), "{checked:?}");
+    let witness = checked.witness.unwrap();
+    assert_eq!(
+        (witness.said, witness.why),
+        (WitnessSaid::PassesWithout, None)
+    );
+    assert_eq!(witness.tests, [TEST]);
+    assert_eq!(witness.stood_in, ["backend/app/orders.js"]);
+    assert_eq!(first(&f).await.0, ProofState::ProvedNothing);
+    // It waits for the person; nobody is started again for it.
+    let runs = f.core.runs();
+    let attempts = runs.attempts(&f.workflow, 1, 3).await.unwrap();
+    assert_eq!(attempts.len(), 1);
+    // The person may take it all the same, in writing.
+    let done = |command: &str, why: Option<String>| {
+        runs.mark_done(command.into(), &f.workflow, 1, 3, true, why)
+    };
+    for (command, why) in [("silent", None), ("blank", Some(" ".into()))] {
+        let refused = done(command, why).await.unwrap_err();
+        assert_eq!(refused.code(), "checks_proved_nothing", "{refused}");
+    }
+    let marked = done("said", Some("I tried it by hand.".into())).await;
+    let marked = marked.unwrap();
+    assert_eq!(marked.stands_over, Some(StandsOver::ProvedNothing));
+    assert_eq!(marked.done_reason.as_deref(), Some("I tried it by hand."));
+    assert_eq!(first(&f).await.0, ProofState::ProvedNothing);
+    f.finish().await;
+
+    let (f, id, _, _) = built_in(REAL, true).await;
+    let checked = row(&f, &id).await;
+    assert_eq!(checked.proved_nothing, Some(false), "{checked:?}");
+    assert_eq!(checked.witness.unwrap().said, WitnessSaid::FailsWithout);
+    let proof = f.core.runs().proof(&f.workflow, 1, 3).await.unwrap();
+    assert_eq!(proof.items[0].state, ProofState::Proven);
+    let witness = proof.checks[0].witness.as_ref().unwrap();
+    assert_eq!(witness.said, WitnessSaid::FailsWithout);
+    f.finish().await;
+
+    // Nobody else's folder is changed for this.
+    let (f, id, _) = built(HOLLOW).await;
+    let witness = row(&f, &id).await.witness.unwrap();
+    assert_eq!(
+        (witness.said, witness.why),
+        (WitnessSaid::NotTried, Some(WitnessWhy::SharedFolder))
+    );
     f.finish().await;
 }
 

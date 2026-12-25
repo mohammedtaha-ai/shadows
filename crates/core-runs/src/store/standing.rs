@@ -86,8 +86,13 @@ impl RunsStore {
             .map(|task| (task.workflow_id.clone(), task.task))
             .collect();
         let titles = Plans::task_titles_in(read.tx, &named).await?;
+        let tasks: Vec<_> = (found.iter())
+            .map(|task| (task.workflow_id.clone(), task.version, task.task))
+            .collect();
+        let mut outside = Self::outside_in(read.tx, &tasks).await?;
         tx.commit().await?;
         for (task, key) in found.iter_mut().zip(named) {
+            task.wrote_outside = outside.remove(&key).unwrap_or_default();
             task.title = titles
                 .get(&key)
                 .cloned()
@@ -105,6 +110,7 @@ impl RunsStore {
         let mut left = read.newest(tasks).await?;
         let named: Vec<TaskKey> = tasks.iter().map(|t| (t.0.clone(), t.2)).collect();
         let mut titles = Plans::task_titles_in(read.tx, &named).await?;
+        let mut outside = Self::outside_in(read.tx, tasks).await?;
         let mut found = HashMap::with_capacity(tasks.len());
         for ((_, version, _), key) in tasks.iter().zip(named) {
             let (workflow, task) = (&key.0, key.1);
@@ -114,6 +120,7 @@ impl RunsStore {
                     .remove(&key)
                     .unwrap_or_else(|| core_plans::TaskLabel(task).to_string()),
                 attempt: left.remove(&key),
+                wrote_outside: outside.remove(&key).unwrap_or_default(),
                 needed: !done && read.needed(workflow, *version, task).await?,
             };
             found.insert(key, result);
@@ -280,6 +287,7 @@ impl Read<'_> {
                 workspace_id: row.workspace_id.map(WorkspaceId::from_recorded),
             }),
             standing,
+            wrote_outside: Vec::new(),
             since: since.unwrap_or(row.started_at),
         }))
     }
@@ -386,6 +394,7 @@ impl Read<'_> {
                     title: String::new(),
                     attempt: None,
                     standing: TaskStanding::ChecksNotPassed,
+                    wrote_outside: Vec::new(),
                     since,
                 })
             })
@@ -460,6 +469,7 @@ impl Read<'_> {
                     title: String::new(),
                     attempt: Some(attempt),
                     standing: TaskStanding::NoLongerHolds,
+                    wrote_outside: Vec::new(),
                     since,
                 });
             }

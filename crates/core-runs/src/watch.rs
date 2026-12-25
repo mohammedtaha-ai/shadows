@@ -82,6 +82,8 @@ impl Runs {
                 Err(error) => tracing::error!(%attempt, %error, "runs.finish_failed"),
             }
         }
+        // Before the reads below, so its checks' answer and its notice can tell it.
+        self.note_outside(&attempt).await;
         let now = match self.inner.store.get(&attempt).await {
             Ok(now) => now,
             Err(error) => {

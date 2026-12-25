@@ -86,22 +86,35 @@ impl Runs {
     /// An attempt of a version an external agent wrote keeps its report for that author
     /// instead.
     pub(crate) async fn notify(&self, attempt: &Attempt) -> Result<(), RunsError> {
+        self.notify_as(attempt, false).await
+    }
+
+    /// `notify`, where a conflict's notice `waits` for the Planner's next turn when the person
+    /// stopped the task before it could be delivered.
+    async fn notify_as(&self, attempt: &Attempt, waits: bool) -> Result<(), RunsError> {
         let intent = self.inner.store.notice_intent(&attempt.id).await?;
         if let Some((plan, grant)) = self.external_author(attempt).await? {
             return (self.keep_for_author(attempt, &plan, &grant, intent.is_some())).await;
         }
         match intent {
             None => self.notify_ended(attempt).await,
-            Some((ConflictDelivery::Pending, saved)) => self.notify_conflict(attempt, saved).await,
+            Some((ConflictDelivery::Pending, saved)) => {
+                self.notify_conflict(attempt, saved, waits).await
+            }
             Some(_) => Ok(()),
         }
     }
 
     /// `notify` for an attempt whose conflict notice is still pending, and
     /// nothing for any other: an explicit Stop and recovery retry only that.
-    pub(crate) async fn retry_conflict_notice(&self, attempt: &Attempt) -> Result<(), RunsError> {
+    /// `waits` for the person's Stop: it starts nothing.
+    pub(crate) async fn retry_conflict_notice(
+        &self,
+        attempt: &Attempt,
+        waits: bool,
+    ) -> Result<(), RunsError> {
         match self.inner.store.notice_intent(&attempt.id).await? {
-            Some((ConflictDelivery::Pending, _)) => self.notify(attempt).await,
+            Some((ConflictDelivery::Pending, _)) => self.notify_as(attempt, waits).await,
             _ => Ok(()),
         }
     }
@@ -146,6 +159,7 @@ impl Runs {
         &self,
         attempt: &Attempt,
         saved: Option<String>,
+        waits: bool,
     ) -> Result<(), RunsError> {
         let saved = match saved {
             Some(saved) => saved,
@@ -162,7 +176,8 @@ impl Runs {
                     .await?
             }
         };
-        let intent: NoticeIntent = serde_json::from_str(&saved)?;
+        let mut intent: NoticeIntent = serde_json::from_str(&saved)?;
+        intent.waits |= waits;
         let (planner, turn, notice) = intent.rebuild(attempt, format!("notify-{}", attempt.id));
         match self.inner.turns.queue_notice(planner, turn, notice).await {
             Ok(_) => {
@@ -459,7 +474,7 @@ impl Runs {
             } else {
                 let files = async {
                     let folder = self.folder(&attempt.project_id).await?;
-                    let git = crate::git::Git::at(&folder);
+                    let git = self.git_on(&attempt.project_id, &folder).await?;
                     let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
                     let task = plan
                         .tasks
@@ -651,6 +666,10 @@ impl Runs {
                  nor undo them.",
             );
         }
+        self.note_outside(&attempt.id).await;
+        if let Some(told) = Self::outside_told(&self.inner.store.get(&attempt.id).await?) {
+            prompt.push_str(&format!("\n{told}"));
+        }
         Ok((prompt, card))
     }
 
@@ -682,6 +701,12 @@ impl Runs {
         message: &crate::store::messages::MessageRecord,
     ) -> String {
         match &message.reason {
+            Some(reason) if message.stopped_by_person() => format!(
+                "[Shadows] No reply from task agent · {} \"{title}\": {reason}. You had asked:\n{}\n\
+                 Ask it again only when the person wants the task to go on.",
+                core_plans::TaskLabel(attempt.task),
+                message.message
+            ),
             Some(reason) => format!(
                 "[Shadows] No reply from task agent · {}: {reason}",
                 core_plans::TaskLabel(attempt.task)
@@ -731,6 +756,7 @@ impl Runs {
                     message: message.message.clone(),
                     reply: message.reply.clone(),
                     reason: message.reason.clone(),
+                    stopped: message.stopped_by_person(),
                 };
                 let prompt = Self::reply_body(&attempt, &title, message);
 
@@ -741,7 +767,7 @@ impl Runs {
                     mode: invocation.requested_mode,
                     effort: invocation.requested_effort,
                     card: serde_json::to_value(card)?,
-                    waits: false,
+                    waits: message.stopped_by_person(),
                 };
                 self.inner
                     .store

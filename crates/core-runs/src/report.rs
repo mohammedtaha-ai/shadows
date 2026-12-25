@@ -84,7 +84,8 @@ impl Runs {
                 )
             })
             .collect();
-        let git = Git::at(&self.folder_of(&attempt).await?);
+        let folder = self.folder_of(&attempt).await?;
+        let git = self.git_on(&attempt.project_id, &folder).await?;
         let (sha, range) = self.verify(&git, &attempt, commit.trim()).await?;
         // After what refuses, so that a refusal names what the executor wrote.
         let hide = self.redactor(&attempt.project_id).await?;

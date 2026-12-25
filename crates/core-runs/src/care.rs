@@ -183,7 +183,7 @@ impl Runs {
                     _ if thrown.contains(&work.state) => Ok(Vec::new()),
                     Some(commit) => ChangedLines::committed(&git, Some(&work.base), commit).await,
                     None if folder.is_dir() => {
-                        let own = Git::at(folder);
+                        let own = self.git_on(&attempt.project_id, folder).await?;
                         ChangedLines::standing(&own, folder, &work.prefix, Some(&work.base)).await
                     }
                     None => Ok(Vec::new()),
@@ -194,6 +194,7 @@ impl Runs {
                 let writes = self.inner.store.writes(&attempt.id).await?;
                 let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
                 let begun = self.inner.store.start_head(&attempt.id).await?;
+                let git = self.git_on(&attempt.project_id, &project).await?;
                 let read = ChangedLines::standing(&git, &project, &prefix, begun.as_deref()).await;
                 read.map(|mut files| {
                     // The folder is the person's too: outside the task's writes it is not its work.

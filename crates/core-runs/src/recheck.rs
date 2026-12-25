@@ -504,6 +504,7 @@ impl Runs {
             started_at: row.started_at.clone(),
             finished_at: row.finished_at.clone(),
             basis: crate::Basis::read(row.basis_json.clone())?,
+            witness: None,
         })
     }
 

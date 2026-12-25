@@ -15,7 +15,7 @@ use tokio::time::{Instant, timeout_at};
 
 use crate::basis::{Aged, Asked, Basis, FilesNow, StandsOn};
 use crate::git::Git;
-use crate::{Attempt, CheckOutcome, Runs, RunsError};
+use crate::{Attempt, CheckOutcome, Runs, RunsError, Witness};
 
 /// What stands behind an acceptance item or a check, the best first: of an item's checks, the
 /// worst one is its state.
@@ -70,6 +70,11 @@ pub struct CheckProof {
     pub why: Vec<Aged>,
     /// Files it does not stand on that changed since.
     pub others_changed: u32,
+    /// What it said without the work when the task's attempt was confirmed. It says that of a
+    /// later run too, while the tests are the same: `proved_nothing` then stays its state,
+    /// whatever passes. Null when it was not asked, or the tests changed since.
+    #[schema(required)]
+    pub witness: Option<Witness>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
@@ -97,6 +102,7 @@ pub(crate) struct Judged {
     /// The commit it ran on, for a result recorded before its basis was.
     pub(crate) head: Option<String>,
     pub(crate) basis: Option<Basis>,
+    pub(crate) witness: Option<Witness>,
     pub(crate) at: String,
 }
 
@@ -121,10 +127,17 @@ struct Home {
 struct Behind<'a> {
     content: &'a TaskContent,
     uses: Vec<ResolvedContract>,
-    /// Each check of the task, with its newest result.
-    checks: Vec<(&'a TaskCheck, Option<Judged>)>,
+    checks: Vec<Last<'a>>,
     place: Place,
     stamp: &'a str,
+}
+
+/// One check of a task, by its newest result.
+struct Last<'a> {
+    check: &'a TaskCheck,
+    result: Option<Judged>,
+    /// What an earlier result, the attempt's own, said without the work, and what that stood on.
+    earlier: Option<(Witness, Basis)>,
 }
 
 impl ProofState {
@@ -207,30 +220,43 @@ impl Runs {
             plans.insert((workflow, *version), plan);
         }
         let mut all = Vec::with_capacity(tasks.len());
-        let mut asked: HashMap<Place, Asked> = HashMap::new();
+        let mut asked: HashMap<Place, (ProjectId, Asked)> = HashMap::new();
         for (workflow, version, task) in tasks {
             let behind = match &plans[&(workflow, *version)] {
                 Ok(plan) => self.behind(plan, &homes[&plan.project_id], *task).await,
                 Err(error) => Err(Self::again(error)),
             };
-            if let Ok(behind) = &behind {
-                behind.ask(asked.entry(behind.place.clone()).or_default());
+            if let (Ok(behind), Ok(plan)) = (&behind, &plans[&(workflow, *version)]) {
+                let new = || (plan.project_id.clone(), Asked::default());
+                behind.ask(&mut asked.entry(behind.place.clone()).or_insert_with(new).1);
             }
             all.push(behind);
         }
-        let files = Self::read_all(asked, until).await;
+        let files = self.read_all(asked, until).await;
         let proofs = all.into_iter().map(|behind| behind?.proof(&files));
         proofs.collect()
     }
 
-    async fn read_all(asked: HashMap<Place, Asked>, until: Option<Instant>) -> Files {
+    async fn read_all(
+        &self,
+        asked: HashMap<Place, (ProjectId, Asked)>,
+        until: Option<Instant>,
+    ) -> Files {
         let gate = Arc::new(Semaphore::new(AT_ONCE));
         let mut reads = JoinSet::new();
-        for (place, asked) in asked {
-            let gate = gate.clone();
+        for (place, (project, asked)) in asked {
+            let (gate, runs) = (gate.clone(), self.clone());
             reads.spawn(async move {
                 let _turn = gate.acquire_owned().await;
-                let read = asked.read(&Git::at(&place.0), place.1.as_deref()).await;
+                let git = match place.1 {
+                    // A commit is read without a look at the folder's files.
+                    Some(_) => Ok(Git::at(&place.0)),
+                    None => runs.git_on(&project, &place.0).await,
+                };
+                let read = match git {
+                    Ok(git) => asked.read(&git, place.1.as_deref()).await,
+                    Err(error) => Err(error.to_string()),
+                };
                 (place, read)
             });
         }
@@ -294,7 +320,15 @@ impl Runs {
         results.extend(store.closing_judged(&plan.id, plan.version, task).await?);
         let mut checks = Vec::new();
         for check in named() {
-            checks.push((check, Self::newest(&mut results, &check.id)?));
+            let result = Self::newest(&mut results, &check.id)?;
+            let mut own =
+                (results.iter()).filter(|r| r.id == check.id && r.run == ProofRun::Attempt);
+            let earlier = own.find_map(|own| Some((own.witness.clone()?, own.basis.clone()?)));
+            checks.push(Last {
+                check,
+                result,
+                earlier,
+            });
         }
         let folder = home.folder.as_ref().map_err(Self::again)?;
         Ok(Behind {
@@ -325,6 +359,7 @@ impl Runs {
                 proved_nothing: check.proved_nothing,
                 head: Some(run.commit.clone()),
                 basis: check.basis.clone(),
+                witness: None,
                 at: at.clone(),
             }));
         }
@@ -352,7 +387,9 @@ impl Runs {
         };
         let work = self.inner.workspaces.get(id).await?;
         let own = PathBuf::from(&work.folder);
-        Ok(match (Self::applied(&work), own.is_dir()) {
+        // While a check is tried there without the work, the folder's files are not the work's.
+        let whole = own.is_dir() && !self.inner.workspaces.is_lent(id);
+        Ok(match (Self::applied(&work), whole) {
             (true, _) => (shared, None),
             (false, true) => (own, None),
             (false, false) => (shared, work.result.or_else(|| attempt.commit.clone())),
@@ -376,33 +413,37 @@ impl Judged {
 impl Behind<'_> {
     /// Adds to `asked` what its results have to be compared with.
     fn ask(&self, asked: &mut Asked) {
-        let newest = self.checks.iter().filter_map(|(_, newest)| newest.as_ref());
-        for result in newest.filter(|result| result.can_age()) {
+        for last in &self.checks {
+            let Some(result) = last.result.as_ref().filter(|result| result.can_age()) else {
+                continue;
+            };
             if let Some(basis) = result.stood_on(self.stamp) {
                 asked.add(&basis);
+            }
+            if let Some((_, basis)) = &last.earlier {
+                asked.add(basis);
             }
         }
     }
 
     fn proof(&self, files: &Files) -> Result<TaskProof, RunsError> {
         let mut proofs = Vec::with_capacity(self.checks.len());
-        for (check, newest) in &self.checks {
-            let stands = StandsOn::of(check, &self.content.writes, &self.uses);
+        for last in &self.checks {
+            let stands = StandsOn::of(last.check, &self.content.writes, &self.uses);
             let stands = stands.map_err(RunsError::BadScope)?;
-            proofs.push(self.judge(&check.id, newest.as_ref(), files, &stands)?);
+            proofs.push(self.judge(last, files, &stands)?);
         }
         Ok(TaskProof::of(self.content, proofs))
     }
 
     fn judge(
         &self,
-        id: &str,
-        newest: Option<&Judged>,
+        last: &Last<'_>,
         files: &Files,
         stands: &StandsOn<'_>,
     ) -> Result<CheckProof, RunsError> {
         let mut proof = CheckProof {
-            id: id.to_string(),
+            id: last.check.id.clone(),
             state: ProofState::NotChecked,
             ran: None,
             outcome: None,
@@ -410,10 +451,12 @@ impl Behind<'_> {
             at: None,
             why: Vec::new(),
             others_changed: 0,
+            witness: None,
         };
-        let Some(result) = newest else {
+        let Some(result) = &last.result else {
             return Ok(proof);
         };
+        proof.witness = result.witness.clone();
         proof.state = ProofState::of(result.outcome, result.proved_nothing);
         proof.ran = Some(result.run);
         proof.outcome = Some(result.outcome);
@@ -437,6 +480,15 @@ impl Behind<'_> {
                 ));
             }
         };
+        if let Some((witness, then)) = &last.earlier
+            && !now.changed(then, &witness.tests)
+        {
+            proof.witness = Some(witness.clone());
+            if witness.proves_nothing() {
+                proof.state = ProofState::ProvedNothing;
+                return Ok(proof);
+            }
+        }
         let since = basis.since(now, stands, self.stamp);
         proof.others_changed = since.others;
         proof.state = match (since.why.is_empty(), since.others) {

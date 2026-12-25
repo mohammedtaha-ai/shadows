@@ -84,10 +84,6 @@ standing: >
   GET /api/standing calls ProjectState::standing and answers Standing, every project at once. A
   part that could not be read is named in unread with 200; only a failed list of projects is an
   error answer. Tested by project_state_routes::the_standing_route_answers_every_project_or_an_error.
-item_trials: >
-  GET /api/aylul/extensions/{kind}/{id}/trial calls Extensions::item_trial and runs nothing. POST on
-  that path with { command_id, digest } calls Extensions::try_item and answers once the check ended,
-  within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
 recent: >
   GET /api/recent?since=<project id>@<upto>,... calls ProjectState::recent and answers Recent; a
   since that does not read so is a 400. Tested by
@@ -104,6 +100,10 @@ structures: >
   number or exception is 404, a grant that says too little 422 INVALID_COMMAND. No MCP tool reaches a
   write. Tested by design_routes::structure_routes_open_the_library_and_move_a_project and
   planner_mcp::standards::an_exception_reaches_the_planner_once_and_so_does_its_end.
+item_trials: >
+  GET /api/aylul/extensions/{kind}/{id}/trial calls Extensions::item_trial and runs nothing. POST on
+  that path with { command_id, digest } calls Extensions::try_item and answers once the check ended,
+  within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
 native_access: >
   GET /api/projects/{id}/native-access/{cli} calls Extensions::native_access and answers
   NativeAccess. PUT on that path with AccessEdit calls Extensions::set_native_access and answers
@@ -239,6 +239,7 @@ runs:
     - 'POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::start, or Runs::start_without_saved for a body with without_saved true, 201, run detached'
     - 'PUT /api/workflows/{workflow}/versions/{version}/tasks/{task}/done -> Runs::mark_done'
     - 'POST /api/attempts/{id}/stop -> Runs::stop, run detached'
+    - 'POST /api/attempts/{id}/put-back -> Runs::put_back_saved, run detached (Attempt; 409 saved_clash, task_busy, overlap or nothing_aside)'
     - 'GET /api/attempts/{id}/brief -> Runs::brief (AttemptBrief with its version''s planned consumers; 409 context_not_recorded is a RunRefusal)'
     - 'GET /api/attempts/{id}/conflict -> Runs::conflict (TaskConflict, or null for an attempt with none; unknown attempt 404)'
     - 'GET /api/attempts/{id}/changes -> Runs::changes (AttemptChanges; 409 not_git is a RunRefusal)'
@@ -464,6 +465,6 @@ route_table:
 check_results: >
   GET /api/attempts/{id}/checks calls Runs::attempt_checks (AttemptChecks: confirmation and
   checks). The done route accepts optional reason and calls the same Runs::mark_done rule as
-  MCP. checks_not_passed and checks_not_confirmed are 409 refusals;
+  MCP. checks_not_passed, checks_not_confirmed and checks_proved_nothing are 409 refusals;
   unknown attempts are 404. No adapter recomputes confirmation or done policy.
 # RecheckNotice and RecheckFailure are named OpenAPI schemas for the Shadows recheck card.

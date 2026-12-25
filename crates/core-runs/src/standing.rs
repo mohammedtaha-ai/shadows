@@ -18,6 +18,8 @@ pub struct StandingTask {
     /// The attempt that says so; `None` for a divided task's own checks.
     pub attempt: Option<StandingAttempt>,
     pub standing: TaskStanding,
+    /// The files its attempts wrote outside the folders they worked in, as whole paths.
+    pub wrote_outside: Vec<String>,
     /// When it came to stand so: a running attempt's start, else what ended it.
     pub since: String,
 }
@@ -67,6 +69,8 @@ pub struct StandingResult {
     pub title: String,
     /// The attempt and when it ended; `None` for a task that has none.
     pub attempt: Option<(StandingAttempt, Option<String>)>,
+    /// As `StandingTask::wrote_outside`.
+    pub wrote_outside: Vec<String>,
     /// The task is not done, and another cannot start before it is.
     pub needed: bool,
 }

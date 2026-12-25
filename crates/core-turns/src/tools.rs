@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use shadows_agent::events::{CallKind, CallStatus, ToolCallCard, ToolFacts, ToolLive};
 
 use crate::hunks::Hunks;
+use crate::writes::Wrote;
 
 #[derive(Clone)]
 struct OpenCall {
@@ -64,6 +65,7 @@ impl Tools {
                     removed: None,
                     diff: None,
                     wrote: Vec::new(),
+                    wrote_outside: Vec::new(),
                     error: None,
                     started_at: now.into(),
                     finished_at: String::new(),
@@ -129,9 +131,10 @@ impl Tools {
     }
 
     /// The files the call `id` wrote, kept on its card.
-    pub fn wrote(&mut self, id: &str, files: Vec<String>) {
+    pub fn wrote(&mut self, id: &str, wrote: Wrote) {
         if let Some(call) = self.ended.iter_mut().find(|call| call.card.id == id) {
-            call.card.wrote.extend(files);
+            call.card.wrote.extend(wrote.files);
+            call.card.wrote_outside.extend(wrote.outside);
         }
     }
 
@@ -265,6 +268,7 @@ fn complete(call: &mut OpenCall, root: Option<&Path>) {
     }
     if card.status == CallStatus::Failed {
         card.wrote.clear();
+        card.wrote_outside.clear();
         let text = facts
             .texts
             .as_ref()

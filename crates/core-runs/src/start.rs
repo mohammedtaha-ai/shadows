@@ -265,6 +265,11 @@ impl Runs {
     /// there already. The error is what the person reads.
     async fn prepare_folder(&self, attempt: &Attempt) -> Result<(), String> {
         let (environment, project) = (&self.inner.environment, &attempt.project_id);
+        if let Some(work) = &attempt.workspace_id {
+            // A check may be tried there without the work right now.
+            let whole = self.inner.workspaces.make_whole(work).await;
+            whole.map_err(|error| error.to_string())?;
+        }
         let folder = self.folder_of(attempt).await;
         let folder = folder.map_err(|error| error.to_string())?;
         let ready = match Self::shares(attempt) {
@@ -313,7 +318,8 @@ impl Runs {
     ) -> Result<Checked, RunsError> {
         let (plan, content) = self.inner.store.admission(workflow, version, task).await?;
         let matcher = Scope::new(&content.writes).map_err(RunsError::BadScope)?;
-        let git = Git::at(&self.folder(&plan.project_id).await?);
+        let folder = self.folder(&plan.project_id).await?;
+        let git = self.git_on(&plan.project_id, &folder).await?;
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         // Before the folder: files of an attempt that still holds the scope, or whose save
         // waits for a check, are not leftovers of an ended one.

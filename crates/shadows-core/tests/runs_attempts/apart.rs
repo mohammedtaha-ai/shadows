@@ -1,7 +1,7 @@
 //! Attempts that each work in a folder of their own: real worktrees of a real repository, with
 //! the fake agent running in them.
 use super::*;
-use core_runs::ConfirmationState;
+use core_runs::{ConfirmationState, WitnessSaid};
 use serde_json::json;
 use shadows_core::workspaces::{
     DirectRequest, Mode, Preparing, WorkOwner, Workspace, WorkspaceState, WorkspacesError,
@@ -157,6 +157,35 @@ async fn the_agent_writes_in_the_folder_of_its_work() {
         "the agent's\n"
     );
     assert_eq!(text_in(&f.root, "README.md"), "demo\n");
+    assert_eq!(attempt_outside(&f, &attempt).await, [""; 0]);
+    f.finish().await;
+}
+
+async fn attempt_outside(f: &Fixture, attempt: &Attempt) -> Vec<String> {
+    f.state_of(attempt).await.wrote_outside
+}
+
+/// Nothing holds an agent to its folder, so a file it changed elsewhere is told, and stays as it
+/// is: the person may have written there since.
+#[tokio::test]
+async fn what_an_agent_writes_outside_its_own_folder_is_told_and_left_as_it_is() {
+    let f = unasked(true).await;
+    let mine = f.root.join("README.md");
+    let script = format!("edits {}", mine.display());
+    f.core.runs().set_first_prompt_for_tests(&script);
+    let attempt = f.start_apart("s1", 3).await.unwrap();
+    assert_eq!(f.settled(&attempt).await.state, AttemptState::Failed);
+    let told = vec![mine.to_string_lossy().replace('\\', "/")];
+    until("the attempt names it", async || {
+        attempt_outside(&f, &attempt).await == told
+    })
+    .await;
+    assert_eq!(text_in(&f.root, "README.md"), "the agent's\n");
+
+    let standing = f.core.project_state().standing().await.unwrap();
+    let standing = serde_json::to_value(standing).unwrap();
+    let stopped = &standing["projects"][0]["stopped"][0];
+    assert_eq!(stopped["wrote_outside"], json!(told), "{standing:#}");
     f.finish().await;
 }
 
@@ -364,6 +393,92 @@ async fn the_checks_run_where_the_work_is_while_another_agent_works() {
     assert_eq!(f.status(), "");
     std::fs::write(f.folder(&other).await.join("release"), "").unwrap();
     f.settled(&other).await;
+    f.finish().await;
+}
+
+/// What the person wrote in a work's folder while no agent had it is recorded as theirs and
+/// holds no result back. What appeared while one worked has no recorded writer, so it is refused
+/// by its name. Neither is ever changed or removed, also while a check is tried without the work.
+#[tokio::test]
+async fn a_persons_file_in_a_works_folder_stands_whoever_it_is_taken_for() {
+    const MINE: &str = "by hand\r\nand no line after";
+    let test = "backend/app/a.test.js";
+    let f = unasked(false).await;
+    checks::approve_with_checks(&f, vec![checks::cmd(&["node", "--test", test])], 60).await;
+    f.hold();
+    let runs = f.core.runs();
+    let builds = |folder: &Path, says: &str| {
+        let real = "require('node:test')('says', () => {\n  \
+            require('node:assert').equal(typeof require('./a.js').says(), 'string');\n});\n";
+        put_in(folder, test, real);
+        git(folder, &["add", "--", test]);
+        let module = format!("exports.says = () => '{says}';\n");
+        commit_in(folder, "backend/app/a.js", &module)
+    };
+    let claimed = serde_json::from_value(json!([{"id": "c1", "outcome": "passed"}])).unwrap();
+
+    let other = f.start_apart("o1", 5).await.unwrap();
+    let there = f.folder(&other).await;
+    put_in(&there, "during.txt", MINE);
+    let sha = commit_in(&there, "web/a.js", "one\n");
+    let refused = f.report(&f.executor(&other).await, &sha).await;
+    assert!(
+        matches!(&refused, Err(RunsError::LeftOutside { paths }) if paths == &["during.txt"]),
+        "{refused:?}"
+    );
+    assert_eq!(text_in(&there, "during.txt"), MINE);
+    runs.stop(&other.id).await.unwrap();
+    saved_work::freed(&f, &other.id).await;
+    let again = f.start_apart("o2", 5).await.unwrap();
+    assert_eq!(f.folder(&again).await, there);
+    let sha = commit_in(&there, "web/a.js", "two\n");
+    let refused = f.report(&f.executor(&again).await, &sha).await;
+    assert!(
+        matches!(&refused, Err(RunsError::CommitOutsideWrites { paths, .. })
+            if paths == &["during.txt"]),
+        "{refused:?}"
+    );
+    assert_eq!(text_in(&there, "during.txt"), MINE);
+    runs.stop(&again.id).await.unwrap();
+
+    let first = f.start_apart("s1", 3).await.unwrap();
+    let folder = f.folder(&first).await;
+    runs.stop(&first.id).await.unwrap();
+    saved_work::freed(&f, &first.id).await;
+    put_in(&folder, "between.txt", MINE);
+    let second = f.start_apart("s2", 3).await.unwrap();
+    assert_eq!(f.folder(&second).await, folder);
+    let sha = builds(&folder, "two");
+    let grant = f.executor(&second).await;
+    let report = runs.report(&grant, &sha, "Built.".into(), claimed, Some(vec![]));
+    report.await.unwrap();
+    std::fs::write(folder.join("release"), "").unwrap();
+    // The agent's turn is over and what it left was looked for, so this can only wait beside it.
+    until("its checks began", async || {
+        let checks = runs.attempt_checks(&second.id).await.unwrap();
+        checks.confirmation.state != ConfirmationState::Waiting
+    })
+    .await;
+    put_in(&folder, "after.txt", MINE);
+
+    until("its check ran, with and without the work", async || {
+        let checks = runs.attempt_checks(&second.id).await.unwrap().checks;
+        checks.first().is_some_and(|check| check.witness.is_some())
+    })
+    .await;
+    let checks = runs.attempt_checks(&second.id).await.unwrap().checks;
+    let witness = checks[0].witness.as_ref().unwrap();
+    assert_eq!(witness.said, WitnessSaid::FailsWithout, "{witness:?}");
+    for name in ["between.txt", "after.txt"] {
+        assert_eq!(text_in(&folder, name), MINE);
+    }
+    assert_eq!(
+        text_in(&folder, "backend/app/a.js"),
+        "exports.says = () => 'two';\n"
+    );
+    assert_eq!(git(&folder, &["rev-parse", "HEAD"]).trim(), sha);
+    let status = git(&folder, &["status", "--porcelain", "-uall"]);
+    assert_eq!(status, "?? after.txt\n");
     f.finish().await;
 }
 

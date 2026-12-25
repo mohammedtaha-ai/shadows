@@ -60,8 +60,8 @@ struct TaskDoneArgs {
     task_number: u32,
     /// true to mark the task done, false to take the mark back.
     done: bool,
-    /// Why this task is done despite a check that did not pass, or with no commit an attempt
-    /// reported.
+    /// Why this task is done despite a check that did not pass or proved nothing, or with no
+    /// commit an attempt reported.
     #[serde(default)]
     reason: Option<String>,
 }

@@ -91,6 +91,8 @@ pub struct AgentReplyNotice {
     pub message: String,
     pub reply: Option<String>,
     pub reason: Option<String>,
+    /// The person's own Stop left it without a reply: `reason` is then no fault.
+    pub stopped: bool,
 }
 
 /// The executor's account, kept apart from Shadows' own confirmation.
@@ -179,9 +181,10 @@ pub struct CheckResult {
     pub reported: Option<ReportedOutcome>,
     pub reported_note: Option<String>,
     pub outcome: Option<CheckOutcome>,
-    /// The check judged nothing: its command ended well and ran no test, or did not show that
-    /// the tests the plan names ran; or it is the `contract` check and could not run. Null until
-    /// it finishes, and for a command recorded before Shadows looked.
+    /// The check judged nothing: its command ended well and ran no test, did not show that the
+    /// tests the plan names ran, or passed without the work as well (`witness`); or it is the
+    /// `contract` check and could not run. Null until it finishes, and for a command recorded
+    /// before Shadows looked.
     #[schema(required)]
     pub proved_nothing: Option<bool>,
     pub matches: Option<bool>,
@@ -199,6 +202,10 @@ pub struct CheckResult {
     /// the `contract` check, and for one recorded before Shadows kept it.
     #[schema(required)]
     pub basis: Option<crate::Basis>,
+    /// What it says without the work. Null for one that did not pass, for the `contract` check,
+    /// for a recheck, and for one recorded before Shadows tried.
+    #[schema(required)]
+    pub witness: Option<crate::Witness>,
 }
 
 impl AttemptId {
@@ -304,6 +311,9 @@ pub struct Attempt {
     /// The files inside the task's writes that held uncommitted work of the person when it
     /// started, which it does not see. Always empty in the project's folder.
     pub unseen: Vec<String>,
+    /// The files its own tool calls wrote outside the folder it worked in, as whole paths. What a
+    /// command wrote is not known, so an empty list does not say that nothing was written there.
+    pub wrote_outside: Vec<String>,
 }
 
 impl Attempt {
@@ -357,11 +367,24 @@ pub struct ChangedTest {
 pub struct SavedWork {
     pub files: Vec<SavedFile>,
     pub saved_at: String,
-    /// When a later attempt got the files back.
+    /// When a later attempt, or the person, got the files back.
     #[schema(required)]
     pub restored_at: Option<String>,
     /// The person started a later attempt without them.
     pub skipped: bool,
+}
+
+/// Files of a task that lie outside the project's folder: an attempt changed them there and
+/// ended without a commit. What the person had written in the same files lies with them.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SetAside {
+    /// The attempt that left them, whose files `put-back` puts back.
+    pub attempt_id: AttemptId,
+    pub number: u32,
+    pub files: Vec<String>,
+    pub saved_at: String,
+    /// Those that cannot go back as things stand; while there is one, none does.
+    pub clash: Vec<SavedClash>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
@@ -619,6 +642,9 @@ pub struct TaskRun {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false)]
     pub closing: Option<ClosingRun>,
+    /// Its files that lie outside the project's folder, whether or not it is done.
+    #[schema(required)]
+    pub set_aside: Option<SetAside>,
 }
 
 /// Who marked a task done.

@@ -397,6 +397,7 @@ mod tests {
                     id: "c1".into(),
                     state,
                     ran: None,
+                    witness: None,
                     outcome: None,
                     commit: None,
                     at: None,
@@ -471,6 +472,7 @@ mod tests {
             since: 0,
             blocks_agent: true,
             held,
+            wrote_outside: Vec::new(),
             at: StandingPlace::default(),
         }
     }
@@ -728,6 +730,7 @@ mod tests {
             title: "Task 1".into(),
             agent: None,
             since: 0,
+            wrote_outside: Vec::new(),
             at,
         }];
         let board = ProjectBoard::of(facts);

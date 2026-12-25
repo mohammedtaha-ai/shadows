@@ -322,7 +322,9 @@ pub(super) async fn start(
         (status = 200, body = TaskRun),
         (status = 404, description = "no such plan version or task", body = ErrorBody),
         (status = 409, description = "command_conflict, checks_not_passed (a check failed), \
-                                      or checks_not_confirmed (Shadows has not checked it yet)",
+                                      checks_not_confirmed (Shadows has not checked it yet) \
+                                      or checks_proved_nothing (a check passed and shows \
+                                      nothing of the work)",
          body = RunRefusal),
         (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
     )
@@ -530,6 +532,35 @@ pub(super) async fn stop(
     let core = s.core.clone();
     let attempt = Transport::detached_as(async move {
         core.runs().stop(&attempt).await.map_err(RunFailure::from)
+    })
+    .await?;
+    Ok(Json(attempt))
+}
+
+/// Puts the files set aside from the attempt back in the project's folder, all of them or none.
+/// Asked again once they are back, it answers the same.
+#[utoipa::path(
+    post,
+    path = "/api/attempts/{id}/put-back",
+    tag = "runs",
+    params(("id" = AttemptId, Path, description = "The attempt that left the files")),
+    responses(
+        (status = 200, body = Attempt),
+        (status = 404, description = "no such attempt", body = ErrorBody),
+        (status = 409, description = "a file changed since (saved_clash), an attempt may write them \
+                                      now (task_busy, overlap), or none lies aside (nothing_aside)",
+         body = RunRefusal),
+        (status = 500, description = "the files could not be put back", body = ErrorBody),
+    )
+)]
+pub(super) async fn put_back(
+    State(s): State<AppState>,
+    Path(attempt): Path<AttemptId>,
+) -> Result<Json<Attempt>, RunFailure> {
+    let core = s.core.clone();
+    let attempt = Transport::detached_as(async move {
+        let back = core.runs().put_back_saved(&attempt).await;
+        back.map_err(RunFailure::from)
     })
     .await?;
     Ok(Json(attempt))

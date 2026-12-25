@@ -84,7 +84,8 @@ impl Runs {
         } else if let Some(work) = &attempt.workspace_id {
             let mut written = self.written_apart(&attempt, work).await?;
             if store.holds_scope(id).await? {
-                let git = Git::at(&self.folder_of(&attempt).await?);
+                let folder = self.folder_of(&attempt).await?;
+                let git = self.git_on(&attempt.project_id, &folder).await?;
                 let (uncommitted, cut) = self.uncommitted(&git, &writes).await?;
                 more = cut;
                 for (path, change) in uncommitted {
@@ -130,7 +131,8 @@ impl Runs {
                 ChangeSource::Folder
             };
         } else if store.holds_scope(id).await? {
-            let git = Git::at(&self.folder(&attempt.project_id).await?);
+            let folder = self.folder(&attempt.project_id).await?;
+            let git = self.git_on(&attempt.project_id, &folder).await?;
             let (uncommitted, cut) = self.uncommitted(&git, &writes).await?;
             more = cut;
             for (path, change) in uncommitted {

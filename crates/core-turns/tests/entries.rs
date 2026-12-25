@@ -570,15 +570,17 @@ fn only_a_completed_edit_inside_the_project_is_the_agents_work() {
 
     // A subagent's own edit, which is no entry of its own.
     c.push(&agent("sub", None, AgentFacts::default()));
-    c.push(&HarnessEvent::ToolCall {
-        id: "s".into(),
-        title: Some("Edit".into()),
-        status: Some("completed".into()),
-        tool: Some("Edit".into()),
-        parent: Some("sub".into()),
-        agent: None,
-        facts: call(CallKind::Edit, root.join("sub.rs")),
-    });
+    for path in [root.join("sub.rs"), root.parent().unwrap().join("away.rs")] {
+        c.push(&HarnessEvent::ToolCall {
+            id: path.to_string_lossy().into(),
+            title: Some("Edit".into()),
+            status: Some("completed".into()),
+            tool: Some("Edit".into()),
+            parent: Some("sub".into()),
+            agent: None,
+            facts: call(CallKind::Edit, path),
+        });
+    }
     assert_eq!(c.wrote(), ["sub.rs"]);
     // A command names no file.
     c.push(&with_facts(
@@ -599,6 +601,10 @@ fn only_a_completed_edit_inside_the_project_is_the_agents_work() {
     assert_eq!(wrote[3], ["src/done.rs"]);
     assert!([0, 1, 2, 4].iter().all(|at| wrote[*at].is_empty()));
     assert_eq!(cards(&out)[0].wrote, ["sub.rs"]);
+    // What lies elsewhere is told apart, by its whole path.
+    let ends = |paths: &[String], with: &str| paths.len() == 1 && paths[0].ends_with(with);
+    assert!(ends(&tool_cards(&out)[2].wrote_outside, "/elsewhere.rs"));
+    assert!(ends(&cards(&out)[0].wrote_outside, "/away.rs"));
 }
 
 #[test]

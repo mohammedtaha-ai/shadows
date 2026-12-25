@@ -102,6 +102,10 @@ pub struct StandingWaiting {
     /// What keeps a `result` out of the person's branch; null when nothing but their word does.
     #[schema(required)]
     pub held: Option<Held>,
+    /// The files the task's agent wrote outside the folder it worked in, as whole paths; absent
+    /// when none is known.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wrote_outside: Vec<String>,
     pub at: StandingPlace,
 }
 
@@ -158,6 +162,9 @@ pub struct StandingStopped {
     /// When the account may work again, for `limit`; null when nothing said.
     #[schema(required)]
     pub resets_at: Option<i64>,
+    /// As `StandingWaiting::wrote_outside`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wrote_outside: Vec<String>,
     pub ended_at: i64,
 }
 
@@ -190,6 +197,9 @@ pub struct StandingUnsettled {
     #[schema(required)]
     pub agent: Option<String>,
     pub since: i64,
+    /// As `StandingWaiting::wrote_outside`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wrote_outside: Vec<String>,
     pub at: StandingPlace,
 }
 

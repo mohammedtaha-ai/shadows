@@ -656,7 +656,7 @@ async fn a_file_staged_then_edited_keeps_both_contents() {
 }
 
 #[tokio::test]
-async fn files_come_back_through_the_repositorys_line_endings() {
+async fn files_come_back_byte_for_byte_whatever_git_does_to_line_endings() {
     let (f, id) = at_work().await;
     f.git(&["config", "core.autocrlf", "true"]);
     f.put("web/a.txt", "one\ntwo\n");
@@ -664,14 +664,14 @@ async fn files_come_back_through_the_repositorys_line_endings() {
     f.core.runs().stop(&id).await.unwrap();
     std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
     f.put("web/z.txt/x.ignored", "somebody's\n");
-    // Written back with CRLF, it is still the saved content, so the undo knows it.
+    // Half back, it is still the saved content, so the undo knows it.
     let failed = f.start("s2", 5).await.unwrap();
     assert_eq!(failed.state, AttemptState::Failed);
     assert_eq!(status(&f), Vec::<String>::new());
     std::fs::remove_dir_all(f.root.join("web/z.txt")).unwrap();
     f.hold();
     f.start("s3", 5).await.unwrap();
-    assert_eq!(read(&f, "web/a.txt"), "one\r\ntwo\r\n");
+    assert_eq!(read(&f, "web/a.txt"), "one\ntwo\n");
     f.finish().await;
 }
 
@@ -973,6 +973,115 @@ async fn a_file_the_cleaning_could_not_move_is_no_clash() {
     f.start("s2", 5).await.unwrap();
     assert_eq!(status(&f), [" M web/a.txt", " D web/b.txt"]);
     assert_eq!(read(&f, "web/b.txt/kept.ignored"), "somebody's\n");
+    f.finish().await;
+}
+
+/// What the task's page says lies aside.
+async fn aside(f: &Fixture) -> Option<core_runs::SetAside> {
+    let task = f.core.runs().task(&f.workflow, 1, 5).await.unwrap();
+    task.set_aside
+}
+
+#[tokio::test]
+async fn the_person_gets_the_files_back_with_no_other_start() {
+    let (f, id) = stopped_with(&[("web/a.txt", "both\n"), ("web/new.txt", "new\n")]).await;
+    let runs = f.core.runs();
+    let why = Some("Not needed after all.".into());
+    let done = runs.mark_done("done".into(), &f.workflow, 1, 5, true, why);
+    assert!(done.await.unwrap().done);
+    let lies = aside(&f).await.expect("a done task says it too");
+    assert_eq!(lies.files, ["web/a.txt", "web/new.txt"]);
+    assert_eq!((&lies.attempt_id, lies.clash.len()), (&id, 0));
+    let saved = runs.attempt(&id).await.unwrap().saved.unwrap();
+    assert_eq!(lies.saved_at, saved.saved_at);
+
+    // Not under an agent that works on the task in the same folder.
+    let thread = f.executor_thread(5).await;
+    let other = f.chain_attempt(&thread, 5, 2, "running", None, false).await;
+    let refused = runs.put_back_saved(&id).await;
+    assert!(
+        matches!(refused, Err(RunsError::TaskBusy { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(status(&f), Vec::<String>::new());
+    let ends = "UPDATE run_attempts SET state='stopped', ended_at=started_at,
+        released_at=started_at WHERE id=?";
+    interrupted_write(&f, &other, ends).await;
+
+    // A repeated press finds them there, and changes nothing the person did since.
+    for text in ["both\n", "the person's\n"] {
+        let back = runs.put_back_saved(&id).await.unwrap();
+        assert!(back.saved.unwrap().restored_at.is_some());
+        assert_eq!(read(&f, "web/a.txt"), text);
+        f.put("web/a.txt", "the person's\n");
+    }
+    assert_eq!(read(&f, "web/new.txt"), "new\n");
+    assert_eq!(aside(&f).await, None);
+    assert!(!has_ref(&f, &id));
+    let none = runs.put_back_saved(&other).await;
+    assert!(matches!(none, Err(RunsError::NothingAside)), "{none:?}");
+    f.finish().await;
+}
+
+/// An editor's own line endings, also mixed ones, are the person's bytes.
+#[tokio::test]
+async fn the_person_gets_every_byte_back() {
+    let (f, id) = at_work().await;
+    f.git(&["config", "core.autocrlf", "input"]);
+    let texts = [
+        ("web/a.txt", "one\r\nand mine\r\n"),
+        ("web/b.txt", "crlf\r\nlf\nno end"),
+    ];
+    for (path, text) in texts {
+        f.put(path, text);
+    }
+    f.core.runs().stop(&id).await.unwrap();
+    assert_eq!(status(&f), Vec::<String>::new());
+    f.core.runs().put_back_saved(&id).await.unwrap();
+    for (path, text) in texts {
+        assert_eq!(read(&f, path), text);
+    }
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn files_that_changed_since_do_not_go_back_and_are_named() {
+    let (f, id) = stopped_with(&[("web/a.txt", "both\n"), ("web/new.txt", "new\n")]).await;
+    f.put("web/a.txt", "the person's\n");
+    let changed = clash("web/a.txt", ClashReason::Changed);
+    assert_eq!(aside(&f).await.unwrap().clash, changed);
+    match f.core.runs().put_back_saved(&id).await {
+        Err(RunsError::SavedClash { files }) => assert_eq!(files, changed),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(status(&f), [" M web/a.txt"]);
+    assert_eq!(read(&f, "web/a.txt"), "the person's\n");
+    assert!(!restored(&f, &id).await && has_ref(&f, &id));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_return_the_person_asked_for_is_undone_when_cut_short() {
+    let (f, id) = stopped_with(&[("web/a.txt", "a\n"), ("web/b.txt", "b\n")]).await;
+    let begun = "UPDATE run_attempt_saved SET restoring_by=attempt_id WHERE attempt_id=?";
+    interrupted_write(&f, &id, begun).await;
+    f.put("web/a.txt", "a\n");
+    let runs = f.core.runs();
+    runs.recover().await.unwrap();
+    let half = "SELECT count(*) FROM run_attempt_saved WHERE restoring_by IS NOT NULL";
+    for _ in 0..600 {
+        let half = sqlx::query_scalar::<_, i64>(half);
+        if half.fetch_one(f.storage.reader()).await.unwrap() == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(status(&f), Vec::<String>::new());
+    // Pressed again it goes through, over half a return as well.
+    interrupted_write(&f, &id, begun).await;
+    f.put("web/a.txt", "a\n");
+    runs.put_back_saved(&id).await.unwrap();
+    assert_eq!(status(&f), [" M web/a.txt", " M web/b.txt"]);
     f.finish().await;
 }
 

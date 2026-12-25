@@ -175,6 +175,11 @@ pub enum PolicyRule {
     },
     /// It was marked done, with a reason, over a check that did not pass.
     DoneOverFailure,
+    /// Its agent wrote these files outside the folder it worked in: they are whole paths, and no
+    /// commit shows them.
+    WroteOutside {
+        paths: Vec<String>,
+    },
 }
 
 /// How a check ended, for whoever asks whether it vouches for a result.
@@ -215,6 +220,8 @@ impl Held {
 pub struct Judged {
     /// The works that come with it and may not apply by themselves.
     pub others: Vec<WorkspaceId>,
+    /// The files its agent wrote outside the folder it worked in, as whole paths.
+    pub wrote_outside: Vec<String>,
     pub changed_after_report: bool,
     /// The acceptance items no passed check proves.
     pub unproven: Vec<String>,
@@ -227,6 +234,11 @@ pub struct Judged {
 
 impl Judged {
     fn rule(&self) -> Option<PolicyRule> {
+        // First: what the others say is about the result, and this is not in it.
+        if !self.wrote_outside.is_empty() {
+            let paths = self.wrote_outside.clone();
+            return Some(PolicyRule::WroteOutside { paths });
+        }
         if !self.others.is_empty() {
             let works = self.others.clone();
             return Some(PolicyRule::TakesOthers { works });

@@ -88,6 +88,9 @@ pub struct ToolCallCard {
     /// folder: what proves that a file is this agent's work. A command names none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wrote: Vec<String>,
+    /// The files a completed edit named outside that folder, as whole paths.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wrote_outside: Vec<String>,
     pub error: Option<String>,
     pub started_at: String,
     pub finished_at: String,

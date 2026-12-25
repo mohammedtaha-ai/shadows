@@ -415,15 +415,16 @@ impl RunsStore {
 
     /// Refuses a done mark without a reason over attempt `id`'s checks: any finished check
     /// that did not pass (a failure wins and the refusal names the missing ones too), else any
-    /// expected check with no finished result. A `contract` check that could not run judged
-    /// nothing, so it asks no reason.
+    /// expected check with no finished result, else any that passed and proved nothing: taking
+    /// such a pass for proof is the person's word, so it is written down. A `contract` check that
+    /// could not run is Shadows' own lack and no pass to take on trust, so it asks no reason.
     async fn judge_checks_in(
         conn: &mut core_db::Tx,
         id: &crate::AttemptId,
         task: u32,
     ) -> Result<(), RunsError> {
         let due = Self::due_in(conn, id, task).await?;
-        let (mut failed, mut missing) = (Vec::new(), Vec::new());
+        let (mut failed, mut missing, mut hollow) = (Vec::new(), Vec::new(), Vec::new());
         for check in &due {
             let name = format!("{} {}", core_plans::TaskLabel(check.for_task), check.check);
             match &check.result {
@@ -436,6 +437,11 @@ impl RunsStore {
                         result.head_after.as_deref(),
                     );
                     failed.push(format!("{name}{moved}"));
+                }
+                Some(result)
+                    if result.outcome == Some(CheckOutcome::Passed) && result.proved_nothing =>
+                {
+                    hollow.push(name);
                 }
                 Some(_) => {}
             }
@@ -453,6 +459,9 @@ impl RunsStore {
         }
         if !missing.is_empty() {
             return Err(RunsError::ChecksNotConfirmed { checks: missing });
+        }
+        if !hollow.is_empty() {
+            return Err(RunsError::ChecksProvedNothing { checks: hollow });
         }
         Ok(())
     }

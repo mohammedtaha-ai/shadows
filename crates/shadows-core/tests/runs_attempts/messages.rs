@@ -115,6 +115,67 @@ async fn message_waits_while_committed_turn_runs() {
     f.finish().await;
 }
 
+/// Whoever stops what works does not ask for the next thing to begin.
+#[tokio::test]
+async fn a_question_that_waited_is_not_sent_after_the_persons_stop() {
+    let f = fixture().await;
+    let (planner, _) = super::stops::planner_answers(&f, "first").await;
+    let grant = planner_grant(&f).await;
+    let (runs, turns) = (f.core.runs(), f.core.turns());
+    let ask = |text: &str| runs.message_agent(&grant, &f.workflow, 3, text.into());
+    let told = async |questions: &[&str], agent: &ThreadId, commands: [&str; 2]| {
+        for _ in 0..400 {
+            let queued = turns.queued(&planner).await.unwrap();
+            let cards = (queued.iter()).filter_map(|message| message.notice.as_ref());
+            if cards.filter(|n| n.card.get("message").is_some()).count() == questions.len() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        let begun = turns.operations(agent).await.unwrap().len();
+        let mut heard = Vec::new();
+        for command in commands {
+            let (_, turn) = super::stops::planner_answers(&f, command).await;
+            let entries = f.core.threads().entries(&planner).await.unwrap();
+            let answer = (entries.iter())
+                .filter(|entry| entry.operation_id.as_deref() == Some(turn.as_str()))
+                .find(|entry| entry.kind == shadows_core::ThreadEntryKind::AgentMessage)
+                .expect("the Planner answered");
+            heard.push((questions.iter()).all(|said| answer.body.contains(said)));
+        }
+        assert_eq!(heard, [true, false], "once, in the next turn");
+        assert_eq!(turns.operations(agent).await.unwrap().len(), begun);
+        (begun, turns.operations(&planner).await.unwrap().len())
+    };
+
+    // It waits for the agent's work on the task.
+    f.hold();
+    let attempt = f.start("work", 3).await.unwrap();
+    let agent = &attempt.thread_id;
+    let question = ask("Which tests ran?").await.unwrap();
+    assert_eq!(question.state, AgentMessageState::Waiting);
+    runs.stop(&attempt.id).await.unwrap();
+    let undelivered = "not delivered, the person stopped the task";
+    let counted = told(&[undelivered], agent, ["second", "third"]).await;
+    assert_eq!(counted, (1, 3));
+
+    // It waits for the agent's answer to another question.
+    let first = ask("hang").await.unwrap();
+    assert_eq!(first.state, AgentMessageState::Sent);
+    ask("Which files?").await.unwrap();
+    let answering = turns.operations(agent).await.unwrap();
+    let answering = answering.iter().find(|op| op.finished_at.is_none());
+    turns.stop(&answering.unwrap().id).await.unwrap();
+    let unfinished = "the person stopped the agent before it answered";
+    let counted = told(&[undelivered, unfinished], agent, ["fourth", "fifth"]).await;
+    assert_eq!(counted, (2, 5));
+
+    // One that is asked after the stop is a new wish.
+    let again = ask("Which files?").await.unwrap();
+    delivered(&f, &again.id).await;
+    f.finish().await;
+}
+
 #[tokio::test]
 async fn messages_go_one_at_a_time() {
     let (f, attempt, grant, _) = waiting().await;
@@ -417,5 +478,63 @@ async fn restart_reads_a_finished_reply_turn() {
             .len(),
         1
     );
+    f.finish().await;
+}
+
+/// Shadows may end between any two of the steps that follow a stop: the question's end is
+/// recorded, its notice is queued, the queued one is marked, the Planner hears it.
+#[tokio::test]
+async fn restarts_tell_a_question_that_was_not_asked_once() {
+    let f = fixture().await;
+    let (planner, _) = super::stops::planner_answers(&f, "first").await;
+    let grant = planner_grant(&f).await;
+    let runs = f.core.runs();
+    f.hold();
+    f.start("work", 3).await.unwrap();
+    let asked = runs.message_agent(&grant, &f.workflow, 3, "Which tests?".into());
+    let question = asked.await.unwrap();
+    let reason = "not delivered, the person stopped the task";
+    let restart = async || {
+        let cut = "UPDATE run_agent_messages SET state='failed',reason=?,delivered_at=NULL
+                   WHERE id=?";
+        let cut = sqlx::query(cut).bind(reason).bind(question.id.as_str());
+        cut.execute(f.storage.reader()).await.unwrap();
+        runs.recover().await.unwrap();
+        for _ in 0..400 {
+            let unmarked = "SELECT delivered_at IS NULL FROM run_agent_messages WHERE id=?";
+            let unmarked: bool = sqlx::query_scalar(unmarked)
+                .bind(question.id.as_str())
+                .fetch_one(f.storage.reader())
+                .await
+                .unwrap();
+            if !unmarked {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("the notice was not queued");
+    };
+    let waiting = async || {
+        let queued = f.core.turns().queued(&planner).await.unwrap();
+        let cards = (queued.iter()).filter_map(|message| message.notice.as_ref());
+        cards.filter(|n| n.card.get("message").is_some()).count()
+    };
+
+    restart().await;
+    restart().await;
+    assert_eq!(waiting().await, 1);
+    let mut heard = Vec::new();
+    for command in ["second", "third"] {
+        let (_, turn) = super::stops::planner_answers(&f, command).await;
+        let entries = f.core.threads().entries(&planner).await.unwrap();
+        let answer = (entries.iter())
+            .filter(|entry| entry.operation_id.as_deref() == Some(turn.as_str()))
+            .find(|entry| entry.kind == shadows_core::ThreadEntryKind::AgentMessage)
+            .expect("the Planner answered");
+        heard.push(answer.body.contains(reason));
+        restart().await;
+        assert_eq!(waiting().await, 0);
+    }
+    assert_eq!(heard, [true, false]);
     f.finish().await;
 }
