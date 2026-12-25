@@ -23,8 +23,10 @@ export function Secrets({ projectId, view }: { projectId: string; view: Environm
   return (
     <div className="space-y-2">
       <ul className="space-y-2">
-        {rows.map(row => <SecretRow key={row.name} projectId={projectId} name={row.name} set={row.set} />)}
+        {rows.map(row => <SecretRow key={row.name} projectId={projectId} name={row.name} set={row.set}
+          unreadable={view.unreadable_secrets.includes(row.name)} />)}
       </ul>
+      <p className="max-w-2xl text-xs text-muted-foreground">{t('shortStays')}</p>
       <NewSecret key={rows.length} projectId={projectId} name={adding} onName={setAdding} />
     </div>
   )
@@ -46,7 +48,7 @@ function useSecret(projectId: string, done: () => void) {
   })
 }
 
-function SecretRow({ projectId, name, set }: { projectId: string; name: string; set: boolean }) {
+function SecretRow({ projectId, name, set, unreadable }: { projectId: string; name: string; set: boolean; unreadable: boolean }) {
   const t = useMessages(environmentMessages)
   const [value, setValue] = useState<string | null>(set ? null : '')
   const change = useSecret(projectId, () => setValue(null))
@@ -56,7 +58,9 @@ function SecretRow({ projectId, name, set }: { projectId: string; name: string; 
         <KeyRound aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span dir="ltr" className="w-52 truncate font-mono text-xs" title={name}>{name}</span>
         {value === null ? <>
-          <span className="flex-1 text-xs text-muted-foreground">{t('isSet')}</span>
+          {unreadable
+            ? <span role="alert" className="flex-1 text-xs text-destructive-foreground">{t('unreadable')}</span>
+            : <span className="flex-1 text-xs text-muted-foreground">{t('isSet')}</span>}
           <Button type="button" size="sm" variant="ghost" onClick={() => setValue('')}>{t('replace')}</Button>
           <Button type="button" size="icon-sm" variant="ghost" aria-label={t('remove', { name })} disabled={change.isPending}
             onClick={() => change.mutate({ name, value: null })}><Trash2 /></Button>

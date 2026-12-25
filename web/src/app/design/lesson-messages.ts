@@ -4,7 +4,7 @@ import { defineMessages } from '@/i18n'
 export const lessonMessages = defineMessages({
   en: {
     lessons: 'Lessons from stopped tasks',
-    lessonsAbout: 'When the Planner starts a new plan here, it is given these lessons and the accepted decisions, as notes to check and not as rules. They never reach another project.',
+    lessonsAbout: 'When the Planner starts a new plan here, it is given the 5 newest of these lessons at most, and the newest accepted decisions, as notes to check and not as rules. Very long lessons leave room for fewer. They never reach another project.',
     lessonsUnread: 'The lessons could not be read.',
     noLessons: 'No lesson yet. A task that is still not right after its last addition stops, and what it taught is kept here.',
     lessonOf: '{plan} · version {version}, task {task}',
@@ -21,7 +21,7 @@ export const lessonMessages = defineMessages({
     correct: 'Correct',
     correctNamed: 'Correct the lesson of {title}',
     words: 'The lesson of {title}, in your words',
-    wordsNote: "New plans get your words in place of the Planner's, also if this task stops again. Saved secrets are taken out.",
+    wordsNote: "New plans get your words in place of the Planner's, also if this task stops again. They stay here as you write them, so do not write a password in them.",
     tooLong: '{over} characters too many',
     save: 'Save',
     saving: 'Saving…',
@@ -36,7 +36,7 @@ export const lessonMessages = defineMessages({
   },
   ar: {
     lessons: 'دروس من مهام توقفت',
-    lessonsAbout: 'حين يبدأ المخطِّط خطة جديدة هنا تصله هذه الدروس مع القرارات المقبولة، ملاحظاتٍ يتحقق منها وليست قواعد. ولا تصل إلى أي مشروع آخر.',
+    lessonsAbout: 'حين يبدأ المخطِّط خطة جديدة هنا تصله أحدث هذه الدروس، 5 على الأكثر، مع أحدث القرارات المقبولة، ملاحظاتٍ يتحقق منها وليست قواعد. والدروس الطويلة جدًا تترك مكانًا لعدد أقل. ولا تصل إلى أي مشروع آخر.',
     lessonsUnread: 'تعذّرت قراءة الدروس.',
     noLessons: 'لا دروس بعد. المهمة التي لا تستقيم حتى بعد آخر إضافة تتوقف، ويُحفظ هنا ما علّمته.',
     lessonOf: '{plan} · الإصدار {version}، المهمة {task}',
@@ -53,7 +53,7 @@ export const lessonMessages = defineMessages({
     correct: 'تصحيح',
     correctNamed: 'تصحيح درس {title}',
     words: 'درس {title} بكلامك',
-    wordsNote: 'تصل الخطط الجديدة كلماتك بدل كلمات المخطِّط، حتى لو توقفت هذه المهمة مرة أخرى. وتُحذف منها القيم السرية المحفوظة.',
+    wordsNote: 'تصل الخطط الجديدة كلماتك بدل كلمات المخطِّط، حتى لو توقفت هذه المهمة مرة أخرى. وتبقى هنا كما تُكتب، فلا مكان فيها لكلمة مرور.',
     tooLong: 'أطول من المسموح بعدد {over} من الأحرف',
     save: 'حفظ',
     saving: 'جارٍ الحفظ…',

@@ -986,6 +986,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/environment/run-controls.tsx` | Start, restart or stop one command beside how it stands | `web/src/app/environment/run-panel.tsx` |
 | `web/src/app/environment/run-panel.tsx` | The project's running commands in the side panel | `web/src/app/environment/run-panel.tsx` |
 | `web/src/app/environment/secrets.tsx` | A project's secrets, named beside a field that only writes | `web/src/app/environment/environment-settings.tsx` |
+| `web/src/app/environment/secrets.test.tsx` | Which saved secrets the page warns about | `web/src/app/environment/environment-settings.tsx` |
 | `web/src/app/environment/waiting-setup.tsx` | A setup script an agent wrote, with the person's answer to it | `web/src/app/environment/environment-settings.tsx` |
 | `web/src/app/environment/waiting-setup.test.tsx` | What each answer to that script sends | `web/src/app/environment/environment-settings.tsx` |
 | `web/src/app/extensions/add-ons-page.tsx` | The add-ons Shadows ships, switched on for each role | `web/src/app/extensions/contract.yaml` |

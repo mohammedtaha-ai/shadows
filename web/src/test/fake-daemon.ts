@@ -71,7 +71,7 @@ const signedInBefore: { account: null; sign_in: SignIn } = {
 
 /** A project that saved nothing of what it needs to run. */
 export const noEnvironment: EnvironmentView = {
-  revision: 0, source: 'empty', platform: 'windows', secrets_available: true, secrets: [], missing_secrets: [], kept_from_agents: [], runs: [],
+  revision: 0, source: 'empty', platform: 'windows', secrets_available: true, secrets: [], missing_secrets: [], unreadable_secrets: [], kept_from_agents: [], runs: [],
   content: { commands: [], dev_url: null, secret_names: [], variables: [], setup: { linux: null, macos: null, windows: null } },
 }
 
