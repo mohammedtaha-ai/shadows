@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, GitCommitHorizontal } from 'lucide-react'
 import { type Attempt, type AttemptUsage, planUsageQuery } from '@/api/runs'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useMoment } from '../moment'
 import { AttemptMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
@@ -86,7 +86,7 @@ export function ReportTab({ attempts, workflowId, version, task }: {
   const taskUsage = usage.data?.tasks.find((row) => row.task === task)?.attempts
   if (attempts.length === 0) return <p className="px-6 py-4 text-sm text-faint-foreground">{t('reportNone')}</p>
   return <>
-    {usage.error !== null && <div className="px-6 pt-4"><ErrorLine error={usage.error} /></div>}
+    <ReadLine read={usage} unread={t('usageUnread')} className="px-6 pt-4" />
     <ol aria-label={t('reportAttempts')} className="space-y-2 px-6 py-4 text-xs">
       {attempts.map((a) => <AttemptEntry key={a.id} a={a} linked={hash === `attempt-${a.id}`}
         usage={taskUsage?.find((row) => row.attempt_id === a.id)} />)}

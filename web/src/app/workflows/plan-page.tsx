@@ -80,7 +80,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
   if (plan.data === undefined) {
     return (
       <div className="p-6 text-sm text-faint-foreground">
-        {plan.isError ? <ErrorLine error={plan.error} /> : <SkeletonContent label={t('planReading')} layout="graph" />}
+        {plan.isError ? <ReadLine read={plan} unread={t('planUnread')} /> : <SkeletonContent label={t('planReading')} layout="graph" />}
       </div>
     )
   }
@@ -115,7 +115,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
       )}
       {plan.isError && (
         <div className="px-6 pt-2">
-          <ErrorLine error={plan.error} />
+          <ReadLine read={plan} />
         </div>
       )}
       <nav aria-label={t('tasksNav')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-1.5">
@@ -367,7 +367,7 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
           <summary className="w-fit cursor-pointer rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{t('usage')}</summary>
           <div aria-label={t('usageLabel')} className="mt-1"><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>
         </details>}
-      {usage.isError && <ErrorLine error={usage.error} />}
+      <ReadLine read={usage} unread={t('usageUnread')} />
     </section>
   )
 }

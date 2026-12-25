@@ -98,6 +98,20 @@ describe('the plan page', () => {
     await act(async () => { await a.queryClient.refetchQueries({ queryKey: planUsageQuery('w1', 1).queryKey }) })
     await until(() => a.text().includes('usage is unavailable'))
     expect(closed().some(part => part.textContent?.includes('usage is unavailable'))).toBe(false)
+    refused = false
+    await act(async () => a.button('Retry')?.click())
+    await until(() => !a.text().includes('usage is unavailable'))
+  })
+
+  it('says that the plan could not be read, and reads it again when asked', async () => {
+    let refused = true
+    const plan = planFixture()
+    const a = (app = await startApp(PAGE, { ...answers({ plan }), 'GET /api/workflows/w1': () => refused
+      ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'storage is unavailable' }, { status: 500 }) : Response.json(plan) }))
+    await until(() => a.text().includes('The plan could not be read.'))
+    refused = false
+    await act(async () => a.button('Retry')?.click())
+    await until(() => a.button('T1') !== undefined)
   })
 
   it('shows an archive failure so the person can retry it', async () => {

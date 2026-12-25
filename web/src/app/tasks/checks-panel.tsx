@@ -3,7 +3,7 @@ import { attemptChecksQuery } from '@/api/runs'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { CheckRow } from '../check-row'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { tasksMessages } from '../tasks-messages'
 import { resultTone, useConfirmationWords } from './confirmation-words'
 
@@ -22,6 +22,6 @@ export function ChecksPanel({ attemptId, projectId }: { attemptId: string; proje
         <CheckRow key={`${check.for_task}:${check.id}`} check={check} showHeadRange={result!.confirmation.head === null} />
       ))}</ul>}
     </>}
-    {query.error !== null && <ErrorLine error={query.error} />}
+    <ReadLine read={query} unread={t('checksUnread')} />
   </section>
 }

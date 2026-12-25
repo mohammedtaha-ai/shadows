@@ -22,7 +22,7 @@ async function open(read: () => unknown) {
     id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1,
     thread_id: 't1', harness: 'claude-code', model: 'fake-large', state: 'committed',
   }] })
-  routes['GET /api/attempts/a1/checks'] = () => Response.json(read())
+  routes['GET /api/attempts/a1/checks'] = () => { const given = read(); return given instanceof Response ? given : Response.json(given) }
   const a = (app = await startApp('/projects/p1/workflows/w1/versions/1/tasks/1', routes))
   await until(() => a.button('Report') !== undefined)
   await act(async () => a.button('Report')?.click())
@@ -104,4 +104,14 @@ it('follows another attempt’s progress and then its own confirmation without r
   await progress(3, 1, 'a1')
   await until(() => a.text().includes('Passed'))
   expect(a.container.querySelector('[aria-label="Checks"]')).toBe(panel)
+})
+
+it('checks that could not be read are said to be so, and read again when asked', async () => {
+  let refused = true
+  const a = await open(() => refused ? new Response(null, { status: 500 })
+    : { confirmation: { state: 'none', head: null, waiting_for: null }, checks: [] })
+  await until(() => a.text().includes('The checks could not be read.'))
+  refused = false
+  await act(async () => a.container.querySelector<HTMLButtonElement>('section[aria-label="Checks"] button')?.click())
+  await until(() => a.text().includes('No checks'))
 })

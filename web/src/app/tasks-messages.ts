@@ -226,6 +226,8 @@ export const tasksMessages = defineMessages({
     // Checks panel
     checksHeading: 'Checks',
     checksLoading: 'Reading the checks…',
+    checksUnread: 'The checks could not be read.',
+    usageUnread: 'What the agents used could not be read.',
     // Conflict panel
     conflictLabel: 'Contract conflict',
     conflictExpected: 'Expected',
@@ -521,6 +523,8 @@ export const tasksMessages = defineMessages({
     checkLineAcceptance: ' · القبول: {items}',
     checksHeading: 'الفحوص',
     checksLoading: 'جارٍ قراءة الفحوص…',
+    checksUnread: 'تعذّرت قراءة الفحوص.',
+    usageUnread: 'تعذّرت قراءة ما استهلكه الوكلاء.',
     conflictLabel: 'تعارض في العقد',
     conflictExpected: 'المتوقَّع',
     conflictObserved: 'المُلاحَظ',
