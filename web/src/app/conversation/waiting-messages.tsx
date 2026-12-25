@@ -15,6 +15,7 @@ import { ReadLine } from '../read-line'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
 import { ImageZoom } from './image-zoom'
+import { PassedFrom } from './pass-on'
 
 /** One thing asked of Core about a waiting message. A press while another is on its way asks nothing,
  * and an ask that may have arrived keeps its command, so pressed again it is the same one. */
@@ -75,7 +76,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
     <div className="mx-auto w-full max-w-3xl space-y-2 px-6 pb-2">
       <ReadLine read={queue} />
       <ul className="space-y-2" aria-label={t('waitingMessages')}>
-        {waiting.map((m) => m.notice != null ? (
+        {waiting.map((m) => m.notice != null && m.notice.person !== true ? (
           <li key={m.id} className="surface-panel rounded-xl p-3 opacity-70">
             <div className="flex items-center gap-2.5 text-xs">
               <Bell aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
@@ -106,6 +107,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
             <p dir="auto" className="whitespace-pre-wrap text-sm text-foreground">
               {m.prompt}
             </p>
+            <PassedFrom card={m.notice?.card} />
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{t('waiting')}</span>
               {m.last_error != null && (

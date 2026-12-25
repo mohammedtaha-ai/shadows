@@ -63,6 +63,15 @@ export function readableProjectsQuery(slug: string) {
       PROJECTS, { params: { path: { slug } } })) })
 }
 
+/** Where the words of one reply may go, and which projects had been read by the time it was written. */
+export function replyReachQuery(slug: string, replyId: string) {
+  return queryOptions({ queryKey: ['aylul-agent', slug, 'projects', replyId],
+    queryFn: () => unwrap((client.GET as unknown as (path: typeof PROJECTS, init: {
+      params: { path: { slug: string }; query: { reply: string } }
+    }) => Promise<{ data?: ReadableProjects & { drawn_on: string[] }; error?: unknown; response: Response }>)(
+      PROJECTS, { params: { path: { slug }, query: { reply: replyId } } })) })
+}
+
 export function assistantToldQuery(slug: string) {
   return queryOptions({ queryKey: ['aylul-agent', slug, 'told'],
     queryFn: () => unwrap((client.GET as unknown as Read<typeof TOLD, AssistantTold>)(

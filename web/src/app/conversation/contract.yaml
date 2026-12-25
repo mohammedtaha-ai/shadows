@@ -521,10 +521,23 @@ components:
     signature: "(props: { card: SubagentCard; onClose: () => void }) => JSX.Element"
   WaitingMessages:
     signature: "(props: { threadId: string; running: boolean }) => JSX.Element | null"
-    # Renders nothing when nothing waits.
+    # Renders nothing when nothing waits. A notice of the person (notice.person) is their own
+    # message: edited, removed and sent as any other, with the way back under it.
   MessageActions:
     signature: "(props: { text: string; forkPoint?: ForkPoint }) => JSX.Element"
     # Shown on hover and focus. Fork exists only where `forkPoint` was given.
+  PassOn:
+    signature: "(props: { reply: ThreadEntry; newest: boolean }) => JSX.Element | null"
+    # Under an AYLUL agent's reply, while the person lets that agent read a project
+    # (PassingAgent, set by conversation.tsx). Opens PassOnForm: the reply's words, which the
+    # person may change, a project out of the readable ones, and a conversation with its Planner
+    # or a new one. Before Send it names every other project that was read by the time the reply
+    # was written (drawn_on), and nothing can be sent while that is not known. The words are kept
+    # in this browser until they are sent; the same send again is one message.
+  PassedFrom:
+    signature: "(props: { card: ThreadEntry['card'] | undefined }) => JSX.Element | null"
+    # The way back, under a message of the person whose card is `passed_on`: a link for them, to
+    # the reply in the AYLUL conversation.
   ContextRing:
     signature: "(props: { usage: ContextFigures | null; limits: Limits | null }) => JSX.Element"
     # Opens at once from the figures held and makes no daemon request; the context line gets a usage bar only when Core gave figures; one muted line points to the /context slash command.

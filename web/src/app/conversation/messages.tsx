@@ -23,6 +23,7 @@ import { AYLUL_HARNESS } from './cli-picker'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
 import { MessageActions } from './message-actions'
+import { PassOn } from './pass-on'
 import { decidingCards } from './plan-refs'
 import { describeLabel } from './operational-label'
 import type { SubagentCard, TodoItem, ToolFrame } from '@/stream'
@@ -492,11 +493,12 @@ const EntryRow = memo(function EntryRow({
         onOpenMockup={onOpenMockup}
       />
       {answered !== undefined && <p className="text-xs text-faint-foreground">{answered}</p>}
-      <div className={cn(fromPerson && 'flex flex-wrap items-center justify-end gap-2')}>
+      <div className={cn('flex flex-wrap items-center gap-2', fromPerson && 'justify-end')}>
         {!readOnly && fromPerson && planningContext !== null && operationId != null &&
           <ContextMark state={planningContext} onOpen={() => onOpenContext(operationId)} />}
         <MessageActions text={copyText(entry)} forkPoint={forkPoint}
           readId={entry.kind === 'AgentMessage' ? entry.id : undefined} />
+        {!readOnly && <PassOn reply={entry} newest={forkPoint !== undefined} />}
       </div>
     </Wrap>
   )

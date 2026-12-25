@@ -285,6 +285,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/change-messages.ts` | Bilingual phrases for a change's weight | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.tsx` | The Planner's or Shadows' question as buttons, then the choice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/person-question-card.test.tsx` | Question card checks | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on.tsx` | The way from an AYLUL agent's reply to a project's Planner, in both directions | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on-form.tsx` | The last look at an agent's words before the person sends them as their own | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-pass-on.ts` | Sending the words of an agent's reply to a Planner | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on-messages.ts` | Bilingual words of passing a reply on | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/pass-on.test.tsx` | Passing a reply on to a Planner | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-visual.ts` | Which NYLRA state the conversation shows, from its facts | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/activity-visual.test.ts` | NYLRA state precedence checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-activity-visual.ts` | The open conversation's live NYLRA state | `web/src/app/conversation/contract.yaml` |

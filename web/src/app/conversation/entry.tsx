@@ -13,6 +13,7 @@ import { attachmentUrl, type ThreadEntry, wasCut } from '@/api/threads'
 import { readTodoList } from '@/stream'
 import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
+import { PassedFrom } from './pass-on'
 import { useOptionWords } from './permission-words'
 import { PlanCard } from './plan-card'
 import { SubagentCardView } from './subagent-card'
@@ -105,6 +106,7 @@ export function Entry({
           >
             <p>{entry.body}</p>
           </div>}
+          <PassedFrom card={entry.card} />
         </div>
       </div>
     )

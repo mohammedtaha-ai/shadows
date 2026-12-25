@@ -740,6 +740,7 @@ aylul_configuration:
 agent_reading:
   source: agent-reading.ts
   readableProjectsQuery: "['aylul-agent', slug, 'projects']; the projects the agent may read and the revision the next choice names"
+  replyReachQuery: "['aylul-agent', slug, 'projects', replyId]; the same, with the projects the reply's words may draw on"
   assistantToldQuery: "['aylul-agent', slug, 'told']; what Shadows tells the agent at each opening"
   agentMemoryQuery: "['aylul-agent', slug, 'memory']; the notes in the agent's folder, and what was not read there"
   chooseReadableProjects: Replaces the whole choice, over a revision; REVISION_CONFLICT when another window chose since.

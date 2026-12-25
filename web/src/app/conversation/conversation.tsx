@@ -10,6 +10,7 @@ import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Code2, MessageSquare } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { readableProjectsQuery } from '@/api/agent-reading'
 import { agentsQuery } from '@/api/aylul-profiles'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { MockupSelection } from '@/api/mockups'
@@ -35,6 +36,7 @@ import { ContextRecordPanel } from './context-record-panel'
 import { DeletedConversation } from './deleted-conversation'
 import type { PointedTask } from './focus-chip'
 import { Messages } from './messages'
+import { PassingAgent } from './use-pass-on'
 import { StatusBadge } from './status-badge'
 import { StageChip } from './stage-chip'
 import { editsOf } from './file-edits'
@@ -164,6 +166,7 @@ function Conversation({
   // The kind itself until the list has answered.
   const label = info?.label ?? harness
   const configuredAgents = useQuery({ ...agentsQuery, enabled: harness === 'aylul' })
+  const readable = useQuery({ ...readableProjectsQuery(thread?.profile ?? ''), enabled: thread?.profile != null })
   const agentLabel = configuredAgents.data === undefined ? '…' :
     configuredAgents.data.agents.find(a => a.slug === thread?.profile)?.name ?? t('deletedAgent')
   // Limits are account-wide: reported live on this stream, else as the
@@ -301,6 +304,7 @@ function Conversation({
           />
         ) : (
           <DesignerRunning.Provider value={!c.known || c.running !== null}>
+          <PassingAgent.Provider value={(readable.data?.project_ids.length ?? 0) > 0 ? thread?.profile ?? null : null}>
           <Messages
             entries={c.entries.data}
             history={c.entries}
@@ -326,6 +330,7 @@ function Conversation({
             onOpenContext={openContext}
             onOpenMockup={openMockup}
           />
+          </PassingAgent.Provider>
           </DesignerRunning.Provider>
         )}
         <WaitingMessages threadId={threadId} running={c.running !== null} />

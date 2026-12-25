@@ -242,8 +242,9 @@ export const wasCut = (entry: ThreadEntry): boolean => entry.kind === 'AgentMess
 
 export type Queued = components['schemas']['Queued']
 
-/** A notice that `waits` starts no turn: the conversation's next one tells it. */
-export type QueuedMessage = components['schemas']['QueuedMessage'] & { notice?: { waits?: boolean } | null }
+/** A notice that `waits` starts no turn: the conversation's next one tells it. One of the `person`
+ * is their own message, passed on from an AYLUL conversation. */
+export type QueuedMessage = components['schemas']['QueuedMessage'] & { notice?: { waits?: boolean; person?: boolean } | null }
 
 export type SentNow = components['schemas']['SentNow']
 
@@ -258,7 +259,12 @@ export function queueMessage(
     plan,
     clientTab,
     attachments,
-  }: { focus?: Focus | null; plan?: string | null; clientTab: string; attachments?: string[] },
+    passedFrom,
+  }: {
+    focus?: Focus | null; plan?: string | null; clientTab: string; attachments?: string[]
+    /** The reply of an AYLUL agent these words were begun from. */
+    passedFrom?: string
+  },
 ): Promise<Queued> {
   return unwrap(
     client.POST('/api/threads/{id}/queue', {
@@ -271,6 +277,7 @@ export function queueMessage(
         ...(plan != null ? { plan } : {}),
         client_tab: clientTab,
         ...(attachments === undefined ? {} : { attachments }),
+        ...(passedFrom === undefined ? {} : { passed_from: passedFrom }),
       },
     }),
   )
