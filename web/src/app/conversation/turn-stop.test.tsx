@@ -122,6 +122,14 @@ describe('why a turn stopped', () => {
     expect(app.container.textContent).not.toContain('Failed')
   })
 
+  it('a reply that a sudden stop cut says so where its words end, also once others followed', async () => {
+    const cut = { ...agentEntry('a1', 'Half of an ans'), card: { cut_at: '2026-12-25T10:00:00Z' } }
+    const { app } = await conversation([completedOperation(null)], { entries: [userEntry('u1', 'Fix the tests'), cut, agentEntry('a2', 'All of it.')] })
+    const said = () => [...app.container.querySelectorAll('[data-entry-kind=AgentMessage]')].map(row => row.textContent!.includes('was cut here'))
+    await until(() => said().length === 2)
+    expect(said()).toEqual([true, false])
+  })
+
   it('any other failure shows its own text', async () => {
     await conversation([stopped({ failure_reason: 'API Error: 500 Internal server error' })])
     const said = await note()

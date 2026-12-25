@@ -210,7 +210,8 @@ pub struct ThreadEntry {
     pub body: String,
     pub refs: Vec<EntryRef>,
     /// Structured payload: `Subagent` carries a subagent card; `ToolCall` carries
-    /// a `ToolCallCard`; `TodoList` carries a `TodoListCard`.
+    /// a `ToolCallCard`; `TodoList` carries a `TodoListCard`. An `AgentMessage` has one only
+    /// when a sudden stop of Shadows cut it: `{ cut_at }`, when its last words were kept.
     #[schema(
         value_type = Option<std::collections::HashMap<String, serde_json::Value>>,
         required
@@ -222,6 +223,20 @@ pub struct ThreadEntry {
     /// source's operation: provenance, not something the fork can act on.
     #[schema(value_type = Option<String>, required)]
     pub operation_id: Option<String>,
+}
+
+impl ThreadEntry {
+    /// The card of an agent's message that a sudden stop cut; its last words were kept at `at`.
+    pub fn cut_card(at: &str) -> serde_json::Value {
+        serde_json::json!({ "cut_at": at })
+    }
+
+    /// Whoever passes its words on to an agent adds this to a message that was cut.
+    pub fn cut_note(&self) -> Option<&'static str> {
+        let cut = self.kind == ThreadEntryKind::AgentMessage
+            && (self.card.as_ref()).is_some_and(|card| card["cut_at"].is_string());
+        cut.then_some("\n[Cut off here: Shadows stopped while this was being written.]")
+    }
 }
 
 /// Named entry fields prevent swapping values that share the same Rust type.

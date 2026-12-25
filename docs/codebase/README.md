@@ -353,6 +353,7 @@ pattern to follow, not merely an example.
 | `crates/core-turns/src/store/` | turn command persistence | `crates/core-turns/src/store/turn.rs` |
 | `crates/core-turns/src/store/queue.rs` | the queue's SQLite queries | `crates/core-turns/src/store/queue.rs` |
 | `crates/core-turns/src/store/news.rs` | news that waits for a thread's next turn | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/store/words.rs` | the words of an answer that no entry holds yet | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/standing.rs` | what a read of every project at once needs of the turns | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/store/standing.rs` | the open questions and the queue sizes of every project | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/store/questions.rs` | the person_question SQLite queries | `crates/core-turns/src/store/questions.rs` |

@@ -2,6 +2,7 @@
 //!
 //! Prompts: ordinary (two chunks), `two-messages` (tool updates),
 //! `report` (session state), `/context` (delayed first report), `hang` (cancel),
+//! `half-answer` (a call, then an answer that never ends),
 //! `steerable` (waits for a `_session/steering`, then answers with its text),
 //! `ignore-cancel` (never), `exit` (code 3), `ask-permission` (reject),
 //! `ask-for-session` (twice, with an answer that holds for the session),
@@ -330,8 +331,19 @@ pub(crate) async fn answer(
             }
             return Ok((StopReason::Cancelled, None));
         }
-        "hang" => {
-            chunk(cx, id, "m1", "waiting")?;
+        "hang" | "half-answer" => {
+            if prompt == "hang" {
+                chunk(cx, id, "m1", "waiting")?;
+            } else {
+                chunk(cx, id, "m1", "Read first.")?;
+                let read: ToolCall = serde_json::from_value(json!({
+                    "toolCallId":"read", "title":"Read a.rs", "kind":"read", "status":"completed"
+                }))
+                .unwrap();
+                update(cx, id, SessionUpdate::ToolCall(read))?;
+                chunk(cx, id, "m2", "Half of ")?;
+                chunk(cx, id, "m2", "an answer")?;
+            }
             let mut cancelled = s.cancel.subscribe();
             while !*cancelled.borrow() {
                 if cancelled.changed().await.is_err() {

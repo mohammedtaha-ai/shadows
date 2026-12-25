@@ -4,12 +4,12 @@ import { DesignTargetSuggestion } from './design-target-suggestion'
 // message, a subagent's card, a plan card, or a system line. Tool calls are
 // drawn as groups by `ToolGroup`.
 
-import { CircleCheck, ShieldX } from 'lucide-react'
+import { CircleCheck, Scissors, ShieldX } from 'lucide-react'
 import { Suspense, lazy } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { MockupSelection } from '@/api/mockups'
 import { type Plan, type PlanTask } from '@/api/workflows'
-import { attachmentUrl, type ThreadEntry } from '@/api/threads'
+import { attachmentUrl, type ThreadEntry, wasCut } from '@/api/threads'
 import { readTodoList } from '@/stream'
 import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
@@ -108,7 +108,17 @@ export function Entry({
       </div>
     )
   }
-  if (entry.kind === 'AgentMessage') return <ReplyText text={entry.body} />
+  if (entry.kind === 'AgentMessage') {
+    return (
+      <>
+        <ReplyText text={entry.body} />
+        {wasCut(entry) && <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <Scissors aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
+          <span>{t('cutHere')}</span>
+        </p>}
+      </>
+    )
+  }
   if (entry.kind === 'DesignSessionOffer') {
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }

@@ -43,6 +43,44 @@ async fn a_restart_tells_the_planner_of_each_interrupted_attempt() {
     f.finish().await;
 }
 
+/// The Planner does not take half an answer for the executor's report.
+#[tokio::test]
+async fn a_reply_cut_by_a_restart_is_told_as_cut() {
+    let f = fixture().await;
+    let planner = super::checks::prepare_planner(&f).await;
+    let id = running(&f).await;
+    let thread = f.core.runs().attempt(&id).await.unwrap().thread_id;
+    for sql in [
+        "INSERT INTO operation (id, kind, status_kind, thread_id, runtime_instance_id,
+                                created_at, started_at, finished_at, interrupt_reason)
+         SELECT 'cut-turn', 'PlannerTurn', 'Interrupted', thread_id,
+                (SELECT id FROM runtime_instance ORDER BY started_at DESC LIMIT 1),
+                'now', 'now', 'now', 'PreviousRuntimeEnded' FROM run_attempts",
+        "UPDATE run_attempts SET operation_id = 'cut-turn'",
+    ] {
+        sqlx::query(sql).execute(f.storage.reader()).await.unwrap();
+    }
+    shadows_core::Threads::append_thread_entry_for_test(
+        &f.storage,
+        &thread,
+        shadows_core::testing::NewThreadEntry {
+            kind: shadows_core::ThreadEntryKind::AgentMessage,
+            author: shadows_core::Actor::system(),
+            body: "All the tests pass",
+            refs: &[],
+            card: Some(&shadows_core::ThreadEntry::cut_card("2026-12-25T10:00:00Z")),
+            operation_id: Some("cut-turn"),
+        },
+    )
+    .await
+    .unwrap();
+    f.core.runs().recover().await.unwrap();
+    let told = notice(&f, &planner).await.prompt;
+    let (_, after) = told.split_once("All the tests pass").expect("its words");
+    assert!(after.trim_start().starts_with("[Cut off here"), "{told}");
+    f.finish().await;
+}
+
 #[tokio::test]
 async fn a_second_restart_sends_no_second_interrupted_notice() {
     let f = fixture().await;

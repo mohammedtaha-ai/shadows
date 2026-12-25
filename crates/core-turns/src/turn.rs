@@ -40,15 +40,22 @@ use shadows_agent::{
     connection::{ConnectionError, Prompted, TurnEnd},
     events::{AccountLimits, HarnessEvent, LimitCut, TodoListCard, TodoStatus, TurnObservation},
 };
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
 use tokio::{
     sync::{broadcast, mpsc},
-    time::{Instant, sleep},
+    time::{Instant, sleep, sleep_until},
 };
 use tracing::Instrument;
+
+/// The longest that what an agent said stands in memory alone. A turn writes it once in this time
+/// at most, however fast the words come, and an answer that is over sooner not at all.
+const KEPT_WITHIN: Duration = Duration::from_secs(2);
 
 #[cfg(test)]
 mod tests {
@@ -213,6 +220,7 @@ impl PlannerTurn {
             });
             rows.push((kind, author, body, card, permission_change));
         }
+        let said = (rows.iter()).any(|(kind, ..)| *kind == ThreadEntryKind::AgentMessage);
         let (thread, operation) = (w.thread_id.clone(), w.op_id.clone());
         let ts = core_db::Storage::now();
         if let Err(error) = w
@@ -250,6 +258,9 @@ impl PlannerTurn {
                             .await?;
                         }
                     }
+                    if said {
+                        super::store::TurnsStore::forget_words_in(conn, &operation).await?;
+                    }
                     Ok(())
                 })
             })
@@ -257,6 +268,21 @@ impl PlannerTurn {
         {
             tracing::error!(%error, "planner.append_thread_entry_failed");
         }
+    }
+
+    /// Keeps what the agent said that is no entry yet, so that a sudden stop does not lose it.
+    /// Answers when to try again, after a failure.
+    async fn keep(w: &TurnWatch, words: &str) -> Option<Instant> {
+        if words.is_empty() {
+            return None;
+        }
+        let kept = w
+            .store()
+            .keep_words(&w.op_id, &w.thread_id, turn_agent(w), words.to_owned())
+            .await;
+        let error = kept.err()?;
+        tracing::error!(%error, "planner.keep_words_failed");
+        Some(Instant::now() + KEPT_WITHIN)
     }
 }
 
@@ -266,6 +292,8 @@ struct Seen {
     last_usage: Option<HarnessEvent>,
     /// When the limit the provider refused the turn on resets, as last reported.
     rejected_until: Option<i64>,
+    /// When what the agent said since the last entry is to be kept.
+    keep_at: Option<Instant>,
 }
 
 /// Whether the ended turn's session is the thread's from now on. A turn cut by a usage
@@ -323,6 +351,9 @@ async fn accept(
         hold.wrote(&wrote);
     }
     PlannerTurn::persist(w, durable).await;
+    if matches!(e, HarnessEvent::Chunk { .. }) {
+        (seen.keep_at).get_or_insert_with(|| Instant::now() + KEPT_WITHIN);
+    }
     let _ = bus.send((w.thread_id.clone(), w.op_id.clone(), e));
     for card in collector.changed_cards() {
         let _ = bus.send((
@@ -358,6 +389,7 @@ impl PlannerTurn {
                     first: true,
                     last_usage: None,
                     rejected_until: None,
+                    keep_at: None,
                 };
                 tracing::info!(session_id = %w.opened.session_id, how = w.opened.how,
                       "agent.invocation.start");
@@ -375,6 +407,12 @@ impl PlannerTurn {
                         tokio::select! {
                             biased;
                             result = &mut prompt_future => break result,
+                            // Before the events, or words that never pause would put it off.
+                            () = sleep_until(seen.keep_at.unwrap_or_else(Instant::now)),
+                                if seen.keep_at.is_some() =>
+                            {
+                                seen.keep_at = PlannerTurn::keep(&w, collector.words()).await;
+                            }
                             event = rx.recv() => match event {
                                 Some(event) => accept(
                                     &w,
@@ -615,7 +653,7 @@ impl PlannerTurn {
                 tracing::info!(parent: &span, "planner.stop: the turn named its own ending");
                 return Ok(StopOutcome::ResolvedByTurn);
             }
-            sleep(std::time::Duration::from_millis(10)).await;
+            sleep(Duration::from_millis(10)).await;
         }
         // The prompt has answered and the watcher is recording its ending:
         // that ending stands, and the adapter it ran on is still sound.

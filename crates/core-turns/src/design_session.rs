@@ -35,7 +35,13 @@ impl Turns {
                 return Err(StorageError::NotFound("linked design conversation").into());
             }
         }
-        Ok(Threads::designer_entries_in(&mut snapshot, child, after, limit.clamp(1, 50)).await?)
+        let limit = limit.clamp(1, 50);
+        let mut entries = Threads::designer_entries_in(&mut snapshot, child, after, limit).await?;
+        for entry in &mut entries {
+            let note = entry.cut_note().unwrap_or_default();
+            entry.body.push_str(note);
+        }
+        Ok(entries)
     }
 
     pub async fn send_design_message(

@@ -69,6 +69,11 @@ impl Collector {
         self.writes.take()
     }
 
+    /// What the agent said that is no entry yet.
+    pub fn words(&self) -> &str {
+        &self.message
+    }
+
     /// Whether the agent may have written files its calls did not name.
     pub fn wrote_more(&self) -> bool {
         self.writes.more()

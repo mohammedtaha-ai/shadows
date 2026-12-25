@@ -237,6 +237,9 @@ export async function startTurn(
   return started.operation_id
 }
 
+/** An agent's message that a sudden stop of Shadows cut: what came in the last seconds before it is not there. */
+export const wasCut = (entry: ThreadEntry): boolean => entry.kind === 'AgentMessage' && typeof entry.card?.cut_at === 'string'
+
 export type Queued = components['schemas']['Queued']
 
 /** A notice that `waits` starts no turn: the conversation's next one tells it. */

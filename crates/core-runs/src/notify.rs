@@ -670,6 +670,7 @@ impl Runs {
         if chars.next().is_some() {
             text.push_str("[cut]");
         }
+        text.push_str(entry.cut_note().unwrap_or_default());
         Some(text)
     }
 

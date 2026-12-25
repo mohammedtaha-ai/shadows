@@ -5,6 +5,7 @@
 
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ThreadEntry } from '@/api/threads'
 import { agentEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { groq, localProvider, speechOf } from '@/test/speech-fixtures'
@@ -255,8 +256,8 @@ describe('reading replies aloud', () => {
     const source = () => app!.sources.find(stream => stream.param('thread_id') === 't1')
     await until(() => source() !== undefined)
     await act(async () => source()!.caughtUp(0))
-    return async (body: string, shows: string) => {
-      const entry = agentEntry(`a${entries.length + 1}`, body)
+    return async (body: string, shows: string, card: ThreadEntry['card'] = null) => {
+      const entry = { ...agentEntry(`a${entries.length + 1}`, body), card }
       entries.push(entry)
       await act(async () => source()!.durable(entries.length - 1, 'ThreadEntryAppended', 'op1', { ordinal: entry.ordinal, kind: entry.kind }))
       await until(() => app!.text().includes(shows))
@@ -274,6 +275,17 @@ describe('reading replies aloud', () => {
     speech.cancel.mockClear()
     await press('Stop reading')
     expect(speech.cancel).toHaveBeenCalled()
+  })
+
+  it('says of a reply that was cut that it was, to a person who does not see the mark', async () => {
+    on()
+    const speech = withVoices([{ lang: 'en-GB', localService: true }])
+    const land = await conversation()
+    const heard: string[] = []
+    speech.speak.mockImplementation((said: SpeechSynthesisUtterance) => { heard.push(said.text); setTimeout(() => said.onend?.({} as SpeechSynthesisEvent), 0) })
+    await land('Half of an answer', 'Half of an answer', { cut_at: '2026-12-25T10:00:00Z' })
+    await until(() => heard.join(' ').includes('cut here'))
+    expect(heard[0]).toBe('Half of an answer')
   })
 
   it('reads nothing until the person asks for it', async () => {

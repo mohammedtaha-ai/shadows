@@ -1,4 +1,4 @@
-//! One job: end, at startup, the turns an earlier runtime left open.
+//! One job: end, at startup, the turns an earlier runtime left open, with what they had said.
 use super::Turns;
 use super::store::{Heard, TurnsStore};
 use core_db::{Storage, StorageError};
@@ -20,6 +20,7 @@ impl Turns {
                     for op in &recovered.report.interrupted {
                         TurnsStore::record_usage_in(conn, op, &Heard::default(), &ts).await?;
                     }
+                    TurnsStore::recover_words_in(conn, &ts).await?;
                     Ok(recovered)
                 })
             })

@@ -169,6 +169,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "task_tier_choice",
             "thread_attachment",
             "thread_entry",
+            "unfinished_words",
             "work_mode",
             "work_project",
             "workflow",

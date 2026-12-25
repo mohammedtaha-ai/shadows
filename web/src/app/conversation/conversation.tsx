@@ -144,10 +144,12 @@ function Conversation({
   const activity = useActivityVisual(threadId, c)
   usePublishActivity(projectId, threadId, activity.state)
   const [talking, setTalking] = useState(false)
-  useSpokenReplies(c.entries.data, !c.known || c.running !== null, talking)
+  const cutHere = t('cutHere')
+  useSpokenReplies(c.entries.data, !c.known || c.running !== null, cutHere, talking)
   const ended = talking && c.running === null ? c.latest?.id ?? null : null
-  const landed = useMemo(() => landedReply(c.entries.data, ended), [c.entries.data, ended])
-  const waits = (useQuery(queuedQuery(threadId)).data?.length ?? 0) > 0
+  const landed = useMemo(() => landedReply(c.entries.data, ended, cutHere), [c.entries.data, ended, cutHere])
+  // News that waits begins no turn, so nothing is to come of it.
+  const waits = (useQuery(queuedQuery(threadId)).data ?? []).some(message => message.notice?.waits !== true)
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)

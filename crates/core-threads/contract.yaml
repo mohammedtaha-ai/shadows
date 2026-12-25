@@ -173,7 +173,7 @@ shapes:
   ThreadEntryKind:
     # Each stored as its name, which is also the wire name.
     UserMessage: unit
-    AgentMessage: unit
+    AgentMessage: unit # A card only when a sudden stop cut it, { cut_at }; Turns writes it at a start.
     ToolCall: unit # The title is in body and the tool card is structured.
     TodoList: unit # The body is Markdown tasks and the card is structured.
     Subagent: unit # Structured subagent card.
