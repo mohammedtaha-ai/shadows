@@ -48,6 +48,14 @@ async fn the_person_opens_a_file_saves_it_and_meets_a_newer_one() {
     let (status, git) = call(&app, "GET", &git, None).await;
     assert_eq!(status, 200, "{git}");
     assert!(git["state"].is_string());
+    let difference = |path: &str| {
+        let project = &app.project;
+        format!("/api/projects/{project}/code/difference?path={path}")
+    };
+    let (status, notes) = call(&app, "GET", &difference("notes.txt"), None).await;
+    assert_eq!(status, 200, "{notes}");
+    assert!(notes["state"].is_string());
+    assert_eq!(call(&app, "GET", &difference("../x"), None).await.0, 422);
     shut_down_app(app).await;
 }
 
