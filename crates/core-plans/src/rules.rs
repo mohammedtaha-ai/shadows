@@ -47,11 +47,13 @@ pub struct UnprovenItem {
 
 impl Rules {
     /// The acceptance items no check proves, tasks ascending. A task that only changes words is
-    /// left out: a test of a wording proves nothing worth its keeping. `tiers` are its tasks'.
+    /// left out: a test of a wording proves nothing worth its keeping. The person's choice of
+    /// less care leaves nothing out: they still see what nobody proves. `tiers` are its tasks'.
     pub fn unproven(content: &PlanContent, tiers: &[TaskTier]) -> Vec<UnprovenItem> {
+        let only_words = |t: &TaskTier| t.computed.max(t.tier) == Tier::Words;
         let mut out = Vec::new();
         for (&n, task) in &content.tasks {
-            if tiers.iter().any(|t| t.task == n && t.tier == Tier::Words) {
+            if tiers.iter().any(|t| t.task == n && only_words(t)) {
                 continue;
             }
             let checks = || task.contract.iter().flat_map(|c| &c.checks);

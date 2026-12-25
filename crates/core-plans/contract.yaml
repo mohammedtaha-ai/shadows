@@ -193,7 +193,8 @@ shapes:
     # Empty for a Frozen version; `approval_problems` of the content for a Draft.
     blockers: Vec<Problem>
     # A Draft's acceptance items that no check proves (Rules::unproven): a note beside the
-    # approval, never a blocker. Empty for a Frozen version; omitted when empty.
+    # approval, never a blocker. A task whose files hold only words is left out, never one the
+    # person merely gave less care. Empty for a Frozen version; omitted when empty.
     unproven: Vec<UnprovenItem>
     # Each task's tier: what its paths mean, with the person's choice laid over it. Every read
     # of a version holds them; omitted when empty.
