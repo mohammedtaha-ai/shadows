@@ -211,9 +211,9 @@ async fn a_branch_that_moves_while_the_checks_run_is_not_told_as_a_step_that_fai
     built.f.finish().await;
 }
 
-// PROBE-BEGIN
+/// Two presses are one run of the checks, and what the person writes meanwhile stays.
 #[tokio::test]
-async fn probe_an_edit_made_while_the_checks_run_stays() {
+async fn an_edit_made_while_the_checks_run_keeps_the_result_out() {
     let slow = |_: &Fixture| cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
     let built = Built::new(slow, &[], "isolated").await;
     built.once(|work| work.state == WorkspaceState::Ready).await;
@@ -225,20 +225,16 @@ async fn probe_an_edit_made_while_the_checks_run_stays() {
         runs.accept("yes".into(), &prepared.id),
         runs.accept("again".into(), &prepared.id)
     );
-    assert_eq!(
-        (one.unwrap(), two.unwrap()),
-        (Accepting::Checking, Accepting::Checking)
-    );
+    let both = (one.unwrap(), two.unwrap());
+    assert_eq!(both, (Accepting::Checking, Accepting::Checking));
     built.f.put("backend/app/a.php", "the person's own\n");
     let ended = built.once(|work| work.reason != Some(Held::Checking)).await;
-    println!("ENDED {:?} {:?}", ended.state, ended.reason);
     assert!(matches!(ended.reason, Some(Held::YourEdits { .. })));
     assert_eq!(built.f.head(), head);
     let text = std::fs::read_to_string(built.f.root.join("backend/app/a.php")).unwrap();
     assert_eq!(text, "the person's own\n");
     built.f.finish().await;
 }
-// PROBE-END
 
 #[tokio::test]
 async fn a_result_that_fails_beside_others_waits_until_the_person_overrules_that_very_run() {
