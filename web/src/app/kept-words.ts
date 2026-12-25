@@ -54,6 +54,8 @@ export const cardPlace = (threadId: string, about: string) => `${CARD}${threadId
 export const workPlace = (workId: string) => `work:${workId}`
 /** The place of a person's reason for letting a work in over its checks. */
 export const overrulePlace = (workId: string) => `overrule:${workId}`
+/** The place of what a person says they changed in a work they finish themselves. */
+export const readyPlace = (workId: string) => `ready:${workId}`
 /** The place of a person's reason for marking a work's task done over its checks. */
 export const donePlace = (workId: string) => `done:${workId}`
 /** The place of a project's setting that is typed and not saved yet; `part` names the field. */

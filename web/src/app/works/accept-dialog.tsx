@@ -68,7 +68,7 @@ export function AcceptDialog({ work, marked, accept, checked, home, onSendBack }
         <ComingFiles files={ready.files} prefix={work.prefix} />
         {over !== null ? <Overrule over={over} text={accept.why.text} busy={accept.accepting} onText={accept.why.write} onCheckAgain={accept.confirm} />
           : <p>{t(checked === 'none' && others.length === 0 ? 'noChecks'
-            : ready.tree !== work.result_tree ? 'checkAgain' : checked === 'all_passed' ? 'checkedAlready' : 'checkFirst')}</p>}
+            : checked === 'other_files' ? 'checkHand' : ready.tree !== work.result_tree ? 'checkAgain' : checked === 'all_passed' ? 'checkedAlready' : 'checkFirst')}</p>}
         <p className="text-xs text-muted-foreground"><Sentence text={t('branch')} values={{ branch: branchName(ready.branch) }} /></p>
       </>}
       {held !== null && <HeldNotice work={work} reason={held} alert />}

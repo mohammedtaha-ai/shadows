@@ -14,7 +14,7 @@ import { invalidateMockups } from '@/api/mockups'
 import { invalidateRecent } from '@/api/recent'
 import { invalidateStanding } from '@/api/standing'
 import { invalidateWorkModes } from '@/api/work-modes'
-import { invalidateWork, invalidateWorks } from '@/api/works'
+import { askWorksAgain, invalidateWork } from '@/api/works'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
@@ -158,7 +158,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         void invalidateRecent(client)
         break
       case 'project-executions': invalidateProjectExecutions(client, target.projectId); break
-      case 'works': void invalidateWorks(client); break
+      case 'works': void askWorksAgain(client); break
       case 'work': invalidateWork(client, target.projectId, target.workId); break
       case 'work-modes': void invalidateWorkModes(client, target.projectId); break
       case 'element-revisions': invalidateElementRevisions(client, target.projectId, target.elementId); break

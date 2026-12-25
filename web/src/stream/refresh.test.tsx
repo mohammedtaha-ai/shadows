@@ -152,6 +152,26 @@ it('PermissionsChanged on the project stream refetches the waiting list and reco
   } finally { act(() => root.unmount()); observer.clear(); client.clear(); vi.unstubAllGlobals() }
 })
 
+it('does not read a work again for each of ten projects that catch up together', async () => {
+  const client = new QueryClient()
+  let [begun, end] = [0, () => {}]
+  const { QueryObserver } = await import('@tanstack/react-query')
+  const release = new QueryObserver(client, {
+    ...workQuery('k1'), queryFn: () => new Promise<never>(resolve => { begun++; end = () => (resolve as (value: unknown) => void)({}) }),
+  }).subscribe(() => {})
+  const answer = async () => { end(); await new Promise(resolve => setTimeout(resolve, 0)) }
+  await answer()
+  for (let project = 0; project < 10; project++) dispatchRefresh(client, [{ kind: 'works' }])
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(begun).toBe(2)
+  // One more after it, for what the other nine announced while it ran.
+  await answer()
+  expect(begun).toBe(3)
+  await answer()
+  expect(begun).toBe(3)
+  release(); client.clear()
+})
+
 it.each(['WorkflowDraftStarted', 'WorkflowEdited', 'WorkflowFrozen', 'PlanArchived', 'PlanUnarchived'])('classifies the full plan refresh union for %s', kind => {
   expect(classifyRefresh({ kind, seq: 1, threadId: 't1', operationId: null, payload: {}, projectId: 'p1' })).toEqual([
     { kind: 'workflows' }, { kind: 'design', projectId: 'p1' }, { kind: 'agreement-versions', projectId: 'p1' },

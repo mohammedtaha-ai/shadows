@@ -9,7 +9,7 @@ import type { Answer } from './test-app'
 export const workFixture = (over: Partial<Work> = {}): Work => ({
   id: 'k1', project_id: 'p1', number: 1, owner: { kind: 'task', workflow_id: 'w1', version: 1, task: 1 },
   folder: 'C:/copies/k1/shop', prefix: 'shop/', branch: 'shadows/work-1', base: 'aaaaaaaaaaaa', result: 'bbbbbbbbbbbb',
-  result_tree: 'tree-1', stands_on: [], state: 'ready', reason: null, applied_commit: null, accepted_over: null, deleted: null,
+  result_tree: 'tree-1', stands_on: [], state: 'ready', reason: null, applied_commit: null, accepted_over: null, taken_over_at: null, made_ready: null, deleted: null,
   created_at: '2026-12-24T10:00:00Z', updated_at: '2026-12-24T11:00:00Z', ...over,
 })
 
@@ -29,7 +29,7 @@ export const preparedFixture = (over: Partial<Prepared> = {}): Prepared => ({
 export const checkFixture = (id: string, over: Partial<CheckResult> = {}): CheckResult => ({
   for_task: 1, id, by_shadows: false, run: ['npm', 'test', id], folder: null, reported: null, reported_note: null,
   outcome: 'passed', matches: null, exit_code: 0, proved_nothing: false, checked_commit: 'same',
-  head_before: 'bbbbbbbbbbbb', head_after: 'bbbbbbbbbbbb', output: null, truncated: false,
+  head_before: 'bbbbbbbbbbbb', head_after: 'bbbbbbbbbbbb', output: null, truncated: false, basis: null,
   started_at: '2026-12-24T11:00:00Z', finished_at: '2026-12-24T11:01:00Z', ...over,
 })
 
@@ -42,8 +42,8 @@ export const passedChecks = (): AttemptChecks => checksOfWork('passed', checkFix
 export const combinedFixture = (over: Partial<CombinedChecks> = {}): CombinedChecks => ({
   id: 'run1', prepared: 'r0', commit: 'dddddddddddd', tree: 'tree-1', started_at: '2026-12-24T12:00:00Z', finished_at: '2026-12-24T12:01:00Z',
   checks: [
-    { work: 'k1', workflow_id: 'w1', task: 1, id: 'c1', run: ['npm', 'test', 'c1'], outcome: 'passed', proved_nothing: false, exit_code: 0, output: '', truncated: false },
-    { work: 'k1', workflow_id: 'w1', task: 1, id: 'c2', run: ['npm', 'test', 'c2'], outcome: 'failed', proved_nothing: false, exit_code: 1, output: 'expected 5, got 0', truncated: false },
+    { work: 'k1', workflow_id: 'w1', task: 1, id: 'c1', run: ['npm', 'test', 'c1'], outcome: 'passed', proved_nothing: false, exit_code: 0, output: '', truncated: false, basis: null },
+    { work: 'k1', workflow_id: 'w1', task: 1, id: 'c2', run: ['npm', 'test', 'c2'], outcome: 'failed', proved_nothing: false, exit_code: 1, output: 'expected 5, got 0', truncated: false, basis: null },
   ], ...over,
 })
 

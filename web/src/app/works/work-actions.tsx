@@ -6,7 +6,6 @@ import type { Attempt } from '@/api/runs'
 import { invalidateWorks, saveWorkAnswer, takeOverWork, undoWork, type Undoing, type Work, type WorkState } from '@/api/works'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
-import { CopyButton } from '../copy-button'
 import { ErrorLine } from '../error-line'
 import { Sentence } from '../sentence'
 import { AcceptDialog } from './accept-dialog'
@@ -15,6 +14,7 @@ import { reviewMessages } from './review-messages'
 import { DecisionDialog } from './decision-dialog'
 import { DoneDialog } from './done-dialog'
 import { HeldNotice } from './held-notice'
+import { InYourHands } from './in-your-hands'
 import { Refusal } from './refusal'
 import { RejectDialog } from './reject-dialog'
 import { RemoveDialog } from './remove-dialog'
@@ -50,8 +50,12 @@ const OFFERED: Record<WorkState, readonly Action[]> = {
 /** Its agent gets nothing more about it. */
 const OVER: readonly WorkState[] = ['applied', 'undone', 'rejected', 'deleted']
 
+const isYours = (work: Work) => work.state === 'open' && work.taken_over_at !== null
+
 /** A result nobody judged stands as open, and so does one whose task was marked done until Core has sent it on. */
 const offeredOf = (work: Work, came: Came, done: boolean): readonly Action[] =>
+  // A done mark would send its agent's result on, not what the person makes of it.
+  isYours(work) ? ['sendBack', 'reject'] :
   work.state === 'deleted' && work.applied_commit !== null ? ['undo']
     // A state from a newer Core than this page offers nothing.
     : work.state !== 'open' ? OFFERED[work.state] ?? []
@@ -59,7 +63,7 @@ const offeredOf = (work: Work, came: Came, done: boolean): readonly Action[] =>
     : came === 'reading' ? [] : !hasResult(came) ? OFFERED.open : done ? OFFERED.ready : ['doneFiles', 'doneOnly', 'sendBack', 'takeOver', 'reject']
 
 /** What was done, where the page's own sentence about the work does not say it. */
-type Said = { key: 'didDone' | 'didTakeOver' | 'didUndoNothing' | 'didRemove' } | { key: 'kept'; ref: string }
+type Said = { key: 'didDone' | 'didUndoNothing' | 'didRemove' } | { key: 'kept'; ref: string }
   /** `before`: the newest try when the words went, which the one they begin comes after. */
   | { key: 'didSendBack'; before: string | undefined }
 
@@ -93,6 +97,8 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
   const [said, setSaid] = useState<Said | null>(null)
   const [stuck, setStuck] = useState<Extract<Undoing, { kind: 'held' }>['reason'] | null>(null)
   const close = () => setAsking(null)
+  /** Its result is the person's own. */
+  const own = work.made_ready !== null
 
   const accept = useAccept(work)
   /** Whether the files are to come in after the done mark that is being asked about. */
@@ -107,7 +113,6 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
     async answer => {
       await saveWorkAnswer(client, answer)
       close()
-      setSaid({ key: 'didTakeOver' })
     },
   )
   const undo = useWorkCommand(
@@ -134,20 +139,21 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
     }
     else if (action === 'sendBack') {
       // The words went with a try that came to nothing: the person need not write them again.
-      if (came === 'stands' && waitingWords(work.id) === '') setFirst(newest?.addition ?? '')
+      if (came === 'stands' && !isYours(work) && waitingWords(work.id) === '') setFirst(newest?.addition ?? '')
       setWriting(true)
     }
     else setAsking(action)
   }
   return (
     <section ref={home} tabIndex={-1} aria-label={t('actions')} className="space-y-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {isYours(work) && <InYourHands work={work} onReady={() => { requestAnimationFrame(() => home.current?.focus()) }} />}
       {offered.length > 0 && <div className="flex flex-wrap gap-2">
         {offered.map(action => (
           <Button key={action} type="button" size="lg" ref={action === 'sendBack' ? sendBackButton : undefined}
             // What its checks say decides whether a done mark is asked about first.
             disabled={judged.pending || (verdict === 'reading' && (action === 'doneFiles' || action === 'doneOnly'))}
             variant={(action === 'accept' || action === 'doneFiles') && clear ? 'default' : action === 'reject' || action === 'remove' ? 'ghost' : 'outline'}
-            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && came === 'stands' ? 'sendAgain' : action)}</Button>
+            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && came === 'stands' && !isYours(work) ? 'sendAgain' : action === 'takeOver' && own ? 'goOn' : action)}</Button>
         ))}
       </div>}
       {offered.includes('doneOnly') && <p className="max-w-2xl text-sm text-muted-foreground">{t(byRules ? 'doneRules' : 'doneAbout')}</p>}
@@ -168,15 +174,11 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
         {judged.pending && t('marking')}
         {said !== null && holds(said, work, newest) && (said.key === 'kept' ? <Sentence text={`${t('didRemove')} ${t('kept')}`} values={{ ref: said.ref }} /> : t(said.key))}
       </p>
-      {said?.key === 'didTakeOver' && <p className="flex flex-wrap items-center gap-2 text-sm">
-        <span>{t('folder')}</span><bdi dir="ltr" className="min-w-0 font-mono text-xs break-all">{work.folder}</bdi>
-        <CopyButton text={work.folder} size="sm" label={t('copyFolder')} />
-      </p>}
       <DoneDialog done={judged} takeIn={marking} verdict={verdicts(`verdict_${verdict}`)} home={home} onClose={() => setMarking(null)} />
       <AcceptDialog work={work} marked={said?.key === 'didDone'} accept={accept} checked={checked} home={home}
         onSendBack={start => { setFirst(start); setWriting(true) }} />
-      <DecisionDialog open={asking === 'takeOver'} title={t('takeOverTitle')} about={t('takeOverAbout')} home={home}
-        confirm={t('takeOverNow')} confirming={t('takingOver')} pending={takeOver.pending}
+      <DecisionDialog open={asking === 'takeOver'} title={t(own ? 'goOnTitle' : 'takeOverTitle')} about={t(own ? 'goOnAbout' : 'takeOverAbout')} home={home}
+        confirm={t(own ? 'goOn' : 'takeOverNow')} confirming={t('takingOver')} pending={takeOver.pending}
         onConfirm={() => takeOver.press({ take: work.id })} onClose={close}>
         <Refusal projectId={work.project_id} prefix={work.prefix} error={takeOver.error} />
       </DecisionDialog>

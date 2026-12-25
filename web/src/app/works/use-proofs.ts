@@ -8,8 +8,8 @@ import { combinedRows } from './combined-run'
 import { type CheckRow, type Claim, claimsOf, sameCommit } from './evidence'
 import type { Came, Proofs } from './verdict'
 
-/** Which checks have run on the work's own result. */
-export type Checked = 'all_passed' | 'not_all_passed' | 'none'
+/** Which checks have run on the work's own result. `other_files`: only on what its agent left, before the person went on. */
+export type Checked = 'all_passed' | 'not_all_passed' | 'other_files' | 'none'
 
 export interface WorkProofs {
   came: Came
@@ -52,22 +52,23 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
   const touched = useQuery({ ...attemptChangesQuery(attempt?.id ?? '', false), enabled: reported })
 
   const over = work.accepted_over != null
-  const combined = useQuery({ ...combinedChecksQuery(work.id), enabled: asked && (over || work.reason?.kind === 'checks_not_passed') })
+  const combined = useQuery({ ...combinedChecksQuery(work.id), enabled: asked && work.result !== null })
   const latest = combined.data
-  // A run from before this attempt ended judged other files.
-  const newest = latest != null && latest.finished_at !== null && Date.parse(latest.started_at) >= Date.parse(attempt?.ended_at ?? latest.started_at)
+  // A run from before this result was made judged other files.
+  const made = Math.max(...[attempt?.ended_at, work.made_ready?.at].flatMap(at => at == null ? [] : Date.parse(at)))
+  const newest = latest != null && latest.finished_at !== null && Date.parse(latest.started_at) >= made
     ? combinedRows(latest, work.id) : []
-  const alone: readonly CheckRow[] = checks.data?.checks ?? []
+  const another = work.result !== null && (attempt?.commit == null || !sameCommit(work.result, attempt.commit))
+  const alone = (checks.data?.checks ?? []).map((row): CheckRow => another ? { ...row, checked_commit: 'another' } : row)
   const rows = [...newest, ...alone.filter(row => !newest.some(({ for_task, id }) => for_task === row.for_task && id === row.id))]
   const agreed = plan.data?.tasks.find(entry => entry.number === number)
   const editedSince = changes?.uncommitted ?? []
   const confirming = checks.data?.confirmation.state
   const claims = agreed === undefined || (attempt !== undefined && checks.data === undefined) ? [] : claimsOf({
-    task: agreed, rows, running: confirming === 'running' || confirming === 'waiting',
+    task: agreed, rows, running: reported && (confirming === 'running' || confirming === 'waiting'),
     // What was let in over its checks never reads as proven. Without the run it was over, all there is ran on other files.
     over,
-    changedSince: (over && newest.length === 0) || editedSince.length > 0
-      || (work.result !== null && attempt?.commit != null && !sameCommit(work.result, attempt.commit)),
+    changedSince: (over && newest.length === 0) || editedSince.length > 0,
   })
   // Without a list of files in the agreement, no file can be outside it.
   const outside = touched.data !== undefined && touched.data.declared.length > 0
@@ -92,7 +93,7 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
     claims, outside, beyondUnread, changedTests, editedSince, leftOut: changes?.left_out ?? [], unseen: attempt?.unseen ?? [],
     notVerified: reported ? attempt.not_verified : undefined,
     attempt, run: run.data,
-    checked: rows.length === 0 ? 'none' : passed ? 'all_passed' : 'not_all_passed',
+    checked: another && (agreed?.contract?.checks?.length ?? 0) > 0 ? 'other_files' : rows.length === 0 ? 'none' : passed ? 'all_passed' : 'not_all_passed',
     reads: asked ? needed : [],
   }
 }

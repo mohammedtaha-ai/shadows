@@ -25,7 +25,7 @@ export function notPassed(run: CombinedChecks | null | undefined): NotPassed | n
 export function combinedRows(run: CombinedChecks, workId: string): CheckRow[] {
   return run.checks.filter(check => check.work === workId).map(check => ({
     for_task: check.task, id: check.id, by_shadows: check.run.length === 0, run: check.run, outcome: check.outcome,
-    proved_nothing: check.proved_nothing, exit_code: check.exit_code, output: check.output, truncated: check.truncated,
+    proved_nothing: check.proved_nothing, exit_code: check.exit_code, output: check.output, truncated: check.truncated, basis: check.basis,
     head_before: run.commit, head_after: run.commit, checked_commit: 'same', started_at: run.started_at, finished_at: run.finished_at,
     folder: null, matches: null, reported: null, reported_note: null, together: true,
   } as CheckRow))

@@ -68,6 +68,16 @@ obligations:
     why: A good result must not be lost to a failed second try.
     tested_by: [keeps the result from before when a later try ended with nothing, does not say that nothing changed when the later try left something, sends it again with the words, says that the words were sent only until]
   - rule: >
+      A work the person took over says so at every visit: since when, where its folder is, and how to say
+      that it is ready. No done mark is offered on it, and no result of its agent is weighed.
+    why: Core sends an agent's result on with a done mark, and never what the person made after it.
+    tested_by: [says at every visit that a work is in the person’s hands]
+  - rule: >
+      "This is ready" makes what its folder holds the result. It is said to be the person's own, with their
+      words and the files git leaves out of it, and what checks said before it never counts for it.
+    why: Checks that passed on what the agent left prove nothing about what the person made of it.
+    tested_by: [makes what the person did the result once, does not say that the checks ran on files the person made after them]
+  - rule: >
       A rejected work, and one taken back out, offers no words for its agent: Core takes none. The page
       says how its task goes on.
     tested_by: [says how the task goes on where Core takes no words for its agent]
@@ -83,8 +93,8 @@ obligations:
   - rule: >
       Words written for a send back stay in this browser until the agent has them, with their command.
       When the work ended first, they are shown to copy or to remove.
-      A typed setting stays until it is saved or dropped.
-    tested_by: [keeps the words of a send back that failed, still shows the words for its agent when the work came in, keeps what was typed when saving failed]
+      A typed setting stays until it is saved or dropped, and so do the words of "this is ready".
+    tested_by: [keeps the words of a send back that failed, still shows the words for its agent when the work came in, keeps what was typed when saving failed, keeps the words when saying it is ready fails]
   - rule: >
       Reject sends without its dependents first and names them from Core's refusal; only a second press
       includes them. Delete names what git does not keep and needs the person's word for exactly those files.

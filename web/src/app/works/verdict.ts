@@ -4,7 +4,7 @@ import type { Work } from '@/api/works'
 import type { Claim } from './evidence'
 
 export type Verdict =
-  | 'opening' | 'working' | 'stopped' | 'applying' | 'applied' | 'undone' | 'rejected' | 'deleted'
+  | 'opening' | 'working' | 'yours' | 'stopped' | 'applying' | 'applied' | 'undone' | 'rejected' | 'deleted'
   /** What its checks say is being read, or could not be read. */
   | 'reading' | 'unread'
   /** Nothing was agreed that a check could prove: the files are what there is to judge by. */
@@ -27,10 +27,11 @@ export type Came = 'going' | 'result' | 'stands' | 'stopped' | 'reading' | 'unre
 /** Whether there is a result to judge. */
 export const hasResult = (came: Came): boolean => came === 'result' || came === 'stands'
 
-export function verdictOf(work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over'>, proofs: Proofs, came: Came = 'going'): Verdict {
+export function verdictOf(work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over' | 'taken_over_at'>, proofs: Proofs, came: Came = 'going'): Verdict {
   const inside = work.accepted_over == null ? 'applied' : 'applied_over'
   switch (work.state) {
     case 'open':
+      if (work.taken_over_at !== null) return 'yours'
       if (came === 'result' || came === 'stands') break
       return came === 'going' ? 'working' : came
     case 'applied': return inside

@@ -98,6 +98,8 @@ works:
   discardPrepared: "(prepared) -> Promise<void>; what was prepared for a dialog the person closed"
   combinedChecksQuery: "(id) -> queryOptions<CombinedChecks | null>; GET /api/works/{work}/combined-checks, the newest run on its files together with the person's; null when there was none"
   acceptPrepared, undoWork, rejectWork, deleteWork, sendBackWork, takeOverWork: "each takes the caller's command id; an outcome of kind held is an answer, not an error"
+  askWorksAgain: "(client) -> Promise<void>; every reading of a work once more for all that is announced while one runs, through askAgain"
+  makeWorkReady: "(id, commandId, words) -> Promise<{ work, not_taken }>; what the person made in a work they took over is its result, with one line of theirs or none; it marks no task done"
   Despite: "what acceptPrepared sends over checks that did not pass: the run, its commit and the person's reason, with the prepared result that run was on; null leaves the result to its checks"
   workRefusal: "(error) -> WorkRefusal | null; the { code, reason, works, files } inside a 409, null for any other failure"
 work_modes:

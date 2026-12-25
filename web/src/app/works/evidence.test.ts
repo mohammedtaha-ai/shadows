@@ -19,7 +19,7 @@ const evidence = (rows: CheckRow[], over: Partial<Evidence> = {}): Evidence => (
   rows, running: false, changedSince: false, ...over,
 })
 const proofs = (given: Evidence) => claimsOf(given).map(claim => claim.proof)
-const ready = { state: 'ready', reason: null, applied_commit: null, accepted_over: null } as const
+const ready = { state: 'ready', reason: null, applied_commit: null, accepted_over: null, taken_over_at: null } as const
 const verdict = (given: Evidence, beyond = false) => verdictOf(ready, { claims: claimsOf(given), beyond })
 
 it('calls a line proven only when every check that stands for it passed on these files', () => {
@@ -50,5 +50,5 @@ it('says a result is proven only when nothing in it was left out of the agreemen
   expect(verdict(evidence([row('c1')], { running: true }))).toBe('checking')
   expect(verdictOf(ready, 'none')).toBe('files_only')
   expect(verdictOf(ready, 'unread')).toBe('unread')
-  expect(verdictOf({ state: 'deleted', reason: null, applied_commit: 'abc', accepted_over: null }, 'none')).toBe('applied')
+  expect(verdictOf({ state: 'deleted', reason: null, applied_commit: 'abc', accepted_over: null, taken_over_at: null }, 'none')).toBe('applied')
 })

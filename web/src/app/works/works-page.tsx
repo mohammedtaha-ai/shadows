@@ -20,7 +20,7 @@ import { standingOf, useWorkStandingWord, WORK_LOOK, type WorkStanding } from '.
 const route = getRouteApi('/projects/$projectId/works')
 
 const GROUPS: readonly { title: 'waits' | 'going' | 'inside' | 'outside' | 'gone'; holds: readonly WorkStanding[]; shown: number }[] = [
-  { title: 'waits', holds: ['ready', 'held', 'unknown'], shown: Infinity },
+  { title: 'waits', holds: ['ready', 'held', 'yours', 'unknown'], shown: Infinity },
   { title: 'going', holds: ['opening', 'open', 'checking', 'applying'], shown: Infinity },
   { title: 'inside', holds: ['applied', 'applied_over'], shown: 8 },
   { title: 'outside', holds: ['undone', 'rejected'], shown: 8 },

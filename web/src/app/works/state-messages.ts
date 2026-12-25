@@ -5,6 +5,7 @@ export const stateMessages = defineMessages({
   en: {
     opening: 'Getting its files ready',
     open: 'Being worked on',
+    yours: 'In your hands',
     ready: 'Waits for your decision',
     held: 'Not let in yet',
     checking: 'Its checks are running',
@@ -20,6 +21,7 @@ export const stateMessages = defineMessages({
   ar: {
     opening: 'تُجهَّز ملفاته',
     open: 'قيد العمل',
+    yours: 'بين يديك',
     ready: 'ينتظر قرارك',
     held: 'لم يدخل بعد',
     checking: 'تعمل فحوصه الآن',

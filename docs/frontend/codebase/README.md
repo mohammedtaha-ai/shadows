@@ -791,11 +791,14 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/held-messages.ts` | Bilingual words for why a result waits | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/held-notice.tsx` | Why a result waits, as a sentence with its files | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/held-word.ts` | Why a result waits, in the few words of a row | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/in-your-hands.test.tsx` | A work the person finishes themselves | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/in-your-hands.tsx` | Where the person goes on with a work they took over | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/index.ts` | The pieces other pages draw | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/judge.test.tsx` | Taking in a result nobody judged, in one visit | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/later-try.test.tsx` | A result that outlives a try that failed after it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/later-try.tsx` | What an agent's last try did to the result from before it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/list-messages.ts` | Bilingual words for the list of works | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/made-ready.tsx` | That a result is the person's own | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/mode-choice.tsx` | Choosing where agents write for a project or one role | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/name-list.tsx` | The names a sentence points at | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/overrule.tsx` | Letting a result in over the checks that did not pass on it | `web/src/app/works/contract.yaml` |

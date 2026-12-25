@@ -7,7 +7,7 @@ import { LookIcon } from '../task-state-mark'
 import { standingOf, useWorkStandingWord, WORK_LOOK } from './work-state'
 
 export function WorkStateMark({ work, finished = false }: {
-  work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over'>
+  work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over' | 'taken_over_at'>
   /** Its agent committed a result that nobody has judged. */
   finished?: boolean
 }) {

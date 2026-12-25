@@ -1,5 +1,6 @@
 // One job: a work: the files an agent made apart from the person's, and the way they come in or go.
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { askAgain } from './ask-again'
 import { ApiError, retryLost } from './error'
 import { writeSaved } from './saved-answer'
 import type { components } from './schema'
@@ -31,6 +32,8 @@ export type Despite = Schemas['DespiteChecks']
 export type Preparing = Schemas['PreparingWorks']
 export type Accepting = Schemas['Accepting']
 export type Undoing = Schemas['WorkUndone']
+/** A work the person finished themselves. */
+export type MadeReady = NonNullable<Work['made_ready']>
 /** Core's no to a work's command: `code` is matched on, `reason` is Core's own text. */
 export type WorkRefusal = Schemas['WorkRefusal']
 
@@ -125,6 +128,11 @@ export function takeOverWork(id: string, commandId: string): Promise<Work> {
   return unwrap(client.POST('/api/works/{work}/take-over', { params: { path: { work: id } }, body: { command_id: commandId } }))
 }
 
+/** What the person did in a work they took over is its result from now on. It proves nothing, and marks no task done. */
+export function makeWorkReady(id: string, commandId: string, words: string): Promise<Schemas['WorkReady']> {
+  return unwrap(client.POST('/api/works/{work}/ready', { params: { path: { work: id } }, body: { command_id: commandId, words } }))
+}
+
 export async function saveWorkAnswer(client: QueryClient, work: Work): Promise<void> {
   await writeSaved<Work>(client, workKeys.one(work.id), work)
   void client.invalidateQueries({ queryKey: workKeys.list(work.project_id) })
@@ -136,7 +144,12 @@ export function invalidateWork(client: QueryClient, projectId: string, id: strin
   void client.invalidateQueries({ queryKey: workKeys.one(id) })
 }
 
-/** An answer that can have moved several works, or a stream that was away. */
+/** A project's stream was away. Every project says so at once when a page opens, and a work's files are slow to read. */
+export function askWorksAgain(client: QueryClient): Promise<void> {
+  return askAgain(client, workKeys.all)
+}
+
+/** An answer that can have moved several works. */
 export function invalidateWorks(client: QueryClient): Promise<void> {
   return client.invalidateQueries({ queryKey: workKeys.all })
 }

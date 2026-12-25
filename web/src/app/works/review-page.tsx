@@ -11,6 +11,7 @@ import { AcceptedOverNote } from './accepted-over'
 import { Findings } from './findings'
 import { HeldNotice } from './held-notice'
 import { LaterTry } from './later-try'
+import { MadeReadyNote } from './made-ready'
 import { reviewMessages } from './review-messages'
 import { useProofs } from './use-proofs'
 import { hasResult, verdictOf } from './verdict'
@@ -45,7 +46,8 @@ function Review({ work }: { work: Work }) {
   const record = useProofs(work, changes.data)
   const { attempt, run, came } = record
   // Its task's done mark sends a result on, so until then a finished one still stands as open.
-  const open = work.state === 'opening' || (work.state === 'open' && !hasResult(came))
+  const yours = work.state === 'open' && work.taken_over_at !== null
+  const open = work.state === 'opening' || yours || (work.state === 'open' && !hasResult(came))
   const verdict = verdictOf(work, record.proofs, came)
   const { owner, project_id: projectId } = work
   return (
@@ -66,8 +68,9 @@ function Review({ work }: { work: Work }) {
         </div>
       </header>
       <p aria-live="polite" className="text-lg leading-snug font-medium">{t(`verdict_${verdict}`)}</p>
-      {work.state === 'open' && came === 'stands' && attempt?.commit != null && <LaterTry commit={attempt.commit} changes={changes.data} />}
+      {!yours && work.state === 'open' && came === 'stands' && attempt?.commit != null && <LaterTry commit={attempt.commit} changes={changes.data} />}
       {work.accepted_over != null && <AcceptedOverNote over={work.accepted_over} />}
+      {work.made_ready !== null && <MadeReadyNote made={work.made_ready} prefix={work.prefix} notTaken={work.state === 'deleted' ? [] : changes.data?.not_kept ?? []} />}
       {/* The verdict says all there is to say of checks that run. */}
       {work.reason !== null && work.reason.kind !== 'checking' && <HeldNotice work={work} reason={work.reason} />}
       <WorkActions work={work} checked={record.checked} verdict={verdict} came={came} newest={run?.latest ?? null} done={run?.done === true} byRules={attempt?.mode === 'autonomous'} />
