@@ -11,6 +11,7 @@ import { type Attempt, attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { DeleteZone } from './delete-zone'
 import { Field } from './form-field'
@@ -53,7 +54,9 @@ export function ProviderForm({ provider, group, onSaved, onCancel, onDirtyChange
   const [line, setLine] = useState<ReturnType<typeof testLine> | null>(null)
   const [apiKey, setKey] = useState('')
   const [invalid, setInvalid] = useState<typeof UNADDED | null>(null)
-  const [refusal, setRefusal] = useState<{ field: string; message: string; key?: KeyRefusal } | null>(null)
+  const core = useCoreWords()
+  const [refusedAs, setRefusal] = useState<{ field: string; message: string; key?: KeyRefusal } | null>(null)
+  const refusal = refusedAs && { ...refusedAs, message: core.why(refusedAs.message) }
   // When the providers were last read, while a read asked for since Core refused the saved key
   // has failed: until a later one succeeds, the address that key belongs to is not known.
   const [unreadSince, setUnreadSince] = useState<number | null>(null)

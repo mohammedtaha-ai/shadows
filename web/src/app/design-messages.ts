@@ -843,7 +843,7 @@ export const designMessages = defineMessages({
     loadingMockupRevision: 'جارٍ تحميل إصدار النموذج…',
     screenLink: 'الشاشة {id} · r{n}',
     approvedMockup: 'النموذج v{n} معتمد',
-    approvedDesignOf: 'التصميم المعتمد للشاشة {screen} · v{n}',
+    approvedDesignOf: 'التصميم المعتمد: {screen} · v{n}',
     approveMockup: 'اعتماد النموذج v{n}',
     screenChanged: 'تغيّرت الشاشة. المسودة ما زالت متاحة.',
     reviewTargets: 'راجع الأهداف في هذا المصمّم',

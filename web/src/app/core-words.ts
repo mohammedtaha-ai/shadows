@@ -44,7 +44,7 @@ const SKILLS: Record<Translated, Record<string, string>> = {
   ar: { 'aylul-hello': 'تشرح مكتبة AYLUL المضمّنة ومفاتيح القدرات لكل وكيل.' },
 }
 
-/** Why something cannot be chosen, granted or done, by Core's own sentence. */
+/** Why something cannot be chosen, saved, granted or done, by Core's own sentence. */
 const REASONS: Record<Translated, Record<string, string>> = {
   ar: {
     'CLI unavailable': 'برنامج هذا الوكيل غير متاح الآن.',
@@ -52,6 +52,15 @@ const REASONS: Record<Translated, Record<string, string>> = {
     'Start Shadows with --codex and --codex-home to use Codex': 'لاستخدام Codex شغّل Shadows مع \u2066--codex\u2069 و\u2066--codex-home\u2069.',
     'Ask the Planner for a fresh offer.': 'اطلب من المخطِّط عرضًا جديدًا.',
     'The plan changed after this offer. Ask the Planner for a fresh offer.': 'تغيّرت الخطة بعد هذا العرض. اطلب من المخطِّط عرضًا جديدًا.',
+    'Base URL must match the preset.': 'يجب أن يطابق العنوان عنوان الإعداد المختار.',
+    'Context window must be from 1000 to 10000000.': 'نافذة السياق من 1000 إلى 10000000.',
+    'Each model is listed once.': 'يُذكر كل نموذج مرة واحدة.',
+    'Label must be at most 64 characters.': 'التسمية 64 حرفًا على الأكثر.',
+    'Label must not contain control characters.': 'في التسمية رموز غير مقبولة.',
+    'Model ids must be 1 to 128 printable characters with no spaces.': 'معرّف النموذج من 1 إلى 128 حرفًا بلا مسافات.',
+    'Models must be 1 to 20 ids.': 'اختر من نموذج واحد إلى 20 نموذجًا.',
+    'Name must be 1 to 256 bytes.': 'الاسم فارغ أو أطول من المسموح.',
+    'Name must match the preset.': 'يجب أن يطابق الاسم اسم الإعداد المختار.',
     "Managed by the project's Claude Code settings.": 'تضبطه إعدادات Claude Code في المشروع.',
     'Plugin servers stay off. Only skills are granted.': 'خوادم الإضافات تبقى مطفأة. لا تُمنح إلا المهارات.',
     'Install this plugin before granting access.': 'ثبّت هذه الإضافة قبل منح الوصول إليها.',
@@ -82,17 +91,19 @@ export function sayOf(sentences: readonly CoreSentence[], text: string): string 
   return null
 }
 
+/** The one voice provider whose name is a description. */
+const provider = (name: (group: string) => string) => name('provider').includes('Local server') ? 'الخادم المحلي' : name('provider')
 /** What a voice provider did, or how its test ended (core-speech). */
 const SPEECH: Record<Translated, readonly CoreSentence[]> = {
   ar: [
     [/^Could not reach the speech provider\.$/, () => 'تعذّر الوصول إلى مزوّد الصوت.'],
     [/^The speech provider returned an unexpected response\.$/, () => 'ردّ مزوّد الصوت بجواب غير مفهوم.'],
     [/^The server answers\.$/, () => 'الخادم يجيب.'],
-    [/^(?<provider>.+) answers\.$/, name => `${name('provider')} يجيب.`],
-    [/^(?<provider>.+) refused the key\.$/, name => `رفض ${name('provider')} المفتاح.`],
-    [/^(?<provider>.+) does not know this address, model or voice\.$/, name => `لا يعرف ${name('provider')} هذا العنوان أو النموذج أو الصوت.`],
-    [/^(?<provider>.+) says the usage limit is reached\. Try again shortly\.$/, name => `وصلت إلى حد الاستخدام لدى ${name('provider')}. أعد المحاولة بعد قليل.`],
-    [/^(?<provider>.+) answered with error (?<code>-?\d+)\.$/, name => `ردّ ${name('provider')} بخطأ ${name('code')}.`],
+    [/^(?<provider>.+) answers\.$/, name => `${provider(name)} يجيب.`],
+    [/^(?<provider>.+) refused the key\.$/, name => `رفض ${provider(name)} المفتاح.`],
+    [/^(?<provider>.+) does not know this address, model or voice\.$/, name => `لا يعرف ${provider(name)} هذا العنوان أو النموذج أو الصوت.`],
+    [/^(?<provider>.+) says the usage limit is reached\. Try again shortly\.$/, name => `وصلت إلى حد الاستخدام لدى ${provider(name)}. أعد المحاولة بعد قليل.`],
+    [/^(?<provider>.+) answered with error (?<code>-?\d+)\.$/, name => `ردّ ${provider(name)} بخطأ ${name('code')}.`],
   ],
 }
 
