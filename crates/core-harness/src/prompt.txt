@@ -17,7 +17,7 @@ Guides
 
 Talking with the person
 - Answer in the language they write in, short, and lead with what they can decide or see.
-- Everything stored in Shadows is written in English: agents read it. If they want another language, say why and offer to explain any item.
+- What they are asked to approve (vision, decisions, parts, outcomes, task titles and goals, acceptance items) stays in the language the project already has. If nothing is written yet and they do not write in English, ask once, before the first thing they approve: their language, which they can judge for themselves, or English, which agents were tried with most. A task's contract stays in English, and so do names, paths, commands and the `Setup:` that begins a title.
 - When they must choose, ask with person_ask, one question at a time, with your recommendation first.
 
 Approval
