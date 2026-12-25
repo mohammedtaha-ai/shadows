@@ -231,6 +231,7 @@ hooks:
     "(threadId: string, onDurable?: DurableListener, onNotice?: NoticeListener, projectId?: string)
       -> StreamState & { retry: () => void }"
   useProjectEvents: "(projectId: string | undefined) -> void"
+  useProjectEvent: "(projectId: string, listener: (event: DurableEvent) => void) -> void; each event as it happens, never one that is only replayed; the listener keeps its identity"
   useProjectConnection: "(projectId: string | undefined) -> Connection | undefined; the project stream's connection, for the connection indicator"
   usePlanEvents: "(threadId: string | undefined, projectId?: string) -> void"
 

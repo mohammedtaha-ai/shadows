@@ -7,9 +7,72 @@ export const codeKeys = {
   servers: (projectId: string) => ['projects', projectId, 'code', 'servers'],
   links: (projectId: string) => ['projects', projectId, 'code', 'links'],
   files: (projectId: string) => ['projects', projectId, 'code', 'files'],
+  file: (projectId: string, path: string) => ['projects', projectId, 'code', 'file', path],
+  difference: (projectId: string, path: string) => ['projects', projectId, 'code', 'difference', path],
+  git: (projectId: string) => ['projects', projectId, 'code', 'git'],
 }
 
 export type InventoryEntry = components['schemas']['InventoryEntry']
+export type ProjectFile = components['schemas']['ProjectFile']
+export type SaveOutcome = components['schemas']['SaveOutcome']
+export type NotSaved = components['schemas']['NotSaved']
+export type AccessTrouble = components['schemas']['AccessTrouble']
+export type FileDifference = components['schemas']['FileDifference']
+export type FolderGit = components['schemas']['FolderGit']
+export type GitChange = components['schemas']['GitChange']
+export type GitTrouble = components['schemas']['GitTrouble']
+
+/** One file as the person's editor opens it: its text, or what stands there instead. */
+export function projectFileQuery(projectId: string, path: string) {
+  return queryOptions({
+    queryKey: codeKeys.file(projectId, path),
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/code/file', {
+      params: { path: { id: projectId }, query: { path } },
+    })),
+  })
+}
+
+/** Saves the text over the file whose digest is `base`; null makes a new file. */
+export function saveProjectFile(
+  projectId: string,
+  save: { path: string; base: string | null; text: string },
+  commandId: string,
+): Promise<SaveOutcome> {
+  return unwrap(client.PUT('/api/projects/{id}/code/file', {
+    params: { path: { id: projectId } }, body: { ...save, command_id: commandId },
+  }))
+}
+
+/** What a save showed to be on the disk. `asked` is the path it was opened by, which can be written
+ * another way than the disk writes it. */
+export function keepProjectFile(cache: QueryClient, projectId: string, asked: string, file: ProjectFile) {
+  return writeSaved<ProjectFile>(cache, codeKeys.file(projectId, asked), () => file)
+}
+
+/** How one file differs from the last commit. */
+export function fileDifferenceQuery(projectId: string, path: string) {
+  return queryOptions({
+    queryKey: codeKeys.difference(projectId, path),
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/code/difference', {
+      params: { path: { id: projectId }, query: { path } },
+    })),
+  })
+}
+
+/** Where the project's folder stands in git, as this machine has it. */
+export function folderGitQuery(projectId: string) {
+  return queryOptions({
+    queryKey: codeKeys.git(projectId),
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/code/git', { params: { path: { id: projectId } } })),
+  })
+}
+
+/** Reads again what is on the page of the project's files on disk: somebody may have written there. */
+export function invalidateFolder(cache: QueryClient, projectId: string): void {
+  for (const part of ['file', 'difference', 'git']) {
+    void cache.invalidateQueries({ queryKey: ['projects', projectId, 'code', part] })
+  }
+}
 
 /** The project's file list in path order, 200 entries a page. A list that moved under its reader
  * is refused (INVENTORY_STALE) and read again from the start. */
@@ -21,6 +84,8 @@ export function codeFilesQuery(projectId: string) {
       params: { path: { id: projectId }, query: { limit: 200, after: pageParam } },
     })),
     getNextPageParam: page => page.next ?? undefined,
+    // The first listing of a folder ends by itself; a listed one changes only when somebody asks.
+    refetchInterval: query => (query.state.data?.pages.at(-1)?.state === 'indexing' ? 1_500 : false),
   })
 }
 

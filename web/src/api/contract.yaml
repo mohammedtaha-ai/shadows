@@ -238,6 +238,13 @@ projects_and_code:
   setServerOff: "(serverId: string, off: boolean, commandId: string) -> Promise<void>"
   addServer: "(server: AddedServer, commandId: string) -> Promise<ServerStatus>"
   removeServer: "(serverId: string, commandId: string) -> Promise<void>"
+  codeFilesQuery: "(projectId: string) -> infiniteQueryOptions<CodeFiles>; asked again by itself only while Core says it is still listing the folder"
+  projectFileQuery: "(projectId: string, path: string) -> queryOptions<ProjectFile>; what stands at the path, a state for every kind of thing; an error only when Core itself did not answer"
+  saveProjectFile: "(projectId: string, save: { path, base: string | null, text }, commandId: string) -> Promise<SaveOutcome>; writes over the text whose hash is base and nothing else, null for a file that is not there"
+  keepProjectFile: "Puts the file a save answered with in place of the one read before it"
+  fileDifferenceQuery: "(projectId: string, path: string) -> queryOptions<FileDifference>; the file against the last commit"
+  folderGitQuery: "(projectId: string) -> queryOptions<FolderGit>; the branch and the uncommitted files"
+  invalidateFolder: "Asks again for the open files, their differences and the branch; a turn ended or a save landed"
 
 plans:
   listPlans: "(projectId: string, archived?: boolean) -> Promise<PlanListing[]>"
@@ -842,8 +849,8 @@ projects_operations:
 
 code_operations:
   owner: code.ts
-  operations: "listCodeLinks putCodeLink removeCodeLink listServers setServerOff addServer removeServer"
-  types: "ProjectLink ServerStatus AddedServer; generated schema aliases"
+  operations: "listCodeLinks putCodeLink removeCodeLink listServers setServerOff addServer removeServer saveProjectFile refreshCodeFiles"
+  types: "ProjectLink ServerStatus AddedServer InventoryEntry ProjectFile SaveOutcome NotSaved AccessTrouble FileDifference FolderGit GitChange GitTrouble; generated schema aliases"
   transport: "transport/index.ts owns the shared generated client and error mapping"
 
 workflows_operations:
