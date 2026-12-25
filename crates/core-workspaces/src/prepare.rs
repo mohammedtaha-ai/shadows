@@ -61,8 +61,9 @@ impl Workspaces {
             let _lock = this.lock(&place.common).await;
             this.settle_or_warn(&place.common).await;
             let git = this.git(&place.top);
-            let branch = git.branch().await?.ok_or(WorkspacesError::NoBranch)?;
-            let head = git.commit("HEAD").await?.ok_or(WorkspacesError::NoCommit)?;
+            let (branch, head) = tokio::join!(git.branch(), git.commit("HEAD"));
+            let branch = branch?.ok_or(WorkspacesError::NoBranch)?;
+            let head = head?.ok_or(WorkspacesError::NoCommit)?;
             for id in &works {
                 let work = this.inner.store.get(id).await?;
                 if work.project_id != project.id {
@@ -74,12 +75,18 @@ impl Workspaces {
                     return Err(WorkspacesError::WrongState { found, wanted });
                 }
             }
-            let mut commit = head.clone();
+            let (mut commit, mut tree) = (head.clone(), None);
             let mut steps = Vec::new();
             for work in this.under(&works, false).await? {
                 let work = this.take_up(&work).await?;
                 let result = work.result.clone().unwrap_or_default();
-                if git.reaches(&commit, &result).await? {
+                // Asked at once: starting Git is most of their time.
+                let (reached, merged, subject) = tokio::join!(
+                    git.reaches(&commit, &result),
+                    git.combine(&commit, &result, None),
+                    git.subject(&result)
+                );
+                if reached? {
                     let (work, commit, over) = (work.id, None, None);
                     steps.push(MoveStep {
                         work,
@@ -89,7 +96,7 @@ impl Workspaces {
                     });
                     continue;
                 }
-                let tree = match git.combine(&commit, &result, None).await? {
+                let merged = match merged? {
                     Merged::Clean(tree) => tree,
                     Merged::Conflict(files) => {
                         let reason = Held::Conflict {
@@ -102,13 +109,14 @@ impl Workspaces {
                         return Ok(Preparing::Conflict { work, files });
                     }
                 };
-                let subject = git.subject(&result).await?;
-                let message = format!("Take work {}: {subject}", short(work.id.as_str()));
+                let (work_id, subject) = (work.id, subject?);
+                let message = format!("Take work {}: {subject}", short(work_id.as_str()));
                 commit = git
-                    .record(&tree, &[&commit, &result], &message, None)
+                    .record(&merged, &[&commit, &result], &message, None)
                     .await?;
+                tree = Some(merged);
                 steps.push(MoveStep {
-                    work: work.id,
+                    work: work_id,
                     result,
                     commit: Some(commit.clone()),
                     over: None,
@@ -121,7 +129,10 @@ impl Workspaces {
                 repository: place.common.clone(),
                 project_top: place.top.to_string_lossy().into_owned(),
                 branch,
-                tree: git.tree(&commit).await?,
+                tree: match tree {
+                    Some(tree) => tree,
+                    None => git.tree(&commit).await?,
+                },
                 head,
                 commit,
                 steps,
@@ -130,8 +141,12 @@ impl Workspaces {
                 command: None,
                 state: MoveState::Prepared,
             };
-            this.keep_prepared(&git, &new).await?;
-            let files = git.changed(&new.head, &new.commit).await?;
+            let (kept, files) = tokio::join!(
+                this.keep_prepared(&git, &new),
+                git.changed(&new.head, &new.commit)
+            );
+            kept?;
+            let files = files?;
             let takes = new.works();
             for id in &takes {
                 // They combine now, whatever stood in the way before.

@@ -5,6 +5,7 @@
 //! put there would otherwise run inside Shadows' own commits and merges.
 //! Paths go out and come back relative to the repository's top, with `/`.
 use std::collections::{HashMap, HashSet};
+use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -553,9 +554,15 @@ impl Git {
     /// Every path that differs between two commits, a rename as both ends.
     pub(crate) async fn between(&self, old: &str, new: &str) -> Result<Vec<Change>, GitError> {
         let args = ["diff-tree", "-r", "-z", "--raw", "--no-renames", old, new];
-        let mut fields = fields(self.run(&args).await?)?.into_iter();
+        let mut fields = fields(self.run(&args).await?)?.into_iter().peekable();
+        Ok(Self::raw(&mut fields))
+    }
+
+    /// The changes `--raw` tells, two fields each, up to the first that is no such field.
+    fn raw(fields: &mut Peekable<std::vec::IntoIter<String>>) -> Vec<Change> {
         let mut changes = Vec::new();
-        while let (Some(about), Some(path)) = (fields.next(), fields.next()) {
+        while let Some(about) = fields.next_if(|field| field.starts_with(':')) {
+            let Some(path) = fields.next() else { break };
             let about: Vec<&str> = about.trim_start_matches(':').split(' ').collect();
             let [old_mode, new_mode, old_blob, new_blob, _] = about[..] else {
                 continue;
@@ -572,15 +579,18 @@ impl Git {
                 path,
             });
         }
-        Ok(changes)
+        changes
     }
 
     /// `between`, as a person reads it: each file with its lines.
     pub(crate) async fn changed(&self, old: &str, new: &str) -> Result<Vec<ChangedFile>, GitError> {
-        let mut args = vec!["diff-tree", "-r", "-z", "--numstat", "--no-renames"];
-        args.extend([old, new]);
+        let mut args = vec!["diff-tree", "-r", "-z", "--raw", "--numstat"];
+        args.extend(["--no-renames", old, new]);
+        // Every file's entries come first, then every file's lines.
+        let mut fields = fields(self.run(&args).await?)?.into_iter().peekable();
+        let changes = Self::raw(&mut fields);
         let mut lines = HashMap::new();
-        for record in fields(self.run(&args).await?)? {
+        for record in fields {
             let mut parts = record.splitn(3, '\t');
             if let (Some(added), Some(removed), Some(path)) =
                 (parts.next(), parts.next(), parts.next())
@@ -589,7 +599,6 @@ impl Git {
                 lines.insert(path.to_string(), counts);
             }
         }
-        let changes = self.between(old, new).await?;
         Ok(changes
             .into_iter()
             .map(|change| {

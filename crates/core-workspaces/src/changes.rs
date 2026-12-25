@@ -22,7 +22,20 @@ impl Workspaces {
         let known = self.inner.store.writers(id).await?;
         let mut writers: HashMap<String, Vec<Writer>> = HashMap::new();
         let mut commits = Vec::new();
-        for commit in git.log(&work.base, &end).await? {
+        let unsaved = async {
+            match Self::has_folder(&work) {
+                true => self.uncommitted(&work).await,
+                false => Ok(Default::default()),
+            }
+        };
+        // Three questions that do not wait for each other: starting Git is most of their time.
+        let (logged, changed, unsaved) = tokio::join!(
+            git.log(&work.base, &end),
+            git.changed(&work.base, &end),
+            unsaved
+        );
+        let (uncommitted, not_kept) = unsaved?;
+        for commit in logged? {
             let writer = (known.get(&commit.commit).cloned())
                 .or_else(|| signed_by_agent(&commit))
                 .unwrap_or(Writer::Unknown);
@@ -46,7 +59,7 @@ impl Workspaces {
                 writer,
             });
         }
-        let files = (git.changed(&work.base, &end).await?.into_iter())
+        let files = (changed?.into_iter())
             .map(|file| WrittenFile {
                 writers: writers
                     .remove(&file.path)
@@ -59,10 +72,6 @@ impl Workspaces {
             false => (git.changed(&end, &tip).await?.into_iter())
                 .map(|file| file.path)
                 .collect(),
-        };
-        let (uncommitted, not_kept) = match Self::has_folder(&work) {
-            true => self.uncommitted(&work).await?,
-            false => Default::default(),
         };
         Ok(WorkspaceChanges {
             files,
