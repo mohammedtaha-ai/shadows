@@ -41,6 +41,11 @@ mod setup;
 mod sign_in;
 pub use sign_in::{SignIn, SignInState, SignedInAccount};
 mod standards;
+mod standing_permissions;
+pub use standing_permissions::{
+    PermissionAllows, PermissionScope, StandingPermission, StandingPermissions, UnreadPermissions,
+    Withdraw,
+};
 mod store;
 mod tasks;
 mod titles;
@@ -66,8 +71,8 @@ use sessions::Sessions;
 pub use sessions::{LeaseError, OpenError, OpenSession, SessionsConfig};
 pub use setup::{ContextFacts, InvocationContext};
 
-pub use model::{InvocationRan, InvocationUsage};
 pub use model::NewInvocation;
+pub use model::{InvocationRan, InvocationUsage};
 pub use model::{PermissionAnswer, WaitingPermission};
 use settings::SettingRefused;
 pub use shadows_agent::events::PermissionOption;

@@ -1,5 +1,6 @@
 //! Person answers to the permission requests of live AYLUL and Planner sessions.
 use crate::live::Live;
+use crate::standing_permissions::SessionAnswer;
 use crate::{Harness, HarnessError, PermissionAnswer, WaitingPermission};
 use core_db::{CommandContext, Storage};
 use core_threads::ThreadId;
@@ -93,11 +94,13 @@ impl Harness {
             .get(thread)
             .cloned()
             .ok_or(HarnessError::PermissionNotFound)?;
-        let live = slot.lock().await;
+        let mut live = slot.lock().await;
         if let Some(answer) = self.store.permission_replay(&command, thread).await? {
             return Ok(answer);
         }
-        let item = live.as_ref().ok_or(HarnessError::PermissionNotFound)?;
+        let item = live.as_mut().ok_or(HarnessError::PermissionNotFound)?;
+        let asked = item.opened.connection.held_permissions();
+        let asked = asked.into_iter().find(|held| held.request == request);
         let prepared = item
             .opened
             .connection
@@ -111,9 +114,21 @@ impl Harness {
             kind: prepared.option().kind.clone(),
             answered_at: Storage::now(),
         };
+        let lasts = prepared.option().kind == "allow_always";
+        let kept = SessionAnswer::of(
+            prepared.option(),
+            &asked.map(|held| held.title).unwrap_or_default(),
+            request,
+        );
+        if lasts {
+            // The ages of the others are read before this one changes the file.
+            let agent = item.opened.aylul_usage.is_some();
+            (self.sessions.note_ages(agent, &item.project, &item.folder)).await;
+        }
         let (answer, written) = self.store.record_permission_answer(command, answer).await?;
         if written {
             prepared.commit().map_err(Self::permission_error)?;
+            item.answers.extend(kept);
         }
         Ok(answer)
     }

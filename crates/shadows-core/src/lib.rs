@@ -98,6 +98,10 @@ pub use core_harness::{
     GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,
     OpenSession, PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
 };
+pub use core_harness::{
+    PermissionAllows, PermissionScope, StandingPermission, StandingPermissions, UnreadPermissions,
+    Withdraw,
+};
 pub use core_harness::{SignIn, SignInState, SignedInAccount};
 pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{

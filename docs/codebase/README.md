@@ -71,6 +71,7 @@ pattern to follow, not merely an example.
 | `crates/core-harness/src/repository_settings.rs` | keeping a repository's own settings out of a session until the person accepts them | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/tasks.rs` | session background task state | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/permissions.rs` | live permission commands | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/standing_permissions.rs` | every permission that is not asked about again, listed and taken back | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/store/permission.rs` | permission command persistence | `crates/core-harness/contract.yaml` |
 | `crates/core-providers/src/lib.rs` | provider configuration boundary | `crates/core-providers/contract.yaml` |
 | `crates/core-providers/src/` | AYLUL provider configuration | `crates/core-providers/contract.yaml` |

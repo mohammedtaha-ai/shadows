@@ -408,6 +408,19 @@ functions:
     waiting_permissions_within:
       signature: "(&self, bound: Duration) -> (Vec<WaitingPermission>, Vec<ThreadId>)"
       note: The same requests without waiting past bound for a session being opened or stopped; its conversation is named instead.
+    standing_permissions:
+      signature: "(&self) -> Result<StandingPermissions, HarnessError>"
+      note: >
+        Every permission in force that is not asked about again: Projects::lasting_permissions, the same
+        for each AYLUL agent's home, and the lasting answers an open session keeps in its own memory,
+        until it closes. A folder whose file could not be judged is named in `unread`.
+    withdraw_permission:
+      signature: "(&self, command_id: String, id: &str) -> Result<(), HarnessError>"
+      note: >
+        Takes one back; "permission.withdraw" params { id }. A rule or a folder leaves its file, which
+        Claude Code watches in open sessions too. A session's answer ends with the session: its next turn opens
+        it again, resumed, and until what runs in it ended the list shows it as `ending`. An unknown id is
+        PermissionNotFound, one the repository shares SettingNotOffered. No MCP tool calls it.
     fork_thread:
       signature: "(&self, command_id, source, at) -> Result<PlanningThread, HarnessError>"
       # Replay first, Operations eligibility, Threads fork, then mode copy in one write.

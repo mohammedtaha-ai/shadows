@@ -25,6 +25,10 @@ pub(super) struct Live {
     pub(super) handle: ProcessHandle,
     pub(super) opened: OpenSession,
     pub(super) project: core_projects::ProjectId,
+    /// Where it runs, and where Claude Code writes what the person allows for good.
+    pub(super) folder: std::path::PathBuf,
+    /// The lasting answers only this session keeps.
+    pub(super) answers: Vec<super::standing_permissions::SessionAnswer>,
     /// `None` while a turn or setting change has taken them.
     pub(super) events: Option<mpsc::UnboundedReceiver<HarnessEvent>>,
     pub(super) last_used: Instant,
@@ -43,6 +47,17 @@ pub(super) struct Live {
 pub(super) type Slot = Arc<Mutex<Option<Live>>>;
 
 pub(super) type LiveMap = Mutex<HashMap<ThreadId, Slot>>;
+
+impl Live {
+    pub(super) fn is_busy(&self) -> bool {
+        self.events.is_none() || !self.opened.connection.held_permissions().is_empty()
+    }
+
+    /// The next turn opens it again, resumed.
+    pub(super) fn open_again(&mut self) {
+        self.stamp.clear();
+    }
+}
 
 impl Sessions {
     /// The values the thread's project gives its agents. AYLUL's agents have their own. What
@@ -223,6 +238,10 @@ impl Sessions {
             // Read again in the very folder the process gets: this read decides what it loads.
             let repository = (self.setups.repository_settings(&context, &cwd).await)
                 .map_err(OpenError::Start)?;
+            if context.harness != policy::CODEX {
+                let agent = context.harness == policy::AYLUL;
+                self.note_ages(agent, &context.project_id, &cwd).await;
+            }
             if let Some((models, default)) = &aylul_models {
                 if !remembered
                     .model
@@ -474,6 +493,8 @@ impl Sessions {
                 handle,
                 opened: opened.clone(),
                 project: context.project_id.clone(),
+                folder: cwd.clone(),
+                answers: Vec::new(),
                 events: Some(rx),
                 last_used: Instant::now(),
                 window,

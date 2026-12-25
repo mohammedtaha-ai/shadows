@@ -4,6 +4,7 @@
 //! `report` (session state), `/context` (delayed first report), `hang` (cancel),
 //! `steerable` (waits for a `_session/steering`, then answers with its text),
 //! `ignore-cancel` (never), `exit` (code 3), `ask-permission` (reject),
+//! `ask-for-session` (twice, with an answer that holds for the session),
 //! `usage` (two context updates), `refuse` (max_tokens), `title <text>` (names
 //! the session `<text>` in a `session_info_update` after answering), and
 //! `mcp <tool> <json>` (calls the session's MCP server), and `perf-burst-100`
@@ -379,29 +380,29 @@ pub(crate) async fn answer(
             }
             chunk(cx, id, "m1", "turn ended with a pending request")?;
         }
-        "ask-permission" | "two-permissions" => {
-            for index in 1..=if prompt == "two-permissions" { 2 } else { 1 } {
+        "ask-permission" | "two-permissions" | "ask-for-session" => {
+            for index in 1..=if prompt == "ask-permission" { 1 } else { 2 } {
                 let call: ToolCallUpdate = serde_json::from_value(json!({
                     "toolCallId": format!("p{index}"),
                     "title": "Run echo probe",
                 }))
                 .unwrap();
-                let req = RequestPermissionRequest::new(
-                    id.to_owned(),
-                    call,
-                    vec![
-                        PermissionOption::new(
-                            "allow_once",
-                            "Allow",
-                            PermissionOptionKind::AllowOnce,
-                        ),
-                        PermissionOption::new(
-                            "reject_once",
-                            "Reject",
-                            PermissionOptionKind::RejectOnce,
-                        ),
-                    ],
-                );
+                let mut options = vec![
+                    PermissionOption::new("allow_once", "Allow", PermissionOptionKind::AllowOnce),
+                    PermissionOption::new(
+                        "reject_once",
+                        "Reject",
+                        PermissionOptionKind::RejectOnce,
+                    ),
+                ];
+                if prompt == "ask-for-session" {
+                    options.push(PermissionOption::new(
+                        "allow-with-updates",
+                        "Yes, during this session",
+                        PermissionOptionKind::AllowAlways,
+                    ));
+                }
+                let req = RequestPermissionRequest::new(id.to_owned(), call, options);
                 let answer = cx.send_request(req).block_task().await?;
                 let chosen = match answer.outcome {
                     agent_client_protocol::v1::schema::RequestPermissionOutcome::Selected(x) => {

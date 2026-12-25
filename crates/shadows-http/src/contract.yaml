@@ -195,6 +195,14 @@ harness_account:
   route: 'GET /api/harnesses/{kind}/account -> Harness::signed_in_account ({ account: key | null, sign_in: { state: signed_in | signed_out | unknown, stored, how, worked_at, refused_at } }); asked of the CLI now, and no turn is started'
   tested_by: [the_account_route_answers_a_key_or_null]
 
+standing_permissions:
+  module: harness.rs
+  routes:
+    - 'GET /api/harnesses/permissions -> Harness::standing_permissions (StandingPermissions)'
+    - 'DELETE /api/harnesses/permissions/{id}?command_id= -> Harness::withdraw_permission; 204, PERMISSION_NOT_FOUND 404, COMMAND_CONFLICT 409, SETTING_NOT_OFFERED 422 with the reason in `detail`'
+  note: The person's page alone calls them; no MCP tool lists, grants or withdraws one.
+  tested_by: [an_answer_for_the_session_is_listed_and_ends_with_the_next_message, what_a_folder_allows_for_good_is_listed_with_its_owner_and_taken_out]
+
 background_tasks:
   stop: POST /api/threads/{id}/session/tasks/{task_id}/stop delegates to Harness.
   stream: The tasks frame carries the current operation if any and the session task list.

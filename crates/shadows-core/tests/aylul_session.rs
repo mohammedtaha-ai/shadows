@@ -10,6 +10,8 @@ use std::time::Duration;
 
 #[path = "aylul_session/permissions.rs"]
 mod permissions;
+#[path = "aylul_session/standing_permissions.rs"]
+mod standing_permissions;
 
 struct World {
     home: std::path::PathBuf,
