@@ -124,6 +124,36 @@ new workspace; the rest of the ignored files are named as missing, by path, neve
 
 Start, stop, report, checks, done, recovery and the Planner's reads use the workspace of the work. Then conversations.
 
+**S5a, tasks**
+
+- **A thread owns the folder its session runs in.** `planning_thread.folder` (null: the project's), set before the session first opens and never
+  changed after, since a CLI resumes a session only from the folder it began in. `TurnContext` answers that folder, so the harness, the transcript
+  and relative tool paths follow it from one place. A recorded folder that is gone is an error, never the project's folder instead.
+- **An attempt records how it ran:** `run_attempts.workspace_id` and `mode` (`isolated | direct | autonomous`); a row from before is `direct`.
+  `Runs::folder_of(&Attempt)` replaces `Runs::folder(project)` for everything about one attempt; `folder(project)` stays for the project's own folder.
+- **Start** asks `mode_for`, opens the workspace (base: HEAD and the waiting results of the tasks it needs), reports the files it will not see,
+  checks required inputs there, runs the project's saved setup script there once, and only then spends a token. Uncommitted work of the person inside
+  `writes` no longer refuses a Start; it still does in Direct.
+- **Stop, failure, restart** commit what is left in the workspace under the agent's name; nothing is lifted out of the person's folder. The saved copies of
+  attempts from before this change keep working.
+- **Report** is verified in the workspace: on its branch, new since its base, inside `writes`.
+- **Checks** run in the workspace. They wait for this work's own executor, not for the whole project to be quiet. One check at a time per project stays.
+- **The project's code tools** given to an executor answer from its workspace, or say plainly that they cannot and name the file tools; never from
+  the person's folder.
+- **Done** frees the scope as before and marks the workspace ready. Autonomous then asks the policy; a waiting reason is stored on the workspace.
+- **Accept** (person, or policy) prepares the combined result, runs the checks of the works it takes on that tree unless it is the tree they already
+  passed on, then applies. A plan's works can be accepted together, as one combined result.
+- **The project recheck** judges what the project holds: applied works in the person's folder. When a plan completes with works still waiting, it runs on the
+  combined tree instead and says so.
+- **Prompt:** the executor is told it has its own folder, that it commits there, that others work elsewhere, and never `git checkout -- <path>`.
+- **Routes** on the existing run and project families: a work's state and changes, accept, reject, undo, send back, take over (where the folder is),
+  delete, modes, direct grants, policy. **MCP:** the Planner reads the state; it never accepts, rejects or grants.
+
+**S5b, conversations**
+
+A new conversation whose agent may write opens in its own workspace by the same settings; one that only reads needs none. One begun before this change
+stays where its session lives and says so. Its result is reviewed and accepted like a work.
+
 ### W1. The conversation tells the truth (web)
 Why a turn stopped and what to do next, when a limit ends, drafts that survive a reload, focus that stays, what a permission grants.
 
@@ -149,6 +179,16 @@ sends no event).
 - **Permission rows** are answered in place for a one-time choice; a lasting one opens the card.
 - Ten projects and twenty agents: rows group by project when more than 8, and the list stays usable by keyboard.
 ### W4. Modes, review of a work, accept, reject, take over (web), on S5
+
+- **Where the agent writes** is said on every running or finished work and at the top of a conversation: *Separate files* (ملفات منفصلة),
+  *Applies by your rules* (يطبّق بقواعدك), *In your folder, by your permission until …* (في مجلدك بإذنك حتى …), with where the setting comes from.
+  Never "isolated" or "safe" alone; one line says what is not separated.
+- **Review of a work:** what changed and who wrote it (agent, person), its checks and the tree they ran on, what it stands on, what waits
+  and why. Actions: *Accept*, *Send back* with words, *Take over* (opens the folder; the agent is told), *Reject*, and after accepting, *Undo*.
+  Accept names what comes with it before the last press. A refusal names the files and what to do. Nothing here is one press from loss.
+- **Settings** per project and per agent role: mode, policy, copied files, and the list of direct permissions with *Withdraw*. Direct is granted only from a
+  dialog that names the agent, the paths and the end.
+- A waiting work appears in *Needs you* once its task is judged right.
 ### W5. Project desk: files, branch, changes, open in the editor (web and Core)
 
 The project's page becomes a desk whose panes follow the work: conversation or agents at the start, and beside it what the person opens (file, changes,
