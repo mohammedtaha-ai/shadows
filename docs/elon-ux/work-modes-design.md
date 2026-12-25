@@ -89,6 +89,20 @@ open ──agent or person works──► ready ──► applying ──► app
 `applying` is written before the person's branch moves and names the prepared commit. After a crash, recovery
 reads the branch: when it holds that commit the work is `applied`, otherwise it is `ready` again.
 
+### Applying without losing anything
+
+Measured on Git 2.56.1 for Windows, 2026-12-25, in throwaway repositories. Each line is a test of the service.
+
+| What Git does | What Shadows does |
+|---|---|
+| `merge --ff-only` keeps an uncommitted edit to a file the merge does not touch, and refuses when it touches it | Relies on it, and names the files |
+| It **overwrites an ignored file** (`.env`) with no word when the result holds one | Always passes `--no-overwrite-ignore`; then Git refuses |
+| When another program holds a file open, it stops **half way**: some files are changed, the branch is not, and the next try is refused as "your local changes" | Before: opens each file it will change, for writing, and names the ones that are held. After a failure: puts back every file of the merge whose content is now the merge's own and that was unedited before; it never touches another |
+| `worktree remove` refuses a folder with uncommitted files | Commits them under `refs/shadows/kept/…` first, then removes |
+| A repository with no commit cannot have a worktree | Refuses Start and says so |
+| Two worktrees cannot hold one branch | Every workspace has its own branch, `shadows/<work>` |
+| `merge-tree --write-tree` merges without a folder and lists conflicts | Conflicts are found before any folder is made |
+
 ## 5. What stays as it was
 
 - Tasks, versions, `needs`, the Planner's judgment, additions, checks, the write boundary on the reported commit.

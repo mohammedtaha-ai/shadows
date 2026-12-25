@@ -89,7 +89,36 @@ latest turn Failed or was Interrupted, and a task not done whose latest attempt 
 ### S4. `core-workspaces` (Core, new leaf crate)
 
 Worktrees, their states, applying, undoing, rejecting, deleting, recovery; settings, permissions and policy. Rules and
-states in the spec. Depends on `core-db` and `shadows-process` only.
+states in the spec. Depends on `core-db`, `core-projects` (ids) and `shadows-process` only; it knows nothing of tasks.
+
+```rust
+pub struct Workspaces;                       // new(storage, root: PathBuf); root = "<database folder>/workspaces"
+pub enum WorkOwner { Task { workflow_id, version, task }, Thread { thread_id } }   // stored as kind + key, one live workspace each
+pub enum WorkspaceState { Opening, Open, Ready, Applying, Applied, Undone, Rejected, Deleted }
+pub struct Workspace { id, project_id, owner, folder, branch, base, result: Option<String>, stands_on: Vec<WorkspaceId>,
+    state, reason: Option<Held>, applied_commit: Option<String>, created_at, updated_at }
+pub enum Held { Conflict{files}, ChecksNotPassed{..}, NoChecks, YourEdits{files}, FilesInUse{files}, Policy{rule}, Failed{message} }
+
+open(project: &ProjectFolder, owner, stands_on) -> Opened { workspace, unseen: Vec<String> }  // idempotent per owner
+find(&WorkOwner) · get(&id) · list(&ProjectId) · folder_of(&WorkOwner) -> Option<PathBuf>
+keep_agent_work(&id, agent) · keep_person_work(&id) -> Option<Commit>      // commits what is uncommitted, by whom
+send_ready(&id, result) · send_back(&id)
+changes(&id) -> files against the base, who wrote each commit, uncommitted now
+prepare(project, &[id]) -> Prepared { id, commit, tree, folder, takes: Vec<WorkspaceId>, conflicts }  // in dependency order
+apply(command, &PreparedId) -> Applied | Held ·  undo(command, &id) -> Undone | Held
+reject(command, &id, include_dependents) · delete(command, &id) -> Deleted { files, commits, kept_ref }
+recover()                                    // on start: finishes or takes back every half-done step
+// settings.rs
+mode_for(project, role, owner) -> Effective { mode, from: default|project|role|task, stricter_because }
+set_mode(command, scope, Option<Mode>) · grant_direct(command, DirectGrant) · withdraw(command, id) · grants(project)
+set_policy(command, project, Policy) · judge(&Policy, &Facts) -> Allowed | Waits{rule}
+```
+
+`Policy { require_checks: true, max_files, max_lines, sensitive: Vec<String>, allow_new_dependencies: false }`; the sensitive list always holds
+`.env*`, key and certificate files, CI workflows and `.git*`, whatever the person adds. Every command carries a `CommandId`.
+Commits Shadows makes itself pass `commit.gpgsign=false` so no passphrase prompt can hang; every Git call has a time limit.
+A workspace's folder name is short (8 + 8 characters). Only paths the person names in the project's `carry` list (such as `.env`) are copied into a
+new workspace; the rest of the ignored files are named as missing, by path, never by content.
 
 ### S5. Runs in workspaces (Core)
 
