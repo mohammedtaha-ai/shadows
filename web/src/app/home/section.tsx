@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react'
 
-/** One titled block of Home or a project's Overview; `aside` sits at the end of its heading. */
+/** One titled block of Home or a project's Overview; `aside` sits at the end of its heading, or under
+ * it where the two do not fit on one line. */
 export function Section({ title, count, aside, children }: { title: string; count?: number; aside?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="space-y-2.5">
-      <header className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {count !== undefined && count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
-        {aside !== undefined && <span className="ms-auto text-xs">{aside}</span>}
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <div className="me-auto flex min-w-0 items-center gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {count !== undefined && count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
+        </div>
+        {aside !== undefined && <span className="text-xs">{aside}</span>}
       </header>
       {children}
     </section>

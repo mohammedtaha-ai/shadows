@@ -463,4 +463,5 @@ standing_marks:
   tested_by:
     - "a_folded_project_shows_its_mark_and_the_open_one_leads_to_its_proposals_first"
     - "a heading over several states says %s first"
+    - "an open conversation whose turn ended still says that it waits for an answer"
     - "a_decline_elsewhere_removes_the_card_and_the_mark"

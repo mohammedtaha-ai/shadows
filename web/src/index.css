@@ -381,6 +381,11 @@ html[data-theme="light"] {
   unicode-bidi: isolate;
 }
 
+/* React Flow writes its credit in a grey of its own, too faint on a light page. */
+.react-flow .react-flow__attribution a {
+  color: var(--faint-foreground);
+}
+
 /* The galaxy's night, or its morning: depth from two soft lights, no image. */
 .galaxy-sky {
   background-color: var(--galaxy-sky);

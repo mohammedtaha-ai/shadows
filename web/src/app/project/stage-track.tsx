@@ -42,7 +42,7 @@ export function StageTrack({ projectId, stage, missing }: { projectId: string; s
         {STAGES.map((entry, index) => (
           <li key={entry.id} aria-current={index === at ? 'step' : undefined} className="min-w-24 flex-1">
             <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: entry.page }}
-              className={cn('flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-[13px] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+              className={cn('flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-[0.8125rem] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
                 index === at ? 'bg-accent font-semibold text-accent-foreground' : index < at ? 'text-foreground' : 'text-faint-foreground')}>
               <span className={cn('grid size-5 place-items-center rounded-full border text-2xs tabular-nums',
                 index < at ? 'border-success/40 bg-success/15 text-success' : index === at ? 'border-accent-line text-accent-line' : 'border-border')}>

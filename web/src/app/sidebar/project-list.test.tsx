@@ -10,7 +10,7 @@ import type { Answer } from '@/test/test-app'
 import { threadsQuery } from '@/api/threads'
 import { projectsQuery } from '@/api/projects'
 import { waitingQuery } from '@/api/design'
-import { conversationRolesFixture, projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
+import { completedOperation, conversationRolesFixture, projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { at, lost, reading, stands, stopped, waits, works } from '@/test/standing-fixtures'
 import { type TestApp, startApp, until } from '@/test/test-app'
@@ -101,6 +101,19 @@ it('a_folded_project_shows_its_mark_and_the_open_one_leads_to_its_proposals_firs
   // The proposals' page holds one of the two; the question is on its conversation.
   expect(marksOf(section.querySelector('a'))).toEqual(['Needs you'])
   expect(marksOf(section.querySelector('[data-thread-row="t2"]'))).toEqual(['Needs you: 2'])
+})
+
+it('an open conversation whose turn ended still says that it waits for an answer', async () => {
+  app = await startApp('/projects/p1/threads/t1', {
+    ...answers(),
+    'GET /api/threads/t1/operations': [completedOperation(null)],
+    'GET /api/standing': reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] })]),
+  })
+  const row = () => document.querySelector('[data-thread-row="t1"]')
+  // The conversation said that its turn ended, and the row heard it.
+  await until(() => marksOf(toggleOf('Demo')).length === 1 && [...document.querySelectorAll('main *')].some(one => one.textContent === 'Completed'))
+  expect(row()?.getAttribute('aria-current')).toBe('page')
+  expect(marksOf(row())).toEqual(['Needs you'])
 })
 
 it.each([

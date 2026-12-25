@@ -5,7 +5,8 @@ export const THEME = {
   '--xy-background-color': 'var(--background)',
   '--xy-edge-label-background-color': 'var(--background)',
   '--xy-minimap-background-color': 'var(--sidebar)',
-  '--xy-minimap-node-background-color': 'var(--muted)',
+  // The boxes are all that the small map says, so they stand off it as the edge of a control does.
+  '--xy-minimap-node-background-color': 'var(--input)',
   '--xy-minimap-mask-background-color': 'color-mix(in oklab, var(--background) 65%, transparent)',
   '--xy-controls-button-background-color': 'var(--card)',
   '--xy-controls-button-background-color-hover': 'var(--muted)',

@@ -28,7 +28,7 @@ export function ReplyText({ text, live = false, compact = false }: { text: strin
       rehypePlugins={rehypePlugins}
       isAnimating={live}
       caret={live ? 'block' : undefined}
-      className={`reply-bidi ${compact ? 'text-sm leading-6' : 'font-serif text-[15px] leading-7'} text-foreground [&>*:last-child]:after:ms-0.5 [&>*:last-child]:after:text-accent-line [&>*:last-child]:after:motion-safe:animate-pulse`}
+      className={`reply-bidi ${compact ? 'text-sm leading-6' : 'font-serif text-[0.9375rem] leading-7'} text-foreground [&>*:last-child]:after:ms-0.5 [&>*:last-child]:after:text-accent-line [&>*:last-child]:after:motion-safe:animate-pulse`}
     >
       {text}
     </Streamdown>

@@ -10,6 +10,7 @@ import { threadsQuery } from '@/api/threads'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { ActivityMark } from '@/app/activity-mark'
+import { isResult } from '@/app/activity-motion'
 import { useRowActivity } from '@/app/activity-presence'
 import { dayAt, StandingMark, useMarkName, useStanding } from '@/app/home'
 import { ReadLine } from '@/app/read-line'
@@ -32,10 +33,10 @@ import { useSettingNames } from '@/app/setting-names'
 const SHOWN = 12
 
 /** What the open conversation is doing, beside its own row; its own slot, apart from the role icon and the arrow.
- * While it does nothing, how it stands. */
-function RowActivity({ projectId, threadId, children }: { projectId: string; threadId: string; children: ReactNode }) {
+ * While it does nothing, how it stands; a turn that ended says nothing over what still `waits` for the person. */
+function RowActivity({ projectId, threadId, waits, children }: { projectId: string; threadId: string; waits: boolean; children: ReactNode }) {
   const state = useRowActivity(projectId, threadId)
-  return state === null || state === 'idle' ? children : <ActivityMark state={state} size={14} mode="still" />
+  return state === null || state === 'idle' || (waits && isResult(state)) ? children : <ActivityMark state={state} size={14} mode="still" />
 }
 
 /** A row that changes group is drawn anew there, so the focus its menu gives back would land nowhere:
@@ -143,7 +144,9 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
               {thread.title}
             </span>
             <span className="ms-auto flex shrink-0 empty:hidden">
-              {isSelected ? <RowActivity projectId={projectId} threadId={thread.id}>{mark}</RowActivity> : mark}
+              {isSelected
+                ? <RowActivity projectId={projectId} threadId={thread.id} waits={stands !== undefined && stands.waiting.length > 0}>{mark}</RowActivity>
+                : mark}
             </span>
           </Link>
           <DropdownMenu>

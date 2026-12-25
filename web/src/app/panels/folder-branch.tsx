@@ -42,7 +42,7 @@ function Standing({ git }: { git: Repository }) {
       <p className="flex items-start gap-1.5">
         {branch === null ? <GitCommitHorizontal aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-line" /> : <GitBranch aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-line" />}
         <span className="min-w-0 break-words">
-          {branch === null ? t('commitAlone') : <><span className="sr-only">{t('branch')} </span><b className="font-mono text-[13px] font-medium"><Ltr>{branch}</Ltr></b></>}
+          {branch === null ? t('commitAlone') : <><span className="sr-only">{t('branch')} </span><b className="font-mono text-[0.8125rem] font-medium"><Ltr>{branch}</Ltr></b></>}
           {commit === null ? <span className="text-muted-foreground"> · {t('noCommitYet')}</span>
             : <span className="font-mono text-xs text-muted-foreground"> · <Ltr>{commit.slice(0, 8)}</Ltr></span>}
         </span>

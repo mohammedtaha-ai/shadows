@@ -70,7 +70,7 @@ export function SettingsDialog() {
                     disabled={unsaved && selected?.id !== section.id}
                     aria-current={selected?.id === section.id ? 'page' : undefined}
                     className={cn(
-                      'rounded-lg px-2.5 py-1.5 text-start text-[13px] outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
+                      'rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
                       selected?.id === section.id
                         ? 'bg-sidebar-selected font-medium text-accent-foreground'
                         : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
@@ -81,7 +81,7 @@ export function SettingsDialog() {
                   </button>
                 ))}
                 {group === 'Agents & models' && !unsaved && (
-                  <Link to="/extensions" className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <Link to="/extensions" className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[0.8125rem] whitespace-nowrap text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
                     {t('capabilities')}<ArrowUpRight aria-label={t('ownPage')} className="size-3.5 rtl:-scale-x-100" />
                   </Link>
                 )}

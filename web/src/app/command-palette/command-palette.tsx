@@ -207,7 +207,8 @@ function Item({ id, keywords, icon: Icon, note, keys, mark, onSelect, children }
     <Command.Item value={id} keywords={[children, ...keywords ?? []]} onSelect={onSelect}
       className="flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground">
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span dir="auto" className="min-w-0 flex-1 truncate text-start">{children}</span>
+      {/* As wide as its words, so a name in the other language stays beside its icon. */}
+      <span className="min-w-0 flex-1"><span dir="auto" className="block w-fit max-w-full truncate">{children}</span></span>
       {mark !== undefined && <span className="max-w-[60%] shrink-0 truncate">{mark}</span>}
       {note !== undefined && <bdi className="max-w-40 shrink-0 truncate text-xs text-faint-foreground">{note}</bdi>}
       {keys !== undefined && <span className="shrink-0 text-xs text-faint-foreground"><Ltr>{keys}</Ltr></span>}
