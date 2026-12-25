@@ -1,3 +1,4 @@
+import { Quotable, QuotedText } from '@/app/quote'
 import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
 // One job: how one durable thread entry reads in the conversation — a
@@ -93,13 +94,13 @@ export function Entry({
             dir="auto"
             className="max-w-full rounded-2xl rounded-br-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
           >
-            <p>{entry.body}</p>
+            <QuotedText text={entry.body} />
           </div>}
         </div>
       </div>
     )
   }
-  if (entry.kind === 'AgentMessage') return <ReplyText text={entry.body} />
+  if (entry.kind === 'AgentMessage') return readOnly ? <ReplyText text={entry.body} /> : <Quotable><ReplyText text={entry.body} /></Quotable>
   if (entry.kind === 'DesignSessionOffer') {
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }

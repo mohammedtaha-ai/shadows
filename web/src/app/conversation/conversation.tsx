@@ -22,6 +22,7 @@ import { threadQuery, threadsQuery } from '@/api/threads'
 import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
 import {UseWithCompanion} from '@/app/desktop'
 import { PanelContent, usePanels } from '@/app/panels'
+import { QuoteArea } from '@/app/quote'
 import { ErrorLine } from '../error-line'
 import { useCarriedSend } from './carried-send'
 import { CliPicker } from './cli-picker'
@@ -182,171 +183,173 @@ function Conversation({
   ]
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <ConversationHeader
-        title={thread?.title ?? 'Conversation'}
-        role={role}
-        details={<>
-            <p className="truncate text-xs text-faint-foreground">
-              <bdi>{harness === 'aylul' ? agentLabel : project?.name ?? '…'}</bdi>
-              {role && <> · <bdi>{role.label}</bdi></>}
-            </p>
-            {parent && <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
-              params={{ projectId, threadId: parent.id }}>Back to Planner</Link>}
-            {roleId === 'planner' && <>
-              <StageChip projectId={projectId} />
-              <AnchorChip projectId={projectId} threadId={threadId} />
-            </>}
-        </>}
-        status={<StatusBadge running={c.running} latest={c.latest} activity={activity} />}
-        controls={<>
-            {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
-              role="group"
-              aria-label="Mode"
-              className="flex items-center rounded-xl border border-accent-line/25 bg-card p-0.5"
-            >
-              {(
-                [
-                  ['chat', 'Chat Mode', MessageSquare],
-                  ['agent', 'Agent Mode', Code2],
-                ] as const
-              ).map(([id, text, Icon]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={view === id}
-                  onClick={() => setView(id)}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                    view === id ? 'pill-active' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <Icon aria-hidden className="size-3.5" />
-                  <span>{text}</span>
-                </button>
-              ))}
-            </div>}
-            {c.stream.tasks.length > 0 && <button type="button" onClick={() => openPanel('details')} className="text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
-              Background tasks: {c.stream.tasks.filter(task => task.state === 'running').length} running
-            </button>}
-            <span className={cliLocked ? 'max-sm:hidden' : undefined}><CliPicker
-              projectId={projectId}
-              threadId={threadId}
-              harness={harness}
-              label={label}
-              assistant={project?.assistant === true}
-              // A fork keeps its source's harness because another harness cannot continue that session.
-              locked={cliLocked}
-            /></span>
-            <UseWithCompanion
-              threadId={threadId}
-              profile={thread?.profile ?? null}
-              harness={harness}
+    <QuoteArea speaker={harness === 'aylul' ? agentLabel : role?.label ?? 'Planner'}>
+      <div className="flex h-full min-h-0 flex-col">
+        <ConversationHeader
+          title={thread?.title ?? 'Conversation'}
+          role={role}
+          details={<>
+              <p className="truncate text-xs text-faint-foreground">
+                <bdi>{harness === 'aylul' ? agentLabel : project?.name ?? '…'}</bdi>
+                {role && <> · <bdi>{role.label}</bdi></>}
+              </p>
+              {parent && <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
+                params={{ projectId, threadId: parent.id }}>Back to Planner</Link>}
+              {roleId === 'planner' && <>
+                <StageChip projectId={projectId} />
+                <AnchorChip projectId={projectId} threadId={threadId} />
+              </>}
+          </>}
+          status={<StatusBadge running={c.running} latest={c.latest} activity={activity} />}
+          controls={<>
+              {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
+                role="group"
+                aria-label="Mode"
+                className="flex items-center rounded-xl border border-accent-line/25 bg-card p-0.5"
+              >
+                {(
+                  [
+                    ['chat', 'Chat Mode', MessageSquare],
+                    ['agent', 'Agent Mode', Code2],
+                  ] as const
+                ).map(([id, text, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={view === id}
+                    onClick={() => setView(id)}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+                      view === id ? 'pill-active' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Icon aria-hidden className="size-3.5" />
+                    <span>{text}</span>
+                  </button>
+                ))}
+              </div>}
+              {c.stream.tasks.length > 0 && <button type="button" onClick={() => openPanel('details')} className="text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
+                Background tasks: {c.stream.tasks.filter(task => task.state === 'running').length} running
+              </button>}
+              <span className={cliLocked ? 'max-sm:hidden' : undefined}><CliPicker
+                projectId={projectId}
+                threadId={threadId}
+                harness={harness}
+                label={label}
+                assistant={project?.assistant === true}
+                // A fork keeps its source's harness because another harness cannot continue that session.
+                locked={cliLocked}
+              /></span>
+              <UseWithCompanion
+                threadId={threadId}
+                profile={thread?.profile ?? null}
+                harness={harness}
+              />
+          </>}
+        />
+        {thread?.agent_role === 'ui_ux' && <DesignTargets projectId={projectId}
+          thread={thread} selected={thread.targets ?? []} running={!c.known || c.running !== null} />}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <StreamBanner
+            connection={c.stream.connection}
+            problem={c.stream.problem}
+            retry={c.stream.retry}
+          />
+          <RequestWait pending={c.entries.isPending || c.operationRead.isPending || session.state==='connecting'}
+            requestKey={threadId} />
+          {c.operationRead.isError && <ErrorLine error={c.operationRead.error} onRetry={c.operationRead.isFetching ? undefined : ()=>void c.operationRead.refetch()}/>}
+          {c.entries.error !== null && (
+            <div className="px-6 pt-3">
+              <ErrorLine error={c.entries.error} onRetry={c.entries.isFetching ? undefined : ()=>void c.entries.refetch()} />
+            </div>
+          )}
+          {view === 'agent' ? (
+            <AgentBoard
+              title={thread?.title ?? 'Conversation'}
+              projectName={project?.name ?? '…'}
+              agentLabel={harness === 'aylul' ? agentLabel : label}
+              modelLabel={modelLabel}
+              entries={c.entries.data}
+              tools={c.stream.tools}
+              todos={c.stream.todos}
+              subagents={live}
+              running={c.running}
+              latest={c.latest}
+              thinking={c.thinking}
+              activity={activity}
+              label={c.label}
+              context={c.context}
+              onOpenSubagent={openAgent}
             />
-        </>}
-      />
-      {thread?.agent_role === 'ui_ux' && <DesignTargets projectId={projectId}
-        thread={thread} selected={thread.targets ?? []} running={!c.known || c.running !== null} />}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <StreamBanner
-          connection={c.stream.connection}
-          problem={c.stream.problem}
-          retry={c.stream.retry}
-        />
-        <RequestWait pending={c.entries.isPending || c.operationRead.isPending || session.state==='connecting'}
-          requestKey={threadId} />
-        {c.operationRead.isError && <ErrorLine error={c.operationRead.error} onRetry={c.operationRead.isFetching ? undefined : ()=>void c.operationRead.refetch()}/>}
-        {c.entries.error !== null && (
-          <div className="px-6 pt-3">
-            <ErrorLine error={c.entries.error} onRetry={c.entries.isFetching ? undefined : ()=>void c.entries.refetch()} />
-          </div>
-        )}
-        {view === 'agent' ? (
-          <AgentBoard
-            title={thread?.title ?? 'Conversation'}
-            projectName={project?.name ?? '…'}
-            agentLabel={harness === 'aylul' ? agentLabel : label}
-            modelLabel={modelLabel}
-            entries={c.entries.data}
-            tools={c.stream.tools}
-            todos={c.stream.todos}
-            subagents={live}
-            running={c.running}
-            latest={c.latest}
-            thinking={c.thinking}
-            activity={activity}
-            label={c.label}
-            context={c.context}
-            onOpenSubagent={openAgent}
-          />
-        ) : (
-          <DesignerRunning.Provider value={!c.known || c.running !== null}>
-          <Messages
-            entries={c.entries.data}
-            history={c.entries}
-            loading={!c.stream.caughtUp}
-            reply={c.reply}
-            running={c.running !== null}
-            thinking={c.thinking}
-            activity={activity}
-            label={c.label}
-            operations={c.operations}
-            models={session.state === 'ready' ? session.choices.models : []}
+          ) : (
+            <DesignerRunning.Provider value={!c.known || c.running !== null}>
+            <Messages
+              entries={c.entries.data}
+              history={c.entries}
+              loading={!c.stream.caughtUp}
+              reply={c.reply}
+              running={c.running !== null}
+              thinking={c.thinking}
+              activity={activity}
+              label={c.label}
+              operations={c.operations}
+              models={session.state === 'ready' ? session.choices.models : []}
+              harness={harness}
+              toolSource={{ kind: 'thread', id: threadId }}
+              emptyText={thread?.agent_role === 'ui_ux' ? 'Ask the Designer about these screens.' : undefined}
+              forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
+              projectId={projectId}
+              onPointAt={onPointAt}
+              subagents={live}
+              tools={c.stream.tools}
+              todos={c.stream.todos}
+              onOpenSubagent={openAgent}
+              onOpenContext={openContext}
+              onOpenMockup={openMockup}
+            />
+            </DesignerRunning.Provider>
+          )}
+          <WaitingMessages threadId={threadId} running={c.running !== null} />
+          <Composer
+            // A late anchor handoff replaces the composer that was locked during that write.
+            key={carried?.anchor === undefined ? undefined : carried.attempt.commandId}
+            to={{ threadId }}
+            agentRole={thread?.agent_role ?? undefined}
+            carried={carried}
             harness={harness}
-            toolSource={{ kind: 'thread', id: threadId }}
-            emptyText={thread?.agent_role === 'ui_ux' ? 'Ask the Designer about these screens.' : undefined}
-            forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
-            projectId={projectId}
-            onPointAt={onPointAt}
-            subagents={live}
-            tools={c.stream.tools}
-            todos={c.stream.todos}
-            onOpenSubagent={openAgent}
-            onOpenContext={openContext}
-            onOpenMockup={openMockup}
+            harnessLabel={label}
+            session={session}
+            running={c.running}
+            directory={project?.directory}
+            known={c.known}
+            commands={c.commands}
+            agentProfile={configuredAgents.data?.agents.find(a => a.slug === thread?.profile && !a.deleted)?.slug}
+            ring={<ContextRing usage={c.context} limits={limits} />}
+            onStarted={c.started}
+            stopped={c.running === null ? c.operations?.[0] ?? null : null}
+            heard={{
+              op: c.replyOperationId,
+              text: c.reply === null ? '' : c.reply.cuts.map(cut => cut.text).join('') + c.reply.tail,
+              done: c.running === null || c.reply?.live === false,
+            }}
+            pointed={roleId === 'planner' ? pointed : null}
+            inputRef={messageBox}
+            // A task clicked while a different chip is being dismissed stays selected.
+            onPointed={(done) => setPointed((now) => (now === done ? null : now))}
           />
-          </DesignerRunning.Provider>
-        )}
-        <WaitingMessages threadId={threadId} running={c.running !== null} />
-        <Composer
-          // A late anchor handoff replaces the composer that was locked during that write.
-          key={carried?.anchor === undefined ? undefined : carried.attempt.commandId}
-          to={{ threadId }}
-          agentRole={thread?.agent_role ?? undefined}
-          carried={carried}
-          harness={harness}
-          harnessLabel={label}
-          session={session}
-          running={c.running}
-          directory={project?.directory}
-          known={c.known}
-          commands={c.commands}
-          agentProfile={configuredAgents.data?.agents.find(a => a.slug === thread?.profile && !a.deleted)?.slug}
-          ring={<ContextRing usage={c.context} limits={limits} />}
-          onStarted={c.started}
-          stopped={c.running === null ? c.operations?.[0] ?? null : null}
-          heard={{
-            op: c.replyOperationId,
-            text: c.reply === null ? '' : c.reply.cuts.map(cut => cut.text).join('') + c.reply.tail,
-            done: c.running === null || c.reply?.live === false,
-          }}
-          pointed={roleId === 'planner' ? pointed : null}
-          inputRef={messageBox}
-          // A task clicked while a different chip is being dismissed stays selected.
-          onPointed={(done) => setPointed((now) => (now === done ? null : now))}
-        />
+        </div>
+        <PanelContent id="details">
+          <SessionDetails threadId={threadId} facts={facts} directory={project?.directory} context={c.context} limits={limits}
+            edits={edits} tasks={c.stream.tasks} subagents={live}
+            onOpenChanges={() => openPanel('changes')} onOpenSubagent={openAgent} />
+        </PanelContent>
+        <PanelContent id="changes"><SessionEdits edits={edits} /></PanelContent>
+        <PanelContent id="subagent">{agentCard !== null && <SubagentPanel key={agentCard.id} card={agentCard} />}</PanelContent>
+        <PanelContent id="record">
+          {recordOf !== null && recordState != null && <ContextRecordPanel operationId={recordOf} state={recordState} />}
+        </PanelContent>
       </div>
-      <PanelContent id="details">
-        <SessionDetails threadId={threadId} facts={facts} directory={project?.directory} context={c.context} limits={limits}
-          edits={edits} tasks={c.stream.tasks} subagents={live}
-          onOpenChanges={() => openPanel('changes')} onOpenSubagent={openAgent} />
-      </PanelContent>
-      <PanelContent id="changes"><SessionEdits edits={edits} /></PanelContent>
-      <PanelContent id="subagent">{agentCard !== null && <SubagentPanel key={agentCard.id} card={agentCard} />}</PanelContent>
-      <PanelContent id="record">
-        {recordOf !== null && recordState != null && <ContextRecordPanel operationId={recordOf} state={recordState} />}
-      </PanelContent>
-    </div>
+    </QuoteArea>
   )
 }
 

@@ -347,6 +347,10 @@ html[data-theme="light"] {
 .reply-bidi [data-streamdown="code-block-header"]:is([data-language=""], :not([data-language])) {
   display: none;
 }
+/* The language's name is a label: words selected across it are the reply's alone. */
+.reply-bidi [data-streamdown="code-block-header"] {
+  user-select: none;
+}
 .reply-bidi [data-streamdown="code-block"] [data-streamdown="code-block-body"] {
   border-width: 0;
   background-color: transparent;

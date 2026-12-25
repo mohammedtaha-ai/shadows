@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import type { Message } from '@/api/groups'
 import { Button } from '@/components/ui/button'
 import { ReplyText } from '@/app/conversation'
+import { Quotable, QuotedText } from '@/app/quote'
 
 export function GroupLog({ messages, colors }: { messages: readonly Message[]; colors: ReadonlyMap<string, string> }) {
   const ordered = [...messages].sort((a, b) => a.seq - b.seq)
@@ -42,7 +43,8 @@ export function GroupLog({ messages, colors }: { messages: readonly Message[]; c
                   style={{ color: speaker.kind === 'agent' ? colors.get(speaker.slug) : undefined }}>{name}</span>
                 {addressed && <span className="text-warning">To you</span>}
               </header>
-              {mine ? <p dir="auto" className="whitespace-pre-wrap break-words">{message.body}</p> : <ReplyText text={message.body} />}
+              {mine ? <div className="break-words"><QuotedText text={message.body} /></div>
+                : <Quotable who={name}><ReplyText text={message.body} /></Quotable>}
             </article>
           )
         })}
