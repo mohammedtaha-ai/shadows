@@ -131,7 +131,34 @@ Why a turn stopped and what to do next, when a limit ends, drafts that survive a
 Contrast, focus ring, box border, reduced motion, mixed Arabic, reads that hid their failure.
 
 ### W3. Start, Today and marks on every row (web), on S1
+
+One reading, one vocabulary, three places. `web/src/api/standing.ts` reads `GET /api/standing`; `home/feed.ts` turns it into what the
+pages draw; nothing else decides what waits. It refreshes on the project streams' events and once a minute while the page is visible (silence
+sends no event).
+
+- **Words of a state,** the same everywhere, each with an icon and text, never colour alone: *waits for you* (يحتاجك), *working* (يعمل), *quiet since …*
+  (صامت منذ), *stopped: signed out / limit until … / cut by a restart / no commit / failed* (توقّف: …), *not read yet* (لم يُقرأ بعد).
+- **Start (`/`)** keeps what it is: the box, with the cursor in it. Under the box, when there is something: *Needs you* (at most 4 rows, the oldest
+  first, then "all n"), *Stopped* and *Working* folded to one line each that opens in place. When everything was read and nothing waits: one quiet
+  line with the time of the reading. When something was not read: that line names it and offers retry. The greeting moves up to make room; the box never
+  moves after it is drawn.
+- **Today** shows the same in full: needs you, stopped, working (a quiet one says since when and what it was doing), projects, finished lately.
+- **Every row opens the exact place:** the permission's card, the question, the plan, the task's attempt.
+- **Sidebar:** a conversation's row and a project's heading carry the state's mark and its words for a screen reader. A folded project still shows it.
+  The count beside *More* appears when the list is folded too.
+- **Permission rows** are answered in place for a one-time choice; a lasting one opens the card.
+- Ten projects and twenty agents: rows group by project when more than 8, and the list stays usable by keyboard.
 ### W4. Modes, review of a work, accept, reject, take over (web), on S5
 ### W5. Project desk: files, branch, changes, open in the editor (web and Core)
+
+The project's page becomes a desk whose panes follow the work: conversation or agents at the start, and beside it what the person opens (file, changes,
+review of a work, terminal, browser, preview, map, design). Panes already exist for most; the desk gives them one switcher, remembers the layout per project,
+and opens at the place a row names.
+
+- **Core, in `codebase`:** read one text file with its content hash (bounded size, binary said), save one with the hash it was read at (a changed file
+  on disk is a conflict that shows both, never an overwrite), and the folder's branch, ahead and behind, and uncommitted files. Paths stay
+  inside the project; ignored secret files are named, not read. Encodings and line ends stay as they were.
+- **Two-line fix:** open a file, edit it in a plain editor with line numbers, see the difference, save. No commit unless asked.
+- **Open in your editor:** a link by the editor's own address scheme for the file and line, chosen once in settings; and "show in folder" where the desktop offers it.
 ### A1. AYLUL reads the standing, with sources, for projects the person chose (Core and web)
 ### R1. Independent review, full gate, trial instance, morning report
