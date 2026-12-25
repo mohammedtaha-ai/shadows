@@ -238,9 +238,9 @@ impl Runs {
             let (ground, made) = self.closing_ground(&plan, task).await?;
             let checked = self.check_closing(&plan, &ground, task, &checks).await;
             if let Some(made) = made
-                && let Err(error) = self.drop_closing(&made).await
+                && let Err(error) = self.inner.workspaces.discard(&made).await
             {
-                tracing::warn!(work = %made, %error, "runs.closing_folder_left");
+                tracing::warn!(prepared = %made, %error, "runs.closing_folder_left");
             }
             checked?;
             let ended = (self.inner.store)

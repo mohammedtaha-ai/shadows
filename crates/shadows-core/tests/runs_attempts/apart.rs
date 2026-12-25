@@ -396,6 +396,46 @@ async fn a_divided_tasks_own_checks_run_on_what_its_parts_left_together() {
     f.finish().await;
 }
 
+/// The person divided it after an agent had begun it, and both left work in its folder.
+#[tokio::test]
+async fn closing_a_divided_task_keeps_the_folder_work_was_left_in() {
+    let files = ["backend/app/a.php", "backend/app/b.php"];
+    let f = split::divisible(&["git", "ls-files", "--error-unmatch", files[0], files[1]]).await;
+    f.ignore_scripts();
+    // The fixture lets it write in the project's own folder.
+    let task = WorkOwner::Task {
+        workflow_id: SOURCE.into(),
+        version: 1,
+        task: 3,
+    };
+    f.core.workspaces().work_ended(&task).await.unwrap();
+    f.hold();
+    let first = f.start_apart("s0", 3).await.unwrap();
+    let folder = f.folder(&first).await;
+    put_in(&folder, files[0], "half\n");
+    f.core.runs().stop(&first.id).await.unwrap();
+    saved_work::freed(&f, &first.id).await;
+    // By hand, and one of them Git ignores, so nothing else keeps it.
+    put_in(&folder, files[1], "by hand\n");
+    put_in(&folder, "stay", "a file of the person's\n");
+
+    split::divide_apart(&f).await;
+    for (place, path) in [(1, files[0]), (2, files[1])] {
+        let part = shadows_core::TaskLabel::part(3, place).unwrap();
+        let attempt = f.start_apart(&format!("s{place}"), part).await.unwrap();
+        f.builds(&attempt, path, "built\n").await;
+        f.done(&format!("d{place}"), part, true).await;
+    }
+    let run = split::closed(&f).await;
+    assert!(run.done, "{:?}", run.closing);
+
+    assert_ne!(f.work(&first).await.state, WorkspaceState::Deleted);
+    assert_eq!(text_in(&folder, files[0]), "half\n");
+    assert_eq!(text_in(&folder, files[1]), "by hand\n");
+    assert_eq!(text_in(&folder, "stay"), "a file of the person's\n");
+    f.finish().await;
+}
+
 /// The permission names one file, which is less than its task may write.
 #[tokio::test]
 async fn a_commit_outside_the_permission_is_told_when_a_later_one_is_reported() {

@@ -751,6 +751,8 @@ obligations:
     tested_by: [a_permission_that_ends_stops_its_agent]
   - rule: The person's permission counts only for the agent it was given to; with another executor the task starts in a folder of its own.
     tested_by: [a_permission_for_one_agent_is_not_anothers]
+  - rule: The checks a divided task kept run on what its parts left, combined aside; the folder an agent had for the task before it was divided is neither used nor removed.
+    tested_by: [a_divided_tasks_own_checks_run_on_what_its_parts_left_together, closing_a_divided_task_keeps_the_folder_work_was_left_in]
   - rule: A tool that reads or runs the project's folder refuses an executor that works in another one, and says what to use instead.
     tested_by: [a_tool_of_the_projects_folder_answers_only_who_works_there]
   - rule: The end of an attempt in the project's folder takes out of it only what its own tool calls wrote or what was put back for it; every other changed file inside its writes, the person's edit among them, stays and is named to the Planner, in the attempt's saved work and on its files.

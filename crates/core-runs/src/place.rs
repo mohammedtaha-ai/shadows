@@ -15,8 +15,8 @@ use core_harness::Harness;
 use core_plans::{Plan, TaskContent, WorkflowId};
 use core_projects::ProjectId;
 use core_workspaces::{
-    AgentRole, DirectGrant, Effective, Mode, SetFor, WorkOwner, Workspace, WorkspaceId,
-    WorkspaceState, WorkspacesError,
+    AgentRole, DirectGrant, Effective, Mode, PreparedId, Preparing, SetFor, WorkOwner, Workspace,
+    WorkspaceId, WorkspaceState, WorkspacesError,
 };
 
 /// How often keeping an agent's work is tried: a Git process that was just ended may still hold
@@ -327,44 +327,40 @@ impl Runs {
         Ok(())
     }
 
-    /// Where the checks a divided task kept run: the project's folder while its parts were built
-    /// there, else a folder made for them, which holds what every part left and which the caller
-    /// lets go with `drop_closing`.
+    /// Where the checks a divided task kept run: the project's folder while all its parts left
+    /// is there, else what they left combined with it, aside, which the caller discards. The
+    /// task's own folder is another thing: an agent may have worked there before it was divided.
     pub(crate) async fn closing_ground(
         &self,
         plan: &Plan,
         task: u32,
-    ) -> Result<(Ground, Option<WorkspaceId>), RunsError> {
-        let parts = self.needed_works(plan, task).await?;
-        if parts.is_empty() {
+    ) -> Result<(Ground, Option<PreparedId>), RunsError> {
+        let parts = self.needed_works(plan, task).await?.into_iter();
+        let waiting: Vec<WorkspaceId> = parts
+            .filter(|(_, work)| !Self::applied(work))
+            .map(|(_, work)| work.id)
+            .collect();
+        if waiting.is_empty() {
             return Ok((self.ground_of_project(&plan.project_id).await?, None));
         }
-        let (works, owner) = (
-            &self.inner.workspaces,
-            Self::owner(&plan.id, plan.version, task),
-        );
-        // One a stopped daemon left may hold older parts.
-        if let Some(left) = works.find(&owner).await?.filter(|work| work.state.live()) {
-            self.drop_closing(&left.id).await?;
-        }
-        let parts: Vec<WorkspaceId> = parts.into_iter().map(|(_, work)| work.id).collect();
-        let opened = works.open(&plan.project_id, &owner, &parts).await?;
-        let folder = PathBuf::from(&opened.workspace.folder);
-        match self.ground_at(&plan.project_id, &folder).await {
-            Ok(ground) => Ok((ground, Some(opened.workspace.id))),
+        let works = &self.inner.workspaces;
+        let id = match works.prepare(&plan.project_id, &waiting).await? {
+            Preparing::Ready { prepared } => prepared.id,
+            Preparing::Conflict { work, files } => {
+                return Err(WorkspacesError::BaseConflict { work, files }.into());
+            }
+        };
+        let ground = async {
+            let folder = works.prepared_folder(&id).await?;
+            self.ground_at(&plan.project_id, &folder).await
+        };
+        match ground.await {
+            Ok(ground) => Ok((ground, Some(id))),
             Err(error) => {
-                self.drop_closing(&opened.workspace.id).await?;
+                works.discard(&id).await?;
                 Err(error)
             }
         }
-    }
-
-    /// Lets a folder made for the checks of a divided task go. Nobody worked in it: what is
-    /// there is what the checks and the setup script made.
-    pub(crate) async fn drop_closing(&self, id: &WorkspaceId) -> Result<(), RunsError> {
-        let works = &self.inner.workspaces;
-        works.delete(format!("closing:{id}"), id, true).await?;
-        Ok(())
     }
 
     /// The works that hold what the tasks `task` needs were accepted for, each with its task. A
