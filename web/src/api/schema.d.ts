@@ -1348,6 +1348,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What stands between the project and its goal: the worst thing in the way, the done tasks that no
+         *     longer hold or were never proved, and how many outcomes of its roadmap stand where. What could
+         *     not be read is named under `unread`, and is no good news. It compares files, so it may take two
+         *     seconds more than the state.
+         */
+        get: operations["board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code-where": {
         parameters: {
             query?: never;
@@ -2073,6 +2095,45 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the project's stopped tasks taught it, the newest first and at most fifty: one for a task
+         *     in all versions of its plan, with its files that a commit changed since. It asks git, so it
+         *     may take two seconds.
+         */
+        get: operations["lessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/lessons/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The person's words over a lesson, in place of the Planner's, for every version of its plan. */
+        put: operations["correct_lesson"];
+        post?: never;
+        /** Removes a lesson for good: no later stop of its task, in any version of its plan, leaves one. */
+        delete: operations["remove_lesson"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4246,6 +4307,14 @@ export interface components {
             /** @description What stands among the notes and was not opened, so a gap never reads as nothing. */
             unread: components["schemas"]["UnreadMemory"][];
         };
+        /** @description The projects the agent may read and, of a reply, those its words may draw on. */
+        AgentProjects: components["schemas"]["ReadableProjects"] & {
+            /**
+             * @description The projects that were read in the reply's conversation by the time it was written,
+             *     whether the agent may still read them or not. Absent when no reply was named.
+             */
+            drawn_on?: components["schemas"]["ProjectId"][] | null;
+        };
         AgentReplyNotice: {
             attempt_id: components["schemas"]["AttemptId"];
             message: string;
@@ -4756,6 +4825,51 @@ export interface components {
             workflow_id: components["schemas"]["WorkflowId"];
             workflow_state: components["schemas"]["WorkflowState"];
         };
+        /**
+         * @description What can stand in the way, the worst first: what is known to be wrong, what is called
+         *     finished and nothing proves, what cannot go on, what waits for a yes, and what held and has
+         *     to be checked again.
+         * @enum {string}
+         */
+        BlockerKind: "no_longer_holds" | "done_not_passed" | "result_not_passed" | "gap" | "not_proved" | "conflict" | "handed_back" | "permission" | "question" | "message" | "stopped" | "result" | "plan" | "vision" | "map" | "roadmap" | "decision" | "needs_recheck";
+        BoardBlocker: {
+            /** @description `item_id` is the element of a `gap`. */
+            at: components["schemas"]["StandingPlace"];
+            kind: components["schemas"]["BlockerKind"];
+            /**
+             * @description The task's, the plan's or the conversation's title, the question, or the table's or the
+             *     screen's name.
+             */
+            title: string;
+        };
+        /**
+         * @description What a part of the board is read from: those of the standing, and two of its own.
+         * @enum {string}
+         */
+        BoardPart: "proofs" | "runs" | "works" | "permissions" | "questions" | "messages" | "turns" | "plans" | "proposals" | "outcomes";
+        /** @description A done task with less behind it than its mark says. */
+        BoardTask: {
+            at: components["schemas"]["StandingPlace"];
+            /** @description Who says it is done: the person's own mark is never a blocker for want of a proof. */
+            done_by: components["schemas"]["DoneBy"];
+            /**
+             * @description The acceptance line that has the least behind it; null when it is not known or the task
+             *     has none.
+             */
+            item: string | null;
+            /**
+             * @description `failed` or `needs_recheck` for a task that no longer holds; `failed`, `proved_nothing`,
+             *     `could_not_run` or `not_checked` for one that was never proved.
+             */
+            state: components["schemas"]["ProofState"];
+            title: string;
+            why: null | components["schemas"]["CheckAged"];
+            /**
+             * Format: int32
+             * @description How many other things changed.
+             */
+            why_more: number;
+        };
         /** @enum {string} */
         BuildState: "planned" | "built" | "gap" | "unchecked" | "removed";
         /** @enum {string} */
@@ -5186,6 +5300,11 @@ export interface components {
             name?: string;
             /** @description As the project's language writes the type. */
             type_name: string;
+        };
+        CorrectLesson: {
+            command_id: string;
+            /** @description The person's own words, at most 2,000 characters. */
+            words: string;
         };
         CreateDir: {
             /** @description One new path component that Windows would accept. */
@@ -6249,6 +6368,23 @@ export interface components {
             id: string;
             label: string;
         };
+        /**
+         * @description The task whose attempt keeps the files it may write, so that a Start waits for it: another
+         *     task, of any plan of the project, or the same one.
+         */
+        HeldBy: {
+            /** Format: int32 */
+            task: number;
+            /** Format: int64 */
+            version: number;
+            why: components["schemas"]["HeldWhy"];
+            workflow_id: components["schemas"]["WorkflowId"];
+        };
+        /**
+         * @description Why an attempt still keeps the files it may write.
+         * @enum {string}
+         */
+        HeldWhy: "working" | "ending" | "unjudged";
         HunkLine: {
             op: components["schemas"]["HunkOp"];
             text: string;
@@ -6564,6 +6700,37 @@ export interface components {
             parent?: null | components["schemas"]["PartId"];
             rules: components["schemas"]["RuleText"][];
             title: string;
+        };
+        /**
+         * @description What a stopped task taught its project, as the person reads it and the next draft is told it.
+         *     A task stopped in several versions of its plan has one, from the newest stop.
+         */
+        Lesson: {
+            corrected: null | components["schemas"]["LessonWords"];
+            /** @description The project's files the task had changed; empty when they are not known. */
+            files: string[];
+            /** @description Those of `files` a commit changed since the record; null when Git did not say. */
+            files_changed: string[] | null;
+            /** @description What each addition said was missing, oldest first. */
+            missing: string[];
+            plan_should_have_said: string | null;
+            plan_title: string;
+            recorded_at: string;
+            /** @description What stopped the work, as the Planner wrote it; null until it does. */
+            stopped_by: string | null;
+            /** Format: int32 */
+            task: number;
+            /** @description Names the lesson when the person corrects or removes it. */
+            task_id: components["schemas"]["TaskId"];
+            task_title: string;
+            /** Format: int64 */
+            version: number;
+            workflow_id: components["schemas"]["WorkflowId"];
+        };
+        /** @description The person's words over a lesson, and when they said them. */
+        LessonWords: {
+            said_at: string;
+            words: string;
         };
         /** @description A usage limit that cut a turn. */
         LimitCut: {
@@ -7183,11 +7350,14 @@ export interface components {
         /**
          * @description A message sent to the Planner in another's name: an executor's attempt's,
          *     or Shadows' own. The turn it starts is recorded in that name, with its card.
+         *     One of the `person` is theirs, and its card says which reply it was begun from.
          */
         Notice: {
             /** @description The facts the conversation draws, as the sender shaped them. */
             card: Record<string, never>;
             executor: null | components["schemas"]["ThreadId"];
+            /** @description The person's own words, passed on from an AYLUL conversation. */
+            person?: boolean;
             /** @description It starts no turn: the thread's next one tells it, whoever starts that. */
             waits?: boolean;
         };
@@ -7256,8 +7426,39 @@ export interface components {
         /** @description An outcome with the live tasks of the Active plans that serve it. */
         OutcomeProgress: {
             outcome_id: components["schemas"]["OutcomeId"];
+            /** @description The Active plans that serve it, in the plans' list order. */
+            plans: components["schemas"]["PlanId"][];
             tasks: components["schemas"]["TaskCounts"];
             title: string;
+        };
+        /**
+         * @description The roadmap's outcomes by where they stand. One that only holds others and that no plan
+         *     serves is counted through them.
+         */
+        OutcomeStates: {
+            /** Format: int32 */
+            at_work: number;
+            /**
+             * Format: int32
+             * @description Every task is done, and at least one is not proved.
+             */
+            done_not_proved: number;
+            /**
+             * Format: int32
+             * @description No task of it began, or no approved plan serves it.
+             */
+            not_begun: number;
+            /**
+             * Format: int32
+             * @description Every task of the plans that serve it is done, and each acceptance line of each task has
+             *     a check that passed and still holds.
+             */
+            proven: number;
+            /**
+             * Format: int32
+             * @description Every task is done, and whether that is proved could not be read.
+             */
+            unread: number;
         };
         OutcomeView: {
             ancestors: components["schemas"]["Outcome"][];
@@ -7809,6 +8010,40 @@ export interface components {
             /** @description The roles this project's agents have. */
             roles: components["schemas"]["AddOnRole"][];
         };
+        /** @description One project at one moment. */
+        ProjectBoard: {
+            /** @description Done tasks that nothing ever proved, the worst first, at most 20. */
+            never_proved: components["schemas"]["BoardTask"][];
+            /** Format: int32 */
+            never_proved_more: number;
+            /** @description Done tasks that were proved and are not any more, the worst first, at most 20. */
+            no_longer_holds: components["schemas"]["BoardTask"][];
+            /** Format: int32 */
+            no_longer_holds_more: number;
+            /**
+             * Format: int32
+             * @description How many more things are in the way.
+             */
+            others: number;
+            outcomes: null | components["schemas"]["OutcomeStates"];
+            /**
+             * Format: int64
+             * @description In Unix seconds.
+             */
+            read_at: number;
+            /**
+             * Format: int32
+             * @description Done tasks nobody could compare in time with the files that stand now; `proofs` is then
+             *     in `unread`.
+             */
+            tasks_unread: number;
+            /**
+             * @description What could not be read: its faults are missing, not absent. While it is not empty nobody
+             *     may say that nothing is in the way.
+             */
+            unread: components["schemas"]["UnreadBoard"][];
+            worst: null | components["schemas"]["BoardBlocker"];
+        };
         /** @description The recorded identity and display fields needed to inspect an executor. */
         ProjectExecution: {
             effort?: string | null;
@@ -8126,6 +8361,10 @@ export interface components {
         };
         /** Format: uuid */
         QuestionId: string;
+        /** @description A turn for a conversation that may be busy. */
+        QueueTurn: components["schemas"]["StartTurn"] & {
+            passed_from?: null | components["schemas"]["ThreadEntryId"];
+        };
         /** @description What queueing answers. */
         Queued: {
             message: components["schemas"]["QueuedMessage"];
@@ -8165,8 +8404,8 @@ export interface components {
             /** Format: int32 */
             more_outside: number;
             /**
-             * @description The paths it changes outside the task's writes, from the repository's top, at most 20,
-             *     then `more_outside`. Empty when all of it is inside them.
+             * @description The paths it changes outside the task's writes, or outside the person's permission the
+             *     attempt had, from the repository's top, at most 20, then `more_outside`.
              */
             outside: string[];
         };
@@ -8486,6 +8725,7 @@ export interface components {
          */
         RunRefusal: {
             code: string;
+            held_by?: null | components["schemas"]["HeldBy"];
             reason: string;
         };
         /** @enum {string} */
@@ -9070,7 +9310,7 @@ export interface components {
             unread: components["schemas"]["UnreadPart"][];
         };
         /** @enum {string} */
-        StandingPart: "permissions" | "questions" | "proposals" | "plans" | "turns" | "runs" | "works";
+        StandingPart: "permissions" | "questions" | "proposals" | "plans" | "turns" | "runs" | "works" | "messages";
         StandingPermission: {
             /** @description The AYLUL agent it was given to. */
             agent?: string | null;
@@ -9100,7 +9340,7 @@ export interface components {
         StandingPlace: {
             attempt_id: null | components["schemas"]["AttemptId"];
             group_id: null | components["schemas"]["GroupId"];
-            /** @description The question, the proposal or the decision. */
+            /** @description The question, the proposal, the decision or the message. */
             item_id: string | null;
             /** @description The permission request. */
             request_id: string | null;
@@ -9201,6 +9441,7 @@ export interface components {
              *     `superseded`, `archived`, `bad_scope` or `saved_clash`.
              */
             code: string | null;
+            held_by?: null | components["schemas"]["HeldBy"];
             /** @description The text to show beside Start. */
             reason: string | null;
         };
@@ -9823,7 +10064,8 @@ export interface components {
             body: string;
             /**
              * @description Structured payload: `Subagent` carries a subagent card; `ToolCall` carries
-             *     a `ToolCallCard`; `TodoList` carries a `TodoListCard`.
+             *     a `ToolCallCard`; `TodoList` carries a `TodoListCard`. An `AgentMessage` has one only
+             *     when a sudden stop of Shadows cut it: `{ cut_at }`, when its last words were kept.
              */
             card: {
                 [key: string]: unknown;
@@ -10052,6 +10294,12 @@ export interface components {
             task: number;
             text: string;
         };
+        /** @description A part of the read that failed or took too long. */
+        UnreadBoard: {
+            part: components["schemas"]["BoardPart"];
+            /** @description The error as it was, for details. */
+            reason: string;
+        };
         UnreadMemory: {
             /** @description The system's own words, when it gave any. */
             message: string;
@@ -10267,7 +10515,7 @@ export interface components {
             kind: "decision";
         });
         /** @enum {string} */
-        WaitingKind: "permission" | "question" | "vision" | "map" | "roadmap" | "decision" | "plan" | "conflict" | "handed_back" | "result";
+        WaitingKind: "permission" | "question" | "vision" | "map" | "roadmap" | "decision" | "plan" | "conflict" | "handed_back" | "result" | "message";
         WaitingPermission: {
             agent: string;
             asked_at: string;
@@ -10317,6 +10565,7 @@ export interface components {
             /** @description The commit the work started from. */
             base: string;
             branch: string;
+            brought_in: null | components["schemas"]["WorkBroughtIn"];
             created_at: string;
             deleted: null | components["schemas"]["WorkDeleted"];
             /** @description The project's folder inside the workspace: where the work's sessions, tools and checks run. */
@@ -10354,6 +10603,20 @@ export interface components {
             /** @description The checks that did not pass on the combined files. */
             checks: string[];
             reason: string;
+        };
+        /** @description The person's branch in a work that changed the same lines: one commit that holds both. */
+        WorkBroughtIn: {
+            /** @description The files that came to hold both versions, with Git's marks between them. */
+            both: string[];
+            commit: string;
+            /** @description The work's last commit before that: its own version of every file. */
+            own: string;
+            /** @description A commit offered as the work's result since then had no mark of it left. */
+            settled: boolean;
+            /** @description The files Git could not write both versions into: they hold the person's. */
+            taken: string[];
+            /** @description The person's commit, with the results the work stands on. The work begins there since. */
+            theirs: string;
         };
         /** @description What a work changed, against its base. */
         WorkChanges: {
@@ -10440,6 +10703,12 @@ export interface components {
             /** @enum {string} */
             kind: "policy";
             rule: components["schemas"]["WorkPolicyRule"];
+        } | {
+            /** @enum {string} */
+            kind: "branch_moved";
+        } | {
+            /** @enum {string} */
+            kind: "merge_under_way";
         } | {
             /** @enum {string} */
             kind: "failed";
@@ -12042,7 +12311,10 @@ export interface operations {
     };
     agent_projects: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description One of the agent's replies, to ask also where its words come from. */
+                reply?: components["schemas"]["ThreadEntryId"];
+            };
             header?: never;
             path: {
                 slug: string;
@@ -12056,9 +12328,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReadableProjects"];
+                    "application/json": components["schemas"]["AgentProjects"];
                 };
             };
+            /** @description no such agent or reply */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -16356,6 +16629,53 @@ export interface operations {
             };
         };
     };
+    board: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoard"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     code_where: {
         parameters: {
             query: {
@@ -19116,6 +19436,194 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    lessons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    correct_lesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+                /** @description The lesson's `task_id` */
+                task: components["schemas"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectLesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            /** @description no such lesson here */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description no words, too many, a secret that cannot be read, or another request under this command id */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_lesson: {
+        parameters: {
+            query: {
+                command_id: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+                /** @description The lesson's `task_id` */
+                task: components["schemas"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or the replay of the same command */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such lesson here */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description another request under this command id */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23847,7 +24355,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StartTurn"];
+                "application/json": components["schemas"]["QueueTurn"];
             };
         };
         responses: {
@@ -23859,7 +24367,7 @@ export interface operations {
                     "application/json": components["schemas"]["Queued"];
                 };
             };
-            /** @description INVALID_COMMAND: no such thread */
+            /** @description INVALID_COMMAND: no such thread or reply */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -23877,7 +24385,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description as POST /api/threads/{id}/turns */
+            /** @description as POST /api/threads/{id}/turns; INVALID_COMMAND: the reply's agent may not read this project */
             422: {
                 headers: {
                     [name: string]: unknown;

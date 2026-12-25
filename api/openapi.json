@@ -748,6 +748,29 @@
         ],
         "type": "object"
       },
+      "AgentProjects": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReadableProjects"
+          },
+          {
+            "properties": {
+              "drawn_on": {
+                "description": "The projects that were read in the reply's conversation by the time it was written,\nwhether the agent may still read them or not. Absent when no reply was named.",
+                "items": {
+                  "$ref": "#/components/schemas/ProjectId"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "The projects the agent may read and, of a reply, those its words may draw on."
+      },
       "AgentReplyNotice": {
         "properties": {
           "attempt_id": {
@@ -2554,6 +2577,120 @@
         ],
         "type": "object"
       },
+      "BlockerKind": {
+        "description": "What can stand in the way, the worst first: what is known to be wrong, what is called\nfinished and nothing proves, what cannot go on, what waits for a yes, and what held and has\nto be checked again.",
+        "enum": [
+          "no_longer_holds",
+          "done_not_passed",
+          "result_not_passed",
+          "gap",
+          "not_proved",
+          "conflict",
+          "handed_back",
+          "permission",
+          "question",
+          "message",
+          "stopped",
+          "result",
+          "plan",
+          "vision",
+          "map",
+          "roadmap",
+          "decision",
+          "needs_recheck"
+        ],
+        "type": "string"
+      },
+      "BoardBlocker": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StandingPlace",
+            "description": "`item_id` is the element of a `gap`."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BlockerKind"
+          },
+          "title": {
+            "description": "The task's, the plan's or the conversation's title, the question, or the table's or the\nscreen's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "at"
+        ],
+        "type": "object"
+      },
+      "BoardPart": {
+        "description": "What a part of the board is read from: those of the standing, and two of its own.",
+        "enum": [
+          "proofs",
+          "runs",
+          "works",
+          "permissions",
+          "questions",
+          "messages",
+          "turns",
+          "plans",
+          "proposals",
+          "outcomes"
+        ],
+        "type": "string"
+      },
+      "BoardTask": {
+        "description": "A done task with less behind it than its mark says.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StandingPlace"
+          },
+          "done_by": {
+            "$ref": "#/components/schemas/DoneBy",
+            "description": "Who says it is done: the person's own mark is never a blocker for want of a proof."
+          },
+          "item": {
+            "description": "The acceptance line that has the least behind it; null when it is not known or the task\nhas none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProofState",
+            "description": "`failed` or `needs_recheck` for a task that no longer holds; `failed`, `proved_nothing`,\n`could_not_run` or `not_checked` for one that was never proved."
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckAged",
+                "description": "Something that changed since its check passed; null when nothing did or it is not known."
+              }
+            ]
+          },
+          "why_more": {
+            "description": "How many other things changed.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "state",
+          "item",
+          "why",
+          "why_more",
+          "done_by",
+          "at"
+        ],
+        "type": "object"
+      },
       "BuildState": {
         "enum": [
           "planned",
@@ -4024,6 +4161,22 @@
         "required": [
           "type_name",
           "meaning"
+        ],
+        "type": "object"
+      },
+      "CorrectLesson": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "words": {
+            "description": "The person's own words, at most 2,000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "words"
         ],
         "type": "object"
       },
@@ -7902,6 +8055,42 @@
         ],
         "type": "object"
       },
+      "HeldBy": {
+        "description": "The task whose attempt keeps the files it may write, so that a Start waits for it: another\ntask, of any plan of the project, or the same one.",
+        "properties": {
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "why": {
+            "$ref": "#/components/schemas/HeldWhy"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId"
+          }
+        },
+        "required": [
+          "workflow_id",
+          "version",
+          "task",
+          "why"
+        ],
+        "type": "object"
+      },
+      "HeldWhy": {
+        "description": "Why an attempt still keeps the files it may write.",
+        "enum": [
+          "working",
+          "ending",
+          "unjudged"
+        ],
+        "type": "string"
+      },
       "HunkLine": {
         "properties": {
           "op": {
@@ -8978,6 +9167,116 @@
           "grouping",
           "layers",
           "rules"
+        ],
+        "type": "object"
+      },
+      "Lesson": {
+        "description": "What a stopped task taught its project, as the person reads it and the next draft is told it.\nA task stopped in several versions of its plan has one, from the newest stop.",
+        "properties": {
+          "corrected": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LessonWords",
+                "description": "The person's own words, which stand in place of the Planner's two."
+              }
+            ]
+          },
+          "files": {
+            "description": "The project's files the task had changed; empty when they are not known.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files_changed": {
+            "description": "Those of `files` a commit changed since the record; null when Git did not say.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "missing": {
+            "description": "What each addition said was missing, oldest first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "plan_should_have_said": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_title": {
+            "type": "string"
+          },
+          "recorded_at": {
+            "type": "string"
+          },
+          "stopped_by": {
+            "description": "What stopped the work, as the Planner wrote it; null until it does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId",
+            "description": "Names the lesson when the person corrects or removes it."
+          },
+          "task_title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId"
+          }
+        },
+        "required": [
+          "task_id",
+          "workflow_id",
+          "version",
+          "plan_title",
+          "task",
+          "task_title",
+          "recorded_at",
+          "corrected",
+          "stopped_by",
+          "plan_should_have_said",
+          "missing",
+          "files",
+          "files_changed"
+        ],
+        "type": "object"
+      },
+      "LessonWords": {
+        "description": "The person's words over a lesson, and when they said them.",
+        "properties": {
+          "said_at": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "said_at"
         ],
         "type": "object"
       },
@@ -11337,7 +11636,7 @@
         ]
       },
       "Notice": {
-        "description": "A message sent to the Planner in another's name: an executor's attempt's,\nor Shadows' own. The turn it starts is recorded in that name, with its card.",
+        "description": "A message sent to the Planner in another's name: an executor's attempt's,\nor Shadows' own. The turn it starts is recorded in that name, with its card.\nOne of the `person` is theirs, and its card says which reply it was begun from.",
         "properties": {
           "card": {
             "description": "The facts the conversation draws, as the sender shaped them.",
@@ -11353,6 +11652,10 @@
                 "description": "The executor's thread, its identity; `null` when Shadows sends it."
               }
             ]
+          },
+          "person": {
+            "description": "The person's own words, passed on from an AYLUL conversation.",
+            "type": "boolean"
           },
           "waits": {
             "description": "It starts no turn: the thread's next one tells it, whoever starts that.",
@@ -11635,6 +11938,13 @@
           "outcome_id": {
             "$ref": "#/components/schemas/OutcomeId"
           },
+          "plans": {
+            "description": "The Active plans that serve it, in the plans' list order.",
+            "items": {
+              "$ref": "#/components/schemas/PlanId"
+            },
+            "type": "array"
+          },
           "tasks": {
             "$ref": "#/components/schemas/TaskCounts"
           },
@@ -11645,7 +11955,50 @@
         "required": [
           "outcome_id",
           "title",
+          "plans",
           "tasks"
+        ],
+        "type": "object"
+      },
+      "OutcomeStates": {
+        "description": "The roadmap's outcomes by where they stand. One that only holds others and that no plan\nserves is counted through them.",
+        "properties": {
+          "at_work": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "done_not_proved": {
+            "description": "Every task is done, and at least one is not proved.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "not_begun": {
+            "description": "No task of it began, or no approved plan serves it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "proven": {
+            "description": "Every task of the plans that serve it is done, and each acceptance line of each task has\na check that passed and still holds.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "description": "Every task is done, and whether that is proved could not be read.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "proven",
+          "done_not_proved",
+          "at_work",
+          "not_begun",
+          "unread"
         ],
         "type": "object"
       },
@@ -13743,6 +14096,94 @@
         ],
         "type": "object"
       },
+      "ProjectBoard": {
+        "description": "One project at one moment.",
+        "properties": {
+          "never_proved": {
+            "description": "Done tasks that nothing ever proved, the worst first, at most 20.",
+            "items": {
+              "$ref": "#/components/schemas/BoardTask"
+            },
+            "type": "array"
+          },
+          "never_proved_more": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "no_longer_holds": {
+            "description": "Done tasks that were proved and are not any more, the worst first, at most 20.",
+            "items": {
+              "$ref": "#/components/schemas/BoardTask"
+            },
+            "type": "array"
+          },
+          "no_longer_holds_more": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "others": {
+            "description": "How many more things are in the way.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outcomes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OutcomeStates",
+                "description": "Null when the roadmap could not be read."
+              }
+            ]
+          },
+          "read_at": {
+            "description": "In Unix seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tasks_unread": {
+            "description": "Done tasks nobody could compare in time with the files that stand now; `proofs` is then\nin `unread`.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "description": "What could not be read: its faults are missing, not absent. While it is not empty nobody\nmay say that nothing is in the way.",
+            "items": {
+              "$ref": "#/components/schemas/UnreadBoard"
+            },
+            "type": "array"
+          },
+          "worst": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BoardBlocker",
+                "description": "The worst thing in the way, by the order of `BlockerKind`; null when nothing that was\nread is."
+              }
+            ]
+          }
+        },
+        "required": [
+          "read_at",
+          "unread",
+          "tasks_unread",
+          "worst",
+          "others",
+          "no_longer_holds",
+          "no_longer_holds_more",
+          "never_proved",
+          "never_proved_more",
+          "outcomes"
+        ],
+        "type": "object"
+      },
       "ProjectExecution": {
         "description": "The recorded identity and display fields needed to inspect an executor.",
         "properties": {
@@ -14851,6 +15292,30 @@
         "format": "uuid",
         "type": "string"
       },
+      "QueueTurn": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StartTurn"
+          },
+          {
+            "properties": {
+              "passed_from": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ThreadEntryId",
+                    "description": "The reply of an AYLUL agent these words were begun from. They go to a Planner as the\nperson's own message, and only in a project that agent may read now. Part of the command."
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "A turn for a conversation that may be busy."
+      },
       "Queued": {
         "description": "What queueing answers.",
         "oneOf": [
@@ -14945,7 +15410,7 @@
               },
               {
                 "$ref": "#/components/schemas/Notice",
-                "description": "The executor's notice this message is; `null` for the person's."
+                "description": "What this message carries when the person did not write it here: an executor's notice,\nor where their own words were passed on from. `null` for any other of theirs."
               }
             ]
           },
@@ -14998,7 +15463,7 @@
             "type": "integer"
           },
           "outside": {
-            "description": "The paths it changes outside the task's writes, from the repository's top, at most 20,\nthen `more_outside`. Empty when all of it is inside them.",
+            "description": "The paths it changes outside the task's writes, or outside the person's permission the\nattempt had, from the repository's top, at most 20, then `more_outside`.",
             "items": {
               "type": "string"
             },
@@ -15990,6 +16455,17 @@
         "properties": {
           "code": {
             "type": "string"
+          },
+          "held_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HeldBy",
+                "description": "With `task_busy` and `overlap`, the attempt a Start waits for; absent otherwise."
+              }
+            ]
           },
           "reason": {
             "type": "string"
@@ -18140,7 +18616,8 @@
           "plans",
           "turns",
           "runs",
-          "works"
+          "works",
+          "messages"
         ],
         "type": "string"
       },
@@ -18266,12 +18743,12 @@
               },
               {
                 "$ref": "#/components/schemas/GroupId",
-                "description": "The group whose member's conversation it is: it is answered on the group's page."
+                "description": "The group of the message, or whose member's conversation it is: it is answered on the\ngroup's page."
               }
             ]
           },
           "item_id": {
-            "description": "The question, the proposal or the decision.",
+            "description": "The question, the proposal, the decision or the message.",
             "type": [
               "string",
               "null"
@@ -18594,6 +19071,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "held_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HeldBy",
+                "description": "With `task_busy` and `overlap`, the attempt it waits for; absent otherwise."
+              }
             ]
           },
           "reason": {
@@ -20663,7 +21151,7 @@
           },
           "card": {
             "additionalProperties": {},
-            "description": "Structured payload: `Subagent` carries a subagent card; `ToolCall` carries\na `ToolCallCard`; `TodoList` carries a `TodoListCard`.",
+            "description": "Structured payload: `Subagent` carries a subagent card; `ToolCall` carries\na `ToolCallCard`; `TodoList` carries a `TodoListCard`. An `AgentMessage` has one only\nwhen a sudden stop of Shadows cut it: `{ cut_at }`, when its last words were kept.",
             "propertyNames": {
               "type": "string"
             },
@@ -21417,6 +21905,23 @@
           "task",
           "item",
           "text"
+        ],
+        "type": "object"
+      },
+      "UnreadBoard": {
+        "description": "A part of the read that failed or took too long.",
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/BoardPart"
+          },
+          "reason": {
+            "description": "The error as it was, for details.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "reason"
         ],
         "type": "object"
       },
@@ -22258,7 +22763,8 @@
           "plan",
           "conflict",
           "handed_back",
-          "result"
+          "result",
+          "message"
         ],
         "type": "string"
       },
@@ -22450,6 +22956,17 @@
           "branch": {
             "type": "string"
           },
+          "brought_in": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkBroughtIn",
+                "description": "The last time the person's branch was brought into the work, over a conflict. Until it is\nsettled, the files it names wait in the folder for whoever goes on there."
+              }
+            ]
+          },
           "created_at": {
             "type": "string"
           },
@@ -22557,6 +23074,7 @@
           "accepted_over",
           "taken_over_at",
           "made_ready",
+          "brought_in",
           "deleted",
           "created_at",
           "updated_at"
@@ -22584,6 +23102,49 @@
           "checks",
           "reason",
           "at"
+        ],
+        "type": "object"
+      },
+      "WorkBroughtIn": {
+        "description": "The person's branch in a work that changed the same lines: one commit that holds both.",
+        "properties": {
+          "both": {
+            "description": "The files that came to hold both versions, with Git's marks between them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "own": {
+            "description": "The work's last commit before that: its own version of every file.",
+            "type": "string"
+          },
+          "settled": {
+            "description": "A commit offered as the work's result since then had no mark of it left.",
+            "type": "boolean"
+          },
+          "taken": {
+            "description": "The files Git could not write both versions into: they hold the person's.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "theirs": {
+            "description": "The person's commit, with the results the work stands on. The work begins there since.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "own",
+          "theirs",
+          "commit",
+          "both",
+          "taken",
+          "settled"
         ],
         "type": "object"
       },
@@ -22885,6 +23446,36 @@
             },
             "required": [
               "rule",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The person's branch moved while the checks ran, so they stand behind files that are not\nwhat it would become. Accepting it again checks it on the branch as it is.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "branch_moved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The person has a merge of their own unfinished in the project's folder. It waits until\nthey finish it or give it up.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "merge_under_way"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
               "kind"
             ],
             "type": "object"
@@ -25563,6 +26154,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "One of the agent's replies, to ask also where its words come from.",
+            "in": "query",
+            "name": "reply",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadEntryId"
+            }
           }
         ],
         "responses": {
@@ -25570,7 +26170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReadableProjects"
+                  "$ref": "#/components/schemas/AgentProjects"
                 }
               }
             },
@@ -25584,7 +26184,7 @@
                 }
               }
             },
-            "description": ""
+            "description": "no such agent or reply"
           },
           "500": {
             "content": {
@@ -31237,6 +31837,69 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/board": {
+      "get": {
+        "operationId": "board",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBoard"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What stands between the project and its goal: the worst thing in the way, the done tasks that no\nlonger hold or were never proved, and how many outcomes of its roadmap stand where. What could\nnot be read is named under `unread`, and is no good news. It compares files, so it may take two\nseconds more than the state.",
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/code-where": {
       "get": {
         "operationId": "code_where",
@@ -35128,6 +35791,265 @@
         },
         "tags": [
           "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/lessons": {
+      "get": {
+        "operationId": "lessons",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Lesson"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What the project's stopped tasks taught it, the newest first and at most fifty: one for a task\nin all versions of its plan, with its files that a commit changed since. It asks git, so it\nmay take two seconds.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/lessons/{task}": {
+      "delete": {
+        "operationId": "remove_lesson",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The lesson's `task_id`",
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, or the replay of the same command"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such lesson here"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "another request under this command id"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Removes a lesson for good: no later stop of its task, in any version of its plan, leaves one.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "correct_lesson",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The lesson's `task_id`",
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectLesson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lesson"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such lesson here"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "no words, too many, a secret that cannot be read, or another request under this command id"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The person's words over a lesson, in place of the Planner's, for every version of its plan.",
+        "tags": [
+          "runs"
         ],
         "x-shadows-timeout-ms": 35000
       }
@@ -41582,7 +42504,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StartTurn"
+                "$ref": "#/components/schemas/QueueTurn"
               }
             }
           },
@@ -41607,7 +42529,7 @@
                 }
               }
             },
-            "description": "INVALID_COMMAND: no such thread"
+            "description": "INVALID_COMMAND: no such thread or reply"
           },
           "409": {
             "content": {
@@ -41627,7 +42549,7 @@
                 }
               }
             },
-            "description": "as POST /api/threads/{id}/turns"
+            "description": "as POST /api/threads/{id}/turns; INVALID_COMMAND: the reply's agent may not read this project"
           },
           "500": {
             "content": {
