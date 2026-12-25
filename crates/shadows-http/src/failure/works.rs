@@ -7,10 +7,10 @@
 use axum::Json;
 use axum::http::StatusCode;
 
-use shadows_core::ErrorCode;
 use shadows_core::workspaces::{WorkspaceId, WorkspacesError};
+use shadows_core::{ErrorCode, RunsError};
 
-use super::Failure;
+use super::{Failure, RunFailure};
 
 /// A command on a work that was refused, with nothing changed.
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -43,6 +43,24 @@ impl From<WorkspacesError> for WorkFailure {
                 reason: other.to_string(),
                 works: other.works().to_vec(),
                 files: other.files().to_vec(),
+            }),
+        }
+    }
+}
+
+/// A run's own refusal names no work and no file.
+impl From<RunsError> for WorkFailure {
+    fn from(error: RunsError) -> Self {
+        if let RunsError::Workspace(error) = error {
+            return error.into();
+        }
+        match error.into() {
+            RunFailure::Other(failure) => Self::Other(failure),
+            RunFailure::Refused(refusal) => Self::Refused(WorkRefusal {
+                code: refusal.code,
+                reason: refusal.reason,
+                works: Vec::new(),
+                files: Vec::new(),
             }),
         }
     }

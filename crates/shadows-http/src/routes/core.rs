@@ -284,6 +284,10 @@ pub(super) fn works(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::works::difference))
         .routes(routes!(crate::works::prepare))
         .routes(routes!(crate::works::discard))
+        .routes(routes!(crate::works::accept))
+        .routes(routes!(crate::works::combined_checks))
+        .routes(routes!(crate::works::send_back))
+        .routes(routes!(crate::works::take_over))
         .routes(routes!(crate::works::undo))
         .routes(routes!(crate::works::reject))
         .routes(routes!(

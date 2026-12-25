@@ -3,6 +3,8 @@
 //! runs on `fake_acp`; `wait-for-release` holds its turn until a `release`
 //! file appears in the project folder. `live` runs the real adapter.
 
+#[path = "runs_attempts/accepting.rs"]
+mod accepting;
 #[path = "runs_attempts/apart.rs"]
 mod apart;
 #[path = "runs_attempts/carried_marks.rs"]

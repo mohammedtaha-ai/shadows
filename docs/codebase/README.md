@@ -268,6 +268,10 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/ready_group.rs` | the tasks the Planner may start together | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/start.rs` | starting an attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/place.rs` | the folder an attempt works in | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/accept.rs` | taking finished works into the person's branch | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/by_policy.rs` | letting a finished work enter by the person's policy | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/works.rs` | the person's word on a work whose agent may still be at it | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/combined.rs` | the runs of works' checks on their files together, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/amend.rs` | carrying an attempt on with the Planner's addition | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/lessons.rs` | the record a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/lessons.rs` | lessons records SQL | `crates/core-runs/contract.yaml` |

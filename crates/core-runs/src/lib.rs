@@ -19,9 +19,11 @@
 //! reading of a commit, `range` the reading of every commit since the start,
 //! `test_file` which paths are tests, `no_test` the check that ran none.
 
+mod accept;
 mod amend;
 mod author;
 mod brief;
+mod by_policy;
 mod changes;
 mod checks;
 mod conflict;
@@ -56,10 +58,12 @@ mod test_file;
 mod transcript;
 mod usage;
 mod watch;
+mod works;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+pub use accept::{Accepting, CombinedCheck, CombinedChecks, DespiteChecks};
 pub use brief::AttemptBrief;
 pub use changes::{AttemptChanges, ChangeSource, ChangedPath};
 pub use error::RunsError;
@@ -150,6 +154,8 @@ struct Inner {
     check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
     live_rechecks: recheck_live::LiveRechecks,
+    /// Held while an accept decides whether its checks run, so that two presses start one run.
+    accepting: tokio::sync::Mutex<()>,
     /// Bounds concurrent transcript scans, even when a caller cancels a read.
     transcript_reads: Arc<tokio::sync::Semaphore>,
     store: RunsStore,
@@ -205,6 +211,7 @@ impl Runs {
                 check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),
+                accepting: tokio::sync::Mutex::new(()),
                 transcript_reads: Arc::new(tokio::sync::Semaphore::new(2)),
                 store: RunsStore::with_storage(storage),
                 plans,

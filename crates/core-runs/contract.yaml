@@ -60,7 +60,7 @@ version: 1
 status: current
 source: crates/core-runs/src
 
-owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved]
+owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved, combined_check_run, combined_check_work]
 
 modules:
   split.rs: dividing a task of an approved version (refused once it is done or has a running or committed attempt), undoing it while no part has begun, and closing it after its parts
@@ -81,6 +81,10 @@ modules:
   planner.rs: the Planner's calls on its project's tasks
   start.rs: starting an attempt
   place.rs: the folder an attempt works in, with what is kept there when somebody stops writing
+  accept.rs: taking finished works into the person's branch, their checks passed first
+  by_policy.rs: letting a finished work enter the person's branch by the policy they wrote
+  works.rs: the person's word on a work whose agent may still be at it
+  store/combined.rs: the runs of works' checks on their files together
   amend.rs: carrying an attempt on with the Planner's addition or the person's words
   brief.rs: reading the context an attempt was given
   checks.rs: confirming an attempt's task checks
@@ -325,6 +329,14 @@ functions:
   task: "(workflow, version, task) -> TaskRun; needs from the version's needs links and the done marks, start from start_answer, executor the nearest saved choice along the task copy ancestry"
   attempts: "(workflow, version, task) -> Vec<Attempt>, newest first"
   project_executions: "(project) -> Vec<ProjectExecution>. Validates project through Projects. Reads all running attempts and up to 20 ended attempts in one project-scoped statement, returning running first. Each group sorts by recorded UTC start descending, then ID descending, preserving fractional precision for older timestamps. Plans supplies optional historic titles. No report content is read."
+  accept: "(command, prepared) -> Accepting (applied | held | checking); due_on names the works whose checks must run on the prepared files, check_together runs them in its folder and keeps a combined_check_run, take_checked applies or writes the reason on every work it takes"
+  accept_despite: "(command, prepared, DespiteChecks { run, commit, reason }) -> Accepting; the marks are set to what the run came to before the branch moves and set back when it does not"
+  combined_checks: "(work) -> Option<CombinedChecks>; the newest run that judged it, finished_at null while it runs"
+  ask_policy: "private: (attempt) in the background, for a result that was just sent on in Autonomous: prepares it, judges it by Workspaces::judge before and after its checks, applies it or writes why it waits; tried three times when the branch moves meanwhile"
+  reject_work: "(command, work, include_dependents) -> Vec<WorkspaceId>; stops the agents, then Workspaces::reject"
+  delete_work: "(command, work, accept_not_kept) -> Deleted; stops the agent, then Workspaces::delete"
+  take_over: "(command, work) -> Workspace; stops the agent and records the command; the folder and its state stay"
+  send_back_work: "(command, work, words) -> Workspace; send_back for the task that owns a live work; a conversation's work is refused"
   standing_tasks: "() -> Vec<StandingTask>, every project's, one per task, by version then task. Working: its attempt runs or its thread is in a turn. Otherwise, for a live version's task not marked done by its own or a carried mark, by its latest attempt: Conflict when it recorded one; Committed is HandedBack once released with ADDITIONS additions spent; else, its checks finished and no Planner of ours to hear it (an external author, or a removed conversation), Result with the checks that did not pass and whether another task not done needs it; else ChecksNotPassed when a finished check did not pass, else ToJudge; failed or interrupted is Stopped. A divided task whose own checks ended without passing is ChecksNotPassed with no attempt. A done task with a check that did not pass in its project's newest finished recheck, and not marked again since, is NoLongerHolds. A contract check that was not run is not a failure."
   standing_results: "([(workflow, version, task)]) -> by (workflow, task): its title, its newest attempt with when that ended, and whether the task is not done and another task not done needs it; one snapshot"
   progress: "(workflow, version) -> Vec<TaskProgress>, one per task in plan order; NotFound as task for a version that is not the plan's; marks and latest attempt states in one store query; reads only"
@@ -720,6 +732,26 @@ obligations:
     tested_by: [a_tool_of_the_projects_folder_answers_only_who_works_there]
   - rule: The end of an attempt in the project's folder takes out of it only what its own tool calls wrote or what was put back for it; every other changed file inside its writes, the person's edit among them, stays and is named to the Planner, in the attempt's saved work and on its files.
     tested_by: [a_stop_leaves_the_persons_edit_in_the_folder_and_names_it, a_start_after_a_stopped_attempt_continues_from_its_files]
+  - rule: >
+      What was checked is what enters the person's branch. A prepared result is applied at once
+      only when every work it takes passed all its checks on these very files; otherwise the
+      checks run on the combined files, the answer is Checking, and each work's row then says
+      applied or why it waits. One accept decides at a time, so two presses start one run.
+    tested_by: [a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_checks]
+  - rule: >
+      Only the person takes a result over checks that did not pass, by naming the newest run and
+      its commit with a reason in one line; another commit, an older or an unfinished run is
+      refused. The reason goes into the commit and stays on the work, and the task's done mark
+      then stands over what the checks came to, never over a pass.
+    tested_by: [a_result_that_fails_beside_others_waits_until_the_person_overrules_that_very_run]
+  - rule: >
+      A work that began in Autonomous enters by itself only when its checks passed on the
+      combined files, the project's policy holds, and Shadows' own rows say that it takes no
+      other work, is the reported commit, changed no test that judges it, proved every acceptance
+      item, and was not marked done over a failure. A fact that is not known keeps it waiting.
+    tested_by: [an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_proved]
+  - rule: Rejecting, deleting or taking over a work stops its agent first; a repeated command stops no newer one, and a refused rejection stops nobody.
+    tested_by: [the_person_takes_a_running_work_over_and_a_repeat_stops_no_newer_agent]
   - rule: A conflict stop sets the executor's uncommitted files aside; nothing is lost or committed, and the next Start is not refused for them.
     tested_by: [conflict_keeps_uncommitted_files]
   - rule: A conflict is the executor's report on its own attempt, never an approval; only an executor grant files it, and invalid input or paths are refused before anything is written.

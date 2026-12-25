@@ -265,6 +265,7 @@ async fn no_get_route_changes_state() {
                 "call" => "read-call".into(),
                 "command" => "never-run".into(),
                 "terminal" => "missing-terminal".into(),
+                "work" => "missing-work".into(),
                 "mockup_id" => "missing-mockup".into(),
                 "entry_id" => entry.to_string(),
                 "revision" if template.contains("/mockups/") => "1".into(),
@@ -278,7 +279,10 @@ async fn no_get_route_changes_state() {
             path.push_str("?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z");
         } else if template.ends_with("/code-where") {
             path.push_str("?topic=users");
-        } else if template == "/api/attempts/{id}/files" {
+        } else if template == "/api/attempts/{id}/files"
+            || template.ends_with("/code/file")
+            || template.ends_with("/difference")
+        {
             path.push_str("?path=src/t1.rs");
         }
         let before = observer.version().await.unwrap();
@@ -341,7 +345,9 @@ async fn no_get_route_changes_state() {
             // A command that never ran has no output, and this is no WebSocket request.
             || (template.ends_with("/runs/{command}/output") && status == 422)
             || (template.ends_with("/socket") && (status == 400 || status == 426))
-            || (template.contains("/mockups/{mockup_id}/") && status == 404);
+            || (template.contains("/mockups/{mockup_id}/") && status == 404)
+            // The project has no Git folder, so no work of it has a folder of its own.
+            || (template.starts_with("/api/works/{work}") && status == 404);
         assert!(
             (200..300).contains(&status) || not_found,
             "{path}: {status} {body}"

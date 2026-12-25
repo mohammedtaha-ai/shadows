@@ -201,6 +201,7 @@ const SESSION_OPENERS: &[(&str, &str)] = &[
         "POST",
         "/api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts",
     ),
+    ("POST", "/api/works/{work}/send-back"),
 ];
 
 #[test]

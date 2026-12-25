@@ -256,23 +256,26 @@ works:
     - 'GET /api/works/{work}/difference?path= -> Workspaces::difference (FileDifference, as the editor''s own; path as `changes` names it)'
     - 'POST /api/projects/{id}/works/prepare { works: [id] } -> Workspaces::prepare (Preparing); moves nothing of the person''s and needs no command id'
     - 'DELETE /api/works/prepared/{prepared} -> Workspaces::discard, 204; the person closed the dialog'
-    - 'POST /api/works/accept { command_id, prepared } -> Accepting'
+    - 'POST /api/works/accept { command_id, prepared, despite: { run, commit, reason }|null } -> Runs::accept, or accept_despite with despite (Accepting)'
+    - 'GET /api/works/{work}/combined-checks -> Runs::combined_checks (CombinedChecks|null, the newest)'
+    - 'POST /api/works/{work}/send-back { command_id, words } -> Runs::send_back_work (Workspace, open again); the words are the next message its agent gets; 422 for a conversation''s own work'
+    - 'POST /api/works/{work}/take-over { command_id } -> Runs::take_over (Workspace); its agent is stopped, and `folder` is where the person works'
     - 'POST /api/works/{work}/undo { command_id } -> Workspaces::undo (UndoOutcome)'
-    - 'POST /api/works/{work}/reject { command_id, include_dependents } -> { works: [id] }, every work that was rejected'
-    - 'DELETE /api/works/{work}?command_id=&accept_not_kept= -> Workspaces::delete (Deleted)'
-  later:
-    - 'POST /api/works/{work}/send-back { command_id, words } -> Workspace, open again; the words are the next message its agent gets'
-    - 'POST /api/works/{work}/take-over { command_id } -> Workspace; its agent is stopped and told, and `folder` is where the person works'
+    - 'POST /api/works/{work}/reject { command_id, include_dependents } -> Runs::reject_work, { works: [id] }, every work that was rejected; their agents are stopped'
+    - 'DELETE /api/works/{work}?command_id=&accept_not_kept= -> Runs::delete_work (Deleted); its agent is stopped first'
   shapes:
     Workspace: >
       { id, project_id, number, owner, folder, prefix, branch, base, result|null,
       result_tree|null, stands_on: [id], state, reason: Held|null, applied_commit|null,
-      deleted: Deleted|null, created_at, updated_at }. state is opening | open | ready |
+      accepted_over: { checks: [name], reason, at }|null, deleted: Deleted|null, created_at,
+      updated_at }. accepted_over is the person's word over checks that did not pass, and stays
+      when the work is undone or deleted: such a work never reads as proved. state is opening | open | ready |
       applying | applied | undone | rejected | deleted. folder is the project's folder inside
       the workspace; number counts the project's works.
     Held: >
       Why a ready result waits: { kind: "conflict", files } | { kind: "checks_not_passed",
-      checks } | { kind: "no_checks" } | { kind: "your_edits", files } | { kind: "files_in_use",
+      checks, not_run, proved_nothing } (the last two are among checks) | { kind: "checking" }
+      (its checks run now; it waits for them, not for the person) | { kind: "no_checks" } | { kind: "your_edits", files } | { kind: "files_in_use",
       files } | { kind: "policy", rule: PolicyRule } | { kind: "failed", message }. On a work
       that is opening, applying or being deleted, "failed" says why a start could not settle it.
     WorkspaceChanges: >
@@ -292,6 +295,11 @@ works:
       { kind: "applied", commit, works: [id] } | { kind: "held", reason: Held } |
       { kind: "checking" }. checking says the combined files are not the ones that were checked:
       their checks run now, and each work's own row then says applied, or ready with a reason.
+    CombinedChecks: >
+      { id, prepared, commit, tree, started_at, finished_at|null, checks: [{ work, workflow_id,
+      task, id, run, outcome, proved_nothing, exit_code|null, output, truncated }] }. A run that
+      did not pass is the only one `despite` may name, by id and commit, with a reason in one
+      line; prepare_again answers a run that is not the work's newest or is of another commit.
     UndoOutcome: '{ kind: "undone", commit|null } | { kind: "held", reason: Held }'
     Deleted: '{ files, commits, kept_ref|null }: counts of what was nowhere else, and where it is kept'
   refusals: >

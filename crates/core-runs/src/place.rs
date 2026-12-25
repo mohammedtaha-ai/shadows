@@ -256,6 +256,7 @@ impl Runs {
         if mark.is_some_and(|mark| mark.done) && works.get(id).await?.state == WorkspaceState::Open
         {
             works.send_ready(id, commit).await?;
+            self.ask_policy(attempt);
         }
         Ok(())
     }

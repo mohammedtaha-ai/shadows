@@ -50,7 +50,11 @@ path a shell command names. The page never says "isolated" alone: it says the *f
 9. **Applying is prepared aside.** The merge is made in a throwaway worktree at the project's HEAD. A
    conflict changes nothing and names the files. The combined tree gets **fresh checks**, unless it is
    byte for byte the tree that was already checked. Only then does the person's branch move, by
-   fast-forward to the prepared merge. When the person has uncommitted edits to a file it changes, Git
+   fast-forward to the prepared merge. **The person alone may take it over checks that did not pass, could
+   not run or proved nothing** (decided 2026-12-25): their word names that very run and its combined commit,
+   with a reason in one line, and is refused once the commit or the newest run is another. The reason, the time
+   and the names of the checks go into the commit and stay on the work; it reads as accepted over them for good,
+   never as proved. No agent, no policy and no setting can say it. When the person has uncommitted edits to a file it changes, Git
    refuses, nothing moves, and the files are named.
 10. **An applied result can be undone** with one revert commit, under the same protection of uncommitted
     edits.

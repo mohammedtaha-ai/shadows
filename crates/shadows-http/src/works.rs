@@ -12,7 +12,7 @@ use super::failure::{ErrorBody, WorkFailure, WorkRefusal};
 use shadows_core::workspaces::{
     Deleted, PreparedId, Preparing, UndoOutcome, Workspace, WorkspaceChanges, WorkspaceId,
 };
-use shadows_core::{FileDifference, ProjectId};
+use shadows_core::{Accepting, CombinedChecks, DespiteChecks, FileDifference, ProjectId};
 
 /// Every work of the project that had a folder of its own, in the order they were made.
 #[utoipa::path(
@@ -151,6 +151,125 @@ pub(super) async fn discard(
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct AcceptWorks {
+    /// The idempotency key.
+    command_id: String,
+    /// What `prepare` answered, as the person saw it.
+    prepared: PreparedId,
+    /// Null for a result whose checks pass. The person's word over one named run that did not.
+    #[serde(default)]
+    #[schema(required)]
+    despite: Option<DespiteChecks>,
+}
+
+/// Takes a prepared result into the person's branch. When its files together are not the very
+/// ones that passed the checks, these run first: the answer is then `checking`, and each work's
+/// own row says what became of it.
+#[utoipa::path(
+    post, path = "/api/works/accept", tag = "works", operation_id = "accept_works",
+    request_body = AcceptWorks,
+    responses(
+        (status = 200, body = Accepting),
+        (status = 404, description = "no such prepared result or run", body = ErrorBody),
+        (status = 409, description = "refused, with nothing changed; an `ErrorBody` when it is \
+                                      COMMAND_CONFLICT", body = WorkRefusal),
+        (
+            status = 422,
+            description = "INVALID_COMMAND: no reason in one line",
+            body = ErrorBody,
+        ),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn accept(
+    State(s): State<AppState>,
+    Json(body): Json<AcceptWorks>,
+) -> Result<Json<Accepting>, WorkFailure> {
+    let (runs, id) = (s.core.runs(), body.prepared);
+    let accepting = match body.despite {
+        None => runs.accept(body.command_id, &id).await?,
+        Some(despite) => runs.accept_despite(body.command_id, &id, despite).await?,
+    };
+    Ok(Json(accepting))
+}
+
+/// The newest run of a work's checks on files combined with others; null when there was none.
+#[utoipa::path(
+    get, path = "/api/works/{work}/combined-checks", tag = "works",
+    operation_id = "work_combined_checks",
+    params(("work" = WorkspaceId, Path, description = "The work")),
+    responses(
+        (status = 200, body = Option<CombinedChecks>),
+        (status = 404, description = "no such work", body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn combined_checks(
+    State(s): State<AppState>,
+    Path(work): Path<WorkspaceId>,
+) -> Result<Json<Option<CombinedChecks>>, WorkFailure> {
+    Ok(Json(s.core.runs().combined_checks(&work).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SendBackWork {
+    /// The idempotency key.
+    command_id: String,
+    /// What the person wants changed: the next message its agent gets.
+    words: String,
+}
+
+/// Sends a finished work back to its agent, which goes on in the same folder.
+#[utoipa::path(
+    post, path = "/api/works/{work}/send-back", tag = "works", operation_id = "send_back_work",
+    params(("work" = WorkspaceId, Path, description = "The work")),
+    request_body = SendBackWork,
+    responses(
+        (status = 200, description = "The work, open again", body = Workspace),
+        (status = 404, description = "no such work", body = ErrorBody),
+        (status = 409, description = "refused, with nothing changed; an `ErrorBody` when it is \
+                                      COMMAND_CONFLICT", body = WorkRefusal),
+        (
+            status = 422,
+            description = "INVALID_COMMAND: a conversation's own work",
+            body = ErrorBody,
+        ),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn send_back(
+    State(s): State<AppState>,
+    Path(work): Path<WorkspaceId>,
+    Json(body): Json<SendBackWork>,
+) -> Result<Json<Workspace>, WorkFailure> {
+    let runs = s.core.runs();
+    let sent = runs.send_back_work(body.command_id, &work, body.words);
+    Ok(Json(sent.await?))
+}
+
+/// Leaves a work to the person: its agent is stopped, and `folder` is where they go on.
+#[utoipa::path(
+    post, path = "/api/works/{work}/take-over", tag = "works", operation_id = "take_over_work",
+    params(("work" = WorkspaceId, Path, description = "The work")),
+    request_body = WorkCommand,
+    responses(
+        (status = 200, body = Workspace),
+        (status = 404, description = "no such work", body = ErrorBody),
+        (status = 409, description = "it ended already; an `ErrorBody` when it is \
+                                      COMMAND_CONFLICT", body = WorkRefusal),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn take_over(
+    State(s): State<AppState>,
+    Path(work): Path<WorkspaceId>,
+    Json(body): Json<WorkCommand>,
+) -> Result<Json<Workspace>, WorkFailure> {
+    let runs = s.core.runs();
+    Ok(Json(runs.take_over(body.command_id, &work).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
 pub(super) struct WorkCommand {
     /// The idempotency key.
     command_id: String,
@@ -193,7 +312,7 @@ pub(super) struct RejectedWorks {
     works: Vec<WorkspaceId>,
 }
 
-/// The person's no. It deletes nothing.
+/// The person's no. Its agent is stopped, and nothing is deleted.
 #[utoipa::path(
     post, path = "/api/works/{work}/reject", tag = "works", operation_id = "reject_work",
     params(("work" = WorkspaceId, Path, description = "The work")),
@@ -211,8 +330,8 @@ pub(super) async fn reject(
     Path(work): Path<WorkspaceId>,
     Json(body): Json<RejectWork>,
 ) -> Result<Json<RejectedWorks>, WorkFailure> {
-    let service = s.core.workspaces();
-    let works = service.reject(body.command_id, &work, body.include_dependents);
+    let runs = s.core.runs();
+    let works = runs.reject_work(body.command_id, &work, body.include_dependents);
     let works = works.await?;
     Ok(Json(RejectedWorks { works }))
 }
@@ -227,8 +346,8 @@ pub(super) struct DeleteWork {
     accept_not_kept: bool,
 }
 
-/// Removes the work's folder and branch. What was nowhere else is kept under a reference of
-/// the repository, which the answer names.
+/// Stops the work's agent and removes its folder and branch. What was nowhere else is kept
+/// under a reference of the repository, which the answer names.
 #[utoipa::path(
     delete, path = "/api/works/{work}", tag = "works", operation_id = "delete_work",
     params(("work" = WorkspaceId, Path, description = "The work"), DeleteWork),
@@ -245,7 +364,7 @@ pub(super) async fn delete(
     Path(work): Path<WorkspaceId>,
     Query(q): Query<DeleteWork>,
 ) -> Result<Json<Deleted>, WorkFailure> {
-    let works = s.core.workspaces();
-    let deleted = works.delete(q.command_id, &work, q.accept_not_kept);
+    let runs = s.core.runs();
+    let deleted = runs.delete_work(q.command_id, &work, q.accept_not_kept);
     Ok(Json(deleted.await?))
 }
