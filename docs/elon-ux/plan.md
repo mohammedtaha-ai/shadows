@@ -1,0 +1,108 @@
+# Elon experience: implementation plan
+
+> **For agentic workers:** superpowers:subagent-driven-development. One agent per task, tests first
+> (superpowers:test-driven-development), then an independent reviewer. The coordinator alone edits
+> `docs/elon-ux/STATUS.md`.
+
+**Goal:** a state the person can trust, agents that work apart from their files by default, and screens built
+on both, in Arabic and English.
+
+**Architecture:** the existing modular monolith and React client. New reads compose in `ProjectState`; worktrees
+get one leaf service, `core-workspaces`; Runs uses it. The web shows Core's answer and copies no rule.
+
+**Specs:** [work-modes-design.md](work-modes-design.md), and this file's task sections.
+
+## Global constraints
+
+- Work only in `E:\projects\elon\.worktrees\elon-ux`, branch `feature/elon-ux-isolation`. Never push, merge, publish,
+  install, or touch `E:\projects\elon`, `.worktrees\next`, ports 4318, 4329, 4331, 5173, 5188, or a process you did
+  not start. No real account, key, paid API or download. Cargo runs with `--offline`.
+- Memory is tight (about 3 GB free). Cargo: `nice -n 15 cargo … --offline -j 4`, one command at a time; another
+  agent's build holds the lock and yours waits, which is normal. Web tests: one file or folder at a time with
+  `npx vitest run --maxWorkers=2 <path>`; never the whole suite unless told to.
+- Files are edited with the Read/Edit/Write tools, never by shell. UTF-8, no BOM.
+- Follow `CLAUDE.md` in the root: owners, contracts, tests that earn their place, comments that say why.
+- Never weaken, skip or delete a test to pass. A test that states behaviour this plan changes is changed with it,
+  and the report says so.
+- Each task ends with a local commit of its own files only: `git add -- <new files>` then
+  `git commit --only -m "<type(scope): subject>" -- <exact paths>`, ending with the line
+  `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Retry on an index lock; never delete one. No
+  personal path, name or research evidence in a commit.
+- Every string a person reads exists in Arabic and English. Arabic is simple and short. Times and numbers come
+  from data; nothing is estimated or invented. A read that failed says so and never looks empty.
+- Never call a mode or a guarantee working before its test passes.
+
+## Review focus
+
+1. A person's uncommitted edit is in the way at every step (start, stop, apply, undo, delete): it survives.
+2. The daemon dies between two writes (worktree made but no row; branch moved but not recorded).
+3. A read is slow or fails: the page says "not read yet", never "nothing".
+4. A path with Arabic letters, spaces, or over 200 characters, on Windows.
+5. The same button twice, or two windows at once.
+
+## Tasks
+
+### S1. Where everything stands (Core)
+
+Owner: `crates/project-state`. Route `GET /api/standing` → `Standing`. One bounded read per part: a part that errors
+or passes 2 seconds is listed in `unread`, and the rest is served.
+
+```rust
+pub struct Standing { pub read_at: i64, pub projects: Vec<ProjectStanding>, pub unread: Vec<UnreadPart> } // unread: parts that are not one project's
+pub struct ProjectStanding { pub project_id: ProjectId, pub title: String, pub assistant: bool,
+    pub waiting: Vec<Waiting>, pub working: Vec<Working>, pub stopped: Vec<Stopped>, pub older_stopped: u32, pub unread: Vec<UnreadPart> }
+pub struct UnreadPart { pub part: StandingPart, pub reason: String }            // part: permissions|questions|proposals|plans|turns|runs
+pub struct Waiting { pub kind: WaitingKind, pub title: String, pub agent: Option<String>, pub since: i64, pub at: Place }
+// WaitingKind: permission | question | vision | map | roadmap | decision | plan | conflict
+pub struct Working { pub at: Place, pub title: String, pub agent: String, pub started_at: i64, pub last_sign_at: i64,
+    pub doing: Option<String>, pub queued: u32, pub quiet: bool }                // doing: the open tool's title
+pub struct Stopped { pub at: Place, pub title: String, pub agent: String, pub how: StoppedHow, pub cause: StopCause,
+    pub reason: Option<String>, pub resets_at: Option<i64>, pub ended_at: i64 }  // how: failed|interrupted; cause: sign_in|limit|restart|no_commit|other
+pub struct Place { pub thread_id: Option<ThreadId>, pub workflow_id: Option<WorkflowId>, pub version: Option<u32>,
+    pub task: Option<u32>, pub attempt_id: Option<AttemptId>, pub request_id: Option<String>, pub item_id: Option<String> }
+```
+
+Rules: a turn is `working` while its operation is Pending or Running, unless it holds a permission or an unanswered
+question, which is `waiting`. `quiet` when nothing was heard for 5 minutes and no tool is open, or an open tool is older
+than 15 minutes. A question counts while unanswered and no later message of the person is in its thread. A plan counts
+when its latest version is a Draft with no blocker and its author's thread is not working. `stopped` is a thread whose
+latest turn Failed or was Interrupted, and a task not done whose latest attempt failed or was interrupted, in the last
+14 days; older ones are only counted. A turn the person cancelled is not `stopped`. The AYLUL project is included, marked
+`assistant`. The project stream reports a turn that starts and a question asked or answered, so the web refreshes.
+
+### S2. Readiness and permissions (Core)
+
+- Real sign-in state per harness, asked of the CLI: `signed_in | signed_out | unknown`, on its own route, never on the
+  harness list, which must stay fast.
+- A held permission carries its project, the agent's own description of the action, the reason it was asked, the tool kind
+  and the paths it names, when the adapter sends them.
+- Lasting approvals ("don't ask again") are listed per project from where Claude Code keeps them, and one can be
+  withdrawn. Only entries under `permissions.allow` of the project's local settings file are changed; the rest of the file is kept.
+
+### S3. Who wrote it (Core)
+
+- A file whose content did not change is not a change. A turn is never started by Shadows to ask about files that a
+  person, another conversation, or Shadows' own checks may have written; when the writer is unknown the message says
+  "unknown", and it waits for the next turn instead of starting one.
+- In the shared folder (Direct), stopping an executor sets aside only files its own tool calls wrote. Others stay and are named.
+
+### S4. `core-workspaces` (Core, new leaf crate)
+
+Worktrees, their states, applying, undoing, rejecting, deleting, recovery; settings, permissions and policy. Rules and
+states in the spec. Depends on `core-db` and `shadows-process` only.
+
+### S5. Runs in workspaces (Core)
+
+Start, stop, report, checks, done, recovery and the Planner's reads use the workspace of the work. Then conversations.
+
+### W1. The conversation tells the truth (web)
+Why a turn stopped and what to do next, when a limit ends, drafts that survive a reload, focus that stays, what a permission grants.
+
+### W2. Foundations (web)
+Contrast, focus ring, box border, reduced motion, mixed Arabic, reads that hid their failure.
+
+### W3. Start, Today and marks on every row (web), on S1
+### W4. Modes, review of a work, accept, reject, take over (web), on S5
+### W5. Project desk: files, branch, changes, open in the editor (web and Core)
+### A1. AYLUL reads the standing, with sources, for projects the person chose (Core and web)
+### R1. Independent review, full gate, trial instance, morning report
