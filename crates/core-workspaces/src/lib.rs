@@ -31,15 +31,17 @@ mod reject;
 mod seam;
 mod settings;
 mod store;
+mod take_over;
 mod undo;
 
+pub use apply::Despite;
 pub use error::WorkspacesError;
 pub use model::{
-    ApplyOutcome, ChangedFile, Deleted, FileChange, Held, Opened, Prepared, PreparedId, Preparing,
-    Recovered, UndoOutcome, WorkOwner, Workspace, WorkspaceChanges, WorkspaceCommit, WorkspaceId,
-    WorkspaceState, Writer, WrittenFile,
+    AcceptedOver, ApplyOutcome, ChangedFile, Deleted, FileChange, Held, Opened, Prepared,
+    PreparedId, Preparing, Recovered, UndoOutcome, WorkOwner, Workspace, WorkspaceChanges,
+    WorkspaceCommit, WorkspaceId, WorkspaceState, Writer, WrittenFile,
 };
-pub use policy::{CheckFact, Facts, Judgment, Policy, PolicyRule, SavedPolicy};
+pub use policy::{CheckEnd, CheckFact, Facts, Judged, Judgment, Policy, PolicyRule, SavedPolicy};
 #[cfg(feature = "test-support")]
 pub use seam::{Pause, Step};
 pub use settings::{
@@ -110,7 +112,7 @@ impl Workspaces {
     }
 
     /// The works of every project that wait for the person: those with a result, and those that
-    /// Shadows stopped half way, which carry the reason.
+    /// Shadows stopped half way, which carry the reason. One whose checks run now waits for them.
     pub async fn waiting(&self) -> Result<Vec<Workspace>, WorkspacesError> {
         self.inner.store.waiting().await
     }

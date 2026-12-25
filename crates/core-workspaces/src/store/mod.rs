@@ -18,7 +18,7 @@ pub(crate) use settings::ProjectColumn;
 
 const COLUMNS: &str = "id, project_id, number, owner_kind, owner_key, repository, project_top, \
     prefix, top, branch, base, result, result_tree, state, reason_json, applied_commit, \
-    deleting_json, kept_ref, kept_files, kept_commits, created_at, updated_at";
+    accepted_over_json, deleting_json, kept_ref, kept_files, kept_commits, created_at, updated_at";
 
 /// Commands of one project share a scope: an id used for one is refused for another.
 const PROJECT: &str = "Project";
@@ -87,9 +87,15 @@ impl Store {
         let state: String = row.get("state");
         let (kind, key): (String, String) = (row.get("owner_kind"), row.get("owner_key"));
         let (top, prefix): (String, String) = (row.get("top"), row.get("prefix"));
-        let folder = std::path::Path::new(&top).join(prefix.trim_end_matches('/'));
+        // Never ending in a separator, as `join("")` leaves it: an agent's program names its own
+        // records of the work after this text, and Shadows finds them by it.
+        let folder = match prefix.trim_end_matches('/') {
+            "" => std::path::PathBuf::from(&top),
+            inside => std::path::Path::new(&top).join(inside),
+        };
         let state = WorkspaceState::parse(&state).ok_or_else(|| unreadable("state"))?;
         let reason: Option<String> = row.get("reason_json");
+        let over: Option<String> = row.get("accepted_over_json");
         Ok(Workspace {
             id,
             project_id: ProjectId::from_recorded(row.get("project_id")),
@@ -108,6 +114,7 @@ impl Store {
             state,
             reason: reason.map(|text| serde_json::from_str(&text)).transpose()?,
             applied_commit: row.get("applied_commit"),
+            accepted_over: over.map(|text| serde_json::from_str(&text)).transpose()?,
             deleted: (state == WorkspaceState::Deleted).then(|| Deleted {
                 files: row.get("kept_files"),
                 commits: row.get("kept_commits"),
@@ -155,10 +162,19 @@ impl Store {
     }
 
     /// The works of every project that wait for the person: a result, and one that Shadows
-    /// stopped half way, which carries its reason.
+    /// stopped half way, which carries its reason. Not one whose checks run now.
     pub(crate) async fn waiting(&self) -> Result<Vec<Workspace>, WorkspacesError> {
-        let waits = "WHERE state = 'ready' OR reason_json IS NOT NULL ORDER BY project_id, number";
+        let waits = "WHERE (state = 'ready' OR reason_json IS NOT NULL)
+              AND COALESCE(json_extract(reason_json, '$.kind'), '') != 'checking'
+              ORDER BY project_id, number";
         self.select(waits, &[]).await
+    }
+
+    /// The works whose checks an earlier daemon was running.
+    pub(crate) async fn checking(&self) -> Result<Vec<Workspace>, WorkspacesError> {
+        let checking = "WHERE json_extract(reason_json, '$.kind') = 'checking'
+              ORDER BY project_id, number";
+        self.select(checking, &[]).await
     }
 
     pub(crate) async fn of_project(
@@ -414,6 +430,34 @@ impl Store {
                     .await?;
                     Self::tell(conn, &id).await?;
                     Ok(Self::record(conn, &ctx, project, id.as_str()).await?)
+                })
+            })
+            .await
+    }
+
+    /// Records that the person took a work over, for one command.
+    pub(crate) async fn take_over(
+        &self,
+        ctx: &CommandContext,
+        work: &Workspace,
+    ) -> Result<(), WorkspacesError> {
+        let (ctx, work) = (ctx.clone(), work.clone());
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    let project = work.project_id.as_str();
+                    let done = CommandContext::classify(conn, &ctx, PROJECT, project).await?;
+                    if done.is_some() {
+                        return Ok(());
+                    }
+                    if !work.state.live() {
+                        return Err(WorkspacesError::WrongState {
+                            found: work.state,
+                            wanted: "taken over",
+                        });
+                    }
+                    Self::tell(conn, &work.id).await?;
+                    Ok(Self::record(conn, &ctx, project, work.id.as_str()).await?)
                 })
             })
             .await

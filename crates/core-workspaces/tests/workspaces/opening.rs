@@ -30,6 +30,8 @@ async fn a_work_gets_its_own_folder_and_the_person_is_told_what_is_not_in_it() {
     assert_eq!(work.state, WorkspaceState::Open);
     assert_eq!(work.base, world.head());
     assert!(folder.starts_with(world.root()), "{}", folder.display());
+    // An agent's program names its transcript after this text, so one more separator loses it.
+    assert!(!work.folder.ends_with(['/', '\\']), "{}", work.folder);
     assert_eq!(read(folder, "a.txt"), "a.txt one\na.txt two\n");
     // Copied because the person named it and Git ignores it; `a.txt` is not ignored.
     assert_eq!(read(folder, ".env"), "SECRET=1\n");

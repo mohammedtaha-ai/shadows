@@ -26,11 +26,8 @@ impl Workspaces {
             if let Some(done) = store.replay(&ctx, &work.project_id).await? {
                 return Ok(serde_json::from_str(&done)?);
             }
-            let works = this.above(&id).await?.into_iter();
-            let mut works: Vec<WorkspaceId> = works
-                .filter(|other| other.state.live())
-                .map(|other| other.id)
-                .collect();
+            let works = this.live_above(&id).await?.into_iter();
+            let mut works: Vec<WorkspaceId> = works.map(|other| other.id).collect();
             if !works.is_empty() && !include_dependents {
                 return Err(WorkspacesError::StoodOn { works });
             }
@@ -39,6 +36,13 @@ impl Workspaces {
             Ok(works)
         })
         .await
+    }
+
+    /// The works still going on that stand on `id`: a rejection of it names them.
+    pub async fn live_above(&self, id: &WorkspaceId) -> Result<Vec<Workspace>, WorkspacesError> {
+        let mut works = self.above(id).await?;
+        works.retain(|work| work.state.live());
+        Ok(works)
     }
 
     /// Every work that stands on `id`, directly or through another, the oldest first.

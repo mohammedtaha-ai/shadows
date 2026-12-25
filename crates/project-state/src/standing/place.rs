@@ -467,8 +467,11 @@ impl Placed {
                         agent: Some(EXECUTOR.into()),
                         since,
                         blocks_agent: needed,
-                        held: (!failed.is_empty())
-                            .then_some(Held::ChecksNotPassed { checks: failed }),
+                        held: (!failed.is_empty()).then_some(Held::ChecksNotPassed {
+                            checks: failed,
+                            not_run: vec![],
+                            proved_nothing: vec![],
+                        }),
                         at,
                     });
                     continue;

@@ -8,8 +8,8 @@ use core_projects::ProjectId;
 
 use crate::error::WorkspacesError;
 use crate::git::{Git, GitError, Merged};
-use crate::model::WorkspaceState;
-use crate::model::{Held, Prepared, PreparedId, Preparing, ProjectFolder, WorkspaceId};
+use crate::model::{ChangedFile, Held, Prepared, PreparedId, Preparing};
+use crate::model::{ProjectFolder, WorkspaceId, WorkspaceState};
 use crate::seam::Step;
 use crate::store::{Move, MoveKind, MoveState, MoveStep};
 use crate::{Workspaces, short};
@@ -17,6 +17,21 @@ use crate::{Workspaces, short};
 /// The reference that keeps a prepared commit while nothing else holds it.
 pub(crate) fn prepared_ref(id: &PreparedId) -> String {
     format!("refs/shadows/prepared/{id}")
+}
+
+impl Prepared {
+    fn of(moving: Move, files: Vec<ChangedFile>) -> Self {
+        Self {
+            takes: moving.works(),
+            id: moving.id,
+            project_id: moving.project_id,
+            branch: moving.branch,
+            head: moving.head,
+            commit: moving.commit,
+            tree: moving.tree,
+            files,
+        }
+    }
 }
 
 impl Workspaces {
@@ -56,11 +71,12 @@ impl Workspaces {
                 let work = this.take_up(&work).await?;
                 let result = work.result.clone().unwrap_or_default();
                 if git.reaches(&commit, &result).await? {
-                    let (work, commit) = (work.id, None);
+                    let (work, commit, over) = (work.id, None, None);
                     steps.push(MoveStep {
                         work,
                         result,
                         commit,
+                        over,
                     });
                     continue;
                 }
@@ -86,6 +102,7 @@ impl Workspaces {
                     work: work.id,
                     result,
                     commit: Some(commit.clone()),
+                    over: None,
                 });
             }
             let new = Move {
@@ -117,19 +134,22 @@ impl Workspaces {
                 }
             }
             Ok(Preparing::Ready {
-                prepared: Prepared {
-                    id: new.id,
-                    project_id: new.project_id,
-                    branch: new.branch,
-                    head: new.head,
-                    commit: new.commit,
-                    tree: new.tree,
-                    takes,
-                    files,
-                },
+                prepared: Prepared::of(new, files),
             })
         })
         .await
+    }
+
+    /// A combined result that still waits to be applied.
+    pub async fn prepared(&self, id: &PreparedId) -> Result<Prepared, WorkspacesError> {
+        let moving = self.inner.store.get_move(id).await?;
+        if moving.state != MoveState::Prepared || moving.kind != MoveKind::Apply {
+            let why = "it is not waiting any more".to_string();
+            return Err(WorkspacesError::PrepareAgain(why));
+        }
+        let git = self.git(&moving.project_top);
+        let files = git.changed(&moving.head, &moving.commit).await?;
+        Ok(Prepared::of(moving, files))
     }
 
     /// Records a move before it is made, and keeps its commit from Git's own cleaning.
@@ -191,6 +211,21 @@ impl Workspaces {
             };
             this.carry_into(&project, &folder).await?;
             Ok(folder)
+        })
+        .await
+    }
+
+    /// Its checks are over: the folder `prepared_folder` made goes, the result stays.
+    pub async fn leave_folder(&self, id: &PreparedId) -> Result<(), WorkspacesError> {
+        let (this, id) = (self.clone(), id.clone());
+        Self::whole(async move {
+            let moving = this.inner.store.get_move(&id).await?;
+            let _lock = this.lock(&moving.repository).await;
+            let moving = this.inner.store.get_move(&id).await?;
+            match &moving.folder {
+                Some(folder) => this.drop_folder(&moving, folder).await,
+                None => Ok(()),
+            }
         })
         .await
     }

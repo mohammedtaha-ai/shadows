@@ -83,6 +83,7 @@ impl Workspaces {
                     work: id,
                     result: work.result.clone().unwrap_or_default(),
                     commit: Some(applied),
+                    over: None,
                 }],
                 new_folders: Vec::new(),
                 folder: None,

@@ -160,8 +160,19 @@ pub enum Held {
         files: Vec<String>,
     },
     ChecksNotPassed {
+        /// Every check that did not pass, those of the next two lists among them.
         checks: Vec<String>,
+        /// The ones that could not run.
+        #[serde(default)]
+        #[schema(required)]
+        not_run: Vec<String>,
+        /// The ones that ended well and judged nothing.
+        #[serde(default)]
+        #[schema(required)]
+        proved_nothing: Vec<String>,
     },
+    /// Its checks run now on the combined files. It waits for them, not for the person.
+    Checking,
     NoChecks,
     /// The person has uncommitted work in files the result changes.
     YourEdits {
@@ -177,6 +188,16 @@ pub enum Held {
     Failed {
         message: String,
     },
+}
+
+/// A result the person accepted although checks did not pass on it. It stays so for good.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = WorkAcceptedOver)]
+pub struct AcceptedOver {
+    /// The checks that did not pass on the combined files.
+    pub checks: Vec<String>,
+    pub reason: String,
+    pub at: String,
 }
 
 /// What a deleted workspace held that was nowhere else.
@@ -220,6 +241,9 @@ pub struct Workspace {
     /// The commit that holds the result in the person's branch.
     #[schema(required)]
     pub applied_commit: Option<String>,
+    /// Checks did not pass on it, and the person accepted it all the same.
+    #[schema(required)]
+    pub accepted_over: Option<AcceptedOver>,
     #[schema(required)]
     pub deleted: Option<Deleted>,
     pub created_at: String,

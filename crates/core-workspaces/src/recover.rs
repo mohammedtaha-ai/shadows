@@ -7,6 +7,9 @@ use crate::error::WorkspacesError;
 use crate::model::{Held, Recovered, Workspace, WorkspaceId, WorkspaceState};
 use crate::store::MoveState;
 
+/// What a work whose checks a stop cut short says until somebody accepts it again.
+const CHECKS_STOPPED: &str = "Shadows stopped while its checks ran, so nothing was applied";
+
 impl Workspaces {
     /// Called once at a start, before anything else here: a result prepared before it has
     /// nobody waiting for it and is let go. One that cannot be settled now, such as on a drive
@@ -41,6 +44,10 @@ impl Workspaces {
                     Ok(false) => found.taken_back.push(id),
                     Err(error) => found.failed.push(this.left(id, &error).await),
                 }
+            }
+            for work in store.checking().await? {
+                let message = CHECKS_STOPPED.to_string();
+                this.hold(&work.id, Held::Failed { message }).await?;
             }
             for moving in store.left_prepared().await? {
                 let _lock = this.lock(&moving.repository).await;

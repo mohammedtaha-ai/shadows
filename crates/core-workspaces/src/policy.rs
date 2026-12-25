@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::model::{Held, Prepared};
+use crate::model::{Held, Prepared, WorkspaceId};
 use crate::paths::{Met, Patterns};
 
 /// Sensitive whatever the person adds: secrets, keys and certificates, what runs in CI, and
@@ -153,12 +153,91 @@ pub enum PolicyRule {
     Dependencies {
         path: String,
     },
+    /// Nobody can say how the work was judged, so nothing vouches for it.
+    NotKnown,
+    /// It would bring works that wait for the person themselves.
+    TakesOthers {
+        works: Vec<WorkspaceId>,
+    },
+    /// The result is not the commit that was reported: somebody went on from there.
+    ChangedAfterReport,
+    /// Acceptance items that no check proved.
+    Unproven {
+        items: Vec<String>,
+    },
+    /// The worker changed tests that judge its own work.
+    TestsChanged {
+        paths: Vec<String>,
+    },
+    /// It was marked done, with a reason, over a check that did not pass.
+    DoneOverFailure,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+/// How a check ended, for whoever asks whether it vouches for a result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckEnd {
+    Passed,
+    Failed,
+    /// It could not run.
+    NotRun,
+    /// It ended well and judged nothing.
+    ProvedNothing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckFact {
     pub name: String,
-    pub passed: bool,
+    pub end: CheckEnd,
+}
+
+impl Held {
+    /// How `checks` keep a result waiting; none when every one of them passed.
+    pub fn of_checks(checks: &[CheckFact]) -> Option<Self> {
+        let named = |wanted: fn(CheckEnd) -> bool| -> Vec<String> {
+            let found = checks.iter().filter(|check| wanted(check.end));
+            found.map(|check| check.name.clone()).collect()
+        };
+        let not_passed = named(|end| end != CheckEnd::Passed);
+        (!not_passed.is_empty()).then(|| Self::ChecksNotPassed {
+            checks: not_passed,
+            not_run: named(|end| end == CheckEnd::NotRun),
+            proved_nothing: named(|end| end == CheckEnd::ProvedNothing),
+        })
+    }
+}
+
+/// How the work behind a result was judged done.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Judged {
+    /// The works that come with it and may not apply by themselves.
+    pub others: Vec<WorkspaceId>,
+    pub changed_after_report: bool,
+    /// The acceptance items no passed check proves.
+    pub unproven: Vec<String>,
+    /// The tests that judge it and that its worker changed.
+    pub tests_changed: Vec<String>,
+    pub done_over_failure: bool,
+}
+
+impl Judged {
+    fn rule(&self) -> Option<PolicyRule> {
+        if !self.others.is_empty() {
+            let works = self.others.clone();
+            return Some(PolicyRule::TakesOthers { works });
+        }
+        if self.changed_after_report {
+            return Some(PolicyRule::ChangedAfterReport);
+        }
+        if self.done_over_failure {
+            return Some(PolicyRule::DoneOverFailure);
+        }
+        if !self.tests_changed.is_empty() {
+            let paths = self.tests_changed.clone();
+            return Some(PolicyRule::TestsChanged { paths });
+        }
+        let items = self.unproven.clone();
+        (!items.is_empty()).then_some(PolicyRule::Unproven { items })
+    }
 }
 
 /// What is true of a result, for a policy to judge.
@@ -171,11 +250,13 @@ pub struct Facts {
     pub binaries: Vec<String>,
     /// The checks that ran on this very tree.
     pub checks: Vec<CheckFact>,
+    /// None when it is not known, and then the result waits.
+    pub judged: Option<Judged>,
 }
 
 impl Facts {
     /// The facts of a prepared result, with the checks that ran on its tree.
-    pub fn of(prepared: &Prepared, checks: Vec<CheckFact>) -> Self {
+    pub fn of(prepared: &Prepared, checks: Vec<CheckFact>, judged: Option<Judged>) -> Self {
         let lines = |file: &crate::ChangedFile| file.added.zip(file.removed);
         Self {
             files: prepared.files.iter().map(|f| f.path.clone()).collect(),
@@ -186,6 +267,7 @@ impl Facts {
                 .map(|file| file.path.clone())
                 .collect(),
             checks,
+            judged,
         }
     }
 }
@@ -318,21 +400,25 @@ impl SavedPolicy {
             let reason = Held::NoChecks;
             return Judgment::Waits { reason };
         }
-        let checks: Vec<String> = (facts.checks.iter())
-            .filter(|check| !check.passed)
-            .map(|check| check.name.clone())
-            .collect();
-        if !checks.is_empty() {
-            let reason = Held::ChecksNotPassed { checks };
+        if let Some(reason) = Held::of_checks(&facts.checks) {
             return Judgment::Waits { reason };
         }
-        Judgment::Allowed
+        let rule = match &facts.judged {
+            Some(judged) => judged.rule(),
+            None => Some(PolicyRule::NotKnown),
+        };
+        match rule {
+            Some(rule) => Judgment::Waits {
+                reason: Held::Policy { rule },
+            },
+            None => Judgment::Allowed,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CheckFact, Facts, Judgment, Policy, PolicyRule, SavedPolicy};
+    use super::{CheckEnd, CheckFact, Facts, Judged, Judgment, Policy, PolicyRule, SavedPolicy};
     use crate::model::Held;
 
     fn policy() -> Policy {
@@ -351,8 +437,9 @@ mod tests {
             binaries: Vec::new(),
             checks: vec![CheckFact {
                 name: "tests".into(),
-                passed: true,
+                end: CheckEnd::Passed,
             }],
+            judged: Some(Judged::default()),
         }
     }
 
@@ -415,15 +502,54 @@ mod tests {
     }
 
     #[test]
+    fn a_result_nothing_vouches_for_waits() {
+        let judged = |change: fn(&mut Judged)| {
+            let mut found = facts(&["src/a.rs"]);
+            change(found.judged.as_mut().unwrap());
+            rule(policy(), &found)
+        };
+        let named = || vec!["one".to_string()];
+        let (items, paths) = (named(), named());
+        assert_eq!(
+            judged(|j| j.unproven.push("one".into())),
+            PolicyRule::Unproven { items }
+        );
+        let changed = judged(|j| j.tests_changed.push("one".into()));
+        assert_eq!(changed, PolicyRule::TestsChanged { paths });
+        assert_eq!(
+            judged(|j| j.done_over_failure = true),
+            PolicyRule::DoneOverFailure
+        );
+        let after = judged(|j| j.changed_after_report = true);
+        assert_eq!(after, PolicyRule::ChangedAfterReport);
+        let others = judged(|j| {
+            j.others
+                .push(crate::WorkspaceId::from_recorded("one".into()))
+        });
+        assert!(matches!(others, PolicyRule::TakesOthers { works } if works.len() == 1));
+        let mut unknown = facts(&["src/a.rs"]);
+        unknown.judged = None;
+        assert_eq!(rule(policy(), &unknown), PolicyRule::NotKnown);
+    }
+
+    #[test]
     fn checks_size_and_dependencies_each_keep_it_waiting() {
         let mut none = facts(&["src/a.rs"]);
         none.checks.clear();
         assert_eq!(waits(policy(), &none), Held::NoChecks);
 
         let mut failed = facts(&["src/a.rs"]);
-        failed.checks[0].passed = false;
-        let checks = vec!["tests".to_string()];
-        assert_eq!(waits(policy(), &failed), Held::ChecksNotPassed { checks });
+        failed.checks[0].end = CheckEnd::Failed;
+        let (name, end) = ("types".to_string(), CheckEnd::NotRun);
+        failed.checks.push(CheckFact { name, end });
+        let (name, end) = ("empty".to_string(), CheckEnd::ProvedNothing);
+        failed.checks.push(CheckFact { name, end });
+        let wanted = Held::ChecksNotPassed {
+            checks: vec!["tests".into(), "types".into(), "empty".into()],
+            not_run: vec!["types".into()],
+            proved_nothing: vec!["empty".into()],
+        };
+        assert_eq!(waits(policy(), &failed), wanted);
 
         let many = facts(&["a", "b", "c", "d"]);
         let (files, limit) = (4, 3);

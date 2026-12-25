@@ -6,13 +6,15 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-use core_db::CommandContext;
+use core_db::{CommandContext, Storage};
+use serde::Serialize;
 
 use crate::Workspaces;
 use crate::error::WorkspacesError;
 use crate::folder;
 use crate::git::{Change, Entry, Git};
-use crate::model::{ApplyOutcome, Held, PreparedId};
+use crate::model::{AcceptedOver, ApplyOutcome, Held, PreparedId, WorkspaceId};
+use crate::prepare::prepared_ref;
 use crate::seam::Step;
 use crate::store::{Move, MoveKind, MoveState};
 
@@ -59,6 +61,36 @@ pub(crate) fn touched(changes: &[Change]) -> Vec<Touched<'_>> {
         .collect()
 }
 
+/// The person's word over checks that did not pass on a prepared result.
+#[derive(Debug, Clone, Serialize)]
+pub struct Despite {
+    /// Why it is taken all the same, in one line.
+    pub reason: String,
+    /// The checks that did not pass, by the work they judge.
+    pub checks: Vec<(WorkspaceId, Vec<String>)>,
+}
+
+/// The longest reason that fits a line of a commit's record.
+const REASON: usize = 300;
+
+impl Despite {
+    /// Refused without a reason, or without a check it is over.
+    fn checked(mut self) -> Result<Self, WorkspacesError> {
+        let invalid = |why: &str| Err(WorkspacesError::Invalid(why.into()));
+        self.reason = self.reason.trim().to_string();
+        if self.reason.is_empty() {
+            return invalid("say why it is accepted over its checks");
+        }
+        if self.reason.chars().any(char::is_control) || self.reason.chars().count() > REASON {
+            return invalid("the reason is one line of at most 300 characters");
+        }
+        if self.checks.iter().all(|(_, checks)| checks.is_empty()) {
+            return invalid("no check stands against it");
+        }
+        Ok(self)
+    }
+}
+
 impl Workspaces {
     /// Moves the person's branch to a prepared result. Refused when the branch is not where it
     /// was then. Held, with nothing changed, when the person's uncommitted work or another
@@ -70,6 +102,29 @@ impl Workspaces {
     ) -> Result<ApplyOutcome, WorkspacesError> {
         let params = serde_json::json!({ "prepared": id });
         let ctx = CommandContext::user(command, "workspace.apply", params);
+        self.apply_as(ctx, id, None).await
+    }
+
+    /// `apply` over checks that did not pass on this very result, by the person's own word. The
+    /// word goes into the commit's message and stays on each work, also once it is undone.
+    pub async fn apply_despite(
+        &self,
+        command: String,
+        id: &PreparedId,
+        despite: Despite,
+    ) -> Result<ApplyOutcome, WorkspacesError> {
+        let despite = despite.checked()?;
+        let params = serde_json::json!({ "prepared": id, "despite": despite });
+        let ctx = CommandContext::user(command, "workspace.apply", params);
+        self.apply_as(ctx, id, Some(despite)).await
+    }
+
+    async fn apply_as(
+        &self,
+        ctx: CommandContext,
+        id: &PreparedId,
+        despite: Option<Despite>,
+    ) -> Result<ApplyOutcome, WorkspacesError> {
         let (this, id) = (self.clone(), id.clone());
         Self::whole(async move {
             let store = &this.inner.store;
@@ -77,13 +132,16 @@ impl Workspaces {
             let _lock = this.lock(&store.get_move(&id).await?.repository).await;
             // A step of this very command that a crash cut short is finished here.
             this.settle(&store.get_move(&id).await?.repository).await?;
-            let moving = match store.replay(&ctx, &project).await? {
+            let mut moving = match store.replay(&ctx, &project).await? {
                 Some(done) => store.get_move(&PreparedId::from_recorded(done)).await?,
                 None => store.get_move(&id).await?,
             };
             match moving.state {
                 MoveState::Applied => {}
                 MoveState::Prepared if moving.kind == MoveKind::Apply => {
+                    if let Some(despite) = &despite {
+                        moving = this.sign(moving, despite).await?;
+                    }
                     if let Some(reason) = this.move_branch(&moving, &ctx).await? {
                         return Ok(ApplyOutcome::Held { reason });
                     }
@@ -99,6 +157,49 @@ impl Workspaces {
             })
         })
         .await
+    }
+
+    /// The prepared result with the person's word in the message of its last commit: the same
+    /// files and parents, so what was checked is what is applied.
+    async fn sign(&self, mut moving: Move, despite: &Despite) -> Result<Move, WorkspacesError> {
+        let at = Storage::now();
+        let mut names = BTreeSet::new();
+        for (work, checks) in &despite.checks {
+            let taken = moving.steps.iter_mut().find(|step| step.work == *work);
+            let step = taken.ok_or_else(|| {
+                WorkspacesError::Invalid("a check is of a work this does not take".into())
+            })?;
+            names.extend(checks.iter().map(String::as_str));
+            step.over = (!checks.is_empty()).then(|| AcceptedOver {
+                checks: checks.clone(),
+                reason: despite.reason.clone(),
+                at: at.clone(),
+            });
+        }
+        let last = moving.steps.iter().rposition(|step| step.commit.is_some());
+        // None when the branch has every file already: then there is no commit to write it in.
+        if let Some(last) = last {
+            let git = self.git(&moving.project_top);
+            let before = moving.steps[..last].iter().rev();
+            let before = before.filter_map(|step| step.commit.as_ref()).next();
+            let parents = [
+                before.unwrap_or(&moving.head).as_str(),
+                moving.steps[last].result.as_str(),
+            ];
+            let subject = git.subject(&moving.commit).await?;
+            let names = Vec::from_iter(names).join(", ");
+            let message = format!(
+                "{subject}\n\nAccepted over checks that did not pass: {names}\nReason: {}",
+                despite.reason
+            );
+            let commit = git.record(&moving.tree, &parents, &message, None).await?;
+            git.set_ref(&prepared_ref(&moving.id), &commit, None)
+                .await?;
+            moving.steps[last].commit = Some(commit.clone());
+            moving.commit = commit;
+        }
+        self.inner.store.sign_move(&moving).await?;
+        Ok(moving)
     }
 
     /// Moves the branch, or answers what is in the way. The caller has the repository's lock.

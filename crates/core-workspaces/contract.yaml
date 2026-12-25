@@ -41,6 +41,14 @@ obligations:
     why: A request that is dropped would stop it between two steps.
   - rule: Errors and logs name files by path and never show their content.
     why: Ignored files such as `.env` pass through here.
+  - rule: >
+      What only an agent wrote after its result is named by `changes` as left out, and enters the
+      person's branch only when the person made a commit or an edit on top of it.
+    tested_by: what_an_agent_left_after_its_result_is_told_and_is_not_in_it
+  - rule: >
+      A result whose checks did not pass is applied only by `apply_despite`, which carries the
+      person's reason. The commit's message and the work's `accepted_over` say it for good.
+    tested_by: a_result_taken_over_its_checks_says_so_in_the_commit_and_for_good
 
 agreements:
   - between: [prepare, open]
@@ -60,11 +68,8 @@ not_the_caller's:
   - Merging. A caller compares `Prepared.tree` with `Workspace.result_tree` to know whether its
     checks still hold, and asks for `prepared_folder` only when they do not.
   - Remembering why a result waits. `hold` keeps the caller's own reasons beside this one's.
-
-  - rule: >
-      What only an agent wrote after its result is named by `changes` as left out, and enters the
-      person's branch only when the person made a commit or an edit on top of it.
-    tested_by: what_an_agent_left_after_its_result_is_told_and_is_not_in_it
+  - Knowing how a check ended. The caller names each with its `CheckEnd`, says `checking` with
+    `hold` while they run, and answers for what `Despite` names.
 
 gaps:
   - at: Git::call

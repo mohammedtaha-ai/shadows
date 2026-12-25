@@ -7,7 +7,7 @@ use sqlx::sqlite::SqliteRow;
 
 use super::{KeptCommand, Store, unreadable};
 use crate::error::WorkspacesError;
-use crate::model::{Held, PreparedId, WorkspaceId, WorkspaceState};
+use crate::model::{AcceptedOver, Held, PreparedId, WorkspaceId, WorkspaceState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MoveKind {
@@ -42,6 +42,9 @@ pub(crate) struct MoveStep {
     pub(crate) result: String,
     /// The commit that brings it; none when the branch had it already.
     pub(crate) commit: Option<String>,
+    /// Its checks did not pass, and the person takes it all the same.
+    #[serde(default)]
+    pub(crate) over: Option<AcceptedOver>,
 }
 
 #[derive(Debug, Clone)]
@@ -200,6 +203,28 @@ impl Store {
             .await
     }
 
+    /// The move's last commit was made again, with the person's word in it.
+    pub(crate) async fn sign_move(&self, signed: &Move) -> Result<(), WorkspacesError> {
+        let signed = signed.clone();
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE workspace_move SET commit_sha = ?, steps_json = ?, updated_at = ?
+                          WHERE id = ? AND state = 'prepared'",
+                    )
+                    .bind(&signed.commit)
+                    .bind(serde_json::to_string(&signed.steps)?)
+                    .bind(Storage::now())
+                    .bind(signed.id.as_str())
+                    .execute(conn)
+                    .await?;
+                    Ok::<_, WorkspacesError>(())
+                })
+            })
+            .await
+    }
+
     /// Nobody will apply it. One that was applied stays so.
     pub(crate) async fn drop_move(&self, id: &PreparedId) -> Result<(), WorkspacesError> {
         let id = id.clone();
@@ -288,15 +313,20 @@ impl Store {
                             MoveKind::Apply => (WorkspaceState::Applied, step.commit.clone()),
                             MoveKind::Undo => (WorkspaceState::Undone, None),
                         };
-                        // A deleted one stays deleted: only its commit left the branch.
+                        let over = step.over.as_ref().map(serde_json::to_string).transpose()?;
+                        // A deleted one stays deleted: only its commit left the branch. That it
+                        // was accepted over a check stays said, also once it is undone.
                         sqlx::query(
                             "UPDATE workspace SET
                                state = CASE state WHEN 'deleted' THEN state ELSE ? END,
-                               reason_json = NULL, applied_commit = ?, updated_at = ?
+                               reason_json = NULL, applied_commit = ?,
+                               accepted_over_json = COALESCE(?, accepted_over_json),
+                               updated_at = ?
                               WHERE id = ?",
                         )
                         .bind(state.as_str())
                         .bind(commit)
+                        .bind(over)
                         .bind(&now)
                         .bind(step.work.as_str())
                         .execute(&mut *conn)

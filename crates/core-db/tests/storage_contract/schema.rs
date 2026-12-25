@@ -73,6 +73,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "codex_designer_extension",
             "codex_designer_instructions_version",
             "codex_designer_mcp",
+            "combined_check_run",
+            "combined_check_work",
             "command_record",
             "context_forget",
             "design_command_result",
