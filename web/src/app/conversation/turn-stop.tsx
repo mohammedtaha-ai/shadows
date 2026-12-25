@@ -81,7 +81,7 @@ export function TurnStop({ operation, harness, label, newest, entries, cut }: {
     <section data-turn-stop aria-label={title} className="surface-panel space-y-2 rounded-xl px-4 py-3 text-sm">
       <p className="flex items-center gap-2 font-medium text-foreground">
         <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
-        <span dir="auto">{title}</span>
+        <span>{title}</span>
       </p>
       {cause === 'limit' && <p className="text-muted-foreground">
         {t('limitEnds', { time: limit?.reported === true && limit.resets_at !== null ? moment(limit.resets_at * 1000) : t('timeUnknown') })}

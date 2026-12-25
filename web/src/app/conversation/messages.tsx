@@ -282,7 +282,7 @@ export function Messages({
       <div data-activity-tail className="flex h-[33px] items-center">
         <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
         <span className="sr-only" role="status">{activity.state === 'idle' ? null : t(ACTIVITY_KEYS[activity.state])}</span>
-        {running && <TurnProgress since={working?.started_at ?? working?.created_at}
+        {running && <TurnProgress since={working?.started_at ?? working?.created_at} waiting={activity.state === 'waiting'}
           step={live.findLast(step => step.status === 'pending' || step.status === 'in_progress')} />}
       </div>
     )))

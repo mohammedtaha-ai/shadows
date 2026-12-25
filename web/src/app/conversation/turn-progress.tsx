@@ -7,11 +7,13 @@ import type { ToolStep } from './activity-rows'
 import { stepLine } from './activity-text'
 import { duration } from './subagent-text'
 
-export function TurnProgress({ since, step }: {
+export function TurnProgress({ since, step, waiting = false }: {
   /** When the turn began, once Core has listed it. */
   since: string | undefined
   /** The newest tool call that has not ended. */
   step: ToolStep | undefined
+  /** The agent asked for a permission: nothing runs until the person answers. */
+  waiting?: boolean
 }) {
   const say = useMessages(activityMessages)
   const [now, setNow] = useState(() => Date.now())
@@ -20,6 +22,7 @@ export function TurnProgress({ since, step }: {
     return () => clearInterval(timer)
   }, [])
   const worked = since === undefined ? Number.NaN : now - Date.parse(since)
+  if (waiting) return <p className="min-w-0 truncate ps-2.5 text-xs font-medium text-warning">{say('statusWaiting')}</p>
   return (
     // A timer is read when the reader comes to it, and never announced as it counts.
     <p className="flex min-w-0 items-center gap-2 ps-2.5 text-xs text-muted-foreground">

@@ -23,7 +23,7 @@ interface Look {
 const RUNNING = 'border border-success/40 bg-success/15 text-success'
 const QUIET = 'border border-border/80 bg-card/80 text-muted-foreground'
 
-function look(running: Turn | null, latest: Turn | null, say: Say<ActivityKey>): Look | null {
+function look(running: Turn | null, latest: Turn | null, waiting: boolean, say: Say<ActivityKey>): Look | null {
   if (running !== null) {
     if (running.stopRequested) {
       return {
@@ -33,6 +33,7 @@ function look(running: Turn | null, latest: Turn | null, say: Say<ActivityKey>):
         dot: 'bg-warning',
       }
     }
+    if (waiting) return { text: say('statusWaiting'), spinning: true, className: 'border border-warning/40 bg-warning/15 text-warning', dot: 'bg-warning' }
     const text = running.status === 'Pending' ? say('statusStarting') : say('statusRunning')
     return { text, spinning: true, className: RUNNING, dot: 'bg-success' }
   }
@@ -74,7 +75,7 @@ export function StatusBadge({ running, latest, cause, activity }: {
 }) {
   const say = useMessages(activityMessages)
   const why = useMessages(turnStopMessages)
-  const ended = look(running, latest, say)
+  const ended = look(running, latest, activity?.state === 'waiting', say)
   const named = running === null && cause != null ? CAUSES[cause] : null
   const shown = ended === null || named === null ? ended : { ...ended, text: why(named) }
   const mark = activity !== undefined && activity.state !== 'idle' ? activity.state : null

@@ -23,11 +23,12 @@ const call = (id: string, status: string, target: string) => JSON.stringify({
   op: 'op1', id, tool: 'Bash', kind: 'execute', title: target, target, lines: null, status, started_at: ago(5),
 })
 
-async function running(extra: Partial<Operation>, language: 'en' | 'ar' = 'en') {
+async function running(extra: Partial<Operation>, language: 'en' | 'ar' = 'en', more: Record<string, unknown> = {}) {
   const person: Person = { name: null, aylul_calls_me: null, language, theme: 'system', updated_at: null }
   const a = app = await startApp('/projects/p1/threads/t1', {
     ...answers({ entries: [userEntry('u1', 'Run the tests')], operations: [{ ...runningOperation(), ...extra }] }),
     'GET /api/me': person,
+    ...more,
   }, person)
   await until(() => a.sources.some(source => source.param('thread_id') === 't1'))
   const stream = a.sources.find(source => source.param('thread_id') === 't1')!
@@ -61,4 +62,17 @@ it('names the tool that is still open, and only while it is', async () => {
 it('says it in Arabic', async () => {
   await running({ started_at: ago(30) }, 'ar')
   await until(() => tail()!.textContent!.includes('يعمل منذ'))
+})
+
+it('an agent that asked for a permission waits: nothing on the page says that it works', async () => {
+  const request = {
+    thread_id: 't1', request_id: 'r1', agent: 'Planner', title: 'npm publish', asked_at: ago(5),
+    options: [{ option_id: 'allow', name: 'Yes', kind: 'allow_once' }],
+  }
+  const stream = await running({ started_at: ago(30) }, 'en', { 'GET /api/aylul/permissions': [request] })
+  await act(async () => stream.emit('tool', call('b', 'in_progress', 'npm publish')))
+  await until(() => tail()!.textContent!.includes('Waiting for you'))
+  expect(tail()!.textContent).not.toContain('Working for')
+  expect([...document.querySelectorAll('[aria-live="polite"]')].map(status => status.textContent)).toContain('Waiting for you')
+  expect(document.body.textContent).not.toMatch(/\bRunning\b/)
 })
