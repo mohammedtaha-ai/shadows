@@ -22,6 +22,12 @@ obligations:
     why: >
       `recover` looks at rows only. What the branch and the disk hold then says which way each
       goes; Git's exit never does, because it can stop half way.
+  - rule: A step a start cannot settle is on its work's row as the reason, beside the log.
+    why: The person sees the work, never the log.
+  - rule: A work's folder is never made inside the project.
+    why: >
+      Git, the project's search and its watcher would take it for the person's files. `open`
+      refuses when Shadows' data folder is there.
   - rule: A folder is removed only when `Git::is_worktree` says that Shadows made it there.
     why: A path in a row is a claim. Somebody may have put something else at it.
   - rule: A branch is removed only once the kept reference, the base or the person's HEAD has all of it.
@@ -54,6 +60,11 @@ not_the_caller's:
   - Merging. A caller compares `Prepared.tree` with `Workspace.result_tree` to know whether its
     checks still hold, and asks for `prepared_folder` only when they do not.
   - Remembering why a result waits. `hold` keeps the caller's own reasons beside this one's.
+
+  - rule: >
+      What only an agent wrote after its result is named by `changes` as left out, and enters the
+      person's branch only when the person made a commit or an edit on top of it.
+    tested_by: what_an_agent_left_after_its_result_is_told_and_is_not_in_it
 
 gaps:
   - at: Git::call

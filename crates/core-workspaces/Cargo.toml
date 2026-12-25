@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+codebase = { path = "../codebase" }
 core-db = { path = "../core-db" }
 core-projects = { path = "../core-projects" }
 shadows-process = { path = "../shadows-process" }

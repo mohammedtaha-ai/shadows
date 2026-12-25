@@ -71,6 +71,12 @@ impl Patterns {
         Self::build(patterns, &["", "**/"])
     }
 
+    /// Our own list of names, each of them a pattern.
+    pub(crate) fn listed(patterns: &[&str]) -> Option<Self> {
+        let patterns: Vec<String> = patterns.iter().map(|p| p.to_string()).collect();
+        Self::anywhere(&patterns).ok()
+    }
+
     /// Patterns read from the folder's top, as a task's `writes` are.
     pub(crate) fn from_top(patterns: &[String]) -> Result<Self, String> {
         Self::build(patterns, &[""])

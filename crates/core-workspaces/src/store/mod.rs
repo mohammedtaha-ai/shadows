@@ -10,6 +10,7 @@ use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
 
 use crate::error::WorkspacesError;
+use crate::keep::WORKING;
 use crate::model::{Deleted, Held, WorkOwner, Workspace, WorkspaceId, WorkspaceState, Writer};
 
 pub(crate) use moves::{Move, MoveKind, MoveState, MoveStep};
@@ -151,6 +152,13 @@ impl Store {
             &[owner.kind(), &owner.key()],
         )
         .await
+    }
+
+    /// The works of every project that wait for the person: a result, and one that Shadows
+    /// stopped half way, which carries its reason.
+    pub(crate) async fn waiting(&self) -> Result<Vec<Workspace>, WorkspacesError> {
+        let waits = "WHERE state = 'ready' OR reason_json IS NOT NULL ORDER BY project_id, number";
+        self.select(waits, &[]).await
     }
 
     pub(crate) async fn of_project(
@@ -309,7 +317,7 @@ impl Store {
         id: &WorkspaceId,
         from: &'static [WorkspaceState],
         to: WorkspaceState,
-        result: Option<Option<(String, String)>>,
+        result: Option<(String, String)>,
         reason: Option<Held>,
     ) -> Result<(), WorkspacesError> {
         let id = id.clone();
@@ -318,8 +326,7 @@ impl Store {
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     Self::shift_in(conn, &id, from, to, reason).await?;
-                    if let Some(result) = result {
-                        let (commit, tree) = result.unzip();
+                    if let Some((commit, tree)) = result {
                         sqlx::query(
                             "UPDATE workspace SET result = ?, result_tree = ? WHERE id = ?",
                         )
@@ -329,6 +336,26 @@ impl Store {
                         .execute(&mut *conn)
                         .await?;
                     }
+                    Ok(Self::tell(conn, &id).await?)
+                })
+            })
+            .await
+    }
+
+    /// Writes why a work's step is half done; the state stays what the step made it.
+    pub(crate) async fn say(&self, id: &WorkspaceId, reason: &Held) -> Result<(), WorkspacesError> {
+        let (id, reason) = (id.clone(), serde_json::to_string(reason)?);
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE workspace SET reason_json = ?, updated_at = ? WHERE id = ?",
+                    )
+                    .bind(reason)
+                    .bind(Storage::now())
+                    .bind(id.as_str())
+                    .execute(&mut *conn)
+                    .await?;
                     Ok(Self::tell(conn, &id).await?)
                 })
             })
@@ -363,6 +390,35 @@ impl Store {
         Ok(())
     }
 
+    /// Opens a work again without its result, for one command.
+    pub(crate) async fn send_back(
+        &self,
+        ctx: &CommandContext,
+        work: &Workspace,
+    ) -> Result<(), WorkspacesError> {
+        let (ctx, id, project) = (ctx.clone(), work.id.clone(), work.project_id.clone());
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    let project = project.as_str();
+                    let done = CommandContext::classify(conn, &ctx, PROJECT, project).await?;
+                    if done.is_some() {
+                        return Ok(());
+                    }
+                    Self::shift_in(conn, &id, WORKING, WorkspaceState::Open, None).await?;
+                    sqlx::query(
+                        "UPDATE workspace SET result = NULL, result_tree = NULL WHERE id = ?",
+                    )
+                    .bind(id.as_str())
+                    .execute(&mut *conn)
+                    .await?;
+                    Self::tell(conn, &id).await?;
+                    Ok(Self::record(conn, &ctx, project, id.as_str()).await?)
+                })
+            })
+            .await
+    }
+
     /// Rejects every work of `works` in one step, for one command.
     pub(crate) async fn reject(
         &self,
@@ -375,8 +431,8 @@ impl Store {
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     for id in &works {
-                        let from = [WorkspaceState::Open, WorkspaceState::Ready];
-                        Self::shift_in(conn, id, &from, WorkspaceState::Rejected, None).await?;
+                        let to = WorkspaceState::Rejected;
+                        Self::shift_in(conn, id, WORKING, to, None).await?;
                         Self::tell(conn, id).await?;
                     }
                     let outcome = serde_json::to_string(&works)?;

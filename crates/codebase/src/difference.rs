@@ -1,4 +1,6 @@
-//! One job: how one file of the folder differs from the last commit.
+//! One job: how one file of a folder differs from a commit, or between two commits.
+
+use std::path::Path;
 
 use crate::git::{Git, GitTrouble, Refusal};
 use crate::text_file::{AccessTrouble, FileContent};
@@ -9,7 +11,7 @@ use core_projects::ProjectId;
 const MAX_LINES: usize = 2_000;
 const MAX_BYTES: usize = 200_000;
 
-/// One file against the last commit, whether git was told of the change or not.
+/// One file against a commit, whether git was told of the change or not.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum FileDifference {
@@ -25,7 +27,7 @@ pub enum FileDifference {
     OtherEncoding,
     TooLarge,
     HoldsSecrets,
-    /// Neither in the folder nor in the last commit, or it is a folder.
+    /// On neither side, or it is a folder.
     Missing,
     NoRepository,
     /// The file is there and could not be read.
@@ -44,9 +46,9 @@ pub enum FileDifference {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct FileHunk {
     pub path: String,
-    /// Its first line in the last commit, from one; 0 for a new file.
+    /// Its first line before the change, from one; 0 for a new file.
     pub old_start: u32,
-    /// Its first line in the folder, from one; 0 for a deleted file.
+    /// Its first line after it, from one; 0 for a deleted file.
     pub new_start: u32,
     pub lines: Vec<HunkLine>,
 }
@@ -141,7 +143,7 @@ impl Patch {
         true
     }
 
-    /// Every line of a file the last commit does not have.
+    /// Every line of a file the commit does not have.
     fn whole(path: &str, text: &str) -> Self {
         let mut patch = Self::of(path);
         patch.counts = Some((text.lines().count() as u32, 0));
@@ -175,14 +177,37 @@ impl From<Patch> for FileDifference {
 }
 
 impl FileDifference {
-    /// `path` of the folder against the last commit; `None` when git has nothing
-    /// to compare it with.
-    async fn read(git: Git, path: &str) -> Result<Option<Self>, Refusal> {
+    /// `path` of the folder against `commit`; `None` when git has nothing to compare it with.
+    async fn since(git: Git, commit: &str, path: &str) -> Result<Option<Self>, Refusal> {
         let repository = git.repository().await?;
-        if !git.has(&["rev-parse", "--verify", "-q", "HEAD"]).await? {
+        if !git.has(&["rev-parse", "--verify", "-q", commit]).await? {
             return Ok(None);
         }
-        let args = [
+        if let Some(difference) = Self::read(&git, &[commit], path).await? {
+            return Ok(Some(difference));
+        }
+        // No difference, or no file git knows.
+        let object = format!("{commit}:{}{path}", repository.prefix);
+        let committed = git.has(&["cat-file", "-e", &object]).await?;
+        Ok(committed.then_some(Self::Unchanged))
+    }
+
+    /// `path` in one commit against the same path in another.
+    async fn between(git: Git, from: &str, to: &str, path: &str) -> Result<Self, Refusal> {
+        let repository = git.repository().await?;
+        if let Some(difference) = Self::read(&git, &[from, to], path).await? {
+            return Ok(difference);
+        }
+        let object = format!("{to}:{}{path}", repository.prefix);
+        Ok(match git.has(&["cat-file", "-e", &object]).await? {
+            true => Self::Unchanged,
+            false => Self::Missing,
+        })
+    }
+
+    /// What `git diff` says of `path` between `sides`; `None` when it says nothing.
+    async fn read(git: &Git, sides: &[&str], path: &str) -> Result<Option<Self>, Refusal> {
+        let mut args = vec![
             "diff",
             "--numstat",
             "--patch",
@@ -191,22 +216,24 @@ impl FileDifference {
             "--no-ext-diff",
             "--no-textconv",
             "--no-renames",
-            "HEAD",
-            "--",
-            path,
         ];
+        args.extend(sides);
+        args.extend(["--", path]);
         let mut patch = Patch::of(path);
         git.each(&args, b'\n', |line| {
             patch.take(&String::from_utf8_lossy(line))
         })
         .await?;
-        if patch.binary || patch.counts.is_some() {
-            return Ok(Some(patch.into()));
+        Ok((patch.binary || patch.counts.is_some()).then(|| patch.into()))
+    }
+}
+
+impl From<Refusal> for FileDifference {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::NoRepository => Self::NoRepository,
+            Refusal::Trouble(reason, message) => Self::Unread { reason, message },
         }
-        // No difference, or no file git knows.
-        let object = format!("HEAD:{}{path}", repository.prefix);
-        let committed = git.has(&["cat-file", "-e", &object]).await?;
-        Ok(committed.then_some(Self::Unchanged))
     }
 }
 
@@ -218,10 +245,20 @@ impl Codebase {
         project: &ProjectId,
         path: &str,
     ) -> Result<FileDifference, CodebaseError> {
-        let path = Codebase::person_path(path)?;
         let dir = self.edited_folder(project).await?;
+        self.difference_since(&dir, "HEAD", path).await
+    }
+
+    /// The same for the file at `path` of any folder an owner in Core names, against `commit`.
+    pub async fn difference_since(
+        &self,
+        folder: &Path,
+        commit: &str,
+        path: &str,
+    ) -> Result<FileDifference, CodebaseError> {
+        let path = Codebase::person_path(path)?;
         let opened = {
-            let dir = dir.clone();
+            let dir = folder.to_path_buf();
             tokio::task::spawn_blocking(move || Codebase::open(&dir, &path))
         };
         let file = opened.await.map_err(Codebase::stopped)??.file;
@@ -240,18 +277,33 @@ impl Codebase {
             FileContent::Text { .. } | FileContent::Binary { .. } | FileContent::Missing => {}
         }
         Ok(
-            match FileDifference::read(self.git(&dir).await, &file.path).await {
+            match FileDifference::since(self.git(folder).await, commit, &file.path).await {
                 Ok(Some(difference)) => difference,
                 Ok(None) => match &file.content {
                     FileContent::Text { text, .. } => Patch::whole(&file.path, text).into(),
                     FileContent::Binary { .. } => FileDifference::Binary,
                     _ => FileDifference::Missing,
                 },
-                Err(Refusal::NoRepository) => FileDifference::NoRepository,
-                Err(Refusal::Trouble(reason, message)) => {
-                    FileDifference::Unread { reason, message }
-                }
+                Err(refusal) => refusal.into(),
             },
         )
+    }
+
+    /// How the file at `path` changed from one commit to another, read in the repository
+    /// `folder` is in. Nothing on the disk is read, so the work may be gone from it.
+    pub async fn difference_between(
+        &self,
+        folder: &Path,
+        from: &str,
+        to: &str,
+        path: &str,
+    ) -> Result<FileDifference, CodebaseError> {
+        let path = Codebase::person_path(path)?;
+        if Codebase::secret_path(&path) {
+            return Ok(FileDifference::HoldsSecrets);
+        }
+        let git = self.git(folder).await;
+        let read = FileDifference::between(git, from, to, &path).await;
+        Ok(read.unwrap_or_else(FileDifference::from))
     }
 }

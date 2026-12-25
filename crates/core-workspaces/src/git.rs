@@ -145,6 +145,7 @@ pub(crate) struct Logged {
     pub(crate) mail: String,
     pub(crate) at: String,
     pub(crate) subject: String,
+    pub(crate) files: Vec<String>,
 }
 
 pub(crate) struct Git {
@@ -427,20 +428,26 @@ impl Git {
     pub(crate) async fn log(&self, base: &str, tip: &str) -> Result<Vec<Logged>, GitError> {
         let range = format!("{base}..{tip}");
         let mut args = vec!["log", "--reverse", "--topo-order", "--no-show-signature"];
-        args.extend(["-z", "--format=%H%x1f%an%x1f%ae%x1f%aI%x1f%s", &range]);
+        // Of a merge, only the files somebody changed while they made it.
+        args.extend(["-z", "--name-only", "--no-renames", "-c"]);
+        args.extend(["--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f", &range]);
         let out = self.run(&args).await?;
         // A commit's text can be in any encoding; a letter that is not UTF-8 is shown as such.
         let text = String::from_utf8_lossy(&out).into_owned();
         Ok(text
-            .split('\0')
+            .split('\u{1e}')
             .filter_map(|record| {
-                let mut parts = record.splitn(5, '\u{1f}').map(str::to_string);
+                let mut parts = record.splitn(6, '\u{1f}').map(str::to_string);
                 Some(Logged {
                     commit: parts.next().filter(|commit| !commit.is_empty())?,
                     name: parts.next()?,
                     mail: parts.next()?,
                     at: parts.next()?,
                     subject: parts.next()?,
+                    files: (parts.next()?.split('\0'))
+                        .map(|name| name.trim_start_matches('\n').to_string())
+                        .filter(|name| !name.is_empty())
+                        .collect(),
                 })
             })
             .collect())

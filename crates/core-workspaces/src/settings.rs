@@ -29,6 +29,7 @@ impl GrantId {
 /// Where an agent's files go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = WorkMode)]
 pub enum Mode {
     /// Into the work's own folder; the person accepts the result.
     Isolated,
@@ -54,6 +55,25 @@ impl Mode {
     }
 }
 
+/// What an agent does in a project, for a setting that holds for every agent that does it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentRole {
+    /// It carries out the tasks of approved plans.
+    Executor,
+}
+
+impl AgentRole {
+    /// Every role whose setting counts.
+    const ALL: &[Self] = &[Self::Executor];
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Executor => "executor",
+        }
+    }
+}
+
 /// What a mode is set for, the widest first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "scope", rename_all = "snake_case")]
@@ -64,7 +84,7 @@ pub enum ModeScope {
     },
     Role {
         project_id: ProjectId,
-        role: String,
+        role: AgentRole,
     },
     Work {
         project_id: ProjectId,
@@ -73,8 +93,9 @@ pub enum ModeScope {
 }
 
 /// Which scope a mode came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = WorkModeSource)]
 pub enum SetFor {
     Default,
     Project,
@@ -85,6 +106,7 @@ pub enum SetFor {
 /// Why the mode is stricter than the one that was set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = WorkModeStricter)]
 pub enum Stricter {
     /// The saved setting cannot be read by this version.
     UnreadableSetting,
@@ -96,6 +118,7 @@ pub enum Stricter {
 
 /// The mode a work starts in now. A work that runs keeps the one it started in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = EffectiveWorkMode)]
 pub struct Effective {
     pub mode: Mode,
     pub from: SetFor,
@@ -104,6 +127,33 @@ pub struct Effective {
     /// The permission Direct stands on.
     #[schema(required)]
     pub grant: Option<DirectGrant>,
+}
+
+/// The mode of one role in a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = RoleWorkMode)]
+pub struct RoleMode {
+    pub role: AgentRole,
+    /// The role's own setting; none follows the project.
+    #[schema(required)]
+    pub set: Option<Mode>,
+    pub in_force: Effective,
+}
+
+/// Where a project's agents write, and everything the person set about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct WorkModes {
+    pub in_force: Effective,
+    /// The project's own setting; none follows the default.
+    #[schema(required)]
+    pub set: Option<Mode>,
+    /// Every role whose setting counts, set or not.
+    pub roles: Vec<RoleMode>,
+    pub policy: SavedPolicy,
+    /// The ignored files a new workspace gets a copy of.
+    pub copies: Vec<String>,
+    /// The permissions to write in the person's folder that hold now, oldest first.
+    pub direct: Vec<DirectGrant>,
 }
 
 /// The person's permission for one agent to write in their own folder.
@@ -158,7 +208,9 @@ impl ModeScope {
         match self {
             Self::Default => ("default", String::new(), String::new()),
             Self::Project { project_id } => ("project", project_id.to_string(), String::new()),
-            Self::Role { project_id, role } => ("role", project_id.to_string(), role.clone()),
+            Self::Role { project_id, role } => {
+                ("role", project_id.to_string(), role.as_str().to_string())
+            }
             Self::Work { project_id, owner } => {
                 let key = format!("{}:{}", owner.kind(), owner.key());
                 ("work", project_id.to_string(), key)
@@ -168,11 +220,40 @@ impl ModeScope {
 }
 
 impl Workspaces {
+    /// Everything the person set for a project's works, and the modes that come of it.
+    pub async fn modes(&self, project: &ProjectId) -> Result<WorkModes, WorkspacesError> {
+        self.inner.projects.get(project).await?;
+        let mut roles = Vec::new();
+        for role in AgentRole::ALL.iter().copied() {
+            let project_id = project.clone();
+            roles.push(RoleMode {
+                role,
+                set: self.set_for(ModeScope::Role { project_id, role }).await?,
+                in_force: self.mode_for(project, Some(role), None).await?,
+            });
+        }
+        let project_id = project.clone();
+        Ok(WorkModes {
+            in_force: self.mode_for(project, None, None).await?,
+            set: self.set_for(ModeScope::Project { project_id }).await?,
+            roles,
+            policy: self.policy(project).await?,
+            copies: self.carry(project).await?,
+            direct: self.grants(project).await?,
+        })
+    }
+
+    /// The scope's own setting; one that cannot be read is none, as `mode_for` says why.
+    async fn set_for(&self, scope: ModeScope) -> Result<Option<Mode>, WorkspacesError> {
+        let text = self.inner.store.mode(&scope).await?;
+        Ok(text.and_then(|text| Mode::parse(&text)))
+    }
+
     /// The mode a work of `owner` starts in now, and where that comes from.
     pub async fn mode_for(
         &self,
         project: &ProjectId,
-        role: Option<&str>,
+        role: Option<AgentRole>,
         owner: Option<&WorkOwner>,
     ) -> Result<Effective, WorkspacesError> {
         let store = &self.inner.store;
@@ -182,7 +263,7 @@ impl Workspaces {
             let project_id = project_id.clone();
             scopes.push((SetFor::Work, ModeScope::Work { project_id, owner }));
         }
-        if let Some(role) = role.map(str::to_string) {
+        if let Some(role) = role {
             let project_id = project_id.clone();
             scopes.push((SetFor::Role, ModeScope::Role { project_id, role }));
         }
@@ -239,11 +320,6 @@ impl Workspaces {
     ) -> Result<(), WorkspacesError> {
         if mode == Some(Mode::Direct) {
             return Err(WorkspacesError::DirectIsPerWork);
-        }
-        if let ModeScope::Role { role, .. } = &scope
-            && role.trim().is_empty()
-        {
-            return Err(WorkspacesError::Invalid("a role needs its name".into()));
         }
         let params = serde_json::json!({ "scope": scope, "mode": mode });
         let ctx = CommandContext::user(command, "workspace.set_mode", params);

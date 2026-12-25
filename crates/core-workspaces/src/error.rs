@@ -1,5 +1,7 @@
 //! Why a workspace command was refused.
+use codebase::CodebaseError;
 use core_db::StorageError;
+use core_projects::ProjectsError;
 
 use crate::git::GitError;
 use crate::model::{WorkspaceId, WorkspaceState};
@@ -107,12 +109,52 @@ impl WorkspacesError {
     }
 }
 
+impl WorkspacesError {
+    /// The works a refusal names, so a client can show them or ask again with them.
+    pub fn works(&self) -> &[WorkspaceId] {
+        match self {
+            Self::NotReady { works } | Self::TakenOut { works } | Self::StoodOn { works } => works,
+            Self::BaseConflict { work, .. } => std::slice::from_ref(work),
+            _ => &[],
+        }
+    }
+
+    /// The files it names.
+    pub fn files(&self) -> &[String] {
+        match self {
+            Self::BaseConflict { files, .. }
+            | Self::NotKept { files }
+            | Self::Unfinished { files } => files,
+            _ => &[],
+        }
+    }
+}
+
 impl From<GitError> for WorkspacesError {
     fn from(error: GitError) -> Self {
         match error {
             GitError::NotRepository => Self::NotGit,
             GitError::NoFolder(folder) => Self::FolderGone(folder),
             other => Self::Git(other.to_string()),
+        }
+    }
+}
+
+impl From<CodebaseError> for WorkspacesError {
+    fn from(error: CodebaseError) -> Self {
+        match error {
+            CodebaseError::Storage(error) => Self::Storage(error),
+            CodebaseError::Projects(error) => error.into(),
+            other => Self::Invalid(other.to_string()),
+        }
+    }
+}
+
+impl From<ProjectsError> for WorkspacesError {
+    fn from(error: ProjectsError) -> Self {
+        match error {
+            ProjectsError::Storage(error) => Self::Storage(error),
+            other => Self::Invalid(other.to_string()),
         }
     }
 }

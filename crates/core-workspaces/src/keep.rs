@@ -1,17 +1,18 @@
-//! One job: what a work holds and who wrote it, from its uncommitted files to its result.
+//! One job: keeping what a work holds under the name of whoever wrote it, up to its result.
 //!
 //! One writer works in a workspace at a time, so what appeared since the last look is the work of
 //! whoever just stopped: the agent's commits carry the person's Git name and cannot say it.
 use std::path::Path;
 
+use core_db::CommandContext;
+
 use crate::Workspaces;
 use crate::error::WorkspacesError;
-use crate::folder;
 use crate::git::{AGENT_MAIL, Git, Logged, Who};
-use crate::model::{Held, Workspace, WorkspaceChanges, WorkspaceCommit, WorkspaceId};
-use crate::model::{WorkspaceState, Writer};
+use crate::model::{Held, Workspace, WorkspaceId, WorkspaceState, Writer};
 
-const WORKING: &[WorkspaceState] = &[WorkspaceState::Open, WorkspaceState::Ready];
+/// The states a work can still be written in.
+pub(crate) const WORKING: &[WorkspaceState] = &[WorkspaceState::Open, WorkspaceState::Ready];
 
 impl Workspaces {
     /// The agent stopped: what it left uncommitted is committed under its name, and every
@@ -135,30 +136,33 @@ impl Workspaces {
             return Err(WorkspacesError::EmptyResult);
         }
         let tree = git.tree(&commit).await?;
-        self.set_result(id, Some((commit, tree))).await?;
+        self.set_result(id, commit, tree).await?;
         self.inner.store.get(id).await
     }
 
     async fn set_result(
         &self,
         id: &WorkspaceId,
-        result: Option<(String, String)>,
+        commit: String,
+        tree: String,
     ) -> Result<(), WorkspacesError> {
-        let to = match result {
-            Some(_) => WorkspaceState::Ready,
-            None => WorkspaceState::Open,
-        };
-        let store = &self.inner.store;
-        store.shift(id, WORKING, to, Some(result), None).await
+        let (store, result) = (&self.inner.store, Some((commit, tree)));
+        let to = WorkspaceState::Ready;
+        store.shift(id, WORKING, to, result, None).await
     }
 
-    /// The person wants more of it: it has no result until the next one.
-    pub async fn send_back(&self, id: &WorkspaceId) -> Result<Workspace, WorkspacesError> {
+    /// More is wanted of it: it has no result until the next one.
+    pub async fn send_back(
+        &self,
+        command: String,
+        id: &WorkspaceId,
+    ) -> Result<Workspace, WorkspacesError> {
+        let params = serde_json::json!({ "workspace": id });
+        let ctx = CommandContext::user(command, "workspace.send_back", params);
         let work = self.inner.store.get(id).await?;
         let _lock = self.lock(&work.repository).await;
         self.settle_or_warn(&work.repository).await;
-        self.working(id, "open").await?;
-        self.set_result(id, None).await?;
+        self.inner.store.send_back(&ctx, &work).await?;
         self.inner.store.get(id).await
     }
 
@@ -170,7 +174,7 @@ impl Workspaces {
     }
 
     /// Takes up what the person did in a waiting work since its result: their uncommitted edits
-    /// become a commit of theirs, and the result is the branch as it is now.
+    /// become a commit of theirs, and the result is what they last made.
     pub(crate) async fn take_up(&self, work: &Workspace) -> Result<Workspace, WorkspacesError> {
         // A folder the person removed holds nothing more; its commits are on the branch.
         if Path::new(&work.top).is_dir() {
@@ -180,78 +184,45 @@ impl Workspaces {
         let branch = format!("refs/heads/{}", work.branch);
         let gone = || WorkspacesError::Git(format!("the branch `{}` is gone", work.branch));
         let tip = git.commit(&branch).await?.ok_or_else(gone)?;
-        if work.result.as_deref() == Some(tip.as_str()) {
+        let result = self.result_now(&git, work, tip).await?;
+        if work.result.as_deref() == Some(result.as_str()) {
             return Ok(work.clone());
         }
-        let tree = git.tree(&tip).await?;
-        self.set_result(&work.id, Some((tip, tree))).await?;
+        let tree = git.tree(&result).await?;
+        self.set_result(&work.id, result, tree).await?;
         self.inner.store.get(&work.id).await
     }
 
-    /// What the work changed since its base, who wrote each commit, and what is not committed.
-    pub async fn changes(&self, id: &WorkspaceId) -> Result<WorkspaceChanges, WorkspacesError> {
-        let work = self.inner.store.get(id).await?;
-        let git = self.git(&work.project_top);
-        let kept = work.deleted.as_ref().and_then(|kept| kept.kept_ref.clone());
-        let branch = format!("refs/heads/{}", work.branch);
-        let mut tip = None;
-        for name in [Some(branch), kept, work.result.clone()]
-            .into_iter()
-            .flatten()
-        {
-            tip = tip.or(git.commit(&name).await?);
-        }
-        let tip = tip.unwrap_or_else(|| work.base.clone());
-        let known = self.inner.store.writers(id).await?;
-        let commits = (git.log(&work.base, &tip).await?.into_iter())
-            .map(|commit| WorkspaceCommit {
-                writer: (known.get(&commit.commit).cloned())
-                    .or_else(|| signed_by_agent(&commit))
-                    .unwrap_or(Writer::Unknown),
-                commit: commit.commit,
-                subject: commit.subject,
-                at: commit.at,
-            })
-            .collect();
-        let (uncommitted, not_kept) = match Git::is_worktree(Path::new(&work.top), &work.repository)
-        {
-            true => self.uncommitted(&work).await?,
-            false => Default::default(),
-        };
-        Ok(WorkspaceChanges {
-            files: git.changed(&work.base, &tip).await?,
-            commits,
-            uncommitted,
-            not_kept,
-        })
-    }
-
-    /// The work's uncommitted files, and what deleting its folder would lose: ignored files
-    /// that are not a plain copy of the project's own, and repositories made inside.
-    pub(crate) async fn uncommitted(
+    /// What a waiting work's result is with its branch at `tip`: the last commit the person made
+    /// after the recorded one, with whatever they made it on, else the recorded one. What only an
+    /// agent wrote after its result is not in it: no report named it, and no check saw it.
+    pub(crate) async fn result_now(
         &self,
+        git: &Git,
         work: &Workspace,
-    ) -> Result<(Vec<String>, Vec<String>), WorkspacesError> {
-        let (mut files, mut lost) = (Vec::new(), Vec::new());
-        for one in self.git(&work.top).unsaved(true).await? {
-            match one.ignored() || one.nested() {
-                true => lost.push(one.path),
-                false => files.push(one.path),
-            }
+        tip: String,
+    ) -> Result<String, WorkspacesError> {
+        let Some(result) = &work.result else {
+            return Ok(tip);
+        };
+        let after = git.log(result, &tip).await?;
+        if after.is_empty() {
+            // The same commit, or a branch somebody took back to an earlier one.
+            return Ok(tip);
         }
-        let (top, project) = (work.top.clone(), work.project_top.clone());
-        let lost = folder::blocking(move || {
-            let (top, project) = (Path::new(&top), Path::new(&project));
-            lost.retain(|path| !folder::same(&top.join(path), &project.join(path)));
-            lost
+        let known = self.inner.store.writers(&work.id).await?;
+        let by_hand = after.into_iter().rev().find(|commit| {
+            let writer = known.get(&commit.commit).cloned();
+            let writer = writer.or_else(|| signed_by_agent(commit));
+            !matches!(writer, Some(Writer::Agent { .. }))
         });
-        Ok((files, lost.await.map_err(WorkspacesError::Git)?))
+        Ok(by_hand.map_or_else(|| result.clone(), |commit| commit.commit))
     }
 }
 
 /// The agent a commit was signed for by `keep_agent_work`, should a crash have come before its
 /// writer was recorded.
-fn signed_by_agent(commit: &Logged) -> Option<Writer> {
+pub(crate) fn signed_by_agent(commit: &Logged) -> Option<Writer> {
     (commit.mail == AGENT_MAIL).then(|| Writer::Agent {
         name: commit.name.clone(),
     })

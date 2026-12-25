@@ -44,7 +44,7 @@ async fn what_only_the_folder_held_is_kept_under_a_reference_and_counted() {
     assert_eq!(theirs(&world.top), before);
     // Its changes can still be read.
     let changes = world.workspaces.changes(&work.id).await.unwrap();
-    assert!(changes.files.iter().any(|file| file.path == "a.txt"));
+    assert!(changes.files.iter().any(|file| file.file.path == "a.txt"));
 }
 
 #[tokio::test]

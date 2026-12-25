@@ -4,6 +4,8 @@
 //! is one merge commit of its own, so each can be taken back alone.
 use std::path::{Path, PathBuf};
 
+use core_projects::ProjectId;
+
 use crate::error::WorkspacesError;
 use crate::git::{Git, GitError, Merged};
 use crate::model::WorkspaceState;
@@ -22,13 +24,14 @@ impl Workspaces {
     /// the project. What the person did by hand in them is committed first, as theirs.
     pub async fn prepare(
         &self,
-        project: &ProjectFolder,
+        project: &ProjectId,
         works: &[WorkspaceId],
     ) -> Result<Preparing, WorkspacesError> {
         if works.is_empty() {
             return Err(WorkspacesError::Invalid("name a work to take".into()));
         }
-        let (this, project, works) = (self.clone(), project.clone(), works.to_vec());
+        let (this, works) = (self.clone(), works.to_vec());
+        let project = self.project(project).await?;
         Self::whole(async move {
             let place = this.git(&project.folder).place().await?;
             let _lock = this.lock(&place.common).await;

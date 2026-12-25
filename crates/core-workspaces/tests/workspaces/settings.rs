@@ -3,14 +3,16 @@ use std::time::Duration;
 
 use core_db::Storage;
 use core_workspaces::{
-    DirectRequest, Effective, Facts, Held, Judgment, Mode, ModeScope, Policy, PolicyRule,
-    SavedPolicy, SetFor, Stricter, WorkspacesError,
+    AgentRole, DirectRequest, Effective, Facts, Held, Judgment, Mode, ModeScope, Policy,
+    PolicyRule, SavedPolicy, SetFor, Stricter, WorkspacesError,
 };
 
 use crate::support::{World, command, thread};
 
+const EXECUTOR: Option<AgentRole> = Some(AgentRole::Executor);
+
 impl World {
-    async fn mode(&self, role: Option<&str>, work: &str) -> Effective {
+    async fn mode(&self, role: Option<AgentRole>, work: &str) -> Effective {
         let owner = thread(work);
         let mode = self
             .workspaces
@@ -57,7 +59,7 @@ fn policy() -> Policy {
 async fn the_closest_setting_wins_and_nothing_set_is_isolated() {
     let world = World::new().await;
     let project_id = world.project.id.clone();
-    let mode = world.mode(Some("builder"), "one").await;
+    let mode = world.mode(EXECUTOR, "one").await;
     assert_eq!((mode.mode, mode.from), (Mode::Isolated, SetFor::Default));
     assert_eq!(mode.stricter_because, None);
 
@@ -66,33 +68,42 @@ async fn the_closest_setting_wins_and_nothing_set_is_isolated() {
         .set_policy(command(), &project_id, Some(policy()));
     set.await.unwrap();
     world.set(ModeScope::Default, Some(Mode::Autonomous)).await;
-    let mode = world.mode(Some("builder"), "one").await;
+    let mode = world.mode(EXECUTOR, "one").await;
     assert_eq!((mode.mode, mode.from), (Mode::Autonomous, SetFor::Default));
 
     let project = ModeScope::Project {
         project_id: project_id.clone(),
     };
     world.set(project.clone(), Some(Mode::Isolated)).await;
-    let mode = world.mode(Some("builder"), "one").await;
+    let mode = world.mode(EXECUTOR, "one").await;
     assert_eq!((mode.mode, mode.from), (Mode::Isolated, SetFor::Project));
 
-    let role = "builder".to_string();
+    let role = AgentRole::Executor;
     let scope = ModeScope::Role {
         project_id: project_id.clone(),
         role,
     };
     world.set(scope, Some(Mode::Autonomous)).await;
-    let mode = world.mode(Some("builder"), "one").await;
+    let mode = world.mode(EXECUTOR, "one").await;
     assert_eq!((mode.mode, mode.from), (Mode::Autonomous, SetFor::Role));
-    let mode = world.mode(Some("reviewer"), "one").await;
+    let mode = world.mode(None, "one").await;
     assert_eq!(mode.from, SetFor::Project);
+
+    let modes = world.workspaces.modes(&world.project.id).await.unwrap();
+    assert_eq!(modes.set, Some(Mode::Isolated));
+    assert_eq!(modes.in_force.from, SetFor::Project);
+    let [executor] = &modes.roles[..] else {
+        panic!("{modes:?}");
+    };
+    assert_eq!(executor.set, Some(Mode::Autonomous));
+    assert_eq!(executor.in_force.from, SetFor::Role);
 
     let owner = thread("one");
     let scope = ModeScope::Work { project_id, owner };
     world.set(scope.clone(), Some(Mode::Isolated)).await;
-    let mode = world.mode(Some("builder"), "one").await;
+    let mode = world.mode(EXECUTOR, "one").await;
     assert_eq!((mode.mode, mode.from), (Mode::Isolated, SetFor::Work));
-    let mode = world.mode(Some("builder"), "two").await;
+    let mode = world.mode(EXECUTOR, "two").await;
     assert_eq!(mode.from, SetFor::Role);
     // Cleared, the next wider one counts again.
     world.set(scope, None).await;

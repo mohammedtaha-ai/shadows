@@ -146,6 +146,7 @@ pattern to follow, not merely an example.
 | `crates/core-speech/src/store/` | speech settings SQL | `crates/core-speech/contract.yaml` |
 | `crates/core-workspaces/src/` | each work's own folder and branch | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/git.rs` | the Git calls of workspaces | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/changes.rs` | what a work changed since its base | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/apply.rs` | moving the person's branch whole or not at all | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/recover.rs` | settling steps that stopped half way | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/settings.rs` | work modes with their permissions | `crates/core-workspaces/contract.yaml` |

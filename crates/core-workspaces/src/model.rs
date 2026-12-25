@@ -38,9 +38,9 @@ impl PreparedId {
 
 /// A project and the folder the person keeps it in.
 #[derive(Debug, Clone)]
-pub struct ProjectFolder {
-    pub id: ProjectId,
-    pub folder: PathBuf,
+pub(crate) struct ProjectFolder {
+    pub(crate) id: ProjectId,
+    pub(crate) folder: PathBuf,
 }
 
 /// Whose work a workspace holds.
@@ -98,6 +98,7 @@ impl WorkOwner {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = WorkState)]
 pub enum WorkspaceState {
     /// Its folder is being made. Nobody works in it yet.
     Opening,
@@ -152,6 +153,7 @@ impl WorkspaceState {
 /// Why a result waits instead of being in the person's branch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = WorkHeld)]
 pub enum Held {
     /// The result and the branch, or two results, change the same lines.
     Conflict {
@@ -179,6 +181,7 @@ pub enum Held {
 
 /// What a deleted workspace held that was nowhere else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = WorkDeleted)]
 pub struct Deleted {
     /// Files with uncommitted work.
     pub files: u32,
@@ -190,6 +193,7 @@ pub struct Deleted {
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = Work)]
 pub struct Workspace {
     pub id: WorkspaceId,
     pub project_id: ProjectId,
@@ -254,6 +258,7 @@ pub enum FileChange {
 
 /// A changed file. A rename is two of them: the old name deleted and the new one added.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = WorkFile)]
 pub struct ChangedFile {
     pub path: String,
     pub change: FileChange,
@@ -266,13 +271,24 @@ pub struct ChangedFile {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = WorkWriter)]
 pub enum Writer {
     Agent { name: String },
     Person,
     Unknown,
 }
 
+/// A file a work changed, with everyone who wrote in it, the earliest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = WorkWrittenFile)]
+pub struct WrittenFile {
+    #[serde(flatten)]
+    pub file: ChangedFile,
+    pub writers: Vec<Writer>,
+}
+
 #[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = WorkCommit)]
 pub struct WorkspaceCommit {
     pub commit: String,
     pub subject: String,
@@ -282,11 +298,14 @@ pub struct WorkspaceCommit {
 
 /// What a work changed, against its base.
 #[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = WorkChanges)]
 pub struct WorkspaceChanges {
     /// Committed on the work's branch.
-    pub files: Vec<ChangedFile>,
+    pub files: Vec<WrittenFile>,
     /// Oldest first.
     pub commits: Vec<WorkspaceCommit>,
+    /// Written on the work's branch after its result, and so not in it.
+    pub left_out: Vec<String>,
     /// Not committed yet.
     pub uncommitted: Vec<String>,
     /// What deleting the workspace would not keep: files Git ignores, and repositories somebody
@@ -296,6 +315,7 @@ pub struct WorkspaceChanges {
 
 /// Results combined with the person's branch, aside. Nothing of the person's has moved.
 #[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = PreparedWorks)]
 pub struct Prepared {
     pub id: PreparedId,
     pub project_id: ProjectId,
@@ -313,6 +333,7 @@ pub struct Prepared {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = PreparingWorks)]
 pub enum Preparing {
     Ready {
         prepared: Prepared,
@@ -326,6 +347,7 @@ pub enum Preparing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = WorksApplied)]
 pub enum ApplyOutcome {
     Applied {
         commit: String,
@@ -338,6 +360,7 @@ pub enum ApplyOutcome {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = WorkUndone)]
 pub enum UndoOutcome {
     /// The commit that took it back; none when the branch had nothing left of it.
     Undone {

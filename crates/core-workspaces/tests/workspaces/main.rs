@@ -1,5 +1,6 @@
 //! The `Workspaces` service on real repositories, by the real Git, in temporary folders.
 mod applying;
+mod changes;
 mod combining;
 mod commands;
 mod deleting;

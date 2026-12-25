@@ -15,7 +15,7 @@ use crate::support::{World, command, exists, git, read, theirs, thread, try_git,
 impl World {
     async fn dies_opening(&self, step: Step) -> Pause {
         let pause = self.workspaces.hold_at(step);
-        let (service, project) = (self.workspaces.clone(), self.project.clone());
+        let (service, project) = (self.workspaces.clone(), self.project.id.clone());
         tokio::spawn(async move { service.open(&project, &thread("one"), &[]).await });
         pause.arrived().await;
         pause
@@ -63,7 +63,7 @@ async fn an_opening_that_died_is_taken_back_whole_and_the_work_opens_again() {
         assert_eq!(branches, "", "{step:?}");
         assert_eq!(git(&world.top, &["worktree", "list"]).lines().count(), 1);
         assert_eq!(theirs(&world.top), before, "{step:?}");
-        let opened = service.open(&world.project, &thread("one"), &[]).await;
+        let opened = service.open(&world.project.id, &thread("one"), &[]).await;
         assert_eq!(opened.unwrap().workspace.state, WorkspaceState::Open);
     }
 }
@@ -82,7 +82,7 @@ async fn a_folder_somebody_else_made_is_never_removed() {
     assert!(service.list(&world.project.id).await.unwrap().is_empty());
 
     // Nor one that took the place of a work's folder, a repository of its own included.
-    let opened = service.open(&world.project, &thread("two"), &[]).await;
+    let opened = service.open(&world.project.id, &thread("two"), &[]).await;
     let work = opened.unwrap().workspace;
     let folder = Path::new(&work.folder);
     std::fs::remove_dir_all(folder).unwrap();
@@ -153,6 +153,10 @@ async fn files_git_left_half_changed_are_put_back_and_what_is_the_persons_is_not
     let service = world.restarted();
     let found = service.recover().await.unwrap();
     assert!(found.failed[0].1.contains("index.lock"), "{found:?}");
+    let now = service.get(&work.id).await.unwrap();
+    assert_eq!(now.state, WorkspaceState::Applying);
+    let message = found.failed[0].1.clone();
+    assert_eq!(now.reason, Some(Held::Failed { message }));
     std::fs::remove_file(&lock).unwrap();
     let found = service.recover().await.unwrap();
     assert_eq!(found.taken_back, from_ref(&work.id), "{found:?}");

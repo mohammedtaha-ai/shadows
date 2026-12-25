@@ -324,9 +324,12 @@ impl Store {
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     for step in &moving.steps {
+                        // The work of an undo is as it was: what a start wrote on it is over.
                         sqlx::query(
-                            "UPDATE workspace SET reason_json = ?, updated_at = ?,
-                               state = 'ready' WHERE id = ? AND state = 'applying'",
+                            "UPDATE workspace SET
+                               reason_json = CASE state WHEN 'applying' THEN ? END,
+                               state = CASE state WHEN 'applying' THEN 'ready' ELSE state END,
+                               updated_at = ? WHERE id = ?",
                         )
                         .bind(&reason)
                         .bind(&now)

@@ -4,7 +4,7 @@
 //! at, and what the disk and Git hold now says which way each one goes.
 use crate::Workspaces;
 use crate::error::WorkspacesError;
-use crate::model::{Recovered, Workspace, WorkspaceState};
+use crate::model::{Held, Recovered, Workspace, WorkspaceId, WorkspaceState};
 use crate::store::MoveState;
 
 impl Workspaces {
@@ -27,9 +27,9 @@ impl Workspaces {
                     Ok(None) => found.finished.extend(works),
                     Ok(Some(_)) => found.taken_back.extend(works),
                     Err(error) => {
-                        let error = error.to_string();
-                        let named = works.into_iter().map(|work| (work, error.clone()));
-                        found.failed.extend(named);
+                        for work in works {
+                            found.failed.push(this.left(work, &error).await);
+                        }
                     }
                 }
             }
@@ -39,7 +39,7 @@ impl Workspaces {
                 match this.settle_work(&work).await {
                     Ok(true) => found.finished.push(id),
                     Ok(false) => found.taken_back.push(id),
-                    Err(error) => found.failed.push((id, error.to_string())),
+                    Err(error) => found.failed.push(this.left(id, &error).await),
                 }
             }
             for moving in store.left_prepared().await? {
@@ -51,6 +51,18 @@ impl Workspaces {
             Ok(found)
         })
         .await
+    }
+
+    /// Writes on a work's own row why its step is still half done, where the person looks.
+    async fn left(&self, work: WorkspaceId, error: &WorkspacesError) -> (WorkspaceId, String) {
+        let message = error.to_string();
+        let reason = Held::Failed {
+            message: message.clone(),
+        };
+        if let Err(error) = self.inner.store.say(&work, &reason).await {
+            tracing::warn!(workspace = %work, %error, "workspaces.reason_not_kept");
+        }
+        (work, message)
     }
 
     /// Settles what an earlier step left in `repository`, whose lock the caller has. Refused

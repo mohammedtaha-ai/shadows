@@ -334,7 +334,7 @@ modules:
   replace.rs: putting a whole file in another's place
   git.rs: asking git about a project's folder
   folder_git.rs: where the folder stands in git
-  difference.rs: how one file differs from the last commit
+  difference.rs: how one file differs from a commit, or between two
   store/saves.rs: the record of the files a person saved
   store/inventory.rs: file inventory persistence
   lsp/mod.rs: the language servers a project's files want
@@ -375,6 +375,14 @@ functions:
       # given to git). `git diff HEAD` with three lines around, cut at 2,000 lines or
       # 200,000 bytes; a file git does not have, or a repository with no commit, is all
       # lines added.
+    difference_since:
+      signature: "(&self, folder: &Path, commit: &str, path: &str) -> Result<FileDifference, CodebaseError>"
+      # `file_difference` for a folder Core names, against any commit: a work's own folder
+      # against the commit it started from.
+    difference_between:
+      signature: "(&self, folder: &Path, from: &str, to: &str, path: &str) -> Result<FileDifference, CodebaseError>"
+      # Two commits of the repository `folder` is in, nothing on the disk. The name decides
+      # what is a secret, as in `open`.
     open:
       signature: "(dir: &Path, path: &str) -> Result<Opened, CodebaseError>"
       private: true

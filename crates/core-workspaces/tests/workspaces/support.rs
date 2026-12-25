@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use codebase::Codebase;
 use core_db::Storage;
-use core_projects::Projects;
+use core_projects::{Project, Projects};
 use core_workspaces::{
-    ApplyOutcome, Opened, Prepared, Preparing, ProjectFolder, WorkOwner, Workspace, WorkspaceId,
-    Workspaces, WorkspacesError,
+    ApplyOutcome, Opened, Prepared, Preparing, WorkOwner, Workspace, WorkspaceId, Workspaces,
+    WorkspacesError,
 };
 use tempfile::TempDir;
 
@@ -110,7 +111,7 @@ pub struct World {
     pub tmp: TempDir,
     pub storage: Arc<Storage>,
     pub workspaces: Workspaces,
-    pub project: ProjectFolder,
+    pub project: Project,
     /// The top of the person's checkout.
     pub top: PathBuf,
 }
@@ -174,21 +175,25 @@ impl World {
         let storage = Arc::new(storage);
         let folder = top.join(below);
         std::fs::create_dir_all(&folder).unwrap();
-        let created = Projects::new(storage.clone())
+        let project = Projects::new(storage.clone())
             .create(command(), "demo", "Demo", folder.to_str().unwrap())
             .await
             .unwrap();
         let root = tmp.path().join("ws");
         Self {
-            workspaces: Workspaces::new(storage.clone(), root),
-            project: ProjectFolder {
-                id: created.id,
-                folder,
-            },
+            workspaces: Self::service(&storage, root),
+            project,
             tmp,
             storage,
             top,
         }
+    }
+
+    /// The service with its folders below `root`.
+    pub fn service(storage: &Arc<Storage>, root: PathBuf) -> Workspaces {
+        let projects = Projects::new(storage.clone());
+        let code = Codebase::new(storage.clone(), projects.clone());
+        Workspaces::new(storage.clone(), projects, code, root)
     }
 
     pub fn root(&self) -> PathBuf {
@@ -197,7 +202,7 @@ impl World {
 
     /// The service as a new start finds it: the same rows and folders, nothing in memory.
     pub fn restarted(&self) -> Workspaces {
-        Workspaces::new(self.storage.clone(), self.tmp.path().join("ws"))
+        Self::service(&self.storage, self.tmp.path().join("ws"))
     }
 
     pub async fn open_work(
@@ -206,7 +211,9 @@ impl World {
         stands_on: &[WorkspaceId],
     ) -> Result<Opened, WorkspacesError> {
         let owner = thread(name);
-        self.workspaces.open(&self.project, &owner, stands_on).await
+        self.workspaces
+            .open(&self.project.id, &owner, stands_on)
+            .await
     }
 
     pub async fn work(&self, name: &str, stands_on: &[WorkspaceId]) -> Workspace {
@@ -237,7 +244,10 @@ impl World {
 
     pub async fn preparing(&self, works: &[&Workspace]) -> Preparing {
         let ids: Vec<_> = works.iter().map(|work| work.id.clone()).collect();
-        self.workspaces.prepare(&self.project, &ids).await.unwrap()
+        self.workspaces
+            .prepare(&self.project.id, &ids)
+            .await
+            .unwrap()
     }
 
     pub async fn prepared(&self, works: &[&Workspace]) -> Prepared {

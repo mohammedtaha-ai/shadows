@@ -9,11 +9,13 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use codebase::Codebase;
 use core_db::Storage;
-use core_projects::ProjectId;
+use core_projects::{ProjectId, Projects};
 use tokio::sync::OwnedMutexGuard;
 
 mod apply;
+mod changes;
 mod delete;
 mod error;
 mod folder;
@@ -34,17 +36,19 @@ mod undo;
 pub use error::WorkspacesError;
 pub use model::{
     ApplyOutcome, ChangedFile, Deleted, FileChange, Held, Opened, Prepared, PreparedId, Preparing,
-    ProjectFolder, Recovered, UndoOutcome, WorkOwner, Workspace, WorkspaceChanges, WorkspaceCommit,
-    WorkspaceId, WorkspaceState, Writer,
+    Recovered, UndoOutcome, WorkOwner, Workspace, WorkspaceChanges, WorkspaceCommit, WorkspaceId,
+    WorkspaceState, Writer, WrittenFile,
 };
 pub use policy::{CheckFact, Facts, Judgment, Policy, PolicyRule, SavedPolicy};
 #[cfg(feature = "test-support")]
 pub use seam::{Pause, Step};
 pub use settings::{
-    DirectGrant, DirectRequest, Effective, GrantId, Mode, ModeScope, SetFor, Stricter,
+    AgentRole, DirectGrant, DirectRequest, Effective, GrantId, Mode, ModeScope, RoleMode, SetFor,
+    Stricter, WorkModes,
 };
 
 use git::Git;
+use model::ProjectFolder;
 use seam::Seam;
 use store::Store;
 
@@ -55,6 +59,8 @@ pub struct Workspaces {
 
 struct Inner {
     store: Store,
+    projects: Projects,
+    code: Codebase,
     /// Where every work's folder is made, outside the projects.
     root: PathBuf,
     /// An empty folder every Git call is given for its hooks.
@@ -71,11 +77,13 @@ fn short(id: &str) -> &str {
 
 impl Workspaces {
     /// `root` is Shadows' own folder for this; it is made when it is first needed.
-    pub fn new(storage: Arc<Storage>, root: PathBuf) -> Self {
+    pub fn new(storage: Arc<Storage>, projects: Projects, code: Codebase, root: PathBuf) -> Self {
         let root = std::path::absolute(&root).unwrap_or(root);
         Self {
             inner: Arc::new(Inner {
                 store: Store::new(storage),
+                projects,
+                code,
                 no_hooks: root.join("no-hooks"),
                 root,
                 locks: Mutex::default(),
@@ -97,7 +105,14 @@ impl Workspaces {
 
     /// A project's workspaces, the oldest first.
     pub async fn list(&self, project: &ProjectId) -> Result<Vec<Workspace>, WorkspacesError> {
+        self.inner.projects.get(project).await?;
         self.inner.store.of_project(project).await
+    }
+
+    /// The works of every project that wait for the person: those with a result, and those that
+    /// Shadows stopped half way, which carry the reason.
+    pub async fn waiting(&self) -> Result<Vec<Workspace>, WorkspacesError> {
+        self.inner.store.waiting().await
     }
 
     /// The folder an owner's work is in. None only when it never had one of its own: a folder
@@ -120,6 +135,16 @@ impl Workspaces {
     #[cfg(feature = "test-support")]
     pub fn hold_at(&self, step: Step) -> Pause {
         self.inner.seam.hold(step)
+    }
+
+    /// A project with the folder the person keeps it in.
+    async fn project(&self, id: &ProjectId) -> Result<ProjectFolder, WorkspacesError> {
+        let folder = self.inner.projects.get(id).await?.directory;
+        let none = || WorkspacesError::Invalid("the project has no folder".into());
+        Ok(ProjectFolder {
+            id: id.clone(),
+            folder: folder.map(PathBuf::from).ok_or_else(none)?,
+        })
     }
 
     fn git(&self, folder: impl AsRef<Path>) -> Git {

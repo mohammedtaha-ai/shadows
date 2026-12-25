@@ -1,5 +1,7 @@
 //! One job: whether a result may enter the person's branch without them, by the policy they
 //! wrote. Every rule that is not plainly met is a reason to wait.
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -100,6 +102,7 @@ const DEPENDENCIES: &[&str] = &[
 /// here: without them a result always waits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
+#[schema(as = WorkPolicy)]
 pub struct Policy {
     /// The most files a result may change. Without it the policy is not complete.
     #[serde(default)]
@@ -117,6 +120,7 @@ pub struct Policy {
 /// The rule of a policy that keeps a result waiting.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "rule", rename_all = "snake_case")]
+#[schema(as = WorkPolicyRule)]
 pub enum PolicyRule {
     NoPolicy,
     /// The saved policy cannot be read by this version.
@@ -189,6 +193,7 @@ impl Facts {
 /// A project's policy as it is saved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = SavedWorkPolicy)]
 pub enum SavedPolicy {
     None,
     Set { policy: Policy },
@@ -202,7 +207,27 @@ pub enum Judgment {
     Waits { reason: Held },
 }
 
+/// The two lists above, compiled once for the reads that ask path by path.
+static ALWAYS_SENSITIVE: LazyLock<Option<Patterns>> = LazyLock::new(|| Patterns::listed(ALWAYS));
+static NAMES_DEPENDENCIES: LazyLock<Option<Patterns>> =
+    LazyLock::new(|| Patterns::listed(DEPENDENCIES));
+
 impl Policy {
+    /// Whether `path` waits whatever the person's policy says: a secret, a key, a certificate,
+    /// what runs in CI, or one of Git's own files.
+    pub fn always_sensitive(path: &str) -> bool {
+        Self::listed(&ALWAYS_SENSITIVE, path)
+    }
+
+    /// Whether `path` is a file that names what the project depends on.
+    pub fn names_dependencies(path: &str) -> bool {
+        Self::listed(&NAMES_DEPENDENCIES, path)
+    }
+
+    fn listed(list: &Option<Patterns>, path: &str) -> bool {
+        (list.as_ref()).is_some_and(|list| matches!(list.meet(path), Met::By(_)))
+    }
+
     pub(crate) fn validated(mut self) -> Result<Self, String> {
         for pattern in &mut self.sensitive {
             *pattern = crate::paths::below(pattern)?;

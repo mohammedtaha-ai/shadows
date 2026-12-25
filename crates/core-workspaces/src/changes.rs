@@ -1,0 +1,144 @@
+//! One job: what a work changed since its base, for a person who decides about it.
+use std::collections::HashMap;
+use std::path::Path;
+
+use codebase::FileDifference;
+
+use crate::Workspaces;
+use crate::error::WorkspacesError;
+use crate::folder;
+use crate::git::{Git, Logged};
+use crate::keep::signed_by_agent;
+use crate::model::{
+    Workspace, WorkspaceChanges, WorkspaceCommit, WorkspaceId, WorkspaceState, Writer, WrittenFile,
+};
+
+impl Workspaces {
+    /// What the work changed since its base, who wrote it, and what is not committed.
+    pub async fn changes(&self, id: &WorkspaceId) -> Result<WorkspaceChanges, WorkspacesError> {
+        let work = self.inner.store.get(id).await?;
+        let git = self.git(&work.project_top);
+        let (end, tip) = self.ends(&git, &work).await?;
+        let known = self.inner.store.writers(id).await?;
+        let mut writers: HashMap<String, Vec<Writer>> = HashMap::new();
+        let mut commits = Vec::new();
+        for commit in git.log(&work.base, &end).await? {
+            let writer = (known.get(&commit.commit).cloned())
+                .or_else(|| signed_by_agent(&commit))
+                .unwrap_or(Writer::Unknown);
+            let Logged {
+                commit,
+                at,
+                subject,
+                files,
+                ..
+            } = commit;
+            for path in files {
+                let of = writers.entry(path).or_default();
+                if !of.contains(&writer) {
+                    of.push(writer.clone());
+                }
+            }
+            commits.push(WorkspaceCommit {
+                commit,
+                subject,
+                at,
+                writer,
+            });
+        }
+        let files = (git.changed(&work.base, &end).await?.into_iter())
+            .map(|file| WrittenFile {
+                writers: writers
+                    .remove(&file.path)
+                    .unwrap_or_else(|| vec![Writer::Unknown]),
+                file,
+            })
+            .collect();
+        let left_out = match end == tip {
+            true => Vec::new(),
+            false => (git.changed(&end, &tip).await?.into_iter())
+                .map(|file| file.path)
+                .collect(),
+        };
+        let (uncommitted, not_kept) = match Self::has_folder(&work) {
+            true => self.uncommitted(&work).await?,
+            false => Default::default(),
+        };
+        Ok(WorkspaceChanges {
+            files,
+            commits,
+            left_out,
+            uncommitted,
+            not_kept,
+        })
+    }
+
+    /// How one file, named as `changes` names it, differs from the work's base: with what is
+    /// not committed yet while the work goes on, and as it ended after that.
+    pub async fn difference(
+        &self,
+        id: &WorkspaceId,
+        path: &str,
+    ) -> Result<FileDifference, WorkspacesError> {
+        let work = self.inner.store.get(id).await?;
+        let code = &self.inner.code;
+        let project = Path::new(&work.project_top);
+        let (end, tip) = self.ends(&self.git(project), &work).await?;
+        if end == tip && work.state.live() && Self::has_folder(&work) {
+            let top = Path::new(&work.top);
+            return Ok(code.difference_since(top, &work.base, path).await?);
+        }
+        Ok(code
+            .difference_between(project, &work.base, &end, path)
+            .await?)
+    }
+
+    /// The commit the work stands for, and the last of its branch: the same one unless
+    /// something was written after the result.
+    async fn ends(&self, git: &Git, work: &Workspace) -> Result<(String, String), WorkspacesError> {
+        let tip = self.tip(git, work).await?;
+        let end = match (&work.result, work.state) {
+            (Some(_), WorkspaceState::Ready) => self.result_now(git, work, tip.clone()).await?,
+            (Some(result), _) => git.commit(result).await?.unwrap_or_else(|| tip.clone()),
+            (None, _) => tip.clone(),
+        };
+        Ok((end, tip))
+    }
+
+    /// The last commit of the work, wherever it is still held.
+    async fn tip(&self, git: &Git, work: &Workspace) -> Result<String, WorkspacesError> {
+        let kept = work.deleted.as_ref().and_then(|kept| kept.kept_ref.clone());
+        let branch = format!("refs/heads/{}", work.branch);
+        for name in [Some(branch), kept, work.result.clone()]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(tip) = git.commit(&name).await? {
+                return Ok(tip);
+            }
+        }
+        Ok(work.base.clone())
+    }
+
+    /// The work's uncommitted files, and what deleting its folder would lose: ignored files
+    /// that are not a plain copy of the project's own, and repositories made inside.
+    pub(crate) async fn uncommitted(
+        &self,
+        work: &Workspace,
+    ) -> Result<(Vec<String>, Vec<String>), WorkspacesError> {
+        let (mut files, mut lost) = (Vec::new(), Vec::new());
+        for one in self.git(&work.top).unsaved(true).await? {
+            match one.ignored() || one.nested() {
+                true => lost.push(one.path),
+                false => files.push(one.path),
+            }
+        }
+        let (top, project) = (work.top.clone(), work.project_top.clone());
+        let lost = folder::blocking(move || {
+            let (top, project) = (Path::new(&top), Path::new(&project));
+            lost.retain(|path| !folder::same(&top.join(path), &project.join(path)));
+            lost
+        });
+        Ok((files, lost.await.map_err(WorkspacesError::Git)?))
+    }
+}

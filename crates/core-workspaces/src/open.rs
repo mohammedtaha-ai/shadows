@@ -4,6 +4,8 @@
 //! made and takes it back. Nobody is told of a folder before its row says open.
 use std::path::{Path, PathBuf};
 
+use core_projects::ProjectId;
+
 use crate::error::WorkspacesError;
 use crate::folder;
 use crate::git::{Git, GitError, Merged, Place};
@@ -18,11 +20,11 @@ impl Workspaces {
     /// stand on. Refused, with nothing left behind, when it cannot be made whole.
     pub async fn open(
         &self,
-        project: &ProjectFolder,
+        project: &ProjectId,
         owner: &WorkOwner,
         stands_on: &[WorkspaceId],
     ) -> Result<Opened, WorkspacesError> {
-        let (this, project) = (self.clone(), project.clone());
+        let (this, project) = (self.clone(), self.project(project).await?);
         let (owner, stands_on) = (owner.clone(), stands_on.to_vec());
         Self::whole(async move {
             let place = this.git(&project.folder).place().await?;
@@ -146,6 +148,12 @@ impl Workspaces {
     ) -> Result<WorkspaceId, WorkspacesError> {
         let git = self.git(&place.top);
         let near = self.near(project.id.as_str())?;
+        let real = |path: &Path| dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        if real(&near).starts_with(real(&place.top)) {
+            // Git, the project's search and its watcher would take the work for the person's.
+            let why = "Shadows keeps its data inside the project's own folder".to_string();
+            return Err(WorkspacesError::CannotOpen(why));
+        }
         // A folder that is there already is somebody else's: another name is taken.
         let (id, top, branch) = loop {
             let id = WorkspaceId::generate();

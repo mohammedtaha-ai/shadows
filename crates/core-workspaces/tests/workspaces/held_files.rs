@@ -166,7 +166,8 @@ async fn an_undo_that_stops_half_way_is_put_back_too() {
     assert_eq!(outcome, UndoOutcome::Held { reason });
     drop(held);
     assert_eq!(theirs(&world.top), before);
-    assert_eq!(world.now(&work).await.state, WorkspaceState::Applied);
+    let now = world.now(&work).await;
+    assert_eq!((now.state, now.reason), (WorkspaceState::Applied, None));
     let undone = world.workspaces.undo(command(), &work.id).await.unwrap();
     assert!(matches!(undone, UndoOutcome::Undone { .. }));
 }

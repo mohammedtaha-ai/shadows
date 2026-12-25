@@ -23,7 +23,7 @@ async fn a_work_gets_its_own_folder_and_the_person_is_told_what_is_not_in_it() {
     let before = theirs(&world.top);
 
     let owner = thread("one");
-    let opened = service.open(&world.project, &owner, &[]).await.unwrap();
+    let opened = service.open(&world.project.id, &owner, &[]).await.unwrap();
     let work = opened.workspace;
     let folder = Path::new(&work.folder);
 
@@ -38,7 +38,7 @@ async fn a_work_gets_its_own_folder_and_the_person_is_told_what_is_not_in_it() {
     assert_eq!(theirs(&world.top), before);
 
     // The same work is the same folder, whoever asks and however often.
-    let again = service.open(&world.project, &owner, &[]).await.unwrap();
+    let again = service.open(&world.project.id, &owner, &[]).await.unwrap();
     assert_eq!(again.workspace.id, work.id);
     let found = service.folder_of(&owner).await.unwrap().unwrap();
     assert_eq!(found, folder);
@@ -53,7 +53,7 @@ async fn a_folder_that_is_gone_is_an_error_and_never_the_persons_folder() {
     std::fs::remove_dir_all(&work.folder).unwrap();
     let found = world.workspaces.folder_of(&work.owner).await;
     assert!(matches!(found, Err(WorkspacesError::FolderGone(_))));
-    let again = world.workspaces.open(&world.project, &work.owner, &[]);
+    let again = world.workspaces.open(&world.project.id, &work.owner, &[]);
     assert!(matches!(again.await, Err(WorkspacesError::FolderGone(_))));
 }
 
@@ -83,6 +83,16 @@ async fn a_project_without_git_or_without_a_commit_is_refused_and_left_alone() {
 }
 
 #[tokio::test]
+async fn no_work_opens_inside_the_project_itself() {
+    let world = World::new().await;
+    let inside = World::service(&world.storage, world.top.join("target/data"));
+    let opened = inside.open(&world.project.id, &thread("one"), &[]).await;
+    assert!(matches!(opened, Err(WorkspacesError::CannotOpen(_))));
+    assert!(inside.list(&world.project.id).await.unwrap().is_empty());
+    assert_eq!(git(&world.top, &["worktree", "list"]).lines().count(), 1);
+}
+
+#[tokio::test]
 async fn a_project_in_a_subfolder_works_in_that_subfolder() {
     let world = World::with("mono", "apps/web", |top| {
         write(top, "root.txt", "root\n");
@@ -93,7 +103,7 @@ async fn a_project_in_a_subfolder_works_in_that_subfolder() {
     write(&world.top, "apps/web/page.txt", "my edit\n");
     write(&world.top, "root.txt", "outside the project\n");
     let owner = thread("one");
-    let opened = world.workspaces.open(&world.project, &owner, &[]).await;
+    let opened = world.workspaces.open(&world.project.id, &owner, &[]).await;
     let opened = opened.unwrap();
     let work = opened.workspace;
     assert_eq!(work.prefix, "apps/web/");
@@ -213,7 +223,7 @@ async fn on_a_detached_head_a_work_opens_but_there_is_no_branch_to_apply_to() {
     git(&world.top, &["checkout", "-q", "--detach"]);
     let work = world.done("one", &[], &[("a.txt", "two\n")]).await;
     let ids = [work.id.clone()];
-    let refused = world.workspaces.prepare(&world.project, &ids).await;
+    let refused = world.workspaces.prepare(&world.project.id, &ids).await;
     assert!(matches!(refused, Err(WorkspacesError::NoBranch)));
     git(&world.top, &["checkout", "-q", "main"]);
     world.applied(&work).await;

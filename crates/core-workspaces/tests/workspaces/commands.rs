@@ -39,6 +39,15 @@ async fn a_command_sent_twice_is_done_once() {
     let again = service.undo(command(), &one.id).await;
     assert!(matches!(again, Err(WorkspacesError::WrongState { .. })));
 
+    let back = command();
+    let open = service.send_back(back.clone(), &two.id).await.unwrap();
+    assert_eq!((open.state, open.result), (WorkspaceState::Open, None));
+    let two = world.finished(&two).await;
+    // The same request again takes nothing back that came after it.
+    let again = service.send_back(back.clone(), &two.id).await.unwrap();
+    assert_eq!(again.state, WorkspaceState::Ready);
+    conflict(service.send_back(back, &one.id).await);
+
     let reject = command();
     let rejected = service.reject(reject.clone(), &two.id, false).await;
     let rejected = rejected.unwrap();
