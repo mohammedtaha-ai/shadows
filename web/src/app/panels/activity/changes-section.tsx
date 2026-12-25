@@ -55,7 +55,7 @@ export function ChangesSection({ projectId, folds }: { projectId: string; folds:
         })}
       </Rows>
       {committed.length > TASKS && <Quiet><button type="button" className={quietLink} onClick={() => open('changes')}>All {committed.length} tasks</button></Quiet>}
-      {executions.data !== undefined && committed.length === 0 && <Quiet>No task has changed a file yet.</Quiet>}
+      {executions.data !== undefined && committed.length === 0 && branches.plans.length === 0 && <Quiet>No task has changed a file yet.</Quiet>}
     </Section>
   )
 }

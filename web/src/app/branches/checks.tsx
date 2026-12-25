@@ -14,9 +14,9 @@ export function PullRequest({ pull }: { pull: PullRequestRead }) {
   return (
     <div className="space-y-1.5">
       <a href={pull.url} target="_blank" rel="noreferrer"
-        className="group flex min-w-0 items-start gap-2 rounded-md text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        className="group flex w-fit max-w-full min-w-0 items-start gap-2 rounded-md text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <GitPullRequest aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0">
           <bdi className="font-medium group-hover:underline">{pull.title}</bdi>{' '}
           <span className="text-muted-foreground">#{pull.number}{pull.state === 'closed' ? ' · closed' : ''}</span>
         </span>

@@ -1,5 +1,6 @@
 // One job: what the person can do with a branch now: one next step, the quieter ones beside it, and
 // the reason where there is none. What is allowed, and why not, is Core's.
+import { cn } from 'cn'
 import { GitMerge, GitPullRequestCreate, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { Branch, BranchAct, ProjectBranching } from '@/api/branches'
@@ -21,7 +22,11 @@ export function BranchActions({ workflowId, branch, settings }: { workflowId: st
     : can.open_pull_request.allowed ? 'open_pull_request'
       : can.merge.allowed && !conflicts ? 'merge' : null
   const failed = branch.pull_request?.checks.filter(check => check.state === 'failed').map(check => check.name) ?? []
-  const reason = next === null ? can.merge.reason : null
+  // Running checks are listed by name above: no line saying they run.
+  const running = branch.pull_request?.checks_state === 'running' || branch.pull_request?.checks_state === 'waiting'
+  const reason = next === null && !running ? can.merge.reason : null
+  // Ghost buttons keep their padding; pulled back so their words line up with the text above.
+  const onlyQuiet = next === null && !can.merge_anyway.allowed
   const run = (kind: BranchAct) => { act.mutate(kind, { onSuccess: () => setAsked(null) }) }
   const update = `Update from ${branch.base}`
   return (
@@ -29,11 +34,11 @@ export function BranchActions({ workflowId, branch, settings }: { workflowId: st
       {conflicts && <p className="text-xs text-destructive-foreground">
         It clashes with newer changes on <bdi>{branch.base}</bdi>. Updating sends an executor to settle them.
       </p>}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5', onlyQuiet && '-ms-2.5')}>
         {next === 'merge' && <Button disabled={act.isPending} onClick={() => { act.reset(); setAsked('merge') }}><GitMerge />Merge</Button>}
         {next === 'update' && <Button disabled={act.isPending} onClick={() => run('update')}><RefreshCw />{update}</Button>}
         {next === 'open_pull_request' && <Button disabled={act.isPending} onClick={() => run('open_pull_request')}><GitPullRequestCreate />Open pull request</Button>}
-        {reason !== null && <p dir="auto" className="min-w-0 basis-full text-xs text-muted-foreground">{reason}</p>}
+        {reason !== null && <p dir="auto" className={cn('min-w-0 basis-full text-xs text-muted-foreground', onlyQuiet && 'ps-2.5')}>{reason}</p>}
         {can.merge_anyway.allowed && <Button variant="outline" size="sm" disabled={act.isPending}
           onClick={() => { act.reset(); setAsked('merge_anyway') }}>Merge anyway</Button>}
         {can.update.allowed && next !== 'update' && <Button variant="ghost" size="sm" className="text-muted-foreground"
