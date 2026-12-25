@@ -1,5 +1,5 @@
 # Compiled-in base standards. A reviewed change increments version.
-version: 3
+version: 4
 parts:
   - name: backend
     owns: "The business logic, in modules, reached through one owner object."
@@ -130,3 +130,42 @@ rules:
       so it does not become a go-between for every internal call. A rule lives
       in one service, and there is no second way in.
     parts: []
+  - id: S11
+    text: >-
+      A screen that reads something tells four things apart: still reading,
+      nothing there, could not be read with a way to try again, and an older
+      answer with its time. A failed read never looks empty.
+    parts: [frontend]
+  - id: S12
+    text: >-
+      Everything a person can do works from the keyboard, with the focus
+      visible, and has a name a screen reader says. No state is told by colour
+      alone.
+    parts: [frontend]
+  - id: S13
+    text: >-
+      Every text has a language and a direction. A path, a code or a name of
+      another direction is set apart, so it never reorders the sentence around
+      it.
+    parts: [frontend]
+  - id: S14
+    text: >-
+      An action that loses something says what is lost and asks first, or can
+      be undone. Pressing twice has the effect of once. What the person typed
+      survives a failure.
+    parts: [frontend]
+  - id: S15
+    text: >-
+      Colours, type, spacing and motion come from the project's design tokens,
+      never from a value written in a screen, and motion follows the person's
+      setting for less of it.
+    parts: [frontend]
+  - id: S16
+    text: >-
+      A refused input changes nothing, and the answer names the rule it broke.
+    parts: [backend, api]
+  - id: S17
+    text: >-
+      The same command sent twice has one effect; the same key with another
+      request is refused.
+    parts: [backend, api]

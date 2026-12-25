@@ -197,6 +197,12 @@ read:
 The base standards are compiled in. Base v3 replaces v2 for every project,
 and needs no migration, because no stored row holds `elements`.
 
+Base v4 adds rules and changes no part or layer. S11 to S15 hold for the
+frontend and say what a person must be able to see and do; S16 and S17 hold
+for the backend and the api. Their text is in `standards.yaml`. They reach an
+executor through the part its task writes. A map proposal still waiting when
+the base changes is outdated, as after any change of the standards.
+
 ### 5.3 Layers in a project
 
 **At the map stage**, the map card proposes each part with its layers:
