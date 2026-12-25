@@ -10,6 +10,7 @@ import {
   createRootRoute, createRoute, createRouter, createHashHistory, lazyRouteComponent, redirect,
 } from '@tanstack/react-router'
 import {capabilities} from '@/desktop'
+import { NoSuchPage, PageBroke } from './app/page-broke'
 import { PagePending } from './app/page-pending'
 import { Shell } from './app/shell/shell'
 import { StartPage } from './app/start-page'
@@ -263,6 +264,8 @@ export const router = createRouter({
   ...(capabilities.hashRouting?{history:createHashHistory()}:{}),
   defaultPendingComponent: PagePending,
   defaultPendingMs: 150,
+  defaultErrorComponent: PageBroke,
+  defaultNotFoundComponent: NoSuchPage,
   routeTree: rootRoute.addChildren([
     homeRoute,
     todayRoute,

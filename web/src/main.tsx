@@ -3,11 +3,21 @@ import {bootApplication,capabilities,loadNativeGate} from './desktop/startup'
 
 const root=document.getElementById('root')
 if(!root)throw new Error('index.html has no #root')
+
+/** The page's language as it was last seen: before the profile is read there is nothing better. */
+const startsArabic = () => {
+  try { return localStorage.getItem('shadows.startupLanguage') === 'ar' } catch { return false }
+}
+if (startsArabic()) {
+  const label = document.querySelector('.startup-label')
+  if (label) label.textContent = 'يُحمَّل Shadows…'
+  document.getElementById('startup-loading')?.setAttribute('aria-label', 'يُحمَّل Shadows…')
+}
+
 void bootApplication(capabilities.localCore,async ()=>{
   const desktop=await loadNativeGate()
   const {ConnectionSettings, arabicConnectionText}=await import('./app/desktop/startup')
-  let arabic = false
-  try { arabic = localStorage.getItem('shadows.startupLanguage') === 'ar' } catch { /* English until the profile loads. */ }
+  const arabic = startsArabic()
   document.documentElement.lang = arabic ? 'ar' : 'en'
   document.documentElement.dir = arabic ? 'rtl' : 'ltr'
   await desktop.prepareDesktop(<ConnectionSettings welcome text={arabic ? key => arabicConnectionText[key] : undefined}/>)
