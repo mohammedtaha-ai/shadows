@@ -3,8 +3,8 @@
 // What a person reads about the executor before they start it.
 
 import { afterEach, expect, it } from 'vitest'
-import type { Attempt, TaskRun } from '@/api/runs'
-import { planFixture, planTask } from '@/test/contract-fixtures'
+import type { TaskRun } from '@/api/runs'
+import { attemptFixture, planFixture, planTask } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -45,7 +45,7 @@ it('says it as well where the start waits on saved files, which can be left asid
 })
 
 it.each([
-  ['a task that runs', { latest: { id: 'a1', state: 'running', number: 1, thread_id: 't1', operation_id: null } as Attempt }],
+  ['a task that runs', { latest: attemptFixture() }],
   ['a task marked done', { done: true, done_at: 'now' }],
   ['a task that cannot start yet', { start: { clash: [], allowed: false, code: 'needs_not_done', reason: 'T2 is not done' } as TaskRun['start'] }],
 ])('leaves it out for %s', async (_name, extra) => {
