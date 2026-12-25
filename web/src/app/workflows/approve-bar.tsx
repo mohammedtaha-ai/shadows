@@ -91,8 +91,8 @@ function Requirements({ missing, projectId, planId }: { missing: readonly string
     <ul aria-label="Approval requirements" className="ml-5 list-disc space-y-0.5 text-foreground">
       {missing.includes('part') && (
         <li>
-          <Link to="/projects/$projectId/workspace" params={{ projectId }}
-            search={{ view: 'map' }} className="underline">Link a Project Map part</Link>
+          <Link to="/projects/$projectId/galaxy" params={{ projectId }}
+            search={{ view: '2d' }} className="underline">Link a part in the galaxy</Link>
         </li>
       )}
       {missing.includes('outcome') && (

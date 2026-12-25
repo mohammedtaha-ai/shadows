@@ -204,6 +204,12 @@ const workspaceRoute = createRoute({
     part: typeof search.part === 'string' ? search.part : undefined,
     outcome: typeof search.outcome === 'string' ? search.outcome : undefined,
   }),
+  // The Project map page is gone: its address leads into the galaxy at the same part.
+  beforeLoad: ({ search, params }) => {
+    if (search.view !== 'map') return
+    const at = search.part === undefined ? undefined : `part:${search.part}`
+    throw redirect({ to: '/projects/$projectId/galaxy', params, search: { view: '2d', in: at, node: at }, replace: true })
+  },
   component: WorkspacePage,
 })
 const agreementsRoute = createRoute({
@@ -244,9 +250,11 @@ const stateRoute = createRoute({
 const galaxyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/galaxy',
-  validateSearch: (search: Record<string, unknown>): { node?: string; view?: 'list' } => ({
+  // `in` is what the 2D form is drawn from inside; `node` is what is selected.
+  validateSearch: (search: Record<string, unknown>): { node?: string; in?: string; view?: '2d' | '3d' | 'list' } => ({
     node: typeof search.node === 'string' && search.node !== '' ? search.node : undefined,
-    view: search.view === 'list' ? 'list' : undefined,
+    in: typeof search.in === 'string' && search.in !== '' ? search.in : undefined,
+    view: search.view === '2d' || search.view === '3d' || search.view === 'list' ? search.view : undefined,
   }),
   component: GalaxyPage,
 })

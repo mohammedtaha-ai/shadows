@@ -245,6 +245,24 @@ function About({ summary }: { summary: MockupRevision['summary'] }) {
 
 // A page's own policy cannot stop it from navigating itself away, but its embedder's can: this
 // outer document, which the design cannot change, lets the inner frame show this revision only.
+/** A Screen's approved design drawn small and still, for a map of screens; its name where there is none. */
+export function MockupThumb({ projectId, screenId, name, width }: { projectId: string; screenId: string; name: string; width: number }) {
+  const list = useQuery(mockupsQuery(projectId, { screen_id: screenId, limit: 50 }))
+  const found = list.data?.items.find(item => item.approved_at)
+  if (!found) return (
+    <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center text-muted-foreground">
+      <Monitor aria-hidden className="size-5 text-faint-foreground" />
+      <span className="text-2xs">{list.isPending ? 'Loading…' : list.data?.items.length ? 'Design not approved yet' : 'No design yet'}</span>
+    </span>
+  )
+  return (
+    <iframe title={`Design of ${name}`} tabIndex={-1} aria-hidden sandbox="" referrerPolicy="no-referrer" loading="lazy"
+      srcDoc={frameDocument(mockupRoot(projectId, found), mockupPageUrl(projectId, found, found.entry_file))}
+      style={{ transform: `scale(${width / 1100})` }}
+      className="pointer-events-none absolute top-0 left-0 h-[900px] w-[1100px] origin-top-left border-0 bg-white" />
+  )
+}
+
 function frameDocument(root: string, page: string) {
   return `<!doctype html><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${root}; style-src 'unsafe-inline'">

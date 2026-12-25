@@ -8,13 +8,14 @@ import { Names } from './names'
 import { namedNodes } from './naming'
 import { Scene } from './scene'
 
-export function Stage({ model, filter, selected, focus, covered, onPick }: {
+export function Stage({ model, filter, selected, focus, covered, onPick, onOpen }: {
   model: Model
   filter: Filter
   selected: string | null
   focus: { id: string | null; nonce: number }
   covered: { side: number; bottom: number }
   onPick: (id: string | null) => void
+  onOpen: (id: string) => void
 }) {
   const colors = useColors()
   const placed = useMemo(() => layout(model), [model])
@@ -36,6 +37,10 @@ export function Stage({ model, filter, selected, focus, covered, onPick }: {
         if (e.buttons === 0) setHovered(picker.current?.(e.clientX, e.clientY) ?? null)
       }}
       onPointerLeave={() => setHovered(null)}
+      onDoubleClick={e => {
+        const id = picker.current?.(e.clientX, e.clientY)
+        if (id) onOpen(id)
+      }}
       onPointerUp={e => {
         const from = pressed.current
         pressed.current = null

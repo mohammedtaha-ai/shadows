@@ -1,12 +1,19 @@
-# The project drawn as a galaxy at /projects/$projectId/galaxy, loaded only when
-# opened: parts are solar systems, what they hold are planets, tasks are moons.
+# The project at /projects/$projectId/galaxy in three forms: a 3D galaxy (parts are
+# solar systems, what they hold are planets, tasks are moons), a 2D drawing of the
+# inside of the project or of one part, and a list. The address holds the form
+# (view), the selection (node) and what the 2D form is inside of (in).
+#
+# Trap: the 2D cards have fixed sizes (inside/place.ts), so none overlaps. A card
+# that grows must grow there too.
 #
 # Trap: a body's place comes from the hierarchy and the order the daemon sends
 # siblings in. Nothing is simulated; do not sort siblings here. Only an item listed
 # after its siblings is sure to move none of them.
 #
 # Trap: the canvas draws only when something changes (frameloop="demand"). Whatever
-# changes what is drawn must invalidate.
+# changes what is drawn must invalidate. A running body beats only while the person
+# has lately moved, so a project left open costs nothing; a blur over the canvas
+# would be recomputed on every frame.
 #
 # Picking and labels work in screen space; labels are HTML so the browser shapes
 # Arabic. The outline is the same project for a keyboard, a screen reader, and a

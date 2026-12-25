@@ -1,11 +1,11 @@
 // One job: a project's pages — what each is called, what it is for and where it lives. The sidebar,
 // the breadcrumb, the command palette and the page's own heading all read this one list.
 import {
-  BookOpenText, Compass, Component, FileSearch, Flag, Gavel, Image, ListTodo, type LucideIcon, Map, Network, PanelsTopLeft, Route,
+  BookOpenText, Compass, Component, FileSearch, Flag, Gavel, Image, ListTodo, type LucideIcon, Map, PanelsTopLeft, Route,
   Ruler, ScrollText, Table2, Target,
 } from 'lucide-react'
 
-type WorkspaceView = 'vision' | 'analysis' | 'map' | 'standards' | 'roadmap' | 'plans' | 'decisions'
+type WorkspaceView = 'vision' | 'analysis' | 'standards' | 'roadmap' | 'plans' | 'decisions'
 type StateView = 'state' | 'tables' | 'screens' | 'where' | 'mockups'
 type Address =
   | { to: '/projects/$projectId/workspace'; search: { view: WorkspaceView } }
@@ -36,8 +36,6 @@ export const PAGE_GROUPS: readonly ProjectPageGroup[] = [
       address: { to: '/projects/$projectId/workspace', search: { view: 'analysis' } } },
     { id: 'decisions', label: 'Decisions', icon: Gavel, about: 'What was settled, and why.',
       address: { to: '/projects/$projectId/workspace', search: { view: 'decisions' } } },
-    { id: 'map', label: 'Project map', icon: Network, about: 'The parts the project is made of and what each one owns.',
-      address: { to: '/projects/$projectId/workspace', search: { view: 'map' } } },
     { id: 'screens', label: 'Screens', icon: PanelsTopLeft, about: 'Every screen, how it is reached and what it shows.',
       address: { to: '/projects/$projectId/state', search: { view: 'screens' } } },
     { id: 'mockups', label: 'Mockups', icon: Image, about: 'What the Designer drew, revision by revision.',

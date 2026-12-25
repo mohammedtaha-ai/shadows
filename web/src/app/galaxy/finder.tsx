@@ -35,7 +35,7 @@ export function Finder({ model, onPick }: { model: Model; onPick: (id: string) =
 
   return (
     <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint-foreground" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-faint-foreground" />
       <input
         ref={input} type="search" dir="auto" value={query} placeholder="Find anything…" aria-label="Find in the galaxy"
         role="combobox" aria-expanded={shown} aria-controls={list} aria-autocomplete="list"
@@ -49,7 +49,7 @@ export function Finder({ model, onPick }: { model: Model; onPick: (id: string) =
           else if (e.key === 'Enter' && found[at]) pick(found[at].id)
           else if (e.key === 'Escape') { e.stopPropagation(); setQuery(''); input.current?.blur() }
         }}
-        className="h-8 w-full rounded-xl border border-border bg-card/80 pr-2 pl-8 text-xs text-foreground backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-8 w-full rounded-xl border border-border bg-card/80 pr-2 pl-8 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {shown && (
         <ul id={list} role="listbox" className="surface-panel absolute top-full right-0 z-30 mt-1 w-full min-w-64 rounded-xl p-1 text-xs">

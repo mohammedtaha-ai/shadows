@@ -118,3 +118,10 @@ export function search(model: Model, query: string, limit = 8): GalaxyNode[] {
   }
   return [...starts, ...holds].slice(0, limit)
 }
+
+/** The node whose inside shows `id`: a part itself, what an item orbits, a task's plan's part. */
+export function holderOf(model: Model, id: string): string {
+  const path = pathTo(model, id)
+  for (let i = path.length - 1; i >= 0; i--) if (path[i]!.kind === 'part') return path[i]!.id
+  return CORE_ID
+}

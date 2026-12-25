@@ -302,8 +302,8 @@ function DeliveryLinks({ plan, projectId }: { plan: Plan; projectId: string }) {
         <span aria-label="Parts affected">
           Affects{' '}
           {delivery.parts.map((part) => (
-            <Link key={part.part_id} to="/projects/$projectId/workspace" params={{ projectId }}
-              search={{ view: 'map', part: part.part_id }} dir="auto" className="mr-1.5 underline">{part.title}</Link>
+            <Link key={part.part_id} to="/projects/$projectId/galaxy" params={{ projectId }}
+              search={{ view: '2d', in: `part:${part.part_id}`, node: `part:${part.part_id}` }} dir="auto" className="mr-1.5 underline">{part.title}</Link>
           ))}
         </span>
       )}

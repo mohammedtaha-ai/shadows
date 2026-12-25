@@ -63,7 +63,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
 | `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/, app/home/, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/, app/home/, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, galaxy, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions` |
-| `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared` |
+| `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared, design, workflows` |
 | `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx, app/extensions/add-ons-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
 | `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared` |
 | `intake` | `app/intake/**` | `app/intake/intake-page.tsx, app/intake/status.tsx, app/intake/places.tsx, app/intake/words.ts` | `-` | `api, ui, shared, home, panels, project, structures` |
@@ -347,8 +347,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/outcome-editor.tsx` | Editor for one outcome, keeping unsaved input | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/part-editor.tsx` | Editor for one part, keeping unsaved input | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/part-references.tsx` | Picks the existing parts an outcome refers to | `web/src/app/design/contract.yaml` |
-| `web/src/app/design/parts-view.tsx` | Bounded navigator through the part containment tree | `web/src/app/design/contract.yaml` |
-| `web/src/app/design/map-canvas.tsx` | Project map ownership canvas | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/part-drawer.tsx` | The part form in a side drawer | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/map-notices.tsx` | What about the map waits for the person | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/use-map-approved.ts` | Whether a first map was accepted | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/roadmap-view.tsx` | Navigator for outcomes, without derived completion | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/standards-view.tsx` | Standards page: read-only base, editable additions | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/use-design-editor.ts` | Save lifecycle shared by the design editors | `web/src/app/design/contract.yaml` |
@@ -578,6 +579,16 @@ it is that folder's `contract.yaml`.
 | `web/src/app/galaxy/legend.tsx` | Count and filter states and kinds | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/galaxy/outline.tsx` | List the project as a tree | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/galaxy/open-link.tsx` | Link a node to its page | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/form.ts` | Remember which form the project is shown in | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/part-facts.tsx` | Say what a part is | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/inside.tsx` | Show the 2D form of one scope | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/scope.ts` | Sort what a part holds | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/place.ts` | Place the cards of a drawing | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/canvas.tsx` | Pan and zoom a drawing | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/cards.tsx` | Draw each card | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/detail.tsx` | Read one table, screen or feature | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/press.tsx` | Select or open what is pressed | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/inside/drawn.ts` | Share a drawing with its cards | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/galaxy/state-dot.tsx` | Show a state's colour | `web/src/app/galaxy/contract.yaml` |
 | `web/src/test/galaxy-fixture.ts` | Sample galaxy projects | `web/src/app/galaxy/contract.yaml` |
 | `web/src/test/composer.ts` | Shared session-ready composer fixtures | `web/src/app/conversation/contract.yaml` |
