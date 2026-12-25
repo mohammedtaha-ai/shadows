@@ -93,8 +93,9 @@ kept_drafts:
   owner: kept-drafts.ts
   rule: "An unsent draft's words, with its CLI, role and screens, wait in this browser for their own place: the project with its plan, anchor or design scope, or the AYLUL agent. No other place shows them."
   send: "A send takes the words as it starts, so leaving while it runs never brings them back; a send that made no thread puts them back, also at a draft the person has since reopened, and never over newer words. A reload that cuts the send brings them back with the commands of its conversation and its turn, so sent again they are the same message in the same conversation."
+  offer: "A page can put a first message for the Planner in the empty box of a project's new conversation (offerDraft). It is never sent for the person, takes the place of an earlier offer nobody changed, and is refused where the person's own words stand or are on their way."
   move: "Taking the plan or anchor off a draft carries its words to the plain draft, above any already waiting there."
-  tested_by: ["switching the project and coming back keeps each project its own words", "a draft about a plan or a part shares its words with neither the plain draft nor each other", "taking the plan off a draft carries the words along", "comes back addressed to the CLI it was written for", "what was sent does not come back", "leaving while it sends does not bring it back, unless no conversation was made", "a reload brings the words back to the CLI they were written for", "a reload that cuts the first send brings the words back, and sent again they make one conversation", "a first message whose turn never started waits in its conversation, also after a reload", "another window of the same draft shows its words, and lets go of them once they are sent there"]
+  tested_by: ["switching the project and coming back keeps each project its own words", "a draft about a plan or a part shares its words with neither the plain draft nor each other", "puts an offered first message in an empty box only, for the Planner, and never over a person’s words", "does not offer over words that are on their way", "taking the plan off a draft carries the words along", "comes back addressed to the CLI it was written for", "what was sent does not come back", "leaving while it sends does not bring it back, unless no conversation was made", "a reload brings the words back to the CLI they were written for", "a reload that cuts the first send brings the words back, and sent again they make one conversation", "a first message whose turn never started waits in its conversation, also after a reload", "another window of the same draft shows its words, and lets go of them once they are sent there"]
 unsent_message:
   owner: unsent-message.ts
   rule: "What an open conversation's box holds unsent (typed, taken down or put back after a failed send) waits in this browser for that conversation alone, until it is sent or cleared. No sound is kept."
@@ -525,6 +526,7 @@ components:
     # Keys are the composer's. Pick uses mouse-down so the textarea keeps focus.
   StageChip:
     signature: "(props: { projectId: string }) => JSX.Element | null"
+    # Silent at `idea`: nothing of the vision is written, so there is no stage to go on from.
   StatusBadge:
     signature: "(props: { running: Turn | null; latest: Turn | null }) => JSX.Element | null"
     # Running (or Starting, or Stopping) while a turn runs; else how the latest ended.
@@ -1258,7 +1260,7 @@ obligations:
     tested_by: "gives every block its own direction, and code left to right"
 
   - rule: >
-      A stage chip shows nothing while the stage is pending or failed.
+      A stage chip shows nothing while the stage is pending, failed or `idea`.
     tested_by: none
 
   - rule: >
@@ -1707,6 +1709,8 @@ tests:
       A draft in the assistant project lists AYLUL alone; a draft in an ordinary project
       lists Claude Code and not AYLUL.
   # stage-chip.test.tsx
+  - name: "says nothing of a project where nothing was begun"
+    checks: A project at `idea` shows no stage line.
   - name: "stage_chip_hidden_in_the_assistant_project"
     checks: >
       A normal project's header shows its stage; the assistant project's shows no stage

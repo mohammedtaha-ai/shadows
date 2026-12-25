@@ -15,10 +15,12 @@ import { SkeletonContent, SkeletonText } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
 import { RoleIcon } from '../role-icon'
+import { FirstSteps } from './first-steps'
 import { PlanProgressBar } from './plan-progress'
 import { StageTrack } from './stage-track'
 import { useMessages } from '@/i18n'
 import { projectMessages } from './messages'
+import { useUnbegunFolder } from './unbegun-folder'
 import { useSettingNames } from '@/app/setting-names'
 
 const route = getRouteApi('/projects/$projectId')
@@ -31,6 +33,7 @@ export function ProjectOverview() {
   const projects = useQuery(projectsQuery)
   const project = projects.data?.find(entry => entry.id === projectId)
   const stage = useQuery(stageQuery(projectId))
+  const folder = useUnbegunFolder(projectId)
   const vision = useQuery(visionQuery(projectId))
   const purpose = vision.data?.content.purpose[0]
   const standing = useStanding(projectId)
@@ -59,7 +62,8 @@ export function ProjectOverview() {
         </header>
         <ReadLine read={[stage, vision]} />
         {stage.isPending && <SkeletonText label={t('readingStage')} className="h-9 w-64" />}
-        {stage.data !== undefined && <StageTrack projectId={projectId} stage={stage.data.stage} missing={stage.data.missing} />}
+        <FirstSteps projectId={projectId} />
+        {stage.data !== undefined && !folder.holds && !folder.looking && <StageTrack projectId={projectId} stage={stage.data.stage} missing={stage.data.missing} />}
 
         <StandingLine standing={standing} on="project" />
         {standing.day !== undefined && <DaySections day={standing.day} />}

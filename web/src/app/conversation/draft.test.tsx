@@ -244,9 +244,9 @@ describe('the draft', () => {
     expect(app.button('Accept edits')).toBeUndefined()
   })
   it('shows the project stage before the first message', async () => {
-    const app = open = await startApp('/projects/p1/new', answers())
-    await until(() => app.text().includes('Stage: idea'))
-    expect(app.container.querySelector('main header')?.textContent).toContain('Stage: idea')
+    const app = open = await startApp('/projects/p1/new', { ...answers(), 'GET /api/projects/p1/stage': { stage: 'vision', missing: ['users'], drift: [], map_revision: 0 } })
+    await until(() => app.text().includes('Stage: vision'))
+    expect(app.container.querySelector('main header')?.textContent).toContain('Stage: vision')
   })
   it.each(['at once', 'after leaving and coming back'])('carries the selected plan and command into a failed first-send retry, %s', async when => {
     const requests: Record<string, unknown>[] = []

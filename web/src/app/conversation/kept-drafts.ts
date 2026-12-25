@@ -14,6 +14,8 @@ const drafts = new Map<string, KeptWords>()
 /** How often a failed send came back to a place its draft had left. */
 const returns = new Map<string, number>()
 const listeners = new Set<() => void>()
+/** The first message a page put at a place, by the place. */
+const offered = new Map<string, string>()
 /** What the open page of a place does when another window changes the draft. */
 const pages = new Map<string, Set<(words: KeptWords | null) => void>>()
 
@@ -50,6 +52,22 @@ export function keepText(place: string, text: string): Written | null {
   // Changed words are another message. The conversation a lost answer may have made is still theirs,
   // until they are cleared.
   return save(place, { ...before, text, pending: undefined, create: text === '' ? undefined : before?.create })
+}
+
+/** Puts a first message for the Planner in the empty box of a project's new conversation, open or not.
+ * It is not sent. Answers whether it stands there: the person's own words stay, also those on their way. */
+export function offerDraft(projectId: string, text: string): boolean {
+  // The place draft.tsx gives a conversation about its project alone.
+  const place = JSON.stringify({ projectId })
+  const before = at(place)
+  const untouched = before?.text === offered.get(place) && !before?.pictures
+  if (!untouched && (holds(before) || holds(readWords(draftPlace(place)) ?? undefined))) return false
+  const choices = before?.choices && { ...before.choices, role: 'planner', targets: undefined }
+  const words = { text, choices }
+  offered.set(place, text)
+  save(place, words)
+  pages.get(place)?.forEach(page => page(words))
+  return true
 }
 
 /** How many pictures stand with the words: they are not kept, so a reload has only their number. */

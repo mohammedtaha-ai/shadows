@@ -46,7 +46,7 @@ export function StartScreen({ title, status, above, children }: {
         {shown && <Starfield />}
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <div aria-hidden data-start={below?.raised ? 'raised' : 'low'} className={cn('min-h-6 shrink-0 transition-[flex-basis] duration-200 ease-out motion-reduce:transition-none',
-            below === null ? 'basis-[43%]' : below.raised ? 'basis-[7%]' : 'basis-[24%]')} />
+            below?.raised === undefined ? 'basis-[43%]' : below.raised ? 'basis-[7%]' : 'basis-[24%]')} />
           <div className="mb-5.5 shrink-0 px-4"><Greeting /></div>
           <div className="shrink-0 pb-6">{children}</div>
           {below !== null && <div className="shrink-0 pb-8">{below.lists}</div>}

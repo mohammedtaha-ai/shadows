@@ -19,7 +19,7 @@ import { LIBRARY_SECTION, readSettingsSearch } from '@/app/settings'
 // Each page loads when it is first opened, so the first load carries only the
 // shell (vite's 500 kB chunk warning).
 const ConversationRoute = lazyRouteComponent(() => import('./app/conversation/conversation'), 'ConversationRoute')
-const DraftRoute = lazyRouteComponent(() => import('./app/conversation/draft'), 'DraftRoute')
+const NewSession = lazyRouteComponent(() => import('./app/project/new-session'), 'NewSession')
 const WorkspacePage = lazyRouteComponent(() => import('./app/design/workspace-page'), 'WorkspacePage')
 const WaitingPage = lazyRouteComponent(() => import('./app/design/waiting-page'), 'WaitingPage')
 const ExtensionsPage = lazyRouteComponent(() => import('./app/extensions/extensions-page'), 'ExtensionsPage')
@@ -96,7 +96,7 @@ const draftRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/new',
   validateSearch: draftSearch,
-  component: DraftRoute,
+  component: NewSession,
 })
 
 const threadRoute = createRoute({

@@ -96,3 +96,28 @@ it('moving a draft keeps what already waits at the other place', () => {
   expect(drafts.moveDraft('plan', 'plain')).toBe(false)
   expect(drafts.keptDraft('plain')?.text).toBe('with the plan\n\nagain')
 })
+
+it('puts an offered first message in an empty box only, for the Planner, and never over a person’s words', () => {
+  const place = JSON.stringify({ projectId: 'p1' })
+  const heard: (string | undefined)[] = []
+  const close = drafts.watchDraft(place, words => heard.push(words?.text))
+  drafts.keepChoices(place, { ...choices, role: 'ui_ux', targets: [] })
+  expect(drafts.offerDraft('p1', 'Read the code')).toBe(true)
+  expect(drafts.keptDraft(place)).toEqual({ text: 'Read the code', choices })
+  // Another offer takes the place of one nobody touched; words the person wrote or changed stay.
+  expect(drafts.offerDraft('p1', 'Make a change: ')).toBe(true)
+  expect(heard).toEqual(['Read the code', 'Make a change: '])
+  drafts.keepText(place, 'Make a change: the title')
+  expect(drafts.offerDraft('p1', 'Read the code')).toBe(false)
+  expect(drafts.keptDraft(place)?.text).toBe('Make a change: the title')
+  close()
+})
+
+it('does not offer over words that are on their way', () => {
+  const place = JSON.stringify({ projectId: 'p1' })
+  drafts.keepText(place, 'one')
+  const putBack = drafts.takeDraft(place)
+  expect(drafts.offerDraft('p1', 'Read the code')).toBe(false)
+  putBack(false)
+  expect(drafts.keptDraft(place)?.text).toBe('one')
+})

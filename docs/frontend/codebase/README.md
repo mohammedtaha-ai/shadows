@@ -65,7 +65,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, news, shortcuts, extensions, i18n` |
 | `shell` | `app/shell/**, app/start-screen.tsx, app/start-below.ts, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/start-below.ts, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
 | `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, i18n` |
-| `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx` | `-` | `api, ui, shared, home, shell, workflows, i18n` |
+| `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx, app/project/new-session.tsx` | `-` | `api, ui, shared, home, shell, conversation, workflows, i18n` |
 | `panels` | `app/panels/**` | `app/panels/index.ts, app/panels/messages.ts, app/panels/panels-context.ts` | `-` | `api, stream, ui, shared, conversation, design, editor, environment, tasks, terminal, workflows, i18n, browser` |
 | `editor` | `app/editor/**` | `app/editor/index.ts` | `app/editor/contract.yaml` | `api, ui, shared, conversation, i18n` |
 | `command-palette` | `app/command-palette/**` | `app/command-palette/index.ts` | `-` | `api, ui, shared, home, navigation, new-project, panels, project, settings, shortcuts, i18n` |
@@ -864,6 +864,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project/pages.ts` | The one list of a project's pages | `web/src/app/project/pages.ts` |
 | `web/src/app/project/plan-progress.tsx` | How much of one plan is done | `web/src/app/project/plan-progress.tsx` |
 | `web/src/app/project/stage-track.tsx` | How far a project's design has come | `web/src/app/project/stage-track.tsx` |
+| `web/src/app/project/new-session.tsx` | A project's new conversation over its first steps | `web/src/app/project/new-session.tsx` |
+| `web/src/app/project/first-steps.tsx` | The two ways to start in a folder that already holds work | `web/src/app/project/first-steps.tsx` |
+| `web/src/app/project/first-steps.test.tsx` | Starting in a folder that already holds work | `web/src/app/project/first-steps.tsx` |
+| `web/src/app/project/first-steps-messages.ts` | Bilingual words of the first steps | `web/src/app/project/first-steps.tsx` |
+| `web/src/app/project/unbegun-folder.ts` | Whether nothing was begun in a folder that holds files | `web/src/app/project/first-steps.tsx` |
 | `web/src/app/project/tasks-page.tsx` | The tasks of every open plan in one list | `web/src/app/project/tasks-page.tsx` |
 | `web/src/app/setting-names-messages.ts` | Bilingual phrases for the names Core sends in English | `web/src/app/setting-names.ts` |
 | `web/src/app/setting-names.ts` | Core's stage, mode, role or effort in the chosen language | `web/src/app/setting-names.ts` |

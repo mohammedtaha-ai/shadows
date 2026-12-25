@@ -12,6 +12,8 @@ export function StageChip({ projectId }: { projectId: string }) {
   const stage = useQuery({ ...stageQuery(projectId), enabled: assistant !== true })
   if (assistant === true) return null
   if (stage.isPending || stage.isError || stage.data === undefined) return null
+  // Nothing is written of the vision, so there is no stage to go on from: the box is where it starts.
+  if (stage.data.stage === 'idea') return null
   return <p className="text-xs text-muted-foreground">
     {t('stageLine', { stage: names.name('stage', stage.data.stage) })}{stage.data.missing.length > 0 && <> · {t('missing')} <bdi dir="auto">{names.lacking(stage.data.missing)}</bdi></>}
   </p>
