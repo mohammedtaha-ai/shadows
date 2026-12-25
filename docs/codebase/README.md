@@ -450,6 +450,7 @@ pattern to follow, not merely an example.
 | `crates/codebase/src/watch.rs` | one active project's worker | `crates/codebase/src/watch.rs` |
 | `crates/codebase/src/active.rs` | which projects are active | `crates/codebase/src/active.rs` |
 | `crates/codebase/src/content.rs` | file content digests a turn's hold compares | `crates/codebase/src/content.rs` |
+| `crates/codebase/src/hold.rs` | what became of the files while a piece of work ran | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/links.rs` | reading a project's links | `crates/codebase/src/links.rs` |
 | `crates/code-record/src/` | whether the code holds what a task's contract promised | `crates/code-record/contract.yaml` |
 | `crates/code-record/src/error.rs` | code record refusals | `crates/code-record/contract.yaml` |

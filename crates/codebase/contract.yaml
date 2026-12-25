@@ -60,8 +60,8 @@
 # file and its rename is lost; no system call closes that.
 # Trap: a daemon killed in the middle of a save can leave one
 # `.shadows-save-*.tmp` beside the file, which nothing sweeps.
-# Trap: a save during a running turn reaches that turn's hold as any other
-# change on disk does.
+# A save during a running turn is known to that turn's hold as somebody else's
+# change; one from the person's own editor program is only seen by the watcher.
 # Trap: git's content filters (`filter.<name>.clean`) named in a repository's own
 # settings still run when its status or a difference is read.
 
@@ -316,6 +316,7 @@ modules:
   model.rs: public index values
   active.rs: active project selection
   content.rs: file content digests a turn's hold compares
+  hold.rs: what became of the files while a piece of work ran
   scan.rs: filesystem indexing
   symbols.rs: the questions the symbol index answers
   definitions.rs: what one file defines as it stands now
@@ -565,24 +566,42 @@ functions:
       # 3 s past the check: what a check writes is Shadows' own work.
     hold_comparing:
       signature: "(&self, project: &ProjectId) -> ActiveHold"
-      # `hold` that keeps each file's content digest when it began
-      # (`snapshot`, blocking: every file the walk keeps, at most 1 MiB, a
-      # digest reused from the project's last snapshot when size and modified
-      # time match, so a project is read in full once). Its `changed` leaves out
-      # a path whose content at the end is that digest again. Nothing stored.
+      # `hold` that keeps what each file held when it began (`Snapshot::take`,
+      # blocking, bounded by content.rs `LIMITS`: 20,000 entries looked at,
+      # 64 MiB read and 2 s, a file of at most 1 MiB; a digest is reused from the
+      # project's last snapshot when size and modified time match, and the next
+      # snapshot reads on where one stopped). Nothing stored. A file it did not
+      # read is told by size and time alone: Unsure, never Changed.
+    wrote:
+      signature: "ActiveHold::wrote(&self, paths: &[String])"
+      # The hold's owner wrote these. They are its own and, for every other
+      # living hold of the project, somebody else's (`written`, as an editor
+      # save is, with nobody as its writer). Turns calls it as a call completes.
+    changes:
+      signature: "async ActiveHold::changes(&self, more: bool) -> Changes"
+      # What changed while the hold lived, by writer: `own`, which `wrote` named
+      # and whose content is not what it was; `unknown`, what only the watcher
+      # saw, answered only when `more` says that the owner did something that
+      # names no file. A path somebody else is known to have written is in
+      # neither, and one the owner wrote that was not read before is unknown.
+      # Paths heard: 20,000 of each sort; looked at when it ends: 1,000, the
+      # owner's own first, the rest counted in `unread`.
+      # The files are those `listed_now` holds as files, and those gone now that
+      # the listing or the snapshot held when the hold began. So a folder, a
+      # path git ignores (`Git::ignored` asks git, so a repository around the
+      # project counts), a secret or linked path, `.git/`, target/ and
+      # node_modules/, and a file made and removed meanwhile are left out
+      # (`forward` skips an existing folder modified in place). A path another
+      # living hold claimed never reached it. A change before the watcher
+      # started, or one it lost, is known by `wrote` alone. No folder: empty.
     changed:
       signature: "async ActiveHold::changed(&self) -> Vec<String>"
-      # The project's files among the paths the watcher reported to this hold
-      # (`forward` tells `saw` every path it keeps, before the pause flag),
-      # sorted: those `listed_now` holds as files, and those gone now whose key
-      # the hold kept when it began. So a folder, an ignored, secret or linked
-      # path, `.git/`, target/ and node_modules/, and a file made and removed
-      # meanwhile are left out; so is no existing folder modified in place
-      # (`forward` skips it). A path another living hold claimed never reached
-      # it. A change before the watcher started, or one it lost, is not among
-      # them. No folder: empty. Turns reads it when a Planner turn settles.
-      # A `hold_comparing` hold also leaves out a path whose content digest now
-      # equals its digest when the hold began (a regenerator's identical rewrite).
+      # `changes(true)`, both groups in one sorted list.
+    named_inside:
+      signature: "(dir: &Path, path: &str) -> Option<String>"
+      # A path as a tool names it (absolute or relative to `dir`, either slash,
+      # any case on Windows, /c/ for a drive) as the project's own relative path;
+      # none when it is outside `dir`. Turns reads its agents' calls with it.
     saw:
       signature: "(&self, project: &ProjectId, path: &str)"
       private: true
@@ -1096,8 +1115,10 @@ called_by_other_services:
   touch: "Turns send records a use of the thread's project without waiting for indexing."
   hold: "Turns holds one per running turn until it settles."
   hold_comparing: "Turns holds one per running Planner turn, so an identical rewrite is no change to explain."
+  wrote: "Turns tells a running turn's hold what its agent's own calls wrote."
+  named_inside: "Turns reads the paths its agents' calls name."
   hold_claiming: "Runs holds one per running attempt, claiming its writes, until it settles, and one around each check it runs, claiming every path."
-  changed: "Turns compares a settled Planner turn's changes with its notes."
+  changes: "Turns compares a settled Planner turn's changes with its notes."
   project_file: "Turns checks project_change_note's paths."
   missing_inputs: "Runs checks a task's required files before Start."
   forget: "ProjectLifecycle removal stops the worker after its committed removal write."
@@ -1132,8 +1153,13 @@ obligations:
   - rule: >
       A hold keeps the paths the project's watcher saw change while it lived, git's
       own bookkeeping and a folder modified in place left out.
-    tested_by: [an_unnoted_shell_change_is_recorded_and_asked_about, a_turn_with_no_change_sends_nothing,
+    tested_by: [a_file_a_command_may_have_written_has_no_known_writer, a_turn_with_no_change_records_nothing,
       a_folder_modified_in_place_is_not_a_hold_change, live_a_codex_planner_reads_a_file_and_writes_none]
+  - rule: >
+      A change is a hold's owner's own only when the owner said that it wrote the
+      file and the content is known to differ; every doubt is an unknown writer.
+    tested_by: [a_change_is_the_owners_only_when_it_says_so, a_file_too_large_to_compare_is_nobodys_change,
+      what_a_snapshot_did_not_read_is_never_said_to_have_changed, a_file_ignored_by_the_repository_around_the_project_is_no_change]
   - rule: >
       A hold reports only project files: by the listing's own rule a file now,
       or a file the listing held when the hold began and gone now. A folder, an

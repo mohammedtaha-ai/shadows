@@ -127,6 +127,8 @@ impl Codebase {
             };
             let outcome = written.await.map_err(Codebase::stopped)??;
             if let SaveOutcome::Saved { hash } = &outcome {
+                // Said here, or a turn that runs meanwhile could take it for its agent's.
+                code.written(&project, std::slice::from_ref(&path), None);
                 let store = &code.inner.store;
                 store.record_save(&ctx, &project, &path, hash).await?;
             }

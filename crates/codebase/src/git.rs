@@ -6,6 +6,7 @@
 //! off its diff programs. A content filter named in its settings still runs:
 //! without it git takes an unchanged file for a changed one.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -18,6 +19,8 @@ use crate::Codebase;
 const LIMIT: Duration = Duration::from_secs(20);
 /// How much of git's complaint is kept.
 const COMPLAINT: u64 = 4096;
+/// How many paths one call names, so that its line stays within Windows' limit.
+const NAMED_AT_ONCE: usize = 100;
 
 /// Our folder that never holds a hook, beside the database.
 const NO_HOOKS: &str = "no-hooks";
@@ -116,6 +119,25 @@ impl Git {
             Err(Refusal::Trouble(GitTrouble::Failed, _)) => Ok(false),
             Err(refusal) => Err(refusal),
         }
+    }
+
+    /// Of `paths`, those git ignores by every rule it reads: the folder's, those
+    /// of the repository around it and the person's own. None when it cannot say.
+    pub(crate) async fn ignored(&self, paths: &[String]) -> HashSet<String> {
+        let mut ignored = HashSet::new();
+        for some in paths.chunks(NAMED_AT_ONCE) {
+            let named: Vec<String> = some.iter().map(|path| format!("./{path}")).collect();
+            // The question takes plain paths, and refuses to be told that they are.
+            let mut args = vec!["--no-literal-pathspecs", "check-ignore", "--"];
+            args.extend(named.iter().map(String::as_str));
+            // It fails when it names none.
+            if let Ok(answer) = self.ask(&args).await {
+                let answer = String::from_utf8_lossy(&answer);
+                let paths = answer.lines().filter_map(|line| line.strip_prefix("./"));
+                ignored.extend(paths.map(str::to_string));
+            }
+        }
+        ignored
     }
 
     /// Gives `take` each piece of the answer that ends with `end`, without it,

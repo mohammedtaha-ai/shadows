@@ -38,7 +38,54 @@ pub(crate) enum Place {
     },
 }
 
+/// `full` below `dir`, both absolute, as the file system compares names; `None`
+/// when it is not below it.
+fn below(dir: &Path, full: &Path) -> Option<String> {
+    let parts = |path: &Path| -> Option<Vec<String>> {
+        let mut path = path.to_str()?.to_string();
+        if cfg!(windows) {
+            path = path.replace('\\', "/");
+            path = path.strip_prefix("//?/").unwrap_or(&path).to_string();
+        }
+        let mut parts: Vec<String> = Vec::new();
+        for part in path.split('/') {
+            match part {
+                "" | "." => {}
+                ".." => drop(parts.pop()?),
+                part => parts.push(part.to_string()),
+            }
+        }
+        Some(parts)
+    };
+    let (dir, full) = (parts(dir)?, parts(full)?);
+    let same = |(a, b): (&String, &String)| Codebase::path_key(a) == Codebase::path_key(b);
+    let below = full.len() > dir.len() && dir.iter().zip(&full).all(same);
+    below.then(|| full[dir.len()..].join("/"))
+}
+
 impl Codebase {
+    /// The file of the project in `dir` that a tool working there named `path`:
+    /// absolute or relative to `dir`, whatever its slashes and, on Windows, its
+    /// case. Answers it relative to `dir` with '/', or `None` outside it. The
+    /// disk is asked only for one that is not below `dir` by its name.
+    pub fn named_inside(dir: &Path, path: &str) -> Option<String> {
+        let drive = |path: &str| {
+            // A shell on Windows writes `C:\a` as `/c/a`.
+            let (drive, rest) = path.strip_prefix('/')?.split_once('/')?;
+            (cfg!(windows) && drive.len() == 1).then(|| format!("{drive}:/{rest}"))
+        };
+        let path = drive(path).unwrap_or_else(|| path.to_string());
+        let full = dir.join(path);
+        below(dir, &full).or_else(|| {
+            // One of the two may be reached through a link or a short name.
+            let real = std::fs::canonicalize(full.parent()?).ok()?;
+            below(
+                &std::fs::canonicalize(dir).ok()?,
+                &real.join(full.file_name()?),
+            )
+        })
+    }
+
     /// What stands at `rel`, a path `inside` answered, under `dir` (blocking).
     pub(crate) fn standing_at(dir: &Path, rel: &str) -> Place {
         let Ok(canonical_dir) = std::fs::canonicalize(dir) else {
@@ -161,4 +208,36 @@ fn is_windows_name(name: &str) -> bool {
         || device
         || name.ends_with(['.', ' '])
         || name.contains(['<', '>', ':', '"', '|', '?', '*']))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_a_tool_names_is_found_however_it_is_spelled() {
+        let dir = tempfile::tempdir().unwrap();
+        let named = |path: &str| Codebase::named_inside(dir.path(), path);
+        let full = dir.path().join("web").join("a.txt");
+        let full = full.to_str().unwrap();
+        let mut spellings = vec![
+            full.to_string(),
+            "web/a.txt".into(),
+            "./x/../web/a.txt".into(),
+        ];
+        if cfg!(windows) {
+            spellings.push(full.replace('\\', "/"));
+            spellings.push("web\\a.txt".into());
+            spellings.push(format!("/{}", full.replace('\\', "/").replacen(':', "", 1)));
+        }
+        for path in spellings {
+            assert_eq!(named(&path).as_deref(), Some("web/a.txt"), "{path}");
+        }
+        if cfg!(windows) {
+            let shouted = named(&full.to_uppercase()).unwrap();
+            assert_eq!(Codebase::path_key(&shouted), "web/a.txt");
+        }
+        assert_eq!(named("../elsewhere/a.txt"), None);
+        assert_eq!(named(dir.path().to_str().unwrap()), None);
+    }
 }

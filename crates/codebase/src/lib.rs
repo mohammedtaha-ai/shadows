@@ -9,7 +9,8 @@
 //! commands, `inventory` the paged file list, `place` what stands at a path by
 //! its real path, `inputs` the refusals built on it, `symbols` the questions
 //! the symbol index answers, `definitions` what one file defines right now,
-//! `lsp` the language servers.
+//! `lsp` the language servers, `hold` what changed while a piece of work ran
+//! and who wrote it, `content` the digests it compares.
 //!
 //! For the person's own editor: `text_file` opens one file, `save` saves it
 //! (`endings` keeps its line endings, `replace` puts it in place whole), and
@@ -22,6 +23,7 @@ mod difference;
 mod endings;
 mod folder_git;
 mod git;
+mod hold;
 mod inputs;
 mod inventory;
 mod links;
@@ -42,11 +44,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use active::ActiveHold;
 pub use difference::{FileDifference, FileHunk, HunkLine, HunkOp};
 pub use endings::LineEndings;
 pub use folder_git::{FolderGit, GitChange, GitChangeKind, UnderWay, Upstream};
 pub use git::GitTrouble;
+pub use hold::{ActiveHold, Changes};
 pub use model::{
     AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind,
     InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
@@ -80,7 +82,7 @@ struct Inner {
     extensions:
         std::sync::Mutex<std::collections::HashMap<String, std::collections::HashSet<String>>>,
     /// Per project, its last content snapshot, which the next one reuses.
-    snapshots: std::sync::Mutex<std::collections::HashMap<String, content::Snapshot>>,
+    snapshots: std::sync::Mutex<std::collections::HashMap<String, Arc<content::Snapshot>>>,
     /// Held by the one save that runs: two projects may share a folder.
     saves: Arc<tokio::sync::Mutex<()>>,
 }
