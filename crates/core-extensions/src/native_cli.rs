@@ -187,7 +187,8 @@ impl NativeProfiles {
             "XDG_CACHE_HOME",
             "CLAUDE_CODE_GIT_BASH_PATH",
         ]
-        .into_iter()
+        .iter()
+        .chain(shadows_process::NETWORK_ENV)
         .filter_map(|k| std::env::var(k).ok().map(|v| (k.to_string(), v)))
         .collect();
         let key = match cli {

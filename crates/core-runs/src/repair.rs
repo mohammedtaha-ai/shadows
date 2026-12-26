@@ -82,9 +82,10 @@ const CONFLICT: &str = "Your task is done. This is other work on its branch {bra
 
 /// How both other kinds end.
 const MENDED: &str = "Change only what this needs, and no workflow under .github/workflows, which \
-    is the person's. Run what you can of it here first. Then commit your change and call task_report with the commit's sha, an honest account and no \
-    checks: Shadows pushes it. Do not push, and do not weaken, skip or delete a test or a check \
-    to make it pass. If nothing should change, report the commit HEAD names and say why.";
+    is the person's. Run what you can of it here first. Then commit your change and call \
+    task_report with the commit's sha, an honest account and no checks: Shadows pushes it. Do \
+    not push, and do not weaken, skip or delete a test or a check to make it pass. If nothing \
+    should change, report the commit HEAD names and say why.";
 
 const CHECKS: &str = "Your task is done. This is other work on its branch {branch}, which holds \
     the finished work of the whole plan \"{plan}\". Its pull request's checks failed on GitHub. \

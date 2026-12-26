@@ -183,11 +183,11 @@ impl Sessions {
                 anthropic: provider.is_anthropic(),
             };
             let spec = self.config.assistant.process_spec(&home, &launch, &stored);
-            // A conversation this engine never held (another engine had it) goes on from its
-            // latest messages.
-            if let Some(session) = &context.harness_session_id
-                && !shadows_agent::assistant::holds(&home, session)
-            {
+            // A conversation this engine does not hold (another engine had it, or its first
+            // turn was cut) goes on from its latest messages.
+            let held = (context.harness_session_id.as_ref())
+                .is_some_and(|session| shadows_agent::assistant::holds(&home, session));
+            if !held {
                 setup.append = self.said_before(thread).await?;
             }
             self.person_and_add_ons(&mut setup, context, &home).await?;

@@ -60,6 +60,9 @@ struct TaskDoneArgs {
     /// Why this task is done despite a check that did not pass.
     #[serde(default)]
     reason: Option<String>,
+    /// With done true: also start every task this frees, each with its saved executor.
+    #[serde(default)]
+    start_next: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -532,8 +535,7 @@ impl Shadows {
                        with its code. On saved_clash tell the person which files stop it: starting \
                        without them is their choice on the task page, not yours. The executor \
                        works on its own; Shadows tells you in \
-                       this conversation when its attempt ends. Then read `project_state`: its \
-                       `next` says the step after this one."
+                       this conversation when its attempt ends."
     )]
     async fn task_start(
         &self,
@@ -577,27 +579,24 @@ impl Shadows {
                        back. A done task frees the tasks whose needs links wait for it. With \
                        done true it answers next: the group task_ready would answer, as a \
                        list (empty when nothing can start, or when this version has a newer \
-                       one); start each with task_start. Marking it done also closes the \
-                       executor's session."
+                       one). start_next true starts them at once and answers started, each \
+                       with its attempt or why it was refused; else start each with task_start. \
+                       Marking it done also closes the executor's session."
     )]
     async fn task_done(
         &self,
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<TaskDoneArgs>,
     ) -> CallToolResult {
-        answer(
-            self.core
-                .runs()
-                .mark_done_for(
-                    &grant,
-                    &args.workflow_id,
-                    args.task_number,
-                    args.done,
-                    args.reason,
-                )
+        let (runs, plan, task) = (self.core.runs(), &args.workflow_id, args.task_number);
+        let marked = if args.done && args.start_next {
+            runs.mark_done_and_go_on(&grant, plan, task, args.reason)
                 .await
-                .map_err(Refusal::from),
-        )
+        } else {
+            runs.mark_done_for(&grant, plan, task, args.done, args.reason)
+                .await
+        };
+        answer(marked.map_err(Refusal::from))
     }
 
     #[tool(
@@ -626,8 +625,8 @@ impl Shadows {
         description = "Read the latest committed attempt's checks: confirmation says whether \
         Shadows has checked it (none, waiting and for whom, running, passed, not_passed, and the \
         HEAD they ran at); checks holds each row's executor report, outcome, exit code, HEAD and \
-        output. Read these before judging the commit; while confirmation waits, wait with \
-        task_wait."
+        the output of one that did not pass. The notice of a finished task already says this: \
+        read it when you need it again."
     )]
     async fn task_checks(
         &self,

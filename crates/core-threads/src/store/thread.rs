@@ -108,6 +108,7 @@ impl super::ThreadsStore {
     /// Internal write, like `append_thread_entry`: no CommandRecord, and no
     /// journal event — a harness session id is the harness's continuity, not
     /// something a client renders or replays.
+    #[cfg(feature = "test-support")]
     pub(in super::super) async fn record_harness_session(
         &self,
         thread_id: &ThreadId,

@@ -52,20 +52,15 @@ pub enum ErrorCode {
     ElementStale,
     HarnessStartFailed,
     ProcessSpawnFailed,
-    ProcessTerminated,
     ProcessTerminationFailed,
     RuntimeStopping,
     StorageUnavailable,
-    StorageMigrationFailed,
     StorageConstraintViolation,
     CommandConflict,
-    IdempotencyKeyRequired,
     InvalidCommand,
     InvalidCursor,
     /// The file list changed since the cursor's page; 409.
     InventoryStale,
-    AgentAuthFailed,
-    AgentUnsupportedProfile,
     PathInvalid,
     PathNotFound,
     PathNotADirectory,
@@ -465,6 +460,10 @@ impl From<core_extensions::ExtensionsError> for CoreError {
             ExtensionsError::InvalidNative(message) => Self::Refused {
                 code: ErrorCode::InvalidCommand,
                 message,
+            },
+            ExtensionsError::ListingMoved => Self::Refused {
+                code: ErrorCode::InvalidCursor,
+                message: error.to_string(),
             },
             ExtensionsError::NativeConflict => Self::Refused {
                 code: ErrorCode::RevisionConflict,

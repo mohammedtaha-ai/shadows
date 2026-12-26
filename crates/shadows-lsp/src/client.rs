@@ -352,10 +352,6 @@ impl Server {
             .map_err(|_| self.exited())
     }
 
-    pub fn capabilities(&self) -> &Value {
-        &self.capabilities
-    }
-
     /// The stderr line that best says why the server failed (see `ErrorLines`).
     pub fn error_line(&self) -> Option<String> {
         self.error_lines

@@ -265,10 +265,12 @@ struct Seen {
     rejected_until: Option<i64>,
 }
 
-/// Whether the ended turn's session is the thread's from now on. A turn cut by a usage
-/// limit ran in it, so the next one must go on there; a connection that closed proves nothing.
+/// Whether the ended turn's session is the thread's from now on. A turn cut by a usage limit
+/// or refused by the provider ran in it, so the next one must go on there; a connection that
+/// closed proves nothing.
 fn keeps_session(answer: &Result<TurnEnd, ConnectionError>) -> bool {
-    matches!(answer, Ok(_) | Err(ConnectionError::UsageLimit(_)))
+    use ConnectionError::{Rpc, UsageLimit};
+    matches!(answer, Ok(_) | Err(UsageLimit(_) | Rpc(_)))
 }
 
 async fn accept(

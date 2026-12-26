@@ -256,6 +256,24 @@ async fn a_missing_command_reads_not_installed() {
     active(&core, &project).await;
     core.codebase().scan_for_test(&project).await.unwrap();
     assert_eq!(state(&core, &project, "zz-server").await, "not_installed");
+    // A question about its file is answered at once: nothing is going to start.
+    let asked = std::time::Instant::now();
+    let question = LspQuestion {
+        operation: LspOperation::DocumentSymbol,
+        file: Some("x.zz".into()),
+        line: None,
+        character: None,
+        query: None,
+        project: None,
+    };
+    let _ = (core.codebase())
+        .lsp(Asker::Person(&project), question)
+        .await;
+    assert!(
+        asked.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        asked.elapsed()
+    );
     core.codebase().shut_down_for_test().await;
 }
 

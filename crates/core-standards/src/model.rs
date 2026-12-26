@@ -17,10 +17,9 @@ pub enum Presence {
 }
 
 /// A kind of design element that needs a home: the part that holds it.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema, JsonSchema,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(ToSchema, JsonSchema)]
 pub enum Held {
     Table,
     Screen,

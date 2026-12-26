@@ -85,9 +85,11 @@ impl Storage {
             .journal_mode(SqliteJournalMode::Wal)
             .busy_timeout(Duration::from_millis(5000));
 
+        // A page of a grown project reads some thousand database pages again and again; 16 MB
+        // keeps them in memory (SQLite's own default is 2).
         let read = SqlitePoolOptions::new()
             .max_connections(8)
-            .connect_with(opts.clone())
+            .connect_with(opts.clone().pragma("cache_size", "-16000"))
             .await?;
 
         embedded_migrations::EmbeddedMigrations::for_database(&read)

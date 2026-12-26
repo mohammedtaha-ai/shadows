@@ -144,14 +144,6 @@ pub struct ContractHead {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-pub struct PartWaiver {
-    pub part: String,
-    pub reason: String,
-    pub approved_by: String,
-    pub created_at: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Part {
     pub id: PartId,
     pub revision: i64,

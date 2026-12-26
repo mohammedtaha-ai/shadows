@@ -54,8 +54,8 @@ pub use core_design::{
     AgreementVersion, AgreementWriter, ContractHead, Design, DesignAnchor, DesignChange,
     DesignRevision, KindNeed, LayerNeed, MapAction, MapMisfit, MapNeeds, MapProposal, MapPropose,
     Outcome, OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer,
-    PartPage, PartWaiver, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent,
-    VisionField, VisionItem, VisionView, WorkspaceView,
+    PartPage, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent, VisionField,
+    VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
     Alternative, Cardinality, ColumnRef, DesignElement, ElementContent, ElementDelete,
@@ -164,11 +164,6 @@ pub use core_standards::{
     StructureSummary, StructureUser, StructureVersion, VersionRef,
 };
 
-/// Application error translation for the existing validation entry point.
-pub fn validate_env_name(name: &str) -> Result<(), CoreError> {
-    Secrets::validate_env_name(name).map_err(Into::into)
-}
-
 pub use core_providers::ProvidersError;
 
 pub use core_projects::ProjectsError;
@@ -203,7 +198,8 @@ pub use project_state::{
     Actor as NextActor, AgentStateView, ElementGap, ElementView, Galaxy, GalaxyLink, GalaxyNode,
     GalaxyProject, GalaxyRef, LinkRole, NextStep, NodeState, OutcomeDelivery, OutcomePlanProgress,
     OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectState,
-    ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts, TaskLine,
+    ProjectStateError, ProjectStateView, ProjectWaiting, ScopeAccess, StateCounts, TaskCounts,
+    TaskLine, WaitingWork,
 };
 
 pub use core_intake::{

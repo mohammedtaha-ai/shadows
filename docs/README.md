@@ -12,7 +12,7 @@ native shell and code intelligence keep their own runtimes.
 | Shared requests | What crosses between the web client and Core, agreed before either side builds | [Shared](shared/README.md) |
 | AYLUL | The assistant: brain, agents and panel, character, native shell and hook | [AYLUL](aylul/README.md) |
 | Code intelligence | An independent code-index package: its design and plan, no package yet | [Code intelligence](code-intelligence/README.md) |
-| Evidence | Dated facts. The folder holds only its rules; every record is in Git, cited as `<path> at <commit>` | [Evidence rules](evidence/README.md) |
+| Evidence | Dated facts, never authority. Older records are in Git, cited as `<path> at <commit>` | [Evidence rules](evidence/README.md) |
 
 `docs/backend/` and `docs/frontend/` are specific to Shadows Core and its web
 client. AYLUL and standalone package work must not be placed there merely because

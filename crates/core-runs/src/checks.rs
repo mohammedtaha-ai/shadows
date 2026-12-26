@@ -391,9 +391,69 @@ impl Runs {
         self.confirm_attempt(&attempt).await
     }
 
+    /// The lock one check or merge of the project holds at a time.
+    #[cfg(feature = "test-support")]
+    pub async fn checking_for_test(
+        &self,
+        project: &ProjectId,
+    ) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+        self.checking_lock(project).await
+    }
+
     pub(crate) async fn confirm(&self, attempt: &Attempt) {
         if let Err(error) = self.confirm_attempt(attempt).await {
             tracing::warn!(attempt=%attempt.id, %error, "runs.confirm_failed");
+            if let Err(error) = self.give_up_checks(attempt, &error).await {
+                tracing::warn!(attempt=%attempt.id, %error, "runs.checks_left_open");
+            }
+        }
+    }
+
+    /// Checks that Shadows itself could not run still end, with the reason, and the plan's
+    /// author hears of the task. The executor cannot mend this, so nothing returns to it.
+    async fn give_up_checks(&self, attempt: &Attempt, error: &RunsError) -> Result<(), RunsError> {
+        let store = &self.inner.store;
+        if store.continued(&attempt.id).await? {
+            return Ok(());
+        }
+        let recorded = store.check_results(&attempt.id).await?;
+        let mut open = store.check_specs(&attempt.id).await?;
+        if self.due_contract(attempt).await?.is_some() {
+            open.push((attempt.task, open.len(), Self::contract_check()));
+        }
+        for (task, ordinal, check) in open {
+            let ended = recorded
+                .iter()
+                .any(|row| row.for_task == task && row.id == check.id && row.finished_at.is_some());
+            if ended {
+                continue;
+            }
+            store
+                .start_check(&attempt.id, task, &check, ordinal, None)
+                .await?;
+            let result = Finished {
+                outcome: CheckOutcome::NotRun,
+                exit_code: None,
+                head: None,
+                output: format!("Shadows could not run this check: {error}"),
+                truncated: false,
+                foreign_leftovers: false,
+            };
+            store
+                .finish_check(&attempt.id, task, &check.id, result)
+                .await?;
+        }
+        self.notify(attempt).await?;
+        store.mark_notice_sent(&attempt.id).await
+    }
+
+    fn contract_check() -> TaskCheck {
+        TaskCheck {
+            id: CONTRACT_CHECK.into(),
+            run: vec![],
+            folder: None,
+            timeout_secs: None,
+            proves: vec![],
         }
     }
 
@@ -540,13 +600,7 @@ impl Runs {
         attempt: &Attempt,
         contract: &TaskContract,
     ) -> Result<(), RunsError> {
-        let check = TaskCheck {
-            id: CONTRACT_CHECK.into(),
-            run: vec![],
-            folder: None,
-            timeout_secs: None,
-            proves: vec![],
-        };
+        let check = Self::contract_check();
         let site = self.site_of(attempt).await?;
         let git = Git::at(&site.folder);
         self.inner

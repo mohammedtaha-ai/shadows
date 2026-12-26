@@ -1634,3 +1634,33 @@ async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
     assert!(output.contains("attempt 1, stopped) left 1"), "{output}");
     f.finish().await;
 }
+
+#[tokio::test]
+async fn a_repository_inside_the_project_does_not_stop_a_check() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    f.put("other/clone/readme.md", "somebody's clone\n");
+    let clone = f.root.join("other/clone");
+    super::git(&clone, &["init", "-q"]);
+    super::git(&clone, &["add", "."]);
+    super::git(&clone, &["commit", "-q", "-m", "first"]);
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    assert_eq!(
+        results(&f, &id, 1).await[0].outcome,
+        Some(CheckOutcome::Passed)
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_check_shadows_cannot_run_ends_with_the_reason() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (git, away) = (f.root.join(".git"), f.root.join(".git-away"));
+    std::fs::rename(&git, &away).unwrap();
+    f.core.runs().recover().await.unwrap();
+    let rows = results(&f, &id, 1).await;
+    std::fs::rename(&away, &git).unwrap();
+    assert_eq!(rows[0].outcome, Some(CheckOutcome::NotRun));
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(output.contains("could not run this check"), "{output}");
+    f.finish().await;
+}

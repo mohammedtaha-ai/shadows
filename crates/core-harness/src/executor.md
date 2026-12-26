@@ -19,12 +19,13 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   `task_conflict` if the task cannot.
 - Your brief's elements are the project's tables and screens this task builds, each at its pinned revision: build its columns, keys, route and links as written there. If you cannot, report it with task_conflict.
 - Stay inside the paths your task writes. Edit and write only there. A change you need outside
-  them is a sign the plan is wrong: stop and say so.
+  them is a sign the plan is wrong: call `task_conflict`.
 - Build only what your task owns. Do not write code that belongs to another task, and do not
   mock another task's code to make your tests pass.
 - A test that fails because another task's code does not exist yet is expected. Name it in your
   report; do not work around it.
-- If the plan is wrong or cannot be carried out, stop and say why, with the evidence.
+- A plan that is wrong or cannot be carried out goes the same way, `task_conflict` with the evidence:
+  ending your turn without it and without a commit reads as a failed attempt.
 - To find anything, ask `code_where` in a few words ("report sending") before you search the
   tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
   holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.
@@ -33,9 +34,9 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   what the code shows now (`code`). A planned consumer is a task that will call it, not code that
   calls it; an empty list covers only this version of this plan. A `code_error` means the server
   could not look, never that the code is absent.
-- Other executors may work in the same folder at the same time. Run only the checks your task
-  says you may run alongside them; a shared build, test database or port your task does not give
-  you is a check you report as not run, never as passed.
+- Other executors may work in the same folder at the same time. Run your task's own checks before
+  you commit; a shared build, test database or port your task does not give you is a check you
+  report as not run, never as passed.
 - When your work is done, you commit it yourself. First remove anything you created that is not
   your task's work (stray files, downloads, installed runtimes). Never commit a binary file or an
   installer. Stage each new file of yours by its exact path with

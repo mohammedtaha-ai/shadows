@@ -56,7 +56,8 @@ mod tests { fn helper() {} }
         listed("a.rs", text),
         [
             "struct Mailer | pub struct Mailer",
-            "method Mailer.send_report | pub async fn send_report(&self, id: &str) -> Result<(), Error>",
+            "method Mailer.send_report | pub async fn send_report(&self, id: &str) -> Result<(), \
+             Error>",
             "function routes | fn routes()",
             "route routes./reports | \"/reports\", post(send",
             "route routes./x | \"/x\", get(y",
@@ -73,7 +74,8 @@ mod tests { fn helper() {} }
 
 #[test]
 fn a_rust_handler_is_found_by_the_path_its_attribute_names() {
-    let text = "#[utoipa::path(\n    post,\n    path = \"/api/reports\",\n    tag = \"x\",\n)]\nasync fn create() {}\n#[serde(rename = \"/get\")]\nstruct A;\n";
+    let text = "#[utoipa::path(\n    post,\n    path = \"/api/reports\",\n    tag = \"x\",\n)]\n\
+        async fn create() {}\n#[serde(rename = \"/get\")]\nstruct A;\n";
     let names: Vec<_> = read("a.rs", text)
         .into_iter()
         .map(|s| (s.name, s.line))
@@ -126,9 +128,12 @@ fn other_languages_give_their_definitions() {
     let cases: [(&str, &str, &[&str]); 12] = [
         (
             "a.py",
-            "@app.post(\"/send\")\nasync def send_report(id: int) -> None:\n    \"\"\"Sends it.\"\"\"\n\nclass Mailer(Base):\n    def go(self):\n        pass\n\nurlpatterns = [path(\"login/\", views.login)]\n",
+            "@app.post(\"/send\")\nasync def send_report(id: int) -> None:\n    \"\"\"Sends \
+             it.\"\"\"\n\nclass Mailer(Base):\n    def go(self):\n        pass\n\nurlpatterns = \
+             [path(\"login/\", views.login)]\n",
             &[
-                "function send_report | @app.post(\"/send\") async def send_report(id: int) -> None",
+                "function send_report | @app.post(\"/send\") async def send_report(id: int) -> \
+                 None",
                 "class Mailer | class Mailer(Base)",
                 "method Mailer.go | def go(self)",
                 "constant urlpatterns | urlpatterns = [path(\"login/\", views.login)]",
@@ -137,7 +142,8 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "a.go",
-            "package a\n// Mailer sends.\ntype Mailer struct { x int }\nfunc (m *Mailer) Send(id string) error { return nil }\nfunc main() { r.POST(\"/send\", send) }\n",
+            "package a\n// Mailer sends.\ntype Mailer struct { x int }\nfunc (m *Mailer) Send(id \
+             string) error { return nil }\nfunc main() { r.POST(\"/send\", send) }\n",
             &[
                 "struct Mailer | type Mailer struct",
                 "method Mailer.Send | func (m *Mailer) Send(id string) error",
@@ -147,7 +153,9 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "a.php",
-            "<?php\nclass ReportController extends Controller {\n  public function send(Request $r): Response { return 1; }\n}\nRoute::post('/send', [ReportController::class, 'send']);\n",
+            "<?php\nclass ReportController extends Controller {\n  public function send(Request \
+             $r): Response { return 1; }\n}\n\
+             Route::post('/send', [ReportController::class, 'send']);\n",
             &[
                 "class ReportController | class ReportController extends Controller",
                 "method ReportController.send | public function send(Request $r): Response",
@@ -164,7 +172,8 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "A.cs",
-            "namespace X;\npublic class A {\n  public string Name { get; set; }\n  public async Task Send(string id) { }\n}\n",
+            "namespace X;\npublic class A {\n  public string Name { get; set; }\n  public async \
+             Task Send(string id) { }\n}\n",
             &[
                 "class A | public class A",
                 "property A.Name | public string Name",
@@ -191,7 +200,8 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "a.cpp",
-            "class A { public: void go(int x); };\nvoid A::go(int x) { }\nstatic int *make(void) { return 0; }\n",
+            "class A { public: void go(int x); };\nvoid A::go(int x) { }\nstatic int *make(void) \
+             { return 0; }\n",
             &[
                 "class A | class A",
                 "method A.go | void go(int x);",
@@ -201,7 +211,8 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "a.swift",
-            "struct ReportView: View {\n  var body: some View { Text(\"x\") }\n  func send(id: String) async { }\n}\n",
+            "struct ReportView: View {\n  var body: some View { Text(\"x\") }\n  func send(id: \
+             String) async { }\n}\n",
             &[
                 "struct ReportView | struct ReportView: View",
                 "property ReportView.body | var body: some View",
@@ -210,7 +221,8 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "a.dart",
-            "class ReportPage extends StatelessWidget {\n  Future<void> send(String id) async { }\n}\nvoid main() { }\n",
+            "class ReportPage extends StatelessWidget {\n  Future<void> send(String id) async { \
+             }\n}\nvoid main() { }\n",
             &[
                 "class ReportPage | class ReportPage extends StatelessWidget",
                 "method ReportPage.send | Future<void> send(String id)",
@@ -227,7 +239,8 @@ fn other_languages_give_their_definitions() {
         ),
         (
             "a.vue",
-            "<template><a/></template>\n<script setup lang=\"ts\">\nfunction send(id: string) { }\n</script>\n",
+            "<template><a/></template>\n<script setup lang=\"ts\">\nfunction send(id: string) { \
+             }\n</script>\n",
             &["function send | function send(id: string)"],
         ),
     ];
@@ -242,7 +255,10 @@ fn other_languages_give_their_definitions() {
 
 #[test]
 fn a_table_is_its_name_and_columns() {
-    let text = "-- Reports sent.\nCREATE TABLE IF NOT EXISTS report (\n  id INTEGER PRIMARY KEY, -- a, b\n  user_id TEXT NOT NULL CHECK (user_id IN ('a','b')),\n  sent_at TEXT,\n  PRIMARY KEY (id)\n);\nALTER TABLE report ADD COLUMN state TEXT;\nCREATE VIRTUAL TABLE x USING fts5(a);\n";
+    let text = "-- Reports sent.\nCREATE TABLE IF NOT EXISTS report (\n  id INTEGER PRIMARY KEY, \
+        -- a, b\n  user_id TEXT NOT NULL CHECK (user_id IN ('a','b')),\n  sent_at TEXT,\n  \
+        PRIMARY KEY (id)\n);\nALTER TABLE report ADD COLUMN state TEXT;\n\
+        CREATE VIRTUAL TABLE x USING fts5(a);\n";
     assert_eq!(
         listed("a.sql", text),
         [
@@ -345,7 +361,8 @@ fn each_language_gives_its_imports_with_their_lines() {
     assert_eq!(
         imports(
             "a.php",
-            "<?php\nnamespace App\\Http;\nuse App\\Models\\User;\nuse App\\Services\\{Mail, Sms as S};\n\
+            "<?php\nnamespace App\\Http;\nuse App\\Models\\User;\nuse App\\Services\\{Mail, Sms \
+             as S};\n\
              use function App\\helper;\nrequire_once __DIR__ . '/../boot.php';\n\
              class A { use HasX; function f() { return \\App\\Data\\Db::get(); } }\n"
         ),
@@ -403,7 +420,8 @@ fn each_language_gives_its_imports_with_their_lines() {
     assert_eq!(
         imports(
             "a.dart",
-            "import 'package:shop/data/db.dart' as db;\nimport '../x.dart' show X;\nexport 'y.dart';\n"
+            "import 'package:shop/data/db.dart' as db;\nimport '../x.dart' show X;\nexport \
+             'y.dart';\n"
         ),
         ["1 package:shop/data/db.dart", "2 ../x.dart", "3 y.dart"]
     );

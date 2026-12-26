@@ -3,8 +3,8 @@
 //! When a task's fourth addition is refused, Runs keeps a record that can be
 //! read to improve Shadows: the chain of attempts from its Start with each
 //! addition, the shell calls its executor ran, and, once the Planner writes
-//! them, what stopped the work and what the plan should have said. Nothing in
-//! Shadows reads the records yet; they are read from `run_lessons`.
+//! them, what stopped the work and what the plan should have said. The latest of
+//! them come with the guide to writing a plan.
 use crate::model::{LessonAttempt, LessonCommand, TaskLesson};
 use crate::{Attempt, Runs, RunsError};
 use core_db::Storage;
@@ -89,6 +89,30 @@ impl Runs {
             plan_should_have_said: None,
             recorded_at: Storage::now(),
         })
+    }
+
+    /// What this project's stopped tasks taught, newest first, for whoever writes its next
+    /// plan; `None` when none was written down.
+    pub async fn lessons_told(&self, grant: &Grant) -> Result<Option<String>, RunsError> {
+        let told: Vec<String> = (self.inner.store.told_lessons(&grant.project_id).await?)
+            .into_iter()
+            .filter_map(|lesson| {
+                Some(format!(
+                    "- {} \"{}\", {}: {}",
+                    core_plans::TaskLabel(lesson.task),
+                    lesson.title,
+                    lesson.recorded_at.get(..10)?,
+                    lesson.plan_should_have_said?
+                ))
+            })
+            .collect();
+        Ok((!told.is_empty()).then(|| {
+            format!(
+                "\n\n# What earlier plans of this project should have said\n\nEach stopped a task \
+                 after its third addition. Check that it still holds.\n\n{}\n",
+                told.join("\n")
+            )
+        }))
     }
 
     /// The Planner writes what stopped the work and what the plan should have

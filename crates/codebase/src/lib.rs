@@ -1,6 +1,6 @@
 //! One job: a project's code on disk — the `Codebase` service. It walks
-//! a project's folder into SQLite, with what each file defines, keeps it current while the project is
-//! active, runs the language servers its files want, and answers its
+//! a project's folder into SQLite, with what each file defines, keeps it current while the
+//! project is active, runs the language servers its files want, and answers its
 //! questions through them.
 //!
 //! `model` holds the types, `store` the queries, `scan` the walk and the

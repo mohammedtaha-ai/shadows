@@ -35,7 +35,10 @@ pub struct LayoutLayer {
     pub not_used: Option<String>,
     pub may_use: Vec<LayerRef>,
     /// The project's structure has no such layer: the map kept it from the one it moved from.
-    /// Its files are judged by nobody until the map is corrected.
+    /// Its files are judged by nobody until the map is corrected. A brief saved before this was
+    /// asked does not say it.
+    #[serde(default)]
+    #[schema(required = true)]
     pub foreign: bool,
 }
 

@@ -57,6 +57,7 @@ mod store;
 mod structure;
 mod transcript;
 mod usage;
+mod waiting;
 mod watch;
 
 use std::path::PathBuf;
@@ -72,7 +73,7 @@ pub use model::{
     ConflictDelivery, ConflictEvidence, ConflictInput, DoneMark, FileDiff, LessonAttempt,
     LessonCommand, LiveAttempt, Need, ProjectExecution, ReadyGroup, ReadyTask, RecheckFailure,
     RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
-    TaskConflict, TaskLesson, TaskProgress, TaskRun,
+    StartedTask, TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
@@ -88,6 +89,7 @@ pub use model_branch::{
 };
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
+pub use waiting::WaitingMerge;
 
 use code_record::CodeRecord;
 use codebase::Codebase;

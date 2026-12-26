@@ -31,7 +31,6 @@ utoipa = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-codebase = { path = "../codebase" }
 core-projects = { path = "../core-projects" }
 core-providers = { path = "../core-providers" }
 core-secrets = { path = "../core-secrets" }

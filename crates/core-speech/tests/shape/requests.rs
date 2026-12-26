@@ -34,7 +34,8 @@ async fn server(
             }
         }
         let answer = format!(
-            "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
+            "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\n\
+             connection: close\r\n\r\n{reply}",
             reply.len()
         );
         socket.write_all(answer.as_bytes()).await.unwrap();

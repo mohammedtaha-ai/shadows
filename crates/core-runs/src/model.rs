@@ -632,6 +632,19 @@ pub struct DoneMark {
     /// it still needs is in its `closing` checks or left to an executor.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub whole: Option<TaskRun>,
+    /// With `start_next`, each task of `next` as its Start answered.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub started: Vec<StartedTask>,
+}
+
+/// One start asked with a done mark: its attempt, or why it was refused.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct StartedTask {
+    pub task: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attempt_id: Option<AttemptId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
 }
 
 /// One task of a ready group: it never ran, is not done, and Start allows it now.

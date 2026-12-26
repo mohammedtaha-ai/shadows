@@ -34,6 +34,9 @@ struct VersionRow {
     content_json: String,
 }
 
+/// What a command's work answers.
+type Answer<'a> = BoxFuture<'a, Result<String, StandardsError>>;
+
 impl VersionRow {
     fn into_base(self) -> Result<BaseStandards, StorageError> {
         let content: StructureContent = serde_json::from_str(&self.content_json)?;
@@ -107,8 +110,9 @@ impl Standards {
     }
 }
 
-/// Refuses `version` for a project whose work has begun, unless it is of the project's own structure or
-/// of one made from it: a project does not change its structure halfway, it adds to it.
+/// Refuses `version` for a project whose work has begun, unless it is of the project's own
+/// structure or of one made from it: a project does not change its structure halfway, it adds
+/// to it.
 pub(super) async fn stays_in(
     conn: &mut SqliteConnection,
     project: &ProjectId,
@@ -398,9 +402,7 @@ impl StandardsStore {
     async fn command(
         &self,
         ctx: CommandContext,
-        work: impl for<'a> FnOnce(&'a mut Tx, String) -> BoxFuture<'a, Result<String, StandardsError>>
-        + Send
-        + 'static,
+        work: impl for<'a> FnOnce(&'a mut Tx, String) -> Answer<'a> + Send + 'static,
     ) -> Result<String, StandardsError> {
         self.storage
             .write_txn_as(move |conn| {

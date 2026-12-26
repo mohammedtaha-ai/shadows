@@ -365,7 +365,7 @@ impl Extensions {
                 .split_once('-')
                 .and_then(|(n, _)| n.parse::<usize>().ok())
                 .filter(|n| *n > 0 && token(*n) == cursor)
-                .ok_or(ExtensionsError::NativeConflict)?,
+                .ok_or(ExtensionsError::ListingMoved)?,
         };
         let mut marketplaces: Vec<NativeMarketplace> = Vec::new();
         for item in data.iter().flat_map(|s| s.items.iter()) {

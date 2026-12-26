@@ -126,9 +126,8 @@ impl Sessions {
         if crate::split_provider_model(model).is_none() {
             match usual.await.map_err(HarnessError::from) {
                 Ok(opened) if opened.runs(model) => return Ok(opened),
-                Ok(_)
-                | Err(HarnessError::SettingNotOffered { .. } | HarnessError::AylulKeyMissing(_)) => {
-                }
+                Ok(_) | Err(HarnessError::SettingNotOffered { .. }) => {}
+                Err(HarnessError::AylulKeyMissing(_)) => {}
                 Err(error) => return Err(error),
             }
         }

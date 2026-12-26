@@ -39,4 +39,3 @@ test-support = ["core-db/test-support", "core-threads/test-support"]
 
 [dev-dependencies]
 core-plans = { path = ".", features = ["test-support"] }
-tempfile = { workspace = true }

@@ -10,6 +10,7 @@ mod galaxy;
 mod model;
 mod next;
 mod state;
+mod waiting;
 
 pub use error::ProjectStateError;
 pub use galaxy::{
@@ -20,6 +21,7 @@ pub use model::{
     OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess,
     StateCounts, TaskCounts, TaskLine,
 };
+pub use waiting::{ProjectWaiting, WaitingWork};
 
 use std::sync::Arc;
 

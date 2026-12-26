@@ -32,23 +32,8 @@ pub(crate) fn inherited() -> Vec<(String, String)> {
         "SSH_AUTH_SOCK",
         "LOCALAPPDATA",
         "PROGRAMDATA",
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "NO_PROXY",
-        "ALL_PROXY",
-        "http_proxy",
-        "https_proxy",
-        "no_proxy",
-        "all_proxy",
-        "NODE_EXTRA_CA_CERTS",
-        "SSL_CERT_FILE",
-        "SSL_CERT_DIR",
-        "REQUESTS_CA_BUNDLE",
-        "CURL_CA_BUNDLE",
-        "GIT_SSL_CAINFO",
     ];
-    NAMES
-        .iter()
+    (NAMES.iter().chain(shadows_process::NETWORK_ENV))
         .filter_map(|key| {
             std::env::var(key)
                 .ok()

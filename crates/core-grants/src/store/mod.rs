@@ -239,7 +239,8 @@ impl GrantsStore {
     pub(super) async fn grant_for_token(&self, raw: &str) -> Result<Option<Grant>, StorageError> {
         let row: Option<GrantRow> = sqlx::query_as(
             "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer, reader, assistant FROM mcp_grant \
+                scope_workflow, scope_version, scope_task, designer, reader, assistant
+                FROM mcp_grant \
             WHERE token_hash = ? AND revoked_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM external_connection_project
                               WHERE grant_id = mcp_grant.id)",
@@ -262,7 +263,8 @@ impl GrantsStore {
         }
         let rows: Vec<GrantRow> = sqlx::query_as(
             "SELECT g.id, g.kind, g.project_id, g.thread_id, g.created_at, g.revoked_at,
-                    g.scope_workflow, g.scope_version, g.scope_task, g.designer, g.reader, g.assistant
+                    g.scope_workflow, g.scope_version, g.scope_task, g.designer, g.reader,
+                    g.assistant
                FROM mcp_grant g
                JOIN durable_event e
                  ON e.kind = 'McpGrantIssued' AND e.project_id = g.project_id
@@ -342,7 +344,8 @@ async fn find_grant(
 ) -> Result<Option<Grant>, StorageError> {
     let row: Option<GrantRow> = sqlx::query_as(
         "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer, reader, assistant FROM mcp_grant WHERE \
+                scope_workflow, scope_version, scope_task, designer, reader, assistant
+                FROM mcp_grant WHERE \
         id = ?",
     )
     .bind(id.as_str())
@@ -477,7 +480,8 @@ impl Grants {
     ) -> Result<(), StorageError> {
         let live: Vec<GrantRow> = sqlx::query_as(
             "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer, reader, assistant FROM mcp_grant
+                scope_workflow, scope_version, scope_task, designer, reader, assistant
+                FROM mcp_grant
           WHERE kind = 'project' AND project_id = ? AND revoked_at IS NULL ORDER BY id",
         )
         .bind(project.as_str())
@@ -496,7 +500,8 @@ impl Grants {
     ) -> Result<(), StorageError> {
         let live: Vec<GrantRow> = sqlx::query_as(
             "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer, reader, assistant FROM mcp_grant
+                scope_workflow, scope_version, scope_task, designer, reader, assistant
+                FROM mcp_grant
           WHERE kind IN ('thread','executor') AND thread_id = ?
             AND revoked_at IS NULL ORDER BY id",
         )
@@ -520,7 +525,8 @@ impl Grants {
             return Ok(());
         };
         let row: WriterGrantRow = sqlx::query_as(
-            "SELECT kind, thread_id, project_id, designer, reader, assistant FROM mcp_grant
+            "SELECT kind, thread_id, project_id, designer, reader, assistant
+                FROM mcp_grant
              WHERE id = ? AND revoked_at IS NULL",
         )
         .bind(grant.as_str())

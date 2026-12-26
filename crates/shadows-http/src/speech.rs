@@ -113,7 +113,8 @@ pub(super) async fn remove_speech_key(
 
 #[utoipa::path(post, path="/api/speech/providers/{id}/test", tag="speech",
     params(("id"=SpeechProviderId,Path)),
-    responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+    responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
 pub(super) async fn test_speech_provider(
     State(s): State<AppState>,
     Path(id): Path<SpeechProviderId>,

@@ -313,17 +313,17 @@ impl crate::Plans {
         task: u32,
     ) -> Result<Vec<crate::TaskId>, crate::PlansError> {
         type Row = (String, Option<String>);
-        let mut row: Option<Row> =
-            sqlx::query_as(
-                "SELECT id, copied_from FROM task WHERE workflow_id = ?1 AND number = ?2
+        let mut row: Option<Row> = sqlx::query_as(
+            "SELECT id, copied_from FROM task WHERE workflow_id = ?1 AND number = ?2
                  UNION ALL
-                 SELECT id, copied_from FROM task_split_part WHERE workflow_id = ?1 AND number = ?2",
-            )
-                .bind(workflow.as_str())
-                .bind(i64::from(task))
-                .fetch_optional(&mut *conn)
-                .await
-                .map_err(core_db::StorageError::from)?;
+                 SELECT id, copied_from FROM task_split_part
+                 WHERE workflow_id = ?1 AND number = ?2",
+        )
+        .bind(workflow.as_str())
+        .bind(i64::from(task))
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(core_db::StorageError::from)?;
         let mut ids = Vec::new();
         let mut seen = std::collections::HashSet::new();
         while let Some((id, parent)) = row.take() {

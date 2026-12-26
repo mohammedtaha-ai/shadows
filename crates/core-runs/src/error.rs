@@ -14,7 +14,10 @@ pub enum RunsError {
     CatalogUnavailable(String),
     #[error("a message says something; it cannot be empty")]
     EmptyMessage,
-    #[error("{}'s agent is answering a message; send the addition after its reply", TaskLabel(*task))]
+    #[error(
+        "{}'s agent is answering a message; send the addition after its reply",
+        TaskLabel(*task)
+    )]
     AgentAnswering { task: u32 },
     #[error(
         "checks did not pass {head}: {}; mark it done only with a reason",
