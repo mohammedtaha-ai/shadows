@@ -99,7 +99,10 @@ export function Inspection({projectId}:{projectId:string}){
         {result.reports.map((r,i)=>r?<div key={i} data-probe={r.family} data-mismatches={r.mismatches} data-errors={r.errors} data-total={r.total}>
           <div className="break-all font-mono text-xs" dir="ltr">{r.file} · {r.family}</div>
           <p>{ar?'الحالات':'Cases'} {r.total} · {ar?'الاختلافات':'Mismatches'} {r.mismatches} · {ar?'تعذّر القياس':'Errors'} {r.errors}</p>
-          {r.examples.length>0 && <p>{ar?'راجع الحالات':'Inspect cases'} <bdi dir="ltr">{r.examples.join(', ')}</bdi></p>}
+          {r.examples.length>0 && <details>
+            <summary>{ar?'مدخلات لإعادة التجربة':'Reproduce with these inputs'}</summary>
+            {r.inputs.map((input,j)=><div className="break-all font-mono" dir="ltr" key={r.examples[j]}>#{r.examples[j]} · {input}</div>)}
+          </details>}
         </div>:<p key={i} role="alert" data-probe="invalid">{ar?'تجاهلنا سجلًا غير مطابق. راجع المصدر والبصمة والحالات.':'Record rejected. Check source, digest and cases.'}</p>)}
       </section>}
       {result.suggestions.length>0 && <details>

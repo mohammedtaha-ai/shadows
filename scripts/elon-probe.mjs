@@ -12,7 +12,7 @@ const {analyze,recommend,families}=await import(pathToFileURL(modulePath).href)
 const [flag,mode,entry,output]=process.argv.slice(2)
 if(flag!=='--reviewed-public'||!['auto',...families].includes(mode)||!entry||!output||
    !/^[\w.-]+\.[cm]?js$/i.test(basename(entry))||!output.endsWith('.elon-checks.json'))
-  throw Error('Expected --reviewed-public <auto|count|stable|numeric|lines|decimal> <reviewed file> <new report.elon-checks.json>')
+  throw Error('Expected --reviewed-public <auto|'+families.join('|')+'> <reviewed file> <new report.elon-checks.json>')
 const stat=lstatSync(entry)
 if(!stat.isFile()||stat.nlink!==1||stat.size>512*1024)throw Error('Use a regular single source file up to 512 KiB')
 const source=readFileSync(entry)
@@ -21,14 +21,34 @@ if(!family)throw Error('No unique contract. Review the API before selecting a sp
 const digest=createHash('sha256').update(source).digest('hex')
 const dir=mkdtempSync(join(tmpdir(),'elon-probe-'))
 try{
-  const file=family==='lines'?'entry.mjs':'entry.cjs'
+  const file=['lines','duration'].includes(family)?'entry.mjs':'entry.cjs'
   writeFileSync(join(dir,file),source)
   copyFileSync(modulePath,join(dir,'behavior.ts'))
   writeFileSync(join(dir,'run.mjs'),`
     import {exercise} from './behavior.ts'
+    import {posix} from 'node:path'
     import * as api from './${file}'
     const family=process.argv[2]
     const call={
+      url:x=>{
+        if(typeof api.default!=='function')throw Error()
+        try{return api.default(x)}
+        catch(error){if(error instanceof URIError)return 'URIError';throw error}
+      },
+      html:x=>api.default(x),
+      duration:x=>{
+        const {days,hours,minutes,seconds,milliseconds,microseconds,nanoseconds}=api.default(x)
+        if(![days,hours,minutes,seconds,milliseconds,microseconds,nanoseconds].every(Number.isInteger))throw Error()
+        if(microseconds!==0||nanoseconds!==0)return 'fraction'
+        return String((((days*24+hours)*60+minutes)*60+seconds)*1000+milliseconds)
+      },
+      path:x=>{
+        const p=api.default,parsed=p.parse(x)
+        if(typeof parsed.base!=='string'||typeof parsed.ext!=='string'||typeof parsed.name!=='string')throw Error()
+        const reference=posix.parse(x)
+        const matches=Object.keys(reference).every(key=>reference[key]===parsed[key])
+        return matches&&p.basename(x)===posix.basename(x)&&p.extname(x)===posix.extname(x)?'matches-node':'differs'
+      },
       count:x=>api.default(x,{long:true}),
       stable:x=>api.default.singular(x),
       lines:x=>api.trimLines(x),

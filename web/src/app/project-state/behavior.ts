@@ -1,7 +1,7 @@
-export type Family='count'|'stable'|'decimal'|'numeric'|'lines'
+export const families=['count','stable','decimal','numeric','lines','duration','path','url','html'] as const
+export type Family=typeof families[number]
 type Input=number|string
 type Observation={expected:string;actual:string|null}
-export const families:Family[]=['count','stable','decimal','numeric','lines']
 
 // Only the opt-in test runner supplies a function. The browser only reads observations.
 export function exercise(family:Family,call:(value:Input)=>unknown):Observation[]{
@@ -49,6 +49,39 @@ export function exercise(family:Family,call:(value:Input)=>unknown):Observation[
     for(const br of ['\n','\r','\r\n'])for(const a of ['',' ','\t',' \t'])for(const b of ['',' ','\t','\t ']){
       probe(' a'+br+'ب ',()=>text(call(' a'+a+br+b+'ب ')))
     }
+  }else if(family==='duration'){
+    // Include the integer precision boundaries of intermediate unit conversions.
+    const powers=Array.from({length:53},(_,i)=>2**i)
+    for(const scale of [1000,60000,3600000,86400000,...powers]){
+      for(const sign of [-1,1])for(const offset of [-2,-1,0,1,2]){
+        const n=sign*(scale+offset)
+        probe(String(n),()=>text(call(n)))
+      }
+    }
+  }else if(family==='path'){
+    for(const dir of ['','/','a/','/a/b/','مرحبا/']){
+      for(const name of ['file','..','...','.name','.a.b','a.','x.txt','صورة.png']){
+        probe('matches-node',()=>text(call(dir+name)))
+      }
+    }
+  }else if(family==='html'){
+    for(const a of ['a','&','&amp;','&&','ص','🙂','']){
+      for(const b of ['','&','x',';','ر']){
+        probe((a+b).replaceAll('&','&amp;'),()=>text(call(a+b)))
+      }
+    }
+  }else if(family==='url'){
+    // Adjacent segments cannot join to form a new percent triplet or surrogate pair.
+    const parts=[['a','a'],[' ','%20'],['%20','%20'],['%af','%af'],['%z','%25z'],
+      ['ص','%D8%B5'],['🙂','%F0%9F%99%82'],['\ud800','%EF%BF%BD'],['\udfff','%EF%BF%BD']]
+    for(const [a,encodedA] of parts)for(const [b,encodedB] of parts){
+      if(a==='\ud800'&&b==='\udfff')continue
+      probe(encodedA+encodedB,()=>text(call(a+b)))
+    }
+    for(const tail of ['','0','9','A','F','a','f','z','20','aF','F0','zz']){
+      const expected=/^[0-9a-f]{2}$/i.test(tail)?'/%'+tail:'/%25'+tail
+      probe(expected,()=>text(call('/%'+tail)))
+    }
   }else throw Error('Unknown contract')
   return rows
 }
@@ -69,6 +102,10 @@ export function analyze(input:unknown){
 
 export function recommend(text:string): Family | undefined {
   const signals: Family[]=[]
+  if (/module\.exports\s*=\s*encodeUrl\b/.test(text)) signals.push('url')
+  if (/module\.exports\s*=\s*escapeHtml\b/.test(text)) signals.push('html')
+  if (/export default function parseMilliseconds\(/.test(text)) signals.push('duration')
+  if (/module\.exports\s*=\s*posix\b/.test(text) && /parse:\s*function parse\(/.test(text)) signals.push('path')
   if (/Math\.round\(/.test(text) && /['"]second['"]/.test(text) && /['"]hour['"]/.test(text)) signals.push('count')
   if (/\.singular\s*=/.test(text) && /\.plural\s*=/.test(text)) signals.push('stable')
   if (/\.toFixed\(/.test(text) && /fixedDecimals/.test(text)) signals.push('decimal')
@@ -89,8 +126,11 @@ export async function verifyReport(path:string,raw:string,sources:Map<string,str
   if(digest!==data.digest)throw Error('Source changed')
   const result=analyze(data.rows)
   const family:Family=data.family
-  const expected=exercise(family,()=>undefined)
+  // Regenerate labels from the built-in cases, never from untrusted report strings.
+  const cases:Input[]=[]
+  const expected=exercise(family,value=>{ cases.push(value);return undefined })
   if(expected.length!==result.total||expected.some((r,i)=>r.expected!==data.rows[i].expected))
     throw Error('Incomplete or altered contract')
-  return {...result,family,file}
+  const inputs=result.examples.map(index=>JSON.stringify(cases[index-1]))
+  return {...result,family,file,inputs}
 }

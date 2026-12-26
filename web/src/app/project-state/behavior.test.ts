@@ -1,5 +1,26 @@
 import { expect, it } from 'vitest'
 import { analyze, exercise, verifyReport, recommend } from './behavior'
+it('checks new contracts without silently counting an unsupported output as success',()=>{
+ for(const [contract,signature] of [
+   ['url','module.exports = encodeUrl'],
+   ['html','module.exports = escapeHtml'],
+   ['duration','export default function parseMilliseconds(x){}'],
+   ['path','module.exports = posix; parse: function parse(path) {}'],
+ ] as const){
+   expect(recommend(signature)).toBe(contract)
+   const results=analyze(exercise(contract,()=>undefined))
+   expect(results.total).toBeGreaterThan(20)
+   expect(results.errors).toBe(results.total)
+ }
+ expect(analyze(exercise('url',x=>String(x))).mismatches).toBeGreaterThan(0)
+ const truncated=exercise('url',x=>String(x)).filter(row=>row.actual==='/%A')
+ expect(truncated).toEqual([{actual:'/%A',expected:'/%25A'}])
+ expect(analyze(exercise('html',x=>String(x).replaceAll('&','&amp;'))).mismatches).toBe(0)
+ expect(analyze(exercise('duration',x=>String(x))).mismatches).toBe(0)
+ const rounded=exercise('duration',x=>Number(x)*1e6%1000!==0?'unexpected fraction':String(x))
+ expect(analyze(rounded).mismatches).toBeGreaterThan(0)
+ expect(analyze(exercise('path',()=> 'inconsistent')).mismatches).toBeGreaterThan(0)
+})
 it('abstains on ambiguous or unknown contracts',()=>{
  expect(recommend('export function trimLines(x){}')).toBe('lines')
  expect(recommend('export function trimLines(x){}; a.singular=x; a.plural=y')).toBeUndefined()
@@ -10,6 +31,10 @@ it('binds a complete probe to the adjacent source and rejects forged expectation
  const report={format:'elon-checks/v1',source:'sample.js',family:'stable',digest:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',rows}
  const run=(diff:object,source='abc')=>verifyReport('sub/test.elon-checks.json',JSON.stringify({...report,...diff}),new Map([['sub/sample.js',source]]))
  expect((await run({})).total).toBe(72)
+ const changed=rows.map((row,i)=>i===0?{...row,actual:'arbitrary untrusted string'}:row)
+ const mismatch=await run({rows:changed})
+ expect(mismatch.inputs).toEqual(['"person"'])
+ expect(JSON.stringify(mismatch)).not.toContain('untrusted')
  for(const change of [{source:'../sample.js'},{rows:rows.slice(1)},{family:'?'},
    {rows:[{expected:'x',actual:'x'},...rows.slice(1)]},{format:'v2'}])await expect(run(change)).rejects.toThrow()
  await expect(run({},'updated')).rejects.toThrow()
