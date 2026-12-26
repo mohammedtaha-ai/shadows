@@ -161,7 +161,7 @@ async fn a_planner_runs_on_a_provider_whose_key_no_session_holds() {
     assert_eq!(session["model"], "fake-small");
     assert_eq!(session["small_model"], "fake-small");
     assert_eq!(session["base_url"], "http://127.0.0.1:4318/provider");
-    let home = w.tmp.path().join("provider-homes/other");
+    let home = w.tmp.path().join("provider-homes").join("other");
     assert_eq!(session["config_dir"], json!(home));
     assert!(!session.to_string().contains(KEY), "{session}");
     assert_eq!(session["mcp"]["name"], "shadows", "{session}");
