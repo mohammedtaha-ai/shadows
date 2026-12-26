@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLocale } from '@/i18n'
 import { criteria } from './hakim-catalog'
+import { ElonWorkflow } from './elon-workflow'
 import { Inspection } from './inspection-panel'
 
 const words = {
@@ -11,7 +12,7 @@ const words = {
     blockers: 'عرض الإخفاقات', receipt: 'إيصال المراجعة المحلية', source: 'مصدر الدليل بحسب إفادتك',
     authors: ['غير محدد', 'المنفّذ', 'مراجع مستقل', 'مستخدم فعلي', 'فحص آلي'],
     caution: 'الإيصال يضم المراجع المحفوظة للنسخة الحالية فقط. راجعه قبل مشاركته. لا يُعدّ إذن نشر.',
-    title: 'مراجعة حكيم', search: 'ابحث بالرقم أو الموضوع', result: 'البند', revision: 'معرّف النسخة التي تفحصها',
+    title: 'مراجعة إيلون', search: 'ابحث بالرقم أو الموضوع', result: 'البند', revision: 'معرّف النسخة التي تفحصها',
     intro: 'تقييمك الشخصي محفوظ في هذا المتصفح لهذا المشروع. أدخل معرّف النسخة يدويًا. لا تُدخل أسرارًا. لا يعتمد التقييم عمل الوكيل.',
     states: ['لم يُفحص', 'مثبت', 'جزئي', 'فشل', 'متقادم', 'لا ينطبق'],
     level: 'تقديرك لنضج النتيجة', outcome: 'نطاق المراجعة', project: 'المشروع', all: 'كل الحالات',
@@ -28,7 +29,7 @@ const words = {
     blockers: 'Show blockers', receipt: 'Local review receipt', source: 'Reported evidence source',
     authors: ['Unspecified', 'Implementer', 'Independent reviewer', 'Actual user', 'Automated check'],
     caution: 'Includes saved references for this revision only. Review before sharing. This does not authorize release.',
-    title: 'Hakim review', search: 'Search by ID or topic', result: 'Criterion', revision: 'Revision under review',
+    title: 'Elon review', search: 'Search by ID or topic', result: 'Criterion', revision: 'Revision under review',
     intro: 'Your personal review stays in this browser for this project. Enter the revision manually. Keep secrets out. Saving does not approve any agent work.',
     states: ['Unchecked', 'Verified', 'Partial', 'Failed', 'Stale', 'Not applicable'],
     level: 'Your outcome maturity assessment', outcome: 'Review scope', project: 'Project', all: 'All states',
@@ -61,7 +62,7 @@ function read(key: string): Ledger | null {
 }
 const recordKey = (id: string, revision: string) => id + '/' + revision
 
-export function HakimReview({ projectId, outcomes }: { projectId: string; outcomes: {outcome_id: string; title: string}[] }) {
+export function ElonReview({ projectId, outcomes }: { projectId: string; outcomes: {outcome_id: string; title: string}[] }) {
   const { locale } = useLocale()
   const t = words[locale]
   const [scope, setScope] = useState('')
@@ -93,15 +94,15 @@ export function HakimReview({ projectId, outcomes }: { projectId: string; outcom
         {locale === 'ar' ? 'تجاهل المسودة' : 'Discard draft'}
       </Button>}
       <fieldset className="min-w-0 space-y-3" disabled={missing}>
-        <ReviewRows key={key} storageKey={key} revision={revision.trim()} linked={target !== ''} dirty={dirty} setDirty={setDirty} />
+        <ReviewRows projectId={projectId} key={key} storageKey={key} revision={revision.trim()} linked={target !== ''} dirty={dirty} setDirty={setDirty} />
       </fieldset>
       {missing && <Button variant="outline" onClick={() => { setDirty(false); setScope('') }}>{t.cancel}</Button>}
     </section>}
   </div>
 }
 
-function ReviewRows({ storageKey, revision, linked, dirty, setDirty }: {
-  storageKey: string; revision: string; linked: boolean; dirty: boolean; setDirty: (v: boolean) => void
+function ReviewRows({ projectId, storageKey, revision, linked, dirty, setDirty }: {
+  projectId: string; storageKey: string; revision: string; linked: boolean; dirty: boolean; setDirty: (v: boolean) => void
 }) {
   const { locale } = useLocale()
   const t = words[locale]
@@ -162,7 +163,7 @@ function ReviewRows({ storageKey, revision, linked, dirty, setDirty }: {
         <p>{t.caution}</p>
         <textarea readOnly dir="ltr" className="w-full font-mono text-xs" rows={8} aria-label={t.receipt}
           value={JSON.stringify({
-            format: 'hakim-review/v1', authority: 'personal', scope: JSON.parse(storageKey.slice('shadows.hakim.v1.'.length)),
+            format: 'elon-review/v1', authority: 'personal', scope: JSON.parse(storageKey.slice('shadows.hakim.v1.'.length)),
             revision, blockers, partial: ids(2), stale: ids(4), unchecked: ids(0), exceptions: ids(5), entries,
           }, null, 2)} />
       </details>
@@ -192,6 +193,7 @@ function ReviewRows({ storageKey, revision, linked, dirty, setDirty }: {
         }} save={value => save(item.id, value)} />
     </> : <p>{t.empty}</p>}
     <p role="status">{message}</p>
+    <ElonWorkflow key={revision} projectId={projectId} revision={revision} blockers={blockers} dirty={dirty} />
   </>
 }
 

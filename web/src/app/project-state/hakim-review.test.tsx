@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it } from 'vitest'
 import { savePersonAnswer } from '@/api/person'
 import { I18nProvider } from '@/i18n'
-import { HakimReview } from './hakim-review'
+import { ElonReview } from './hakim-review'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let root: Root
@@ -24,7 +24,7 @@ async function mount() {
   root = createRoot(document.body.appendChild(document.createElement('div')))
   return (projectId: string, linked = true) => {
     act(() => root.render(<QueryClientProvider client={client}><I18nProvider>
-      <HakimReview key={projectId} projectId={projectId} outcomes={linked ? [{outcome_id: 'a', title: 'Order'}] : []} />
+      <ElonReview key={projectId} projectId={projectId} outcomes={linked ? [{outcome_id: 'a', title: 'Order'}] : []} />
     </I18nProvider></QueryClientProvider>))
   }
 }
@@ -32,7 +32,7 @@ async function mount() {
 it('keeps verdicts separate across projects and revisions, including after clearing a newer verdict', async () => {
   const render = await mount()
   render('one')
-  press('Hakim review')
+  press('Elon review')
   for (const rev of ['first', 'second']) {
     typeInto(input(0), rev)
     choose(2, '2')
@@ -47,7 +47,7 @@ it('keeps verdicts separate across projects and revisions, including after clear
   typeInto(input(0), 'first')
   expect(input(2).value).toBe('first-proof')
   render('two')
-  press('Hakim review')
+  press('Elon review')
   typeInto(input(0), 'first')
   expect(input(2).value).toBe('')
 })
@@ -55,7 +55,7 @@ it('keeps verdicts separate across projects and revisions, including after clear
 it('only offers a manual maturity level for a linked outcome and blocks saving if the link disappears', async () => {
   const render = await mount()
   render('one')
-  press('Hakim review')
+  press('Elon review')
   typeInto(input(0), 'v1')
   typeInto(input(1), 'X010')
   expect(document.querySelectorAll('select')).toHaveLength(4)
@@ -78,7 +78,7 @@ it('does not silently overwrite a corrupt review', async () => {
   const render = await mount()
   localStorage.setItem('shadows.hakim.v1.["one",""]', 'broken')
   render('one')
-  press('Hakim review')
+  press('Elon review')
   expect(document.querySelector('[role=alert]')?.textContent).toContain('unavailable')
   expect(localStorage.getItem('shadows.hakim.v1.["one",""]')).toBe('broken')
 })
@@ -86,7 +86,7 @@ it('does not silently overwrite a corrupt review', async () => {
 it('keeps blocking evidence visible outside the filter and excludes prior revision references', async () => {
   const render = await mount()
   render('one')
-  press('Hakim review')
+  press('Elon review')
   typeInto(input(0), 'r1')
   choose(2, '3')
   typeInto(input(2), 'failure-log')
@@ -107,7 +107,7 @@ it('keeps blocking evidence visible outside the filter and excludes prior revisi
 it('preserves a conflicting draft until cancellation then reads the other window', async () => {
   const render = await mount()
   render('one')
-  press('Hakim review')
+  press('Elon review')
   typeInto(input(0), 'r1')
   choose(2, '1')
   typeInto(input(2), 'mine')

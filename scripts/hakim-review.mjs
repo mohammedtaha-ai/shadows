@@ -14,7 +14,7 @@ export function inspect(receipt, policy, now = Date.now()) {
   const issues = []
   const rows = new Map()
   const scope = JSON.stringify(policy.scope)
-  if (receipt.format !== 'hakim-review/v1' || receipt.authority !== 'personal' ||
+  if (!['elon-review/v1','hakim-review/v1'].includes(receipt.format) || receipt.authority !== 'personal' ||
       !Array.isArray(policy.scope) || policy.scope.length !== 2 || !present(policy.scope[0]) ||
       typeof policy.scope[1] !== 'string' || JSON.stringify(receipt.scope) !== scope ||
       !present(policy.revision) || receipt.revision !== policy.revision) throw Error('Scope or revision mismatch')

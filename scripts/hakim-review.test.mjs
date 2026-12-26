@@ -9,6 +9,10 @@ const valid = {format:'hakim-review/v1',authority:'personal',...policy,entries:i
 test('a complete personal review never authorizes release',()=>{
  assert.deepEqual(inspect(valid,policy,now),{releaseAuthorized:false,disposition:'requires human review',issues:[]})
 })
+test('Elon receipts retain the same restrictions as legacy personal reviews',()=>{
+ assert.deepEqual(inspect({...valid,format:'elon-review/v1'},policy,now),inspect(valid,policy,now))
+ assert.throws(()=>inspect({...valid,format:'elon-review/v2'},policy,now))
+})
 test('rejects a stale scope, revision, duplicate, hidden failure or omitted row',()=>{
  for (const change of [r=>r.scope[0]='other',r=>r.revision='other',r=>r.entries.push(r.entries[0]),
  r=>r.entries[0].state='Failed',r=>r.entries.pop(),r=>r.unchecked.push('Q001')]) {

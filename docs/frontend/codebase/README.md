@@ -90,7 +90,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/turn-stop-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx, app/conversation/permission-words.ts` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, works, i18n, voice, page-marks` |
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx, app/design/waiting-item.ts` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows, conversation, home, project, structure, i18n` |
-| `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, project, i18n, home` |
+| `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, project, i18n, home, conversation` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents, i18n` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared, i18n` |
 | `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, permissions, structure, works, i18n` |
@@ -490,6 +490,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project-state/board-view.test.tsx` | Check what the board says first, in both languages | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/board-messages.ts` | Bilingual phrases for what stands in the way | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/hakim-catalog.ts` | Map each active Hakim criterion to a bilingual review question | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/elon-evidence.tsx` | Record personal evidence with revision-scoped local lesson checks | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/elon-trial.ts` | Prepare staged review prompts from validated trial metadata | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/elon-workflow.tsx` | Present a local trial workspace with an explicit Planner draft handoff | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/inspection-panel.tsx` | Present cancellable local inspections of bounded project samples | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/inspection.ts` | Identify candidate defects through simulated counterexamples | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/inspection.test.ts` | Compare inspection leads against corrected controls | `web/src/app/project-state/contract.yaml` |

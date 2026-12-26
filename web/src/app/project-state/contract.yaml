@@ -49,7 +49,7 @@ components:
     # state in counts, then the done tasks that no longer hold and those never proved. The order, the
     # lists and the counts are Core's; nothing here is a percentage. The first thing on the page, read by
     # itself: neither it nor the state waits for the other or fails with it.
-  HakimReview:
+  ElonReview:
     signature: "({ projectId, outcomes }) => JSX.Element"
     # Browser-local human evidence keyed by project, optional linked outcome and manual
     # revision. The catalog excludes Q026. X010 permits a personal level only for a
