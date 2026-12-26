@@ -9336,6 +9336,12 @@ export interface components {
         };
         /** @description Work that stands still until the person acts on its page. */
         WaitingWork: {
+            id: string;
+            /** @enum {string} */
+            kind: "structure";
+            thread_id: components["schemas"]["ThreadId"];
+            title: string;
+        } | {
             /** @enum {string} */
             kind: "plan";
             title: string;

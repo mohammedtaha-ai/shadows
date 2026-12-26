@@ -34,7 +34,7 @@ impl Runs {
                 continue;
             }
             waiting.push(WaitingMerge {
-                workflow_id: WorkflowId::from_recorded(place.workflow_id),
+                workflow_id: standing.plan.id,
                 task: (place.task > 0).then_some(place.task),
                 plan_title: standing.plan.title,
                 branch: place.branch,

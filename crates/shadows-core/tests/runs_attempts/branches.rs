@@ -355,6 +355,13 @@ async fn a_stopped_task_and_a_finished_branch_wait_for_the_person() {
             .any(|w| matches!(w, Merge { task: Some(3), .. })),
         "{work:?}"
     );
+    let next = super::carried_marks::second_version(&f).await;
+    let work = waiting().await;
+    assert!(
+        work.iter()
+            .any(|w| matches!(w, Merge { workflow_id, .. } if *workflow_id == next)),
+        "the branch opens the version its work belongs to now: {work:?}"
+    );
     f.act(3, BranchAct::Merge).await.unwrap();
     f.branch_in(3, BranchState::Merged).await;
     let work = waiting().await;

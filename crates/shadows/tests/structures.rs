@@ -75,6 +75,10 @@ async fn an_approved_structure_governs_the_map_and_serves_another_project() {
         used["structure"]["name"], "Full",
         "a card changes nothing by itself"
     );
+    let waiting = format!("/api/projects/{project}/waiting");
+    let waits: Value = get_json(app, &waiting).await;
+    assert_eq!(waits["work"][0]["kind"], "structure", "{waits}");
+    assert_eq!(waits["work"][0]["id"], card["proposal_id"]);
 
     let card = format!(
         "{structure}/proposals/{}",
@@ -83,6 +87,8 @@ async fn an_approved_structure_governs_the_map_and_serves_another_project() {
     let (status, answered) =
         post(app, &format!("{card}/approve"), json!({"command_id":"yes"})).await;
     assert_eq!(status, 200, "{answered}");
+    let waits: Value = get_json(app, &waiting).await;
+    assert_eq!(waits["work"], json!([]));
     let used: Value = get_json(app, &structure).await;
     assert_eq!(used["structure"]["name"], "Kiosk");
     let misfits = used["misfits"].as_array().unwrap();

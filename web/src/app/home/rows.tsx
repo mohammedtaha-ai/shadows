@@ -45,6 +45,7 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
 }
 
 const WORK = {
+  structure: { Icon: Layers, act: 'Review' },
   plan: { Icon: Workflow, act: 'Approve' },
   merge: { Icon: GitMerge, act: 'Merge' },
   task: { Icon: CircleStop, act: 'Open' },
@@ -52,6 +53,7 @@ const WORK = {
 
 function workSaid(item: WaitingWork): { title: string; about: string } {
   switch (item.kind) {
+    case 'structure': return { title: item.title, about: 'A structure is proposed; its card in the conversation takes your answer' }
     case 'plan': return { title: item.title, about: `Version ${item.version} of the plan is ready for your approval` }
     case 'merge': return { title: item.title, about: item.note ?? `Every task is done on ${item.branch}: read it and merge it into ${item.base}` }
     case 'task': return { title: `T${item.task} · ${item.title}`, about: `${STATES[item.state].label}; it starts again when you say so` }
@@ -76,6 +78,9 @@ export function WorkRow({ of: { project, item }, named }: { of: InProject<Waitin
       {item.kind === 'task'
         ? <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" className={rowClass}
           params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>{inside}</Link>
+        : item.kind === 'structure'
+        ? <Link to="/projects/$projectId/threads/$threadId" className={rowClass}
+          params={{ projectId: project.id, threadId: item.thread_id }}>{inside}</Link>
         : <Link to="/projects/$projectId/workflows/$workflowId" className={rowClass}
           params={{ projectId: project.id, workflowId: item.workflow_id }}>{inside}</Link>}
     </li>
