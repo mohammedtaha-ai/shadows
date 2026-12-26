@@ -53,7 +53,8 @@ impl RunsStore {
     pub async fn told_lessons(&self, project: &ProjectId) -> Result<Vec<TaskLesson>, RunsError> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT record_json FROM run_lessons
-             WHERE project_id = ? AND json_extract(record_json, '$.plan_should_have_said') IS NOT NULL
+             WHERE project_id = ?
+               AND json_extract(record_json, '$.plan_should_have_said') IS NOT NULL
              ORDER BY created_at DESC, attempt_id DESC LIMIT 5",
         )
         .bind(project.as_str())

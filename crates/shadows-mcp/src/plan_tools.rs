@@ -255,8 +255,9 @@ impl Shadows {
     #[tool(description = concat!(
         "Edit a draft plan version at expected_revision with a list of \
          operations: plan_put, task_add, task_update, task_patch, task_remove, link_put, \
-         link_remove, phases_set, outcomes_link (ties the plan to roadmap outcomes). task_patch {number, set} replaces only the fields set \
-         gives (title, goal, reads, writes, acceptance, contract; a list given empty is \
+         link_remove, phases_set, outcomes_link (ties the plan to roadmap outcomes). \
+         task_patch {number, set} replaces only the fields set gives \
+         (title, goal, reads, writes, acceptance, contract; a list given empty is \
          emptied, contract null removes it) and keeps the rest. phases_set replaces \
          the ordered phase list: retain existing ids, omit ids for new phases. \
          Numbers are server-derived. Put changes made together in one call. \
