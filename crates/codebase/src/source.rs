@@ -29,14 +29,7 @@ impl Codebase {
             if Self::listed_now(&dir, std::slice::from_ref(&file)).is_empty() {
                 return Err(invalid());
             }
-            let mut bytes = Vec::new();
-            std::fs::File::open(path)
-                .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut bytes))
-                .map_err(|_| invalid())?;
-            if bytes.len() as u64 > MAX_FILE || bytes.contains(&0) {
-                return Err(invalid());
-            }
-            let source = String::from_utf8(bytes).map_err(|_| invalid())?;
+            let source = Self::read_text_source(path).ok_or_else(invalid)?;
             let digest =
                 core_db::CommandContext::fingerprint("source", &Value::String(source.clone()));
             let mut lines = source.split_inclusive('\n').skip(start_line - 1).peekable();
@@ -62,5 +55,18 @@ impl Codebase {
         })
         .await
         .map_err(|_| invalid())?
+    }
+}
+
+impl Codebase {
+    pub(super) fn read_text_source(path: std::path::PathBuf) -> Option<String> {
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut bytes))
+            .ok()?;
+        if bytes.len() as u64 > MAX_FILE || bytes.contains(&0) {
+            return None;
+        }
+        String::from_utf8(bytes).ok()
     }
 }

@@ -48,7 +48,7 @@ async fn audit_context_tracks_live_source_and_does_not_leak_into_normal_turns() 
         .unwrap();
     let (_, blocks) = capture(&app, "افحص المشروع").await;
     assert_eq!(blocks[0], "افحص المشروع");
-    let brief = blocks.iter().find(|b| b.contains("Hakim review")).unwrap();
+    let brief = blocks.iter().find(|b| b.contains("Elon review")).unwrap();
     assert!(brief.contains("OFFSET_INVERSE"), "{brief}");
     assert!(!brief.contains("DO_NOT_FORWARD"));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
@@ -58,9 +58,9 @@ async fn audit_context_tracks_live_source_and_does_not_leak_into_normal_turns() 
     )
     .unwrap();
     let (_, blocks) = capture(&app, "افحص المشروع").await;
-    let brief = blocks.iter().find(|b| b.contains("Hakim review")).unwrap();
-    assert!(brief.contains("Bounded sample") && !brief.contains("OFFSET_INVERSE"));
-    assert!(!report(&app).await.1.join("").contains("Hakim review"));
+    let brief = blocks.iter().find(|b| b.contains("Elon review")).unwrap();
+    assert!(brief.contains("Local source scan") && !brief.contains("OFFSET_INVERSE"));
+    assert!(!report(&app).await.1.join("").contains("Elon review"));
     app::shut_down_app(app).await;
 }
 
@@ -691,5 +691,34 @@ async fn without_a_compaction_a_change_is_sent_once() {
     assert!(carries_change(&blocks));
     let (_, blocks) = report(&app).await;
     assert!(!carries_change(&blocks));
+    app::shut_down_app(app).await;
+}
+#[tokio::test]
+async fn audit_scans_beyond_the_old_sample_and_line_cutoffs() {
+    let app = app::test_app().await;
+    let root = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
+        .await
+        .unwrap()
+        .folder
+        .unwrap();
+    for n in 0..55 {
+        std::fs::write(root.join(format!("calendar{n}.dart")), "class A {}").unwrap();
+    }
+    std::fs::write(
+        root.join("z.dart"),
+        "// blank\n".repeat(900) + "onPressed: () {},",
+    )
+    .unwrap();
+    std::fs::write(root.join("binary.js"), [0, 1, 2]).unwrap();
+    std::fs::write(root.join(".env.js"), "catch (e) {}").unwrap();
+    let (_, blocks) = capture(&app, "افحص المشروع").await;
+    let brief = blocks.iter().find(|b| b.contains("Elon review")).unwrap();
+    assert!(
+        brief.contains("z.dart:901 STUB")
+            && brief.contains("INCOMPLETE")
+            && brief.contains("1 unreadable")
+            && !brief.contains(".env.js"),
+        "{brief}"
+    );
     app::shut_down_app(app).await;
 }

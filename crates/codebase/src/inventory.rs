@@ -514,3 +514,52 @@ impl Codebase {
 #[cfg(test)]
 #[path = "../tests/inventory/invariants.rs"]
 mod tests;
+
+impl Codebase {
+    /// Stream one checked file at a time from the live project. Re-list after
+    /// reading so a changing worktree is not presented as stable coverage.
+    pub async fn review_sources<T: Send + 'static>(
+        &self,
+        project: &ProjectId,
+        mut state: T,
+        accepts: fn(&str) -> bool,
+        visit: fn(&mut T, &str, Option<&str>),
+    ) -> Option<(T, usize, usize, bool)> {
+        let dir = self.folder(project).await?;
+        let root = dir.clone();
+        let task = tokio::task::spawn_blocking(move || {
+            let mut first = listed(&root);
+            first.rows.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+            let mut excluded = 0;
+            let mut other = 0;
+            for row in first.rows {
+                if row.kind == "excluded" {
+                    excluded += 1;
+                    continue;
+                }
+                if row.kind != "file" {
+                    continue;
+                }
+                if !accepts(&row.path) {
+                    other += 1;
+                    continue;
+                }
+                let source = match Self::standing_at(&root, &row.path) {
+                    crate::place::Place::File { real, .. } => Self::read_text_source(real),
+                    _ => None,
+                };
+                visit(&mut state, &row.path, source.as_deref());
+            }
+            let last = listed(&root);
+            (
+                state,
+                excluded,
+                other,
+                !first.incomplete && !last.incomplete && first.stamps == last.stamps,
+            )
+        })
+        .await
+        .ok()?;
+        (self.folder(project).await? == dir).then_some(task)
+    }
+}
