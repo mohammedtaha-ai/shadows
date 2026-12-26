@@ -489,6 +489,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project-state/board-view.tsx` | Draw what keeps a project from its goal, the worst first | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/board-view.test.tsx` | Check what the board says first, in both languages | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/board-messages.ts` | Bilingual phrases for what stands in the way | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/hakim-catalog.ts` | Map each active Hakim criterion to a bilingual review question | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/hakim-review.tsx` | Record personal verdicts for a specific revision of a review scope | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/hakim-review.test.tsx` | Test the local Hakim review lifecycle | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-badge.tsx` | One build state drawn as icon plus label | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-view.tsx` | Core's project state shown read only | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-view.test.tsx` | State view checks over the fake daemon | `web/src/app/project-state/contract.yaml` |

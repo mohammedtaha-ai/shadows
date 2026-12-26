@@ -146,34 +146,62 @@ impl SidecarState {
     }
 }
 
-/// Development locations; the installed app's locations are not decided yet.
-pub fn start_default() -> SidecarState {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+/// A distribution must never search the build machine's checkout or the working
+/// directory for executable code. Keep the two companions next to the desktop.
+fn shipped_paths(executable: &Path) -> Option<(PathBuf, PathBuf)> {
+    let root = executable.parent().filter(|dir| dir.is_absolute())?;
+    Some((
+        root.join("sidecar/src/main.ts"),
+        root.join(format!("aylul-hook{}", std::env::consts::EXE_SUFFIX)),
+    ))
+}
+
+fn launch_default() -> std::io::Result<Sidecar> {
+    let (default_script, default_hook) = if cfg!(debug_assertions) {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let target = std::env::var_os("CARGO_TARGET_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| manifest.join("../hook/target"));
+        (
+            manifest.join("../sidecar/src/main.ts"),
+            target.join("release").join("aylul-hook.exe"),
+        )
+    } else {
+        shipped_paths(&std::env::current_exe()?)
+            .ok_or_else(|| std::io::Error::other("desktop installation directory unavailable"))?
+    };
     let node = std::env::var_os("AYLUL_NODE")
         .map(PathBuf::from)
         .unwrap_or_else(|| "node".into());
     let script = std::env::var_os("AYLUL_SIDECAR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| manifest.join("../sidecar/src/main.ts"));
+        .unwrap_or(default_script);
     let hook_exe = std::env::var_os("AYLUL_HOOK_EXE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let target = std::env::var_os("CARGO_TARGET_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| manifest.join("../hook/target"));
-            target.join("release").join("aylul-hook.exe")
-        });
-    match Sidecar::start(&node, &script, &hook_exe) {
-        Ok(sidecar) => SidecarState(Some(sidecar)),
-        Err(error) => {
-            eprintln!("aylul: sidecar did not start: {error}");
-            SidecarState(None)
-        }
+        .unwrap_or(default_hook);
+    Sidecar::start(&node, &script, &hook_exe)
+}
+
+pub fn start_default() -> SidecarState {
+    let result = launch_default();
+    if let Err(error) = &result {
+        eprintln!("aylul: sidecar did not start: {error}");
     }
+    SidecarState(result.ok())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shipped_companions_move_with_the_desktop() {
+        let folder = std::env::temp_dir().join("Elon تجربة");
+        let (script, hook) = shipped_paths(&folder.join("shadows-desktop.exe")).unwrap();
+        assert_eq!(script, folder.join("sidecar/src/main.ts"));
+        assert_eq!(hook.parent(), Some(folder.as_path()));
+        assert_eq!(hook.file_stem().unwrap(), "aylul-hook");
+        assert!(shipped_paths(Path::new("relative/app.exe")).is_none());
+    }
     use serde_json::json;
     use std::path::Path;
 

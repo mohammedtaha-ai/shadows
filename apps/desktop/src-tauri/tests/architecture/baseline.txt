@@ -34,7 +34,6 @@ construction :: sidecar/mod.rs :: sidecar::Sidecar::start #1
 construction :: sidecar/mod.rs :: sidecar::Sidecar::start #2
 construction :: sidecar/mod.rs :: sidecar::SidecarState #1
 construction :: sidecar/mod.rs :: sidecar::SidecarState #2
-construction :: sidecar/mod.rs :: sidecar::SidecarState #3
 coverage :: main.rs :: missing composition map
 managed_state :: commands/companion.rs :: tauri::State #1
 managed_state :: commands/companion.rs :: tauri::State #2

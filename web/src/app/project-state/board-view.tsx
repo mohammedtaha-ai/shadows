@@ -17,6 +17,7 @@ import { Panel } from '@/components/ui/panel'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { boardMessages } from './board-messages'
+import { HakimReview } from './hakim-review'
 
 const link = 'text-accent-line hover:underline'
 
@@ -214,6 +215,7 @@ export function BoardView({ projectId }: { projectId: string }) {
           <Tasks projectId={projectId} title={t('held')} tasks={board.no_longer_holds} more={board.no_longer_holds_more} held />
           <Tasks projectId={projectId} title={t('never')} tasks={board.never_proved} more={board.never_proved_more} />
         </>}
+        <HakimReview key={projectId} projectId={projectId} outcomes={board?.linked_outcomes ?? []} />
       </Panel>
     </section>
   )

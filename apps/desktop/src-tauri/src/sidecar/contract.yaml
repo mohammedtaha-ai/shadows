@@ -8,7 +8,7 @@ public_api:
   Sidecar::call: Listed METHODS only; 10 s reply limit; the sidecar's error code is returned as the error.
   Sidecar::stop: Close stdin so the sidecar removes hook.json and exits; kill only after 3 s.
   SidecarState: None when start failed; every call then answers sidecar_unavailable.
-  start_default: AYLUL_NODE, AYLUL_SIDECAR, AYLUL_HOOK_EXE, else node on PATH, ../sidecar/src/main.ts and the cargo target's release hook.
+  start_default: AYLUL_NODE, AYLUL_SIDECAR, AYLUL_HOOK_EXE override defaults. Release uses node on PATH, sidecar/src/main.ts and aylul-hook.exe under the executable directory. Debug uses the checkout and cargo target.
 obligations:
   - rule: A call round-trips; sidecar error codes come back as errors.
     tested_by: a_call_reaches_the_sidecar_and_returns_its_result, a_sidecar_error_code_comes_back_as_the_error
