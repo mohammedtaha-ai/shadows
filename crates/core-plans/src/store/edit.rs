@@ -265,8 +265,8 @@ impl PlansStore {
                                  or start it with parts"
                             }
                             crate::model::DeliveryRequirement::Outcome => {
-                                "plan has no roadmap outcome: link it with outcomes_link, or on the \
-                                 Roadmap page"
+                                "plan has no roadmap outcome: link it with outcomes_link, or on \
+                                 the Roadmap page"
                             }
                         };
                         return Err(core_design::DesignError::StageBlocked(reason.into()).into());
