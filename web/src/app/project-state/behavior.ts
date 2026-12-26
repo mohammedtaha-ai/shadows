@@ -1,4 +1,4 @@
-export const families=['count','stable','decimal','numeric','lines','duration','path','url','html'] as const
+export const families=['count','stable','decimal','numeric','lines','duration','path','url','html','capital','literal','css-text','position','final-eol','occurrences'] as const
 export type Family=typeof families[number]
 type Input=number|string
 type Observation={expected:string;actual:string|null}
@@ -14,7 +14,34 @@ export function exercise(family:Family,call:(value:Input)=>unknown):Observation[
     try { rows.push({expected,actual:text(run())}) }
     catch { rows.push({expected,actual:null}) }
   }
-  if(family==='count'){
+  if(family==='capital'){
+    // Single-letter words, including cased letters outside the BMP.
+    for(const letter of ['a','b','é','π','д','𐐨','𐐩','𐑏','𞤢']){
+      probe(letter.toUpperCase(),()=>text(call(letter)))
+    }
+  }else if(family==='literal'){
+    for(const part of ['abc','مرحبا','\\n','C:\\new\\test','\\t','\\u0041','\\x42','\\0']){
+      probe('left'+part+'right',()=>text(call(part)))
+    }
+  }else if(family==='css-text'){
+    for(const part of ['a','a;b','/*literal*/','a/**/b','🙂','a:b','a/*x*/b']){
+      probe('"'+part+'"',()=>text(call(part)))
+    }
+  }else if(family==='position'){
+    // A non-canonical accepted coordinate is a review signal, not necessarily invalid.
+    for(const br of ['\n','\r','\r\n'])for(const line of ['','a','مرحبا','🙂']){
+      const value=line+br+'end'
+      probe('consistent',()=>text(call(value)))
+    }
+  }else if(family==='final-eol'){
+    for(const v of ['','a','ص','🙂','end ','a\n'])for(const br of ['\n','\r\n']){
+      probe(v,()=>text(call(v+br)))
+    }
+  }else if(family==='occurrences'){
+    for(const v of ['','a','aa','aba','a\na','a🙂a','٣a٤','baaab']){
+      probe(String(v.split('a').length-1),()=>text(call(v)))
+    }
+  }else if(family==='count'){
     for(const scale of [1000,60000,3600000,86400000]){
       for(const sign of [-1,1])for(const offset of [-2,-1,0,1,2]){
         const x=sign*(scale*1.5+offset)
@@ -102,6 +129,12 @@ export function analyze(input:unknown){
 
 export function recommend(text:string): Family | undefined {
   const signals: Family[]=[]
+  if(/export function capitalCase\s*\(/.test(text)) signals.push('capital')
+  if(/function createDedent\(/.test(text)&&/module\.exports\s*=\s*exports\.default/.test(text)) signals.push('literal')
+  if(/function declarations\(/.test(text)&&/VALUE_REGEX/.test(text)&&/module\.exports\s*=\s*index\b/.test(text)) signals.push('css-text')
+  if(/\.prototype\.indexForLocation\s*=/.test(text)&&/\.prototype\.locationForIndex\s*=/.test(text)) signals.push('position')
+  if(/export default function stripFinalNewline\(/.test(text)) signals.push('final-eol')
+  if(/export function ccount\(/.test(text)) signals.push('occurrences')
   if (/module\.exports\s*=\s*encodeUrl\b/.test(text)) signals.push('url')
   if (/module\.exports\s*=\s*escapeHtml\b/.test(text)) signals.push('html')
   if (/export default function parseMilliseconds\(/.test(text)) signals.push('duration')

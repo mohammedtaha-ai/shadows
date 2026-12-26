@@ -21,7 +21,7 @@ if(!family)throw Error('No unique contract. Review the API before selecting a sp
 const digest=createHash('sha256').update(source).digest('hex')
 const dir=mkdtempSync(join(tmpdir(),'elon-probe-'))
 try{
-  const file=['lines','duration'].includes(family)?'entry.mjs':'entry.cjs'
+  const file=['lines','duration','capital','final-eol','occurrences'].includes(family)?'entry.mjs':'entry.cjs'
   writeFileSync(join(dir,file),source)
   copyFileSync(modulePath,join(dir,'behavior.ts'))
   writeFileSync(join(dir,'run.mjs'),`
@@ -30,6 +30,20 @@ try{
     import * as api from './${file}'
     const family=process.argv[2]
     const call={
+      capital:x=>api.capitalCase(x,{locale:false}),
+      'final-eol':x=>api.default(x),
+      occurrences:x=>String(api.ccount(x,'a')),
+      literal:x=>api.default(Object.assign(['left','right'],{raw:['left','right']}),x),
+      'css-text':x=>api.default('content:"'+x+'"')[0].value,
+      position:x=>{
+        const c=new api.LinesAndColumns(x)
+        const n=x.length-3
+        const loc={line:0,column:n}
+        const index=c.indexForLocation(loc)
+        if(index===null)return 'consistent'
+        const back=c.locationForIndex(index)
+        return back?.line===0&&back?.column===n?'consistent':'alias'
+      },
       url:x=>{
         if(typeof api.default!=='function')throw Error()
         try{return api.default(x)}

@@ -151,13 +151,26 @@ struct Report {
     lines: usize,
 }
 impl Report {
+    fn safe_name(path: &str) -> String {
+        path.rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c))
+            .take(80)
+            .collect::<String>()
+    }
     fn visit(&mut self, path: &str, source: Option<&str>) {
         if let Some(text) = source {
             self.read += 1;
             self.lines += text.lines().count();
             self.check(path, text)
         } else {
-            self.skipped += 1
+            self.skipped += 1;
+            self.leads.push(format!(
+                "{} UNREAD check encoding, size and availability before claiming coverage.",
+                Self::safe_name(path)
+            ))
         }
     }
     fn summary(self, excluded: usize, other: usize, stable: bool) -> String {
@@ -268,19 +281,82 @@ impl Report {
             "Probe just below a minute, including fractional milliseconds. Seconds must stay below 60.",
         );
     }
+    // Keep evidence local to a small code window rather than correlating unrelated functions.
+    fn text_checks(&mut self, name: &str, lines: &[&str]) {
+        let mut found = std::collections::HashSet::new();
+        for (i, &l) in lines.iter().enumerate() {
+            if l.starts_with("//") || l.starts_with('*') || l.starts_with("/*") {
+                continue;
+            }
+            let mut add = |tag: &str, recipe: &str| {
+                if found.insert(tag.to_string()) {
+                    self.leads.push(format!("{name}:{} {tag} {recipe}", i + 1));
+                }
+            };
+            let nearby = &lines[i.saturating_sub(5)..=(i + 5).min(lines.len() - 1)];
+            if (l.contains("[0]") || l.contains(".charAt(0)") || l.contains(".slice(0, 1)"))
+                && nearby
+                    .iter()
+                    .any(|s| s.contains("upper(") || s.contains("UpperCase("))
+                && nearby
+                    .iter()
+                    .any(|s| s.contains(".slice(1)") || s.contains(".substring(1)"))
+            {
+                add(
+                    "UNICODE_INITIAL",
+                    "Check a cased non-BMP initial against Unicode code-point capitalization.",
+                );
+            }
+            if l.contains(".indexOf(")
+                && l.contains(".length")
+                && nearby
+                    .iter()
+                    .any(|s| s.contains("while (") || s.contains("while("))
+            {
+                add(
+                    "SEARCH_PROGRESS",
+                    "Review the empty substring contract and ensure each search advances or returns.",
+                );
+            }
+            if l.contains(".replace(") && (l.contains("COMMENT") || l.contains("commentRegex")) {
+                add(
+                    "QUOTED_TEXT",
+                    "Check that comment-like text inside quoted values survives parsing.",
+                );
+            }
+            if l.contains("column > ")
+                && !l.contains(">=")
+                && nearby.iter().any(|s| s.contains("offsets["))
+            {
+                add(
+                    "LINE_END",
+                    "Compare accepted end columns to the coordinate returned for the same index with CRLF and LF.",
+                );
+            }
+            if l.contains(".replace(")
+                && l.contains(r"\\n")
+                && lines[i.saturating_sub(45)..i]
+                    .iter()
+                    .any(|s| s.contains("values[") && s.contains("value ="))
+            {
+                add(
+                    "LITERAL_ESCAPE",
+                    "Test whether interpolated paths and literal backslashes are reinterpreted as escapes.",
+                );
+            }
+        }
+    }
     fn check(&mut self, path: &str, text: &str) {
         use std::hash::{DefaultHasher, Hash, Hasher};
-        let name: std::sync::Arc<str> = path
-            .rsplit('/')
-            .next()
-            .unwrap_or_default()
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c))
-            .take(80)
-            .collect::<String>()
-            .into();
+        let name: std::sync::Arc<str> = Self::safe_name(path).into();
         let lines: Vec<_> = text.lines().map(str::trim).collect();
         self.boundary_checks(&name, &lines);
+        if matches!(
+            path.rsplit('.').next(),
+            Some("ts" | "tsx" | "js" | "mjs" | "cjs" | "jsx" | "mts" | "cts")
+        ) {
+            self.text_checks(&name, &lines);
+        }
         let mut adjusted = None;
         let mut unadjusted = None;
         let mut inverse = None;
@@ -312,6 +388,7 @@ impl Report {
                 swallowed.get_or_insert(i + 1);
             }
             if (line.contains(".difference(")
+                && !line.contains(".difference(DateTime.utc(")
                 && lines[i..].iter().take(3).any(|l| l.contains(".inDays")))
                 || line.contains("/ 86400000")
                 || line.contains("/ 86_400_000")
@@ -441,6 +518,25 @@ mod tests {
         r.check("trimmed.dart","final re=RegExp(r'[.][0-9]{2}$');\nvalue.trimRight().replaceFirst(re, '').replaceAll(point, '')");
         assert_eq!(r.leads.len(), 4);
         assert!(!r.summary(0, 0, true).contains("SECRET"));
+    }
+    #[test]
+    fn text_boundaries_and_partial_reads() {
+        let mut r = Report::default();
+        r.check("src/test.ts","return upper(word[0]) + word.slice(1);\nwhile (i!==-1) i=s.indexOf(query,i+query.length);");
+        assert_eq!(r.leads.len(), 2);
+        r.check(
+            "control.js",
+            "// upper(word[0]) + word.slice(1);\nreturn word.toUpperCase();",
+        );
+        r.check("safe.dart", "a.difference(DateTime.utc(y,m,d)).inDays;");
+        assert_eq!(r.leads.len(), 2);
+        r.visit("private/missing.dart", None);
+        let message = r.summary(0, 0, true);
+        assert!(
+            message.contains("missing.dart UNREAD")
+                && message.contains("INCOMPLETE")
+                && !message.contains("private")
+        );
     }
     #[test]
     fn duplication() {

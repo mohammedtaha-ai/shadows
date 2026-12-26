@@ -60,3 +60,21 @@ it('rejects empty or incomplete data, counts exceptions and never echoes project
  expect(result.errors).toBeGreaterThan(0)
  expect(JSON.stringify(result)).not.toContain('private')
 })
+it('recognizes independent export contracts and exercises positive controls',()=>{
+ const checks=[
+   ['capital','export function capitalCase(input){}',(x:string)=>x.toUpperCase()],
+   ['literal','function createDedent(){};module.exports = exports.default;', (x:string)=>'left'+x+'right'],
+   ['css-text','function declarations(){}; var VALUE_REGEX; module.exports = index;', (x:string)=>'"'+x+'"'],
+   ['position','C.prototype.indexForLocation = fn; C.prototype.locationForIndex = fn;',()=> 'consistent'],
+   ['final-eol','export default function stripFinalNewline(input){}',(x:string)=>x.replace(/\r?\n$/,'')],
+   ['occurrences','export function ccount(value, character){}',(x:string)=>String(x.split('a').length-1)]
+ ] as const
+ for(const [family,signature,good] of checks){
+   expect(recommend(signature)).toBe(family)
+   const result=analyze(exercise(family,x=>good(String(x))))
+   expect(result.total).toBeGreaterThan(3)
+   expect(result.errors+result.mismatches).toBe(0)
+   expect(analyze(exercise(family,()=> 'wrong')).mismatches).toBeGreaterThan(0)
+ }
+ expect(recommend(checks[0][1]+checks[3][1])).toBeUndefined()
+})
