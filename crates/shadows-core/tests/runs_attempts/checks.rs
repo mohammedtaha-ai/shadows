@@ -1638,11 +1638,9 @@ async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
 #[tokio::test]
 async fn a_repository_inside_the_project_does_not_stop_a_check() {
     let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
-    f.put("other/clone/readme.md", "somebody's clone\n");
+    f.put("other/clone/notes.md", "somebody's clone\n");
     let clone = f.root.join("other/clone");
-    super::git(&clone, &["init", "-q"]);
-    super::git(&clone, &["add", "."]);
-    super::git(&clone, &["commit", "-q", "-m", "first"]);
+    super::repository(&clone);
     let _ = f.core.runs().confirm_for_test(&id).await;
     assert_eq!(
         results(&f, &id, 1).await[0].outcome,
