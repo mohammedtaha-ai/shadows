@@ -16,6 +16,8 @@ public_api:
   Store: Composition-owned private native state; shared internals retain one model, origin, visibility-intent counter and tray item across queued callbacks.
   Store::handle: Return an opaque public Handle sharing that state without exposing storage to commands.
   Store::set_webview_options: Install companion data directory and browser arguments supplied by composition once.
+  Store::remember_with: Open her as the person left her, and hand every later change to the injected saver. A place counts only once she was dragged; it is written when a drag rests and at exit (save_memory). A saved place that is on no screen now is ignored.
+  leave: Take her off the screen as the app ends, without remembering her as hidden.
   Handle: Explicit surface dependency passed to window functions and retained by UI, page-load, timeout and reconstruction callbacks.
   visibility_token/show_for_selection: Capture the visibility intent before agent validation; show on the UI thread only if no later visibility action occurred.
   setup_companion: Build or reconstruct a hidden transparent 240px logical window; report construction failure without terminating main.

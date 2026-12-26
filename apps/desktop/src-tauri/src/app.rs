@@ -28,6 +28,7 @@ impl DesktopApp {
         );
         let auth = auth::AuthController::new(paths.auth());
         let companion = windows::companion::Store::default();
+        companion.remember_with(preferences.companion(), preferences.companion_saver());
         let connection = core_connection::Connection::new(paths.root().to_path_buf());
         let browser = browser::Browser::new(paths.root().join("browser"), connection.clone());
         let presence = presence::Presence::new(paths.root().to_path_buf(), connection.clone());
@@ -128,11 +129,11 @@ impl DesktopApp {
             let connection = connection.clone();
             move || connection.retry()
         });
-        let sidecar = Arc::new(if acceptance {
-            sidecar::SidecarState(None)
+        let sidecar = if acceptance {
+            sidecar::SidecarState::off()
         } else {
             sidecar::start_default()
-        });
+        };
         Ok(Arc::new(Self {
             desktop_preferences: preferences,
             account: auth,
@@ -156,6 +157,7 @@ impl DesktopApp {
             self.paths().browser_args("companion"),
         );
         let close_owner = self.clone();
+        let quit_owner = self.clone();
         let toggle_store = self.companion();
         let attach_store = self.companion();
         let setup_store = self.companion();
@@ -179,6 +181,20 @@ impl DesktopApp {
                     let _ = windows::companion::setup_companion(app, &setup_store);
                 }),
             },
+            Arc::new(move |app| {
+                // Core may need a while to stop its agents: nothing of ours waits on the screen.
+                if let Some(main) = app.get_window("main") {
+                    let _ = main.hide();
+                }
+                windows::companion::leave(app);
+                let (app, owner) = (app.clone(), quit_owner.clone());
+                std::thread::spawn(move || {
+                    if let Err(error) = owner.connection().stop_core() {
+                        eprintln!("shadows: Core was not stopped: {error}");
+                    }
+                    app.exit(0);
+                });
+            }),
         )
     }
 
@@ -225,6 +241,7 @@ impl DesktopApp {
     pub fn stop(&self) {
         self.browser.stop();
         self.presence().stop();
+        windows::companion::save_memory(&self.companion());
         self.sidecar().stop();
     }
 }

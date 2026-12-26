@@ -9,6 +9,7 @@ pub use surface::{
     SurfaceWaiting, SurfaceWaitingOption, SurfaceWaitingRequest,
 };
 
+use crate::desktop_preferences::CompanionMemory;
 pub use state::CompanionState;
 use state::Model;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -21,8 +22,22 @@ pub struct Store {
     shared: Arc<Shared>,
 }
 
+type Remember = Arc<dyn Fn(CompanionMemory) + Send + Sync>;
+
+/// What the next launch is told. A drag tells of every step, so it is written once it rests.
+#[derive(Default)]
+struct Memory {
+    left: CompanionMemory,
+    /// The person moved her: from then on her place is theirs, not the corner she was given.
+    dragged: bool,
+    unsaved: bool,
+    changes: u64,
+}
+
 #[derive(Default)]
 struct Shared {
+    memory: Mutex<Memory>,
+    remember: OnceLock<Remember>,
     model: Mutex<Model>,
     origin: Mutex<Option<(i32, i32)>>,
     input: Mutex<input::Placement>,
@@ -53,6 +68,17 @@ impl Store {
         );
     }
 
+    /// Opens her as the person left her, and gives `remember` what they change.
+    pub fn remember_with(&self, left: CompanionMemory, remember: Remember) {
+        *self.shared.origin.lock().unwrap() = left.place;
+        self.shared.model.lock().unwrap().requested = !left.hidden;
+        self.shared.memory.lock().unwrap().left = left;
+        assert!(
+            self.shared.remember.set(remember).is_ok(),
+            "companion memory wired once"
+        );
+    }
+
     pub fn set_editor_context(
         &self,
         context: Arc<dyn Fn() -> Option<EditorContext> + Send + Sync>,
@@ -61,6 +87,56 @@ impl Store {
             self.shared.editor_context.set(context).is_ok(),
             "editor context wired once"
         );
+    }
+}
+fn remember(handle: &Handle, change: impl FnOnce(&mut Memory)) {
+    let waiting = {
+        let mut memory = handle.store.shared.memory.lock().unwrap();
+        let before = memory.left.clone();
+        change(&mut memory);
+        if memory.left == before {
+            return;
+        }
+        memory.changes += 1;
+        std::mem::replace(&mut memory.unsaved, true)
+    };
+    if waiting {
+        return;
+    }
+    let handle = handle.clone();
+    std::thread::spawn(move || {
+        let changes = || handle.store.shared.memory.lock().unwrap().changes;
+        let mut seen = changes();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            let now = changes();
+            if now == seen {
+                break;
+            }
+            seen = now;
+        }
+        save_memory(&handle);
+    });
+}
+/// Writes what is not written yet; the app calls it as it ends.
+pub fn save_memory(handle: &Handle) {
+    let shared = &handle.store.shared;
+    let mut memory = shared.memory.lock().unwrap();
+    if std::mem::take(&mut memory.unsaved) {
+        if let Some(remember) = shared.remember.get() {
+            remember(memory.left.clone());
+        }
+    }
+}
+/// Her place while only she is shown; an open panel or editor moves the window by itself.
+fn remember_place(handle: &Handle, place: (i32, i32)) {
+    let view = snapshot(handle);
+    if view.visible && !view.panel.open && !view.composer.open {
+        remember(handle, |memory| {
+            if memory.dragged {
+                memory.left.place = Some(place);
+            }
+        });
     }
 }
 fn model<T>(handle: &Handle, f: impl FnOnce(&mut Model) -> T) -> T {
@@ -187,6 +263,9 @@ pub fn setup_companion(app: &tauri::AppHandle, handle: &Handle) -> Result<(), St
         let event_handle = handle.clone();
         w.on_window_event(move |event| {
             let handle = &event_handle;
+            if let tauri::WindowEvent::Moved(place) = event {
+                remember_place(handle, (place.x, place.y));
+            }
             match event {
                 tauri::WindowEvent::Destroyed => {
                     let rebuild =
@@ -271,6 +350,7 @@ pub fn set_visible(
         input::set_input(app, handle, false)?;
     }
     model(handle, |m| m.request_visible(visible));
+    remember(handle, |memory| memory.left.hidden = !visible);
     let retry = visible
         && (app.get_webview_window("companion").is_none()
             || model(handle, |m| !m.initialized && m.view.error.is_some()));
@@ -303,7 +383,14 @@ pub fn set_paused(
     model(handle, |m| m.pause(paused));
     Ok(publish(app, handle))
 }
-pub fn drag(app: &tauri::AppHandle) -> Result<(), String> {
+/// The app is ending: she leaves the screen, and is not remembered as sent away.
+pub fn leave(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("companion") {
+        let _ = no_activate::hide(&window);
+    }
+}
+pub fn drag(app: &tauri::AppHandle, handle: &Handle) -> Result<(), String> {
+    handle.store.shared.memory.lock().unwrap().dragged = true;
     app.get_webview_window("companion")
         .ok_or("companion_unavailable")?
         .start_dragging()

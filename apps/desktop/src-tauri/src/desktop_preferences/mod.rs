@@ -5,10 +5,10 @@ mod store;
 use login_item::LoginItem;
 pub(crate) use login_item::PluginLoginItem;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct PreferencesView {
     pub launch_at_login: bool,
     pub close_to_tray: bool,
@@ -20,6 +20,13 @@ impl Default for PreferencesView {
             close_to_tray: true,
         }
     }
+}
+/// Where the person left the character, and whether they sent her away.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CompanionMemory {
+    pub hidden: bool,
+    pub place: Option<(i32, i32)>,
 }
 pub struct DesktopPreferences {
     store: store::Store,
@@ -49,6 +56,17 @@ impl DesktopPreferences {
         close_to_tray: Option<bool>,
     ) -> Result<PreferencesView, &'static str> {
         self.store.set(&*self.login, launch_at_login, close_to_tray)
+    }
+
+    pub fn companion(&self) -> CompanionMemory {
+        self.store.companion()
+    }
+
+    pub fn companion_saver(&self) -> Arc<dyn Fn(CompanionMemory) + Send + Sync> {
+        let store = self.store.clone();
+        Arc::new(move |memory| {
+            let _ = store.set_companion(memory);
+        })
     }
 
     pub fn close_action(&self, tray_quit: bool) -> CloseAction {

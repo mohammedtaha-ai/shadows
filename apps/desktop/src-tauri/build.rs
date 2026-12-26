@@ -26,6 +26,7 @@ fn main() {
                 "desktop_connection_config",
                 "save_desktop_connection",
                 "retry_desktop_connection",
+                "restart_desktop_connection",
                 "found_programs",
                 "use_found_programs",
                 "install_adapter",

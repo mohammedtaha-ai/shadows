@@ -1,19 +1,20 @@
+// The browser tests' host for the canvas and the speech bubble both windows of the app share.
 import React from "react";
 import type {
   CompanionMessage,
   CompanionPresentation,
   MotionInput,
-} from "./types.ts";
-import { DEFAULT_SETTINGS, outfitOf } from "./catalog.ts";
-import { CompanionCanvas } from "./CompanionCanvas";
-import { SpeechBubble } from "./SpeechBubble";
+} from "../../src/features/companion/types.ts";
+import { DEFAULT_SETTINGS, outfitOf } from "../../src/features/companion/catalog.ts";
+import { CompanionCanvas } from "../../src/features/companion/CompanionCanvas";
+import { SpeechBubble } from "../../src/features/companion/SpeechBubble";
 import {
   createMessageSlot,
   receiveMessage,
   visibleMessage,
-} from "./animation/index.ts";
-import { createTones, type ToneController } from "./audio.ts";
-import "./companion.css";
+} from "../../src/features/companion/animation/index.ts";
+import { createTones, type ToneController } from "../../src/features/companion/audio.ts";
+import "../../src/features/companion/companion.css";
 const idle: CompanionPresentation = {
   expression: "idle",
   statusText: "Idle",

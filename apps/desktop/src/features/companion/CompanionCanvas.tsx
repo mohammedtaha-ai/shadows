@@ -1,5 +1,5 @@
 import React from "react";
-import type { MotionInput, SceneFrame, Point } from "./types.ts";
+import type { Expression, MotionInput, SceneFrame, Point } from "./types.ts";
 import {
   createMotion,
   advanceMotion,
@@ -11,6 +11,13 @@ import {
   localPointer,
 } from "./animation/index.ts";
 import { renderScene } from "./renderer/index.ts";
+// These last for hours and move slowly; the others are short, or answer the person.
+const CALM: readonly Expression[] = ["idle", "sleeping", "working", "blocked"];
+const CALM_SPACING = 1000 / 30;
+// A change of expression or a touch is drawn at the screen's own rate for this long. A drag that
+// the system took over sends no more events, so a press counts for longer.
+const LIVELY_MS = 1000,
+  PRESSED_MS = 10_000;
 export type CompanionCanvasProps = {
   input: MotionInput;
   paused: boolean;
@@ -30,7 +37,8 @@ export function CompanionCanvas(
   latest.current = props;
   const loop = React.useRef<FrameLoop | null>(null),
     poke = React.useRef<() => void>(() => {}),
-    sync = React.useRef<() => void>(() => {});
+    sync = React.useRef<() => void>(() => {}),
+    livelyUntil = React.useRef(0);
   const pointer = React.useRef<Point | null>(null);
   React.useEffect(() => {
     const el = canvas.current!,
@@ -92,6 +100,11 @@ export function CompanionCanvas(
           fail();
         }
       },
+      (now) =>
+        now > livelyUntil.current &&
+        CALM.includes(latest.current.input.presentation.expression)
+          ? CALM_SPACING
+          : 0,
     );
     loop.current = frameLoop;
     const reconcile = () => {
@@ -169,11 +182,18 @@ export function CompanionCanvas(
   React.useEffect(() => {
     sync.current();
   }, [props.input, props.paused, props.renderAllowed]);
+  const stir = (ms = LIVELY_MS) => {
+    livelyUntil.current = performance.now() + ms;
+  };
+  React.useEffect(() => stir(), [props.input.presentation.expression]);
   return (
     <div
       className="aylul-canvas-region"
       ref={host}
+      onPointerDown={() => stir(PRESSED_MS)}
+      onPointerUp={() => stir()}
       onPointerMove={(event) => {
+        stir(event.buttons ? PRESSED_MS : LIVELY_MS);
         const bounds = event.currentTarget.getBoundingClientRect();
         pointer.current = localPointer(
           { x: event.clientX, y: event.clientY },

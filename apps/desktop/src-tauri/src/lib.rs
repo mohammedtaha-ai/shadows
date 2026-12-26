@@ -30,6 +30,7 @@ pub fn run() {
             commands::desktop::desktop_connection_config,
             commands::desktop::save_desktop_connection,
             commands::desktop::retry_desktop_connection,
+            commands::desktop::restart_desktop_connection,
             commands::desktop::found_programs,
             commands::desktop::use_found_programs,
             commands::desktop::install_adapter,

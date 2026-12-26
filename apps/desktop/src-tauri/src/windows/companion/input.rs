@@ -73,7 +73,8 @@ fn fit_to(
     let origin = if let Some((origin, _)) = asked {
         Some(origin)
     } else if initial {
-        *handle.store.shared.origin.lock().unwrap()
+        let kept = *handle.store.shared.origin.lock().unwrap();
+        kept.filter(|&origin| placement::on_a_screen((size.width, size.height), origin, &areas))
     } else {
         w.outer_position().ok().map(|p| (p.x, p.y))
     };
@@ -95,6 +96,13 @@ fn fit_to(
         *handle.store.shared.origin.lock().unwrap() = Some((x, y));
     }
     Ok(())
+}
+/// The window may have been dragged while it was larger: her place is where it closed.
+fn remember_closed(handle: &Handle) {
+    let closed = *handle.store.shared.origin.lock().unwrap();
+    if let Some(closed) = closed {
+        super::remember_place(handle, closed);
+    }
 }
 /// Where the window stands after `fit_to`: outside Windows, where it was just put.
 fn placed(window: &tauri::WebviewWindow, handle: &Handle) -> Result<(i32, i32), &'static str> {
@@ -222,6 +230,9 @@ pub fn set_input(
         super::no_activate::restore_foreground(&w, previous);
     }
     model(handle, |m| m.input(open));
+    if !open {
+        remember_closed(handle);
+    }
     Ok(publish(app, handle))
 }
 pub fn set_panel(
@@ -320,6 +331,9 @@ pub fn set_panel(
         super::no_activate::restore_foreground(&window, previous);
     }
     model(handle, |model| model.panel(open, agents));
+    if !open {
+        remember_closed(handle);
+    }
     Ok(publish(app, handle))
 }
 #[cfg(test)]

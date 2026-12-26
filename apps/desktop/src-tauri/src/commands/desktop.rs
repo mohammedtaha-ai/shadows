@@ -54,6 +54,17 @@ pub async fn retry_desktop_connection(
         .map_err(|_| "core_unavailable".into())
 }
 #[tauri::command]
+pub async fn restart_desktop_connection(
+    window: tauri::Webview,
+    desktop: tauri::State<'_, Arc<crate::app::DesktopApp>>,
+) -> Result<ConnectionView, String> {
+    main_only(&window)?;
+    let connection = desktop.connection().clone();
+    tauri::async_runtime::spawn_blocking(move || connection.restart())
+        .await
+        .map_err(|_| "core_unavailable".into())
+}
+#[tauri::command]
 pub async fn found_programs(
     window: tauri::Webview,
     desktop: tauri::State<'_, Arc<crate::app::DesktopApp>>,

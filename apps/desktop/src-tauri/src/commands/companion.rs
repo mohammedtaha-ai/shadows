@@ -158,9 +158,16 @@ pub async fn set_companion_paused(
     .await
 }
 #[tauri::command]
-pub async fn drag_companion(window: tauri::Webview) -> Result<(), String> {
+pub async fn drag_companion(
+    window: tauri::Webview,
+    desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
+) -> Result<(), String> {
     guard(&window, "drag_companion")?;
-    companion::on_ui(window.app_handle().clone(), companion::drag).await
+    let store = desktop.companion();
+    companion::on_ui(window.app_handle().clone(), move |app| {
+        companion::drag(app, &store)
+    })
+    .await
 }
 #[tauri::command]
 pub async fn open_main_from_companion(

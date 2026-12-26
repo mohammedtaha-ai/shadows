@@ -24,6 +24,7 @@ export const connectionBridge={
 }
 export const connectionConfig=()=>nativeCall<LaunchConfig|null>('desktop_connection_config')
 export const retryConnection=()=>nativeCall<ConnectionView>('retry_desktop_connection')
+export const restartConnection=()=>nativeCall<ConnectionView>('restart_desktop_connection')
 export async function saveConnection(config:LaunchConfig):Promise<void>{
   const changed=await nativeCall<boolean>('save_desktop_connection',{config})
   if(changed){window.location.hash='/settings';window.location.reload()}
