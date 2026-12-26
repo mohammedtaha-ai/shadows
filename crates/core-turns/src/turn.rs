@@ -49,20 +49,6 @@ use tokio::{
 };
 use tracing::Instrument;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_cut_turn_keeps_its_session() {
-        assert!(keeps_session(&Ok(TurnEnd::Ended)));
-        assert!(keeps_session(&Err(ConnectionError::UsageLimit(
-            "limit".into()
-        ))));
-        assert!(!keeps_session(&Err(ConnectionError::Closed)));
-    }
-}
-
 pub struct PlannerTurn;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StopOutcome {
@@ -608,5 +594,19 @@ impl PlannerTurn {
         tracing::info!(parent: &span, "planner.stop: the harness did not confirm; tree reaped");
         store.mark_operation_cancelled(op_id).await?;
         Ok(StopOutcome::Cancelled)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cut_turn_keeps_its_session() {
+        assert!(keeps_session(&Ok(TurnEnd::Ended)));
+        assert!(keeps_session(&Err(ConnectionError::UsageLimit(
+            "limit".into()
+        ))));
+        assert!(!keeps_session(&Err(ConnectionError::Closed)));
     }
 }
