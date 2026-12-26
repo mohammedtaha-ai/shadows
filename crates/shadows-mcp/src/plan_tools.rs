@@ -224,8 +224,7 @@ impl Shadows {
                        A later version needs a reason; an existing Draft is returned unchanged. \
                        parts: the part ids this plan changes; a plan cannot be approved until \
                        it is tied to at least one part. outcomes: the roadmap outcome ids this \
-                       plan serves; `project_state` lists them. \
-                       Then read `project_state`: its `next` says the step after this one."
+                       plan serves; `project_state` lists them."
     )]
     async fn draft_start(
         &self,
@@ -256,7 +255,7 @@ impl Shadows {
     #[tool(description = concat!(
         "Edit a draft plan version at expected_revision with a list of \
          operations: plan_put, task_add, task_update, task_patch, task_remove, link_put, \
-         link_remove, phases_set. task_patch {number, set} replaces only the fields set \
+         link_remove, phases_set, outcomes_link (ties the plan to roadmap outcomes). task_patch {number, set} replaces only the fields set \
          gives (title, goal, reads, writes, acceptance, contract; a list given empty is \
          emptied, contract null removes it) and keeps the rest. phases_set replaces \
          the ordered phase list: retain existing ids, omit ids for new phases. \
@@ -267,7 +266,6 @@ impl Shadows {
          task_update carry the whole task, contract included. Each op names its \
          object: task_add and task_update under task, link_put under link. A use \
          names a task of this plan version (target kind local). \
-         Then read `project_state`: its `next` says the step after this one. \
          Example ops, valid as written: ",
         r#"[{"op": "task_add", "task": {"number": 2, "title": "Finder", "#,
         r#""goal": "Find a customer by email", "reads": ["app/Models/**"], "#,

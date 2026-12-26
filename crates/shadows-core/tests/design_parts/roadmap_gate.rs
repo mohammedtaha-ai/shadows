@@ -258,7 +258,7 @@ async fn a_plan_with_no_part_cannot_be_approved() {
             .approve("tied-unserved".into(), &tied.workflow_id, 1)
             .await
             .map_err(shadows_core::CoreError::from),
-        "plan has no roadmap outcome: link it on the Roadmap page",
+        "plan has no roadmap outcome: link it with outcomes_link, or on the Roadmap page",
     );
     let state = core
         .plans()

@@ -262,7 +262,11 @@ impl Runs {
         self.can_with(place, &standing).await
     }
 
-    async fn can_with(&self, place: &Place, standing: &Standing) -> Result<BranchCan, RunsError> {
+    pub(crate) async fn can_with(
+        &self,
+        place: &Place,
+        standing: &Standing,
+    ) -> Result<BranchCan, RunsError> {
         let at_rest = if !place.is_open() {
             Some("The branch is ended.".to_string())
         } else if standing.busy {

@@ -1,12 +1,12 @@
 //! What a project's environment holds, and what its running commands show.
 use core_secrets::EnvEntry;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 /// The environment as the person or an agent writes it, and as `.shadows/environment.json`
 /// holds it. It never carries a secret's value, only the names a project needs.
-#[derive(
-    Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(default)]
 pub struct EnvironmentContent {
     /// Plain values, given to the commands and to the agents' shells.
@@ -19,18 +19,14 @@ pub struct EnvironmentContent {
     pub dev_url: Option<String>,
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Variable {
     pub name: String,
     pub value: String,
 }
 
 /// The script that prepares a fresh checkout, one per operating system.
-#[derive(
-    Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(default)]
 pub struct SetupScripts {
     pub linux: Option<String>,
@@ -49,9 +45,7 @@ impl SetupScripts {
     }
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct RunCommand {
     /// Lowercase letters, digits, `-` and `_`: what a person and an agent call it by.
     pub id: String,
@@ -93,9 +87,7 @@ pub enum CommandKind {
     Other,
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CommandLine {
     Program {

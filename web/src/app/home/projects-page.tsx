@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { FolderPlus, MessageSquarePlus, Plus } from 'lucide-react'
-import { stageQuery, waitingQuery } from '@/api/design'
+import { stageQuery, waitingCount, waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { threadsQuery } from '@/api/threads'
 import { useOpenNewProject } from '@/app/new-project'
@@ -60,7 +60,7 @@ export function ProjectCard({ project }: { project: Project }) {
   const { id: projectId } = project
   const stage = useQuery(stageQuery(projectId)).data
   const threads = useQuery(threadsQuery(projectId)).data
-  const waiting = useQuery(waitingQuery(projectId)).data?.items.length ?? 0
+  const waiting = waitingCount(useQuery(waitingQuery(projectId)).data)
   return (
     <article className="relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors focus-within:border-accent-line/50 hover:border-accent-line/50">
       <div className="min-w-0 space-y-0.5">

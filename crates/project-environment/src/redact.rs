@@ -49,15 +49,6 @@ impl Redactor {
         self.take(true)
     }
 
-    /// A whole text at once.
-    pub fn text(&self, text: &str) -> String {
-        let mut whole = Self {
-            values: self.values.clone(),
-            pending: text.as_bytes().to_vec(),
-        };
-        String::from_utf8_lossy(&whole.take(true)).into_owned()
-    }
-
     fn take(&mut self, last: bool) -> Vec<u8> {
         let input = std::mem::take(&mut self.pending);
         let mut out = Vec::with_capacity(input.len());

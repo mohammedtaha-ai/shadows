@@ -327,12 +327,9 @@ impl Codebase {
             }
             let starting = {
                 let active = self.inner.active.lock().await;
-                match active.worker(project) {
-                    Some(worker) => {
-                        matches!(worker.server_state(id), Some(ServerState::Starting) | None)
-                    }
-                    None => false,
-                }
+                active
+                    .worker(project)
+                    .is_some_and(|worker| worker.server_coming(id))
             };
             if !starting || started.elapsed() >= START_WAIT {
                 return None;

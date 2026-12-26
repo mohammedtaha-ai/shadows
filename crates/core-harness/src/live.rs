@@ -295,7 +295,7 @@ impl Sessions {
             let mut handle = match process::spawn(spec) {
                 Ok(handle) => handle,
                 Err(error) => {
-                    self.setups.forget(thread).await;
+                    self.forget(thread).await;
                     return Err(OpenError::Start(error.to_string()));
                 }
             };
@@ -492,6 +492,16 @@ impl Sessions {
                 None => {
                     self.saw_account(&context.harness, opened.account.as_ref())
                         .await;
+                }
+            }
+            // A first turn that a crash or a forced stop cut left no session to resume: the new
+            // one is told what was said. A move tells it once a turn runs on it.
+            if opened.how == "new" && moves_from.is_none() {
+                match self.said_before(thread).await {
+                    Ok(said) => self.setups.hand_over(thread, said),
+                    Err(error) => {
+                        tracing::error!(thread_id = %thread, %error, "sessions.said_before_unread");
+                    }
                 }
             }
             self.routes.moved(thread, moves_from);

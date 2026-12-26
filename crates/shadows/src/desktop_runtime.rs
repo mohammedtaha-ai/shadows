@@ -1,4 +1,9 @@
 //! Identity and private receipt for an explicitly configured desktop launch.
+use axum::{
+    Router,
+    http::{HeaderMap, StatusCode, header},
+    routing::post,
+};
 use serde::{Deserialize, Serialize};
 use shadows_http::{DesktopToken, RuntimeIdentity};
 use shadows_process::ProcessIdentity;
@@ -7,6 +12,7 @@ use std::{
     io::Read,
     net::SocketAddr,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 /// The desktop's own page, as its web view names it.
@@ -66,6 +72,24 @@ impl DesktopRuntime {
 
     pub fn token(&self) -> DesktopToken {
         DesktopToken(self.token.clone())
+    }
+
+    /// `POST /api/desktop/stop`: the desktop asks this daemon to end as Ctrl-C does, which no
+    /// signal can do on Windows for a program without a console. Only the desktop's native side
+    /// calls it, so it stays out of the API's document and answers no other origin.
+    pub fn stop_route(&self, asked: Arc<tokio::sync::Notify>) -> Router {
+        let expected = format!("Bearer {}", self.token);
+        Router::new().route(
+            "/api/desktop/stop",
+            post(async move |headers: HeaderMap| {
+                let given = headers.get(header::AUTHORIZATION);
+                if given.is_none_or(|given| given.as_bytes() != expected.as_bytes()) {
+                    return StatusCode::FORBIDDEN;
+                }
+                asked.notify_one();
+                StatusCode::ACCEPTED
+            }),
+        )
     }
 
     /// The desktop's page, and what the person named. Vite's default origins are left out: the

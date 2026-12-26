@@ -32,8 +32,28 @@ impl Launch {
         });
     }
 
+    /// Windows itself finds only an `.exe` by a bare name, so `npm`, `npx` and the other `.cmd`
+    /// programs are looked up here, on the child's own PATH.
+    #[cfg(windows)]
+    fn program(spec: &ProcessSpec) -> std::path::PathBuf {
+        let bare = spec.executable.components().count() == 1;
+        let path = (spec.env.iter()).find(|(key, _)| key.eq_ignore_ascii_case("PATH"));
+        let found = match (spec.executable.to_str(), path) {
+            (Some(name), Some((_, path))) if bare => {
+                crate::find_command(name, std::ffi::OsStr::new(path))
+            }
+            _ => None,
+        };
+        found.unwrap_or_else(|| spec.executable.clone())
+    }
+
+    #[cfg(not(windows))]
+    fn program(spec: &ProcessSpec) -> &std::path::Path {
+        &spec.executable
+    }
+
     fn command(spec: &ProcessSpec, persistent: bool) -> Command {
-        let mut command = Command::new(&spec.executable);
+        let mut command = Command::new(Self::program(spec));
         command.args(&spec.args).current_dir(&spec.cwd).env_clear();
         #[cfg(windows)]
         for key in WINDOWS_ESSENTIAL_ENV {
@@ -76,12 +96,12 @@ impl Launch {
         wrapped
     }
 
-    pub(super) fn persistent(spec: &ProcessSpec) -> Command {
+    pub(super) fn persistent(spec: &ProcessSpec, log: Option<std::fs::File>) -> Command {
         let mut command = Self::command(spec, true);
         command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(log.map_or_else(Stdio::null, Stdio::from));
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;

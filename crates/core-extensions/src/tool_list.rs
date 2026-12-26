@@ -157,6 +157,7 @@ async fn list_tools(
         } => {
             let mut environment: HashMap<_, _> = LISTING_ENV
                 .iter()
+                .chain(shadows_process::NETWORK_ENV)
                 .filter_map(|key| Some((key.to_string(), std::env::var(key).ok()?)))
                 .collect();
             environment.extend(env);

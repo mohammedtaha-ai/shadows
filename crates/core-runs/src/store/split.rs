@@ -167,7 +167,8 @@ impl RunsStore {
                         return Ok(false);
                     }
                     sqlx::query(
-                        "DELETE FROM run_closing_checks WHERE workflow_id=? AND version=? AND task=?",
+                        "DELETE FROM run_closing_checks WHERE workflow_id=? AND version=? AND \
+                         task=?",
                     )
                     .bind(workflow.as_str())
                     .bind(version)

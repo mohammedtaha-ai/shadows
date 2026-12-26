@@ -74,6 +74,7 @@ it('keeps a successful save when the authoritative refetch fails', async () => {
   act(() => a.button('Save')?.click())
   await until(() => a.text().includes('version 1') && a.button('Save')?.disabled === true)
   const stream = a.sources.find(s => s.url.includes('/projects/p1/events'))!
+  act(() => stream.caughtUp(0))
   act(() => stream.durable(1, 'ProjectStandardsSaved'))
   await until(() => a.text().includes('Read failed'))
   expect(a.text()).toContain('version 1')
@@ -98,6 +99,7 @@ it('keeps a newer journal-refetched version when an older save response arrives'
   await until(() => finishSave !== undefined)
   latest = { base, additions: { number: 2, content: { rules: [], parts: [{ name: 'shipping', owns: 'Deliveries.' }] }, created_at: '2026-10-10T00:00:01Z' } }
   const stream = a.sources.find(s => s.url.includes('/projects/p1/events'))!
+  act(() => stream.caughtUp(0))
   act(() => stream.durable(2, 'ProjectStandardsSaved'))
   await until(() => a.text().includes('version 2'))
   act(() => finishSave!(Response.json({ number: 1, content: { rules: [], parts: [{ name: 'billing', owns: 'Payments.' }] }, created_at: '2026-10-10T00:00:00Z' })))

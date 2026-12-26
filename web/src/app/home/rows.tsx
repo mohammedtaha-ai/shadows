@@ -2,8 +2,8 @@
 import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, Gavel, Layers, LoaderCircle, Network, Target } from 'lucide-react'
-import type { WaitingItem } from '@/api/design'
+import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, GitMerge, Gavel, Layers, LoaderCircle, Network, Target, Workflow } from 'lucide-react'
+import type { WaitingItem, WaitingWork } from '@/api/design'
 import type { AttemptState } from '@/api/runs'
 import { waitingLabel } from '@/app/design/waiting-item'
 import { ago } from './ago'
@@ -40,6 +40,44 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
         <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">Review</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-faint-foreground" />
       </Link>
+    </li>
+  )
+}
+
+const WORK = {
+  plan: { Icon: Workflow, act: 'Approve' },
+  merge: { Icon: GitMerge, act: 'Merge' },
+  task: { Icon: CircleStop, act: 'Open' },
+} as const
+
+function workSaid(item: WaitingWork): { title: string; about: string } {
+  switch (item.kind) {
+    case 'plan': return { title: item.title, about: `Version ${item.version} of the plan is ready for your approval` }
+    case 'merge': return { title: item.title, about: item.note ?? `Every task is done on ${item.branch}: read it and merge it into ${item.base}` }
+    case 'task': return { title: `T${item.task} · ${item.title}`, about: `${STATES[item.state].label}; it starts again when you say so` }
+  }
+}
+
+/** Work that goes on only once the person acts: opens the page to act on. */
+export function WorkRow({ of: { project, item }, named }: { of: InProject<WaitingWork>; named?: boolean }) {
+  const { Icon, act } = WORK[item.kind]
+  const { title, about } = workSaid(item)
+  const inside = <>
+    <Icon aria-hidden className="size-4 shrink-0 text-warning" />
+    <span className="min-w-0 flex-1">
+      <span dir="auto" className="block truncate text-left text-sm font-medium">{title}</span>
+      <span className="block truncate text-xs text-muted-foreground">{about}{named && <> · <bdi>{project.name}</bdi></>}</span>
+    </span>
+    <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">{act}</span>
+    <ChevronRight aria-hidden className="size-4 shrink-0 text-faint-foreground" />
+  </>
+  return (
+    <li>
+      {item.kind === 'task'
+        ? <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" className={rowClass}
+          params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>{inside}</Link>
+        : <Link to="/projects/$projectId/workflows/$workflowId" className={rowClass}
+          params={{ projectId: project.id, workflowId: item.workflow_id }}>{inside}</Link>}
     </li>
   )
 }

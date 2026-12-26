@@ -286,6 +286,28 @@ async fn the_desktop_names_its_open_browser_with_the_receipts_token() {
     assert_eq!(elsewhere.status(), 422);
 }
 
+#[tokio::test]
+async fn the_desktop_stops_its_core_with_the_receipts_token() {
+    let mut server = server().await;
+    let stop = |token: String| {
+        client()
+            .post(format!("{}/api/desktop/stop", server.receipt.origin))
+            .bearer_auth(token)
+            .send()
+    };
+    assert_eq!(stop("guess".into()).await.unwrap().status(), 403);
+    let token = server.receipt.desktop_token.clone();
+    assert_eq!(stop(token).await.unwrap().status(), 202);
+    for _ in 0..200 {
+        if let Some(status) = server.child.try_wait().unwrap() {
+            assert!(status.success(), "{status}");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("Core did not stop");
+}
+
 #[test]
 fn replacement_receipt_survives_old_runtime_drop() {
     let root = tempfile::tempdir().unwrap();

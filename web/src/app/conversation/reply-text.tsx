@@ -1,12 +1,12 @@
 // One job: rendering the Planner's markdown in the reply voice, streamed or
 // settled.
 
-import { code } from '@streamdown/code'
 import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown'
 import { rehypeDirAuto } from './bidi'
+import { codeHighlighter } from './highlight'
 import { remarkSoftBreaks } from './soft-breaks'
 
-const plugins = { code }
+const plugins = { code: codeHighlighter }
 // Streamdown's markdown (GFM, code meta), then a single newline kept as a break.
 const remarkPlugins = [...Object.values(defaultRemarkPlugins), remarkSoftBreaks]
 // Streamdown's own plugins first (raw HTML, sanitising, hardening), then each

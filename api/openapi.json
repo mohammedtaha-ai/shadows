@@ -6033,19 +6033,14 @@
           "INVALID_DECISION",
           "HARNESS_START_FAILED",
           "PROCESS_SPAWN_FAILED",
-          "PROCESS_TERMINATED",
           "PROCESS_TERMINATION_FAILED",
           "RUNTIME_STOPPING",
           "STORAGE_UNAVAILABLE",
-          "STORAGE_MIGRATION_FAILED",
           "STORAGE_CONSTRAINT_VIOLATION",
           "COMMAND_CONFLICT",
-          "IDEMPOTENCY_KEY_REQUIRED",
           "INVALID_COMMAND",
           "INVALID_CURSOR",
           "INVENTORY_STALE",
-          "AGENT_AUTH_FAILED",
-          "AGENT_UNSUPPORTED_PROFILE",
           "PATH_INVALID",
           "PATH_NOT_FOUND",
           "PATH_NOT_A_DIRECTORY",
@@ -8499,7 +8494,7 @@
       "LayoutLayer": {
         "properties": {
           "foreign": {
-            "description": "The project's structure has no such layer: the map kept it from the one it moved from.\nIts files are judged by nobody until the map is corrected.",
+            "description": "The project's structure has no such layer: the map kept it from the one it moved from.\nIts files are judged by nobody until the map is corrected. A brief saved before this was\nasked does not say it.",
             "type": "boolean"
           },
           "id": {
@@ -13294,6 +13289,27 @@
           }
         ],
         "description": "The structure a project uses, and where its map does not fit it."
+      },
+      "ProjectWaiting": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Waiting"
+          },
+          {
+            "properties": {
+              "work": {
+                "items": {
+                  "$ref": "#/components/schemas/WaitingWork"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "work"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "PromptCapabilities": {
         "properties": {
@@ -20036,6 +20052,130 @@
           "asked_at"
         ],
         "type": "object"
+      },
+      "WaitingWork": {
+        "description": "Work that stands still until the person acts on its page.",
+        "oneOf": [
+          {
+            "description": "A plan version nothing keeps from being approved.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "plan"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "workflow_id": {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            },
+            "required": [
+              "workflow_id",
+              "version",
+              "title",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A finished branch to read and merge.",
+            "properties": {
+              "base": {
+                "type": "string"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "merge"
+                ],
+                "type": "string"
+              },
+              "note": {
+                "description": "What stopped the last try to merge it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "task": {
+                "description": "The task whose own branch it is; null for the plan's.",
+                "format": "int32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "workflow_id": {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            },
+            "required": [
+              "workflow_id",
+              "task",
+              "title",
+              "branch",
+              "base",
+              "note",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A task whose last attempt ended with nothing to judge: it starts again only when the\nperson says so.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "task"
+                ],
+                "type": "string"
+              },
+              "plan_title": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/components/schemas/AttemptState"
+              },
+              "task": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "workflow_id": {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            },
+            "required": [
+              "workflow_id",
+              "version",
+              "task",
+              "title",
+              "plan_title",
+              "state",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "WhereAnswer": {
         "description": "The answer to one question: the code as it is now, then the record.",
@@ -34694,7 +34834,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Waiting"
+                  "$ref": "#/components/schemas/ProjectWaiting"
                 }
               }
             },

@@ -4,7 +4,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react'
 
 const PREFIX = 'shadows.unsent.'
 const listeners = new Set<() => void>()
-/** Stands in where the browser gives no storage: kept until the page closes. */
+/** What the browser did not store (no storage, or a full one): kept until the page closes. */
 const page = new Map<string, string>()
 
 /** A conversation's own place. */
@@ -12,13 +12,16 @@ export const inThread = (threadId: string) => `thread.${threadId}`
 export const inGroup = (groupId: string) => `group.${groupId}`
 
 function read(key: string): string {
-  try { return localStorage.getItem(PREFIX + key) ?? '' } catch { return page.get(key) ?? '' }
+  const kept = page.get(key)
+  if (kept !== undefined) return kept
+  try { return localStorage.getItem(PREFIX + key) ?? '' } catch { return '' }
 }
 
 function write(key: string, value: string) {
   try {
     if (value === '') localStorage.removeItem(PREFIX + key)
     else localStorage.setItem(PREFIX + key, value)
+    page.delete(key)
   } catch { page.set(key, value) }
   listeners.forEach(listener => listener())
 }

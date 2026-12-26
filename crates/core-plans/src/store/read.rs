@@ -288,15 +288,7 @@ impl ReadRows {
                 .fetch_optional(&mut *conn)
                 .await?;
         let project_id = ProjectId::from_recorded(project);
-        let last_edit = ReadRows::edits_of(conn, &project_id, id)
-            .await?
-            .into_iter()
-            .max_by_key(|e| e.revision)
-            .map(|e| LastEdit {
-                revision: e.revision,
-                summary: e.summary,
-                changed_tasks: e.changed_tasks,
-            });
+        let last_edit = ReadRows::last_edit(conn, &project_id, id).await?;
         let mut plan = Plan {
             delivery: None,
             splits: Vec::new(),
@@ -395,19 +387,43 @@ impl ReadRows {
     ) -> Result<Vec<EditOutcome>, StorageError> {
         let payloads: Vec<String> = sqlx::query_scalar(
             "SELECT payload_json FROM durable_event
-          WHERE project_id = ? AND kind = 'WorkflowEdited' ORDER BY seq",
+          WHERE project_id = ? AND kind = 'WorkflowEdited'
+            AND json_extract(payload_json, '$.workflow_id') = ? ORDER BY seq",
         )
         .bind(project.as_str())
+        .bind(workflow.as_str())
         .fetch_all(&mut *conn)
         .await?;
-        let mut edits = Vec::new();
-        for payload in payloads {
-            let edit: EditOutcome = serde_json::from_str(&payload)?;
-            if &edit.workflow_id == workflow {
-                edits.push(edit);
-            }
-        }
-        Ok(edits)
+        (payloads.iter())
+            .map(|payload| Ok(serde_json::from_str(payload)?))
+            .collect()
+    }
+
+    /// The edit that made the newest revision of `workflow`.
+    async fn last_edit(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        workflow: &WorkflowId,
+    ) -> Result<Option<LastEdit>, StorageError> {
+        let payload: Option<String> = sqlx::query_scalar(
+            "SELECT payload_json FROM durable_event
+          WHERE project_id = ? AND kind = 'WorkflowEdited'
+            AND json_extract(payload_json, '$.workflow_id') = ?
+          ORDER BY json_extract(payload_json, '$.revision') DESC, seq DESC LIMIT 1",
+        )
+        .bind(project.as_str())
+        .bind(workflow.as_str())
+        .fetch_optional(&mut *conn)
+        .await?;
+        let Some(payload) = payload else {
+            return Ok(None);
+        };
+        let edit: EditOutcome = serde_json::from_str(&payload)?;
+        Ok(Some(LastEdit {
+            revision: edit.revision,
+            summary: edit.summary,
+            changed_tasks: edit.changed_tasks,
+        }))
     }
 }
 

@@ -117,9 +117,11 @@ impl Machine {
 
     fn program_in(&self, folder: &Path, file: &str) -> Option<PathBuf> {
         let here = |folder: &Path| {
-            self.current.as_deref() == Some(folder)
-                || matches!((&self.current, folder.canonicalize()),
-                    (Some(current), Ok(folder)) if current.canonicalize().is_ok_and(|c| c == folder))
+            let same = |current: &Path| match (current.canonicalize(), folder.canonicalize()) {
+                (Ok(current), Ok(folder)) => current == folder,
+                _ => false,
+            };
+            (self.current.as_deref()).is_some_and(|current| current == folder || same(current))
         };
         if !folder.is_absolute() || here(folder) {
             return None;
@@ -209,32 +211,50 @@ impl Machine {
     fn codex_packages() -> [&'static str; 2] {
         if cfg!(all(windows, target_arch = "aarch64")) {
             [
-                "@openai/codex/node_modules/@openai/codex-win32-arm64/vendor/aarch64-pc-windows-msvc/bin/codex.exe",
+                concat!(
+                    "@openai/codex/node_modules/",
+                    "@openai/codex-win32-arm64/vendor/aarch64-pc-windows-msvc/bin/codex.exe"
+                ),
                 "@openai/codex-win32-arm64/vendor/aarch64-pc-windows-msvc/bin/codex.exe",
             ]
         } else if cfg!(windows) {
             [
-                "@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe",
+                concat!(
+                    "@openai/codex/node_modules/",
+                    "@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
+                ),
                 "@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe",
             ]
         } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
             [
-                "@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+                concat!(
+                    "@openai/codex/node_modules/",
+                    "@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex"
+                ),
                 "@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
             ]
         } else if cfg!(target_os = "macos") {
             [
-                "@openai/codex/node_modules/@openai/codex-darwin-x64/vendor/x86_64-apple-darwin/bin/codex",
+                concat!(
+                    "@openai/codex/node_modules/",
+                    "@openai/codex-darwin-x64/vendor/x86_64-apple-darwin/bin/codex"
+                ),
                 "@openai/codex-darwin-x64/vendor/x86_64-apple-darwin/bin/codex",
             ]
         } else if cfg!(target_arch = "aarch64") {
             [
-                "@openai/codex/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex",
+                concat!(
+                    "@openai/codex/node_modules/",
+                    "@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex"
+                ),
                 "@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex",
             ]
         } else {
             [
-                "@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex",
+                concat!(
+                    "@openai/codex/node_modules/",
+                    "@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex"
+                ),
                 "@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex",
             ]
         }

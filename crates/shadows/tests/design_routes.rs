@@ -207,7 +207,10 @@ async fn waiting_is_served_per_project() {
     let (other, _) = app::other_project(&app).await;
     let (status, body) =
         app::call(&app, "GET", &format!("/api/projects/{other}/waiting"), None).await;
-    assert_eq!((status, body), (200, json!({"items":[],"answered":[]})));
+    assert_eq!(
+        (status, body),
+        (200, json!({"items":[],"answered":[],"work":[]}))
+    );
     app::shut_down_app(app).await;
 }
 

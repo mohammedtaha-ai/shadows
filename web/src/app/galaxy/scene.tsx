@@ -2,9 +2,8 @@
 // with its camera, its picking and the placing of its HTML labels.
 
 import { CameraControls, Line } from '@react-three/drei'
-import type CameraControlsImpl from 'camera-controls'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type ComponentRef } from 'react'
 import * as THREE from 'three'
 import type { Colors } from './colors'
 import type { Body, Layout, Vec } from './layout'
@@ -346,7 +345,7 @@ function sunNear(layout: Layout, body: Body): number {
 }
 
 function Rig({ layout, focus, still, covered }: SceneProps) {
-  const controls = useRef<CameraControlsImpl>(null)
+  const controls = useRef<ComponentRef<typeof CameraControls>>(null)
   const { size, invalidate } = useThree()
   const flown = useRef<string | null>(null)
   const { side, bottom } = covered

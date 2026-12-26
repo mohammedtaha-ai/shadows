@@ -4,8 +4,27 @@ mod leftover;
 mod persistent;
 mod terminal;
 pub use find::find_command;
-pub use persistent::{ProcessIdentity, inspect_process, spawn_persistent};
+pub use persistent::{ProcessIdentity, inspect_process, spawn_persistent, spawn_persistent_logged};
 pub use terminal::{Terminal, TerminalOutput, open_terminal};
+
+/// The variables that say how this machine reaches the network: a proxy, or a certificate the
+/// person's network adds. A child that downloads or calls out needs them; none holds a key.
+pub const NETWORK_ENV: &[&str] = &[
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
+    "all_proxy",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "REQUESTS_CA_BUNDLE",
+    "CURL_CA_BUNDLE",
+    "GIT_SSL_CAINFO",
+];
 
 use std::io;
 use std::path::PathBuf;

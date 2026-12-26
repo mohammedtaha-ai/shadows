@@ -105,6 +105,28 @@ describe('ThreadStream', () => {
     expect(heard).toBe(1)
   })
 
+  // Drawing a long reply costs more than the gap between two deltas.
+  it('draws a long reply a few times a second, and what ends it at once', () => {
+    const { stream, current } = harness()
+    stream.start()
+    current().caughtUp(0)
+    current().emit('delta', JSON.stringify({ op: 'a', text: 'x'.repeat(40_000) }))
+    vi.runOnlyPendingTimers()
+    let heard = 0
+    stream.subscribe(() => (heard += 1))
+    for (let i = 0; i < 100; i += 1) {
+      current().emit('delta', JSON.stringify({ op: 'a', text: 'x' }))
+      vi.advanceTimersByTime(20)
+    }
+    // Two seconds of deltas.
+    expect(heard).toBeLessThanOrEqual(8)
+    heard = 0
+    current().emit('delta', JSON.stringify({ op: 'a', text: 'x' }))
+    current().durable(1)
+    vi.advanceTimersByTime(0)
+    expect(heard).toBe(1)
+  })
+
   it('tells its subscribers once for a replayed burst of durable events', () => {
     const seen: number[] = []
     const { stream, current } = harness({ onDurable: (event) => seen.push(event.seq) })

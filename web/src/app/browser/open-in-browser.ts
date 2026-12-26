@@ -1,7 +1,7 @@
 // One job: opening an address in the side panel's browser, from anywhere on a project's page.
 import { usePanels } from '@/app/panels'
 
-export const BROWSER_PANEL = 'browser'
+const BROWSER_PANEL = 'browser'
 
 export interface BrowserPanelState {
   /** An address to open, taken once. */

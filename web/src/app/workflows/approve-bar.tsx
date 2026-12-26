@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { type Plan, approvePlan } from '@/api/workflows'
 import { type Attempt, attemptFor } from '@/api/command-id'
-import { ApiError } from '@/api/error'
+import { ApiError, daemonCode } from '@/api/error'
 import { workflowsKey } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
@@ -171,8 +171,4 @@ function Refusal({ error }: { error: Error }) {
     )
   }
   return <ErrorLine error={error} />
-}
-
-function daemonCode(error: Error): string | null {
-  return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
 }

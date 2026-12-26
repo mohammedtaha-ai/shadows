@@ -93,7 +93,7 @@ export class StreamConnection {
   }
 
   /** Drops the connection and tells every key, which reconnects from its own cursor. */
-  private broken() {
+  broken() {
     const slots = this.slots
     this.slots = new Map()
     this.disconnect()
@@ -230,10 +230,10 @@ export class PortClient {
     })
   }
 
-  /** Releases every view of this tab at once, as when the page goes away. */
+  /** Releases every view of this tab at once, as when the page goes away. The keys are
+   * remembered, so `fail` can tell them if the page comes back. */
   bye(): void {
     this.send({ type: 'bye' })
-    this.keys = new Map()
     this.stop()
   }
 

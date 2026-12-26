@@ -193,10 +193,20 @@ impl Runs {
         let git = Git::at(&self.folder(&place.project()).await?);
         let how = self.settings(&place.project()).await?.merge;
         let failed = RunsError::BranchRefused;
+        // Held from here to the end, so the base read below is the one the merge lands on.
+        let checking = self.checking_lock(&place.project()).await;
+        let held = checking.lock().await;
+        let claim = self.claim_all(&place.project()).await;
         let tip = (git.commit(&place.tip()).await)
             .ok_or_else(|| failed(format!("The branch {} is gone.", place.branch)))?;
         let base = (git.commit(&place.base_ref()).await)
             .ok_or_else(|| failed(format!("The branch {} is gone.", place.base)))?;
+        // Another plan's merge or the person moved the base on since it was taken in: a merge now
+        // would hold this branch's files alone and undo theirs.
+        if !git.reaches(&tip, &base).await {
+            drop((claim, held));
+            return Box::pin(self.merge(place)).await;
+        }
         let title = &standing.plan.title;
         let landed = if tip == base {
             base.clone()
@@ -215,9 +225,6 @@ impl Runs {
                 .await
                 .map_err(failed)?
         };
-        let checking = self.checking_lock(&place.project()).await;
-        let _checking = checking.lock().await;
-        let _claim = self.claim_all(&place.project()).await;
         git.advance(&place.base, &base, &landed)
             .await
             .map_err(|error| {

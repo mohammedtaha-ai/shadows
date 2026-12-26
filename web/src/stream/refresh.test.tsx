@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -137,7 +137,7 @@ it('PermissionsChanged on the project stream refetches the waiting list and reco
 it.each(['WorkflowDraftStarted', 'WorkflowEdited', 'WorkflowFrozen', 'PlanArchived', 'PlanUnarchived'])('classifies the full plan refresh union for %s', kind => {
   expect(classifyRefresh({ kind, seq: 1, threadId: 't1', operationId: null, payload: {}, projectId: 'p1' })).toEqual([
     { kind: 'workflows' }, { kind: 'design', projectId: 'p1' }, { kind: 'agreement-versions', projectId: 'p1' },
-    { kind: 'project-state', projectId: 'p1' },
+    { kind: 'project-state', projectId: 'p1' }, { kind: 'waiting', projectId: 'p1' },
   ])
 })
 
@@ -145,7 +145,7 @@ it('ignores unknown kinds and reads a supplied project identifier without cache 
   expect(classifyRefresh({ kind: 'unknown', seq: 1, threadId: null, operationId: null, payload: null })).toEqual([])
   expect(classifyRefresh({ kind: 'PlanArchived', seq: 1, threadId: 't1', operationId: null, payload: { project_id: 'p2' } })).toEqual([
     { kind: 'workflows' }, { kind: 'design', projectId: 'p2' }, { kind: 'agreement-versions', projectId: 'p2' },
-    { kind: 'project-state', projectId: 'p2' },
+    { kind: 'project-state', projectId: 'p2' }, { kind: 'waiting', projectId: 'p2' },
   ])
 })
 
@@ -223,14 +223,14 @@ it('refreshes once per event however many views share a stream, and a late view 
     expect(calls('workflows')).toBe(1)
     invalidate.mockClear()
     act(() => project.durable(1, 'ProjectDesignChanged'))
-    expect(invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[2] === 'design').length).toBe(1)
+    expect(invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[2] === 'design' && filters.queryKey[3] === undefined).length).toBe(1)
     invalidate.mockClear()
     act(() => render(6))
     expect(invalidate).not.toHaveBeenCalled()
   } finally { act(() => root.unmount()); client.clear(); vi.unstubAllGlobals() }
 })
 
-it('a conversation joining a live writer stream reads its entries and operations once', () => {
+it('a conversation joining a live writer stream reads its operations once', () => {
   const client = new QueryClient()
   const sources: FakeSource[] = []
   vi.stubGlobal('EventSource', class extends FakeSource {
@@ -250,7 +250,7 @@ it('a conversation joining a live writer stream reads its entries and operations
     invalidate.mockClear()
     act(() => render(true))
     expect(sources).toHaveLength(1)
-    expect(heads()).toEqual(['threads/t1/entries', 'threads/t1/operations'])
+    expect(heads()).toEqual(['threads/t1/operations'])
   } finally { act(() => root.unmount()); client.clear(); vi.unstubAllGlobals() }
 })
 
@@ -284,7 +284,7 @@ it('a_design_element_change_refetches_only_that_elements_revisions', () => {
 })
 
 it('task_progress_and_record_changes_name_the_project_state_and_the_task', () => {
-  const only = [{ kind: 'project-state', projectId: 'p1' }]
+  const only = [{ kind: 'project-state', projectId: 'p1' }, { kind: 'waiting', projectId: 'p1' }]
   expect(classifyRefresh({
     kind: 'TaskProgressChanged', seq: 1, threadId: null, operationId: null,
     payload: { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: null },
@@ -378,7 +378,29 @@ it('replayed_state_events_reconcile_the_state_once_at_caught_up', () => {
 
 it.each(['ThreadRetitled', 'ThreadRemoved', 'OperationCompleted'])('a project stream refreshes the thread lists on %s', kind => {
   const targets = classifyRefresh({ kind, seq: 1, threadId: null, operationId: null, payload: {}, projectId: 'p1' })
-  expect(targets).toContainEqual({ kind: 'thread-lists' })
+  expect(targets).toContainEqual({ kind: 'thread-lists', projectId: 'p1' })
+})
+
+it('however many replayed turns ended, the conversation list is read once, at caught-up', async () => {
+  const client = new QueryClient()
+  const sources: FakeSource[] = []
+  vi.stubGlobal('EventSource', class extends FakeSource { constructor(url: string) { super(url); sources.push(this) } })
+  let reads = 0
+  const watch = new QueryObserver(client, { queryKey: threadKeys.list('p1'), queryFn: async () => ++reads })
+  const release = watch.subscribe(() => {})
+  const root = createRoot(document.createElement('div'))
+  const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 0)))
+  function View() { useProjectEvents('p1'); return null }
+  try {
+    act(() => root.render(<QueryClientProvider client={client}><View /></QueryClientProvider>))
+    await settle()
+    expect(reads).toBe(1)
+    for (let seq = 1; seq <= 20; seq++) act(() => sources[0].durable(seq, 'OperationCompleted', 'op', {}))
+    await settle()
+    act(() => sources[0].caughtUp(20))
+    await settle()
+    expect(reads).toBe(2)
+  } finally { release(); act(() => root.unmount()); client.clear(); vi.unstubAllGlobals() }
 })
 
 it('a_design_change_refetches_the_plan_reads_that_name_its_links', () => {

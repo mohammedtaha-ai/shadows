@@ -21,11 +21,10 @@ serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
-tokio = { workspace = true }
 utoipa = { workspace = true }
 
 [features]
 test-support = ["core-db/test-support", "core-secrets/test-support"]
 
 [dev-dependencies]
-tempfile = { workspace = true }
+tokio = { workspace = true }

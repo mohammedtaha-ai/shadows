@@ -177,13 +177,14 @@ pub(super) async fn decisions(
 
 #[utoipa::path(get, path = "/api/projects/{id}/waiting", tag = "design",
     params(("id" = ProjectId, Path, description = "The project")),
-    responses((status = 200, body = shadows_core::Waiting),
+    responses((status = 200, body = shadows_core::ProjectWaiting),
         (status = 404, body = ErrorBody), (status = 500, body = ErrorBody)))]
 pub(super) async fn waiting(
     State(s): State<AppState>,
     Path(project): Path<ProjectId>,
-) -> Result<Json<shadows_core::Waiting>, Failure> {
-    Ok(Json(s.core.design().waiting(&project).await?))
+) -> Result<Json<shadows_core::ProjectWaiting>, Failure> {
+    let waiting = s.core.project_state().waiting(&project).await;
+    Ok(Json(waiting.map_err(shadows_core::CoreError::from)?))
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]

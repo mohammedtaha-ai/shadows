@@ -2,6 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFrameLoop } from "./scheduler.ts";
 import { fakeFrames } from "./fixtures/test-fakes.ts";
+test("a spaced loop skips frames and keeps the motion's speed", () => {
+  const clock = fakeFrames(),
+    deltas: number[] = [];
+  let spacing = 1000 / 30;
+  const loop = createFrameLoop(clock, (dt) => deltas.push(dt), () => spacing);
+  loop.start();
+  for (let frame = 0; frame <= 60; frame++) clock.tick((frame * 1000) / 60);
+  assert.equal(deltas.length, 31);
+  assert.ok(Math.abs(deltas.reduce((sum, dt) => sum + dt) - 1) < 1e-9);
+  spacing = 0;
+  clock.tick(1016);
+  assert.equal(deltas.length, 32);
+});
 test("one loop is owned across double starts stop and dispose", () => {
   const clock = fakeFrames(),
     deltas: number[] = [];

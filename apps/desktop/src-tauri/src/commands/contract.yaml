@@ -17,6 +17,7 @@ public_api:
   desktop_connection_config: Main-only saved nonsecret path references.
   save_desktop_connection: Main-only normalized configuration replacement with background startup.
   retry_desktop_connection: Main-only explicit startup retry.
+  restart_desktop_connection: Main-only; ends the running Core and starts the program on disk.
   open_external: Main-only validated HTTP(S) link through OS browser.
   aylul_call: Require the main label; relay one listed method to the sidecar on a blocking worker; return its result or a stable code.
   auth_action: Require the main label; execute native auth on a blocking worker; return only View or a stable code.

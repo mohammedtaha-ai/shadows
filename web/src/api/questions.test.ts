@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { entryOfKind } from '@/test/contract-fixtures'
 import { answerQuestion, readQuestionCard, saveAnsweredQuestion } from './questions'
-import { threadEntriesKey } from './threads'
+import { historyKey, type History } from './threads'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -28,11 +28,13 @@ it('reads a question card and refuses a broken one', () => {
   expect(readQuestionCard(null)).toBeNull()
 })
 
-it('writes the chosen option into the cached entry', async () => {
+it('the transcript keeps the chosen option, so its buttons are not offered again', async () => {
   const queryClient = new QueryClient()
   const entry = { ...entryOfKind('e1', 'PersonQuestion', 'Which?'), card }
-  queryClient.setQueryData(threadEntriesKey('t1'), [entry])
+  queryClient.setQueryData(historyKey('t1'), { items: [entry], revision: 0 })
+  // Core's own copy cannot be read just now.
+  vi.stubGlobal('fetch', async () => Response.json({ code: 'STORAGE', message: 'no' }, { status: 500 }))
   await saveAnsweredQuestion(queryClient, 't1', 'q1', 0)
-  const saved = queryClient.getQueryData<(typeof entry)[]>(threadEntriesKey('t1'))!
-  expect(readQuestionCard(saved[0].card)?.chosen).toBe(0)
+  const saved = queryClient.getQueryData<History>(historyKey('t1'))!
+  expect(readQuestionCard(saved.items[0].card)?.chosen).toBe(0)
 })

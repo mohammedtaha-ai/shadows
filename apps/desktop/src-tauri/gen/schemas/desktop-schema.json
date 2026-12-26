@@ -369,6 +369,12 @@
           "markdownDescription": "Enables the refresh_companion_appearance command without any pre-configured scope."
         },
         {
+          "description": "Enables the restart_desktop_connection command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-restart-desktop-connection",
+          "markdownDescription": "Enables the restart_desktop_connection command without any pre-configured scope."
+        },
+        {
           "description": "Enables the request_live_call command without any pre-configured scope.",
           "type": "string",
           "const": "allow-request-live-call",
@@ -637,6 +643,12 @@
           "type": "string",
           "const": "deny-refresh-companion-appearance",
           "markdownDescription": "Denies the refresh_companion_appearance command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the restart_desktop_connection command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-restart-desktop-connection",
+          "markdownDescription": "Denies the restart_desktop_connection command without any pre-configured scope."
         },
         {
           "description": "Denies the request_live_call command without any pre-configured scope.",

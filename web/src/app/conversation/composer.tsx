@@ -137,6 +137,8 @@ export function Composer({
   const { quotes, remove: removeQuotes } = useQuotes()
   // Kept until Core takes the message that carried them.
   const sentQuotes = useRef<readonly string[]>([])
+  // What of the box went with it: nothing, when the words were spoken past it.
+  const sentDraft = useRef('')
 
   // Image callbacks run on delivery, after the selection hook has been composed.
   const { deliver, clearAttempt, sending, inFlight, error: sendError, anchorRecovery } = useSend({
@@ -144,7 +146,9 @@ export function Composer({
     imagesChanged: () => imagesChanged(),
     dropImages: sent => dropImages(sent),
     clearPrompt: () => {
-      setPrompt('')
+      // Only what was sent leaves the box; what was added meanwhile stays.
+      const sent = sentDraft.current
+      if (sent !== '') setPrompt(now => now.startsWith(sent) ? now.slice(sent.length).trimStart() : now)
       if (sentMarks.current !== null) marksSent(sentMarks.current)
       sentMarks.current = null
       removeQuotes(sentQuotes.current)
@@ -229,7 +233,7 @@ export function Composer({
   const canSend = canSendText(prompt)
 
   /** Sends the box's text, or `said`; answers whether it was taken. */
-  const submit = (withoutAnchor = false, said?: string) => {
+  const submit = (withoutAnchor = false, said?: string, fromBox = said === undefined) => {
     const typed = said ?? prompt
     const command = sessionCommand(typed, menuChoices)
     if (command !== null) { act(command); return true }
@@ -240,6 +244,7 @@ export function Composer({
     setCarriedError(null)
     resetSettingsError()
     sentQuotes.current = quotes.map(quote => quote.id)
+    sentDraft.current = fromBox ? typed : ''
     if (marked.length === 0) {
       sentMarks.current = null
       deliver({ text, settings, pointed, planId, images }, withoutAnchor)
@@ -270,7 +275,7 @@ export function Composer({
     clearAttempt()
     setPrompt(text)
     setDismissed(text)
-    if (send) submit(false, text)
+    if (send) submit(false, text, true)
     else requestAnimationFrame(() => messageBox.current?.focus())
   })
   const talk = useTalk(heard ?? UNHEARD, words => submit(false, words))

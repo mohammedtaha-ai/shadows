@@ -8,7 +8,8 @@ import { projectsQuery } from '@/api/projects'
 import { projectExecutionsQuery } from '@/api/runs'
 import { threadsQuery } from '@/api/threads'
 import { plansQuery } from '@/api/workflows'
-import { ExecutionRow, WaitingRow } from '@/app/home/rows'
+import { workKey } from '@/app/home/feed'
+import { ExecutionRow, WaitingRow, WorkRow } from '@/app/home/rows'
 import { Nothing, Rows, Section, rowClass } from '@/app/home/section'
 import { stateLabel } from '@/app/workflows/plan-state'
 import { buttonVariants } from '@/components/ui/button'
@@ -37,6 +38,7 @@ export function ProjectOverview() {
       ? <SkeletonContent label="Opening the project…" layout="detail" /> : <p className="text-sm text-muted-foreground">This project is not here any more.</p>}
   </div>
   const items = waiting.data?.items ?? []
+  const work = waiting.data?.work ?? []
   const shownRuns = [...executions.data ?? []].sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running')).slice(0, 4)
   return (
     <div className="flex-1 overflow-y-auto">
@@ -54,8 +56,9 @@ export function ProjectOverview() {
         {stage.error !== null && <ErrorLine error={stage.error} />}
         {stage.data !== undefined && <StageTrack projectId={projectId} stage={stage.data.stage} missing={stage.data.missing} />}
 
-        {items.length > 0 && <Section title="Needs you" count={items.length}>
-          <Rows>{items.slice(0, 5).map(item => <WaitingRow key={`${item.kind}:${item.id}`} of={{ project, item }} />)}</Rows>
+        {items.length + work.length > 0 && <Section title="Needs you" count={items.length + work.length}>
+          <Rows>{items.slice(0, 5).map(item => <WaitingRow key={`${item.kind}:${item.id}`} of={{ project, item }} />)}
+            {work.slice(0, 5).map(item => <WorkRow key={workKey(item)} of={{ project, item }} />)}</Rows>
         </Section>}
 
         <Section title="Plans" count={plans.data?.length} aside={<More projectId={projectId} view="plans" />}>

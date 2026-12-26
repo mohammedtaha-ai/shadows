@@ -327,9 +327,9 @@ impl ProjectState {
             ));
         }
         if readiness.missing.contains(&DeliveryRequirement::Outcome) {
-            steps.push(NextStep::person(
-                "roadmap",
-                "link this plan to an outcome",
+            steps.push(NextStep::tool(
+                "plan_edit",
+                "link this plan to an outcome with the operation outcomes_link",
                 needs.clone(),
             ));
         }

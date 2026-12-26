@@ -64,21 +64,28 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     // closed registry, not by the socket.
     let pool = DeadlinePool::new();
     let mut routes = with_deadlines(state, pool.clone());
+    let asked = Arc::new(tokio::sync::Notify::new());
     if let Some(desktop) = &desktop {
         desktop.publish(addr, &config.db_path)?;
         routes = routes
+            .merge(desktop.stop_route(asked.clone()))
             .layer(axum::Extension(desktop.identity()))
             .layer(axum::Extension(desktop.token()));
     }
     let admission = pool.clone();
     axum::serve(listener, routes)
         .with_graceful_shutdown(async move {
-            if let Err(error) = stop_signal().await {
-                // Without a signal there is no way to be asked to stop, and
-                // stopping now would end a daemon nobody asked to end. Serve
-                // on; a killed daemon's turns are recovered at next startup.
-                tracing::error!(%error, "shutdown.signal_unavailable");
-                std::future::pending::<()>().await;
+            let signal = async {
+                if let Err(error) = stop_signal().await {
+                    // Stopping now would end a daemon nobody asked to end. Serve
+                    // on; a killed daemon's turns are recovered at next startup.
+                    tracing::error!(%error, "shutdown.signal_unavailable");
+                    std::future::pending::<()>().await;
+                }
+            };
+            tokio::select! {
+                () = signal => {}
+                () = asked.notified() => {}
             }
             tracing::info!("stop signal received; cancelling this runtime's operations");
             admission.close_admission();

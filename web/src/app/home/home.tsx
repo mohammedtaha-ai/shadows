@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { DaemonProblem } from '../daemon-status'
 import { ErrorLine } from '../error-line'
-import { useExecutions, useWaiting, useWorkProjects } from './feed'
+import { useExecutions, useWaiting, useWorkProjects, workKey } from './feed'
 import { FirstProject, ProjectCard } from './projects-page'
-import { ExecutionRow, WaitingRow } from './rows'
+import { ExecutionRow, WaitingRow, WorkRow } from './rows'
 import { Nothing, Rows, Section, rowClass } from './section'
 
 export function Home() {
@@ -46,7 +46,7 @@ function Today() {
   const executions = useExecutions()
   const permissions = useQuery(waitingPermissionsQuery).data ?? []
   const openNewProject = useOpenNewProject()
-  const needs = waiting.items.length + permissions.length
+  const needs = waiting.items.length + waiting.work.length + permissions.length
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-8 sm:py-10">
@@ -73,6 +73,7 @@ function Today() {
                   </Link>
                 </li>)}
                 {waiting.items.map(entry => <WaitingRow key={`${entry.item.kind}:${entry.item.id}`} of={entry} named />)}
+                {waiting.work.map(entry => <WorkRow key={workKey(entry.item)} of={entry} named />)}
               </Rows>}
         </Section>
 

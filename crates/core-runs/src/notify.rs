@@ -18,7 +18,6 @@
 //! A version an external agent wrote gets no thread notice: its report is kept for that
 //! author (`author.rs`), with the body built here.
 use crate::amend::ADDITIONS;
-use crate::checks::CONTRACT_CHECK;
 use crate::model::{Attempt, AttemptNotice, AttemptState, ConflictDelivery, TaskConflict};
 use crate::{CheckResult, Runs, RunsError};
 use core_plans::{Plan, WrittenBy};
@@ -391,12 +390,9 @@ impl Runs {
                     .iter()
                     .map(|c| {
                         let line = Self::check_line(c, attempt.task, "the executor");
-                        // The contract check's output is Shadows' own verdict, so the
-                        // notice says it: what is missing, or why nothing could be checked.
+                        // What a check that did not pass said, so the Planner reads it here.
                         match c.output.as_deref().filter(|output| {
-                            c.id == CONTRACT_CHECK
-                                && c.outcome != Some(crate::CheckOutcome::Passed)
-                                && !output.is_empty()
+                            c.outcome != Some(crate::CheckOutcome::Passed) && !output.is_empty()
                         }) {
                             Some(output) => {
                                 format!("{line}\n{}\n", Self::output_excerpt(&c.id, output))
@@ -410,29 +406,41 @@ impl Runs {
                     .any(|c| c.outcome != Some(crate::CheckOutcome::Passed))
                 {
                     let returns = self.inner.store.returns_since(&attempt.id).await?;
-                    checks.push_str(if returns >= 2 {
-                        "Shadows returned it to the executor twice; read task_checks for the \
-                         output.\n"
-                    } else {
-                        "Read task_checks for the output.\n"
-                    });
+                    if returns >= 2 {
+                        checks.push_str("Shadows returned it to the executor twice.\n");
+                    }
                 }
                 let checks = if checks.is_empty() {
                     checks
                 } else {
                     format!("Checks:\n{checks}")
                 };
-                let files = match self.diff(&attempt.id).await {
-                    Ok(files) if !files.is_empty() => files
-                        .iter()
-                        .map(|f| format!("{} (+{} -{})", f.path, f.added, f.removed))
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                    Ok(_) => "none".to_string(),
+                let (files, change) = match self.diff(&attempt.id).await {
+                    Ok(files) if !files.is_empty() => (
+                        files
+                            .iter()
+                            .map(|f| format!("{} (+{} -{})", f.path, f.added, f.removed))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        Self::told_change(&files),
+                    ),
+                    Ok(_) => ("none".to_string(), None),
                     Err(error) => {
                         tracing::warn!(attempt = %attempt.id, %error, "runs.notify_diff_unread");
-                        "none".to_string()
+                        ("none".to_string(), None)
                     }
+                };
+                let change = match change {
+                    Some(patch) => format!(
+                        "The whole change:\n{patch}\nJudge it against {}'s acceptance items; \
+                         task_file shows a file the change does not explain.",
+                        core_plans::TaskLabel(attempt.task)
+                    ),
+                    None => format!(
+                        "Read its change with task_diff, and with task_file what the diff does \
+                         not explain, then judge it against {}'s acceptance items.",
+                        core_plans::TaskLabel(attempt.task)
+                    ),
                 };
                 card.report = attempt.report.clone().filter(|r| !r.trim().is_empty());
                 let report = card.report.clone().unwrap_or_else(|| "(none)".to_string());
@@ -454,10 +462,8 @@ impl Runs {
                 };
                 format!(
                     "{head} committed {}.\nFiles: {files}\nThe executor's report:\n{report}\n\
-                     {last}{checks}Read its change with task_diff and task_file, then judge \
-                     it against {}'s acceptance items before you mark it done.",
+                     {last}{checks}{change}",
                     attempt.commit.as_deref().unwrap_or_default(),
-                    core_plans::TaskLabel(attempt.task)
                 )
             }
             AttemptState::Interrupted | AttemptState::Stopped => {
@@ -523,6 +529,17 @@ impl Runs {
             ));
         }
         Ok((prompt, card))
+    }
+
+    /// A small commit's patches, for the notice itself: reading them apart costs the Planner a
+    /// pass over its whole conversation. `None` when they are too long to ride along.
+    fn told_change(files: &[crate::FileDiff]) -> Option<String> {
+        const LINES: usize = 400;
+        const BYTES: usize = 24_000;
+        let patches: Vec<&str> = files.iter().map(|file| file.patch.trim_end()).collect();
+        let lines: usize = patches.iter().map(|patch| patch.lines().count()).sum();
+        let bytes: usize = patches.iter().map(|patch| patch.len()).sum();
+        (lines > 0 && lines <= LINES && bytes <= BYTES).then(|| patches.join("\n"))
     }
 
     /// Keeps the executor's answer, cut at 4,000 chars, when no commit

@@ -303,16 +303,24 @@ impl ProjectState {
             .live_versions_for_layout(project, &layout)
             .await?;
         let mut progress = Vec::with_capacity(live.len());
+        let mut read =
+            (self.storage.reader().begin().await).map_err(core_db::StorageError::from)?;
         for plan in &live {
             progress.push(match &plan.live {
                 Some(frozen) => {
-                    self.runs
-                        .progress(&frozen.workflow_id, frozen.version)
-                        .await?
+                    let numbers = frozen.tasks.iter().map(|task| task.number);
+                    core_runs::Runs::progress_in(
+                        &mut read,
+                        &frozen.workflow_id,
+                        frozen.version,
+                        numbers,
+                    )
+                    .await?
                 }
                 None => Vec::new(),
             });
         }
+        drop(read);
         let mut planned = Vec::new();
         for (plan, progress) in live.iter().zip(&progress) {
             let Some(frozen) = &plan.live else { continue };

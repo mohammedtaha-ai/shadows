@@ -1,5 +1,5 @@
 //! One job: one turn: the model answers, its tools run, and it answers again until it is done.
-use crate::model::{Ask, Brain};
+use crate::model::{Ask, Brain, Failure, Piece};
 use crate::prompt;
 use crate::session::History;
 use crate::tools::{Leave, Toolbox};
@@ -12,7 +12,7 @@ use agent_client_protocol::v1::schema::{
 use agent_client_protocol::{Client, Error};
 use anthropic::types::beta::messages::{
     BetaContentBlock, BetaContentBlockParam, BetaMessage, BetaMessageContentParam,
-    BetaMessageParam, BetaStopReason, BetaTextBlockParam, BetaToolUseBlock,
+    BetaMessageParam, BetaStopReason, BetaTextBlockParam, BetaToolUseBlock, BetaUsage,
 };
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -23,6 +23,9 @@ use tokio::sync::watch;
 const ROUNDS: usize = 80;
 /// How full the conversation may be, in hundredths, before it is summed up.
 const FULL: u64 = 75;
+
+/// The result of a call that has none, because its turn ended under it.
+const CUT: &str = "This call was cut off, and nobody knows whether it ran.";
 
 const SUM_UP: &str = "[Shadows] This conversation is about to be cut to fit. Write what you \
     need to go on from it: who the person is and how they want to be spoken to, what was asked \
@@ -61,9 +64,8 @@ pub(crate) struct Used {
 }
 
 impl Used {
-    fn add(&mut self, message: &BetaMessage) -> u64 {
+    fn add(&mut self, usage: &BetaUsage) -> u64 {
         let count = |n: Option<i64>| u64::try_from(n.unwrap_or(0)).unwrap_or(0);
-        let usage = &message.usage;
         let input = count(Some(usage.input_tokens));
         let output = count(Some(usage.output_tokens));
         let read = count(usage.cache_read_input_tokens);
@@ -92,24 +94,31 @@ pub(crate) struct Turn {
 }
 
 enum Round {
-    Answered(Box<BetaMessage>),
+    /// With how many tokens the conversation holds now.
+    Answered(Box<BetaMessage>, u64),
     Cancelled,
+    Failed(Failure),
 }
 
 impl Turn {
+    /// How the turn ended, and what it used however it did.
     pub(crate) async fn run(
         &self,
         said: Vec<BetaContentBlockParam>,
-    ) -> Result<(StopReason, Used), Error> {
+    ) -> (Result<StopReason, Error>, Used) {
         let mut history = self.session.history.lock().await;
-        self.session.cancel.send_replace(false);
         *self.steer() = Some(vec![]);
         let mut used = Used::default();
         let ended = self.rounds(&mut history, said, &mut used).await;
-        // What came after the last look belongs to the next turn, which the answer to the
-        // steering already refused to promise.
-        *self.steer() = None;
-        ended.map(|stop| (stop, used))
+        // What the person sent into a turn that was stopped or failed was taken from them, so
+        // the conversation holds it for the next one.
+        let unread = self.steer().take().unwrap_or_default();
+        if !unread.is_empty()
+            && let Err(error) = history.push(BetaMessageParam::user(unread))
+        {
+            return (Err(disk(error)), used);
+        }
+        (ended, used)
     }
 
     fn steer(&self) -> std::sync::MutexGuard<'_, Option<Vec<BetaContentBlockParam>>> {
@@ -126,23 +135,23 @@ impl Turn {
         said: Vec<BetaContentBlockParam>,
         used: &mut Used,
     ) -> Result<StopReason, Error> {
+        // Shadows may have closed in the middle of the last turn.
+        history.close(CUT).map_err(disk)?;
+        // The person may have chosen a model that holds less since the last turn.
+        self.make_room(history, used).await?;
         let mut said = said;
         said.push(BetaTextBlockParam::new(prompt::now()).into());
         history.push(BetaMessageParam::user(said)).map_err(disk)?;
-        for round in 0..ROUNDS {
-            let answered = self.ask(history).await;
-            let message = match answered {
-                Ok(Round::Answered(message)) => *message,
-                Ok(Round::Cancelled) => return Ok(StopReason::Cancelled),
-                Err(reason) => {
-                    if round == 0 {
-                        history.unsay().map_err(disk)?;
-                    }
-                    return Err(refused(reason));
+        for _ in 0..ROUNDS {
+            let message = match self.answer(history, used).await? {
+                Round::Answered(message, held) => {
+                    history.held = held;
+                    *message
                 }
+                Round::Cancelled => return Ok(StopReason::Cancelled),
+                Round::Failed(failure) => return Err(refused(failure.reason)),
             };
-            let held = used.add(&message);
-            self.show_usage(held)?;
+            self.show_usage(history.held)?;
             let stop = message.stop_reason.clone();
             // Only a reply that stopped to use tools holds whole calls.
             let calls: Vec<BetaToolUseBlock> = match stop {
@@ -150,6 +159,15 @@ impl Turn {
                 _ => vec![],
             };
             self.show_web(&message.content)?;
+            if stop == Some(BetaStopReason::Refusal) {
+                // Kept, it would have every later message refused with it.
+                if history.ends_with_words() {
+                    history.unsay().map_err(disk)?;
+                } else if let Some(light) = history.lighter("The provider refused to go on.") {
+                    history.replace_last(light).map_err(disk)?;
+                }
+                return Ok(StopReason::Refusal);
+            }
             if !message.content.is_empty() {
                 history.push(message).map_err(disk)?;
             }
@@ -166,23 +184,22 @@ impl Turn {
                     history
                         .push(BetaMessageParam::user(results))
                         .map_err(disk)?;
-                    self.make_room(history, held, used).await?;
+                    self.make_room(history, used).await?;
                     continue;
                 }
                 // The provider paused its own work; it goes on from the same place.
                 Some(BetaStopReason::PauseTurn) => continue,
-                Some(BetaStopReason::MaxTokens) => {
-                    // A call cut in the middle never runs.
-                    let why = "This call was cut off and did not run.";
-                    history.answer_open_calls(why).map_err(disk)?;
+                Some(BetaStopReason::MaxTokens | BetaStopReason::ModelContextWindowExceeded) => {
                     StopReason::MaxTokens
                 }
-                Some(BetaStopReason::Refusal) => StopReason::Refusal,
                 _ => StopReason::EndTurn,
             };
+            // A call cut in the middle never runs.
+            let why = "This call was cut off and did not run.";
+            history.close(why).map_err(disk)?;
             let more = self.heard(true);
             if more.is_empty() {
-                self.make_room(history, held, used).await?;
+                self.make_room(history, used).await?;
                 return Ok(end);
             }
             history.push(BetaMessageParam::user(more)).map_err(disk)?;
@@ -201,44 +218,90 @@ impl Turn {
         heard
     }
 
-    async fn ask(&self, history: &mut History) -> Result<Round, String> {
+    /// The model's next answer. What the person saw of one that did not end is in the history.
+    ///
+    /// A provider that refuses what the history holds is asked once more without the pictures
+    /// and long results it has not seen yet. When that is no help the message goes back to the
+    /// person, since it would have every later one refused too.
+    async fn answer(&self, history: &mut History, used: &mut Used) -> Result<Round, Error> {
+        let (mut round, mut shown) = self.ask(history.messages().to_vec(), used).await;
+        if let Round::Failed(failure) = &round
+            && failure.content
+            && let Some(light) = history.lighter(&failure.reason)
+        {
+            let whole = history.messages();
+            let mut messages = whole[..whole.len() - light.len()].to_vec();
+            messages.extend(light.iter().cloned());
+            (round, shown) = self.ask(messages, used).await;
+            if matches!(round, Round::Answered(..)) || !shown.is_empty() {
+                history.replace_last(light).map_err(disk)?;
+            }
+        }
+        let how = match &round {
+            Round::Answered(..) => return Ok(round),
+            Round::Failed(failure) if failure.content => {
+                if history.ends_with_words() {
+                    history.unsay().map_err(disk)?;
+                }
+                return Ok(round);
+            }
+            Round::Failed(_) => "cut off here",
+            Round::Cancelled => "stopped here",
+        };
+        history.close(CUT).map_err(disk)?;
+        if !shown.trim().is_empty() {
+            let partly = json!({"role": "assistant", "content": [
+                {"type": "text", "text": format!("{} [{how}]", shown.trim_end())}
+            ]});
+            (history.push(BetaMessageParam::from_raw(partly))).map_err(disk)?;
+        }
+        Ok(round)
+    }
+
+    /// One request, and the text that was shown of its answer.
+    async fn ask(&self, messages: Vec<BetaMessageParam>, used: &mut Used) -> (Round, String) {
         let settings = self.settings();
         let id = uuid::Uuid::new_v4().to_string();
         let shown = Mutex::new(String::new());
+        let counted = Mutex::new(None);
         let answer = self.brain.answer(
             Ask {
                 model: &settings.model,
                 effort: Some(&settings.effort),
                 system: &self.session.system,
                 tools: self.session.tools.offered(),
-                messages: history.messages().to_vec(),
+                messages,
+                words: false,
             },
-            |piece| {
-                shown.lock().expect("shown").push_str(piece);
-                let text = ContentBlock::Text(TextContent::new(piece));
-                let chunk = ContentChunk::new(text).message_id(id.as_str());
-                let _ = self.update(SessionUpdate::AgentMessageChunk(chunk));
+            |piece| match piece {
+                Piece::Started(message) => {
+                    *counted.lock().expect("counted") = Some(message.usage.clone());
+                }
+                Piece::Text(piece) => {
+                    shown.lock().expect("shown").push_str(piece);
+                    let text = ContentBlock::Text(TextContent::new(piece));
+                    let chunk = ContentChunk::new(text).message_id(id.as_str());
+                    let _ = self.update(SessionUpdate::AgentMessageChunk(chunk));
+                }
             },
         );
-        let answered = tokio::select! {
-            answered = answer => Some(answered),
-            () = self.cancelled() => None,
-        };
-        match answered {
-            Some(answered) => answered.map(|message| Round::Answered(Box::new(message))),
-            None => {
-                // The person saw these words, so the conversation holds them.
-                let shown = shown.into_inner().expect("shown");
-                if !shown.trim().is_empty() {
-                    let partly = json!({"role": "assistant", "content": [
-                        {"type": "text", "text": format!("{} [stopped here]", shown.trim_end())}
-                    ]});
-                    let kept = history.push(BetaMessageParam::from_raw(partly));
-                    kept.map_err(|error| error.to_string())?;
+        let round = tokio::select! {
+            answered = answer => match answered {
+                Ok(message) => {
+                    let held = used.add(&message.usage);
+                    Round::Answered(Box::new(message), held)
                 }
-                Ok(Round::Cancelled)
-            }
+                Err(failure) => Round::Failed(failure),
+            },
+            () = self.cancelled() => Round::Cancelled,
+        };
+        // An answer that was cut is still counted by the provider for what it had read.
+        if !matches!(round, Round::Answered(..))
+            && let Some(usage) = counted.into_inner().expect("counted")
+        {
+            used.add(&usage);
         }
+        (round, shown.into_inner().expect("shown"))
     }
 
     async fn cancelled(&self) {
@@ -351,46 +414,36 @@ impl Turn {
     }
 
     /// Sums the conversation up when the next request may not fit its model.
-    async fn make_room(
-        &self,
-        history: &mut History,
-        held: u64,
-        used: &mut Used,
-    ) -> Result<(), Error> {
+    async fn make_room(&self, history: &mut History, used: &mut Used) -> Result<(), Error> {
         let settings = self.settings();
         let window = u64::from(self.brain.window(&settings.model));
-        if held * 100 < window * FULL {
+        if history.held * 100 < window * FULL {
             return Ok(());
         }
-        let mut messages = history.messages().to_vec();
-        let working = matches!(messages.last(), Some(BetaMessageParam::User(_)));
-        let request: BetaContentBlockParam = BetaTextBlockParam::new(SUM_UP).into();
-        if let Some(BetaMessageParam::User(last)) = messages.last_mut()
-            && let BetaMessageContentParam::Blocks(blocks) = &mut last.content
-        {
-            blocks.push(request);
-        } else {
-            messages.push(BetaMessageParam::user([request]));
-        }
+        let working = matches!(history.messages().last(), Some(BetaMessageParam::User(_)));
         let call = format!("sum-up-{}", uuid::Uuid::new_v4());
         self.show_summing(&call, false)?;
-        let answer = self.brain.answer(
-            Ask {
-                model: &settings.model,
-                effort: Some("low"),
-                system: &self.session.system,
-                tools: self.session.tools.offered(),
-                messages,
-            },
-            |_| {},
-        );
-        let summary = tokio::select! {
-            answered = answer => answered,
-            () = self.cancelled() => return Ok(()),
-        };
-        match summary {
-            Ok(message) if !message.text().trim().is_empty() => {
-                used.add(&message);
+        let mut summary = self
+            .sum_up(&settings.model, history.messages().to_vec(), true, used)
+            .await;
+        // Too long to be summed up whole, or a provider that cannot be told to call nothing.
+        if let Some(Err(failure)) = &summary
+            && failure.content
+        {
+            summary = self
+                .sum_up(&settings.model, history.outline(), false, used)
+                .await;
+        }
+        let failed = match summary {
+            None => "stopped".to_owned(),
+            Some(Err(failure)) => failure.reason,
+            // It takes the place of the conversation, so half of one will not do, nor a word
+            // said on the way to a tool.
+            Some(Ok(message))
+                if message.stop_reason == Some(BetaStopReason::EndTurn)
+                    && message.tool_uses().next().is_none()
+                    && !message.text().trim().is_empty() =>
+            {
                 let mut text = format!(
                     "[Shadows] What was said before was summed up by you:\n\n{}",
                     message.text()
@@ -399,14 +452,50 @@ impl Turn {
                     text.push_str("\n\n[Shadows] You were in the middle of a turn: go on with it.");
                 }
                 history.reset(text).map_err(disk)?;
-                self.show_summing(&call, true)
+                return self.show_summing(&call, true);
             }
-            // The conversation goes on as it is; the provider says when it no longer fits.
-            other => {
-                tracing::warn!(failed = ?other.err(), "assistant.summary_failed");
-                self.show_result(&call, "failed", "The conversation could not be summed up.")
-            }
+            Some(Ok(message)) => format!("no whole summary: {:?}", message.stop_reason),
+        };
+        // The conversation goes on as it is; the provider says when it no longer fits.
+        tracing::warn!(%failed, "assistant.summary_failed");
+        self.show_result(&call, "failed", "The conversation could not be summed up.")
+    }
+
+    /// `None` when the person stopped it.
+    async fn sum_up(
+        &self,
+        model: &str,
+        mut messages: Vec<BetaMessageParam>,
+        words: bool,
+        used: &mut Used,
+    ) -> Option<Result<BetaMessage, Failure>> {
+        let request: BetaContentBlockParam = BetaTextBlockParam::new(SUM_UP).into();
+        if let Some(BetaMessageParam::User(last)) = messages.last_mut()
+            && let BetaMessageContentParam::Blocks(blocks) = &mut last.content
+        {
+            blocks.push(request);
+        } else {
+            messages.push(BetaMessageParam::user([request]));
         }
+        let answer = self.brain.answer(
+            Ask {
+                model,
+                effort: Some("low"),
+                system: &self.session.system,
+                tools: self.session.tools.offered(),
+                messages,
+                words,
+            },
+            |_| {},
+        );
+        let answered = tokio::select! {
+            answered = answer => answered,
+            () = self.cancelled() => return None,
+        };
+        if let Ok(message) = &answered {
+            used.add(&message.usage);
+        }
+        Some(answered)
     }
 
     fn update(&self, update: SessionUpdate) -> Result<(), Error> {

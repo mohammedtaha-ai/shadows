@@ -142,17 +142,15 @@ async fn the_other_languages_are_found_by_their_own_rules() {
         ("py/shop/models/__init__.py", ""),
         (
             "jv/com/acme/web/Page.java",
-            "package com.acme.web;\nimport com.acme.data.Users;\nimport java.util.List;\nclass Page {}",
+            "package com.acme.web;\nimport com.acme.data.Users;\nimport java.util.List;\nclass \
+             Page {}",
         ),
         (
             "jv/com/acme/data/Users.java",
             "package com.acme.data;\npublic class Users {}",
         ),
         ("cs/Web/Page.cs", "using Acme.Data;\nusing System;\n"),
-        (
-            "cs/Data/Db.cs",
-            "namespace Acme.Data;\npublic class Db {}",
-        ),
+        ("cs/Data/Db.cs", "namespace Acme.Data;\npublic class Db {}"),
         ("pubspec.yaml", "name: shop\n"),
         ("lib/a.dart", "import 'package:shop/b.dart';\n"),
         ("lib/b.dart", "class B {}"),

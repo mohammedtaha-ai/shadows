@@ -9,6 +9,7 @@ public_api:
   DesktopPreferences::read: Return saved close policy with actual OS login-item state without enabling it.
   DesktopPreferences::set: Serialize optional patches; save only after OS verification; restore the OS state on verification or save failure.
   DesktopPreferences::close_action: Main close hides when saved closeToTray is true; otherwise exits; tray Quit always exits.
+  CompanionMemory: Where the person left the character and whether she is hidden; read at start and saved through companion_saver, in the same file and without touching the choices above.
 modules:
   store.rs: Private desktop-preferences-v1.json persistence with unchanged camelCase fields, defaults, recovery and atomic save.
   login_item.rs: Private OS adapter implementation; crate-visible PluginLoginItem is constructed only in DesktopApp and injected into the owner.
@@ -18,6 +19,8 @@ obligations:
     tested_by: [desktop_preferences_fresh_install_preserves_close_to_tray, desktop_preferences_reports_external_login_change]
   - rule: Partial updates preserve omitted values across restart and concurrent setters; wire names are camelCase.
     tested_by: [desktop_preferences_partial_update_survives_restart, desktop_preferences_concurrent_partial_updates_are_serialized]
+  - rule: Saving the character's place keeps the window policy, and saving the policy keeps her place.
+    tested_by: the_characters_place_and_the_window_policy_keep_each_other
   - rule: OS refusal and storage failure retain saved close policy; corrupt files are not overwritten; failed rollback is not reported as success.
     tested_by: [desktop_preferences_os_refusal_preserves_saved_close_policy, desktop_preferences_corrupt_or_unwritable_store_is_not_overwritten]
   - rule: Main close hides or exits the application according to the saved flag; tray Quit always exits.

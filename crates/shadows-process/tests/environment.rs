@@ -24,3 +24,21 @@ async fn a_windows_child_keeps_local_app_data() {
     assert!(child.wait().await.unwrap().success());
     assert_eq!(stdout.trim(), expected);
 }
+
+#[tokio::test]
+async fn a_cmd_program_runs_by_its_bare_name() {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("tool.cmd"), "@echo ran %1\r\n").unwrap();
+    let mut child = spawn(ProcessSpec {
+        executable: "tool".into(),
+        args: vec!["test".into()],
+        cwd: std::env::temp_dir(),
+        env: vec![("PATH".into(), folder.path().display().to_string())],
+        capture_stdout: true,
+        pipe_stdin: false,
+    })
+    .unwrap();
+    let mut lines = child.take_stdout_lines().unwrap();
+    assert_eq!(lines.next_line().await.unwrap().unwrap().trim(), "ran test");
+    assert!(child.wait().await.unwrap().success());
+}

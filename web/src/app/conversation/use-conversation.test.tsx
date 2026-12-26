@@ -102,6 +102,8 @@ describe('useConversation', () => {
       source.emit('delta', JSON.stringify({ op: 'op1', text: 'x' }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     }
+    // The last words are drawn a moment after they arrive.
+    await new Promise((resolve) => setTimeout(resolve, 60))
     window.removeEventListener('error', onError)
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     expect(errors).toEqual([])
@@ -158,9 +160,12 @@ describe('useActivityVisual', () => {
     await act(async () => { await client.invalidateQueries({ queryKey: waitingPermissionsQuery.queryKey }) })
     await settle()
     expect(visual?.state).toBe('thinking')
+    const draws = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)) })
     act(() => source.emit('tool', toolFrame('in_progress')))
+    await draws()
     expect(visual?.state).toBe('tool')
     act(() => source.emit('tool', toolFrame('completed')))
+    await draws()
     await act(async () => { source.emit('delta', JSON.stringify({ op: 'op1', text: 'hello' })); await new Promise((resolve) => setTimeout(resolve, 60)) })
     expect(visual?.state).toBe('writing')
     await act(async () => { source.emit('delta', JSON.stringify({ op: 'other', text: 'x' })); await new Promise((resolve) => setTimeout(resolve, 60)) })

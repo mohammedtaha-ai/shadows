@@ -222,10 +222,13 @@ async fn a_conversation_that_moves_starts_a_session_that_is_told_what_was_said()
     let moved = w.report(&thread, &other).await;
     assert_eq!(moved["how"], "new");
     let told = moved["blocks"].to_string();
-    assert!(told.contains("This conversation moved to you"), "{told}");
+    assert!(
+        told.contains("Your session is new, but this conversation is not"),
+        "{told}"
+    );
     assert!(told.contains("The person: report"), "{told}");
     let next = w.report(&thread, &other).await;
-    assert!(!next["blocks"].to_string().contains("moved to you"));
+    assert!(!next["blocks"].to_string().contains("Your session is new"));
 }
 
 #[tokio::test]

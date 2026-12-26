@@ -58,8 +58,13 @@ impl Git {
     pub(crate) async fn hash(&self, paths: &[String]) -> Result<Vec<(String, String)>, String> {
         let mut hashes = Vec::new();
         for path in paths {
-            let hash = if !self.root.join(path).exists() {
+            let full = self.root.join(path);
+            let hash = if !full.exists() {
                 "deleted".into()
+            } else if full.is_dir() {
+                // A repository inside this one, a submodule or a link to a folder: one entry
+                // for Git, with no content of its own to hash.
+                "folder".into()
             } else {
                 String::from_utf8_lossy(
                     &self

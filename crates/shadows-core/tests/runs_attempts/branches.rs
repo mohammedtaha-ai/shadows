@@ -301,3 +301,63 @@ async fn a_failed_check_is_mended_and_the_pull_request_is_merged_by_the_person()
     assert!(!calls.contains("--force") && !calls.contains("auth token"));
     f.finish().await;
 }
+
+#[tokio::test]
+async fn a_commit_that_lands_while_a_merge_waits_is_kept() {
+    let f = with_own_tasks(&[3]).await;
+    f.builds(3, "backend/app/Models/user.txt", "three\n").await;
+    f.branch_in(3, BranchState::Review).await;
+    // Another plan's checks run, so the merge has to wait for them.
+    let checking = f.core.runs().checking_for_test(&f.project).await;
+    let held = checking.lock().await;
+    f.act(3, BranchAct::Merge).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    // The person commits to main meanwhile, from a folder of their own.
+    let own = tempfile::tempdir().unwrap();
+    let at = own.path().join("main");
+    f.git(&["worktree", "add", "-q", at.to_str().unwrap(), "main"]);
+    std::fs::write(at.join("person.txt"), "mine\n").unwrap();
+    git(&at, &["add", "."]);
+    git(&at, &["commit", "-q", "-m", "mine"]);
+    f.git(&["worktree", "remove", "--force", at.to_str().unwrap()]);
+    drop(held);
+    f.branch_in(3, BranchState::Merged).await;
+    let files = f.git(&["ls-tree", "-r", "--name-only", "main"]);
+    for file in ["person.txt", "backend/app/Models/user.txt"] {
+        assert!(files.contains(file), "{files}");
+    }
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_stopped_task_and_a_finished_branch_wait_for_the_person() {
+    use shadows_core::WaitingWork::{Merge, Task};
+    let f = with_own_tasks(&[3, 4]).await;
+    let stopped = f.start("start-4", 4).await.unwrap();
+    f.core.runs().stop(&stopped.id).await.unwrap();
+    f.builds(3, "backend/app/Models/user.txt", "three\n").await;
+    f.branch_in(3, BranchState::Review).await;
+    let waiting = || async {
+        f.core
+            .project_state()
+            .waiting(&f.project)
+            .await
+            .unwrap()
+            .work
+    };
+    let work = waiting().await;
+    assert!(
+        work.iter().any(|w| matches!(w, Task { task: 4, .. })),
+        "{work:?}"
+    );
+    assert!(
+        work.iter()
+            .any(|w| matches!(w, Merge { task: Some(3), .. })),
+        "{work:?}"
+    );
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    let work = waiting().await;
+    assert!(!work.iter().any(|w| matches!(w, Merge { .. })), "{work:?}");
+    f.finish().await;
+}

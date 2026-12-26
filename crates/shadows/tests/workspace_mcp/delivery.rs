@@ -258,10 +258,7 @@ async fn an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back() 
     );
     let (error, text) = planner_approves(&l, &planner, &plain).await;
     assert!(error, "{text}");
-    assert!(
-        text.contains("plan has no roadmap outcome: link it on the Roadmap page"),
-        "{text}"
-    );
+    assert!(text.contains("plan has no roadmap outcome"), "{text}");
     planner.cancel().await.unwrap();
 
     // An anchored outcome that is gone refuses the start whole.

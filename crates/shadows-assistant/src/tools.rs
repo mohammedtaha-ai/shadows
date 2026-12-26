@@ -5,47 +5,59 @@ use anthropic::types::beta::messages::{BetaTool, BetaToolInputSchema, BetaToolUn
 use rmcp::RoleClient;
 use rmcp::ServiceExt;
 use rmcp::model::{
-    CallToolRequestParams, ContentBlock as McpContent, Tool as McpTool, ToolAnnotations,
+    CallToolRequestParams, ContentBlock as McpContent, ResourceContents, Tool as McpTool,
+    ToolAnnotations,
 };
 use rmcp::service::RunningService;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Shadows' own server, whose tools the person never has to allow: they read, and the grant
 /// behind them is what holds them to it.
 const OURS: &str = "shadows";
 const SKILL: &str = "skill";
-/// How long a server may take to start. `npx` downloads one the first time it runs.
-const START: Duration = Duration::from_secs(60);
+/// How long a conversation waits for its servers before it opens: less than the daemon gives
+/// an engine to open one (`SessionsConfig::setup_wait`).
+const READY: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 10 });
+/// How long a server may take to start. `npx` downloads one the first time it runs, and its
+/// tools join the conversation then.
+const START: Duration = Duration::from_secs(180);
 /// How much of one result the model is given.
 const RESULT: usize = 60_000;
+/// The pictures a model takes, and how large one may be in base64.
+const PICTURES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const PICTURE: usize = 5_000_000;
 
 struct Server {
+    /// Where the person has it in their list.
+    at: usize,
     name: String,
+    /// Each by the name the model calls it.
+    tools: Vec<(String, McpTool)>,
     running: RunningService<RoleClient, ()>,
     /// Ends the server's process with the session.
     _process: Option<shadows_process::ProcessHandle>,
 }
 
-struct Held {
-    server: usize,
-    tool: McpTool,
+/// The servers that came up, in the person's order, and those that did not, each with why.
+#[derive(Default)]
+struct Started {
+    servers: Vec<Arc<Server>>,
+    failed: Vec<(String, String)>,
 }
 
 pub(crate) struct Toolbox {
-    servers: Vec<Server>,
-    tools: HashMap<String, Held>,
-    /// The names in the order the model is told of them, which must not change in a session.
-    order: Vec<String>,
+    /// A server that starts late joins here while the conversation goes on.
+    started: Arc<Mutex<Started>>,
     skills: Vec<Skill>,
-    allowed: HashSet<String>,
-    denied: HashSet<String>,
-    /// Servers that did not start, each with why.
-    pub(crate) failed: Vec<String>,
+    rules: Rules,
+    /// What the model is told of the servers that were not there when the conversation opened.
+    pub(crate) missing: Vec<String>,
 }
 
 /// Whether the person is asked before a call.
@@ -70,73 +82,104 @@ impl Answer {
             failed: true,
         }
     }
+
+    fn say(&mut self, text: &str) {
+        if !self.text.is_empty() {
+            self.text.push('\n');
+        }
+        self.text.push_str(text);
+    }
+
+    /// A picture the model cannot take would have the whole request refused.
+    fn show(&mut self, kind: String, data: String) {
+        if !PICTURES.contains(&kind.as_str()) {
+            self.say(&format!(
+                "[A picture of the kind {kind}, which you cannot see.]"
+            ));
+        } else if data.len() > PICTURE {
+            self.say("[A picture that is too large for you to see.]");
+        } else {
+            self.images.push((kind, data));
+        }
+    }
 }
 
 impl Toolbox {
-    /// Starts every server beside the others. One that fails is left out and named: a server
-    /// of the person's that is broken must not cost them the conversation.
+    /// Starts every server beside the others, and waits for them only so long: one of the
+    /// person's that is broken or slow must not cost them the conversation.
     pub(crate) async fn open(
         servers: &[McpServer],
         home: &Path,
         allowed: Vec<String>,
         skills: Vec<Skill>,
     ) -> Self {
-        let started = futures_util::future::join_all(servers.iter().map(|server| async move {
-            let name = match server {
-                McpServer::Http(server) => server.name.clone(),
-                McpServer::Stdio(server) => server.name.clone(),
-                _ => "unknown".into(),
-            };
-            let opened = tokio::time::timeout(START, start(server, home)).await;
-            let opened = opened.unwrap_or_else(|_| Err("it did not start in a minute".into()));
-            (name, opened)
-        }))
-        .await;
-        let rules = rules(home);
-        let mut held = Self {
-            servers: vec![],
-            tools: HashMap::new(),
-            order: vec![],
-            skills,
-            allowed: allowed.into_iter().chain(rules.0).collect(),
-            denied: rules.1,
-            failed: vec![],
-        };
-        for (name, opened) in started {
-            match opened {
-                Ok((running, process, tools)) => {
-                    let at = held.servers.len();
-                    for tool in tools {
-                        let id = tool_id(&name, &tool.name);
-                        if held.denied.contains(&id) || held.tools.contains_key(&id) {
-                            continue;
+        let mut rules = Rules::read(home);
+        rules.allow.extend(allowed);
+        let started = Arc::<Mutex<Started>>::default();
+        let servers = servers.iter().map(|server| match server {
+            McpServer::Http(http) => (http.name.clone(), server.clone()),
+            McpServer::Stdio(stdio) => (stdio.name.clone(), server.clone()),
+            _ => ("unknown".into(), server.clone()),
+        });
+        let servers: Vec<_> = servers
+            .filter(|(name, _)| !rules.denies_server(name))
+            .collect();
+        let names: Vec<String> = servers.iter().map(|(name, _)| name.clone()).collect();
+        let starting = servers.into_iter().enumerate().map(|(at, (name, server))| {
+            let join = join(at, name, server, home.to_owned(), started.clone());
+            tokio::spawn(join)
+        });
+        let all = futures_util::future::join_all(starting);
+        let _ = tokio::time::timeout(READY, all).await;
+        let missing = {
+            let started = started.lock().expect("started");
+            let up = |name: &String| started.servers.iter().any(|server| server.name == *name);
+            let missing = names.iter().filter(|name| !up(name));
+            missing
+                .map(
+                    |name| match started.failed.iter().find(|(n, _)| n == name) {
+                        Some((_, reason)) => format!("{name}: {reason}"),
+                        None => {
+                            format!("{name}: still starting; its tools join yours once it is up")
                         }
-                        held.order.push(id.clone());
-                        held.tools.insert(id, Held { server: at, tool });
-                    }
-                    held.servers.push(Server {
-                        name,
-                        running,
-                        _process: process,
-                    });
-                }
-                Err(reason) => {
-                    tracing::warn!(server = %name, %reason, "assistant.server_failed");
-                    held.failed.push(format!("{name}: {reason}"));
-                }
-            }
+                    },
+                )
+                .collect()
+        };
+        Self {
+            started,
+            skills,
+            rules,
+            missing,
         }
-        held.order.sort();
-        held
+    }
+
+    fn servers(&self) -> Vec<Arc<Server>> {
+        self.started.lock().expect("started").servers.clone()
+    }
+
+    fn find(&self, id: &str) -> Option<(Arc<Server>, McpTool)> {
+        self.servers().into_iter().find_map(|server| {
+            let tool = server.tools.iter().find(|(held, _)| held == id)?.1.clone();
+            Some((server, tool))
+        })
     }
 
     /// As the model is told of them.
     pub(crate) fn offered(&self) -> Vec<BetaToolUnion> {
-        let mut offered: Vec<BetaToolUnion> = self
-            .order
+        let servers = self.servers();
+        let mut tools: Vec<&(String, McpTool)> = servers
             .iter()
-            .filter_map(|id| {
-                let tool = &self.tools[id].tool;
+            .flat_map(|server| server.tools.iter().map(move |tool| (server, tool)))
+            .filter(|(server, (id, _))| self.rules.say(&server.name, id) != Some(Leave::Refuse))
+            .map(|(_, tool)| tool)
+            .collect();
+        // One order and one tool of a name, whichever server came up first.
+        tools.sort_by(|a, b| a.0.cmp(&b.0));
+        tools.dedup_by(|a, b| a.0 == b.0);
+        let mut offered: Vec<BetaToolUnion> = tools
+            .into_iter()
+            .filter_map(|(id, tool)| {
                 let schema = input_schema(Value::Object((*tool.input_schema).clone()))?;
                 let mut told = BetaTool::new(id.clone(), schema);
                 if let Some(about) = &tool.description {
@@ -164,18 +207,12 @@ impl Toolbox {
         if id == SKILL {
             return Leave::Run;
         }
-        if self.denied.contains(id) {
-            return Leave::Refuse;
-        }
-        let Some(held) = self.tools.get(id) else {
+        let Some((server, tool)) = self.find(id) else {
             // `call` says that there is no such tool.
             return Leave::Run;
         };
-        let server = &self.servers[held.server].name;
-        let allowed = self.allowed.contains(id)
-            || self.allowed.contains(&format!("mcp__{server}__*"))
-            || self.allowed.contains(&format!("mcp__{server}"));
-        leave(server, held.tool.annotations.as_ref(), allowed, unattended)
+        let says = self.rules.say(&server.name, id);
+        says.unwrap_or_else(|| leave(&server.name, tool.annotations.as_ref(), unattended))
     }
 
     /// The words a person reads for a call, and what kind of work it is.
@@ -184,17 +221,14 @@ impl Toolbox {
             let name = input["name"].as_str().unwrap_or_default();
             return (format!("Read the skill {name}"), ToolKind::Read);
         }
-        let Some(held) = self.tools.get(id) else {
+        let Some((server, tool)) = self.find(id) else {
             return (id.to_owned(), ToolKind::Other);
         };
-        let hints = held.tool.annotations.as_ref();
-        let title = held
-            .tool
-            .title
-            .clone()
+        let hints = tool.annotations.as_ref();
+        let title = (tool.title.clone())
             .or_else(|| hints.and_then(|h| h.title.clone()))
-            .unwrap_or_else(|| held.tool.name.replace(['_', '-'], " "));
-        let server = &self.servers[held.server].name;
+            .unwrap_or_else(|| tool.name.replace(['_', '-'], " "));
+        let server = &server.name;
         let reads = server == OURS || hints.and_then(|h| h.read_only_hint) == Some(true);
         let title = if server == OURS {
             title
@@ -225,12 +259,12 @@ impl Toolbox {
                 None => Answer::failed(format!("You have no skill named {name}.")),
             };
         }
-        let Some(held) = self.tools.get(id) else {
+        let Some((server, tool)) = self.find(id) else {
             return Answer::failed(format!("There is no tool named {id}."));
         };
-        let params = CallToolRequestParams::new(held.tool.name.to_string())
+        let params = CallToolRequestParams::new(tool.name.to_string())
             .with_arguments(input.as_object().cloned().unwrap_or_default());
-        match self.servers[held.server].running.call_tool(params).await {
+        match server.running.call_tool(params).await {
             Ok(result) => {
                 let mut answer = Answer {
                     text: String::new(),
@@ -239,16 +273,27 @@ impl Toolbox {
                 };
                 for block in result.content {
                     match block {
-                        McpContent::Text(text) => {
-                            if !answer.text.is_empty() {
-                                answer.text.push('\n');
+                        McpContent::Text(text) => answer.say(&text.text),
+                        McpContent::Image(image) => answer.show(image.mime_type, image.data),
+                        McpContent::Resource(held) => match held.resource {
+                            ResourceContents::TextResourceContents { text, .. } => {
+                                answer.say(&text);
                             }
-                            answer.text.push_str(&text.text);
+                            ResourceContents::BlobResourceContents {
+                                mime_type: Some(kind),
+                                blob,
+                                ..
+                            } if kind.starts_with("image/") => answer.show(kind, blob),
+                            ResourceContents::BlobResourceContents { uri, .. } => {
+                                answer.say(&format!("[A file you cannot read here: {uri}]"));
+                            }
+                            _ => answer.say("[Something you cannot read here.]"),
+                        },
+                        McpContent::ResourceLink(link) => {
+                            answer.say(&format!("{}: {}", link.name, link.uri));
                         }
-                        McpContent::Image(image) => {
-                            answer.images.push((image.mime_type, image.data));
-                        }
-                        _ => {}
+                        McpContent::Audio(_) => answer.say("[A sound, which you cannot hear.]"),
+                        _ => answer.say("[Something you cannot read here.]"),
                     }
                 }
                 if answer.text.is_empty()
@@ -264,13 +309,45 @@ impl Toolbox {
     }
 }
 
-fn leave(server: &str, says: Option<&ToolAnnotations>, allowed: bool, unattended: bool) -> Leave {
+/// What a tool is when no rule of the person's names it.
+fn leave(server: &str, says: Option<&ToolAnnotations>, unattended: bool) -> Leave {
     let reads = says.and_then(|says| says.read_only_hint) == Some(true);
     let destroys = !reads && says.and_then(|says| says.destructive_hint) == Some(true);
-    if server == OURS || reads || allowed || (unattended && !destroys) {
+    if server == OURS || reads || (unattended && !destroys) {
         Leave::Run
     } else {
         Leave::Ask
+    }
+}
+
+/// Starts one server and puts it beside the others, also after the conversation opened.
+async fn join(
+    at: usize,
+    name: String,
+    server: McpServer,
+    home: PathBuf,
+    started: Arc<Mutex<Started>>,
+) {
+    let opened = tokio::time::timeout(START, start(&server, &home)).await;
+    let opened = opened.unwrap_or_else(|_| Err("it did not start in time".into()));
+    let mut started = started.lock().expect("started");
+    match opened {
+        Ok((running, process, tools)) => {
+            let named = tools.into_iter();
+            let tools = named.map(|tool| (tool_id(&name, &tool.name), tool));
+            started.servers.push(Arc::new(Server {
+                at,
+                tools: tools.collect(),
+                name,
+                running,
+                _process: process,
+            }));
+            started.servers.sort_by_key(|server| server.at);
+        }
+        Err(reason) => {
+            tracing::warn!(server = %name, %reason, "assistant.server_failed");
+            started.failed.push((name, reason));
+        }
     }
 }
 
@@ -333,15 +410,17 @@ async fn start(server: &McpServer, home: &Path) -> Result<Opened, String> {
 
 /// The name the model calls a tool by, as Claude Code writes it, so a person's rules hold here.
 fn tool_id(server: &str, tool: &str) -> String {
-    let plain = |c: char| match c {
-        c if c.is_ascii_alphanumeric() || c == '_' || c == '-' => c,
-        _ => '_',
-    };
-    let id: String = format!("mcp__{server}__{tool}")
-        .chars()
-        .map(plain)
-        .collect();
-    id.chars().take(128).collect()
+    plain(&format!("mcp__{server}__{tool}"))
+}
+
+fn plain(name: &str) -> String {
+    name.chars()
+        .take(128)
+        .map(|c| match c {
+            c if c.is_ascii_alphanumeric() || c == '_' || c == '-' => c,
+            _ => '_',
+        })
+        .collect()
 }
 
 /// The provider takes an object at the top, and no choice between several there.
@@ -354,20 +433,63 @@ fn input_schema(mut schema: Value) -> Option<BetaToolInputSchema> {
     BetaToolInputSchema::try_from(schema).ok()
 }
 
-/// What the person always allows and always refuses, from the agent's settings.
-fn rules(home: &Path) -> (Vec<String>, HashSet<String>) {
-    let settings: Value = std::fs::read(home.join("settings.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    let read = |word: &str| {
-        let list = settings["permissions"][word].as_array().cloned();
-        let list = list.unwrap_or_default().into_iter();
-        list.filter_map(|rule| rule.as_str().map(str::to_owned))
-            .filter(|rule| rule.starts_with("mcp__"))
-            .collect::<Vec<_>>()
-    };
-    (read("allow"), read("deny").into_iter().collect())
+/// What the person said of tools once and for all, in the agent's settings.
+#[derive(Default)]
+struct Rules {
+    allow: Vec<String>,
+    ask: Vec<String>,
+    deny: Vec<String>,
+}
+
+impl Rules {
+    fn read(home: &Path) -> Self {
+        let settings: Value = std::fs::read(home.join("settings.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        let read = |word: &str| {
+            let list = settings["permissions"][word].as_array().into_iter();
+            let list = list.flatten().filter_map(Value::as_str);
+            list.filter(|rule| rule.starts_with("mcp__"))
+                .map(str::to_owned)
+                .collect()
+        };
+        Self {
+            allow: read("allow"),
+            ask: read("ask"),
+            deny: read("deny"),
+        }
+    }
+
+    /// What they said of this tool: a no before a question, and a question before a yes.
+    fn say(&self, server: &str, id: &str) -> Option<Leave> {
+        let named = |rules: &[String]| rules.iter().any(|rule| covers(rule, server, id));
+        if named(&self.deny) {
+            Some(Leave::Refuse)
+        } else if named(&self.ask) {
+            Some(Leave::Ask)
+        } else {
+            named(&self.allow).then_some(Leave::Run)
+        }
+    }
+
+    /// Whether every tool of `server` is refused, so it need not start.
+    fn denies_server(&self, server: &str) -> bool {
+        let every = tool_id(server, "");
+        self.deny.iter().any(|rule| covers(rule, server, &every))
+    }
+}
+
+/// Whether a rule names this tool: by its name, by its server's (`mcp__mail`), or by how the
+/// name starts (`mcp__mail__*`, `mcp__mail__get_*`).
+fn covers(rule: &str, server: &str, id: &str) -> bool {
+    match rule.strip_suffix('*') {
+        Some(start) => id.starts_with(&plain(start)),
+        None => {
+            let rule = plain(rule);
+            rule == id || rule == plain(&format!("mcp__{server}"))
+        }
+    }
 }
 
 fn cut(mut text: String) -> String {
@@ -399,14 +521,32 @@ mod tests {
             says(json!({"destructiveHint": true})),
         );
         // A tool that says nothing of itself may change something.
-        assert_eq!(leave("mail", None, false, false), Leave::Ask);
-        assert_eq!(leave("mail", Some(&silent), false, false), Leave::Ask);
-        assert_eq!(leave("mail", Some(&reads), false, false), Leave::Run);
-        assert_eq!(leave("mail", Some(&destroys), true, false), Leave::Run);
+        assert_eq!(leave("mail", None, false), Leave::Ask);
+        assert_eq!(leave("mail", Some(&silent), false), Leave::Ask);
+        assert_eq!(leave("mail", Some(&reads), false), Leave::Run);
         // Nothing is asked in Auto but what destroys.
-        assert_eq!(leave("mail", Some(&silent), false, true), Leave::Run);
-        assert_eq!(leave("mail", Some(&destroys), false, true), Leave::Ask);
-        assert_eq!(leave("shadows", None, false, false), Leave::Run);
+        assert_eq!(leave("mail", Some(&silent), true), Leave::Run);
+        assert_eq!(leave("mail", Some(&destroys), true), Leave::Ask);
+        assert_eq!(leave("shadows", None, false), Leave::Run);
+    }
+
+    #[test]
+    fn a_rule_of_the_person_s_holds_for_a_tool_and_for_a_whole_server() {
+        let list = |rules: &[&str]| rules.iter().map(|rule| (*rule).to_owned()).collect();
+        let rules = Rules {
+            allow: list(&["mcp__mail__*", "mcp__notes"]),
+            ask: list(&["mcp__mail__send"]),
+            deny: list(&["mcp__bank", "mcp__shop__*", "mcp__mail__delete_*"]),
+        };
+        let says = |server: &str, tool: &str| rules.say(server, &tool_id(server, tool));
+        assert_eq!(says("mail", "read"), Some(Leave::Run));
+        assert_eq!(says("mail", "send"), Some(Leave::Ask));
+        assert_eq!(says("mail", "delete.all"), Some(Leave::Refuse));
+        assert_eq!(says("notes", "write"), Some(Leave::Run));
+        assert_eq!(says("bank", "pay"), Some(Leave::Refuse));
+        assert_eq!(says("banks", "pay"), None);
+        assert!(rules.denies_server("bank") && rules.denies_server("shop"));
+        assert!(!rules.denies_server("mail"));
     }
 
     #[test]

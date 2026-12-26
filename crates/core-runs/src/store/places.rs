@@ -364,7 +364,8 @@ impl RunsStore {
         project: &ProjectId,
     ) -> Result<Option<ProjectBranching>, RunsError> {
         let row: Option<(bool, bool, bool, bool)> = sqlx::query_as(
-            "SELECT plan_branches, squash, auto_merge, pull_requests FROM project_branching WHERE project_id=?",
+            "SELECT plan_branches, squash, auto_merge, pull_requests
+             FROM project_branching WHERE project_id=?",
         )
         .bind(project.as_str())
         .fetch_optional(self.storage.reader())

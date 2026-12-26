@@ -413,7 +413,7 @@ fn handover(said: &[core_threads::ThreadEntry]) -> Option<String> {
     };
     kept.reverse();
     Some(format!(
-        "[Shadows] This conversation moved to you from another model, so your session is new. \
+        "[Shadows] Your session is new, but this conversation is not. \
          These are its latest messages, oldest first; go on from them.{left_out}\n\n{}",
         kept.join("\n\n")
     ))

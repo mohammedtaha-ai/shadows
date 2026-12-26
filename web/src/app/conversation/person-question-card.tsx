@@ -4,15 +4,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
-import { ApiError } from '@/api/error'
+import { daemonCode } from '@/api/error'
 import { answerQuestion, readQuestionCard, saveAnsweredQuestion } from '@/api/questions'
-import { invalidateEntries, type ThreadEntry } from '@/api/threads'
+import type { ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
-
-function daemonCode(error: unknown): string | null {
-  return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
-}
 
 export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
   const card = readQuestionCard(entry.card)
@@ -35,7 +31,7 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
       const code = daemonCode(error)
       if (code === 'COMMAND_CONFLICT') {
         setClosed(true)
-        invalidateEntries(queryClient, entry.thread_id)
+        void saveAnsweredQuestion(queryClient, entry.thread_id, card!.questionId)
       } else if (code === 'INVALID_COMMAND') {
         setClosed(true)
       }

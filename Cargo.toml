@@ -55,7 +55,7 @@ ignore = "0.4.33"
 # (docs/evidence/milestone3/PROBE.md at 92e6dae); Shadows gathers the paths itself.
 notify = "=8.2.0"
 tracing-appender = "0.2"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 # Spec §1: the protocol is described, not copied. The OpenAPI document is
 # generated from the routes and their types; `utoipa-axum` 0.2 is the line
@@ -131,6 +131,78 @@ opt-level = 2
 [profile.dev.package."sha2@0.10.9"]
 opt-level = 3
 debug = false
+
+# The person runs this build all day. The database, JSON, the server and the file scan are
+# most of what it does; unoptimised, they made a long conversation take over half a second.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.sqlx-core]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.sqlx-sqlite]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.serde_json]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.serde_core]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.memchr]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.bytes]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.tokio]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.hyper]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.axum]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.axum-core]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.tracing-subscriber]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.ignore]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.globset]
+opt-level = 2
+debug = false
+debug-assertions = false
 
 [workspace.lints.rust]
 unsafe_code = "deny"

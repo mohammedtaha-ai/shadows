@@ -33,19 +33,32 @@ class Chosen implements Transport {
   private shared?: PortClient
 
   constructor() {
+    this.join()
+    globalThis.addEventListener?.('pagehide', () => this.shared?.bye())
+    // Back from the browser's page cache: what was open before is not heard any more.
+    globalThis.addEventListener?.('pageshow', event => {
+      if (!(event as PageTransitionEvent).persisted) return
+      this.own?.restart()
+      const gone = this.shared
+      if (!gone) return
+      // The worker forgot this tab at pagehide: join it again, then let each key subscribe anew.
+      this.shared = undefined
+      this.join()
+      gone.fail()
+    })
+  }
+
+  private join() {
     const worker = startWorker()
     if (!worker) return
-    this.shared = new PortClient(worker.port)
-    const giveUp = () => {
-      if (!this.shared) return
+    const shared = this.shared = new PortClient(worker.port)
+    worker.addEventListener('error', () => {
+      if (this.shared !== shared) return
       // Its keys reconnect, and now find this tab's own connection.
       this.own ??= new OwnConnection()
-      const gone = this.shared
       this.shared = undefined
-      gone?.fail()
-    }
-    worker.addEventListener('error', giveUp)
-    globalThis.addEventListener?.('pagehide', () => this.shared?.bye())
+      shared.fail()
+    })
   }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {
@@ -70,6 +83,10 @@ function startWorker(): SharedWorker | undefined {
 class OwnConnection implements Transport {
   private slots = new Map<string, Slot>()
   private connection = new StreamConnection(streamApi(streams, errors))
+
+  restart(): void {
+    this.connection.broken()
+  }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {
     const key = keyOf(kind, id)

@@ -12,6 +12,9 @@ import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { exceptionsQuery } from '@/api/structures'
 import { ExceptionRequest } from '@/app/structures/exception-request'
+import { projectsQuery } from '@/api/projects'
+import { workKey } from '../home/feed'
+import { WorkRow } from '../home/rows'
 import { Rows, Section } from '../home/section'
 import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
@@ -53,6 +56,8 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   const client = useQueryClient()
   const query = useQuery(waitingQuery(projectId))
   const items = query.data?.items.filter(isProposal) ?? []
+  const work = query.data?.work ?? []
+  const project = useQuery(projectsQuery).data?.find(entry => entry.id === projectId)
   const exceptions = useQuery(exceptionsQuery(projectId))
   const asked = exceptions.data?.filter(item => item.state === 'asked') ?? []
   const [selected, setSelected] = useState<{ key: string; index: number }>()
@@ -97,7 +102,10 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
       {asked.length > 0 && <Section title="Exceptions agents ask for" count={asked.length}>
         <Rows>{asked.map(item => <ExceptionRequest key={item.id} projectId={projectId} exception={item} />)}</Rows>
       </Section>}
-      {query.data && !current && asked.length === 0 && <div className="space-y-2">
+      {project !== undefined && work.length > 0 && <Section title="Work that waits for you" count={work.length}>
+        <Rows>{work.map(item => <WorkRow key={workKey(item)} of={{ project, item }} />)}</Rows>
+      </Section>}
+      {query.data && !current && asked.length === 0 && work.length === 0 && <div className="space-y-2">
         <p>Nothing is waiting for you.</p>
         <Link className="text-sm underline" to="/projects/$projectId/workspace" params={{ projectId }}>Open workspace</Link>
       </div>}

@@ -284,7 +284,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       purpose: [], users: [], goals: [], boundaries: [], technical_direction: [],
     } },
     'GET /api/projects/p1/vision-proposals': [],
-    'GET /api/projects/p1/waiting': { items: [], answered: [] },
+    'GET /api/projects/p1/waiting': { items: [], answered: [], work: [] },
     'GET /api/projects/p1/map-proposals': [],
     'GET /api/projects/p1/roadmap-proposals': [],
     'GET /api/external-connections': [],

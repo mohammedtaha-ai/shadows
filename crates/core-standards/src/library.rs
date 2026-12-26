@@ -256,8 +256,8 @@ impl Standards {
     }
 
     /// Chooses a project's structure version, or how strictly it is held. A structure is chosen
-    /// at the start: once the project is `settled` (`Runs::structure_settled`), only versions of its own structure, and
-    /// structures made from it, are taken.
+    /// at the start: once the project is `settled` (`Runs::structure_settled`), only versions of
+    /// its own structure, and structures made from it, are taken.
     pub async fn choose_structure(
         &self,
         command_id: String,

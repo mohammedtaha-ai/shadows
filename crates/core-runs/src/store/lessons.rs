@@ -49,6 +49,21 @@ impl RunsStore {
             .await
     }
 
+    /// The project's latest records whose Planner said what the plan should have said.
+    pub async fn told_lessons(&self, project: &ProjectId) -> Result<Vec<TaskLesson>, RunsError> {
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT record_json FROM run_lessons
+             WHERE project_id = ? AND json_extract(record_json, '$.plan_should_have_said') IS NOT NULL
+             ORDER BY created_at DESC, attempt_id DESC LIMIT 5",
+        )
+        .bind(project.as_str())
+        .fetch_all(self.storage.reader())
+        .await?;
+        (rows.iter())
+            .map(|json| Ok(serde_json::from_str(json)?))
+            .collect()
+    }
+
     /// The task's latest record, by `created_at`, then `attempt_id`.
     pub async fn latest_lesson(
         &self,

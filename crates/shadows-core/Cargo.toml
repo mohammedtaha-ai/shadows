@@ -68,7 +68,6 @@ test-support = ["core-extensions/test-support", "core-events/test-support", "cor
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-dunce = { workspace = true }
 ignore = { workspace = true }
 notify = { workspace = true }
 sha2 = { workspace = true }

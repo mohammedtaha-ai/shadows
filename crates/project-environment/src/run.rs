@@ -412,7 +412,8 @@ impl Environment {
         if let Err(error) = self.inner.store.forget_process(&key.0, &key.1).await {
             tracing::warn!(%error, "environment.process_unforgotten");
         }
-        tracing::info!(project_id = %key.0, command = key.1, stopped, exit_code, "environment.run_ended");
+        let (project, command) = (&key.0, &key.1);
+        tracing::info!(project_id = %project, command, stopped, exit_code, "environment.run_ended");
     }
 
     async fn read(self, key: Key, mut stream: impl AsyncRead + Unpin, mut redactor: Redactor) {

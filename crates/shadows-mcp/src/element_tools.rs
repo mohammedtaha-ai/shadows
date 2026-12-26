@@ -99,10 +99,12 @@ impl Shadows {
             \"columns\":[{\"name\":\"id\",\"type_name\":\"uuid\",\"primary_key\":true},\
             {\"name\":\"guard_id\",\"type_name\":\"uuid\",\"references\":{\"table\":\"guards\",\
             \"column\":\"id\"}}]}},{\"content\":{\"kind\":\"flow\",\"name\":\"Send a report\",\
-            \"purpose\":\"A guard reports from the field\",\"actor\":\"guard\",\"trigger\":\"taps Send\",\
+            \"purpose\":\"A guard reports from the field\",\"actor\":\"guard\",\
+            \"trigger\":\"taps Send\",\
             \"steps\":[\"Store it on the phone\",\"Upload it when there is a connection\"],\
             \"rules\":[\"A sent report is never edited\"],\"errors\":[{\"when\":\"no connection\",\
-            \"then\":\"it waits in the outbox\"}],\"writes\":[\"reports\"],\"screens\":[\"New report\"]}}]}"
+            \"then\":\"it waits in the outbox\"}],\"writes\":[\"reports\"],\
+            \"screens\":[\"New report\"]}}]}"
     )]
     async fn design_elements_put(
         &self,

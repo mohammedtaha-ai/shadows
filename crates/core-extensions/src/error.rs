@@ -8,6 +8,8 @@ pub enum ExtensionsError {
     InvalidNative(String),
     #[error("Native extension information changed. Refresh and review it again.")]
     NativeConflict,
+    #[error("the list changed since this page was read; start over")]
+    ListingMoved,
     #[error("extension not found")]
     NotFound,
     #[error("extension name is already in use")]

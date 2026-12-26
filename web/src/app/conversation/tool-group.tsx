@@ -121,7 +121,11 @@ function ToolDetail({ source, call, indent }: { source: ToolSource; call: string
         </div>
       )
     }
-    if (detail.isError) return <p className="text-xs text-destructive">Could not read the details.</p>
+    if (detail.isError) return (
+      <p className="text-xs text-destructive">
+        Could not read the details. <button type="button" className="underline" onClick={() => void detail.refetch()}>Retry</button>
+      </p>
+    )
     const read = detail.data
     if (!read.available) {
       return <p className="text-xs text-muted-foreground">Details are no longer available</p>

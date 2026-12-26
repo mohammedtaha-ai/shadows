@@ -438,10 +438,9 @@ type ProjectRow = (
     String,
 );
 
-fn project(
-    (id, slug, name, directory, created_at, assistant, planner_reads_claude_md, agent_tools): ProjectRow,
-    allowed_modes: BTreeMap<String, Vec<String>>,
-) -> Project {
+fn project(row: ProjectRow, allowed_modes: BTreeMap<String, Vec<String>>) -> Project {
+    let (id, slug, name, directory, created_at, assistant, planner_reads_claude_md, agent_tools) =
+        row;
     let allowed_modes = if allowed_modes.is_empty() {
         empty_modes()
     } else {
