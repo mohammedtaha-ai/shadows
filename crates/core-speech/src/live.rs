@@ -121,7 +121,9 @@ fn tools() -> serde_json::Value {
             "ask_agent",
             "Gives the agent behind you a request, or an addition to the one it is working on. \
              The result is its written reply, when it has finished.",
-            serde_json::json!({ "request": text("The whole request, as the person would type it.") }),
+            serde_json::json!({
+                "request": text("The whole request, as the person would type it."),
+            }),
         ),
         tool(
             "check_progress",

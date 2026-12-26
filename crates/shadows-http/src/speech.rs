@@ -219,7 +219,8 @@ pub(super) async fn remove_live_key(
 }
 
 #[utoipa::path(post, path="/api/speech/live/test", tag="speech",
-    responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+    responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
 pub(super) async fn test_live(State(s): State<AppState>) -> Result<Json<SpeechTest>, Failure> {
     Ok(Json(s.core.speech().test_live().await?))
 }
