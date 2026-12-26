@@ -1,6 +1,6 @@
 // One job: what every project has for the person right now, read once for Home, the rail and the sidebar.
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { waitingQuery, type WaitingItem } from '@/api/design'
+import { waitingQuery, type WaitingItem, type WaitingWork } from '@/api/design'
 import { projectsQuery, type Project } from '@/api/projects'
 import { projectExecutionsQuery, type ProjectExecution } from '@/api/runs'
 
@@ -12,19 +12,25 @@ export function useWorkProjects() {
 
 export interface InProject<T> { readonly project: Project; readonly item: T }
 
-/** Every proposal and decision waiting for the person, project by project. */
+/** A piece of waiting work in a list; two of one plan differ by kind or task. */
+export const workKey = (item: WaitingWork) => `${item.kind}:${item.workflow_id}:${'task' in item ? item.task ?? '' : ''}`
+
+/** Every proposal, decision and piece of work waiting for the person, project by project. */
 export function useWaiting() {
   const { projects } = useWorkProjects()
   const queues = useQueries({ queries: projects?.map(project => waitingQuery(project.id)) ?? [] })
   return {
     items: projects?.flatMap((project, index): InProject<WaitingItem>[] => queues[index]?.data?.items.map(item => ({ project, item })) ?? []) ?? [],
+    work: projects?.flatMap((project, index): InProject<WaitingWork>[] =>
+      (queues[index]?.data?.work as WaitingWork[] | undefined ?? []).map(item => ({ project, item }))) ?? [],
     pending: projects === undefined || queues.some(queue => queue.isPending),
     error: queues.find(queue => queue.error !== null)?.error ?? null,
   }
 }
 
 export function useWaitingTotal(): number {
-  return useWaiting().items.length
+  const { items, work } = useWaiting()
+  return items.length + work.length
 }
 
 /** Every project's recorded executor runs. */

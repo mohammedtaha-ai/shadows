@@ -5431,7 +5431,7 @@ export interface components {
          *     `Blocked`/`Rejected` are domain outcomes and never appear here.
          * @enum {string}
          */
-        ErrorCode: "CONTEXT_NOT_CARRIED" | "MAP_REFUSED" | "PERMISSION_NOT_FOUND" | "PERMISSION_SETTLED" | "PERMISSION_OPTION_NOT_OFFERED" | "EXTENSION_NOT_FOUND" | "EXTENSION_NAME_CONFLICT" | "RUNTIME_NOT_CONFIGURED" | "AYLUL_PROFILE_NOT_FOUND" | "AYLUL_PROVIDER_NOT_FOUND" | "PROVIDER_IN_USE" | "PROFILE_INVALID" | "SECRET_NAME_RESERVED" | "SECRET_NAME_INVALID" | "SECRET_VALUE_INVALID" | "SECRET_UNREADABLE" | "SECRETS_UNAVAILABLE" | "AYLUL_KEY_MISSING" | "AYLUL_NOT_CONFIGURED" | "SPEECH_NOT_CONFIGURED" | "SPEECH_PROVIDER_FAILED" | "STAGE_BLOCKED" | "DECISION_STALE" | "INVALID_DECISION" | "HARNESS_START_FAILED" | "PROCESS_SPAWN_FAILED" | "PROCESS_TERMINATED" | "PROCESS_TERMINATION_FAILED" | "RUNTIME_STOPPING" | "STORAGE_UNAVAILABLE" | "STORAGE_MIGRATION_FAILED" | "STORAGE_CONSTRAINT_VIOLATION" | "COMMAND_CONFLICT" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_COMMAND" | "INVALID_CURSOR" | "INVENTORY_STALE" | "AGENT_AUTH_FAILED" | "AGENT_UNSUPPORTED_PROFILE" | "PATH_INVALID" | "PATH_NOT_FOUND" | "PATH_NOT_A_DIRECTORY" | "PATH_ACCESS_DENIED" | "PATH_ALREADY_EXISTS" | "PATH_UNAVAILABLE" | "ORIGIN_REFUSED" | "HARNESS_UNAVAILABLE" | "LANGUAGE_SERVER_UNAVAILABLE" | "SETTING_NOT_OFFERED" | "MODE_NOT_ALLOWED" | "HARNESS_LOCKED" | "THREAD_BUSY" | "QUEUED_MESSAGE_GONE" | "QUEUED_NOTICE_KEPT" | "FORK_POINT_NOT_SUPPORTED" | "WORKFLOW_FROZEN_IMMUTABLE" | "WORKFLOW_VALIDATION_FAILED" | "REVISION_CONFLICT" | "PROJECT_HAS_THREADS" | "GRANT_SCOPE" | "GRANT_INVALID" | "PROTOCOL_UNSUPPORTED" | "REQUEST_TIMEOUT" | "REQUEST_BUSY";
+        ErrorCode: "CONTEXT_NOT_CARRIED" | "MAP_REFUSED" | "PERMISSION_NOT_FOUND" | "PERMISSION_SETTLED" | "PERMISSION_OPTION_NOT_OFFERED" | "EXTENSION_NOT_FOUND" | "EXTENSION_NAME_CONFLICT" | "RUNTIME_NOT_CONFIGURED" | "AYLUL_PROFILE_NOT_FOUND" | "AYLUL_PROVIDER_NOT_FOUND" | "PROVIDER_IN_USE" | "PROFILE_INVALID" | "SECRET_NAME_RESERVED" | "SECRET_NAME_INVALID" | "SECRET_VALUE_INVALID" | "SECRET_UNREADABLE" | "SECRETS_UNAVAILABLE" | "AYLUL_KEY_MISSING" | "AYLUL_NOT_CONFIGURED" | "SPEECH_NOT_CONFIGURED" | "SPEECH_PROVIDER_FAILED" | "STAGE_BLOCKED" | "DECISION_STALE" | "INVALID_DECISION" | "HARNESS_START_FAILED" | "PROCESS_SPAWN_FAILED" | "PROCESS_TERMINATION_FAILED" | "RUNTIME_STOPPING" | "STORAGE_UNAVAILABLE" | "STORAGE_CONSTRAINT_VIOLATION" | "COMMAND_CONFLICT" | "INVALID_COMMAND" | "INVALID_CURSOR" | "INVENTORY_STALE" | "PATH_INVALID" | "PATH_NOT_FOUND" | "PATH_NOT_A_DIRECTORY" | "PATH_ACCESS_DENIED" | "PATH_ALREADY_EXISTS" | "PATH_UNAVAILABLE" | "ORIGIN_REFUSED" | "HARNESS_UNAVAILABLE" | "LANGUAGE_SERVER_UNAVAILABLE" | "SETTING_NOT_OFFERED" | "MODE_NOT_ALLOWED" | "HARNESS_LOCKED" | "THREAD_BUSY" | "QUEUED_MESSAGE_GONE" | "QUEUED_NOTICE_KEPT" | "FORK_POINT_NOT_SUPPORTED" | "WORKFLOW_FROZEN_IMMUTABLE" | "WORKFLOW_VALIDATION_FAILED" | "REVISION_CONFLICT" | "PROJECT_HAS_THREADS" | "GRANT_SCOPE" | "GRANT_INVALID" | "PROTOCOL_UNSUPPORTED" | "REQUEST_TIMEOUT" | "REQUEST_BUSY";
         ExceptionAllow: {
             command_id: string;
             /** @description A file, or a folder with everything under it. */
@@ -6138,7 +6138,8 @@ export interface components {
         LayoutLayer: {
             /**
              * @description The project's structure has no such layer: the map kept it from the one it moved from.
-             *     Its files are judged by nobody until the map is corrected.
+             *     Its files are judged by nobody until the map is corrected. A brief saved before this was
+             *     asked does not say it.
              */
             foreign: boolean;
             id: string;
@@ -7392,6 +7393,9 @@ export interface components {
             /** @description Work has begun: the structure may be added to, not swapped for another. */
             settled: boolean;
             violations: components["schemas"]["ViolationCount"];
+        };
+        ProjectWaiting: components["schemas"]["Waiting"] & {
+            work: components["schemas"]["WaitingWork"][];
         };
         PromptCapabilities: {
             image: boolean;
@@ -9231,6 +9235,40 @@ export interface components {
             request_id: string;
             thread_id: components["schemas"]["ThreadId"];
             title: string;
+        };
+        /** @description Work that stands still until the person acts on its page. */
+        WaitingWork: {
+            /** @enum {string} */
+            kind: "plan";
+            title: string;
+            /** Format: int64 */
+            version: number;
+            workflow_id: components["schemas"]["WorkflowId"];
+        } | {
+            base: string;
+            branch: string;
+            /** @enum {string} */
+            kind: "merge";
+            /** @description What stopped the last try to merge it. */
+            note: string | null;
+            /**
+             * Format: int32
+             * @description The task whose own branch it is; null for the plan's.
+             */
+            task: number | null;
+            title: string;
+            workflow_id: components["schemas"]["WorkflowId"];
+        } | {
+            /** @enum {string} */
+            kind: "task";
+            plan_title: string;
+            state: components["schemas"]["AttemptState"];
+            /** Format: int32 */
+            task: number;
+            title: string;
+            /** Format: int64 */
+            version: number;
+            workflow_id: components["schemas"]["WorkflowId"];
         };
         /** @description The answer to one question: the code as it is now, then the record. */
         WhereAnswer: {
@@ -19854,7 +19892,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Waiting"];
+                    "application/json": components["schemas"]["ProjectWaiting"];
                 };
             };
             404: {

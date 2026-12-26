@@ -80,7 +80,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation, voice, quote` |
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows` |
-| `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows` |
+| `project-state` | `app/project-state/**` | `app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents` |
 | `structures` | `app/structures/**` | `app/structures/library-page.tsx, app/structures/structure-page.tsx, app/structures/project-structure.tsx, app/structures/proposal-card.tsx, app/structures/exception-request.tsx` | `-` | `api, ui, shared, conversation, home, workflows` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared` |
@@ -291,6 +291,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/stop-executor.tsx` | Executor stop confirmation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/highlight.ts` | Colours a reply's code blocks, as Streamdown's code highlighter | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply.ts` | Transient streamed reply text with its lifetime | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/soft-breaks.ts` | A reply's single newlines as line breaks | `web/src/app/conversation/contract.yaml` |
@@ -382,7 +383,6 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project-state/screens-view.test.tsx` | Screens view checks over the fake daemon | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/where-view.tsx` | Core's answer for where a topic is | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/where-view.test.tsx` | Where view checks over the fake daemon | `web/src/app/project-state/contract.yaml` |
-| `web/src/app/project-state/index.ts` | Expose app/project-state public capabilities | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/design/index.ts` | Expose app/design public capabilities | `web/src/app/design/contract.yaml` |
 | `web/src/app/request-wait.tsx` | Delayed pending feedback | `web/src/app/error-line.tsx` |
 | `web/src/app/request-wait.test.tsx` | Pending timer tests | `web/src/app/error-line.tsx` |

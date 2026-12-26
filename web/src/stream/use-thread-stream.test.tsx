@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, act } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { threadEntriesKey, threadOperationsKey } from '@/api/threads'
+import { threadOperationsKey } from '@/api/threads'
 import { projectKeys } from '@/api/projects'
 import { threadKeys } from '@/api/threads'
 import { FakeSource } from '@/test/fake-event-source'
@@ -89,11 +89,10 @@ describe('useThreadStream', () => {
     expect(sources.at(-1)?.param('thread_id')).toBe('t2')
   })
 
-  it('refetches entries at each caught-up and live operation event, never per entry or per replayed event', () => {
+  it('refetches operations at each caught-up and live operation event, never per replayed event', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
     const refetches = (key: readonly unknown[]) =>
       invalidate.mock.calls.filter(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(key)).length
-    const entries = () => refetches(threadEntriesKey('t1'))
     const operations = () => refetches(threadOperationsKey('t1'))
     show('t1')
 
@@ -101,18 +100,17 @@ describe('useThreadStream', () => {
       current().durable(1)
       current().durable(2, 'OperationCompleted', 'op')
     })
-    expect(entries()).toBe(0)
+    expect(operations()).toBe(0)
     act(() => current().caughtUp(2))
-    expect([entries(), operations()]).toEqual([1, 1])
+    expect(operations()).toBe(1)
 
-    // A live entry is a delta read by the transcript cache, not an invalidation of the array.
     act(() => current().durable(3))
-    expect(entries()).toBe(1)
+    expect(operations()).toBe(1)
     act(() => current().durable(4, 'OperationStarted', 'op'))
-    // Every live operation event refetches both; which ones end a turn is Core's to say.
-    expect([entries(), operations()]).toEqual([2, 2])
+    // Every live operation event refetches; which ones end a turn is Core's to say.
+    expect(operations()).toBe(2)
     act(() => current().durable(5, 'OperationCompleted', 'op'))
-    expect([entries(), operations()]).toEqual([3, 3])
+    expect(operations()).toBe(3)
 
     // A break: the events missed meanwhile are replayed, then one caught-up.
     act(() => current().fail())
@@ -123,11 +121,9 @@ describe('useThreadStream', () => {
       current().durable(7, 'OperationCancelled', 'op')
       current().durable(8)
     })
-    expect(entries()).toBe(3)
+    expect(operations()).toBe(3)
     act(() => current().caughtUp(8))
-    expect([entries(), operations()]).toEqual([4, 4])
-    // Each caught-up also reconciles workflows for the conversation's plan views.
-    expect(invalidate).toHaveBeenCalledTimes(14)
+    expect(operations()).toBe(4)
   })
 
   it('hands every durable event to its caller once, saying whether it was live', () => {

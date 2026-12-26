@@ -26,10 +26,10 @@ export function setDesignTargets(threadId: string, commandId: string, expectedSc
 }
 
 /** A thread's suggestion cards whose status Core may have changed: the one named, else every
- * loaded card still pending. A thread read as one array is invalidated whole instead. */
+ * loaded card still pending. */
 async function refreshSuggestions(cache: QueryClient, thread: string, entryId?: string) {
   const held = cache.getQueryData<History>(historyKey(thread))
-  if (held === undefined) return cache.invalidateQueries({ queryKey: threadKeys.entries(thread) })
+  if (held === undefined) return
   const ids = entryId !== undefined
     ? held.items.filter(entry => entry.id === entryId).map(entry => entry.id)
     : held.items.filter(entry => entry.kind === 'DesignTargetSuggestion' && entry.card?.status === 'pending').map(entry => entry.id)

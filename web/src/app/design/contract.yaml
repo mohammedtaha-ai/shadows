@@ -641,7 +641,7 @@ tests:
 
 design_cache_identity: "api/design.ts owns design query/page identities and saved standards answers"
 
-feature_entry: "index.ts exposes MapPartDetails, VISION_FIELDS, the three proposal cards and ApprovedBy."
+feature_entry: "index.ts exposes the three proposal cards and ApprovedBy."
 
 pagination_owner: "api/design.ts owns useDesignPages and usePartPages; design views import part pagination directly from that owner."
 

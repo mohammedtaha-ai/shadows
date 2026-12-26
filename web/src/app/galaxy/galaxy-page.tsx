@@ -15,9 +15,9 @@ import { buildModel, CORE_ID, holderOf, pathTo, type Filter, type Model } from '
 import { HAS_INSIDE } from './open-link'
 import { Outline } from './outline'
 import { SideCard } from './side-card'
-import { Stage } from './stage'
 
-// React Flow is loaded only by those who look at the 2D form.
+// Three.js is loaded only by those who look at the 3D form, React Flow only by those at the 2D one.
+const Stage = lazy(() => import('./stage').then(m => ({ default: m.Stage })))
 const Inside = lazy(() => import('./inside/inside').then(m => ({ default: m.Inside })))
 
 const webgl = () => {
@@ -189,9 +189,11 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
         </div>
       ) : (
         <>
-          <Stage model={model} filter={filter} selected={selected} focus={focus} covered={covered}
-            onPick={id => { change({ node: id ?? undefined }); setFocus(f => ({ id, nonce: f.nonce + 1 })) }}
-            onOpen={id => { const n = model.byId.get(id); if (n && HAS_INSIDE.has(n.kind)) dive(id); else open(id) }} />
+          <Suspense fallback={<div className="p-6 pt-16"><SkeletonContent label="Loading the galaxy…" /></div>}>
+            <Stage model={model} filter={filter} selected={selected} focus={focus} covered={covered}
+              onPick={id => { change({ node: id ?? undefined }); setFocus(f => ({ id, nonce: f.nonce + 1 })) }}
+              onOpen={id => { const n = model.byId.get(id); if (n && HAS_INSIDE.has(n.kind)) dive(id); else open(id) }} />
+          </Suspense>
           <div className={`absolute bottom-0 left-0 z-10 max-w-full p-3 ${node ? 'max-sm:hidden sm:max-w-[calc(100%-21rem)]' : ''}`}>{notes}</div>
         </>
       )}

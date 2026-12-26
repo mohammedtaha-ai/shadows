@@ -11,7 +11,9 @@ export type VisionItem = components['schemas']['VisionItem']
 export type VisionField = components['schemas']['VisionField']
 export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
-export type Waiting = components['schemas']['Waiting']
+export type Waiting = components['schemas']['ProjectWaiting']
+/** Work that stands still until the person acts on its page: a plan, a merge or a stopped task. */
+export type WaitingWork = components['schemas']['WaitingWork']
 export type WaitingItem = components['schemas']['WaitingItem']
 /** What a card shows: an exception to the structure waits too, and is answered on its own. */
 export type WaitingProposal = Exclude<WaitingItem, { kind: 'exception' }>
@@ -153,6 +155,11 @@ export const designKeys = {
 
 export function analysisQuery(projectId: string) {
   return queryOptions({ queryKey: designKeys.analysis(projectId), queryFn: () => getAnalysis(projectId) })
+}
+
+/** How many things wait; a daemon from before `work` answers only proposals. */
+export function waitingCount(waiting: Waiting | undefined): number {
+  return waiting === undefined ? 0 : waiting.items.length + (waiting.work as WaitingWork[] | undefined ?? []).length
 }
 
 export function waitingQuery(projectId: string) {

@@ -1,24 +1,26 @@
 // One job: the app's settings, one section at a time, in groups.
 import { cn } from 'cn'
-import { type ComponentType, useState } from 'react'
+import { type ComponentType, lazy, Suspense, useState } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { GROUPS, type SectionId, visibleSections } from './sections'
-import { AdvancedSection } from './sections/advanced'
-import { ClisSection } from './sections/clis'
-import { GeneralSection } from './sections/general'
-import { AccountSection } from './sections/account'
-import { DesktopPreferencesControls } from './desktop-preferences'
 import { desktopSettingsSections } from '@/app/desktop'
-import { ProvidersSection } from './sections/providers'
-import { RoleModelsSection } from './sections/role-models'
-import { AgentsSection } from './sections/agents'
-import { ExternalAgentsSection } from './sections/external-agents'
-import { UsageSection } from './sections/usage'
-import { CodeSection } from './sections/code'
-import { VoiceSection } from './sections/voice'
 import { useCloseSettings, useOpenSettings } from '@/app/navigation'
+
+// Each section is fetched when it is first opened.
+const AdvancedSection = lazy(() => import('./sections/advanced').then(m => ({ default: m.AdvancedSection })))
+const ClisSection = lazy(() => import('./sections/clis').then(m => ({ default: m.ClisSection })))
+const GeneralSection = lazy(() => import('./sections/general').then(m => ({ default: m.GeneralSection })))
+const AccountSection = lazy(() => import('./sections/account').then(m => ({ default: m.AccountSection })))
+const DesktopPreferencesControls = lazy(() => import('./desktop-preferences').then(m => ({ default: m.DesktopPreferencesControls })))
+const ProvidersSection = lazy(() => import('./sections/providers').then(m => ({ default: m.ProvidersSection })))
+const RoleModelsSection = lazy(() => import('./sections/role-models').then(m => ({ default: m.RoleModelsSection })))
+const AgentsSection = lazy(() => import('./sections/agents').then(m => ({ default: m.AgentsSection })))
+const ExternalAgentsSection = lazy(() => import('./sections/external-agents').then(m => ({ default: m.ExternalAgentsSection })))
+const UsageSection = lazy(() => import('./sections/usage').then(m => ({ default: m.UsageSection })))
+const CodeSection = lazy(() => import('./sections/code').then(m => ({ default: m.CodeSection })))
+const VoiceSection = lazy(() => import('./sections/voice').then(m => ({ default: m.VoiceSection })))
 
 // A section with a half-filled form reports it, so nothing but its own Save or Cancel leaves it.
 const CONTENT: Partial<Record<SectionId, ComponentType<{ onUnsavedChange?: (unsaved: boolean) => void }>>> = {
@@ -83,7 +85,7 @@ export function SettingsDialog() {
         </nav>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
           <DialogTitle className="mb-5 pe-8 text-lg font-semibold tracking-tight text-foreground">{selected?.label}</DialogTitle>
-          {Content && <Content key={selected?.id} onUnsavedChange={setUnsaved} />}
+          <Suspense fallback={null}>{Content && <Content key={selected?.id} onUnsavedChange={setUnsaved} />}</Suspense>
         </div>
       </DialogContent>
     </Dialog>

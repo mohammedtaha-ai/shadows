@@ -175,7 +175,6 @@ mcp_library:
 
 agent_instructions_template:
   owner: aylul-profiles.ts
-  query: "agentTemplateQuery; GET /api/aylul/agent-template; profileKeys.template() = ['aylul-agent-template']; immutable bundled template"
   save: "saveAgent forwards optional description, outfit and instructions; absent instructions preserve the stored value"
 
 event_urls:
@@ -334,8 +333,6 @@ query_keys:
   harnessesQuery: "const; ['harnesses']"
   threadsQuery: "(projectId: string) -> queryOptions; ['projects', id, 'threads']; not polled, the project stream refreshes it"
   threadQuery: "(threadId: string) -> queryOptions; ['threads', id, 'detail']"
-  threadEntriesKey: "(threadId: string) -> ['threads', id, 'entries']"
-  entriesQuery: "(threadId: string) -> queryOptions"
   queuedQuery: "(threadId: string) -> queryOptions; ['threads', id, 'queue']"
   threadOperationsKey: "(threadId: string) -> ['threads', id, 'operations']"
   operationsQuery: "(threadId: string) -> queryOptions"
@@ -499,11 +496,11 @@ obligations:
 
   - rule: >
       Query keys are arrays whose prefixes match the invalidations in src/stream and src/app.
-    tested_by: "integration: refetches entries at each caught-up, per live entry and live operation
-        event, never per replayed one"
+    tested_by: "integration: refetches operations at each caught-up and live operation event, never
+        per replayed event"
     note: >
-      That test in web/src/stream/use-thread-stream.test.tsx uses threadEntriesKey and
-      threadOperationsKey to find the invalidations it counts. Only those two keys are checked.
+      That test in web/src/stream/use-thread-stream.test.tsx uses threadOperationsKey to find the
+      invalidations it counts. Only that key is checked.
 
   - rule: >
       The project list is not polled until it has answered once, so a daemon that is down

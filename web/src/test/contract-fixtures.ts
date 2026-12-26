@@ -36,7 +36,7 @@ export const waitingMap = {
   ...externalProposal, id: 'map-proposal', kind: 'map', action: 'first', parts: [], waivers: [],
 } satisfies WaitingItem
 
-export const waitingRoadmap = {
+const waitingRoadmap = {
   ...externalProposal, id: 'roadmap-proposal', kind: 'roadmap', action: 'first', outcomes: [],
 } satisfies WaitingItem
 

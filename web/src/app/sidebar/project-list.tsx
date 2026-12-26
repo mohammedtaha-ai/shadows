@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, Clock, Plus } from 'lucide-react'
-import { waitingQuery } from '@/api/design'
+import { waitingCount, waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
 import { useProjectEvents } from '@/stream'
@@ -36,7 +36,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
     <ul className="space-y-0.5">
       {projects.map((project, index) => {
         const open = isOpen(project.id)
-        const waiting = queues[index]?.data?.items.length ?? 0
+        const waiting = waitingCount(queues[index]?.data)
         const sectionId = `project-${project.id}-section`
         return (
           <li key={project.id}>

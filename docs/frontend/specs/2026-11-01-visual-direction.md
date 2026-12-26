@@ -18,7 +18,7 @@ state.
   lacks becomes one token, defined in both themes; no colour is written in a component.
 - Radius: the design's `--radius` (`.75rem`).
 - Type: Plus Jakarta Sans for text and JetBrains Mono for code; Geist (variable) is loaded as the fallback.
-- Surfaces: the design's panel, glow, active-pill and grid-backdrop treatments, built on
+- Surfaces: the design's panel, glow and active-pill treatments, built on
   the palette tokens so they hold in light mode.
 - After ten seconds of waiting, show a polite “Still waiting…” near the pending action.
   Keep existing content during refresh. Offer Retry for safe reads and check uncertain changes first.

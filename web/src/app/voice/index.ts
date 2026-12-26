@@ -1,4 +1,4 @@
-export { spoken, sentences } from './clean-text'
+export { spoken } from './clean-text'
 export { say, stopSpeaking, useSpeaking } from './speaker'
 export { useDictation } from './use-dictation'
 export { ReadAloud } from './read-aloud'

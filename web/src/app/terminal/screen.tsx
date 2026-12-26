@@ -77,9 +77,9 @@ export function TerminalScreen({ projectId, terminal, label, onEnded }: {
         if (over || active !== socket) return
         setStanding('lost')
         failures += 1
-        if (failures <= 6) retry = setTimeout(join, Math.min(8_000, 400 * 2 ** (failures - 1)))
-        // Refused each time: this terminal is gone, and the list says so.
-        else ended.current()
+        retry = setTimeout(join, Math.min(8_000, 400 * 2 ** (failures - 1)))
+        // Refused time after time: the list says whether this terminal is gone.
+        if (failures > 6) ended.current()
       }
     }
     const typed = screen.onData(text => send(new TextEncoder().encode(text)))
