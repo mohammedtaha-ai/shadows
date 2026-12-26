@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLocale } from '@/i18n'
 import { Evidence, Lesson } from './elon-evidence'
-import { draftFor, readTrial, stages, tasks, type Stage, type Task } from './elon-trial'
+import { comparable, draftFor, readTrial, stages, tasks, type Stage, type Task } from './elon-trial'
 
 type Props = { projectId: string; revision: string; blockers: string[]; dirty: boolean }
 
@@ -31,8 +31,8 @@ function Lab({ projectId, revision, blockers, dirty }: Props) {
   const [questions,setQuestions] = useState('')
   const [held,setHeld] = useState(false)
   const [raw,setRaw] = useState('')
-  const canOffer = !dirty && revision && issue.trim() &&
-    (stage === 'plan' || (plan.trim() && !questions.trim()))
+  const canOffer = !dirty && comparable(revision) && comparable(issue) &&
+    (stage === 'plan' || (comparable(plan) && !questions.trim()))
   const message = draftFor(stage,task,ar,revision,issue,plan,blockers) +
     (stage === 'plan' && questions.trim() ? '\n' + JSON.stringify({ questions: questions.trim() }) : '')
   const titles = ar ? ['التخطيط','الإصلاح','التحقق المستقل'] : ['Plan','Repair','Independent review']
@@ -69,7 +69,9 @@ function Lab({ projectId, revision, blockers, dirty }: Props) {
     {stage !== 'plan' && questions.trim() && <p role="alert">{ar ? 'احسم الأسئلة قبل المتابعة.' : 'Resolve open questions before continuing.'}</p>}
     {canOffer && <details>
       <summary className="cursor-pointer">{ar ? 'معاينة المسودة' : 'Preview draft'}</summary>
-      <pre className="whitespace-pre-wrap break-all p-2 text-xs" dir="auto">{message}</pre>
+      {message.split('\n').map((line,i)=>line.startsWith('{')
+        ? <pre key={i} className="whitespace-pre-wrap [overflow-wrap:anywhere] p-2 text-start text-xs" dir="ltr">{JSON.stringify(JSON.parse(line),null,2)}</pre>
+        : <p key={i} dir="auto" className="py-1 text-start">{line}</p>)}
     </details>}
     <Button type="button" disabled={!canOffer} onClick={()=>{
       if (!offerDraft(projectId,message)) { setHeld(true); return }

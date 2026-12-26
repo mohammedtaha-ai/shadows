@@ -28,14 +28,24 @@ export function snapshot(root) {
   return paths
 }
 
+const canonical = value => String(value ?? '').normalize('NFKC').replace(/\p{Cf}/gu,'').trim()
+const person = value => canonical(value).toLowerCase()
+
 export function evidenceGate(plan, check) {
   const errors = []
-  const has = x => typeof x === 'string' && x.trim().length > 0
+  const has = x => typeof x === 'string' && canonical(x).length > 0
   for (const field of ['revision','implementer','project','purpose','owner']) if (!has(plan[field])) errors.push(field)
   if (!Array.isArray(plan.questions) || plan.questions.length) errors.push('unresolved questions')
   if (!Array.isArray(plan.rules) || !plan.rules.length || !plan.rules.every(has)) errors.push('scope')
   if (check.revision !== plan.revision || check.project !== plan.project) errors.push('stale scope')
-  if (!has(check.reviewer) || check.reviewer.trim().toLowerCase() === String(plan.implementer).trim().toLowerCase()) errors.push('reviewer')
+  if (!has(check.reviewer) || person(check.reviewer) === person(plan.implementer)) errors.push('reviewer')
+  if (check.format !== undefined || check.authority !== undefined || check.issue !== undefined || check.implementer !== undefined) {
+    if (check.format !== 'elon-evidence/v1' || check.authority !== 'personal' || check.releaseAuthorized !== false) errors.push('receipt')
+    if (!has(check.implementer) || person(check.implementer) !== person(plan.implementer)) errors.push('implementer')
+    if (!has(plan.planRef) || check.planRef !== plan.planRef || check.issue !== plan.purpose) errors.push('plan binding')
+  }
+  if (check.releaseAuthorized === true) errors.push('release claim')
+  if (new Set([check.before,check.after,check.controls].map(canonical)).size !== 3) errors.push('duplicate evidence')
   for (const field of ['before','after','controls','planRef']) if (!has(check[field])) errors.push(field)
   if (check.red !== true || check.green !== true || check.controlsPassed !== true) errors.push('unproven outcome')
   return { errors, disposition:errors.length ? 'blocked' : 'human review', releaseAuthorized:false }
@@ -49,7 +59,7 @@ export function checkLesson(root, lesson, approvals) {
   const current = snapshot(root)[key]
   const stale = !current || current !== lesson.digest
   const approval = approvals?.find(a => a.path === key && a.digest === current &&
-    a.lesson === lesson.text && a.reviewer?.trim() && a.reviewer.trim().toLowerCase() !== lesson.author?.trim().toLowerCase() &&
+    a.lesson === lesson.text && typeof a.reviewer === 'string' && person(a.reviewer) && person(a.reviewer) !== person(lesson.author) &&
     a.reference?.trim())
   return { source:key, stale, text:stale ? null : lesson.text, approvalRecorded:!stale && !!approval, autoPromote:false }
 }

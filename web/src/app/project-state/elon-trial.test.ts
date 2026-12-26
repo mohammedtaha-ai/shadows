@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { draftFor, readTrial } from './elon-trial'
+import { comparable, draftFor, readTrial } from './elon-trial'
+it('treats formatting marks and compatibility variants consistently in review evidence',()=>{
+  expect(comparable(' Ａli\u200bce ')).toBe('Alice')
+  expect(comparable(' \u200f ')).toBe('')
+  expect(comparable(' دليل ١ ')).toBe('دليل ١')
+})
 
 const digest = '0'.repeat(64)
 const step = { started:'2026-01-01T00:00:00.000Z', finished:'2026-01-01T00:00:01.000Z', plans:{ A:digest }, exit:0 }

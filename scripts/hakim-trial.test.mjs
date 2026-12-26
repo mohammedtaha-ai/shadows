@@ -37,6 +37,14 @@ test('unresolved decisions, missing scope and self review block the gate',()=>{
   for(const override of [{reviewer:'Builder '},{controlsPassed:false},{planRef:''},{red:false},{project:'B'}])
     assert.equal(evidenceGate(plan,{...check,...override}).disposition,'blocked')
 })
+test('a personal export must refer to the same plan, distinct people and distinct evidence',()=>{
+  const plan={revision:'abc',implementer:'Alice',project:'A',owner:'team',purpose:'format',rules:['equivalence'],questions:[],planRef:'plan-23'}
+  const check={format:'elon-evidence/v1',authority:'personal',releaseAuthorized:false,revision:'abc',project:'A',issue:'format',implementer:'Alice',reviewer:'Beta',before:'a',after:'b',controls:'c',planRef:'plan-23',red:true,green:true,controlsPassed:true}
+  assert.equal(evidenceGate(plan,check).disposition,'human review')
+  for(const override of [{controls:' a '},{after:'a'},{reviewer:'Ａlice'},{reviewer:'A\u200blice'},{implementer:'Beta'},{planRef:'previous'},{issue:'other'},{authority:'admin'},{releaseAuthorized:true},{format:'elon-evidence/v2'}])
+    assert.equal(evidenceGate(plan,{...check,...override}).disposition,'blocked',JSON.stringify(override))
+  assert.equal(evidenceGate({...plan,planRef:undefined},check).disposition,'blocked')
+})
 test('duplicate phases, repeated prompts and third attempt are refused',()=>{
   const first={phase:'plan',fingerprint:'a'},second={phase:'verify',fingerprint:'b'}
   budget([first],second)

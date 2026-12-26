@@ -34,6 +34,9 @@ export function readTrial(raw: string) {
 }
 
 export const tasks = ['logic','interface','data'] as const
+export function comparable(value: string) {
+  return value.normalize('NFKC').replace(/\p{Cf}/gu,'').trim()
+}
 export type Task = typeof tasks[number]
 export const stages = ['plan','fix','verify'] as const
 export type Stage = typeof stages[number]

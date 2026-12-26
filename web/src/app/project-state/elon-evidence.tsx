@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { comparable } from './elon-trial'
 
 type Props = { ar: boolean; projectId: string; revision: string; issue: string; plan: string; blocked: boolean }
 
@@ -17,9 +18,9 @@ export function Evidence({ar,projectId,revision,issue,plan,blocked}: Props) {
   const labels = ar ? ['اسم المنفذ','اسم المراجع','دليل الفشل قبل الإصلاح','دليل النجاح بعد الإصلاح','دليل الفحوص الإضافية'] :
     ['Implementer name','Reviewer name','Failure evidence before repair','Passing evidence after repair','Additional control evidence']
   const fields = ['implementer','reviewer','before','after','controls']
-  const populated = fields.every(k=>values[k]?.trim())
-  const same = populated && values.implementer.trim().normalize('NFKC').toLowerCase() === values.reviewer.trim().normalize('NFKC').toLowerCase()
-  const repeated = populated && new Set(fields.slice(2).map(k=>values[k].trim())).size!==3
+  const populated = fields.every(k=>comparable(values[k]??''))
+  const same = populated && comparable(values.implementer).toLowerCase() === comparable(values.reviewer).toLowerCase()
+  const repeated = populated && new Set(fields.slice(2).map(k=>comparable(values[k]))).size!==3
   const [confirmed,confirm] = useState(false)
   const ready = !blocked && populated && !same && !repeated && confirmed
   return <details className="space-y-2 border-t pt-2">
@@ -70,7 +71,7 @@ export function Lesson({ar,projectId,revision}:{ar:boolean;projectId:string;revi
     {source && <>
       <label className="block">{ar?'كاتب الدرس':'Lesson author'}<Input value={author} maxLength={100} onChange={e=>setAuthor(e.target.value)}/></label>
       <label className="block">{ar?'نص الدرس':'Lesson text'}<Input value={text} maxLength={900} onChange={e=>setText(e.target.value)}/></label>
-      <Button type="button" disabled={!revision||!author.trim()||!text.trim()} onClick={()=>download('elon-lesson.json',{format:'elon-lesson/v1',project:projectId,revision,author,text,source:source.name,digest:source.digest,autoPromote:false})}>{ar?'حفظ الدرس كملف':'Save lesson as file'}</Button>
+      <Button type="button" disabled={!comparable(revision)||!comparable(author)||!comparable(text)} onClick={()=>download('elon-lesson.json',{format:'elon-lesson/v1',project:projectId,revision,author,text,source:source.name,digest:source.digest,autoPromote:false})}>{ar?'حفظ الدرس كملف':'Save lesson as file'}</Button>
       <label className="block">{ar?'الصق سجل الدرس السابق':'Paste saved lesson'}<textarea dir="ltr" className="w-full rounded-md border p-2" value={raw} maxLength={16000} onChange={e=>setRaw(e.target.value)}/></label>
       {raw.trim() && (lesson ? <p role="status" className="break-all">{ar?'تطابق المصدر. الدرس للمراجعة فقط':'Matching source. Review only'} · {lesson.revision} · {lesson.author} · {lesson.text}</p> :
         <p role="alert">{ar?'السجل غير صالح أو تغيّر المصدر أو المشروع.':'Invalid record, changed source or different project.'}</p>)}
