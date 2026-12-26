@@ -13,7 +13,7 @@ export function useWorkProjects() {
 export interface InProject<T> { readonly project: Project; readonly item: T }
 
 /** A piece of waiting work in a list; two of one plan differ by kind or task. */
-export const workKey = (item: WaitingWork) => item.kind === 'structure' ? `structure:${item.id}` : `${item.kind}:${item.workflow_id}:${'task' in item ? item.task ?? '' : ''}`
+export const workKey = (item: WaitingWork) => item.kind === 'structure' || item.kind === 'question' ? `${item.kind}:${item.id}` : `${item.kind}:${item.workflow_id}:${'task' in item ? item.task ?? '' : ''}`
 
 /** Every proposal, decision and piece of work waiting for the person, project by project. */
 export function useWaiting() {

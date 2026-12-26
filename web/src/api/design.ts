@@ -12,7 +12,7 @@ export type VisionField = components['schemas']['VisionField']
 export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
 export type Waiting = components['schemas']['ProjectWaiting']
-/** Work that stands still until the person acts on its page: a structure, a plan, a merge or a stopped task. */
+/** Work that stands still until the person acts on its page: a question, a structure, a plan, a merge or a stopped task. */
 export type WaitingWork = components['schemas']['WaitingWork']
 export type WaitingItem = components['schemas']['WaitingItem']
 /** What a card shows: an exception to the structure waits too, and is answered on its own. */
@@ -160,6 +160,11 @@ export function analysisQuery(projectId: string) {
 /** How many things wait; a daemon from before `work` answers only proposals. */
 export function waitingCount(waiting: Waiting | undefined): number {
   return waiting === undefined ? 0 : waiting.items.length + (waiting.work as WaitingWork[] | undefined ?? []).length
+}
+
+/** What waits, in whichever project: for an answer given where only its conversation is known. */
+export function invalidateAllWaiting(client: QueryClient): void {
+  void client.invalidateQueries({ predicate: ({ queryKey: key }) => key[0] === 'projects' && key[2] === 'design' && key[3] === 'waiting' })
 }
 
 export function waitingQuery(projectId: string) {

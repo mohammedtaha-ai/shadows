@@ -2,11 +2,12 @@
 
 use core_db::{Actor, CommandContext, Storage, StorageError};
 use core_operations::Operations;
+use core_projects::ProjectId;
 use core_threads::{NewThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, Threads};
 
 use super::queue::{QueuedFields, SCOPE};
 use crate::TurnsError;
-use crate::model::{QuestionId, QuestionOption, QueuedMessage, QueuedMessageId};
+use crate::model::{OpenQuestion, QuestionId, QuestionOption, QueuedMessage, QueuedMessageId};
 
 /// The settings the answer's turn runs under: model, mode and effort.
 pub(crate) type AnswerSettings = (String, String, Option<String>);
@@ -88,6 +89,39 @@ impl super::TurnsStore {
                 })
             })
             .await
+    }
+
+    /// The questions of a project's conversations still open, oldest first: not chosen, and no
+    /// message of the person's after them. One answered in other words is not open.
+    pub async fn open_questions(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<OpenQuestion>, TurnsError> {
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT q.id, q.thread_id, q.question
+               FROM person_question q
+               JOIN planning_thread t ON t.id = q.thread_id
+               JOIN thread_entry e ON e.id = q.entry_id
+              WHERE t.project_id = ? AND t.removed_at IS NULL AND q.chosen IS NULL
+                AND NOT EXISTS (SELECT 1 FROM thread_entry later
+                                 WHERE later.thread_id = q.thread_id
+                                   AND later.ordinal > e.ordinal
+                                   AND later.kind = 'UserMessage'
+                                   AND later.author_kind = 'User')
+              ORDER BY q.asked_at, q.id",
+        )
+        .bind(project.as_str())
+        .fetch_all(self.storage.reader())
+        .await
+        .map_err(StorageError::from)?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, thread_id, question)| OpenQuestion {
+                id: QuestionId::from_recorded(id),
+                thread_id: ThreadId::from_recorded(thread_id),
+                question,
+            })
+            .collect())
     }
 
     /// In one transaction: the choice, the card that shows it, and the

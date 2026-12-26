@@ -266,6 +266,7 @@ impl From<shadows_core::ProjectStateError> for Refusal {
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
             ProjectStateError::Standards(error) => error.into(),
+            ProjectStateError::Turns(error) => error.into(),
             ProjectStateError::Runs(error) => error.into(),
             other @ (ProjectStateError::Storage(_)
             | ProjectStateError::CodeRecord(_)

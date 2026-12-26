@@ -65,8 +65,8 @@ pub use changes::ChangeNoter;
 pub use core_harness::BegunBy;
 pub use handles::LiveHandles;
 pub use model::{
-    Asked, InvocationView, Notice, Operation, OperationId, QuestionId, QuestionOption, Queued,
-    QueuedMessage, QueuedMessageId, SentNow,
+    Asked, InvocationView, Notice, OpenQuestion, Operation, OperationId, QuestionId,
+    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SentNow,
 };
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
 pub use store::{NewQueued, QueueAnswer};

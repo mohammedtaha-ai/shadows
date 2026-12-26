@@ -4,6 +4,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
+import { invalidateAllWaiting } from '@/api/design'
 import { daemonCode } from '@/api/error'
 import { answerQuestion, readQuestionCard, saveAnsweredQuestion } from '@/api/questions'
 import type { ThreadEntry } from '@/api/threads'
@@ -25,6 +26,7 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
     },
     onSuccess: async (_queued, { option }) => {
       attempt.current = null
+      invalidateAllWaiting(queryClient)
       await saveAnsweredQuestion(queryClient, entry.thread_id, card!.questionId, option)
     },
     onError: error => {

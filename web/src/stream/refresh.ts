@@ -124,6 +124,8 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     } else if (operation) targets.push({ kind: 'entries', threadId: event.threadId })
     if (operation) targets.push({ kind: 'operations', threadId: event.threadId })
   }
+  // A turn may end with a question to the person, or be what they answered one with.
+  if (projectId !== undefined && event.kind.startsWith('Operation')) targets.push({ kind: 'waiting', projectId })
   // A project tail has no thread scope, so these refresh the lists whatever the scope.
   if (event.kind === 'ThreadRetitled' || event.kind === 'ThreadRemoved' || event.kind.startsWith('Operation')) targets.push({ kind: 'thread-lists', projectId })
   if (event.kind === 'ThreadEntryAppended' && typeof payload === 'object' && payload !== null &&

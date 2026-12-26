@@ -20057,6 +20057,33 @@
         "description": "Work that stands still until the person acts on its page.",
         "oneOf": [
           {
+            "description": "What the Planner asked the person, in the conversation that goes on once it is answered.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "question"
+                ],
+                "type": "string"
+              },
+              "thread_id": {
+                "$ref": "#/components/schemas/ThreadId"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "thread_id",
+              "title",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
             "description": "A structure a conversation proposed; its card there answers it.",
             "properties": {
               "id": {

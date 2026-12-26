@@ -12,11 +12,13 @@ use shadows_core::testing::{
 use shadows_core::{
     AppCore, CoreParts, GrantKind, Grants, Operation, OperationId, QuestionId, QuestionOption,
     Queued, SendTurn, StorageError, ThreadEntry, ThreadEntryKind, ThreadId, Threads, TurnsError,
+    WaitingWork,
 };
 
 struct World {
     core: Arc<AppCore>,
     storage: Arc<Storage>,
+    project: shadows_core::ProjectId,
     thread: ThreadId,
     _tmp: tempfile::TempDir,
 }
@@ -78,6 +80,7 @@ async fn world() -> World {
     World {
         core,
         storage,
+        project: project.id,
         thread,
         _tmp: tmp,
     }
@@ -196,6 +199,16 @@ async fn an_answer_reaches_the_planner_as_the_persons_message() {
     let first = w.send(&w.thread, "t1", "hello").await;
     w.settled(&first).await;
     let id = w.ask(&w.thread).await;
+    let asks = || async {
+        let waiting = w.core.project_state().waiting(&w.project).await.unwrap();
+        (waiting.work.into_iter())
+            .map(|work| match work {
+                WaitingWork::Question { title, .. } => title,
+                other => panic!("{other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(asks().await, ["Which database?"]);
     let answered = w.core.turns().answer("a1".into(), &w.thread, &id, 1).await;
     let Ok(Queued::Started { operation_id }) = answered else {
         panic!("an idle thread starts the answer: {answered:?}");
@@ -213,6 +226,15 @@ async fn an_answer_reaches_the_planner_as_the_persons_message() {
         e.kind == ThreadEntryKind::AgentMessage
             && e.operation_id.as_deref() == Some(operation_id.as_str())
     }));
+
+    assert!(asks().await.is_empty());
+
+    // Answered in the person's own words, it asks no more.
+    w.ask(&w.thread).await;
+    assert_eq!(asks().await.len(), 1);
+    let typed = w.send(&w.thread, "typed", "Neither, use files").await;
+    w.settled(&typed).await;
+    assert!(asks().await.is_empty());
 
     // While a turn runs, the answer waits as a typed message does.
     let id = w.ask(&w.thread).await;
