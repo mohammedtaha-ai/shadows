@@ -1,5 +1,7 @@
-// Read only the two local files explicitly chosen by the reviewer. Never follow references in either file.
+// Only open paths explicitly supplied by the reviewer. Never follow embedded references.
 import { readFileSync, lstatSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
 import { evidenceGate } from './hakim-trial.mjs'
 
 function read(file) {
@@ -11,13 +13,28 @@ function read(file) {
 }
 
 try {
-  if (process.argv.length !== 4) throw Error()
-  const [plan,receipt] = process.argv.slice(2).map(read)
+  if (![4,7].includes(process.argv.length)) throw Error()
+  const [plan,receipt] = process.argv.slice(2,4).map(read)
+  const files=process.argv.slice(4)
   if (receipt.format !== 'elon-evidence/v1') throw Error()
   const result = evidenceGate(plan,receipt)
-  console.log(JSON.stringify({...result,authority:'personal',referencesVerified:false},null,2))
+  let referencesVerified=false
+  if (files.length || Object.hasOwn(plan,'digests')) {
+    const hashes=new Set()
+    for (const [i,key] of ['before','after','controls'].entries()) {
+      const file=files[i]
+      if (!file || basename(file)!==receipt[key] || !/^[a-f0-9]{64}$/.test(plan.digests?.[key])) throw Error()
+      const stat=lstatSync(file)
+      if (!stat.isFile() || stat.nlink!==1 || !stat.size || stat.size>8*1024*1024) throw Error()
+      const digest=createHash('sha256').update(readFileSync(file)).digest('hex')
+      if (digest!==plan.digests[key] || hashes.has(digest)) throw Error()
+      hashes.add(digest)
+    }
+    referencesVerified=true
+  }
+  console.log(JSON.stringify({...result,authority:'personal',referencesVerified},null,2))
   if (result.errors.length) process.exitCode = 1
 } catch {
-  console.error('Invalid input. Expected a local plan and an Elon evidence export. Review blocked.')
+  console.error('Review blocked. Check the plan, export and any required before, after and control files.')
   process.exitCode = 2
 }

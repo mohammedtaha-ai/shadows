@@ -126,13 +126,16 @@ it('the tab says how many wait, and never shows what could not be read as nothin
 
 it('asks the browser only from the press, and tells what comes after it by project and kind alone', async () => {
   const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
-  await open([demo({ waiting: [asks('r1', 'Old')] })], { url: '/projects/p1?settings=notifications' })
-  await becomes(reading([demo({ waiting: [asks('r1', 'Old'), asks('r2', 'Before the press')] })]))
+  // Keep the original timestamps across readings, even if the clock crosses a second.
+  const old = asks('r1', 'Old')
+  const before = asks('r2', 'Before the press')
+  await open([demo({ waiting: [old] })], { url: '/projects/p1?settings=notifications' })
+  await becomes(reading([demo({ waiting: [old, before] })]))
   expect(ShownNotification.asked).toBe(0)
   expect(told()).toEqual([])
   await turnOn()
   expect(ShownNotification.asked).toBe(1)
-  const now = demo({ waiting: [asks('r1', 'Old'), asks('r2', 'Before the press'), asks('r3', 'rm -rf secret')] })
+  const now = demo({ waiting: [old, before, asks('r3', 'rm -rf secret')] })
   await becomes(reading([now]))
   expect(told()).toEqual(['Demo: asks for permission'])
   expect(ShownNotification.shown[0]!.options.body).toBe('')

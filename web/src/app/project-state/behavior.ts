@@ -1,0 +1,96 @@
+export type Family='count'|'stable'|'decimal'|'numeric'|'lines'
+type Input=number|string
+type Observation={expected:string;actual:string|null}
+export const families:Family[]=['count','stable','decimal','numeric','lines']
+
+// Only the opt-in test runner supplies a function. The browser only reads observations.
+export function exercise(family:Family,call:(value:Input)=>unknown):Observation[]{
+  const rows:Observation[]=[]
+  const text=(x:unknown)=>{
+    if(typeof x!=='string'||x.length>512) throw Error('Expected short string')
+    return x
+  }
+  const probe=(expected:string,run:()=>string)=>{
+    try { rows.push({expected,actual:text(run())}) }
+    catch { rows.push({expected,actual:null}) }
+  }
+  if(family==='count'){
+    for(const scale of [1000,60000,3600000,86400000]){
+      for(const sign of [-1,1])for(const offset of [-2,-1,0,1,2]){
+        const x=sign*(scale*1.5+offset)
+        probe('agree',()=>{
+          const m=/^(-?\d+)\s+(seconds?|minutes?|hours?|days?)$/i.exec(text(call(x)))
+          if(!m)throw Error('Unsupported form')
+          return (Math.abs(Number(m[1]))===1)!==/s$/i.test(m[2])?'agree':'disagree'
+        })
+      }
+    }
+  }else if(family==='stable'){
+    for(const word of ['person','people','child','children','men','women','fish','specimen','specimens','equipment','criterion','analyses','series','oxen','buses','status','indices','potatoes','sheep','regimens','abdomens','omens','firemen','salesmen']){
+      for(const variant of [word,word.toUpperCase(),word[0].toUpperCase()+word.slice(1)]){
+        probe('stable',()=>{
+          const once=text(call(variant))
+          return text(call(once))===once?'stable':'changed'
+        })
+      }
+    }
+  }else if(family==='decimal'){
+    for(let i=1;i<=1024;i++){
+      probe(String(Number((i/1024).toFixed(6)))+'KB',()=>text(call(i)))
+    }
+  }else if(family==='numeric'){
+    for(const n of [0,1,-1,0.25,1e-8,1e18,Number.MAX_SAFE_INTEGER]){
+      for(const value of [n,String(n),' '+n+' ',n.toExponential()]){
+        probe('true',()=>call(value)===true?'true':'false')
+      }
+    }
+    for(const value of ['',' ','NaN','Infinity','--1','1x'])probe('false',()=>call(value)===false?'false':'true')
+  }else if(family==='lines'){
+    for(const br of ['\n','\r','\r\n'])for(const a of ['',' ','\t',' \t'])for(const b of ['',' ','\t','\t ']){
+      probe(' a'+br+'ب ',()=>text(call(' a'+a+br+b+'ب ')))
+    }
+  }else throw Error('Unknown contract')
+  return rows
+}
+
+export function analyze(input:unknown){
+  if(!Array.isArray(input)||input.length===0||input.length>2048)throw Error('Invalid sample size')
+  let mismatches=0,errors=0
+  const examples:number[]=[]
+  for(const [index,row] of input.entries()){
+    if(!row||typeof row.expected!=='string'||row.expected.length>512||
+       !(row.actual===null||(typeof row.actual==='string'&&row.actual.length<=512)))throw Error('Invalid result')
+    if(row.actual===null)errors++
+    else if(row.actual!==row.expected)mismatches++
+    if(row.actual!==row.expected&&examples.length<4)examples.push(index+1)
+  }
+  return {total:input.length,mismatches,errors,examples}
+}
+
+export function recommend(text:string): Family | undefined {
+  const signals: Family[]=[]
+  if (/Math\.round\(/.test(text) && /['"]second['"]/.test(text) && /['"]hour['"]/.test(text)) signals.push('count')
+  if (/\.singular\s*=/.test(text) && /\.plural\s*=/.test(text)) signals.push('stable')
+  if (/\.toFixed\(/.test(text) && /fixedDecimals/.test(text)) signals.push('decimal')
+  if (/isFinite\(/.test(text) && /typeof .*['"]number['"]/.test(text) && /return\s+[^;]*isFinite\(/.test(text)) signals.push('numeric')
+  if (/export function trimLines\(/.test(text)) signals.push('lines')
+  return signals.length===1 ? signals[0] : undefined
+}
+
+export async function verifyReport(path:string,raw:string,sources:Map<string,string>){
+  const data=JSON.parse(raw)
+  if(data?.format!=='elon-checks/v1'||!families.includes(data.family)||
+     typeof data.source!=='string'|| !/^[\w.-]+\.[cm]?js$/i.test(data.source))throw Error('Invalid contract')
+  const file=path.slice(0,path.lastIndexOf('/')+1)+data.source
+  const source=sources.get(file)
+  if(source===undefined)throw Error('Missing source')
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source))
+  const digest=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+  if(digest!==data.digest)throw Error('Source changed')
+  const result=analyze(data.rows)
+  const family:Family=data.family
+  const expected=exercise(family,()=>undefined)
+  if(expected.length!==result.total||expected.some((r,i)=>r.expected!==data.rows[i].expected))
+    throw Error('Incomplete or altered contract')
+  return {...result,family,file}
+}

@@ -3,6 +3,29 @@ use super::service::AuthService;
 use reqwest::{blocking::Client, redirect::Policy};
 use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool, time::Duration};
 
+#[test]
+#[ignore = "run scripts/elon-loopback.py with a disposable local certificate"]
+fn isolated_transport_checks() {
+    let mode = std::env::var("ELON_TEST_TRANSPORT").unwrap();
+    let client = super::http::Backend::from_environment();
+    if mode == "invalid" {
+        assert!(matches!(client, Err("configuration_invalid")));
+        return;
+    }
+    let client = client.unwrap();
+    assert_eq!(client.base.host_str(), Some("127.0.0.1"));
+    let request =
+        |path| client.request::<serde_json::Value>(reqwest::Method::GET, path, None, None);
+    if mode == "untrusted" {
+        assert_eq!(request("/ok"), Err("backend_unavailable"));
+        return;
+    }
+    assert_eq!(mode, "trusted");
+    assert_eq!(request("/ok").unwrap(), serde_json::json!({"ok":true}));
+    assert_eq!(request("//example.invalid/"), Err("configuration_invalid"));
+    assert!(request("/redirect").is_err());
+}
+
 fn driver(start: &url::Url, base: &url::Url) -> Result<(), &'static str> {
     let root =
         PathBuf::from(std::env::var_os("NYLRA_ACCEPTANCE_RUNTIME").ok_or("test_runtime_missing")?);

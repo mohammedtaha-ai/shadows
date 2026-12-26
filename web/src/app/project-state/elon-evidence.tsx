@@ -36,6 +36,27 @@ export function Evidence({ar,projectId,revision,issue,plan,blocked}: Props) {
   </details>
 }
 
+type LessonRecord={author:string;text:string;revision:string}
+
+function Approval({ar,lesson,project,source}:{ar:boolean;lesson:LessonRecord;project:string;source:{name:string;digest:string}}){
+  const [reviewer,setReviewer]=useState('')
+  const [reference,setReference]=useState('')
+  const [confirmed,confirm]=useState(false)
+  const valid=comparable(reviewer) && comparable(reference) &&
+    comparable(reviewer).toLowerCase()!==comparable(lesson.author).toLowerCase()
+  return <fieldset className="space-y-2">
+    <legend>{ar?'اعتماد محلي لهذه النسخة فقط':'Local approval for this revision only'}</legend>
+    <p>{ar?'اكتب اسمًا مختلفًا عن الكاتب. هذا إقرار شخصي دون تحقق من الهوية أو تطبيق تلقائي.':'Enter a different name from the author. Personal declaration only. Identity is unverified and nothing is applied automatically.'}</p>
+    <label className="block">{ar?'صاحب الاعتماد':'Approver'}<Input value={reviewer} maxLength={100} onChange={e=>{setReviewer(e.target.value);confirm(false)}}/></label>
+    <label className="block">{ar?'مرجع الاعتماد':'Decision reference'}<Input value={reference} maxLength={200} onChange={e=>{setReference(e.target.value);confirm(false)}}/></label>
+    <label className="block"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/> {ar?'راجعت المصدر والدرس وأوافق على اقتراحه كقاعدة':'I reviewed the source and approve proposing this lesson as a rule'}</label>
+    <Button type="button" disabled={!valid||!confirmed} onClick={()=>download('elon-lesson-approval.json',{
+      format:'elon-lesson-approval/v1',project,revision:lesson.revision,author:lesson.author,lesson:lesson.text,
+      source:source.name,digest:source.digest,reviewer,reference,autoPromote:false
+    })}>{ar?'تصدير الاعتماد':'Export approval'}</Button>
+  </fieldset>
+}
+
 export function Lesson({ar,projectId,revision}:{ar:boolean;projectId:string;revision:string}) {
   const [raw,setRaw]=useState('')
   const [author,setAuthor]=useState('')
@@ -43,12 +64,13 @@ export function Lesson({ar,projectId,revision}:{ar:boolean;projectId:string;revi
   const [source,setSource]=useState<{name:string;digest:string}|null>(null)
   const [error,setError]=useState(false)
   const [loading,setLoading]=useState(false)
-  let lesson: {author:string;text:string;revision:string}|undefined
+  let lesson: LessonRecord|undefined
   if (source && raw.trim()) {
     try {
       const row = JSON.parse(raw)
       if (row?.format==='elon-lesson/v1' && row.project===projectId && row.source===source.name && row.digest===source.digest &&
-          [row.author,row.text,row.revision].every(x=>typeof x==='string' && x.trim())) lesson=row
+          row.revision===revision && row.autoPromote===false &&
+          [row.author,row.text,row.revision].every(x=>typeof x==='string' && comparable(x))) lesson=row
     } catch { /* A partial paste is invalid until complete. */ }
   }
   return <details className="space-y-2 border-t pt-2">
@@ -74,7 +96,8 @@ export function Lesson({ar,projectId,revision}:{ar:boolean;projectId:string;revi
       <Button type="button" disabled={!comparable(revision)||!comparable(author)||!comparable(text)} onClick={()=>download('elon-lesson.json',{format:'elon-lesson/v1',project:projectId,revision,author,text,source:source.name,digest:source.digest,autoPromote:false})}>{ar?'حفظ الدرس كملف':'Save lesson as file'}</Button>
       <label className="block">{ar?'الصق سجل الدرس السابق':'Paste saved lesson'}<textarea dir="ltr" className="w-full rounded-md border p-2" value={raw} maxLength={16000} onChange={e=>setRaw(e.target.value)}/></label>
       {raw.trim() && (lesson ? <p role="status" className="break-all">{ar?'تطابق المصدر. الدرس للمراجعة فقط':'Matching source. Review only'} · {lesson.revision} · {lesson.author} · {lesson.text}</p> :
-        <p role="alert">{ar?'السجل غير صالح أو تغيّر المصدر أو المشروع.':'Invalid record, changed source or different project.'}</p>)}
+        <p role="alert">{ar?'السجل غير صالح أو تغيّر المصدر أو المشروع أو الإصدار.':'Invalid record, changed source, project or revision.'}</p>)}
+      {lesson && <Approval key={raw} ar={ar} lesson={lesson} project={projectId} source={source}/>}
     </>}
   </details>
 }

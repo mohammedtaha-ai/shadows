@@ -494,6 +494,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project-state/elon-trial.ts` | Prepare staged review prompts from validated trial metadata | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/elon-workflow.tsx` | Present a local trial workspace with an explicit Planner draft handoff | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/inspection-panel.tsx` | Present cancellable local inspections of bounded project samples | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/project-state/behavior.ts` | Check recorded functional observations against the sampled source digest | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/inspection.ts` | Identify candidate defects through simulated counterexamples | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/inspection.test.ts` | Compare inspection leads against corrected controls | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/hakim-review.tsx` | Record personal verdicts for a specific revision of a review scope | `web/src/app/project-state/contract.yaml` |
