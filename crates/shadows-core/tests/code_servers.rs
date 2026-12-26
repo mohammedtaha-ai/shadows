@@ -543,7 +543,7 @@ fn a_cmd_shim_on_path_is_found() {
     let shim = bin.path().join("fake-ls.cmd");
     std::fs::write(&shim, "@echo off\r\n").unwrap();
     let path = std::env::join_paths([bin.path()]).unwrap();
-    let found = Codebase::find_command("fake-ls", &path).expect("found");
+    let found = shadows_core::Codebase::find_command("fake-ls", &path).expect("found");
     assert_eq!(
         found.to_string_lossy().to_lowercase(),
         shim.to_string_lossy().to_lowercase()
