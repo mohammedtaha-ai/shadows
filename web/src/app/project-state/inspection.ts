@@ -3,6 +3,24 @@ type Lead={kind:string;refs:string[];ar:string;en:string;testAr:string;testEn:st
 
 // Independent counterexamples to the formulas, not execution of project code.
 export function counterexample(kind:string) {
+  if(kind==='precision'){
+    const cases=Array.from({length:999},(_,index)=>index+1)
+    const errors=cases.filter(n=>Math.floor((n/100)*100)!==n)
+    return errors.length+'/999 · 0.29 → '+Math.floor(0.29*100)/100
+  }
+  if(kind==='unicode')return '🚀 · UTF-16 '+ '🚀'.length+' ≠ '+Array.from('🚀').length+' code point'
+  if(kind==='sign'){
+    const signed=(s:string)=>Math.abs(Number(s))*(s[0]==='-'?-1:1)
+    return '-2 → '+signed('-2')+' · ␣-2 → '+signed(' -2')
+  }
+  if(kind==='range'){
+    const amount=1e305,scale=3600000
+    return amount+' × '+scale+' ÷ '+scale+' → '+(amount*scale)/scale+' ≠ '+amount*(scale/scale)
+  }
+  if(kind==='locale'){
+    const digits={minimumFractionDigits:2}
+    return (1.5).toLocaleString('de-DE',digits)+' ≠ '+(1.5).toLocaleString('en-US',digits)
+  }
   if(kind==='quantity'){
     const cases=[]
     for(const q of [25,33,50,99,100,125,133,150,175,200,250,333]){
@@ -42,6 +60,44 @@ export function inspectSources(files:Source[]):Lead[]{
   const add=(kind:string,paths:string[],ar:string,en:string,testAr:string,testEn:string)=>{
     if(paths.length)leads.push({kind,refs:[...new Set(paths)],ar,en,testAr,testEn,experiment:counterexample(kind)})
   }
+  // Bounded text probes, not a JS interpreter. Keep offsets stable for the displayed source lines.
+  const js=ordered.filter(f=>/\.[cm]?[jt]sx?$/i.test(f.path)).map(f=>({
+    path:f.path,text:f.text.replace(/^[ \t]*\/\/[^\n]*/gm,''),
+  }))
+  const jsRefs=(pattern:RegExp,context?:RegExp)=>{
+    const hits:string[]=[]
+    for(const f of js){
+      const m=pattern.exec(f.text)
+      if(!m || (context && !context.test(f.text.slice(Math.max(0,m.index-700),m.index+700))))continue
+      hits.push(f.path+':'+f.text.slice(0,m.index).split('\n').length)
+      if(hits.length===4)break
+    }
+    return hits
+  }
+  add('precision',jsRefs(/\bMath\.(?:trunc|floor)\(\s*[\w.]+\s*\*\s*(?:10+\b|Math\.pow\(\s*10\s*,)[^;\n]{0,90}\)\s*\//),
+    'اقتطاع كسور بعد الضرب','Decimal truncation after scaling',
+    'مرّر قيمًا دقيقة بمنزلتين ثم أعد التنسيق. افحص ثباتها وعدم تقريب الكسور الزائدة للأعلى.',
+    'Reformat exact hundredths and check stability. Confirm extra digits still truncate without rounding up.')
+  add('sign',jsRefs(/\b\w+(?:\[\s*0\s*\]|\.charAt\(0\))\s*===?\s*['"]-['"]\s*\?\s*-1\b/,/\bMath\.abs\(/),
+    'قراءة الإشارة من أول محرف فقط','Sign inferred from the first character',
+    'إذا كان الفراغ مسموحًا فقارن قيمة سالبة قبل إضافة مسافة أو سطر وبعدهما. تحقق من الفواصل بين الكلمات.',
+    'If whitespace is allowed, compare a negative input with and without leading spaces or newlines. Also test hyphens between words.')
+  add('range',jsRefs(/Math\.abs\(\s*(?:Number|parseFloat)\([^()\n]{1,70}\)\s*\)\s*\*\s*[a-z_$]/i,/\breturn\b[^;\n]{0,140}\/\s*[\w(]/),
+    'تحويل وسيط قد يتجاوز نطاق الأعداد','Intermediate conversion may overflow',
+    'حوّل قيمة كبيرة بين وحدتين متطابقتين وقارنها بالأصل. افحص مجال القيم المسموح بها والنتائج غير المنتهية.',
+    'Round-trip a large finite input in the same unit. Check permitted ranges and whether a nonfinite intermediate changes the answer.')
+  add('unicode',jsRefs(/\.split\(\s*(?:''|"")\s*\)\s*\.(?:map|reduce|filter|forEach|reverse)\s*\(/),
+    'معالجة النص بوحدات UTF-16','Text processed as UTF-16 units',
+    'جرّب رمزًا خارج النطاق الأساسي في الاستبدال أو العكس وقارنه بحرف عادي. تحقّق من عقد الدالة قبل التعديل.',
+    'Compare replacing or reversing a supplementary symbol with an ordinary letter. Check the function contract first.')
+  add('zero',jsRefs(/\bif\s*\([^{}\n]{0,90}===?\s*0\s*\)\s*\{?\s*return\s*['"\x60]\s*0\b/,/(?:minimum|maximum)FractionDigits|\.toFixed\(/),
+    'مسار الصفر قد يتجاوز التنسيق','Zero may bypass formatting',
+    'قارن الصفر الموقّع بالقيم الصغيرة عند اشتراط منزلتين، وتحقق من ثبات الدقة واللغة.',
+    'Compare signed zero with nearby values when two fraction digits are required. Verify precision and locale.')
+  add('locale',jsRefs(/\b(?:locale|language)\b[^;{}\n]{0,60}\|\|[^;{}]{0,100}\{?[^;{}]{0,100}\.toLocaleString\(\s*undefined\s*,/i),
+    'قد تتغيّر النتيجة بلغة النظام','Output may depend on the machine locale',
+    'عطّل التوطين وحدّد المنازل العشرية. قارن الناتج على جهازين بلغتين مختلفتين ثم جرّب لغة صريحة.',
+    'Disable localization, specify fraction digits and compare two system locales. Check explicit localization separately.')
   const forward=/fromGregorian\([^;]{0,300}(?:dayOffset|adjustment)\s*:/
   add('date',refs(/(?:gregorian|date|value)\s*:\s*[\w.]+\.toGregorian\(\)\s*[,;]/,forward),
     'تحويل عكسي قد يتجاهل تصحيح اليوم','Reverse date conversion may omit day correction',
