@@ -311,8 +311,8 @@ async fn json(
 fn from_hex(text: &str) -> Option<Vec<u8>> {
     let digit = |b: u8| char::from(b).to_digit(16);
     text.len().is_multiple_of(2).then_some(())?;
-    (text.as_bytes().chunks_exact(2))
-        .map(|pair| u8::try_from(digit(pair[0])? * 16 + digit(pair[1])?).ok())
+    (text.as_bytes().as_chunks::<2>().0.iter())
+        .map(|[high, low]| u8::try_from(digit(*high)? * 16 + digit(*low)?).ok())
         .collect()
 }
 
