@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { speechQuery, transcribe } from '@/api/speech'
 import { DictationStrip, MicButton, type Phase } from './dictation-parts'
+import { useEndListening } from './listening'
 import { Microphone } from './microphone'
 import { stopSpeaking } from './speaker'
 
@@ -70,6 +71,12 @@ export function useDictation(onText: (text: string, send: boolean) => void, { se
       setProblem((error as Error).message)
     }
   }, [client])
+
+  // What was said so far is kept: it is written into the box.
+  useEndListening(() => {
+    if (phase === 'recording') void finish(false)
+    else if (phase === 'opening') cancel()
+  })
 
   useEffect(() => {
     if (phase !== 'recording') return

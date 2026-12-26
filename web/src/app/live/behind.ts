@@ -4,7 +4,7 @@ import { listWaitingPermissions } from '@/api/permissions'
 import { answerQuestion, readQuestionCard } from '@/api/questions'
 import { openSession } from '@/api/sessions'
 import {
-  listEntries, listOperations, queueMessage, sendQueuedNow, stopTurn, type Operation, type ThreadEntry,
+  listEntries, listOperations, listQueued, queueMessage, sendQueuedNow, stopTurn, type Operation, type ThreadEntry,
 } from '@/api/threads'
 import { spoken } from '@/app/voice'
 import { noteCompanionSend } from '@/desktop'
@@ -22,6 +22,9 @@ interface Asked {
   request: string
   /** The turn that carries it; null while the message waits for one. */
   turn: string | null
+  /** The message as it waits, and the entry it became inside a turn under way. */
+  queued: string | null
+  entry: string | null
   settle: (outcome: Outcome) => void
 }
 
@@ -61,18 +64,23 @@ export class Behind {
     await noteCompanionSend(this.thread)
     const queued = await queueMessage(this.thread, crypto.randomUUID(), request, current, { clientTab: tabId() })
     let turn = queued.status === 'started' ? queued.operation_id : null
+    let entry: string | null = null
     if (queued.status === 'waiting') {
       // It reaches the work under way; where the CLI cannot take it, it is the next turn's.
       const sent = await sendQueuedNow(this.thread, queued.message.id, crypto.randomUUID()).catch(() => null)
       if (sent?.status === 'started') turn = sent.operation_id
-      else if (sent?.status === 'steered') turn = (await this.running())?.id ?? null
+      else if (sent?.status === 'steered') {
+        entry = sent.entry_id
+        turn = (await this.running())?.id ?? null
+      }
     }
     // One turn answers all that was added to it: the earlier requests wait no longer.
     for (const earlier of this.asked.splice(0)) {
       earlier.settle({ note: 'The later request was added to this one. One result will answer both. Say nothing now.' })
     }
     this.on.working(true)
-    return new Promise(settle => this.asked.push({ request, turn, settle }))
+    const message = queued.status === 'waiting' ? queued.message.id : null
+    return new Promise(settle => this.asked.push({ request, turn, queued: message, entry, settle }))
   }
 
   async progress(): Promise<Outcome> {
@@ -137,12 +145,55 @@ export class Behind {
         this.report(turn, entries.filter(entry => entry.operation_id === turn.id))
       }
     }
-    if (!turns.some(turn => turn.finished_at == null)) return
+    const idle = !turns.some(turn => turn.finished_at == null)
+    for (const asked of [...this.asked]) {
+      if (asked.turn !== null) await this.collect(asked, asked.turn, turns)
+      else if (idle) await this.sendAgain(asked)
+    }
+    if (idle) return
     for (const permission of await listWaitingPermissions()) {
       if (permission.thread_id !== this.thread || this.told.has(permission.request_id)) continue
       this.told.add(permission.request_id)
       this.on.news(`${this.agent} needs the person's permission to go on: "${permission.title}". They answer with a button on the screen.`)
     }
+  }
+
+  /** A turn that was over before the request was known to be in it is never reported again. */
+  private async collect(asked: Asked, id: string, turns: readonly Operation[]) {
+    const turn = turns.find(one => one.id === id && one.finished_at != null)
+    if (turn === undefined || !this.ended!.has(id)) return
+    const entries = await listEntries(this.thread)
+    this.settle(asked, outcome(turn, entries.filter(entry => entry.operation_id === id)))
+  }
+
+  /** No turn runs and none carries the request: a stopped or failed turn does not send what
+   * waits, so it is sent from here. */
+  private async sendAgain(asked: Asked) {
+    const waiting = (await listQueued(this.thread)).some(message => message.id === asked.queued)
+    if (this.closed || !this.asked.includes(asked)) return
+    if (!waiting) {
+      const taken = (await listEntries(this.thread)).findLast(entry => asked.entry !== null ? entry.id === asked.entry
+        : entry.kind === 'UserMessage' && entry.body.trim() === asked.request.trim())
+      if (taken?.operation_id != null) asked.turn = taken.operation_id
+      else this.settle(asked, { error: 'The request was removed before the agent got it.' })
+      return
+    }
+    try {
+      const sent = await sendQueuedNow(this.thread, asked.queued!, crypto.randomUUID())
+      if (sent.status === 'started') asked.turn = sent.operation_id
+      else asked.entry = sent.entry_id
+      this.on.working(true)
+    } catch (error) {
+      // A turn that took the thread meanwhile is followed at the next look.
+      if (await this.running() !== undefined) return
+      this.settle(asked, { error: `The request could not be sent: ${error instanceof Error ? error.message : 'no reason given'}` })
+    }
+  }
+
+  private settle(asked: Asked, result: Outcome) {
+    if (!this.asked.includes(asked)) return
+    this.asked = this.asked.filter(one => one !== asked)
+    asked.settle(result)
   }
 
   private report(turn: Operation, entries: readonly ThreadEntry[]) {

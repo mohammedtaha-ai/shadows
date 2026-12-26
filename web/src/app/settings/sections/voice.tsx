@@ -39,7 +39,8 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
   const ready = providers.filter(provider => provider.ready)
   return (
     <div className="space-y-5">
-      <LiveVoiceSettings live={speech.data.live} select={select} onSpeech={put} onUnsavedChange={open === null ? onUnsavedChange : undefined} />
+      {/* An older service answers without the live voice. */}
+      {speech.data.live && <LiveVoiceSettings live={speech.data.live} select={select} onSpeech={put} onUnsavedChange={open === null ? onUnsavedChange : undefined} />}
       {ready.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-accent-line/35 bg-accent/10 p-4 text-sm">
           <p className="font-medium">Dictation needs a speech provider.</p>

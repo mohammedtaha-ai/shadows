@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { speechQuery, transcribe } from '@/api/speech'
 import { sentences, spoken } from './clean-text'
+import { useEndListening } from './listening'
 import { Microphone } from './microphone'
 import { say, stopSpeaking, useSpeaking } from './speaker'
 
@@ -68,6 +69,8 @@ export function useTalk(reply: HeardReply, send: (words: string) => boolean) {
     stopSpeaking()
     setOn(false)
   }, [])
+
+  useEndListening(() => { if (on) stop() })
 
   const start = useCallback(() => {
     stopSpeaking()

@@ -30,7 +30,7 @@ export function TalkButton({ on, disabled = false, onCall, onStart, onStop }: {
   const speech = useQuery(speechQuery)
   const openSettings = useOpenSettings()
   const label = on ? 'End the voice conversation' : 'Talk'
-  const live = speech.data?.live.key_set === true
+  const live = speech.data?.live?.key_set === true
   if (!live && !on && onStart === undefined && speech.data?.listen != null) return null
   return (
     <Button type="button" size="icon" variant={on ? 'secondary' : 'ghost'} className="rounded-xl"

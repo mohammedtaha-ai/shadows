@@ -1,5 +1,7 @@
 export { spoken, sentences } from './clean-text'
 export { say, stopSpeaking, useSpeaking } from './speaker'
+export { endListening } from './listening'
+export { microphoneError } from './microphone'
 export { useDictation } from './use-dictation'
 export { ReadAloud } from './read-aloud'
 export { useTalk, type HeardReply } from './use-talk'

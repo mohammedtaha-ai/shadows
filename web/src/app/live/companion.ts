@@ -21,9 +21,11 @@ function view(): LiveCallView | null {
   if (voice) spoke = performance.now()
   const last = call.said.at(-1)
   const words = last?.by === 'voice' && performance.now() - spoke < READ_MS ? last.text.trim() : ''
+  // Her window has no word for a dropped connection; calling is what is happening.
+  const phase = call.reconnecting && call.phase === 'talking' ? 'calling' : call.phase
   return {
-    phase: call.phase, agent: call.agent, muted: call.muted, working: call.working, loudness,
-    speaker: call.phase !== 'talking' ? null : voice ? 'voice' : 'person',
+    phase, agent: call.agent, muted: call.muted, working: call.working, loudness,
+    speaker: phase !== 'talking' ? null : voice ? 'voice' : 'person',
     words: words === '' ? null : words.length <= WORDS ? words : `…${words.slice(-WORDS).replace(/^\S*\s/, '')}`,
     problem: call.problem?.slice(0, 240) ?? null,
   }
@@ -37,7 +39,8 @@ async function conversation(client: QueryClient): Promise<string> {
   const { project_id } = await client.fetchQuery(agentsQuery)
   const thread = await createThread(project_id, { command_id: crypto.randomUUID(), title: 'New conversation', harness: 'aylul', profile: agent })
   void client.invalidateQueries({ queryKey: agentThreadsQuery(agent).queryKey })
-  await targetCompanionThread(thread.id, generation)
+  // She shows the conversation when she can; the call does not depend on it.
+  await targetCompanionThread(thread.id, generation).catch(() => {})
   return thread.id
 }
 
@@ -45,14 +48,18 @@ async function conversation(client: QueryClient): Promise<string> {
 const UNSEEN_MS = 2_500
 
 async function begin(client: QueryClient) {
+  let unseen: ReturnType<typeof setTimeout> | undefined
   try {
-    const started = startCall(await conversation(client))
-    const unseen = setTimeout(() => {
-      if (document.visibilityState === 'hidden' && currentCall()?.agent === null) void showMain().catch(() => {})
+    const thread = await conversation(client)
+    unseen = setTimeout(() => {
+      if (document.visibilityState === 'hidden' && currentCall()?.phase === 'calling') void showMain().catch(() => {})
     }, UNSEEN_MS)
-    await started.finally(() => clearTimeout(unseen))
+    await startCall(thread, () => clearTimeout(unseen))
   } catch (error) {
-    refuseCall(error instanceof Error ? error.message : 'The call could not be opened.')
+    // Native code answers a failure with a plain string.
+    refuseCall(error instanceof Error ? error.message : typeof error === 'string' ? error : 'The call could not be opened.')
+  } finally {
+    clearTimeout(unseen)
   }
 }
 

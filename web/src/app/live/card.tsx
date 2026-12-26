@@ -2,6 +2,7 @@
 import { Link, useParams } from '@tanstack/react-router'
 import { Mic, MicOff, PhoneOff, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import { useOpenSettings } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { useCompanionCall } from './companion'
 function says(call: LiveCall): string {
   if (call.phase === 'calling') return 'Calling…'
   if (call.phase === 'ended') return 'The call ended'
+  if (call.reconnecting) return 'Reconnecting…'
   if (call.working) return `${name(call)} is working. You can keep talking.`
   return call.muted ? 'Your microphone is off' : 'Listening. Just speak.'
 }
@@ -85,8 +87,23 @@ export function CallStrip({ threadId }: { threadId: string }) {
   return call?.threadId === threadId ? <Call call={call} floating={false} /> : null
 }
 
+let docks = 0
+
+/** The shell holds the call's controls: when it goes away, so does the call, or the microphone
+ * would stay open with nothing to close it. A dock that mounts again at once keeps it. */
+function useEndWithShell() {
+  useEffect(() => {
+    docks += 1
+    return () => {
+      docks -= 1
+      queueMicrotask(() => { if (docks === 0) endCall() })
+    }
+  }, [])
+}
+
 /** The call over every other page. */
 export function CallDock() {
+  useEndWithShell()
   useCompanionCall()
   const call = useLiveCall()
   const { threadId } = useParams({ strict: false })

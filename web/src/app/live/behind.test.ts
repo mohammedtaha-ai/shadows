@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Behind } from './behind'
 
 const daemon = vi.hoisted(() => ({
-  turns: [] as Record<string, unknown>[], entries: [] as Record<string, unknown>[], permissions: [] as Record<string, unknown>[],
+  refuse: false, endsAtOnce: false, queue: [] as { id: string }[], turns: [] as Record<string, unknown>[], entries: [] as Record<string, unknown>[], permissions: [] as Record<string, unknown>[],
 }))
 vi.mock('@/api/sessions', () => ({ openSession: async () => ({ current: { mode: 'auto', model: 'opus', effort: null } }) }))
 vi.mock('@/desktop', () => ({ noteCompanionSend: async () => {} }))
@@ -14,11 +14,27 @@ vi.mock('@/api/threads', () => ({
   listEntries: async () => daemon.entries,
   // As Core does it: a message starts a turn, or waits while one runs.
   queueMessage: async () => {
-    if (daemon.turns.some(turn => turn.finished_at === null)) return { status: 'waiting', message: { id: 'q' } }
+    if (daemon.turns.some(turn => turn.finished_at === null)) {
+      daemon.queue.push({ id: 'q' })
+      return { status: 'waiting', message: { id: 'q' } }
+    }
     daemon.turns.unshift({ id: 'turn', status_kind: 'Running', finished_at: null })
     return { status: 'started', operation_id: 'turn' }
   },
-  sendQueuedNow: async () => ({ status: 'steered', entry_id: 'e' }),
+  listQueued: async () => daemon.queue,
+  stopTurn: async () => { daemon.refuse = true },
+  // While a stop is pending Core takes nothing; with no turn the message starts one.
+  sendQueuedNow: async () => {
+    if (daemon.refuse) throw new Error('A turn is being stopped.')
+    if (daemon.turns.some(turn => turn.finished_at === null)) {
+      daemon.queue = []
+      if (daemon.endsAtOnce) daemon.turns[0] = { id: daemon.turns[0].id, status_kind: 'Completed', finished_at: 'now' }
+      return { status: 'steered', entry_id: 'e' }
+    }
+    daemon.queue = []
+    daemon.turns.unshift({ id: 'sent', status_kind: 'Running', finished_at: null })
+    return { status: 'started', operation_id: 'sent' }
+  },
 }))
 
 const on = { working: vi.fn(), news: vi.fn() }
@@ -28,6 +44,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   daemon.turns = [{ id: 'old', status_kind: 'Completed', finished_at: 'then' }]
   daemon.entries = []
+  daemon.queue = []
+  daemon.refuse = false
+  daemon.endsAtOnce = false
   daemon.permissions = []
   behind = new Behind('t', 'the Planner', on)
 })
@@ -62,4 +81,43 @@ it('tells once of a permission that waits, and of a turn the person started on t
   await vi.advanceTimersByTimeAsync(2_000)
   expect(on.news).toHaveBeenCalledTimes(2)
   expect(on.news.mock.calls[1][0]).toContain('No network')
+})
+
+it('sends what was asked after a stop, once the stopped turn is over', async () => {
+  daemon.turns.unshift({ id: 'long', status_kind: 'Running', finished_at: null })
+  await vi.advanceTimersByTimeAsync(10)
+  await behind.stop()
+  const next = behind.ask('Do this instead')
+  await vi.advanceTimersByTimeAsync(3_000)
+  daemon.refuse = false
+  daemon.turns[0] = { id: 'long', status_kind: 'Cancelled', finished_at: 'now', cancel_requested_at: 'now' }
+  await vi.advanceTimersByTimeAsync(3_000)
+  daemon.entries = [{ kind: 'AgentMessage', body: 'Done.', card: null, operation_id: 'sent' }]
+  daemon.turns[0] = { id: 'sent', status_kind: 'Completed', finished_at: 'now' }
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(await next).toEqual({ reply: 'Done.' })
+})
+
+it('says so when the waiting request cannot be sent', async () => {
+  daemon.turns.unshift({ id: 'long', status_kind: 'Running', finished_at: null })
+  await vi.advanceTimersByTimeAsync(10)
+  daemon.refuse = true
+  const next = behind.ask('Do this')
+  await vi.advanceTimersByTimeAsync(10)
+  daemon.turns[0] = { id: 'long', status_kind: 'Failed', finished_at: 'now' }
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(await next).toHaveProperty('error')
+})
+
+it('answers a request added to a turn that ended at that very moment', async () => {
+  daemon.turns.unshift({ id: 'long', status_kind: 'Running', finished_at: null })
+  await vi.advanceTimersByTimeAsync(10)
+  daemon.endsAtOnce = true
+  daemon.entries = [
+    { id: 'e', kind: 'UserMessage', body: 'Quick one', card: null, operation_id: 'long' },
+    { id: 'a', kind: 'AgentMessage', body: 'Yes.', card: null, operation_id: 'long' },
+  ]
+  const asked = behind.ask('Quick one')
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(await asked).toEqual({ reply: 'Yes.' })
 })

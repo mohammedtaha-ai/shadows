@@ -13,6 +13,8 @@ import {LiveControls} from './LiveControls';
 import {presentLive} from './live-presentation.ts';
 import {connectLive,requestLive,type LiveCallView} from '../../platform/companion-live.ts';
 import './desktop.css';
+/** A call asked for and not heard of by now was not heard at all. */
+const ANSWER_MS=15_000,NO_ANSWER='Shadows did not answer. Open it and try again.';
 export function DesktopCompanion():React.JSX.Element {
   const [state,setState]=React.useState<CompanionState|null>(null),[ready,setReady]=React.useState(false),[error,setError]=React.useState(''),[canvasError,setCanvasError]=React.useState('');
   const owner=React.useRef(createNativePresentation());
@@ -21,7 +23,11 @@ export function DesktopCompanion():React.JSX.Element {
   React.useEffect(()=>{tones.current=createTones();return()=>{tones.current?.dispose();tones.current=null;};},[]);
   const [presentation,setPresentation]=React.useState(()=>owner.current.read(Date.now()));
   const [call,setCall]=React.useState<LiveCallView|null>(null);
-  React.useEffect(()=>connectLive(setCall),[]);
+  const unanswered=React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  React.useEffect(()=>{
+    const disconnect=connectLive(view=>{clearTimeout(unanswered.current);if(view)setError(shown=>shown===NO_ANSWER?'':shown);setCall(view);});
+    return ()=>{clearTimeout(unanswered.current);disconnect();};
+  },[]);
   const inCall=React.useRef(false);
   React.useEffect(()=>{inCall.current=call!==null;},[call]);
   const previousPresentation=React.useRef(presentation);
@@ -72,9 +78,11 @@ export function DesktopCompanion():React.JSX.Element {
     // The main page answers at once with a call on its way; silence means it is not there.
     setCall({phase:'calling',agent:null,speaker:null,loudness:0,working:false,muted:false,words:null,problem:null});
     void setCompanionPanel(false).catch(()=>{});
-    void requestLive('start').catch(()=>{setCall(null);setError('Unable to start the call. Open Shadows and try again.');});
+    clearTimeout(unanswered.current);
+    unanswered.current=setTimeout(()=>{setCall(null);setError(NO_ANSWER);},ANSWER_MS);
+    void requestLive('start').catch(()=>{clearTimeout(unanswered.current);setCall(null);setError('Unable to start the call. Open Shadows and try again.');});
   };
-  const endCall=()=>{setCall(null);void requestLive('end').catch(()=>setError('Unable to end the call. Open Shadows to end it.'));};
+  const endCall=()=>{clearTimeout(unanswered.current);setCall(null);void requestLive('end').catch(()=>setError('Unable to end the call. Open Shadows to end it.'));};
   const muteCall=()=>{void requestLive('mute').catch(()=>setError('Unable to mute the call.'));};
   const toggleSound=()=>{if(sound){tones.current?.disable();setSound(false);return;}setSoundPending(true);void tones.current?.enable().then(()=>setSound(true)).catch(()=>setError('Sound is unavailable.')).finally(()=>setSoundPending(false));};
   return <div className={`aylul-desktop${composer?.open?' aylul-input-open':''}${panel?.open?' aylul-panel-open':''}`}>

@@ -4,6 +4,8 @@
 export interface LineEvents {
   /** The call can be spoken into. */
   ready: () => void
+  /** The connection dropped and the same call is being joined again. */
+  lost: () => void
   audio: (pcm: string) => void
   /** The person spoke over the voice: nothing queued may still be heard. */
   interrupted: () => void
@@ -28,8 +30,11 @@ interface Frame {
   error?: { code?: string; message?: string }
 }
 
-/** How often in a row the call is joined again before it is given up. */
-const TRIES = 4
+/** The waits before the call is joined again; after the last it is given up. */
+const WAITS = [300, 1_000, 2_000, 4_000, 8_000, 15_000]
+/** A connection counts as good again only after this long, so one that is accepted and closed
+ * at once is not joined for ever. */
+const STABLE_MS = 10_000
 const LIMITS = new Set(['rate_limit_exceeded', 'quota_exceeded', 'too_many_requests', 'resource_exhausted'])
 
 export class Line {
@@ -42,6 +47,7 @@ export class Line {
   private tries = 0
   private problem: string | null = null
   private retry: ReturnType<typeof setTimeout> | undefined
+  private stable: ReturnType<typeof setTimeout> | undefined
   /** Answers and news written while the call was being joined again. */
   private waiting: string[] = []
   private readonly speakers = new Map<string, 'person' | 'voice'>()
@@ -50,33 +56,48 @@ export class Line {
     this.id = call.id
     this.address = call.socket
     this.on = on
+    window.addEventListener('online', this.atOnce)
+    this.join()
+  }
+
+  /** The network is back, so a join that waits need not. */
+  private readonly atOnce = () => {
+    if (this.retry === undefined) return
+    clearTimeout(this.retry)
     this.join()
   }
 
   private join() {
+    this.retry = undefined
     const socket = new WebSocket(this.address)
+    // Frames are read as they arrive: waiting on a Blob could put the sound out of order.
+    socket.binaryType = 'arraybuffer'
     this.socket = socket
     socket.onopen = () => socket.send(JSON.stringify({ event_type: 'interaction.connect', id: this.id }))
-    socket.onmessage = async (event: MessageEvent<string | Blob>) => {
-      const text = typeof event.data === 'string' ? event.data : await event.data.text()
+    socket.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
+      const text = typeof event.data === 'string' ? event.data : new TextDecoder().decode(event.data)
       if (socket === this.socket && !this.over) this.read(JSON.parse(text) as Frame)
     }
     socket.onclose = () => {
       if (socket !== this.socket || this.over) return
       this.open = false
-      this.tries += 1
-      if (this.problem !== null || this.tries > TRIES) {
+      clearTimeout(this.stable)
+      if (this.problem !== null || this.tries >= WAITS.length) {
         return this.finish(this.problem ?? 'The call was cut off. Check the connection, then call again.')
       }
-      this.retry = setTimeout(() => this.join(), 300 * this.tries)
+      this.retry = setTimeout(() => this.join(), WAITS[this.tries])
+      this.tries += 1
+      this.on.lost()
     }
   }
 
   private read(frame: Frame) {
+    // An error the call went on after is not why a later call ends.
+    if (frame.event_type !== 'error') this.problem = null
     switch (frame.event_type) {
       case 'interaction.connected':
         this.open = true
-        this.tries = 0
+        this.stable = setTimeout(() => { this.tries = 0 }, STABLE_MS)
         for (const text of this.waiting.splice(0)) this.socket?.send(text)
         return this.on.ready()
       case 'output.audio.append':
@@ -100,6 +121,11 @@ export class Line {
       case 'interaction.cancelled':
         return this.finish(null)
       case 'error':
+        // The provider moves the call: the socket closes next and the call is joined again.
+        if (frame.error?.code === 'requires_reconnection') {
+          this.problem = null
+          return
+        }
         this.problem = LIMITS.has(frame.error?.code ?? '')
           ? 'Gemini says the limit of calls is reached. The free plan has a small one for each day.'
           : `Gemini ended the call: ${frame.error?.message ?? 'no reason given'}`
@@ -138,6 +164,8 @@ export class Line {
     if (this.over) return
     this.over = true
     clearTimeout(this.retry)
+    clearTimeout(this.stable)
+    window.removeEventListener('online', this.atOnce)
     this.socket?.close()
     this.on.ended(problem)
   }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Line } from './line'
 
@@ -8,7 +9,8 @@ class Socket {
   sent: { event_type: string; call_id?: string }[] = []
   onopen = () => {}
   onclose = () => {}
-  onmessage: (event: { data: string }) => void = () => {}
+  onmessage: (event: { data: string | ArrayBuffer }) => void = () => {}
+  binaryType = 'blob'
   constructor() { Socket.all.push(this) }
   send(text: string) { this.sent.push(JSON.parse(text)) }
   close() { this.readyState = 3 }
@@ -16,7 +18,7 @@ class Socket {
   drops() { this.readyState = 3; this.onclose() }
 }
 
-const on = { ready: vi.fn(), audio: vi.fn(), interrupted: vi.fn(), words: vi.fn(), asks: vi.fn(), ended: vi.fn() }
+const on = { ready: vi.fn(), lost: vi.fn(), audio: vi.fn(), interrupted: vi.fn(), words: vi.fn(), asks: vi.fn(), ended: vi.fn() }
 
 beforeEach(() => { Socket.all = []; vi.useFakeTimers(); vi.stubGlobal('WebSocket', Socket); vi.clearAllMocks() })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -48,4 +50,50 @@ it('ends with the reason when the limit is reached, and does not call again', as
   await vi.advanceTimersByTimeAsync(5_000)
   expect(on.ended).toHaveBeenCalledWith(expect.stringContaining('limit'))
   expect(Socket.all).toHaveLength(1)
+})
+
+/** Drops the newest socket and lets the next one be made. */
+async function dropAndRejoin() {
+  const count = Socket.all.length
+  Socket.all.at(-1)!.drops()
+  await vi.advanceTimersByTimeAsync(15_000)
+  return Socket.all.length > count
+}
+
+it('keeps trying through half a minute without network, and joins at once when it is back', async () => {
+  call()
+  for (let times = 0; times < 5; times++) expect(await dropAndRejoin()).toBe(true)
+  Socket.all.at(-1)!.drops()
+  window.dispatchEvent(new Event('online'))
+  expect(Socket.all).toHaveLength(7)
+  expect(on.ended).not.toHaveBeenCalled()
+})
+
+it('gives up on a connection that is accepted and closed at once, and not on one that held', async () => {
+  call()
+  for (let times = 0; times < 8; times++) {
+    await dropAndRejoin()
+    Socket.all.at(-1)!.says('interaction.connected')
+    await vi.advanceTimersByTimeAsync(11_000)
+  }
+  expect(on.ended).not.toHaveBeenCalled()
+  while (await dropAndRejoin()) Socket.all.at(-1)!.says('interaction.connected')
+  expect(on.ended).toHaveBeenCalledWith(expect.stringContaining('cut off'))
+  expect(Socket.all.length).toBeLessThan(20)
+})
+
+it('forgets an error the call went on after', async () => {
+  call()
+  Socket.all[0].says('error', { error: { code: 'bad_input', message: 'x' } })
+  Socket.all[0].says('output.audio.append', { data: 'aa' })
+  expect(await dropAndRejoin()).toBe(true)
+  expect(on.ended).not.toHaveBeenCalled()
+})
+
+it('plays binary frames in the order they came', () => {
+  call()
+  for (const data of ['one', 'two']) {
+    Socket.all[0].onmessage({ data: new TextEncoder().encode(JSON.stringify({ event_type: 'output.audio.append', data })).buffer as ArrayBuffer })
+  }
+  expect(on.audio.mock.calls).toEqual([['one'], ['two']])
 })

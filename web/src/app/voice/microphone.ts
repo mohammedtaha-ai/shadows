@@ -1,5 +1,18 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
+import { isDesktop } from '@/desktop'
 import { toWav } from './wav'
+
+/** Why the microphone did not open, in words that say what to do. `again` is what the person
+ * does next. */
+export function microphoneError(error: unknown, again: string): Error {
+  const name = error instanceof DOMException ? error.name : ''
+  const windowsApp = isDesktop() && navigator.userAgent.includes('Windows')
+  return new Error(name === 'NotFoundError' ? 'No microphone was found.'
+    : name === 'NotReadableError' ? 'Another program is using the microphone.'
+    : name === 'NotAllowedError' && windowsApp
+      ? `The microphone is blocked. In Windows, open Settings > Privacy & security > Microphone, turn on “Let desktop apps access your microphone”, then ${again}.`
+      : `The microphone is blocked. Allow it for this page, then ${again}.`, { cause: error })
+}
 
 export class Microphone {
   private readonly stream: MediaStream
@@ -27,9 +40,7 @@ export class Microphone {
         audio: { echoCancellation: true, noiseSuppression: true },
       }))
     } catch (error) {
-      const name = error instanceof DOMException ? error.name : ''
-      throw new Error(name === 'NotFoundError' ? 'No microphone was found.'
-        : 'The microphone is blocked. Allow it for this page, then press again.', { cause: error })
+      throw microphoneError(error, 'press again')
     }
   }
 

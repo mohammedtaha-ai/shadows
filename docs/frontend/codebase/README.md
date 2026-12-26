@@ -69,7 +69,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `intake` | `app/intake/**` | `app/intake/intake-page.tsx, app/intake/status.tsx, app/intake/places.tsx, app/intake/words.ts` | `-` | `api, ui, shared, home, panels, project, structures` |
 | `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared` |
 | `live` | `app/live/**` | `app/live/index.ts` | `app/live/contract.yaml` | `api, ui, shared, desktop, stream, navigation, voice` |
-| `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, navigation` |
+| `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, desktop, navigation` |
 | `quote` | `app/quote/**` | `app/quote/index.ts` | `app/quote/contract.yaml` | `api, ui, voice, shared` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
@@ -457,6 +457,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/voice/index.ts` | Voice public entry | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/clean-text.ts` | Reply markdown as sentences to hear | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/speaker.ts` | Saying queued sentences aloud | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/listening.ts` | Lets a live call take the microphone from dictation and the talk mode | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/microphone.ts` | The open microphone | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/level-meter.tsx` | Microphone loudness bars | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/use-dictation.tsx` | Speaking into a message box | `web/src/app/voice/contract.yaml` |

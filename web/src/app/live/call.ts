@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { openLiveCall } from '@/api/speech'
 import { getThread } from '@/api/threads'
-import { stopSpeaking } from '@/app/voice'
+import { endListening, stopSpeaking } from '@/app/voice'
 import { Behind, type Outcome } from './behind'
 import { Line } from './line'
 import { Sound } from './sound'
@@ -23,6 +23,8 @@ export interface LiveCall {
   readonly profile: string | null
   readonly phase: 'calling' | 'talking' | 'ended'
   readonly muted: boolean
+  /** The connection dropped and the call is being joined again. */
+  readonly reconnecting: boolean
   /** The agent works behind the voice. */
   readonly working: boolean
   /** The latest words of both, oldest first. */
@@ -75,23 +77,31 @@ export function heardNow(): { loudness: number; voice: boolean } {
   return { loudness: Math.min(1, Math.sqrt(parts.sound.level()) * 1.8), voice: parts.sound.speaking }
 }
 
-export async function startCall(threadId: string): Promise<void> {
+/** `microphoneOpen` is told when the window has its microphone. */
+export async function startCall(threadId: string, microphoneOpen?: () => void): Promise<void> {
   endCall()
   stopSpeaking()
+  endListening()
   const mine = ++generation
   const current = () => mine === generation
-  show({ threadId, projectId: null, agent: null, profile: null, phase: 'calling', muted: false, working: false, said: [], problem: null })
+  show({ threadId, projectId: null, agent: null, profile: null, phase: 'calling', muted: false, reconnecting: false, working: false, said: [], problem: null })
   let sound: Sound | null = null
   try {
     let line: Line | null = null
-    sound = await Sound.open(pcm => line?.hear(pcm), () => { for (const pulse of pulses) pulse() })
+    sound = await Sound.open(pcm => line?.hear(pcm), () => { for (const pulse of pulses) pulse() }, () => {
+      if (!current()) return
+      finish('The microphone was disconnected.')
+      line?.hangUp()
+    })
     if (!current()) return sound.close()
+    microphoneOpen?.()
     const [call, thread] = await Promise.all([openLiveCall(threadId), getThread(threadId)])
     if (!current()) return sound.close()
     const voice = sound
     change({ agent: call.agent, profile: thread.profile, projectId: thread.project_id })
     line = new Line(call, {
-      ready: () => { change({ phase: 'talking' }); quiet() },
+      ready: () => { change({ phase: 'talking', reconnecting: false }); quiet() },
+      lost: () => change({ reconnecting: true }),
       audio: pcm => voice.play(pcm),
       interrupted: () => voice.hush(),
       words: (id, by, text) => { quiet(); hearWords(id, by, text) },
@@ -101,7 +111,11 @@ export async function startCall(threadId: string): Promise<void> {
       ended: problem => { if (current()) finish(problem) },
     })
     const behind = new Behind(threadId, call.agent, {
-      working: working => { if (current() && now?.working !== working) change({ working }) },
+      working: working => {
+        if (!current() || now?.working === working) return
+        change({ working })
+        quiet()
+      },
       news: text => line?.tell(text),
     })
     parts = { sound: voice, line, behind }
@@ -114,7 +128,7 @@ export async function startCall(threadId: string): Promise<void> {
 /** Says why no call could be made, where the call would be. */
 export function refuseCall(problem: string) {
   endCall()
-  show({ threadId: '', projectId: null, agent: null, profile: null, phase: 'ended', muted: false, working: false, said: [], problem })
+  show({ threadId: '', projectId: null, agent: null, profile: null, phase: 'ended', muted: false, reconnecting: false, working: false, said: [], problem })
 }
 
 export function endCall() {
@@ -140,11 +154,13 @@ function finish(problem: string | null) {
   parts?.sound.close()
   parts = null
   if (problem === null) show(null)
-  else change({ phase: 'ended', problem, working: false })
+  else change({ phase: 'ended', problem, reconnecting: false, working: false })
 }
 
+/** Counts the silence from now; while the agent works the person waits, so it is not counted. */
 function quiet() {
   clearTimeout(silence)
+  if (now?.working) return
   silence = setTimeout(() => {
     const line = parts?.line
     finish('Nobody spoke for ten minutes, so the call was ended.')

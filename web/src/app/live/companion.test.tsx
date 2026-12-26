@@ -28,7 +28,7 @@ vi.mock('@/api/threads', () => ({
   getThread: async () => ({ project_id: 'home', profile: 'nour' }),
 }))
 vi.mock('@/api/speech', () => ({ openLiveCall: async () => { throw new Error('Talking live needs a Gemini key.') } }))
-vi.mock('@/app/voice', () => ({ stopSpeaking: () => {}, spoken: (text: string) => text }))
+vi.mock('@/app/voice', () => ({ stopSpeaking: () => {}, endListening: () => {}, spoken: (text: string) => text }))
 vi.mock('./sound', () => ({ Sound: { open: async () => ({ close() {}, level: () => 0, speaking: false }) } }))
 
 let root: ReturnType<typeof createRoot>
