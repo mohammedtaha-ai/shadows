@@ -2,8 +2,9 @@
 //! the click that answers it as the person's message.
 
 use super::{Turns, TurnsError};
-use crate::model::{QuestionId, QuestionOption, Queued};
+use crate::model::{OpenQuestion, QuestionId, QuestionOption, Queued};
 use core_db::CommandContext;
+use core_projects::ProjectId;
 use core_threads::ThreadId;
 
 impl Turns {
@@ -85,6 +86,14 @@ impl Turns {
                 Err(error)
             }
         }
+    }
+
+    /// What the project's conversations still ask the person.
+    pub async fn open_questions(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<OpenQuestion>, TurnsError> {
+        self.store.open_questions(project).await
     }
 
     /// The settings of the thread's latest turn, which the answer continues.

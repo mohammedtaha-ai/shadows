@@ -164,10 +164,25 @@ newtype_id! {
     QuestionId
 }
 
+impl QuestionId {
+    /// The id as storage holds it.
+    pub(crate) fn from_recorded(id: String) -> Self {
+        Self(id)
+    }
+}
+
 /// One option of a question: the text of the button the person clicks.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct QuestionOption {
     pub label: String,
+}
+
+/// A question the person has not answered, and the conversation that asked it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenQuestion {
+    pub id: QuestionId,
+    pub thread_id: ThreadId,
+    pub question: String,
 }
 
 /// What `person_ask` answers the Planner.

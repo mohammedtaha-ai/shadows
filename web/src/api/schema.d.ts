@@ -9240,6 +9240,12 @@ export interface components {
         WaitingWork: {
             id: string;
             /** @enum {string} */
+            kind: "question";
+            thread_id: components["schemas"]["ThreadId"];
+            title: string;
+        } | {
+            id: string;
+            /** @enum {string} */
             kind: "structure";
             thread_id: components["schemas"]["ThreadId"];
             title: string;

@@ -585,6 +585,7 @@ impl AppCore {
             runs.clone(),
             code_record.clone(),
             standards.clone(),
+            turns.clone(),
         );
         let intake = Intake::new(
             storage.clone(),

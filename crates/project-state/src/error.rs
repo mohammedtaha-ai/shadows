@@ -15,6 +15,8 @@ pub enum ProjectStateError {
     #[error(transparent)]
     Standards(#[from] core_standards::StandardsError),
     #[error(transparent)]
+    Turns(#[from] core_turns::TurnsError),
+    #[error(transparent)]
     Plans(#[from] core_plans::PlansError),
     #[error(transparent)]
     Runs(#[from] core_runs::RunsError),

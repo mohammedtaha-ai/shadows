@@ -793,6 +793,7 @@ impl From<project_state::ProjectStateError> for CoreError {
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
             ProjectStateError::Standards(error) => error.into(),
+            ProjectStateError::Turns(error) => error.into(),
             ProjectStateError::Runs(RunsError::Storage(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Grants(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Code(error)) => error.into(),

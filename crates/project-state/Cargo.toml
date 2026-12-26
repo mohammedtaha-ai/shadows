@@ -21,6 +21,7 @@ core-projects = { path = "../core-projects" }
 core-runs = { path = "../core-runs" }
 core-standards = { path = "../core-standards" }
 core-threads = { path = "../core-threads" }
+core-turns = { path = "../core-turns" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
