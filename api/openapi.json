@@ -9583,6 +9583,27 @@
         ],
         "type": "string"
       },
+      "LinkedOutcome": {
+        "properties": {
+          "lines": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outcome_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome_id",
+          "title",
+          "lines"
+        ],
+        "type": "object"
+      },
       "LinkedPhase": {
         "properties": {
           "broken": {
@@ -14289,6 +14310,13 @@
       "ProjectBoard": {
         "description": "One project at one moment.",
         "properties": {
+          "linked_outcomes": {
+            "description": "Up to 20 outcomes whose own acceptance lines all match current checks.",
+            "items": {
+              "$ref": "#/components/schemas/LinkedOutcome"
+            },
+            "type": "array"
+          },
           "never_proved": {
             "description": "Done tasks that nothing ever proved, the worst first, at most 20.",
             "items": {

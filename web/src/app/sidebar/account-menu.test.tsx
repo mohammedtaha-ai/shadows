@@ -73,6 +73,11 @@ it('shows the saved name, and how full the fullest reported limit is', async () 
       seven_day: { utilization: 0.42, resets_at: soon } } as NonNullable<typeof claudeHarness.limits> }],
   }))
   await until(() => app.button('Account menu')?.textContent?.includes('Sample') === true)
+  const trigger = app.button('Account menu')!
+  const labels = trigger.getAttribute('aria-labelledby')!.split(' ')
+  expect(labels).toHaveLength(2)
+  expect(document.getElementById(labels[0]!)?.textContent).toBe('Sample')
+  expect(labels[1]).toBe(trigger.id)
   await openMenu(app)
   await until(() => menuItem('Usage')?.textContent?.includes('42%') === true)
 })

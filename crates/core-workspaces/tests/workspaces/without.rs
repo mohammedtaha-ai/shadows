@@ -207,7 +207,11 @@ async fn a_daemon_that_died_in_the_middle_leaves_a_folder_the_next_start_makes_w
 
         let service = world.restarted();
         let found = service.recover().await.unwrap();
-        assert_eq!(found.taken_back, [work.id.clone()], "{found:?}");
+        assert_eq!(
+            found.taken_back,
+            std::slice::from_ref(&work.id),
+            "{found:?}"
+        );
         assert!(found.failed.is_empty(), "{found:?}");
         assert_eq!(files(folder), before);
         assert!(!aside(&work).exists());

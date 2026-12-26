@@ -703,15 +703,41 @@ async fn content_change_during_check_is_inconclusive() {
 }
 
 async fn overlap_case(finish: bool) {
-    let (f, id, _, _) = candidate(vec![cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"])]).await;
+    // On a busy machine, opening the second attempt can outlast a fixed sleep.
+    // Hold the first command until the turn is recorded. The rerun passes immediately.
+    let gate = tempfile::tempdir().unwrap();
+    let release = gate.path().join("release");
+    let path = release
+        .to_str()
+        .unwrap()
+        .replace('\\', "/")
+        .replace('\'', "'\\''");
+    let wait = format!(
+        "alias.pause=!touch '{path}.running' && while ! test -f '{path}'; do sleep 0.1; done"
+    );
+    let (f, id, _, _) = candidate_with_timeout(vec![cmd(&["git", "-c", &wait, "pause"])], 30).await;
     f.core.runs().recover().await.unwrap();
     let first = started(&f, &id).await;
+    // The database row starts during preparation. The overlap window opens
+    // only when the actual command runs.
+    let running = release.with_extension("running");
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while !running.exists() {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("the check command did not start");
     let (other, _) = f.begin(5).await;
     let operation = recorded_turn(&f, &other, "overlap").await;
     if !finish {
+        std::fs::write(&release, "").unwrap();
         tokio::time::sleep(Duration::from_millis(2300)).await;
     }
     end_turn(&f, &operation).await;
+    if finish {
+        std::fs::write(&release, "").unwrap();
+    }
     sqlx::query(
         "UPDATE run_attempts SET state='stopped',ended_at='2026-11-15T00:00:00Z',
                  released_at=? WHERE id=?",

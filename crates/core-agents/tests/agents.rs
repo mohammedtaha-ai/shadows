@@ -670,7 +670,7 @@ async fn an_agent_reads_no_project_until_the_person_names_it() {
             if current == both.revision
     ));
     let one = choose("c", both.revision, &[&shop]).await.unwrap();
-    assert_eq!(one.project_ids, [shop.clone()]);
+    assert_eq!(one.project_ids, std::slice::from_ref(&shop));
     // The first command again changes nothing and answers what is chosen now.
     let again = choose("a", none.revision, &[&clinic, &shop]).await.unwrap();
     assert_eq!(again, one);

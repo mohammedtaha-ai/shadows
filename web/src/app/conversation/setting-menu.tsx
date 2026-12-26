@@ -2,6 +2,7 @@
 
 import { cn } from 'cn'
 import { ChevronDown } from 'lucide-react'
+import { useId } from 'react'
 import type { Choice } from '@/api/sessions'
 import { Button } from '@/components/ui/button'
 import {
@@ -43,9 +44,12 @@ export function SettingMenu({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  const triggerId = useId()
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
+        id={triggerId}
+        aria-labelledby={`${triggerId} ${triggerId}-choice`}
         render={
           <Button
             variant="ghost"
@@ -57,7 +61,7 @@ export function SettingMenu({
           />
         }
       >
-        {labelOf(options, value)}
+        <span id={`${triggerId}-choice`} className="truncate">{labelOf(options, value)}</span>
         {!joined && <ChevronDown aria-hidden className="text-muted-foreground" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">

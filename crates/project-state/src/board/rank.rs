@@ -180,6 +180,17 @@ impl ProjectBoard {
             _ => true,
         });
         let others = count(blockers.len().saturating_sub(1));
+        let linked_outcomes = if unread.is_empty() && tasks_unread == 0 {
+            facts
+                .roadmap
+                .iter()
+                .flatten()
+                .filter_map(|o| linked(o, &facts.plans))
+                .take(20)
+                .collect()
+        } else {
+            Vec::new()
+        };
         let outcomes = match facts.roadmap {
             Ok(roadmap) => Some(OutcomeStates::of(&roadmap, &facts.plans)),
             Err(reason) => {
@@ -203,6 +214,7 @@ impl ProjectBoard {
             never_proved,
             never_proved_more,
             outcomes,
+            linked_outcomes,
         }
     }
 
@@ -301,6 +313,54 @@ impl ProjectBoard {
         tasks.truncate(LISTED);
         (tasks, more)
     }
+}
+
+/// A plan serving several outcomes cannot tell us which line belongs to which one.
+/// Only current proof for every task qualifies. Never guess from similar wording.
+fn linked(outcome: &Outcome, plans: &[Plan]) -> Option<super::LinkedOutcome> {
+    let lines = &outcome.content.acceptance;
+    if lines.is_empty() || lines.iter().any(|line| line.trim().is_empty()) {
+        return None;
+    }
+    let mut proven = HashSet::new();
+    for plan in plans.iter().filter(|p| p.serves.contains(&outcome.id)) {
+        let (_, _, tasks) = plan.approved.as_ref()?;
+        if plan.serves.len() != 1 || tasks.is_empty() {
+            return None;
+        }
+        for task in tasks {
+            let Stands::Done {
+                no_longer_holds: false,
+                proof: Ok(proof),
+                ..
+            } = &task.stands
+            else {
+                return None;
+            };
+            if proof.items.is_empty() {
+                return None;
+            }
+            for item in &proof.items {
+                if item.state != ProofState::Proven
+                    || !proof
+                        .checks
+                        .iter()
+                        .any(|c| c.state == ProofState::Proven && item.checks.contains(&c.id))
+                {
+                    return None;
+                }
+                proven.insert(item.text.as_str());
+            }
+        }
+    }
+    lines
+        .iter()
+        .all(|line| proven.remove(line.as_str()))
+        .then(|| super::LinkedOutcome {
+            outcome_id: outcome.id.as_str().to_owned(),
+            title: outcome.content.title.clone(),
+            lines: count(lines.len()),
+        })
 }
 
 impl OutcomeStates {
@@ -490,6 +550,23 @@ mod tests {
     fn in_order(mut facts: impl FnMut(usize) -> Facts) -> Vec<BlockerKind> {
         let board = |facts| ProjectBoard::of(facts).worst.map(|worst| worst.kind);
         (0..).map_while(|left| board(facts(left))).collect()
+    }
+
+    #[test]
+    fn only_current_checks_for_every_exact_outcome_line_qualify() {
+        let scored = |state, lines: &[&str]| {
+            let mut input = facts(vec![plan("orders", vec![task(1, done(state))])]);
+            input.roadmap.as_mut().unwrap()[0].content.acceptance =
+                lines.iter().map(|s| s.to_string()).collect();
+            ProjectBoard::of(input).linked_outcomes
+        };
+        let line = "A retry makes one order";
+        assert_eq!(scored(ProofState::Proven, &[line])[0].lines, 1);
+        assert!(scored(ProofState::Proven, &[]).is_empty());
+        assert!(scored(ProofState::Proven, &[line, "refund"]).is_empty());
+        assert!(scored(ProofState::Proven, &[line, line]).is_empty());
+        assert!(scored(ProofState::ProvenEarlier, &[line]).is_empty());
+        assert!(scored(ProofState::Failed, &[line]).is_empty());
     }
 
     #[test]

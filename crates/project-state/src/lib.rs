@@ -17,8 +17,8 @@ mod standing;
 mod state;
 
 pub use board::{
-    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, OutcomeStates, ProjectBoard,
-    UnreadBoard, UnreadTask,
+    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, LinkedOutcome, OutcomeStates,
+    ProjectBoard, UnreadBoard, UnreadTask,
 };
 pub use error::ProjectStateError;
 pub use galaxy::{

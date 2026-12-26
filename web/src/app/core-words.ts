@@ -48,6 +48,11 @@ const SKILLS: Record<Translated, Record<string, string>> = {
 const REASONS: Record<Translated, Record<string, string>> = {
   ar: {
     'CLI unavailable': 'برنامج هذا الوكيل غير متاح الآن.',
+    'Check the configured CLI and refresh.': 'تحقّق من إعداد برنامج سطر الأوامر ثم حدّث القائمة.',
+    'Complete setup in the CLI and refresh.': 'أكمل الإعداد في برنامج سطر الأوامر ثم حدّث القائمة.',
+    'The CLI timed out. Refresh to retry.': 'انتهت مهلة استجابة برنامج سطر الأوامر. حدّث القائمة للمحاولة مجددًا.',
+    'The CLI returned an invalid or oversized catalog.': 'أعاد برنامج سطر الأوامر قائمة غير صالحة أو أكبر من الحد المسموح.',
+    'This catalog is not supported by the configured CLI.': 'برنامج سطر الأوامر المحدّد لا يدعم هذه القائمة.',
     'Coming later': 'سيأتي لاحقًا.',
     'Start Shadows with --codex and --codex-home to use Codex': 'لاستخدام Codex شغّل Shadows مع \u2066--codex\u2069 و\u2066--codex-home\u2069.',
     'Ask the Planner for a fresh offer.': 'اطلب من المخطِّط عرضًا جديدًا.',

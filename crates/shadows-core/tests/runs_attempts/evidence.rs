@@ -50,6 +50,14 @@ fn all_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 /// The same, in a folder of the work's own when it stands `apart`; answers that folder too.
 /// Whatever its checks said, such a folder is after them what it was before.
 async fn built_in(test: &str, apart: bool) -> (Fixture, AttemptId, String, PathBuf) {
+    checked_build(test, apart, BUILT).await
+}
+
+async fn checked_build(
+    test: &str,
+    apart: bool,
+    implementation: &str,
+) -> (Fixture, AttemptId, String, PathBuf) {
     let f = fixture_with(false, None).await;
     f.put("package.json", "{}\n");
     f.commit(&["package.json"], "the project");
@@ -103,7 +111,7 @@ async fn built_in(test: &str, apart: bool) -> (Fixture, AttemptId, String, PathB
         false => f.root.clone(),
     };
     std::fs::create_dir_all(folder.join("backend/app")).unwrap();
-    std::fs::write(folder.join("backend/app/orders.js"), BUILT).unwrap();
+    std::fs::write(folder.join("backend/app/orders.js"), implementation).unwrap();
     std::fs::write(folder.join(TEST), test).unwrap();
     git(&folder, &["add", "--", "backend/app/orders.js", TEST]);
     git(&folder, &["commit", "-q", "-m", "build"]);
@@ -126,6 +134,54 @@ async fn built_in(test: &str, apart: bool) -> (Fixture, AttemptId, String, PathB
         assert_eq!(git(&folder, &["status", "--porcelain", "-uall"]), "");
     }
     (f, id, sha, folder)
+}
+
+/// H9: the same retry, first behind a green but empty test, then observed over HTTP.
+#[tokio::test]
+async fn an_order_retry_must_have_one_effect_even_if_the_agent_reports_success() {
+    let service = r#"
+const orders = [];
+exports.server = require('node:http').createServer((req, res) => {
+  if (req.method === 'POST') {
+    const key = req.headers['idempotency-key'];
+    if (!key) { res.writeHead(400); return res.end(); }
+    if (!orders.includes(key)) orders.push(key);
+  }
+  res.end(JSON.stringify(orders));
+});
+"#;
+    let broken = service.replace("if (!orders.includes(key)) ", "");
+    let test = r#"
+const assert = require('node:assert/strict');
+require('node:test')('a retry makes one order', async t => {
+  const {server} = require('./orders.js');
+  await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok));
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port + '/orders';
+  const post = key => fetch(url, {method:'POST', headers:{'Idempotency-Key':key}});
+  assert.equal((await post('')).status, 400);
+  for (const key of ['first', 'first', 'second']) {
+    assert.equal((await post(key)).status, 200);
+  }
+  assert.deepEqual(await (await fetch(url)).json(), ['first', 'second']);
+});
+"#;
+    for (name, check, code, expected) in [
+        ("hollow", HOLLOW, broken.as_str(), ProofState::ProvedNothing),
+        ("duplicate", test, broken.as_str(), ProofState::Failed),
+        ("fixed", test, service, ProofState::Proven),
+    ] {
+        let start = std::time::Instant::now();
+        let (f, id, _, _) = checked_build(check, true, code).await;
+        let result = row(&f, &id).await;
+        let actual = first(&f).await.0;
+        eprintln!("orders {name}: {actual:?} in {:?}", start.elapsed());
+        assert_eq!(actual, expected, "{name}: {result:?}");
+        if name == "duplicate" {
+            assert_eq!(result.outcome, Some(CheckOutcome::Failed));
+        }
+        f.finish().await;
+    }
 }
 
 async fn row(f: &Fixture, id: &AttemptId) -> CheckResult {

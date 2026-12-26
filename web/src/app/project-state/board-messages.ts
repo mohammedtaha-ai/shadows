@@ -3,6 +3,7 @@ import { defineMessages } from '@/i18n'
 /** The words for what stands between a project and its goal. */
 export const boardMessages = defineMessages({
   en: {
+    linked: 'Level 3 · Correct for the checked conditions. Current checks cover every acceptance line of this outcome ({n}). Usability still needs human review.',
     heading: 'What stands in the way',
     loading: 'Reading what stands in the way…',
     lost: 'What stands in the way could not be read.',
@@ -62,6 +63,7 @@ export const boardMessages = defineMessages({
     more: '{n} more',
   },
   ar: {
+    linked: 'المستوى ٣ · صحيحة ضمن الشروط المفحوصة. تغطّي فحوص سارية كل بنود قبول هذه النتيجة ({n}). سهولة الاستخدام تحتاج مراجعة بشرية.',
     heading: 'ما يعيق المشروع',
     loading: 'جارٍ قراءة ما يعيق المشروع…',
     lost: 'تعذّرت قراءة ما يعيق المشروع.',

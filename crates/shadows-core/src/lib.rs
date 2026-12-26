@@ -215,8 +215,8 @@ pub use project_state::{
     StoppedCause, StoppedHow, TaskCounts, TaskLine, UnreadPart, UnsettledKind, WaitingKind,
 };
 pub use project_state::{
-    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, OutcomeStates, ProjectBoard,
-    UnreadBoard, UnreadTask,
+    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, LinkedOutcome, OutcomeStates,
+    ProjectBoard, UnreadBoard, UnreadTask,
 };
 pub use project_state::{
     ChangeKind, PlanCounts, ProjectRecent, Recent, RecentChange, RecentChanges, RecentPart, Since,

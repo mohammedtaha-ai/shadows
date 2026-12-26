@@ -543,7 +543,10 @@ async fn next_does_not_review_an_attempt_without_a_commit() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|step| { step["what"].as_str().unwrap().contains("can still write") })
+            .any(|step| step["what"]
+                == "the task's last attempt is ending; its files are being put in order"),
+        "{}",
+        dirty["next"]
     );
     storage.close().await.unwrap();
     f.close().await;

@@ -21,7 +21,7 @@ export function GroupLog({ messages, colors }: { messages: readonly Message[]; c
   const unseen = !atBottom && latest > seen
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={log} aria-label={t('groupMessages')} tabIndex={0} className="h-full space-y-3 overflow-y-auto p-4"
+      <div ref={log} role="log" aria-label={t('groupMessages')} tabIndex={0} className="h-full space-y-3 overflow-y-auto p-4"
         onScroll={event => {
           const element = event.currentTarget
           const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 24

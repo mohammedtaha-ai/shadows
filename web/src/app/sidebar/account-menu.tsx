@@ -7,7 +7,7 @@ import {
   ArrowRightLeft, Bot, Braces, ChevronsUpDown, CircleUserRound, Gauge, Globe, Keyboard, KeyRound,
   MonitorSmartphone, Plug, Settings,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { harnessesQuery } from '@/api/harnesses'
 import { personQuery, savePerson, savePersonAnswer } from '@/api/person'
@@ -41,18 +41,22 @@ export function AccountMenu({ workspace, onSwitch }: { workspace: Workspace; onS
     openSettings(section)
   }
   const name = person?.name?.trim() || t('you')
+  const triggerId = useId()
   return (
     <div ref={foot}>
       <DropdownMenu onOpenChange={(shown) => { if (shown) leaving.current = false }}>
         <DropdownMenuTrigger
           data-settings-trigger
+          id={triggerId}
+          aria-labelledby={`${triggerId}-name ${triggerId}`}
           aria-label={t('accountMenu')}
           className="flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-start text-sm text-sidebar-foreground outline-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-foreground/6"
         >
-          <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/85 text-xs font-semibold text-background">
-            {person?.name?.trim() ? [...person.name.trim()][0]?.toUpperCase() : <CircleUserRound className="size-4" />}
+          <span aria-hidden data-initial={person?.name?.trim() ? [...name][0]?.toUpperCase() : undefined}
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/85 text-xs font-semibold text-background data-[initial]:before:content-[attr(data-initial)]">
+            {!person?.name?.trim() && <CircleUserRound className="size-4" />}
           </span>
-          <span dir="auto" className="min-w-0 truncate">{name}</span>
+          <span id={`${triggerId}-name`} dir="auto" className="min-w-0 truncate">{name}</span>
           <ChevronsUpDown aria-hidden className="ms-auto size-3.5 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         {/* It rises from the window's foot over its own button, as wide as the pane and a little past it. */}

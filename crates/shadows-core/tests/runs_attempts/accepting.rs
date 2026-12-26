@@ -520,7 +520,7 @@ async fn what_the_person_finished_is_built_on_and_goes_back_with_their_words() {
         .get(next.workspace_id.as_ref().unwrap())
         .await
         .unwrap();
-    assert_eq!(above.stands_on, [work.clone()]);
+    assert_eq!(above.stands_on, std::slice::from_ref(&work));
     let built_on = std::fs::read_to_string(Path::new(&above.folder).join("lib/a.rs"));
     assert_eq!(built_on.unwrap(), "by hand\n");
     runs.stop(&next.id).await.unwrap();
@@ -576,7 +576,7 @@ async fn the_person_takes_a_running_work_over_and_a_repeat_stops_no_newer_agent(
     assert_eq!(f.state_of(&second).await.state, AttemptState::Running);
 
     let refused = runs.reject_work("no".into(), &work, false).await.unwrap();
-    assert_eq!(refused, [work.clone()]);
+    assert_eq!(refused, std::slice::from_ref(&work));
     assert_eq!(f.state_of(&second).await.state, AttemptState::Stopped);
     let deleted = runs.delete_work("gone".into(), &work, false).await;
     deleted.unwrap();

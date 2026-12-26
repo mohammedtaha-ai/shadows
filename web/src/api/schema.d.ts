@@ -6879,6 +6879,12 @@ export interface components {
          * @enum {string}
          */
         LinkRole: "needs" | "serves" | "leads_to" | "references" | "builds";
+        LinkedOutcome: {
+            /** Format: int32 */
+            lines: number;
+            outcome_id: string;
+            title: string;
+        };
         LinkedPhase: {
             broken?: string | null;
             reference: components["schemas"]["PhaseRef"];
@@ -8114,6 +8120,8 @@ export interface components {
         };
         /** @description One project at one moment. */
         ProjectBoard: {
+            /** @description Up to 20 outcomes whose own acceptance lines all match current checks. */
+            linked_outcomes?: components["schemas"]["LinkedOutcome"][];
             /** @description Done tasks that nothing ever proved, the worst first, at most 20. */
             never_proved: components["schemas"]["BoardTask"][];
             /** Format: int32 */

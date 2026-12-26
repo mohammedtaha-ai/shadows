@@ -30,6 +30,17 @@ const open = (board: () => ProjectBoard | Response, person?: Person) =>
 const section = (a: TestApp) => a.container.querySelector<HTMLElement>('[data-board]')!
 const reads = (a: TestApp) => a.calls.filter(call => call === 'GET /api/projects/p1/board').length
 
+it.each([['en', 'Level 3'], ['ar', 'المستوى ٣']])('links a checked outcome to its own conditions in %s', async (lang, label) => {
+  const a = app = await open(() => boardOf({
+    outcomes: { proven: 1, done_not_proved: 0, at_work: 0, not_begun: 0, unread: 0 },
+    linked_outcomes: [{ outcome_id: 'orders', title: 'Retry الطلب', lines: 2 }],
+  }), lang === 'ar' ? arabic : undefined)
+  await until(() => section(a)?.textContent!.includes(label))
+  const link = section(a).querySelector('a[href*="outcome=orders"]')
+  expect(link?.textContent).toBe('Retry الطلب')
+  expect(link?.parentElement?.textContent).not.toContain('{n}')
+})
+
 it('says the worst thing first, with the way to it, whatever went well', async () => {
   const a = app = await open(() => boardOf({
     worst: { kind: 'done_not_passed', title: 'Retry an order', at: task(4) }, others: 3,

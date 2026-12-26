@@ -202,6 +202,15 @@ export function BoardView({ projectId }: { projectId: string }) {
             </p>
           )}
           {!isEmpty(board.outcomes) && <Outcomes outcomes={board.outcomes} />}
+          {board.linked_outcomes?.map(outcome => (
+            <p key={outcome.outcome_id} className="text-xs text-muted-foreground break-words">
+              <Link to="/projects/$projectId/workspace" params={{ projectId }}
+                search={{ view: 'roadmap', outcome: outcome.outcome_id }} className={link}>
+                <bdi>{outcome.title}</bdi>
+              </Link>{' '}
+              <Sentence text={t('linked')} values={{ n: outcome.lines }} />
+            </p>
+          ))}
           <Tasks projectId={projectId} title={t('held')} tasks={board.no_longer_holds} more={board.no_longer_holds_more} held />
           <Tasks projectId={projectId} title={t('never')} tasks={board.never_proved} more={board.never_proved_more} />
         </>}

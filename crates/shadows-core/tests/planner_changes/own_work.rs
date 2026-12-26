@@ -27,7 +27,9 @@ impl World {
     /// The person presses "take it into my files" on the conversation's card.
     async fn taken_in(&self, work: &Workspace) {
         let works = self.core.workspaces();
-        let prepared = works.prepare(&self.project, &[work.id.clone()]).await;
+        let prepared = works
+            .prepare(&self.project, std::slice::from_ref(&work.id))
+            .await;
         let Preparing::Ready { prepared } = prepared.unwrap() else {
             panic!("nothing of the person's is in the way");
         };
@@ -238,7 +240,9 @@ async fn every_file_of_every_round_is_on_the_card_in_the_review_and_in_what_ente
     let review = works.changes(&work.id).await.unwrap();
     let named = review.files.iter().map(|one| one.file.path.as_str());
     assert_eq!(Vec::from_iter(named), whole);
-    let prepared = works.prepare(&w.project, &[work.id.clone()]).await;
+    let prepared = works
+        .prepare(&w.project, std::slice::from_ref(&work.id))
+        .await;
     let Preparing::Ready { prepared } = prepared.unwrap() else {
         panic!("nothing is in the way");
     };
@@ -414,7 +418,10 @@ async fn two_conversations_that_change_one_file_have_a_copy_each() {
     w.taken_in(&one).await;
     assert_eq!(w.read("src/app.ts"), CHANGED);
     let works = w.core.workspaces();
-    let prepared = works.prepare(&w.project, &[two.id.clone()]).await.unwrap();
+    let prepared = works
+        .prepare(&w.project, std::slice::from_ref(&two.id))
+        .await
+        .unwrap();
     let Preparing::Conflict { files, .. } = prepared else {
         panic!("both changed the same line: {prepared:?}");
     };
@@ -540,7 +547,10 @@ async fn a_change_the_agent_had_written_when_shadows_stopped_is_put_before_the_p
     let op = w.running("t1").await;
     let folder = w.note(&["src/app.ts"], "the title").await.folder.unwrap();
     std::fs::write(Path::new(&folder).join("src/app.ts"), CHANGED).unwrap();
-    w.core.turns().settle_interrupted(&[op.clone()]).await;
+    w.core
+        .turns()
+        .settle_interrupted(std::slice::from_ref(&op))
+        .await;
     let changes = w.changes().await;
     let card = changes.last().unwrap().card.as_ref().unwrap();
     assert_eq!(card["paths"], serde_json::json!(["src/app.ts"]));

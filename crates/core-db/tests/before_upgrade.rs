@@ -65,14 +65,14 @@ async fn an_upgrade_leaves_a_copy_of_the_database_as_it_was() {
     let copy = folder
         .path()
         .join(format!("مشاريعي.sqlite3.at-{version:04}"));
-    assert_eq!(copies(folder.path()), [copy.clone()]);
+    assert_eq!(copies(folder.path()), std::slice::from_ref(&copy));
     assert_eq!(holds(&copy).await, (version, 1));
     assert!(holds(&path).await.0 > version);
 
     // Nothing left to upgrade: the copy of the older one stays as it is.
     let made = std::fs::metadata(&copy).unwrap().modified().unwrap();
     Storage::open(&path).await.unwrap().close().await.unwrap();
-    assert_eq!(copies(folder.path()), [copy.clone()]);
+    assert_eq!(copies(folder.path()), std::slice::from_ref(&copy));
     assert_eq!(std::fs::metadata(&copy).unwrap().modified().unwrap(), made);
 }
 

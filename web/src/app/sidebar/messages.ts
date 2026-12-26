@@ -186,7 +186,7 @@ export const sidebarMessages = defineMessages({
     closeSidebar: 'إغلاق الشريط الجانبي',
     searchSidebar: 'البحث في الشريط الجانبي',
     closeSearch: 'إغلاق البحث',
-    search: 'بحث',
+    search: 'البحث',
     filterAgents: 'تصفية الوكلاء…',
     filterProjects: 'المشاريع والمحادثات…',
     filterSidebar: 'تصفية الشريط الجانبي',

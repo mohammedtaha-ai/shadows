@@ -4,7 +4,7 @@
 //!
 //! `read` asks each owner within a bound, and `rank` holds the rule: which is the worse, and
 //! when an outcome is proven. Every fact is its owner's. There is no percentage, no average and
-//! no level: a fault is never weighed against what went well.
+//! no project level: a fault is never weighed against what went well.
 
 mod rank;
 mod read;
@@ -43,6 +43,16 @@ pub struct ProjectBoard {
     /// Null when the roadmap could not be read.
     #[schema(required)]
     pub outcomes: Option<OutcomeStates>,
+    /// Up to 20 outcomes whose own acceptance lines all match current checks.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub linked_outcomes: Vec<LinkedOutcome>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct LinkedOutcome {
+    pub outcome_id: String,
+    pub title: String,
+    pub lines: u32,
 }
 
 /// A part of the read that failed or took too long.

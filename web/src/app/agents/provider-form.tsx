@@ -243,6 +243,7 @@ export function ProviderForm({ provider, group, onSaved, onCancel, onDirtyChange
             <Input aria-label={t('providerUrlLabel')} type="url" dir="ltr" value={url} required
               placeholder="https://api.example.com/anthropic" className="font-mono"
               onChange={(e) => { setUrl(e.target.value); clearRefusal('base_url'); addressChanged() }} />
+            {/\/v1\/*$/u.test(url.trim()) && <p role="status" className="text-sm text-warning">{t('repeatedVersion')}</p>}
             {refusal?.field === 'base_url' && <p role="alert">{refusal.message}</p>}
           </Field>}
           <Field label={t('label')} hint={t('labelHint')}>

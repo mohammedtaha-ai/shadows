@@ -67,6 +67,16 @@ it('a timed out provider explains itself and leaves the other usable', async () 
   await until(() => view.text().includes('Works'))
 })
 
+it('explains how to restore a missing CLI in Arabic', async () => {
+  const person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null } as const
+  const table = answers({ person })
+  const reason = 'Check the configured CLI and refresh.'
+  table['GET /api/extensions/native/codex'] = page('codex', [], { status: 'unavailable', reason })
+  const view = app = await startApp('/extensions?cli=codex', table, person)
+  await until(() => view.text().includes('تحقّق من إعداد برنامج سطر الأوامر ثم حدّث القائمة.'))
+  expect(view.text()).not.toContain(reason)
+})
+
 it('a retry or a refresh in flight shows that Core is reading', async () => {
   let release!: (response: Response) => void
   const table = answers()

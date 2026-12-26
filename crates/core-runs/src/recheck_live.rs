@@ -62,23 +62,6 @@ impl LiveRow {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::LiveRow;
-
-    #[test]
-    fn a_token_printed_in_two_pieces_is_never_shown_live() {
-        let mut pending = Vec::new();
-        let mut next = |piece: &str| LiveRow::ended_lines(&mut pending, piece.as_bytes());
-        assert_eq!(next("started\nkey ghp_0123456789abc"), "started\n");
-        assert_eq!(
-            next("defghijklmnopqrstuvwxyz\n50%\rند"),
-            "key [hidden token]\n50%\r"
-        );
-        assert_eq!(next("اء\n"), "نداء\n");
-    }
-}
-
 /// A watcher of one recheck batch: what the running row printed so far, then each new event,
 /// until the batch ends.
 pub struct RecheckWatch {
@@ -273,5 +256,22 @@ impl Runs {
         {
             let _ = batch.sender.send(RecheckOutput::End);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LiveRow;
+
+    #[test]
+    fn a_token_printed_in_two_pieces_is_never_shown_live() {
+        let mut pending = Vec::new();
+        let mut next = |piece: &str| LiveRow::ended_lines(&mut pending, piece.as_bytes());
+        assert_eq!(next("started\nkey ghp_0123456789abc"), "started\n");
+        assert_eq!(
+            next("defghijklmnopqrstuvwxyz\n50%\rند"),
+            "key [hidden token]\n50%\r"
+        );
+        assert_eq!(next("اء\n"), "نداء\n");
     }
 }
