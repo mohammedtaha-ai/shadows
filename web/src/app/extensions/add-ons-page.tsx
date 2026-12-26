@@ -128,7 +128,7 @@ function Card({ project, addOn: given, roles }: { project: Project; addOn: AddOn
         const set = environment.data.secrets.some(held => held.name === secret.name)
         return <p key={secret.name} className="text-xs text-muted-foreground">
           {set ? t('secretIsSet', { name: secret.name }) : <>{t('secretNotSet', { name: secret.name })} <bdi>{secret.about}</bdi>{' '}
-            <Link to="/projects/$projectId/settings" params={{ projectId: project.id }} search={{ section: 'environment' }} className="text-primary underline-offset-4 hover:underline">{t('setInEnvironment')}</Link></>}
+            <Link to="/projects/$projectId/settings" params={{ projectId: project.id }} search={{ section: 'environment' }} className="text-primary underline underline-offset-4">{t('setInEnvironment')}</Link></>}
         </p>
       })}
       {on && <p className="truncate font-mono text-xs text-faint-foreground" dir="ltr" title={addOn.command}>{addOn.command}</p>}

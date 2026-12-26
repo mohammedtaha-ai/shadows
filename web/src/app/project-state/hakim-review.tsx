@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLocale } from '@/i18n'
 import { criteria } from './hakim-catalog'
+import { Inspection } from './inspection-panel'
 
 const words = {
   ar: {
@@ -74,6 +75,7 @@ export function HakimReview({ projectId, outcomes }: { projectId: string; outcom
     <Button variant="outline" aria-expanded={open} disabled={dirty} onClick={() => setOpen(!open)}>{t.title} · {criteria.length}</Button>
     {open && <section aria-label={t.title} className="min-w-0 space-y-3 rounded-xl border p-3 text-sm">
       <p>{t.intro}</p>
+      <Inspection key={projectId} projectId={projectId} />
       <p>{t.maturity}</p>
       <label className="block">{t.outcome}
         <select className={select} disabled={dirty} value={target} onChange={e => setScope(e.target.value)}>

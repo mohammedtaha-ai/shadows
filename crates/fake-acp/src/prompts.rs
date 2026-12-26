@@ -271,7 +271,7 @@ pub(crate) async fn answer(
         "report-mcp" => {
             chunk(cx, id, "m1", &s.setup.mcp_servers.to_string())?;
         }
-        "report" => {
+        "report" | "افحص المشروع" => {
             let bearer_hash = s
                 .setup
                 .bearer

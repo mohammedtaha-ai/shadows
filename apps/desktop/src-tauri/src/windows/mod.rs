@@ -156,6 +156,7 @@ pub fn setup(
 
 fn restore_shortcut(identifier: &str) -> &'static str {
     match identifier {
+        "app.elon.auditrc" => "Ctrl+Alt+Shift+F10",
         "app.elon.next" => "Ctrl+Alt+Shift+F11",
         _ => "Ctrl+Alt+Shift+F12",
     }
@@ -168,4 +169,8 @@ fn next_does_not_claim_the_installed_app_shortcut() {
         "Ctrl+Alt+Shift+F12"
     );
     assert_eq!(restore_shortcut("app.elon.next"), "Ctrl+Alt+Shift+F11");
+    let review = restore_shortcut("app.elon.auditrc");
+    for id in ["app.shadows.desktop", "app.elon.next", "app.elon.hakimrc"] {
+        assert_ne!(review, restore_shortcut(id), "conflict with {id}");
+    }
 }

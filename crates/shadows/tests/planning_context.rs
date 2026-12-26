@@ -14,7 +14,11 @@ async fn heard(app: &app::App, op: &OperationId) -> Option<(Value, bool)> {
 }
 
 async fn report(app: &app::App) -> (OperationId, Vec<String>) {
-    let op = app::start_settled(app, "report").await;
+    capture(app, "report").await
+}
+
+async fn capture(app: &app::App, request: &str) -> (OperationId, Vec<String>) {
+    let op = app::start_settled(app, request).await;
     assert_eq!(app::wait_terminal(app, &op).await.status_kind, "Completed");
     let reply: Value = serde_json::from_str(&app::last_agent_entry(app).await.body).unwrap();
     let blocks = reply["blocks"]
@@ -24,6 +28,40 @@ async fn report(app: &app::App) -> (OperationId, Vec<String>) {
         .map(|block| block.as_str().unwrap().to_owned())
         .collect();
     (op, blocks)
+}
+
+#[tokio::test]
+async fn audit_context_tracks_live_source_and_does_not_leak_into_normal_turns() {
+    let app = app::test_app().await;
+    let root = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
+        .await
+        .unwrap()
+        .folder
+        .unwrap();
+    let file = root.join("calendar.dart");
+    let source = "Date.fromGregorian(day, dayOffset: shift);\nvalue: entry.toGregorian(),\n// DO_NOT_FORWARD";
+    std::fs::write(&file, source).unwrap();
+    app.core
+        .codebase()
+        .refresh_inventory(shadows_core::Asker::Person(&app.project))
+        .await
+        .unwrap();
+    let (_, blocks) = capture(&app, "افحص المشروع").await;
+    assert_eq!(blocks[0], "افحص المشروع");
+    let brief = blocks.iter().find(|b| b.contains("Hakim review")).unwrap();
+    assert!(brief.contains("OFFSET_INVERSE"), "{brief}");
+    assert!(!brief.contains("DO_NOT_FORWARD"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
+    std::fs::write(
+        file,
+        source.replace("toGregorian(),", "toGregorian().subtract(delta),"),
+    )
+    .unwrap();
+    let (_, blocks) = capture(&app, "افحص المشروع").await;
+    let brief = blocks.iter().find(|b| b.contains("Hakim review")).unwrap();
+    assert!(brief.contains("Bounded sample") && !brief.contains("OFFSET_INVERSE"));
+    assert!(!report(&app).await.1.join("").contains("Hakim review"));
+    app::shut_down_app(app).await;
 }
 
 #[tokio::test]

@@ -210,3 +210,17 @@ export function removeServer(serverId: string, commandId: string): Promise<void>
     }),
   )
 }
+
+/** One cancellable inventory page, without adding inspection reads to the editor cache. */
+export function inspectionPage(id: string, signal: AbortSignal, after?: string, limit = 200) {
+  return unwrap(client.GET('/api/projects/{id}/code/files', {
+    signal, params: { path: { id }, query: { limit, after } },
+  }))
+}
+
+/** Read one candidate with the same cancellation signal as the inventory. */
+export function inspectionFile(id: string, path: string, signal: AbortSignal) {
+  return unwrap(client.GET('/api/projects/{id}/code/file', {
+    signal, params: { path: { id }, query: { path } },
+  }))
+}

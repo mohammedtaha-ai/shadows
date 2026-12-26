@@ -53,6 +53,7 @@ pattern to follow, not merely an example.
 | Module | Its one job | Reference file |
 |---|---|---|
 | `crates/core-threads/src/store/design_session.rs` | linked design conversation persistence | `crates/core-threads/contract.yaml` |
+| `crates/core-turns/src/audit.rs` | bounded read-only project review leads for personal Planner requests | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/design_session.rs` | linked design conversation commands | `crates/core-turns/contract.yaml` |
 | `crates/shadows-mcp/src/design_session_tools.rs` | design conversation MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-design/src/mockups.rs` | mockup revision boundary | `crates/core-design/contract.yaml` |

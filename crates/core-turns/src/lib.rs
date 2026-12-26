@@ -19,6 +19,7 @@
 //! through `Turns` only.
 
 mod apart;
+mod audit;
 mod changes;
 mod design_context;
 mod design_handoff;
@@ -414,6 +415,7 @@ impl Turns {
                 .await;
             return Err(TurnsError::ThreadBusy);
         }
+        let personal = notice.is_none_or(|notice| notice.person) && !default_effort;
         let planning = if context.design_origin.is_some() {
             self.designer_context(&thread_id, &opened.session_id)
                 .await
@@ -423,10 +425,19 @@ impl Turns {
                 &thread_id,
                 &context.project_id,
                 dequeue.as_ref().map(|d| &d.0),
-                notice.is_none_or(|notice| notice.person) && !default_effort,
+                personal,
             )
             .await
             .map_err(|error| error.to_string())
+        };
+        let review = if personal
+            && context.design_origin.is_none()
+            && context.folder.is_some()
+            && audit::requested(&prompt)
+        {
+            Some(audit::brief(&self.code, &context.project_id).await)
+        } else {
+            None
         };
         let own = self.begin_own_work(&thread_id, &context).await;
         let turn = Turn {
@@ -473,9 +484,17 @@ impl Turns {
                 images,
                 prompt,
                 settings,
-                focus: focus
-                    .zip(started.focus_task)
-                    .map(|(focus, (number, title))| Prompt::focus_block(&focus, number, &title)),
+                focus: match (
+                    focus
+                        .zip(started.focus_task)
+                        .map(|(focus, (number, title))| {
+                            Prompt::focus_block(&focus, number, &title)
+                        }),
+                    review,
+                ) {
+                    (Some(task), Some(brief)) => Some(format!("{task}\n{brief}")),
+                    (task, brief) => task.or(brief),
+                },
                 continue_plan,
                 client_tab,
                 events,
