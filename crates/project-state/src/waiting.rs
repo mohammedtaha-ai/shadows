@@ -4,6 +4,8 @@ use core_design::Waiting;
 use core_plans::WorkflowId;
 use core_projects::ProjectId;
 use core_runs::{AttemptState, Runs};
+use core_standards::StructureProposalStatus;
+use core_threads::ThreadId;
 
 use crate::{ProjectState, ProjectStateError};
 
@@ -18,6 +20,12 @@ pub struct ProjectWaiting {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WaitingWork {
+    /// A structure a conversation proposed; its card there answers it.
+    Structure {
+        id: String,
+        thread_id: ThreadId,
+        title: String,
+    },
     /// A plan version nothing keeps from being approved.
     Plan {
         workflow_id: WorkflowId,
@@ -56,7 +64,15 @@ impl ProjectState {
         let live = (self.plans)
             .live_versions_for_layout(project, &layout)
             .await?;
-        let mut work = Vec::new();
+        let mut work: Vec<_> = (self.standards.structure_proposals(project).await?)
+            .into_iter()
+            .filter(|p| p.status == StructureProposalStatus::Pending && p.outdated.is_none())
+            .map(|p| WaitingWork::Structure {
+                id: p.id,
+                thread_id: p.thread_id,
+                title: p.name,
+            })
+            .collect();
         for draft in live.iter().filter_map(|plan| plan.draft.as_ref()) {
             let ready = self.plans.draft_readiness(draft).await?;
             if !(ready.blockers.is_empty() && ready.bindings.is_empty() && ready.missing.is_empty())

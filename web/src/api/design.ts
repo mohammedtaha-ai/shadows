@@ -12,7 +12,7 @@ export type VisionField = components['schemas']['VisionField']
 export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
 export type Waiting = components['schemas']['ProjectWaiting']
-/** Work that stands still until the person acts on its page: a plan, a merge or a stopped task. */
+/** Work that stands still until the person acts on its page: a structure, a plan, a merge or a stopped task. */
 export type WaitingWork = components['schemas']['WaitingWork']
 export type WaitingItem = components['schemas']['WaitingItem']
 /** What a card shows: an exception to the structure waits too, and is answered on its own. */

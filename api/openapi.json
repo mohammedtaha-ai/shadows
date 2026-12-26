@@ -19960,6 +19960,33 @@
         "description": "Work that stands still until the person acts on its page.",
         "oneOf": [
           {
+            "description": "A structure a conversation proposed; its card there answers it.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "structure"
+                ],
+                "type": "string"
+              },
+              "thread_id": {
+                "$ref": "#/components/schemas/ThreadId"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "thread_id",
+              "title",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
             "description": "A plan version nothing keeps from being approved.",
             "properties": {
               "kind": {
