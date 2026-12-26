@@ -3,6 +3,7 @@ type Lead={kind:string;refs:string[];ar:string;en:string;testAr:string;testEn:st
 
 // Independent counterexamples to the formulas, not execution of project code.
 export function counterexample(kind:string) {
+  if(kind==='calendar-days')return '23 h ÷ 24 h → 0 · 2025-03-09 → 2025-03-10 (America/New_York)'
   if(kind==='precision'){
     const cases=Array.from({length:999},(_,index)=>index+1)
     const errors=cases.filter(n=>Math.floor((n/100)*100)!==n)
@@ -45,10 +46,14 @@ export function counterexample(kind:string) {
 
 // Only return locations and fixed explanations. Project text is never an instruction.
 export function inspectSources(files:Source[]):Lead[]{
-  const ordered=[...files].sort((a,b)=>a.path.localeCompare(b.path))
-  const refs=(pattern:RegExp,filter?:RegExp)=>{
+  const ordered=files.map(f=>({
+    // Keep a marker so an explained catch is not mistaken for a silent one.
+    path:f.path,text:f.text.replace(/^[ \t]*\/\/[^\n]*/gm,'//'),
+  })).sort((a,b)=>a.path.localeCompare(b.path))
+  const refs=(pattern:RegExp,filter?:RegExp,extension?:RegExp)=>{
     const matches:string[]=[]
     for(const f of ordered){
+      if(extension && !extension.test(f.path))continue
       if(filter && !filter.test(f.text))continue
       const m=pattern.exec(f.text)
       if(m)matches.push(f.path+':'+f.text.slice(0,m.index).split('\n').length)
@@ -61,9 +66,9 @@ export function inspectSources(files:Source[]):Lead[]{
     if(paths.length)leads.push({kind,refs:[...new Set(paths)],ar,en,testAr,testEn,experiment:counterexample(kind)})
   }
   // Bounded text probes, not a JS interpreter. Keep offsets stable for the displayed source lines.
-  const js=ordered.filter(f=>/\.[cm]?[jt]sx?$/i.test(f.path)).map(f=>({
-    path:f.path,text:f.text.replace(/^[ \t]*\/\/[^\n]*/gm,''),
-  }))
+  // A full-line comment between chained calls is whitespace to the expression rules.
+  const js=ordered.filter(f=>/\.[cm]?[jt]sx?$/i.test(f.path))
+    .map(f=>({path:f.path,text:f.text.replace(/^\/\/$/gm,'')}))
   const jsRefs=(pattern:RegExp,context?:RegExp)=>{
     const hits:string[]=[]
     for(const f of js){
@@ -98,12 +103,31 @@ export function inspectSources(files:Source[]):Lead[]{
     'قد تتغيّر النتيجة بلغة النظام','Output may depend on the machine locale',
     'عطّل التوطين وحدّد المنازل العشرية. قارن الناتج على جهازين بلغتين مختلفتين ثم جرّب لغة صريحة.',
     'Disable localization, specify fraction digits and compare two system locales. Check explicit localization separately.')
+  const days:string[]=[]
+  for(const f of ordered){
+    if(!f.path.endsWith('.dart'))continue
+    for(const m of f.text.matchAll(/\b(\w+)\s*\.\s*difference\(\s*(?:\w+|DateTime\([^)]{1,160}\))\s*\)\s*\.\s*inDays\b/g)){
+      const start=m.index??0
+      const before=f.text.slice(Math.max(0,start-400),start)
+      const after=f.text.slice(start,start+380)
+      const local=Array.from(before.matchAll(/\b(\w+)\s*=\s*DateTime\(\s*\w+\.year\s*,\s*\w+\.month\s*,\s*\w+\.day\s*,?\s*\)/g))
+      if(local.some(item=>item[1]===m[1]) && /أمس|yesterday/i.test(after)){
+        days.push(f.path+':'+f.text.slice(0,start).split('\n').length)
+        if(days.length===8)break
+      }
+    }
+    if(days.length===8)break
+  }
+  add('calendar-days',days,'قد يظهر «أمس» على أنه «اليوم»','Yesterday may appear as today',
+    'قارن منتصفَي ليل محليين عند تقديم الساعة. حوّل مكونات التاريخ المحلي إلى يومين بتوقيت UTC وقارن النتيجة. لا تغيّر حساب المدة الزمنية الفعلية.',
+    'Compare local midnights across a spring clock change with UTC dates built from the same calendar fields. Keep elapsed time calculations separate.')
   const forward=/fromGregorian\([^;]{0,300}(?:dayOffset|adjustment)\s*:/
-  add('date',refs(/(?:gregorian|date|value)\s*:\s*[\w.]+\.toGregorian\(\)\s*[,;]/,forward),
+  const calendarFiles=/\.(dart|[cm]?[jt]sx?|kt|swift|java|cs|vue)$/i
+  add('date',refs(/(?:gregorian|date|value)\s*:\s*[\w.]+\.toGregorian\(\)\s*[,;]/,forward,calendarFiles),
     'تحويل عكسي قد يتجاهل تصحيح اليوم','Reverse date conversion may omit day correction',
     'قارن المناسبة في الشبكة والقائمة عند صفر و±1 و±2. ابحث عن التاريخ يومًا بيوم ثم أعد الاختبار عند نهاية السنة.',
     'Compare the list with the grid at 0, ±1 and ±2. Search forward one day at a time and repeat across year end.')
-  add('header',refs(/fromGregorian\(\s*DateTime\([^)]+\)\s*,?\s*\)/,forward),
+  add('header',refs(/fromGregorian\(\s*DateTime\([^)]+\)\s*,?\s*\)/,forward,calendarFiles),
     'تطبيق التصحيح على جزء من التقويم','Inconsistent calendar adjustment',
     'اختبر عنوان الشهر وأول وآخر خلية عبر 13 شهرًا. تأكد أن التحويلات تخص العرض نفسه.',
     'Check the title and both boundary cells for 13 months. Confirm these conversions feed the same view.')
@@ -119,15 +143,22 @@ export function inspectSources(files:Source[]):Lead[]{
     'قاعدتان محتملتان لتقريب المبالغ','Potentially inconsistent rounding rules',
     'مرّر الكمية 1.50 والسعر 101 من أصغر وحدة عبر المسارين. قارن 151 و152 وتحقق من سياسة التقريب المعتمدة قبل أي تعديل.',
     'Use 1.50 units at 101 minor units. Compare 151 versus 152 and confirm the intended policy before changing either path.')
-  add('errors',refs(/\bcatch\s*(?:\([^\n)]*\))?\s*\{\s*\}/),
+  add('errors',refs(/\bcatch\s*(?:\([^\n)]*\))?\s*\{\s*\}/,undefined,calendarFiles),
     'تجاهل استثناء','Empty error handler','أوقف العملية أثناء الحفظ ثم افحص الحالة بعد إعادة الفتح.','Interrupt a save and verify the state after reopening.')
+  add('documented-catch',refs(/\bcatch\s*(?:\([^\n)]*\))?\s*\{\s*(?:\/\/[ \t]*\r?\n\s*)+\}/,undefined,calendarFiles),
+    'معالجة فارغة مع تعليق','Commented catch without executable handling',
+    'اقرأ التعليق وتحقق من مسار التعافي أو إبلاغ المستخدم قبل تصنيف الحالة عيبًا.',
+    'Read the comment and verify recovery or reporting elsewhere before classifying a defect.')
   const overrides=new Set(ordered.flatMap(f=>Array.from(f.text.matchAll(/\b(\w+)\.overrideWith(?:Value)?\(/g),m=>m[1])))
   const providers=ordered.filter(f=>f.text.includes('UnimplementedError(')).flatMap(f=>
     Array.from(f.text.matchAll(/\bfinal\s+(\w+)\s*=\s*Provider[^;]{0,250}UnimplementedError\(/g))
       .filter(m=>overrides.has(m[1])).map(m=>f.path+':'+f.text.slice(0,(m.index??0)+m[0].length).split('\n').length))
   add('binding',providers,'بديل مهيّأ عند التشغيل','Runtime override found',
     'وُجد تعريف بديل للمزوّد. اختبر بدء التطبيق قبل تصنيف الاستثناء عطلًا.','A provider override exists. Verify startup before classifying it as a failure.')
-  const unfinished=refs(/(?:UnimplementedError\(|todo!\(\)|onPressed:\s*\(\)\s*\{\s*\}|onClick=\{\(\)\s*=>\s*\{\s*\}\})/)
+  const unfinished=[
+    ...refs(/(?:\bthrow\s+(?:new\s+)?UnimplementedError\(|onPressed:\s*\(\)\s*\{\s*\}|onClick=\{\(\)\s*=>\s*\{\s*\}\})/,undefined,calendarFiles),
+    ...refs(/(?:^|[;{=>])\s*todo!\(\)/m,undefined,/\.rs$/i),
+  ]
   add('stub',unfinished.filter(ref=>!providers.includes(ref)),
     'مسار قد يكون غير مكتمل','Possibly incomplete path','تحقق من وصول المستخدم للمسار وأثر الضغط الفعلي.','Check reachability and the observable effect of the action.')
   return leads

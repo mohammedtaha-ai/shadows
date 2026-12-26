@@ -1,5 +1,27 @@
 import { expect, test } from 'vitest'
 import { inspectSources } from './inspection'
+test('keeps documented catch blocks separate and does not treat string searches as a missing feature',()=>{
+ const text="const x=files.filter(f=>f.includes('UnimplementedError('));\ntry { save() } catch {\n // already reported upstream\n}\ntry { load() } catch {}"
+ const leads=inspectSources([{path:'read.ts',text}])
+ expect(leads.map(l=>[l.kind,l.refs])).toEqual([['errors',['read.ts:5']],['documented-catch',['read.ts:2']]])
+})
+test('ignores comments and Rust fixtures quoting Dart or JavaScript without hiding real code',()=>{
+ const text='fromGregorian(d, dayOffset: n); value: day.toGregorian(),'
+ const examples=[
+  {path:'example.dart',text:'/// try {} catch {}\n// onPressed: () {}'},
+  {path:'audit.rs',text:'report.check("x", "'+text+' catch (_) {} UnimplementedError(")'},
+  {path:'example.ts',text:'// catch {}'},
+ ]
+ expect(inspectSources(examples)).toEqual([])
+ expect(inspectSources([{path:'active.ts',text:'try { run() } catch {}'}])[0].kind).toBe('errors')
+ expect(inspectSources([{path:'real.rs',text:'fn f(){todo!()}'}])[0].kind).toBe('stub')
+})
+test('finds local calendar labels that can skip yesterday on a short day',()=>{
+ const text="final today = DateTime(now.year, now.month, now.day);\nfinal age = today.difference(day).inDays;\nif (age == 1) return 'أمس';"
+ const files=[{path:'local.dart',text},{path:'utc.dart',text:text.replace('DateTime(', 'DateTime.utc(')},
+   {path:'elapsed.dart',text:text.replace('أمس','hours')},{path:'notes.ts',text}]
+ expect(inspectSources(files).find(x=>x.kind==='calendar-days')?.refs).toEqual(['local.dart:2'])
+})
 
 test('a configured runtime override needs a startup check, not an unfinished feature label',()=>{
  const binding={path:'provider.dart',text:"final ledger = Provider<Store>(\n (ref) => throw UnimplementedError('inject me'));"}
@@ -42,6 +64,7 @@ test('probes JS transformations at precision, sign, locale and Unicode boundarie
  expect(signals("const a = Math.abs(Number(y)); return a * (s[0] === '-' ? -1 : 1)")).toContain('sign')
  expect(signals("return Math.abs(Number(y)) * (s.trim()[0] === '-' ? -1 : 1)")).toEqual([])
  expect(signals("return x.normalize().split('').map(replace)")).toContain('unicode')
+ expect(signals("return x.split('')\n // convert individual characters\n .reduce(convert, '')")).toContain('unicode')
  expect(signals("return Array.from(x.normalize()).map(replace)")).toEqual([])
  expect(signals("return x.split(',').map(replace)")).toEqual([])
  expect(signals("if (x === 0) return '0'; return x.toFixed(2)")).toContain('zero')
