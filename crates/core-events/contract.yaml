@@ -258,7 +258,7 @@ enums:
 
 obligations:
   - rule: Whoever opens a conversation in mid-answer reads each word of it once, from the first, whether it comes as an entry, as the words so far or as they are said.
-    tested_by: [whoever_opens_it_in_mid_answer_reads_each_word_once_from_the_first]
+    tested_by: [whoever_opens_it_in_mid_answer_reads_each_word_once_from_the_first, a_commit_during_subscription_is_new_for_delta_deduplication]
   - rule: RecheckStarted and RecheckFinished reach the project event tail with identifier-only payloads, in sequence order.
     tested_by: [an_asked_recheck_starts_and_finishes_on_the_project_stream, a_completing_mark_starts_a_recheck_on_the_project_stream]
   - rule: An external agent's ProjectChangeNoted reaches the project event tail, actor its grant.

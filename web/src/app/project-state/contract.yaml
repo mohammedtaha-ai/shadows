@@ -55,6 +55,9 @@ components:
     # revision. The catalog excludes Q026. X010 permits a personal level only for a
     # currently linked outcome. These entries never authorize work or edit a Core verdict.
     # Another revision is stale. An unreadable record must never be overwritten.
+    # A local receipt lists failures independently of filters and only embeds references
+    # from the selected revision. Provenance is self-reported. Clean tabs follow storage
+    # changes; a draft survives conflicts and can be discarded if its outcome disappears.
   StateView:
     signature: "({ projectId: string, part?: string, removed: boolean }) => JSX.Element"
     # Outcomes with their own count and the plans that serve them by name, parts, plans with no part, gaps,

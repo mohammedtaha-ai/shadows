@@ -145,16 +145,15 @@ impl Events {
             self.store.clone(),
             self.harness.clone(),
             Some(self.turns.clone()),
-            subscription::Live {
-                committed: self.storage.watch_committed(),
-                thread: Some(subscription::ThreadLive {
+            subscription::Live::capture(self.storage.watch_committed(), || {
+                Some(subscription::ThreadLive {
                     bus: self.turns.subscribe_live(),
                     options: self.harness.watch_options(),
                     commands: self.harness.watch_commands(),
                     signals: self.ui.subscribe(),
                     tasks: self.harness.watch_tasks(),
-                }),
-            },
+                })
+            }),
         )
     }
 
@@ -172,10 +171,7 @@ impl Events {
             self.store.clone(),
             self.harness.clone(),
             None,
-            subscription::Live {
-                committed: self.storage.watch_committed(),
-                thread: None,
-            },
+            subscription::Live::capture(self.storage.watch_committed(), || None),
         ))
     }
 }

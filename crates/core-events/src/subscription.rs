@@ -117,10 +117,29 @@ pub enum Delivery {
 
 /// The live sources, taken before the replay is read.
 pub(super) struct Live {
-    pub(super) committed: watch::Receiver<i64>,
+    since: i64,
+    committed: watch::Receiver<i64>,
     /// A thread stream's live sources; a project stream reads the committed watch only,
     /// so it holds none and no thread sender keeps history for it.
-    pub(super) thread: Option<ThreadLive>,
+    thread: Option<ThreadLive>,
+}
+
+impl Live {
+    pub(super) fn capture(
+        committed: watch::Receiver<i64>,
+        subscribe: impl FnOnce() -> Option<ThreadLive>,
+    ) -> Self {
+        // A message can commit while the receivers are being installed. Its
+        // deltas may already be queued, so replay must include it in told_by.
+        // Release the watch borrow before installing any receiver.
+        let since = *committed.borrow();
+        let thread = subscribe();
+        Self {
+            since,
+            committed,
+            thread,
+        }
+    }
 }
 
 /// What only a thread stream reads live, taken before its replay.
@@ -186,7 +205,7 @@ impl Subscription {
         turns: Option<Turns>,
         live: Live,
     ) -> Self {
-        let since = *live.committed.borrow();
+        let since = live.since;
         Self {
             scope,
             store,
@@ -549,4 +568,21 @@ enum Woke {
     Commands(Result<(ThreadId, Vec<SlashCommand>), RecvError>),
     Tasks(Result<(ThreadId, u64, Vec<BackgroundTask>), RecvError>),
     Signal(Result<UiSignal, RecvError>),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_commit_during_subscription_is_new_for_delta_deduplication() {
+        let (writer, committed) = watch::channel(10);
+        let live = Live::capture(committed, || {
+            writer.send_replace(11);
+            None
+        });
+        assert_eq!(live.since, 10);
+        assert_eq!(*live.committed.borrow(), 11);
+        assert!(live.committed.has_changed().unwrap());
+    }
 }
