@@ -13,7 +13,8 @@ use agent_client_protocol::v1::schema::{
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{
-    Agent, Client, Error, Stdio, UntypedMessage, on_receive_notification, on_receive_request,
+    Agent, Client, ConnectTo, Error, Stdio, UntypedMessage, on_receive_notification,
+    on_receive_request,
 };
 use anyhow::Context;
 use serde_json::{Value, json};
@@ -32,7 +33,14 @@ struct Engine {
 pub async fn serve() -> anyhow::Result<()> {
     let launch = std::env::var(LAUNCH_ENV)
         .with_context(|| format!("{LAUNCH_ENV} is not set: only Shadows starts this"))?;
-    let launch: Launch = serde_json::from_str(&launch).context("the launch is not readable")?;
+    let launch = serde_json::from_str(&launch).context("the launch is not readable")?;
+    connect(launch, Stdio::new()).await
+}
+
+pub(crate) async fn connect(
+    launch: Launch,
+    daemon: impl ConnectTo<Agent> + 'static,
+) -> anyhow::Result<()> {
     let engine = Arc::new(Engine {
         brain: Arc::new(Brain::new(&launch)?),
         launch,
@@ -100,6 +108,11 @@ pub async fn serve() -> anyhow::Result<()> {
             async move |r: PromptRequest, responder, cx: ConnectionTo<Client>| {
                 let engine = prompt.clone();
                 let worker = cx.clone();
+                // Here and not in the turn, which starts beside this: a stop that comes right
+                // after the message holds.
+                if let Some(session) = engine.session(&r.session_id.to_string()) {
+                    session.cancel.send_replace(false);
+                }
                 cx.spawn(async move { engine.prompt(r, responder, worker).await })
             },
             on_receive_request!(),
@@ -114,7 +127,7 @@ pub async fn serve() -> anyhow::Result<()> {
             },
             on_receive_request!(),
         )
-        .connect_to(Stdio::new())
+        .connect_to(daemon)
         .await?;
     Ok(())
 }
@@ -155,12 +168,12 @@ impl Engine {
         let tools = Toolbox::open(servers, home, allowed, skills).await;
         let session = Arc::new(Session {
             id: id.to_owned(),
-            system: match tools.failed.as_slice() {
+            system: match tools.missing.as_slice() {
                 [] => system,
-                failed => format!(
-                    "{system}\n\nThese tool servers did not start, so you work without them. \
-                     Tell the person when you need one:\n- {}",
-                    failed.join("\n- ")
+                missing => format!(
+                    "{system}\n\nThese tool servers were not there when this conversation \
+                     opened, so you work without them. Tell the person when you need one:\n- {}",
+                    missing.join("\n- ")
                 ),
             },
             tools,
@@ -226,8 +239,8 @@ impl Engine {
     ) -> Result<(), Error> {
         let (from, id) = (r.session_id.to_string(), uuid::Uuid::new_v4().to_string());
         match History::fork(&self.launch.home, &from, &id) {
-            Ok(Some(_)) => responder.respond(ForkSessionResponse::new(id)),
-            Ok(None) => responder.respond_with_error(gone(&from)),
+            Ok(true) => responder.respond(ForkSessionResponse::new(id)),
+            Ok(false) => responder.respond_with_error(gone(&from)),
             Err(error) => responder.respond_with_error(failed(error.to_string())),
         }
     }
@@ -310,13 +323,15 @@ impl Engine {
             brain: self.brain.clone(),
             cx,
         };
-        match turn.run(blocks(&r.prompt)).await {
-            Ok((stop, used)) => {
+        let (ended, used) = turn.run(blocks(&r.prompt)).await;
+        match ended {
+            Ok(stop) => {
                 let mut response = PromptResponse::new(stop);
                 response.usage = serde_json::from_value(used.wire()).ok();
                 responder.respond(response)
             }
-            Err(error) => responder.respond_with_error(error),
+            // What a failed turn used was used all the same.
+            Err(error) => responder.respond_with_error(error.data(json!({ "usage": used.wire() }))),
         }
     }
 

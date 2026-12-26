@@ -7,6 +7,8 @@ mod agent;
 mod model;
 mod prompt;
 mod session;
+#[cfg(test)]
+mod tests;
 mod tools;
 mod turn;
 

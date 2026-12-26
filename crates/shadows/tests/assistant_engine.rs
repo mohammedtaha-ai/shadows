@@ -198,6 +198,23 @@ async fn the_assistant_looks_at_the_projects_and_remembers_the_conversation() {
     assert!(turn.starts_with("Failed"), "{turn}");
     assert!(turn.contains("the balance is used up"), "{turn}");
 
+    // One that fails on the way is paid for up to there, so Usage counts it.
+    let read = async || {
+        let usage = core
+            .usage()
+            .usage("2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z");
+        usage.await.unwrap().by_model[0].tokens_in
+    };
+    let before = read().await;
+    script.lock().unwrap().answers = VecDeque::from([vec![
+        json!({"type": "tool_use", "id": "t4", "name": "mcp__shadows__projects", "input": {}}),
+    ]]);
+    let op = app::start_on(&l.app, thread.as_str(), "Look again", settings.clone()).await;
+    let turn = ended(&l.app, &thread, &op).await;
+    assert!(turn.starts_with("Failed"), "{turn}");
+    assert!(turn.contains("the balance is used up"), "{turn}");
+    assert_eq!(read().await, before + 100);
+
     // The conversation goes on in a new process, from what is on disk.
     core.harness().close_session(&thread).await.unwrap();
     script.lock().unwrap().asked.clear();
