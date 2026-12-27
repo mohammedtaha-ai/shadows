@@ -38,6 +38,10 @@ mockup_queries: >
   revision as Core serves it. The browser shows it in a sandboxed frame inside an outer document
   whose policy allows that revision's pages only. A design's data-screen links arrive as messages
   from that inner frame and open the target Screen's approved design, or its newest draft.
+  Where a browser drops what a frame without an origin asks of the daemon (framesDroppedQuery asks
+  once from a frame of its own), app/mockup-inline.ts reads the page's files and writes them into
+  the frame, under a policy that names no address at all. File names a script builds while it runs,
+  location.search and pages framed inside a page are not found there.
 mockup_labels: >
   Screens are named, with the id in the title. Versions are one menu. The preview frame takes the
   pane's remaining height, at least 28rem. Tested by mockups-view.test.tsx.

@@ -52,6 +52,37 @@ it('previews and approves the exact linked mockup after a newer revision appears
   expect(view.bodies).toContainEqual(expect.objectContaining({ expected_screen_revision: 2 }))
 })
 
+it('a browser that drops the frame\'s requests gets the page written in, and its links still open pages', async () => {
+  const table = answers()
+  const base = '/api/projects/p1/mockups'
+  const saved = {
+    project_id: 'p1', mockup_id: 'm1', revision: 1, screen_id: 'E1', screen_name: 'Sign in', screen_revision: 2,
+    design_thread_id: 'd1', created_at: '2026-12-11', approved_at: null, entry_file: 'index.html', regions: [],
+    files: ['index.html', 'two.html'].map(path => ({ path, media_type: 'text/html', bytes: 12, sha256: 'fixture' })),
+  }
+  table[`GET ${base}`] = { items: [saved], next: null }
+  table[`GET ${base}/m1/revisions/1`] = saved
+  for (const name of ['index', 'two']) table[`GET /mockup/p1/m1/1/${name}.html`] = () => new Response(`<h1>Page ${name}</h1>`)
+  app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table)
+  const preview = () => app!.container.querySelector<HTMLIFrameElement>('iframe[title^="Mockup of"]')
+  const asking = () => [...document.querySelectorAll<HTMLIFrameElement>('body > iframe[hidden]')].at(-1)
+  const say = (source: Window | null, data: unknown) => act(async () => { window.dispatchEvent(new MessageEvent('message', { data, source })) })
+  await until(() => asking() !== undefined && preview() !== null)
+  expect(preview()!.srcdoc).toContain('src="http')
+  await say(asking()!.contentWindow, { shadowsProbe: 'dropped' })
+  await until(() => preview()!.srcdoc.includes('Page index'))
+  expect(preview()!.getAttribute('sandbox')).toBe('allow-scripts allow-forms')
+  expect(preview()!.srcdoc).not.toContain('allow-same-origin')
+  // Nothing on the daemon is within the page's reach.
+  expect(/content="([^"]+)"/.exec(preview()!.srcdoc)![1]).not.toMatch(/http|'self'|\*/)
+  const inner = {} as Window
+  Object.defineProperty(preview()!, 'contentWindow', { value: { frames: [inner] } })
+  await say(inner, { shadowsMockup: { open: 'elsewhere.html' } })
+  await say(inner, { shadowsMockup: { open: 'two.html' } })
+  await until(() => preview()!.srcdoc.includes('Page two'))
+  expect(app.container.querySelector<HTMLSelectElement>('select[aria-label="Mockup page"]')!.value).toBe('two.html')
+})
+
 it('returns a stale design to the Planner that offered it', async () => {
   const table = answers()
   const base = '/api/projects/p1/mockups'

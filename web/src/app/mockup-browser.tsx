@@ -3,7 +3,7 @@ import { SendDesign } from './design-handoff'
 import { Nothing } from './home/section'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, CircleCheck, Info, Monitor, RotateCw, Smartphone, Tablet } from 'lucide-react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import {
@@ -15,6 +15,7 @@ import { threadQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from './error-line'
+import { framesDroppedQuery, inlinedPageQuery } from './mockup-inline'
 
 export function MockupBrowser({ projectId, screenId, designThreadId, selection, onSelect, parentId }: {
   projectId: string
@@ -110,24 +111,30 @@ function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenS
   const [opened, setOpened] = useState({ file: revision.entry_file, load: 0 })
   const [width, setWidth] = useState<keyof typeof widths>('Desktop')
   const frame = useRef<HTMLIFrameElement>(null)
-  const openScreen = useRef(onOpenScreen)
-  useEffect(() => { openScreen.current = onOpenScreen })
+  const { srcDoc, inlined, error } = useDesignFrame(projectId, revision, opened.file)
+  const pages = revision.files.filter(item => item.media_type === 'text/html' && !item.path.startsWith('source/'))
+  const open = (page: string) => {
+    setFile(page)
+    setOpened(before => ({ file: page, load: before.load + 1 }))
+  }
+  // A page we wrote in does not know its own name: it asks for another instead of going there.
+  const openPage = (page: string) => { if (inlined && pages.some(item => item.path === page)) open(page) }
+  const shown = (page: string) => { if (!inlined) setFile(page) }
+  const heard = useRef({ onOpenScreen, openPage, shown })
+  useEffect(() => { heard.current = { onOpenScreen, openPage, shown } })
   useEffect(() => {
     const hear = (event: MessageEvent) => {
       const told = event.data?.shadowsMockup
       const outer = frame.current?.contentWindow
       // Only this preview's inner frame is heard.
       if (!told || !outer || event.source !== outer.frames[0]) return
-      if (typeof told.screen === 'string') openScreen.current(told.screen.slice(0, 40))
-      if (typeof told.page === 'string') setFile(told.page || 'index.html')
+      if (typeof told.screen === 'string') heard.current.onOpenScreen(told.screen.slice(0, 40))
+      if (typeof told.page === 'string') heard.current.shown(told.page || 'index.html')
+      if (typeof told.open === 'string') heard.current.openPage(told.open)
     }
     window.addEventListener('message', hear)
     return () => window.removeEventListener('message', hear)
   }, [])
-  const open = (page: string) => {
-    setFile(page)
-    setOpened(before => ({ file: page, load: before.load + 1 }))
-  }
   const attempt = useRef<Attempt | null>(null)
   const approve = useMutation({
     mutationFn: () => {
@@ -147,7 +154,6 @@ function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenS
   const plannerId = parentId ?? design.data?.design_parent_thread_id
   const planner = useQuery({ ...threadQuery(plannerId ?? ''), enabled: stale && Boolean(plannerId) })
   const findingPlanner = (!parentId && design.isPending) || (plannerId && planner.isPending)
-  const pages = revision.files.filter(item => item.media_type === 'text/html' && !item.path.startsWith('source/'))
   const name = revision.screen_name ?? tr('common.screen', { screen_id: revision.screen_id })
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -187,6 +193,7 @@ function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenS
         {revision.approved_at && <SendDesign projectId={projectId} revision={revision} />}
       </div>
       {approve.error && <ErrorLine error={approve.error} />}
+      {error && <ErrorLine error={error} />}
       {stale && (
         <p className="text-sm">
           {tr('common.screenChangedDraftKept')}{' '}
@@ -202,9 +209,9 @@ function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenS
         </p>
       )}
       <div className="flex min-h-[max(30rem,76dvh)] flex-1 flex-col rounded-xl border border-border bg-muted/40 p-2 sm:p-3">
-        <iframe key={`${opened.file}:${opened.load}`} ref={frame} title={tr('common.mockupOfV', { name, revision: revision.revision })}
+        <iframe key={`${opened.file}:${opened.load}:${inlined}`} ref={frame} title={tr('common.mockupOfV', { name, revision: revision.revision })}
           sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"
-          srcDoc={frameDocument(mockupRoot(projectId, revision), mockupPageUrl(projectId, revision, opened.file))}
+          srcDoc={srcDoc}
           style={{ maxWidth: widths[width] }}
           className="mx-auto w-full flex-1 rounded-lg border border-border bg-white shadow-lg" />
       </div>
@@ -245,8 +252,6 @@ function About({ summary }: { summary: MockupRevision['summary'] }) {
   )
 }
 
-// A page's own policy cannot stop it from navigating itself away, but its embedder's can: this
-// outer document, which the design cannot change, lets the inner frame show this revision only.
 /** A Screen's approved design drawn small and still, for a map of screens; its name where there is none. */
 export function MockupThumb({ projectId, screenId, name, width }: { projectId: string; screenId: string; name: string; width: number }) {
   const list = useQuery(mockupsQuery(projectId, { screen_id: screenId, limit: 50 }))
@@ -257,17 +262,42 @@ export function MockupThumb({ projectId, screenId, name, width }: { projectId: s
       <span className="text-2xs">{list.isPending ? tr('common.loading') : list.data?.items.length ? tr('common.designNotApprovedYet') : tr('common.noDesignYet')}</span>
     </span>
   )
+  return <ThumbFrame projectId={projectId} revision={found} name={name} width={width} />
+}
+
+function ThumbFrame({ projectId, revision, name, width }: { projectId: string; revision: MockupRevision; name: string; width: number }) {
+  const { srcDoc, inlined } = useDesignFrame(projectId, revision, revision.entry_file)
   return (
-    <iframe title={tr('common.designOf', { name })} tabIndex={-1} aria-hidden sandbox="" referrerPolicy="no-referrer" loading="lazy"
-      srcDoc={frameDocument(mockupRoot(projectId, found), mockupPageUrl(projectId, found, found.entry_file))}
+    <iframe key={String(inlined)} title={tr('common.designOf', { name })} tabIndex={-1} aria-hidden sandbox="" referrerPolicy="no-referrer" loading="lazy"
+      srcDoc={srcDoc}
       style={{ transform: `scale(${width / 1100})` }}
       className="pointer-events-none absolute top-0 left-0 h-[900px] w-[1100px] origin-top-left border-0 bg-white" />
   )
 }
 
-function frameDocument(root: string, page: string) {
+/** The page from the daemon, or written into the frame where the browser drops the frame's requests. */
+function useDesignFrame(projectId: string, revision: MockupRevision, page: string) {
+  const dropped = useQuery(framesDroppedQuery(projectId, revision)).data === true
+  const written = useQuery({ ...inlinedPageQuery(projectId, revision, page), enabled: dropped })
+  const inlined = dropped && written.data !== undefined
+  const srcDoc = useMemo(() => inlined
+    ? frameDocument(WRITTEN, `srcdoc="${written.data.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`)
+    : frameDocument(`frame-src ${mockupRoot(projectId, revision)}; style-src 'unsafe-inline'`,
+        `src="${mockupPageUrl(projectId, revision, page)}"`),
+  [inlined, written.data, projectId, revision, page])
+  return { srcDoc, inlined, error: written.error }
+}
+
+// A written page lives under this policy too: what Core allows a design, without its own address.
+const WRITTEN = `script-src data: blob: 'unsafe-inline' 'unsafe-eval'; style-src data: 'unsafe-inline';
+  img-src data: blob:; font-src data:; media-src data: blob:; connect-src data: blob:; worker-src blob:;
+  frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`
+
+// A page's own policy cannot stop it from navigating itself away, but its embedder's can: this
+// outer document, which the design cannot change, lets the inner frame show this revision only.
+function frameDocument(policy: string, page: string) {
   return `<!doctype html><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${root}; style-src 'unsafe-inline'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${policy}">
     <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style>
-    <iframe title="Design" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" src="${page}"></iframe>`
+    <iframe title="Design" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" ${page}></iframe>`
 }
