@@ -64,14 +64,14 @@ function ElementLink({ projectId, id, kind, name }: { projectId: string; id: str
   if (kind !== 'table' && kind !== 'screen') {
     return (
       <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'analysis' }} className={link}>
-        {id} · {kind} · <span dir="auto">{name}</span>
+        {id} · {word(kind)} · <span dir="auto">{name}</span>
       </Link>
     )
   }
   return (
     <Link to="/projects/$projectId/state" params={{ projectId }}
       search={{ view: kind === 'table' ? 'tables' : 'screens', element: id }} className={link}>
-      {id} · {kind} · <span dir="auto">{name}</span>
+      {id} · {word(kind)} · <span dir="auto">{name}</span>
     </Link>
   )
 }

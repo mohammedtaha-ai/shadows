@@ -1,5 +1,5 @@
 // One job: the command lines Shadows runs agents on: which are ready, why one is not, and what is left of the account's limits.
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
@@ -27,7 +27,7 @@ export function ClisSection() {
                 {harness.available ? tr('settings.ready') : tr('settings.notReady')}
               </span>
             </div>
-            {harness.reason !== null && <p className="text-sm text-muted-foreground">{harness.reason}</p>}
+            {harness.reason !== null && <p className="text-sm text-muted-foreground">{said(harness.reason)}</p>}
             {harness.initial_mode !== null && <p className="text-xs text-muted-foreground">{tr('settings.newConversationsStartInMode', { harness: modeLabel(harness, harness.initial_mode) })}</p>}
             {harness.limits !== null && <LimitBars limits={toLimits(harness.limits)} now={now} />}
             {(harness.kind === 'claude-code' || harness.kind === 'codex') && <Link to="/extensions" search={{ cli: harness.kind }}

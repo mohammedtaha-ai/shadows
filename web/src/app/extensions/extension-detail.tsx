@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CircleCheck, LockKeyhole, Package } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -138,7 +138,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
       </section>
 
       {/* Core's detail reason is the item's own, or else the access rule's, which the access controls show beside the rule. */}
-      {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{shown.reason}</p>}
+      {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{said(shown.reason)}</p>}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-xs">
         {facts.map(([label, value]) => (

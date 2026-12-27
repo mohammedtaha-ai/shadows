@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   designerExtensionsQuery,
@@ -69,7 +69,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
         </div>
       ))}
       {extensions.data?.unsupported.map(item => (
-        <p key={item.id} className="text-xs text-muted-foreground">{item.name} · {item.reason}</p>
+        <p key={item.id} className="text-xs text-muted-foreground">{item.name} · {said(item.reason ?? '')}</p>
       ))}
       <Button type="button" variant="link" onClick={() => openLibrary()}>{tr('projectSettings.addToDesignerLibrary')}</Button>
     </section>

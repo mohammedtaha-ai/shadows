@@ -1,4 +1,4 @@
-import { tr, word } from '@/i18n'
+import { said, tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Flower, Layers } from 'lucide-react'
 import { type CSSProperties, useRef, useState } from 'react'
@@ -107,7 +107,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       <span className="rounded-[7px] border border-border bg-card px-2 py-[3px] text-[11px] text-muted-foreground"><bdi>{projectName}</bdi> · {provider}</span>
     </div>
     <p className="text-xs text-muted-foreground">{tr('extensions.changesApplyAtTheNextSessionRunning', { provider })}</p>
-    {data.reason && <p className="text-xs">{data.reason}</p>}
+    {data.reason && <p className="text-xs">{said(data.reason)}</p>}
     {stale.map(s => <div key={s.role} className="flex flex-wrap items-center gap-3 border-b border-border py-3.5 break-all">
       <RoleMark role={s.role} />
       <p className="min-w-0 flex-1 text-[13px] font-semibold">{tr('extensions.savedRevision', { labels: labels[s.role], item_revision: s.item_revision })}</p>
@@ -134,7 +134,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
               setMessage('')
             }} />
         </label> : <p className="text-[13px] font-semibold">{labels[r.role]} · {r.scope === 'provider' ? tr('extensions.managedBy', { provider }) : r.scope === 'built_in' ? tr('extensions.builtIn') : tr('extensions.unavailable')}</p>}
-        <p className="text-xs text-muted-foreground">{r.reason} {tr('extensions.effectiveAccess', { effective: word(r.effective), applies: word(r.applies) })}</p>
+        <p className="text-xs text-muted-foreground">{said(r.reason ?? '')} {tr('extensions.effectiveAccess', { effective: word(r.effective), applies: word(r.applies) })}</p>
         </div>
       </div>
     })}

@@ -1,4 +1,4 @@
-import { tr, word } from '@/i18n'
+import { said, tr, word } from '@/i18n'
 import { ChevronDown } from 'lucide-react'
 import type { ProjectRole } from '@/api/conversation-roles'
 import { Button } from '@/components/ui/button'
@@ -15,8 +15,8 @@ export function RolePicker({ role, roles, harness, onPick }: {
   const forCli = (item: typeof options[number]) =>
     item.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
   return <DropdownMenu>
-    <DropdownMenuTrigger render={<Button variant="outline" size="sm" title={tr('conversation.agentRole')} aria-label={selected?.label ?? role} disabled={!options.length} />}>
-      <RoleIcon role={role} label={selected?.label ?? role} iconKey={selected?.icon_key} tone={selected?.tone} />
+    <DropdownMenuTrigger render={<Button variant="outline" size="sm" title={tr('conversation.agentRole')} aria-label={word(selected?.label ?? role)} disabled={!options.length} />}>
+      <RoleIcon role={role} label={word(selected?.label ?? role)} iconKey={selected?.icon_key} tone={selected?.tone} />
       {selected ? word(selected.label) : role === 'planner' ? tr('conversation.planner') : role}
       <ChevronDown aria-hidden />
     </DropdownMenuTrigger>
@@ -27,7 +27,7 @@ export function RolePicker({ role, roles, harness, onPick }: {
           return <DropdownMenuRadioItem key={item.id} value={item.id} disabled={!choice?.available}>
             <RoleIcon role={item.id} label={word(item.label)} iconKey={item.icon_key} tone={item.tone} />
             <span>{word(item.label)}
-              {!choice?.available && <span className="block whitespace-normal text-xs">{choice?.reason ?? tr('conversation.unavailableForThisCli')}</span>}
+              {!choice?.available && <span className="block whitespace-normal text-xs">{choice?.reason ? said(choice.reason) : tr('conversation.unavailableForThisCli')}</span>}
             </span>
           </DropdownMenuRadioItem>
         })}

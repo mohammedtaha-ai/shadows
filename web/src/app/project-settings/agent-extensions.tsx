@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
@@ -34,7 +34,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     r.item.key === s.item_key && r.item.revision === s.item_revision && r.enabled && r.scope === 'agent'))
   const visible = plugin ? [plugin, ...children(plugin.item.key)] : [...plugins, ...standalone]
   const reasons = new Map<string, number>()
-  for (const r of visible) if (r.reason) reasons.set(r.reason, (reasons.get(r.reason) ?? 0) + 1)
+  for (const r of visible) if (r.reason) reasons.set(said(r.reason), (reasons.get(said(r.reason)) ?? 0) + 1)
   const shared = [...reasons].filter(([, n]) => n > 1)
   const pending = retry?.expected_profile === data?.profile_id ? retry : undefined
   const disabled = busy || !!pending || access.isFetching
@@ -74,7 +74,8 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
   }
 
   function row(r: Rule) {
-    const {item, enabled, scope, reason} = r
+    const {item, enabled, scope} = r
+    const reason = r.reason ? said(r.reason) : null
     const group = item.kind === 'plugin'
     const list = group ? children(item.key) : []
     const blocked = legacy.some(s => s.item_key === item.key || s.item_key === item.parent_key ||
@@ -119,7 +120,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     {access.isPending && <p role="status" className="text-xs">{tr('projectSettings.loadingAccess')}</p>}
     {access.error && <><ErrorLine error={access.error} /><Button size="sm" variant="outline" onClick={() => void access.refetch()}>{tr('projectSettings.retryAccess')}</Button></>}
     {data && <>
-      {data.reason && <p role="status" className="text-xs text-muted-foreground">{data.reason}</p>}
+      {data.reason && <p role="status" className="text-xs text-muted-foreground">{said(data.reason)}</p>}
       {message && <p role="status" className="text-xs">{message}</p>}
       {pending && <Button size="sm" disabled={busy}
         onClick={() => void save(pending)}>{tr('projectSettings.retrySave')}</Button>}

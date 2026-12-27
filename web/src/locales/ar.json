@@ -2751,7 +2751,20 @@
     "uncommitted changes inside the task's writes: {{paths}}": "تغييرات غير محفوظة في commit ضمن ما تكتبه المهمة: {{paths}}",
     "the task's required files do not exist: {{paths}}": "الملفات التي تحتاجها المهمة غير موجودة: {{paths}}",
     "Plan v{{version}} approved by the Planner at your request": "اعتمد المخطِّط الخطة v{{version}} بطلبك",
-    "Plan v{{version}} approved": "اعتُمدت الخطة v{{version}}"
+    "Plan v{{version}} approved": "اعتُمدت الخطة v{{version}}",
+    "CLI unavailable": "أداة CLI غير متاحة",
+    "The plan changed after this offer. Ask the Planner for a fresh offer.": "تغيّرت الخطة بعد هذا العرض. اطلب من المخطِّط عرضاً جديداً.",
+    "Ask the Planner for a fresh offer.": "اطلب من المخطِّط عرضاً جديداً.",
+    "Grant the plugin before choosing its skills.": "اسمح بالملحق قبل اختيار مهاراته.",
+    "Component inventory could not be verified.": "تعذّر التحقق من قائمة المكوّنات.",
+    "Plugins are disabled for the managed Codex designer.": "الملحقات معطّلة لمصمّم Codex الذي يديره Shadows.",
+    "Could not confirm the change. Check installed state.": "تعذّر تأكيد التغيير. تحقق مما هو مثبّت.",
+    "Check the configured CLI and refresh.": "تحقق من أداة CLI المضبوطة ثم حدّث.",
+    "This catalog is not supported by the configured CLI.": "أداة CLI المضبوطة لا تدعم هذا الدليل.",
+    "The harness does not support image prompts": "هذه الأداة لا تقبل الصور في الرسائل",
+    "The pull request is not open yet.": "لم يُفتح طلب السحب بعد.",
+    "Start Shadows with --codex and --codex-home to use Codex": "شغّل Shadows مع ‎--codex و‎--codex-home لاستخدام Codex",
+    "Coming later": "يأتي لاحقاً"
   },
   "settings": {
     "agentsModels": "الوكلاء والنماذج",

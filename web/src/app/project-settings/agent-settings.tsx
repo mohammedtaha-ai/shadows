@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
@@ -89,7 +89,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
             type="button"
             aria-pressed={chosen === id}
             disabled={!supported(id)}
-            title={startable(id) ? undefined : entries(id).find(h => h.reason)?.reason ?? undefined}
+            title={startable(id) ? undefined : said(entries(id).find(h => h.reason)?.reason ?? '') || undefined}
             onClick={() => change({ cli: id })}
             className={cn(
               'rounded-md border px-3 py-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
