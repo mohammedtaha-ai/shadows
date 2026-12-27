@@ -15,12 +15,13 @@ use shadows_core::testing::acp;
 use shadows_core::{
     AcceptanceItem, Attempt, AttemptState, ContractSource, ContractTarget, ContractUse,
     ContractValue, FileAction, FileWork, Operation, PlanOp, ProducedOutput, SendTurn, SymbolKind,
-    SymbolWork, TaskContent, TaskContract, ThreadEntry, ThreadEntryKind, ThreadId, WorkflowId,
+    SymbolWork, TaskContent, TaskContract, ThreadId, WorkflowId,
 };
 
 use crate::app;
 use crate::listening;
 use crate::live;
+use crate::live::called;
 use crate::plan;
 
 const GO_MOD: &str = "module example.com/demo\n\ngo 1.21\n";
@@ -61,6 +62,16 @@ async fn live_a_codex_executor_commits_only_its_writes() {
         )
         .await
         .unwrap();
+    // This fixture checks a commit in world.root. A Claude grant cannot
+    // authorize the newly selected Codex executor in this temporary repo.
+    shadows_core::testing::allow_direct_for(
+        &app.core,
+        &app.project,
+        (&workflow, 1, 1),
+        "codex",
+        "shout.go",
+    )
+    .await;
     let attempt = runs
         .start("start-codex".into(), &workflow, 1, 1)
         .await
@@ -440,12 +451,6 @@ fn banner() -> TaskContent {
     go_task(2, "banner.go", "Banner", behavior, uses)
 }
 
-fn called(entries: &[ThreadEntry], tool: &str) -> bool {
-    entries
-        .iter()
-        .any(|e| e.kind == ThreadEntryKind::ToolCall && format!("{e:?}").contains(tool))
-}
-
 /// Starts the code service as the daemon does and waits, for up to two
 /// minutes, until gopls answers `findReferences` on Hello: the test app starts
 /// no worker, and a cold gopls can take longer than a live executor's turn.
@@ -594,13 +599,25 @@ async fn conflict_reaches_the_planner(codex: bool) {
     assert_eq!(now.state, AttemptState::Stopped, "{now:?}");
     assert!(now.commit.is_none(), "{now:?}");
     println!("live conflict stop: reason={:?}", now.reason);
-    let settled = app
-        .core
-        .runs()
-        .conflict(&attempt.id)
-        .await
-        .unwrap()
-        .unwrap();
+    // The stop is recorded before asynchronous workspace cleanup releases
+    // the scope. Require both outcomes, as in the core conflict tests.
+    let settled = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        loop {
+            let state = app
+                .core
+                .runs()
+                .conflict(&attempt.id)
+                .await
+                .unwrap()
+                .unwrap();
+            if !state.scope_held {
+                break state;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("stopped executor released the conflict scope");
     assert!(!settled.scope_held, "{settled:?}");
     assert_eq!(
         format!("{:?}", settled.delivery),

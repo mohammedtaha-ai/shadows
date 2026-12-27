@@ -122,7 +122,19 @@ pub async fn test_app_on(
     mcp_url: &str,
     adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
 ) -> App {
-    assemble_on(dir, config, mcp_url, true, adapter).await
+    // Live projects must not contain daemon data or the isolated worktrees
+    // created beside the database. Keep the two lifetimes independent.
+    let data = tempfile::tempdir().unwrap();
+    assemble_at(
+        (dir, data.path()),
+        config,
+        mcp_url,
+        true,
+        adapter,
+        Default::default(),
+    )
+    .await
+    .owning(data)
 }
 
 async fn assemble(dir: &Path, config: SessionsConfig, mcp_url: &str, roadmap: bool) -> App {
@@ -159,7 +171,18 @@ pub(super) async fn assemble_profiles(
     adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
     profiles: shadows_core::NativeProfiles,
 ) -> App {
-    let db = dir.join("s.sqlite3");
+    assemble_at((dir, dir), config, mcp_url, roadmap, adapter, profiles).await
+}
+
+async fn assemble_at(
+    (dir, data): (&Path, &Path),
+    config: SessionsConfig,
+    mcp_url: &str,
+    roadmap: bool,
+    adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
+    profiles: shadows_core::NativeProfiles,
+) -> App {
+    let db = data.join("s.sqlite3");
     let storage = Arc::new(Storage::open(&db).await.unwrap());
     let (runtime, _report) = shadows_core::AppCore::runtime_for_tests(storage.clone())
         .await

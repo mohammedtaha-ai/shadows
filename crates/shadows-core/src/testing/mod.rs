@@ -62,6 +62,24 @@ pub async fn allow_direct(
     project: &crate::ProjectId,
     (workflow, version, task): (&crate::WorkflowId, i64, u32),
 ) {
+    allow_direct_for(
+        core,
+        project,
+        (workflow, version, task),
+        "claude-code",
+        "**",
+    )
+    .await;
+}
+
+/// A grant for the selected test executor, limited to a single task and path.
+pub async fn allow_direct_for(
+    core: &AppCore,
+    project: &crate::ProjectId,
+    (workflow, version, task): (&crate::WorkflowId, i64, u32),
+    agent: &str,
+    path: &str,
+) {
     let command = format!("direct-{}", crate::PlanId::generate());
     let request = core_workspaces::DirectRequest {
         project_id: project.clone(),
@@ -70,8 +88,8 @@ pub async fn allow_direct(
             version,
             task,
         },
-        agent: "claude-code".into(),
-        paths: vec!["**".into()],
+        agent: agent.into(),
+        paths: vec![path.into()],
         ends_at: None,
     };
     let allowed = core.workspaces().grant_direct(command, request).await;

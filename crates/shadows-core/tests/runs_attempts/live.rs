@@ -75,9 +75,13 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
     )
     .unwrap();
     let adapter = ClaudeAdapter::new(
-        r"C:\Program Files\nodejs\node.exe".into(),
+        std::env::var_os("SHADOWS_NODE_PATH")
+            .expect("set SHADOWS_NODE_PATH for live tests")
+            .into(),
         launcher,
-        r"C:\Users\Mohammed\.local\bin\claude.exe".into(),
+        std::env::var_os("SHADOWS_HARNESS_PATH")
+            .expect("set SHADOWS_HARNESS_PATH for live tests")
+            .into(),
         ADAPTER_VERSION.into(),
         CLAUDE_VERSION.into(),
     );
@@ -606,18 +610,35 @@ async fn live_a_stopped_executors_files_come_back() {
             SUBSCRIPTION_MODEL,
             "save-1",
             5,
-            "Create web/resume.txt with one line: started. Do not commit. Then run sleep 90.",
+            "Use the Write tool to create web/resume.txt with one line: started. \
+             Never create it through a shell command. Do not commit. After Write finishes, \
+             send a short progress message saying the file was written. Then use Bash \
+             only to run sleep 90.",
         )
         .await;
     let file = f.root.join(path);
-    for _ in 0..1200 {
-        if std::fs::read_to_string(&file).is_ok_and(|s| s.trim() == "started")
-            || f.state_of(&first).await.state != AttemptState::Running
-        {
-            break;
+    // Saving only moves files attributable to completed edit calls. A file
+    // appearing on disk can precede the adapter's completion event.
+    tokio::time::timeout(Duration::from_secs(120), async {
+        loop {
+            let entries = f.entries_of(&first.thread_id).await;
+            if entries.iter().any(|entry| {
+                entry.kind == ThreadEntryKind::ToolCall
+                    && entry.card.as_ref().is_some_and(|card| {
+                        card["wrote"]
+                            .as_array()
+                            .is_some_and(|paths| paths.iter().any(|p| p == path))
+                    })
+            }) {
+                break;
+            }
+            assert_eq!(f.state_of(&first).await.state, AttemptState::Running);
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    })
+    .await
+    .expect("no completed edit of web/resume.txt");
+    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), "started");
     let stopped = f.core.runs().stop(&first.id).await.unwrap();
     assert_eq!(stopped.state, AttemptState::Stopped, "{:?}", stopped.reason);
     super::saved_work::freed(&f, &first.id).await;
