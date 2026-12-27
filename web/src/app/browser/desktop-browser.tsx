@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import {
   ArrowLeft, ArrowRight, Bot, Camera, ExternalLink, Globe, MonitorSmartphone, MousePointer2, Plus, RotateCw, X,
@@ -17,25 +18,25 @@ import { useBrowser } from './use-browser'
 import { usePlacement } from './use-placement'
 
 const DEVICES = [
-  { id: 'fit', label: 'Fit the panel', width: null },
-  { id: 'phone', label: 'Phone', width: 390 },
-  { id: 'tablet', label: 'Tablet', width: 820 },
-  { id: 'desktop', label: 'Desktop', width: 1280 },
+  { id: 'fit', label: tr('browser.fitThePanel'), width: null },
+  { id: 'phone', label: tr('browser.phone'), width: 390 },
+  { id: 'tablet', label: tr('browser.tablet'), width: 820 },
+  { id: 'desktop', label: tr('browser.desktop'), width: 1280 },
 ] as const
 type Device = (typeof DEVICES)[number]['id']
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2]
 
 const PROBLEMS: Record<string, string> = {
-  browser_address_invalid: 'Only web addresses open here.',
-  browser_address_own: 'That is Shadows itself. It does not open inside its own browser.',
-  browser_tabs_full: 'Close a tab first: twelve are open.',
-  browser_picture_failed: 'The page gave no picture. Try again when it has loaded.',
-  browser_tab_gone: 'That tab is closed.',
-  no_message_box: 'Open a conversation first: marks and pictures go into its message box.',
+  browser_address_invalid: tr('browser.onlyWebAddressesOpenHere'),
+  browser_address_own: tr('browser.thatIsShadowsItselfItDoesNot'),
+  browser_tabs_full: tr('browser.closeATabFirstTwelveAreOpen'),
+  browser_picture_failed: tr('browser.thePageGaveNoPictureTryAgain'),
+  browser_tab_gone: tr('browser.thatTabIsClosed'),
+  no_message_box: tr('browser.openAConversationFirstMarksAndPictures'),
 }
 const problemText = (reason: unknown) => {
   const code = reason instanceof Error ? reason.message : String(reason)
-  return PROBLEMS[code] ?? 'The page could not do that. Try again.'
+  return PROBLEMS[code] ?? tr('browser.thePageCouldNotDoThatTry')
 }
 
 /** The shell's colours for what is drawn over the page, so both read as one. */
@@ -133,9 +134,9 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
           onClose={id => attempt(browser.act(id, 'close'))} onNew={() => setStarting(true)} />
       )}
       <div className="flex shrink-0 items-center gap-0.5 border-b border-border/70 px-2 py-1.5">
-        <Tool label="Back" disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft /></Tool>
-        <Tool label="Forward" disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight /></Tool>
-        <Tool label={active?.loading ? 'Stop' : 'Reload'} disabled={start}
+        <Tool label={tr('browser.back')} disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft /></Tool>
+        <Tool label={tr('browser.forward')} disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight /></Tool>
+        <Tool label={active?.loading ? tr('browser.stop') : tr('browser.reload')} disabled={start}
           onClick={() => active && attempt(browser.act(active.id, active.loading ? 'stop' : 'reload'))}>{active?.loading ? <X /> : <RotateCw />}</Tool>
         <Address key={start ? 'new' : active.id} url={start ? '' : active.url} loading={!start && active.loading} focus={start}
           onGo={typed => {
@@ -145,14 +146,14 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
             setStarting(false)
             attempt(browser.open(address))
           }} />
-        <Tool label={markingHere ? 'Stop marking (Esc)' : 'Mark the page (Ctrl+Shift+S)'} disabled={start} pressed={markingHere}
+        <Tool label={markingHere ? tr('browser.stopMarkingEsc') : tr('browser.markThePageCtrlShiftS')} disabled={start} pressed={markingHere}
           onClick={() => { if (activeId !== undefined) toggleMarks(activeId, markingHere) }}><MousePointer2 /></Tool>
-        <Tool label="Picture of the page to the chat" disabled={start || taking} onClick={() => void picture()}><Camera /></Tool>
+        <Tool label={tr('browser.pictureOfThePageToTheChat')} disabled={start || taking} onClick={() => void picture()}><Camera /></Tool>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Size and zoom" disabled={start} />}><MonitorSmartphone /></DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={tr('browser.sizeAndZoom')} disabled={start} />}><MonitorSmartphone /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Page width</DropdownMenuLabel>
+              <DropdownMenuLabel>{tr('browser.pageWidth')}</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={device} onValueChange={(next: Device) => setDevice(next)}>
                 {DEVICES.map(entry => (
                   <DropdownMenuRadioItem key={entry.id} value={entry.id}>
@@ -162,22 +163,22 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Zoom</DropdownMenuLabel>
+              <DropdownMenuLabel>{tr('browser.zoom')}</DropdownMenuLabel>
               <div className="flex items-center gap-1 px-1 pb-1">
-                <Button variant="ghost" size="icon-sm" aria-label="Zoom out" disabled={width !== null || zoom === ZOOMS[0]}
+                <Button variant="ghost" size="icon-sm" aria-label={tr('browser.zoomOut')} disabled={width !== null || zoom === ZOOMS[0]}
                   onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) - 1])}>−</Button>
-                <span className="flex-1 text-center text-xs tabular-nums">{width === null ? `${Math.round(zoom * 100)}%` : 'Fits the width'}</span>
-                <Button variant="ghost" size="icon-sm" aria-label="Zoom in" disabled={width !== null || zoom === ZOOMS.at(-1)}
+                <span className="flex-1 text-center text-xs tabular-nums">{width === null ? `${Math.round(zoom * 100)}%` : tr('browser.fitsTheWidth')}</span>
+                <Button variant="ghost" size="icon-sm" aria-label={tr('browser.zoomIn')} disabled={width !== null || zoom === ZOOMS.at(-1)}
                   onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) + 1])}>+</Button>
               </div>
             </DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => active && attempt(openExternal(active.url))}><ExternalLink /> Open in my browser</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => active && attempt(openExternal(active.url))}><ExternalLink /> {tr('browser.openInMyBrowser')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       {(problem !== null || view?.notice === 'download') && (
         <p role="status" className="flex shrink-0 items-center gap-2 border-b border-border/70 bg-accent/40 px-3 py-1.5 text-xs">
-          {problem ?? 'Downloads stay out of this browser. Open the page in your own to save the file.'}
+          {problem ?? tr('browser.downloadsStayOutOfThisBrowserOpen')}
         </p>
       )}
       <div ref={place} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -212,7 +213,7 @@ function Address({ url, loading, focus, onGo }: { url: string; loading: boolean;
       setTyped(null)
       box.current?.blur()
     }}>
-      <input ref={box} aria-label="Address" dir="ltr" spellCheck={false} autoCapitalize="off" placeholder="Search or enter an address"
+      <input ref={box} aria-label={tr('browser.address')} dir="ltr" spellCheck={false} autoCapitalize="off" placeholder={tr('browser.searchOrEnterAnAddress')}
         value={typed ?? url} onChange={event => setTyped(event.target.value)}
         onFocus={event => event.target.select()} onBlur={() => setTyped(null)}
         onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setTyped(null); box.current?.blur() } }}
@@ -227,10 +228,10 @@ function Tabs({ view, starting, onShow, onClose, onNew }: {
 }) {
   return (
     <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
-      <div role="tablist" aria-label="Pages" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <div role="tablist" aria-label={tr('browser.pages')} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
         {view.tabs.map(tab => <PageTab key={tab.id} tab={tab} active={!starting && tab.id === view.active} onShow={onShow} onClose={onClose} />)}
       </div>
-      <Button variant="ghost" size="icon-xs" aria-label="New page" aria-pressed={starting} onClick={onNew}><Plus /></Button>
+      <Button variant="ghost" size="icon-xs" aria-label={tr('browser.newPage')} aria-pressed={starting} onClick={onNew}><Plus /></Button>
     </div>
   )
 }
@@ -244,7 +245,7 @@ function PageTab({ tab, active, onShow, onClose }: { tab: BrowserTab; active: bo
         <Globe aria-hidden className={cn('size-3 shrink-0', tab.loading && 'animate-pulse text-accent-line motion-reduce:animate-none')} />
         <span dir="auto" className="truncate">{name}</span>
       </button>
-      <button type="button" aria-label={`Close ${name}`} onClick={() => onClose(tab.id)}
+      <button type="button" aria-label={tr('browser.close', { name })} onClick={() => onClose(tab.id)}
         className="mx-0.5 grid size-4 shrink-0 place-items-center rounded opacity-0 outline-none group-hover/page:opacity-70 hover:bg-background/60 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50">
         <X className="size-2.5" aria-hidden />
       </button>
@@ -257,18 +258,18 @@ function Start({ agent }: { agent?: BrowserView['agent'] }) {
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><Globe className="size-5" aria-hidden /></span>
       <div className="max-w-xs space-y-1">
-        <h3 className="text-sm font-medium">Open a page beside the conversation</h3>
-        <p className="text-xs text-muted-foreground">Type your running app's address, such as localhost:5173, or search the web. Mark any part of a page to talk about it.</p>
+        <h3 className="text-sm font-medium">{tr('browser.openAPageBesideTheConversation')}</h3>
+        <p className="text-xs text-muted-foreground">{tr('browser.typeYourRunningAppsAddressSuchAs')}</p>
       </div>
-      <p className="max-w-xs text-xs text-faint-foreground">{agent === 'own' ? AGENT_OWN : 'An agent with the Playwright add-on works in these same pages while they are open.'}</p>
+      <p className="max-w-xs text-xs text-faint-foreground">{agent === 'own' ? AGENT_OWN : tr('browser.anAgentWithThePlaywrightAddOn')}</p>
     </div>
   )
 }
 
-const AGENT_OWN = 'On this system the agent uses a browser of its own: these pages are only yours.'
+const AGENT_OWN = tr('browser.onThisSystemTheAgentUsesA')
 const AGENT: Record<BrowserView['agent'], string> = {
-  shared: 'Agents with the Playwright add-on work in these pages.',
-  off: 'Connecting agents to these pages…',
+  shared: tr('browser.agentsWithThePlaywrightAddOnWork'),
+  off: tr('browser.connectingAgentsToThesePages'),
   own: AGENT_OWN,
 }
 function AgentLine({ agent }: { agent: BrowserView['agent'] }) {

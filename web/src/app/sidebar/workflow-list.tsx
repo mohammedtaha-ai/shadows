@@ -1,4 +1,5 @@
 // One job: a project's plans by name, under the Plan pages.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { FileCheck2, FilePen } from 'lucide-react'
@@ -23,12 +24,12 @@ export function WorkflowList({ projectId, selected }: { projectId: string; selec
   return (
     <div className="mt-1 border-t border-sidebar-border/60 pt-1">
       {error !== null && <div className="px-2 py-1"><ErrorLine error={error} /></div>}
-      {isPending && <SkeletonContent label="Loading plans…" className="px-2" />}
+      {isPending && <SkeletonContent label={tr('shell.loadingPlans')} className="px-2" />}
       {plans !== undefined && plans.length === 0 && (
-        <p className="px-2 py-1 text-xs text-faint-foreground">No plans yet. Ask the Planner for a plan in a conversation.</p>
+        <p className="px-2 py-1 text-xs text-faint-foreground">{tr('shell.noPlansYetAskThePlannerFor')}</p>
       )}
       {rows(activePlans)}
-      {archivedPlans.length > 0 && <NavFold quiet label="Archived plans" count={archivedPlans.length} open={archivedPlans.some(plan => plan.id === selected)}>
+      {archivedPlans.length > 0 && <NavFold quiet label={tr('shell.archivedPlans')} count={archivedPlans.length} open={archivedPlans.some(plan => plan.id === selected)}>
         {rows(archivedPlans)}
       </NavFold>}
     </div>

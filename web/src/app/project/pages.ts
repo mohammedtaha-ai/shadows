@@ -1,5 +1,6 @@
 // One job: a project's pages — what each is called, what it is for and where it lives. The sidebar,
 // the breadcrumb, the command palette and the page's own heading all read this one list.
+import { tr } from '@/i18n'
 import {
   BookOpenText, Compass, Component, FileSearch, Flag, Gavel, Image, ListTodo, type LucideIcon, Map, PanelsTopLeft, Route,
   Ruler, ScrollText, Table2, Target,
@@ -27,38 +28,38 @@ export interface ProjectPageGroup {
 }
 
 export const PAGE_GROUPS: readonly ProjectPageGroup[] = [
-  { id: 'design', label: 'Analysis & Design', pages: [
-    { id: 'intake', label: 'Existing code', icon: BookOpenText, about: 'What was here before Shadows, read once so plans start from what is true.',
+  { id: 'design', label: tr('project.analysisDesign'), pages: [
+    { id: 'intake', label: tr('project.existingCode'), icon: BookOpenText, about: tr('project.whatWasHereBeforeShadowsReadOnce'),
       address: { to: '/projects/$projectId/intake' } },
-    { id: 'vision', label: 'Vision', icon: Target, about: 'What the project is for, who it serves and what it must not do.',
+    { id: 'vision', label: tr('project.vision'), icon: Target, about: tr('project.whatTheProjectIsForWhoIt'),
       address: { to: '/projects/$projectId/workspace', search: { view: 'vision' } } },
-    { id: 'analysis', label: 'Analysis', icon: Compass, about: 'Technologies, flows, tables, screens and identity: what is agreed and what is still open.',
+    { id: 'analysis', label: tr('project.analysis'), icon: Compass, about: tr('project.technologiesFlowsTablesScreensAndIdentity'),
       address: { to: '/projects/$projectId/workspace', search: { view: 'analysis' } } },
-    { id: 'decisions', label: 'Decisions', icon: Gavel, about: 'What was settled, and why.',
+    { id: 'decisions', label: tr('project.decisions'), icon: Gavel, about: tr('project.whatWasSettledAndWhy'),
       address: { to: '/projects/$projectId/workspace', search: { view: 'decisions' } } },
-    { id: 'screens', label: 'Screens', icon: PanelsTopLeft, about: 'Every screen, how it is reached and what it shows.',
+    { id: 'screens', label: tr('project.screens'), icon: PanelsTopLeft, about: tr('project.everyScreenHowItIsReachedAnd'),
       address: { to: '/projects/$projectId/state', search: { view: 'screens' } } },
-    { id: 'mockups', label: 'Mockups', icon: Image, about: 'What the Designer drew, revision by revision.',
+    { id: 'mockups', label: tr('project.mockups'), icon: Image, about: tr('project.whatTheDesignerDrewRevisionByRevision'),
       address: { to: '/projects/$projectId/state', search: { view: 'mockups' } } },
-    { id: 'tables', label: 'Tables', icon: Table2, about: 'The data the project keeps and how it is related.',
+    { id: 'tables', label: tr('project.tables'), icon: Table2, about: tr('project.theDataTheProjectKeepsAndHow'),
       address: { to: '/projects/$projectId/state', search: { view: 'tables' } } },
-    { id: 'contracts', label: 'Contracts', icon: ScrollText, about: 'What the parts promise each other over the API.',
+    { id: 'contracts', label: tr('project.contracts'), icon: ScrollText, about: tr('project.whatThePartsPromiseEachOtherOver'),
       address: { to: '/projects/$projectId/agreements' } },
-    { id: 'standards', label: 'Structure', icon: Ruler, about: 'How the code is divided, and which piece may use which.',
+    { id: 'standards', label: tr('project.structure'), icon: Ruler, about: tr('project.howTheCodeIsDividedAndWhich'),
       address: { to: '/projects/$projectId/workspace', search: { view: 'standards' } } },
-    { id: 'state', label: 'State', icon: Component, about: 'What is built, part by part, and what is missing.',
+    { id: 'state', label: tr('project.state'), icon: Component, about: tr('project.whatIsBuiltPartByPartAnd'),
       address: { to: '/projects/$projectId/state', search: { view: 'state' } } },
-    { id: 'where', label: 'Find in code', icon: FileSearch, about: 'Ask where something is done: its file, its owner and the task that made it.',
+    { id: 'where', label: tr('project.findInCode'), icon: FileSearch, about: tr('project.askWhereSomethingIsDoneItsFile'),
       address: { to: '/projects/$projectId/state', search: { view: 'where' } } },
   ] },
-  { id: 'plan', label: 'Plan', pages: [
-    { id: 'roadmap', label: 'Roadmap', icon: Flag, about: 'The outcomes ahead, in order.',
+  { id: 'plan', label: tr('project.plan'), pages: [
+    { id: 'roadmap', label: tr('project.roadmap'), icon: Flag, about: tr('project.theOutcomesAheadInOrder'),
       address: { to: '/projects/$projectId/workspace', search: { view: 'roadmap' } } },
-    { id: 'tasks', label: 'Tasks', icon: ListTodo, about: 'Every task of the open plans and how far it is.',
+    { id: 'tasks', label: tr('project.tasks'), icon: ListTodo, about: tr('project.everyTaskOfTheOpenPlansAnd'),
       address: { to: '/projects/$projectId/tasks' } },
-    { id: 'plans', label: 'All plans', icon: Route, about: 'Each plan at its latest version, archived ones included.',
+    { id: 'plans', label: tr('project.allPlans'), icon: Route, about: tr('project.eachPlanAtItsLatestVersionArchived'),
       address: { to: '/projects/$projectId/workspace', search: { view: 'plans' } } },
-    { id: 'plan-map', label: 'Plan map', icon: Map, about: 'How the plans depend on each other.',
+    { id: 'plan-map', label: tr('project.planMap'), icon: Map, about: tr('project.howThePlansDependOnEachOther'),
       address: { to: '/projects/$projectId/map' } },
   ] },
 ]

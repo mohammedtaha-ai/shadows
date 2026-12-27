@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { cn } from 'cn'
@@ -30,7 +31,7 @@ export function TaskGroupView({ data, selected }: NodeProps<TaskGroupNode>) {
 
 export function BoundaryNodeView({ data }: NodeProps<BoundaryNode>) {
   return <div className="flex h-full w-full items-center justify-center rounded-full border border-border bg-background text-2xs text-faint-foreground">
-    {data.event === 'start' ? 'Start' : 'Complete'}
+    {data.event === 'start' ? tr('workflows.start') : tr('workflows.complete')}
     <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0" />
     <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0" />
   </div>
@@ -44,16 +45,16 @@ export function PhaseNodeView({ data, selected }: NodeProps<PhaseNode>) {
         data.foreign ? 'cursor-pointer border-dashed border-muted-foreground/60' : 'border-accent-line/30',
         selected && 'ring-2 ring-accent-line', data.broken && 'border-destructive')}>
       <span dir="auto" className="font-mono text-2xs text-accent-line">
-        {endpoint ? `${taskLabel(endpoint.task)} · P${endpoint.phase_number}` : 'Missing phase'}
+        {endpoint ? `${taskLabel(endpoint.task)} · P${endpoint.phase_number}` : tr('workflows.missingPhase')}
       </span>
       <p dir="auto" className="mt-1 truncate text-sm font-semibold" title={endpoint?.title}>
-        {endpoint?.title ?? 'Unavailable dependency'}
+        {endpoint?.title ?? tr('workflows.unavailableDependency')}
       </p>
       <p dir="auto" className="mt-1 line-clamp-2 text-xs text-muted-foreground">
         {data.broken ?? data.phase?.goal ?? `${endpoint?.plan_title} · v${endpoint?.version}`}
       </p>
       {data.phase && <p dir="auto" className="mt-1 truncate text-2xs text-faint-foreground">
-        Acceptance {data.phase.acceptance.join(', ') || '—'}
+        {tr('workflows.acceptance', { acceptance: data.phase.acceptance.join(', ') || '—' })}
       </p>}
       <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0" />
       <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0" />

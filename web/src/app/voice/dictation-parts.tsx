@@ -1,4 +1,5 @@
 // One job: what a person presses and reads while dictating.
+import { Rich, tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Square, X } from 'lucide-react'
 import { useState } from 'react'
@@ -22,20 +23,20 @@ export function DictationStrip({ phase, level, problem, onSend, onClose }: {
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent-line/35 bg-accent/10 px-3 py-2 text-sm">
       {phase === 'recording' && <LevelMeter level={level} />}
       <span role="status" className="min-w-48 flex-1">
-        {phase === 'opening' && 'Opening the microphone…'}
-        {phase === 'recording' && 'Listening… press the square to stop, Esc to cancel.'}
-        {phase === 'writing' && 'Writing down what you said…'}
+        {phase === 'opening' && tr('voice.openingTheMicrophone')}
+        {phase === 'recording' && tr('voice.listeningPressTheSquareToStopEsc')}
+        {phase === 'writing' && tr('voice.writingDownWhatYouSaid')}
         {phase === 'idle' && problem}
       </span>
-      {phase === 'recording' && onSend !== null && <Button type="button" size="sm" onClick={onSend}>Stop and send</Button>}
-      <Button type="button" size="icon-sm" variant="ghost" aria-label={phase === 'idle' ? 'Dismiss' : 'Cancel'} onClick={onClose}>
+      {phase === 'recording' && onSend !== null && <Button type="button" size="sm" onClick={onSend}>{tr('voice.stopAndSend')}</Button>}
+      <Button type="button" size="icon-sm" variant="ghost" aria-label={phase === 'idle' ? tr('voice.dismiss') : tr('voice.cancel')} onClick={onClose}>
         <X aria-hidden />
       </Button>
     </div>
   )
 }
 
-export function MicButton({ phase, label = 'Speak your message', onStart, onStop }: {
+export function MicButton({ phase, label = tr('voice.speakYourMessage'), onStart, onStop }: {
   phase: Phase
   label?: string
   onStart: () => void
@@ -53,17 +54,17 @@ export function MicButton({ phase, label = 'Speak your message', onStart, onStop
           <Mic aria-hidden />
         </PopoverTrigger>
         <PopoverContent side="top" align="end" className="space-y-2">
-          <p className="font-medium">No speech provider yet</p>
-          <p className="text-muted-foreground">Two easy ways: paste a Groq key, or run a local server with <code dir="ltr" className="font-mono text-xs">uv run scripts/local-voice.py</code></p>
-          <Button type="button" size="sm" onClick={() => { setExplaining(false); void client.invalidateQueries({ queryKey: speechQuery.queryKey }); openSettings('voice') }}>Set up voice</Button>
+          <p className="font-medium">{tr('voice.noSpeechProviderYet')}</p>
+          <p className="text-muted-foreground"><Rich text="voice.twoEasyWaysPasteAGroqKey" parts={{ code: <code dir="ltr" className="font-mono text-xs" /> }} /></p>
+          <Button type="button" size="sm" onClick={() => { setExplaining(false); void client.invalidateQueries({ queryKey: speechQuery.queryKey }); openSettings('voice') }}>{tr('voice.setUpVoice')}</Button>
         </PopoverContent>
       </Popover>
     )
   }
   return (
     <Button type="button" size="icon" variant={recording ? 'destructive' : 'ghost'} className="rounded-xl"
-      aria-label={recording ? 'Stop recording' : label} aria-pressed={recording}
-      title={recording ? 'Stop recording' : label}
+      aria-label={recording ? tr('voice.stopRecording') : label} aria-pressed={recording}
+      title={recording ? tr('voice.stopRecording') : label}
       disabled={phase === 'opening' || phase === 'writing'}
       onClick={recording ? onStop : onStart}>
       {recording ? <Square aria-hidden className="fill-current" /> : <Mic aria-hidden />}

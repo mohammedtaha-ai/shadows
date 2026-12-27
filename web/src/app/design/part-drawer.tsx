@@ -1,4 +1,5 @@
 // One job: the part form in a drawer at the side of whatever shows the part.
+import { Rich, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { partQuery } from '@/api/design'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -18,9 +19,9 @@ export function PartDrawer({ projectId, partId, inside, places, onClose }: {
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
       <DialogContent className="top-0 right-0 left-auto flex h-dvh max-w-full translate-x-0 translate-y-0 flex-col gap-3 rounded-none p-4 sm:max-w-lg">
-        <DialogTitle>{partId === undefined ? 'New part' : <>Edit <bdi>{part.data?.part.content.title}</bdi></>}</DialogTitle>
+        <DialogTitle>{partId === undefined ? tr('design.newPart') : <><Rich text="design.edit3" parts={{ bdi: <bdi>{part.data?.part.content.title}</bdi> }} /></>}</DialogTitle>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {partId !== undefined && part.isPending && <SkeletonContent label="Loading part…" layout="form" />}
+          {partId !== undefined && part.isPending && <SkeletonContent label={tr('design.loadingPart')} layout="form" />}
           {part.error && <ErrorLine error={part.error} />}
           {partId === undefined
             ? <PartEditor projectId={projectId} places={places} inside={inside} onCreated={onClose} />

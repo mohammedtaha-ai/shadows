@@ -1,4 +1,5 @@
 // One job: what another page says of the intake: the offer, or where it stands with the way to it.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, BookOpenText } from 'lucide-react'
@@ -6,16 +7,16 @@ import { intakeQuery, type Intake } from '@/api/intake'
 import { rowClass, Rows } from '../home/section'
 import { Left } from './after'
 import { IntakeOffer } from './offer'
-import { many, read } from './words'
+import { read } from './words'
 
 function said(view: Intake): string | null {
   switch (view.state) {
-    case 'reading': return `Reading your project: ${read(view)} of ${many(view.areas.length, 'area')} read`
-    case 'stopped': return `Reading is stopped at ${read(view)} of ${many(view.areas.length, 'area')}`
-    case 'report': return 'Your project is read. The Planner is writing the report'
-    case 'choice': return 'The report is ready: choose what happens with the structure'
-    case 'recording': return 'Writing down what was read'
-    case 'skipped': return 'The existing code was not read'
+    case 'reading': return tr('intake.readingYourProjectOfRead', { view: read(view), count: tr('intake.areas', { count: view.areas.length }) })
+    case 'stopped': return tr('intake.readingIsStoppedAtOf', { view: read(view), count: tr('intake.areas', { count: view.areas.length }) })
+    case 'report': return tr('intake.yourProjectIsReadThePlannerIs')
+    case 'choice': return tr('intake.theReportIsReadyChooseWhatHappens')
+    case 'recording': return tr('intake.writingDownWhatWasRead')
+    case 'skipped': return tr('intake.theExistingCodeWasNotRead')
     default: return null
   }
 }

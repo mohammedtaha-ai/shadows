@@ -2,6 +2,7 @@
 // row of buttons under every message. A refused fork's reason is not hidden
 // with them.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { GitBranch } from 'lucide-react'
@@ -71,8 +72,8 @@ export function MessageActions({
             size="icon-xs"
             disabled={fork.isPending}
             onClick={() => startFork(forkPoint)}
-            aria-label="Fork"
-            title="Fork into a new conversation from here"
+            aria-label={tr('conversation.fork')}
+            title={tr('conversation.forkIntoANewConversationFromHere')}
           >
             <GitBranch />
           </Button>

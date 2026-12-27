@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -34,7 +35,7 @@ export function CatalogSearch({ value, label, placeholder, onChange }: { value: 
       {typed !== '' && (
         <button
           type="button"
-          aria-label="Clear search"
+          aria-label={tr('extensions.clearSearch')}
           onClick={() => { setTyped(''); onChange('') }}
           className="absolute right-2 rounded p-1 text-faint-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >

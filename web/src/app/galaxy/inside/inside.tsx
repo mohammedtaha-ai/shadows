@@ -1,4 +1,5 @@
 // One job: the 2D form of the project: the whole of it, one part, or one thing in a part.
+import { tr } from '@/i18n'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { partQuery, standardsQuery, type PartContent } from '@/api/design'
@@ -66,7 +67,7 @@ export function Inside({ projectId, model, scope, width, selected, filter, onSel
   }
   const error = details.error ?? state.error ?? standards.error ?? elements.error
   if (details.pending || state.isPending || standards.isPending || elements.isPending) {
-    return <div className="p-6"><SkeletonContent label="Drawing the inside…" layout="graph" /></div>
+    return <div className="p-6"><SkeletonContent label={tr('galaxy.drawingTheInside')} layout="graph" /></div>
   }
   return (
     <DrawnContext value={drawn}>
@@ -74,7 +75,7 @@ export function Inside({ projectId, model, scope, width, selected, filter, onSel
       {error && <div className="px-3"><ErrorLine error={error} /></div>}
       <div className="min-h-0 flex-1">
         {drawing
-          ? <Canvas key={node.id} drawing={drawing} label={`Inside of ${node.title}`} />
+          ? <Canvas key={node.id} drawing={drawing} label={tr('galaxy.insideOf', { node: node.title })} />
           : <Detail key={node.id} model={model} node={node} elements={facts.elements} />}
       </div>
       </div>

@@ -1,3 +1,4 @@
+import { Rich, formatNumber, tr, word } from '@/i18n'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Globe, Laptop, Package, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -15,14 +16,14 @@ import { ErrorLine } from '../error-line'
 
 /** What each non-ready page status means for the person, in the order Core defines them. */
 const STATUS_LINE: Record<Exclude<NativePage['status'], 'ready'>, (cli: string) => string> = {
-  unavailable: cli => `${cli} is not available on this computer.`,
-  timeout: cli => `${cli} did not answer in time.`,
-  unsupported: cli => `This version of ${cli} cannot list extensions.`,
-  setup_required: cli => `${cli} needs setup before it can list extensions.`,
-  invalid_output: cli => `${cli} gave a list Shadows could not read.`,
+  unavailable: cli => tr('extensions.isNotAvailableOnThisComputer', { cli }),
+  timeout: cli => tr('extensions.didNotAnswerInTime', { cli }),
+  unsupported: cli => tr('extensions.thisVersionOfCannotListExtensions', { cli }),
+  setup_required: cli => tr('extensions.needsSetupBeforeItCanListExtensions', { cli }),
+  invalid_output: cli => tr('extensions.gaveAListShadowsCouldNotRead', { cli }),
 }
 
-const HEADING: Record<NativeTab, string> = { marketplace: 'All extensions', installed: 'Installed plugins', skills: 'Skills', mcp: 'MCP servers' }
+const HEADING: Record<NativeTab, string> = { marketplace: tr('extensions.allExtensions'), installed: tr('extensions.installedPlugins'), skills: tr('extensions.skills'), mcp: tr('extensions.mcpServers') }
 
 /** A local pictogram per kind, tinted from the theme. Provider copy never supplies an image. */
 const PICTURE: Record<NativeItem['kind'], { Icon: typeof Package; tone: string }> = {
@@ -74,13 +75,13 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
     try {
       await refreshNativePages(queryClient, cli, tab, q, scope)
     } catch (error) {
-      setRefreshError(error instanceof Error ? error : new Error('Refresh failed.'))
+      setRefreshError(error instanceof Error ? error : new Error(tr('extensions.refreshFailed')))
     } finally {
       setRefreshingKey(current => current === listKey ? null : current)
     }
   }
 
-  const loading = <CatalogSkeleton label={`Loading ${name} extensions…`} />
+  const loading = <CatalogSkeleton label={tr('extensions.loadingExtensions', { name })} />
   if (pages.isPending) return loading
 
   if (pages.error !== null && pages.data === undefined) {
@@ -90,7 +91,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
       <div className="space-y-3">
         <ErrorLine error={pages.error} />
         <Button type="button" variant="outline" size="sm" disabled={pages.isFetching} onClick={() => { void (expired ? refresh() : pages.refetch()) }}>
-          {expired ? 'Start over' : 'Retry'}
+          {expired ? tr('extensions.startOver') : tr('extensions.retry')}
         </Button>
       </div>
     )
@@ -108,7 +109,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
   const maker = cli === 'codex' ? 'OpenAI' : 'Anthropic'
   // An opened marketplace keeps the title and owner line its section showed.
   const openedMarket = scope === undefined ? undefined : first.marketplaces.find(market => market.name === scope.marketplace)
-  const heading = searching ? 'Search results' : scope !== undefined ? (openedMarket === undefined ? scope.marketplace : sectionTitle(openedMarket)) : HEADING[tab]
+  const heading = searching ? tr('extensions.searchResults') : scope !== undefined ? (openedMarket === undefined ? scope.marketplace : sectionTitle(openedMarket)) : HEADING[tab]
   // Rows of one name are told apart by what differs: their marketplace's source when they come from
   // different marketplaces, and the scope of an install when one plugin is installed twice.
   const namesakes = new Map<string, NativeItem[]>()
@@ -129,9 +130,9 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
       <div className="space-y-3" role="status">
         <p className="text-sm">{STATUS_LINE[first.status](name)}</p>
         {first.reason != null && <p dir="auto" className="text-xs text-muted-foreground">{first.reason}</p>}
-        <p className="text-xs text-faint-foreground">The other command line keeps working.</p>
+        <p className="text-xs text-faint-foreground">{tr('extensions.theOtherCommandLineKeepsWorking')}</p>
         <Button type="button" variant="outline" size="sm" disabled={refreshing} onClick={() => { void refresh() }}>
-          {first.status === 'timeout' ? 'Retry' : 'Refresh'}
+          {first.status === 'timeout' ? tr('extensions.retry') : tr('extensions.refresh')}
         </Button>
         {refreshError !== null && <ErrorLine error={refreshError} />}
       </div>
@@ -146,7 +147,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Refresh list"
+            aria-label={tr('extensions.refreshList')}
             aria-busy={spinning}
             className="text-muted-foreground data-disabled:opacity-60 pointer-coarse:size-11"
             disabled={spinning || pages.isFetching}
@@ -156,11 +157,11 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
             <RefreshCw aria-hidden className={cn(spinning && 'motion-safe:animate-spin')} />
           </Button>
         } />
-        <TooltipContent side="bottom">Refresh list</TooltipContent>
+        <TooltipContent side="bottom">{tr('extensions.refreshList')}</TooltipContent>
       </Tooltip>
       {onAgentAccess !== undefined && (
         <Button type="button" variant="ghost" size="sm" className="text-accent-line" onClick={onAgentAccess}>
-          Agent access
+          {tr('extensions.agentAccess')}
           <ArrowRight aria-hidden />
         </Button>
       )}
@@ -172,7 +173,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
       {featured !== undefined && <Featured item={featured} onOpen={onOpen} />}
       {first.stale && (
         <p role="status" className="mb-3 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
-          This is the last list Shadows saved. Refresh to read {name} again.
+          {tr('extensions.thisIsTheLastListShadowsSaved', { name })}
         </p>
       )}
       {refreshError !== null && <ErrorLine error={refreshError} />}
@@ -183,7 +184,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
           {scope !== undefined && (
             <Button type="button" variant="ghost" size="sm" className="-ml-2 mb-2 text-accent-line" onClick={() => onOpenMarketplace(null)}>
               <ArrowLeft aria-hidden />
-              All marketplaces
+              {tr('extensions.allMarketplaces')}
             </Button>
           )}
           <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
@@ -200,13 +201,13 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
         <div role="status" className="space-y-2 py-9 text-center">
           {q.trim() === ''
             ? <>
-              <h3 className="text-base font-semibold">{tab === 'installed' ? 'No plugins installed' : 'Nothing listed'}</h3>
-              <p className="text-xs text-muted-foreground">{tab === 'installed' ? `Nothing is installed in ${name} yet.` : `${name} lists no ${tab === 'skills' ? 'skills' : tab === 'mcp' ? 'MCP servers' : 'extensions'}.`}</p>
+              <h3 className="text-base font-semibold">{tab === 'installed' ? tr('extensions.noPluginsInstalled') : tr('extensions.nothingListed')}</h3>
+              <p className="text-xs text-muted-foreground">{tab === 'installed' ? tr('extensions.nothingIsInstalledInYet', { name }) : tab === 'skills' ? tr('extensions.listsNoSkills', { name }) : tab === 'mcp' ? tr('extensions.listsNoMcp', { name }) : tr('extensions.listsNoExtensions', { name })}</p>
             </>
             : <>
-              <h3 className="text-base font-semibold">No matching extensions</h3>
-              <p className="text-xs text-muted-foreground">No extensions match <span dir="auto" className="font-medium">{q.trim()}</span>.</p>
-              <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onClear}>Clear search</Button>
+              <h3 className="text-base font-semibold">{tr('extensions.noMatchingExtensions')}</h3>
+              <p className="text-xs text-muted-foreground"><Rich text="extensions.noExtensionsMatch" values={{ q: q.trim() }} parts={{ span: <span dir="auto" className="font-medium" /> }} /></p>
+              <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onClear}>{tr('extensions.clearSearch')}</Button>
             </>}
         </div>
       ) : (
@@ -222,25 +223,25 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
       {/* The sections read their own first rows; only a single list pages on. */}
       {!sectioned && pages.hasNextPage && (
         <Button type="button" variant="outline" size="sm" className="mt-4" disabled={pages.isFetchingNextPage} onClick={() => { void pages.fetchNextPage() }}>
-          {pages.error !== null ? 'Retry loading more' : 'Load more'}
+          {pages.error !== null ? tr('extensions.retryLoadingMore') : tr('extensions.loadMore')}
         </Button>
       )}
     </div>
   )
 }
 
-const SCOPE: Record<NativeItem['scope'], string> = { user: 'User', project: 'Project', local: 'Local', profile: 'Profile', unknown: 'Unknown' }
+const SCOPE: Record<NativeItem['scope'], string> = { user: tr('extensions.user'), project: tr('extensions.project'), local: tr('extensions.local'), profile: tr('extensions.profile'), unknown: tr('extensions.unknown') }
 
 /** A row's marketplace as its tag: the source Core gives it, or a local (or unlisted) marketplace's own name. */
 function sourceTag(name: string, market: NativeMarketplace | undefined): string {
-  return market?.source === 'official' ? 'Official' : market?.source === 'directory' ? 'Directory' : name
+  return market?.source === 'official' ? tr('extensions.official') : market?.source === 'directory' ? tr('extensions.directory') : name
 }
 
 const OWNER: Record<NativeMarketplace['source'], { Icon: typeof Package; line: (maker: string) => string }> = {
-  official: { Icon: ShieldCheck, line: maker => `From ${maker}` },
-  directory: { Icon: Globe, line: maker => `Listed by ${maker} · built by others` },
-  local: { Icon: Laptop, line: maker => `Not from ${maker}` },
-  builtin: { Icon: Package, line: maker => `Built in by ${maker}` },
+  official: { Icon: ShieldCheck, line: maker => tr('extensions.from', { maker }) },
+  directory: { Icon: Globe, line: maker => tr('extensions.listedByBuiltByOthers', { maker }) },
+  local: { Icon: Laptop, line: maker => tr('extensions.notFrom', { maker }) },
+  builtin: { Icon: Package, line: maker => tr('extensions.builtInBy', { maker }) },
 }
 
 /** Who stands behind a marketplace, with its pictogram: the maker's own, listed by the maker, or added on this computer. */
@@ -256,14 +257,14 @@ function OwnerLine({ market, maker }: { market: Pick<NativeMarketplace, 'source'
 
 /** A marketplace's title: what its section is, or a local one's own name. */
 function sectionTitle(market: NativeMarketplace): string {
-  return market.source === 'official' ? 'Most installed' : market.source === 'directory' ? 'Plugin directory' : market.name
+  return market.source === 'official' ? tr('extensions.mostInstalled') : market.source === 'directory' ? tr('extensions.pluginDirectory') : market.name
 }
 
 /** Its name, Core's total, and the order Core reads it in. */
 function sectionLine(market: NativeMarketplace, name: string): string {
-  const total = `${market.available.toLocaleString('en-US')} plugins`
-  if (market.source === 'official') return `${market.name} · ${total} · ordered by installs ${name} reports`
-  if (market.source === 'directory') return `${market.name} · ${total} · A–Z, ${name} reports no ranking here`
+  const total = tr('extensions.pluginsTotal', { total: formatNumber(market.available) })
+  if (market.source === 'official') return tr('extensions.orderedByInstallsReports', { market: market.name, total, name })
+  if (market.source === 'directory') return tr('extensions.aZReportsNoRankingHere', { market: market.name, total, name })
   return `${total} · A–Z`
 }
 
@@ -284,8 +285,8 @@ function Sections({ cli, name, maker, marketplaces, tools, onOpen, onShowAll }: 
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <OwnerLine market={{ source: 'local' }} maker={maker} />
-              <h2 id="local-marketplaces" className="mb-0.5 text-base font-semibold">On this computer</h2>
-              <p className="text-xs text-muted-foreground">Marketplaces you added with {name}</p>
+              <h2 id="local-marketplaces" className="mb-0.5 text-base font-semibold">{tr('extensions.onThisComputer')}</h2>
+              <p className="text-xs text-muted-foreground">{tr('extensions.marketplacesYouAddedWith', { name })}</p>
             </div>
             {ranked.length === 0 && tools}
           </div>
@@ -299,7 +300,7 @@ function Sections({ cli, name, maker, marketplaces, tools, onOpen, onShowAll }: 
                 >
                   <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-[11px] border border-border text-muted-foreground"><Laptop className="size-[18px]" /></span>
                   <b dir="auto" className="min-w-0 flex-1 text-sm font-semibold break-words">{market.name}</b>
-                  <span className="shrink-0 text-xs text-faint-foreground">{market.installed} installed</span>
+                  <span className="shrink-0 text-xs text-faint-foreground">{tr('extensions.installed', { installed: market.installed })}</span>
                 </button>
               </li>
             ))}
@@ -317,7 +318,7 @@ function Section({ cli, name, maker, market, tools, onOpen, onShowAll }: {
   const ranked = market.source === 'official'
   const listing: NativeListing = ranked ? { marketplace: market.name, order: 'installs' } : { marketplace: market.name }
   const rows = useQuery(nativeSectionQuery(cli, listing))
-  const total = market.available.toLocaleString('en-US')
+  const total = formatNumber(market.available)
   const items = rows.data?.items.slice(0, SECTION_ROWS)
   return (
     <section aria-labelledby={`section-${market.name}`} className="mt-[30px] first:mt-0">
@@ -330,13 +331,13 @@ function Section({ cli, name, maker, market, tools, onOpen, onShowAll }: {
         <div className="flex shrink-0 flex-col items-end justify-between gap-1 self-stretch">
           {tools}
           <Button type="button" variant="ghost" size="sm" className="font-semibold text-accent-line" onClick={() => onShowAll(listing)}>
-            Show all {total}
+            {tr('extensions.showAll', { total })}
             <ArrowRight aria-hidden />
           </Button>
         </div>
       </div>
       {rows.isPending ? (
-        <div role="status" aria-label={`Loading ${market.name}…`} aria-busy="true" className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
+        <div role="status" aria-label={tr('extensions.loading', { market: market.name })} aria-busy="true" className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
           {Array.from({ length: 4 }, (_, index) => (
             <div key={index} className="flex items-center gap-2 border-b border-border px-[3px] py-[13px]">
               <Skeleton className="size-[39px] shrink-0 rounded-xl" />
@@ -347,7 +348,7 @@ function Section({ cli, name, maker, market, tools, onOpen, onShowAll }: {
       ) : rows.error !== null && items === undefined ? (
         <div className="space-y-2">
           <ErrorLine error={rows.error} />
-          <Button type="button" variant="outline" size="sm" onClick={() => { void rows.refetch() }}>Retry</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => { void rows.refetch() }}>{tr('extensions.retry')}</Button>
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
@@ -392,7 +393,7 @@ function CatalogSkeleton({ label }: { label: string }) {
 function Featured({ item, onOpen }: { item: NativeItem; onOpen: (key: string) => void }) {
   return (
     <section
-      aria-label="Featured"
+      aria-label={tr('extensions.featured')}
       className="relative isolate mb-5 overflow-hidden rounded-2xl px-4 py-4 text-white shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--palette-accent-line)_30%,transparent)] @md:px-[22px] @md:py-5 bg-[radial-gradient(ellipse_at_82%_109%,color-mix(in_srgb,var(--palette-accent-line)_55%,transparent)_0,transparent_56%),linear-gradient(110deg,color-mix(in_srgb,var(--palette-accent)_22%,#0d0820)_5%,color-mix(in_srgb,var(--palette-accent)_45%,#0d0820)_65%,color-mix(in_srgb,var(--palette-accent)_55%,#0d0820))]"
     >
       <div aria-hidden className="absolute inset-0 -z-20 bg-[radial-gradient(color-mix(in_srgb,var(--palette-accent-line)_35%,transparent)_0.9px,transparent_1px)] bg-size-[15px_15px] mask-[linear-gradient(90deg,transparent_24%,black_95%)]" />
@@ -414,7 +415,7 @@ function Featured({ item, onOpen }: { item: NativeItem; onOpen: (key: string) =>
       </div>
       <p className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[1.5px] text-white/75 uppercase">
         <Sparkles aria-hidden className="size-3.5" />
-        Featured {item.kind === 'mcp' ? 'MCP server' : item.kind}
+        {item.kind === 'mcp' ? tr('extensions.featuredMcp') : item.kind === 'skill' ? tr('extensions.featuredSkill') : tr('extensions.featuredPlugin')}
       </p>
       <h2 dir="auto" className="mt-1 mb-0.5 text-xl font-semibold tracking-[-0.5px] break-words @md:text-[23px]">{item.name}</h2>
       <p dir="auto" className="max-w-[72%] text-xs text-white/85 @md:max-w-[64%] @md:text-[13px]">{item.description}</p>
@@ -424,7 +425,7 @@ function Featured({ item, onOpen }: { item: NativeItem; onOpen: (key: string) =>
         onClick={() => onOpen(item.key)}
         className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#f4efff] px-3 py-[7px] text-xs font-semibold text-[#2b154f] outline-none hover:bg-[#ded0ff] focus-visible:ring-3 focus-visible:ring-white/60"
       >
-        {item.installed ? 'Manage' : 'View'} {item.kind === 'mcp' ? 'MCP server' : item.kind}
+        {item.installed ? tr('extensions.manage') : tr('extensions.view')} {item.kind === 'mcp' ? tr('extensions.mcpServer') : word(item.kind)}
         <ArrowUpRight aria-hidden className="size-4" />
       </button>
     </section>
@@ -432,12 +433,11 @@ function Featured({ item, onOpen }: { item: NativeItem; onOpen: (key: string) =>
 }
 
 /** Provider copy is text only: no markup, no remote image. The name opens the extension; the side action opens the same review. */
-const INSTALLS = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
 /** What Core knows of an item's reach or maker, as it gave it: an install count and a GitHub publisher. */
 function reachLine(item: NativeItem): string | null {
   const parts = [
-    item.install_count == null ? null : `${INSTALLS.format(item.install_count)} ${item.install_count === 1 ? 'install' : 'installs'}`,
+    item.install_count == null ? null : tr('extensions.installs', { count: item.install_count, installs: formatNumber(item.install_count, { notation: 'compact', maximumFractionDigits: 1 }) }),
     item.publisher == null ? null : `github · ${item.publisher}`,
   ].filter(part => part !== null)
   return parts.length === 0 ? null : parts.join(' · ')
@@ -449,7 +449,7 @@ export function ItemRow({ item, onOpen, detail = false, tags = [] }: {
   tags?: string[]
 }) {
   const reach = detail ? reachLine(item) : null
-  const action = item.installed ? `Manage ${item.name}` : item.kind === 'plugin' ? `Review installation of ${item.name}` : undefined
+  const action = item.installed ? tr('extensions.manage2', { item: item.name }) : item.kind === 'plugin' ? tr('extensions.reviewInstallationOf', { item: item.name }) : undefined
   return (
     <>
       <button

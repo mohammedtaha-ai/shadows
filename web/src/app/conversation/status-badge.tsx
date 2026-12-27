@@ -1,6 +1,7 @@
 // One job: the conversation's turn status as a badge — running, or how the
 // latest turn ended.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { LoaderCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -22,34 +23,34 @@ function look(running: Turn | null, latest: Turn | null): Look | null {
   if (running !== null) {
     if (running.stopRequested) {
       return {
-        text: 'Stopping',
+        text: tr('conversation.stopping2'),
         spinning: true,
         className: 'border border-warning/40 bg-warning/15 text-warning',
         dot: 'bg-warning',
       }
     }
-    const text = running.status === 'Pending' ? 'Starting' : 'Running'
+    const text = running.status === 'Pending' ? tr('conversation.starting') : tr('conversation.running')
     return { text, spinning: true, className: RUNNING, dot: 'bg-success' }
   }
   switch (latest?.status) {
     case 'Completed':
       return {
-        text: 'Completed',
+        text: tr('conversation.completed'),
         spinning: false,
         className: 'border border-accent-line/35 bg-accent-softer/90 text-secondary-foreground',
         dot: 'bg-accent-line',
       }
     case 'Failed':
       return {
-        text: 'Failed',
+        text: tr('conversation.failed'),
         spinning: false,
         className: 'border border-destructive-border bg-destructive/15 text-destructive-foreground',
         dot: 'bg-destructive',
       }
     case 'Cancelled':
-      return { text: 'Stopped', spinning: false, className: QUIET }
+      return { text: tr('conversation.stopped'), spinning: false, className: QUIET }
     case 'Interrupted':
-      return { text: 'Interrupted', spinning: false, className: QUIET }
+      return { text: tr('conversation.interrupted'), spinning: false, className: QUIET }
     default:
       return null
   }

@@ -1,3 +1,4 @@
+import { Rich, tr } from '@/i18n'
 import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
@@ -20,7 +21,7 @@ function snapshot(entry:ThreadEntry): RoadmapProposal | null {
   return card as unknown as RoadmapProposal
 }
 
-const titles = {first:'First roadmap',add:'Add outcome',change:'Change outcome',remove:'Remove outcome'}
+const titles = {first:tr('design.firstRoadmap'),add:tr('design.addOutcome'),change:tr('design.changeOutcome'),remove:tr('design.removeOutcome')}
 
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
 export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
@@ -37,10 +38,10 @@ export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
   >
     <h3 className="font-semibold text-foreground">{titles[proposed.action]}</h3>
     {proposed.old && <section
-      aria-label="Current outcome"
+      aria-label={tr('design.currentOutcome')}
       className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"
     >
-      <h4>{proposed.action==='remove' ? 'Outcome to remove' : 'Current outcome'}</h4>
+      <h4>{proposed.action==='remove' ? tr('design.outcomeToRemove') : tr('design.currentOutcome')}</h4>
       <OutcomeText content={proposed.old} />
     </section>}
     {proposed.action==='change' && proposed.outcomes[0]
@@ -53,7 +54,7 @@ export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
         first={proposed.action==='first'}
       />
     )}
-    {actions ?? <ProposalApproval approval={approval} buttonLabel="Approve roadmap" textClass="text-sm" />}
+    {actions ?? <ProposalApproval approval={approval} buttonLabel={tr('design.approveRoadmap')} textClass="text-sm" />}
   </article>
 }
 
@@ -61,7 +62,7 @@ function OutcomeText({content}: {content:OutcomeContent}) {
   return <>
     <p dir="auto" className="font-medium text-foreground">{content.title}</p>
     <p dir="auto" className="whitespace-pre-wrap">{content.intended_result}</p>
-    {(content.built_from?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground">Already works. Read from: <bdi dir="ltr" className="break-all font-mono">{content.built_from!.join(', ')}</bdi></p>}
+    {(content.built_from?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground"><Rich text="design.alreadyWorksReadFrom2" values={{ built_from: content.built_from!.join(', ') }} parts={{ bdi: <bdi dir="ltr" className="break-all font-mono" /> }} /></p>}
     {content.acceptance.length>0 && <ul className="list-disc ps-5 text-sm text-muted-foreground">
       {content.acceptance.map((a,i) => <li key={i} dir="auto">{a}</li>)}</ul>}
   </>
@@ -71,7 +72,7 @@ function MoveLine({projectId,parent}: {projectId:string;parent:string | null}) {
   const target = useQuery({...outcomeQuery(projectId,parent ?? ''),enabled:parent!==null})
   return (
     <p role="note" dir="auto" className="text-sm font-medium">
-      {parent===null ? 'Moves to the top level' : `Moves under: ${target.data?.outcome.content.title ?? parent}`}
+      {parent===null ? tr('design.movesToTheTopLevel') : tr('design.movesUnder', { content: target.data?.outcome.content.title ?? parent })}
     </p>
   )
 }
@@ -87,7 +88,7 @@ function OutcomeTree({outcomes,projectId,first,parent=null,depth=0}: {
   return <ul className="space-y-3 border-l border-accent-line/25 pl-3">{outcomes.filter(o => !first || (o.parent_key ?? null)===parent)
     .map(o => <li key={o.key} className="space-y-2">
       <OutcomeText content={o.content} />
-      <section aria-label="Referenced parts" className="text-sm"><h5>Parts</h5>
+      <section aria-label={tr('design.referencedParts')} className="text-sm"><h5>{tr('design.parts')}</h5>
         <ul className="list-disc ps-5">
           {o.parts.map(p => <PartTitle key={p} projectId={projectId} partId={p} />)}
         </ul>

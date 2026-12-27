@@ -1,4 +1,5 @@
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { Crosshair, X } from 'lucide-react'
 import type { PlanTask } from '@/api/workflows'
@@ -30,7 +31,7 @@ export function FocusChip({ pointed, onClear }: { pointed: PointedTask; onClear:
       <button
         type="button"
         onClick={onClear}
-        aria-label="Remove focus"
+        aria-label={tr('conversation.removeFocus')}
         className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <X className="size-3" />

@@ -1,4 +1,5 @@
 // One job: the button that reads one reply aloud, and stops it.
+import { tr } from '@/i18n'
 import { useQueryClient } from '@tanstack/react-query'
 import { Square, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,7 +10,7 @@ export function ReadAloud({ id, text }: { id: string; text: string }) {
   const client = useQueryClient()
   const speaking = useSpeaking()
   const mine = speaking.owner === id
-  const label = mine ? 'Stop reading' : 'Read aloud'
+  const label = mine ? tr('voice.stopReading') : tr('voice.readAloud')
   return (
     <>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={label} title={label} aria-pressed={mine}

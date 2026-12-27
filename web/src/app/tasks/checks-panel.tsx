@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { type Confirmation, attemptChecksQuery } from '@/api/runs'
@@ -9,9 +10,9 @@ import { ErrorLine } from '../error-line'
 export function ChecksPanel({ attemptId, projectId }: { attemptId: string; projectId: string }) {
   const query = useQuery(attemptChecksQuery(attemptId, projectId))
   const result = query.data
-  return <section aria-label="Checks" className="space-y-2 border-t border-border pt-3">
-    <h3 className="text-sm font-semibold">Checks</h3>
-    {result === undefined ? query.error === null && <SkeletonContent label="Reading the checks…" layout="detail" /> : <>
+  return <section aria-label={tr('tasks.checks')} className="space-y-2 border-t border-border pt-3">
+    <h3 className="text-sm font-semibold">{tr('tasks.checks')}</h3>
+    {result === undefined ? query.error === null && <SkeletonContent label={tr('tasks.readingTheChecks')} layout="detail" /> : <>
       <p role="status" className="text-xs text-muted-foreground">{confirmationLabel(result.confirmation)}</p>
       {result.checks.length > 0 && <ul className="space-y-2">{result.checks.map((check) => (
         <CheckRow key={`${check.for_task}:${check.id}`} check={check} showHeadRange={result.confirmation.head === null} />
@@ -22,15 +23,15 @@ export function ChecksPanel({ attemptId, projectId }: { attemptId: string; proje
 }
 
 function confirmationLabel({ state, head, waiting_for: wait }: Confirmation): string {
-  const at = head === null ? '' : ` at ${head.slice(0, 7)}`
+  const commit = head?.slice(0, 7)
   switch (state) {
-    case 'none': return 'No checks'
-    case 'running': return 'Shadows is running the checks'
-    case 'passed': return `Passed${at}`
-    case 'not_passed': return `Did not pass${at}`
+    case 'none': return tr('tasks.noChecks')
+    case 'running': return tr('tasks.shadowsIsRunningTheChecks')
+    case 'passed': return commit === undefined ? tr('tasks.passed') : tr('tasks.passedAt', { commit })
+    case 'not_passed': return commit === undefined ? tr('tasks.didNotPass') : tr('tasks.didNotPassAt', { commit })
     case 'waiting':
-      if (wait?.kind === 'recheck') return 'Waiting for the project recheck to finish'
-      if (wait?.task == null) return 'Waiting for a quiet project'
-      return `Waiting for ${taskLabel(wait.task)}'s ${wait.kind} to finish`
+      if (wait?.kind === 'recheck') return tr('tasks.waitingForTheProjectRecheckToFinish')
+      if (wait?.task == null) return tr('tasks.waitingForAQuietProject')
+      return tr('tasks.waitingForSToFinish', { task: taskLabel(wait.task), kind: wait.kind })
   }
 }

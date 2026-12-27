@@ -1,5 +1,6 @@
 // One job: the structure the Planner proposes, in its conversation: its picture, what breaks it, and
 // the person's yes or no.
+import { Rich, tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { answerStructureProposal, structureKeys, structureProposalQuery } from '@/api/structures'
 import { Button } from '@/components/ui/button'
@@ -18,26 +19,26 @@ export function StructureProposalCard({ projectId, proposalId, fallback }: { pro
   return <article data-structure-proposal={proposalId} className={panelVariants({ className: 'space-y-3' })}>
     {!proposal ? <>
       {fallback !== '' && <p dir="auto">{fallback}</p>}
-      {query.isPending && <SkeletonContent label="Loading the proposed structure…" />}
+      {query.isPending && <SkeletonContent label={tr('structures.loadingTheProposedStructure')} />}
       {query.error && <ErrorLine error={query.error} />}
     </> : <>
       <header>
-        <p className="text-xs text-muted-foreground">Proposed structure</p>
+        <p className="text-xs text-muted-foreground">{tr('structures.proposedStructure')}</p>
         <h3 dir="auto" className="font-semibold text-foreground">{proposal.name}</h3>
         <p dir="auto" className="text-sm text-muted-foreground">{proposal.about}</p>
       </header>
-      <StructurePicture content={proposal.content} label={`${proposal.name} picture`} />
-      {proposal.breaks && <section aria-label="What breaks it" className="space-y-1.5 text-sm">
-        <h4 className="font-medium">{proposal.breaks.length === 0 ? 'Nothing in the code breaks it' : `${proposal.breaks.length} ${proposal.breaks.length === 1 ? 'place breaks' : 'places break'} it`}</h4>
+      <StructurePicture content={proposal.content} label={tr('structures.picture', { proposal: proposal.name })} />
+      {proposal.breaks && <section aria-label={tr('structures.whatBreaksIt')} className="space-y-1.5 text-sm">
+        <h4 className="font-medium">{proposal.breaks.length === 0 ? tr('structures.nothingInTheCodeBreaksIt') : tr('structures.placesBreakIt', { count: proposal.breaks.length })}</h4>
         <ul className="max-h-56 space-y-1.5 overflow-y-auto">{proposal.breaks.map(item => <li key={`${item.path}:${item.line}:${item.imports}`} className="rounded-lg border border-border bg-background/60 px-3 py-2">
           <p className="break-all font-mono text-xs"><bdi dir="auto">{item.path}</bdi>:{item.line}</p>
-          <p className="text-xs text-muted-foreground"><bdi>{layerName(`${item.from.part}.${item.from.layer}`)}</bdi> uses <bdi className="text-warning">{layerName(`${item.to.part}.${item.to.layer}`)}</bdi></p>
+          <p className="text-xs text-muted-foreground"><Rich text="structures.uses" values={{ layerName: layerName(`${item.from.part}.${item.from.layer}`), layerName2: layerName(`${item.to.part}.${item.to.layer}`) }} parts={{ bdi: <bdi />, bdi2: <bdi className="text-warning" /> }} /></p>
         </li>)}</ul>
       </section>}
       {proposal.status === 'Pending' ? <div className="flex gap-2">
-        <Button size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ answer: 'approve' })}>Approve</Button>
-        <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate({ answer: 'decline' })}>Decline</Button>
-      </div> : <p role="status" className="text-sm font-medium">{proposal.status}</p>}
+        <Button size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ answer: 'approve' })}>{tr('structures.approve')}</Button>
+        <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate({ answer: 'decline' })}>{tr('structures.decline')}</Button>
+      </div> : <p role="status" className="text-sm font-medium">{word(proposal.status)}</p>}
       {answer.error && <ErrorLine error={answer.error} />}
     </>}
   </article>

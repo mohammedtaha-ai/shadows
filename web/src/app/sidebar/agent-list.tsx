@@ -1,6 +1,7 @@
 // One job: the AYLUL workspace's agents as a tree — each folds open to its
 // conversations and settings, and opens a new conversation from its row.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearch, useParams } from '@tanstack/react-router'
@@ -36,16 +37,16 @@ export function AgentList({ filter = '' }: { filter?: string }) {
     <div className="flex min-h-full flex-col gap-2">
       {agents.error !== null && <ErrorLine error={agents.error} />}
       {providers.error !== null && <ErrorLine error={providers.error} />}
-      {agents.isPending && !agents.error && <SkeletonContent label="Loading agents…" className="px-2" />}
+      {agents.isPending && !agents.error && <SkeletonContent label={tr('shell.loadingAgents')} className="px-2" />}
       {providers.data?.length === 0 ? (
-        <EmptyHint to="providers" action="Add a provider first"
-          detail="A provider is the URL, key and models your agents run on." />
+        <EmptyHint to="providers" action={tr('shell.addAProviderFirst')}
+          detail={tr('shell.aProviderIsTheUrlKeyAnd')} />
       ) : allAgents?.length === 0 ? (
-        <EmptyHint to="agents" action="Add an agent to start"
-          detail="Each agent picks a provider and keeps its own conversations." />
+        <EmptyHint to="agents" action={tr('shell.addAnAgentToStart')}
+          detail={tr('shell.eachAgentPicksAProviderAndKeeps')} />
       ) : list?.length === 0 ? (
         <div className="rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
-          <p className="text-xs text-faint-foreground">No matching agents.</p>
+          <p className="text-xs text-faint-foreground">{tr('shell.noMatchingAgents')}</p>
         </div>
       ) : null}
       {list !== undefined && list.length > 0 && agents.data !== undefined && (
@@ -144,8 +145,8 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
         <Link
           to="/aylul/agents/$slug/new"
           params={{ slug: agent.slug }}
-          aria-label={`New conversation with ${agent.name}`}
-          title="New conversation"
+          aria-label={tr('shell.newConversationWith', { agent: agent.name })}
+          title={tr('shell.newConversation')}
           className="absolute top-1.5 right-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <Plus aria-hidden className="size-3.5" />
@@ -170,7 +171,7 @@ function AgentSettingsLink({ slug }: { slug: string }) {
   return (
     <button type="button" onClick={() => openSettings('agents', slug)} aria-current={isSelected ? 'page' : undefined} className={navRow(isSelected)}>
       <Settings className={navIcon} aria-hidden />
-      Agent settings
+      {tr('shell.agentSettings')}
     </button>
   )
 }

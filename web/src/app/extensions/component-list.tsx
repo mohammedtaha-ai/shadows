@@ -1,11 +1,12 @@
+import { tr } from '@/i18n'
 import { CircleAlert } from 'lucide-react'
 import type { NativeItem } from '@/api/native-extensions'
 import { ItemPicture } from './marketplace'
 
 const AVAILABILITY: Record<NativeItem['availability'], string | null> = {
   ready: null,
-  setup_required: 'Needs setup',
-  unknown: 'Unavailable',
+  setup_required: tr('extensions.needsSetup'),
+  unknown: tr('extensions.unavailable'),
 }
 
 /** The pieces a package ships, as Core listed them. A piece Core could not verify stays in the list with its reason. */

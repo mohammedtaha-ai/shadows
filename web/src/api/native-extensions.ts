@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
 import { retryLost } from './error'
 import type { components } from './schema'
@@ -59,7 +60,7 @@ export function nativePages(cli: NativeCli, tab: NativeTab, q: string, scope?: N
     queryFn: async ({ pageParam, signal }): Promise<NativePage> => {
       const page = await readPage(cli, tab, q, signal, pageParam?.cursor, undefined, scope)
       if (pageParam !== undefined && (page.snapshot !== pageParam.snapshot || page.profile_id !== pageParam.profile)) {
-        throw new Error('The catalog changed while it was loading. Reload the list.')
+        throw new Error(tr('common.catalogChanged'))
       }
       return page
     },

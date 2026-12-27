@@ -1,4 +1,5 @@
 // One job: the marks that go with the next message, above the message box.
+import { tr } from '@/i18n'
 import { X } from 'lucide-react'
 import { browser } from '@/desktop'
 import { markName } from './describe'
@@ -8,7 +9,7 @@ export function MarkChips({ disabled }: { disabled: boolean }) {
   const groups = usePageMarks()
   if (groups.length === 0) return null
   return (
-    <ul aria-label="Marks on the page" className="flex flex-wrap gap-2">
+    <ul aria-label={tr('pageMarks.marksOnThePage')} className="flex flex-wrap gap-2">
       {groups.flatMap(group => group.marks.map(mark => (
         <li key={`${group.tab} ${group.url} ${mark.id}`} className="group relative">
           <button type="button" disabled={disabled || !group.live} title={mark.comment || markName(mark)}
@@ -18,11 +19,11 @@ export function MarkChips({ disabled }: { disabled: boolean }) {
               <span className="grid size-5 place-items-center rounded-full rounded-br-xs bg-accent-line text-[0.7rem] font-semibold text-primary-foreground tabular-nums">{mark.id}</span>
             </span>
             <span className="min-w-0">
-              <bdi className="block truncate text-xs font-medium">{mark.comment || 'No comment'}</bdi>
+              <bdi className="block truncate text-xs font-medium">{mark.comment || tr('pageMarks.noComment')}</bdi>
               <bdi className="block truncate text-[0.7rem] text-muted-foreground">{markName(mark)}</bdi>
             </span>
           </button>
-          <button type="button" disabled={disabled} aria-label={`Remove mark ${mark.id}`} onClick={() => removeMark(group, mark.id)}
+          <button type="button" disabled={disabled} aria-label={tr('pageMarks.removeMark', { markId: mark.id })} onClick={() => removeMark(group, mark.id)}
             className="absolute -end-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background opacity-0 outline-none group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50">
             <X aria-hidden className="size-3" />
           </button>

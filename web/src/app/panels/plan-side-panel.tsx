@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: one plan version in the side panel, as a graph.
 
@@ -36,7 +37,7 @@ export function PlanSidePanel({
     <button
       type="button"
       onClick={onClose}
-      aria-label="Back to plans"
+      aria-label={tr('panels.backToPlans')}
       className="rounded-lg border border-accent-line/20 bg-accent/10 p-1 text-muted-foreground transition-colors hover:bg-accent/25 hover:text-foreground"
     >
       <ArrowLeft className="size-3.5" aria-hidden />
@@ -45,7 +46,7 @@ export function PlanSidePanel({
 
   return (
     <aside
-      aria-label="Plan beside the conversation"
+      aria-label={tr('panels.planBesideTheConversation')}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
       {p === undefined ? (
@@ -53,7 +54,7 @@ export function PlanSidePanel({
           {plan.isError ? (
             <ErrorLine error={plan.error} />
           ) : (
-            <SkeletonContent label="Reading the plan…" layout="detail" />
+            <SkeletonContent label={tr('panels.readingThePlan')} layout="detail" />
           )}
           {close}
         </div>

@@ -1,4 +1,5 @@
 // One job: the MCP servers and plugins this project's agents are given, with what Core knows of their state.
+import { tr } from '@/i18n'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Blocks, Plug } from 'lucide-react'
@@ -20,7 +21,7 @@ interface Connector {
   readonly state?: { readonly label: string; readonly wrong?: boolean }
 }
 
-const ROLES: Record<string, string> = { planner: 'Planner', designer: 'Designer', executor: 'Executors', aylul: 'AYLUL' }
+const ROLES: Record<string, string> = { planner: tr('panels.planner'), designer: tr('panels.designer'), executor: tr('panels.executors'), aylul: 'AYLUL' }
 
 export function ConnectorsSection({ project, folds }: { project: Project; folds: Folds }) {
   const addOns = useQuery(addOnsQuery(project.id))
@@ -38,7 +39,7 @@ export function ConnectorsSection({ project, folds }: { project: Project; folds:
     if (addOn.roles.length === 0) continue
     found.set(`add-on:${addOn.id}`, {
       key: addOn.id, name: addOn.name, kind: 'MCP server', from: addOn.roles.map(role => ROLES[role] ?? role).join(', '),
-      state: addOn.missing.length > 0 ? { label: `Needs ${addOn.missing.map(one => one.program).join(', ')}`, wrong: true } : { label: 'On' },
+      state: addOn.missing.length > 0 ? { label: tr('panels.needs', { map: addOn.missing.map(one => one.program).join(', ') }), wrong: true } : { label: tr('panels.on') },
     })
   }
   const library = (role: string, items: readonly { id: string; name: string; enabled: boolean }[] | undefined, kind: Connector['kind']) => {
@@ -46,19 +47,19 @@ export function ConnectorsSection({ project, folds }: { project: Project; folds:
       if (!item.enabled) continue
       const key = `library:${item.id}`
       const had = found.get(key)
-      found.set(key, { key, name: item.name, kind, from: had ? `${had.from}, ${role}` : role, state: { label: 'On' } })
+      found.set(key, { key, name: item.name, kind, from: had ? `${had.from}, ${role}` : role, state: { label: tr('panels.on') } })
     }
   }
-  library('Planner', planner.data?.mcp, 'MCP server')
+  library(tr('panels.planner'), planner.data?.mcp, 'MCP server')
   library('Planner', planner.data?.plugins, 'Plugin')
-  library('Designer', designer.data?.mcp, 'MCP server')
+  library(tr('panels.designer'), designer.data?.mcp, 'MCP server')
   for (const [label, query] of [['Claude Code', claude], ['Claude Code', claudeMcp], ['Codex', codex], ['Codex', codexMcp]] as const) {
     for (const item of query.data?.pages[0]?.items ?? []) {
       // A CLI's built-in parts are not something the person connected.
       if (!item.installed || item.kind === 'skill' || item.marketplace === 'builtin') continue
       found.set(`cli:${label}:${item.key}`, {
         key: `${label}:${item.key}`, name: item.name, kind: item.kind === 'mcp' ? 'MCP server' : 'Plugin', from: `Your ${label}`,
-        state: item.availability === 'setup_required' ? { label: 'Needs setup', wrong: true } : item.availability === 'ready' ? { label: 'Ready' } : undefined,
+        state: item.availability === 'setup_required' ? { label: tr('panels.needsSetup'), wrong: true } : item.availability === 'ready' ? { label: tr('panels.ready') } : undefined,
       })
     }
   }
@@ -67,9 +68,9 @@ export function ConnectorsSection({ project, folds }: { project: Project; folds:
   const error = addOns.error ?? planner.error ?? designer.error
   const wrong = connectors.filter(one => one.state?.wrong).length
   return (
-    <Section id="connectors" title="Connectors" icon={Plug} folds={folds} holds={connectors.length > 0}
-      summary={wrong > 0 ? <span className="text-warning">{wrong} need setup</span> : connectors.length > 0 ? connectors.length : pending ? undefined : 'None'}>
-      {pending && <SkeletonContent label="Reading connectors…" className="p-3" />}
+    <Section id="connectors" title={tr('panels.connectors')} icon={Plug} folds={folds} holds={connectors.length > 0}
+      summary={wrong > 0 ? <span className="text-warning">{tr('panels.needSetup', { wrong })}</span> : connectors.length > 0 ? connectors.length : pending ? undefined : tr('panels.none')}>
+      {pending && <SkeletonContent label={tr('panels.readingConnectors')} className="p-3" />}
       {error !== null && <div className="p-3"><ErrorLine error={error} /></div>}
       <Rows>
         {connectors.map(one => (
@@ -84,8 +85,8 @@ export function ConnectorsSection({ project, folds }: { project: Project; folds:
         ))}
       </Rows>
       {!pending && <Quiet>
-        {connectors.length === 0 && 'No MCP server or plugin added. '}
-        <Link to="/extensions/add-ons" search={{ project: project.id }} className={quietLink}>{connectors.length === 0 ? 'Add one' : 'Manage add-ons'}</Link>
+        {connectors.length === 0 && `${tr('panels.noConnector')} `}
+        <Link to="/extensions/add-ons" search={{ project: project.id }} className={quietLink}>{connectors.length === 0 ? tr('panels.addOne') : tr('panels.manageAddOns')}</Link>
       </Quiet>}
     </Section>
   )

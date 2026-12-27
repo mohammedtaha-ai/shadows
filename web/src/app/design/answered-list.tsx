@@ -1,3 +1,4 @@
+import { Rich, tr } from '@/i18n'
 import type { AnsweredItem, WaitingProposal } from '@/api/design'
 import { ApprovedBy } from './approved-by'
 import { ConnectionName, ProposedBy } from './proposed-by'
@@ -6,14 +7,14 @@ import { isProposal, waitingIdentity, waitingLabel } from './waiting-item'
 function outcomeText(outcome: Exclude<AnsweredItem['outcome'], 'approved'>, item: WaitingProposal) {
   const planner = item.thread_id != null
   switch (outcome) {
-    case 'declined': return 'Declined'
-    case 'superseded': return 'Superseded'
+    case 'declined': return tr('design.declined')
+    case 'superseded': return tr('design.superseded')
     case 'outdated': return planner
-      ? 'Outdated — ask the Planner to propose again'
-      : 'Outdated — ask its agent to propose again'
+      ? tr('design.outdatedAskThePlannerToProposeAgain')
+      : tr('design.outdatedAskItsAgentToProposeAgain')
     case 'withdrawn': return planner
-      ? 'Withdrawn by the Planner'
-      : <>Withdrawn by <bdi><ConnectionName connectionId={item.connection_id} /></bdi></>
+      ? tr('design.withdrawnByThePlanner')
+      : <><Rich text="design.withdrawnBy" parts={{ bdi: <bdi><ConnectionName connectionId={item.connection_id} /></bdi> }} /></>
   }
 }
 
@@ -32,7 +33,7 @@ export function AnsweredList({ answered: all, projectId }: { answered: AnsweredI
   const answered = all.filter((one): one is AnsweredProposal => isProposal(one.item))
   if (answered.length === 0) return null
   return <details className="rounded-xl border border-border p-4">
-    <summary className="cursor-pointer text-sm font-medium">No longer waiting · {answered.length}</summary>
+    <summary className="cursor-pointer text-sm font-medium">{tr('design.noLongerWaiting', { count: answered.length })}</summary>
     <ul className="mt-2 divide-y divide-border">
       {answered.map(({ item, outcome }) => {
         const itemTitle = title(item)
@@ -45,7 +46,7 @@ export function AnsweredList({ answered: all, projectId }: { answered: AnsweredI
           <p className="text-muted-foreground">
             {outcome === 'approved' ? (item.approved_by
               ? <ApprovedBy by={item.approved_by} connectionId={item.connection_id} projectId={projectId} />
-              : 'Approved')
+              : tr('design.approved'))
               : outcomeText(outcome, item)}
           </p>
         </li>

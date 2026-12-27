@@ -1,9 +1,13 @@
+import { tr } from '@/i18n'
 import { capabilities } from '@/desktop'
 import { type DesktopSectionId, visibleDesktopSettingsSections } from '@/app/desktop'
 
 export type SectionId = 'account' | 'general' | 'providers' | 'role-models' | 'voice' | 'clis' | 'agents' | 'external-agents' | 'code' | 'usage' | 'advanced' | 'window' | DesktopSectionId
 export type SectionGroup = 'General' | 'Agents & models' | 'Code' | 'Desktop' | 'More'
 export const GROUPS: readonly SectionGroup[] = ['General', 'Agents & models', 'Code', 'Desktop', 'More']
+export const GROUP_NAMES: Record<SectionGroup, string> = {
+  General: tr('settings.groupGeneral'), 'Agents & models': tr('settings.agentsModels'), Code: tr('settings.groupCode'), Desktop: tr('settings.groupDesktop'), More: tr('settings.groupMore'),
+}
 
 interface Section {
   readonly id: SectionId
@@ -14,22 +18,22 @@ interface Section {
 }
 
 const SECTIONS: Section[] = [
-  { id: 'general', label: 'Appearance & language', group: 'General', words: ['theme', 'dark', 'light', 'general'] },
-  { id: 'account', label: 'Account', group: 'General', words: ['name', 'you', 'sign in'] },
-  { id: 'providers', label: 'Providers', group: 'Agents & models', words: ['key', 'model', 'api'] },
-  { id: 'role-models', label: 'Who runs on what', group: 'Agents & models', words: ['default', 'model', 'planner', 'designer', 'executor', 'role'] },
-  { id: 'voice', label: 'Voice', group: 'Agents & models', words: ['speech', 'microphone', 'speak', 'read aloud', 'tts'] },
-  { id: 'clis', label: 'Claude Code & Codex', group: 'Agents & models', words: ['cli', 'limits', 'harness'] },
-  { id: 'agents', label: 'AYLUL agents', group: 'Agents & models' },
-  { id: 'external-agents', label: 'External agents', group: 'Agents & models', words: ['mcp', 'hooks', 'connect'] },
-  { id: 'code', label: 'Index & language servers', group: 'Code', words: ['lsp', 'code'] },
-  { id: 'usage', label: 'Usage', group: 'More', words: ['tokens', 'cost'] },
-  { id: 'advanced', label: 'Advanced', group: 'More', words: ['daemon', 'reset', 'layout'] },
+  { id: 'general', label: tr('settings.appearanceLanguage'), group: 'General', words: ['theme', 'dark', 'light', 'general'] },
+  { id: 'account', label: tr('settings.account'), group: 'General', words: ['name', 'you', tr('settings.signIn')] },
+  { id: 'providers', label: tr('settings.providers'), group: 'Agents & models', words: ['key', 'model', 'api'] },
+  { id: 'role-models', label: tr('settings.whoRunsOnWhat'), group: 'Agents & models', words: ['default', 'model', 'planner', 'designer', 'executor', 'role'] },
+  { id: 'voice', label: tr('settings.voice'), group: 'Agents & models', words: ['speech', 'microphone', 'speak', tr('settings.readAloud'), 'tts'] },
+  { id: 'clis', label: tr('settings.claudeCodeCodex'), group: 'Agents & models', words: ['cli', 'limits', 'harness'] },
+  { id: 'agents', label: tr('settings.aylulAgents'), group: 'Agents & models' },
+  { id: 'external-agents', label: tr('settings.externalAgents'), group: 'Agents & models', words: ['mcp', 'hooks', 'connect'] },
+  { id: 'code', label: tr('settings.indexLanguageServers'), group: 'Code', words: ['lsp', 'code'] },
+  { id: 'usage', label: tr('settings.usage'), group: 'More', words: ['tokens', 'cost'] },
+  { id: 'advanced', label: tr('settings.advanced'), group: 'More', words: ['daemon', 'reset', 'layout'] },
 ]
 
 export function visibleSections(): readonly Section[] {
   const [more, rest] = [SECTIONS.filter(section => section.group === 'More'), SECTIONS.filter(section => section.group !== 'More')]
-  const window: Section[] = capabilities.windowPreferences ? [{ id: 'window', label: 'Window & startup', group: 'Desktop', words: ['tray', 'login'] }] : []
+  const window: Section[] = capabilities.windowPreferences ? [{ id: 'window', label: tr('settings.windowStartup'), group: 'Desktop', words: ['tray', 'login'] }] : []
   return [...rest, ...window, ...visibleDesktopSettingsSections(), ...more]
 }
 

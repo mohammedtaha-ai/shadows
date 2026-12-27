@@ -1,6 +1,7 @@
 // One job: Agent Mode's board. The prompt, steps, task list, subagents, model
 // and context of the conversation, drawn from what the client already holds.
 
+import { tr } from '@/i18n'
 import { Activity, Bot, CheckCircle2, CircleDot, Code2, LoaderCircle, Sparkles } from 'lucide-react'
 import { cn } from 'cn'
 import { useMemo, useState } from 'react'
@@ -20,7 +21,7 @@ import { silent, subagentOf } from './tool-text'
 import type { Turn } from './turn-state'
 import { type ContextFigures, contextShown, formatTokens } from './usage'
 
-const STAGES = ['Plan', 'Analyze', 'Execute', 'Verify', 'Deliver'] as const
+const STAGES = [tr('conversation.plan'), tr('conversation.analyze'), tr('conversation.execute'), tr('conversation.verify'), tr('conversation.deliver')] as const
 
 const NO_ENTRIES: readonly ThreadEntry[] = []
 
@@ -104,7 +105,7 @@ export function AgentBoard({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
       <div className="mx-auto flex max-w-6xl flex-col gap-5">
-        <Panel role="region" aria-label="Task" className="p-5">
+        <Panel role="region" aria-label={tr('conversation.task')} className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-4">
               <div
@@ -146,7 +147,7 @@ export function AgentBoard({
                 className="flex items-center gap-2 rounded-xl border border-accent-line/25 bg-card px-3 py-1.5 text-xs"
               >
                 <Sparkles aria-hidden className="size-3.5 text-warning" />
-                <span className="text-muted-foreground">Model:</span>
+                <span className="text-muted-foreground">{tr('conversation.model2')}</span>
                 <span className="font-medium text-foreground">{modelLabel}</span>
               </div>
               <StatusBadge running={running} latest={latest} activity={activity} />
@@ -155,7 +156,7 @@ export function AgentBoard({
 
           <Planned
             className="mt-5"
-            title="Run stages"
+            title={tr('conversation.runStages')}
             reason={'Planned: docs/core/future.md, "A turn\'s stages"'}
           >
             <ol className="grid grid-cols-5 gap-2">
@@ -167,7 +168,7 @@ export function AgentBoard({
                   <CircleDot aria-hidden className="size-4 shrink-0 text-accent-line/50" />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{stage}</span>
-                    <span className="block truncate text-2xs opacity-75">Stage {index + 1}</span>
+                    <span className="block truncate text-2xs opacity-75">{tr('conversation.stage', { index: index + 1 })}</span>
                   </span>
                 </li>
               ))}
@@ -177,21 +178,21 @@ export function AgentBoard({
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="flex flex-col gap-5 lg:col-span-7">
-            <Panel role="region" aria-label="Agent execution">
+            <Panel role="region" aria-label={tr('conversation.agentExecution')}>
               <div
                 className="mb-3 flex items-center justify-between gap-2 border-b border-accent-line/15 pb-3"
               >
                 <div className="flex items-center gap-2">
                   <Activity aria-hidden className="size-4 text-accent-line" />
                   <h3 className="text-xs font-semibold tracking-wider text-foreground uppercase">
-                    Agent Execution
+                    {tr('conversation.agentExecution2')}
                   </h3>
                 </div>
                 {steps.length > 0 && (
                   <span
                     className="rounded-md border border-accent-line/20 bg-accent/10 px-2 py-0.5 font-mono text-2xs text-accent-foreground"
                   >
-                    {done} of {steps.length} steps done
+                    {tr('conversation.ofStepsDone', { done, count: steps.length })}
                   </span>
                 )}
               </div>
@@ -201,8 +202,8 @@ export function AgentBoard({
                   className="rounded-xl border border-border/50 bg-background/50 p-6 text-center text-xs text-muted-foreground"
                 >
                   {running !== null || thinking
-                    ? 'The agent has not run a tool yet.'
-                    : 'No tool steps in this conversation yet. Send a task below to start.'}
+                    ? tr('conversation.theAgentHasNotRunATool')
+                    : tr('conversation.noToolStepsInThisConversationYet')}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
@@ -266,7 +267,7 @@ export function AgentBoard({
                           className="inline-flex items-center gap-1.5 rounded-md border border-accent-line/30 bg-accent/15 px-2 py-0.5 text-2xs font-medium text-accent-foreground"
                         >
                           <Code2 aria-hidden className="size-3" />
-                          Current Step
+                          {tr('conversation.currentStep')}
                         </span>
                         <p dir="auto" className="text-xs font-semibold text-foreground">
                           {stepLine(active).text}
@@ -279,7 +280,7 @@ export function AgentBoard({
                           </p>
                         )}
                         {operational !== undefined && (
-                          <p className="text-2xs text-muted-foreground">Status: {operational}</p>
+                          <p className="text-2xs text-muted-foreground">{tr('conversation.status', { operational })}</p>
                         )}
                       </div>
                     )}
@@ -294,15 +295,15 @@ export function AgentBoard({
           <div className="flex flex-col gap-5 lg:col-span-5">
             {list.length > 0 && <TodoCard items={list} />}
 
-            <Panel role="region" aria-label="Subagents" className="space-y-3">
+            <Panel role="region" aria-label={tr('conversation.subagents')} className="space-y-3">
               <div className="flex items-center gap-2">
                 <Bot aria-hidden className="size-4 text-accent-line" />
                 <h3 className="text-xs font-semibold tracking-wider text-foreground uppercase">
-                  Subagents
+                  {tr('conversation.subagents')}
                 </h3>
               </div>
               {cards.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No subagents in this conversation.</p>
+                <p className="text-xs text-muted-foreground">{tr('conversation.noSubagentsInThisConversation')}</p>
               ) : (
                 cards.map((card) => (
                   <SubagentCardView
@@ -314,14 +315,14 @@ export function AgentBoard({
               )}
             </Panel>
 
-            <Panel role="region" aria-label="Context" className="space-y-3">
-              <h3 className="text-xs font-semibold tracking-wider text-foreground uppercase">Context</h3>
+            <Panel role="region" aria-label={tr('conversation.context')} className="space-y-3">
+              <h3 className="text-xs font-semibold tracking-wider text-foreground uppercase">{tr('conversation.context')}</h3>
               {ctx === null ? (
-                <p className="text-xs text-muted-foreground">No context figures reported yet.</p>
+                <p className="text-xs text-muted-foreground">{tr('conversation.noContextFiguresReportedYet')}</p>
               ) : (
                 <>
                   <p className="font-mono text-xs text-foreground tabular-nums">
-                    {formatTokens(ctx.used)} / {formatTokens(ctx.window)} tokens ({ctx.percent}%)
+                    {tr('conversation.tokens', { used: formatTokens(ctx.used), window: formatTokens(ctx.window), percent: ctx.percent })}
                   </p>
                   <div
                     aria-hidden
@@ -335,17 +336,17 @@ export function AgentBoard({
                 </>
               )}
               <Planned
-                title="Context per operation"
+                title={tr('conversation.contextPerOperation')}
                 reason='Planned: docs/core/future.md, "What one operation spent"'
               />
             </Panel>
 
-            <Panel role="region" aria-label="Active tools" className="space-y-3">
+            <Panel role="region" aria-label={tr('conversation.activeTools')} className="space-y-3">
               <h3 className="text-xs font-semibold tracking-wider text-foreground uppercase">
-                Active tools
+                {tr('conversation.activeTools')}
               </h3>
               {turnTools.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No tool calls in this turn.</p>
+                <p className="text-xs text-muted-foreground">{tr('conversation.noToolCallsInThisTurn')}</p>
               ) : (
                 <ul className="flex flex-wrap gap-2">
                   {turnTools.map((frame) => (

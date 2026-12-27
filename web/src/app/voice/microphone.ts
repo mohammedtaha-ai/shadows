@@ -1,4 +1,5 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
+import { tr } from '@/i18n'
 import { toWav } from './wav'
 
 export class Microphone {
@@ -20,7 +21,7 @@ export class Microphone {
 
   static async open(): Promise<Microphone> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      throw new Error('This window cannot record. Open Shadows on this machine or over https.')
+      throw new Error(tr('voice.cannotRecord'))
     }
     try {
       return new Microphone(await navigator.mediaDevices.getUserMedia({
@@ -28,8 +29,8 @@ export class Microphone {
       }))
     } catch (error) {
       const name = error instanceof DOMException ? error.name : ''
-      throw new Error(name === 'NotFoundError' ? 'No microphone was found.'
-        : 'The microphone is blocked. Allow it for this page, then press again.', { cause: error })
+      throw new Error(name === 'NotFoundError' ? tr('voice.noMicrophone')
+        : tr('voice.microphoneBlocked'), { cause: error })
     }
   }
 

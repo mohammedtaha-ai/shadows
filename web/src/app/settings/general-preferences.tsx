@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
@@ -9,9 +10,9 @@ import { ErrorLine } from '../error-line'
 type Preferences = Pick<PersonPatch, 'language' | 'theme'>
 
 const THEMES = [
-  { id: 'system' as const, label: 'System', icon: Monitor },
-  { id: 'light' as const, label: 'Light', icon: Sun },
-  { id: 'dark' as const, label: 'Dark', icon: Moon },
+  { id: 'system' as const, label: tr('settings.system'), icon: Monitor },
+  { id: 'light' as const, label: tr('settings.light'), icon: Sun },
+  { id: 'dark' as const, label: tr('settings.dark'), icon: Moon },
 ]
 
 export function GeneralPreferences() {
@@ -78,22 +79,22 @@ export function GeneralPreferences() {
   }
 
   if (person.error) return <ErrorLine error={person.error} />
-  if (!person.data) return <SkeletonContent label="Loading preferences…" layout="form" />
+  if (!person.data) return <SkeletonContent label={tr('settings.loadingPreferences')} layout="form" />
   const disabled = !person.data
 
   return (
-    <form aria-label="General preferences" onSubmit={e => e.preventDefault()} className="space-y-4 rounded-lg border border-border p-4">
+    <form aria-label={tr('settings.generalPreferences')} onSubmit={e => e.preventDefault()} className="space-y-4 rounded-lg border border-border p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Language and theme</h2>
+        <h2 className="font-medium">{tr('settings.languageAndTheme')}</h2>
         {save.isPending && (
-          <span className="text-xs text-muted-foreground animate-pulse">Saving…</span>
+          <span className="text-xs text-muted-foreground animate-pulse">{tr('settings.saving')}</span>
         )}
       </div>
       <fieldset disabled={disabled} className="grid gap-5">
         <label className="grid gap-2 text-sm">
-          Language
+          {tr('settings.language')}
           <select
-            aria-label="Language"
+            aria-label={tr('settings.language')}
             disabled={disabled}
             value={value.language ?? ''}
             className="rounded border border-input bg-background p-2"
@@ -102,17 +103,17 @@ export function GeneralPreferences() {
               if (next === '' || next === 'en') changeLanguage(next || null)
             }}
           >
-            <option value="">Default (English)</option>
-            <option value="en">English</option>
+            <option value="">{tr('settings.defaultEnglish')}</option>
+            <option value="en">{tr('settings.english')}</option>
             {value.language && value.language !== 'en' && (
-              <option value={value.language} disabled>Saved ({value.language})</option>
+              <option value={value.language} disabled>{tr('settings.saved', { language: value.language })}</option>
             )}
           </select>
         </label>
 
         <div className="grid gap-2">
-          <span className="text-sm font-medium">Theme</span>
-          <div role="radiogroup" aria-label="Theme" className="flex items-center justify-center gap-7 py-2">
+          <span className="text-sm font-medium">{tr('settings.theme')}</span>
+          <div role="radiogroup" aria-label={tr('settings.theme')} className="flex items-center justify-center gap-7 py-2">
             {THEMES.map(({ id, label, icon: Icon }) => {
               const active = value.theme === id
               return (

@@ -1,6 +1,7 @@
 // One job: "New folder here" — asking for a name and creating that folder in
 // the directory the browser shows.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FolderPlus } from 'lucide-react'
 import { useState } from 'react'
@@ -39,7 +40,7 @@ export function NewFolder({
         className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <FolderPlus className="size-3.5" />
-        New folder here
+        {tr('newProject.newFolderHere')}
       </button>
     )
   }
@@ -53,8 +54,8 @@ export function NewFolder({
       <div className="flex items-center gap-2">
         <Input
           autoFocus
-          aria-label="New folder name"
-          placeholder="Folder name"
+          aria-label={tr('newProject.newFolderName')}
+          placeholder={tr('newProject.folderName')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -71,10 +72,10 @@ export function NewFolder({
           className="h-7 text-xs"
         />
         <Button type="button" size="sm" onClick={submit} disabled={create.isPending}>
-          Create
+          {tr('newProject.create')}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setName(null)}>
-          Cancel
+          {tr('newProject.cancel')}
         </Button>
       </div>
       {create.isError && <ErrorLine error={create.error} />}

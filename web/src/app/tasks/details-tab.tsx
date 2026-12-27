@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { PlanDelivery, PlanTask } from '@/api/workflows'
 import type { ReactNode } from 'react'
@@ -18,7 +19,7 @@ function Paths({ name, paths, scopes, projectId, titles }: {
   return (
     <section className="space-y-1.5">
       <h4 className="text-xs font-medium text-muted-foreground">{name}</h4>
-      {paths.length === 0 ? <p className="text-xs text-faint-foreground">None</p> : (
+      {paths.length === 0 ? <p className="text-xs text-faint-foreground">{tr('tasks.none')}</p> : (
         <ul className="space-y-1">
           {paths.map((p) => {
             const owners = scopes?.find((s) => s.path === p)?.owners
@@ -26,7 +27,7 @@ function Paths({ name, paths, scopes, projectId, titles }: {
               <li key={p} className="text-xs">
                 <span className="font-mono break-all">{p}</span>
                 {owners !== undefined && (owners.length === 0
-                  ? <span className="ml-2 text-faint-foreground">unmapped</span>
+                  ? <span className="ml-2 text-faint-foreground">{tr('tasks.unmapped')}</span>
                   : owners.map((o) => (
                     <Link key={o.part_id} to="/projects/$projectId/galaxy" params={{ projectId }}
                       search={{ view: '2d', in: `part:${o.part_id}`, node: `part:${o.part_id}` }} dir="auto" className="ml-2 underline">
@@ -58,7 +59,7 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
           <div className="flex items-center justify-between gap-3">
             <Heading name="Goal" />
             <Link to="/projects/$projectId/new" params={{ projectId }} className="shrink-0 text-xs text-accent-line hover:underline"
-              search={{ role: 'ui_ux', workflow_id: workflowId, version: Number(version), task: task.number }}>Design screens</Link>
+              search={{ role: 'ui_ux', workflow_id: workflowId, version: Number(version), task: task.number }}>{tr('tasks.designScreens')}</Link>
           </div>
           <p dir="auto" className="text-muted-foreground">{task.goal}</p>
         </section>
@@ -82,7 +83,7 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
       </div>
       <div className="min-w-0 space-y-4">
         {delivery != null && delivery.outcomes.length > 0 && (
-          <section className={card} aria-label="Outcomes served">
+          <section className={card} aria-label={tr('tasks.outcomesServed')}>
             <Heading name="Outcomes" />
             <ul className="space-y-1">
               {delivery.outcomes.map((o) => (

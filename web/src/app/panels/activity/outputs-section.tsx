@@ -1,4 +1,5 @@
 // One job: what the agents handed over here: the files this conversation edited, the designs and the pictures.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { FileCode2, Image, Package } from 'lucide-react'
 import { mockupsQuery, type MockupRevision } from '@/api/mockups'
@@ -43,8 +44,8 @@ function Outputs({ projectId, folds, from, files = [], pictures = [] }: {
   const mockups = newest((list.data?.items ?? []).filter(item => from === undefined || from.has(item.design_thread_id)))
   const count = mockups.length + files.length + pictures.length
   return (
-    <Section id="outputs" title="Outputs" icon={Package} folds={folds} holds={count > 0}
-      summary={count > 0 ? count : list.isPending ? undefined : 'None'}>
+    <Section id="outputs" title={tr('panels.outputs')} icon={Package} folds={folds} holds={count > 0}
+      summary={count > 0 ? count : list.isPending ? undefined : tr('panels.none')}>
       {list.isError && <div className="p-3"><ErrorLine error={list.error} onRetry={() => void list.refetch()} /></div>}
       <Rows>
         {mockups.slice(0, SHOWN).map(item => (
@@ -52,7 +53,7 @@ function Outputs({ projectId, folds, from, files = [], pictures = [] }: {
             <button type="button" className={rowButton} onClick={() => open('mockups', { mockup_id: item.mockup_id, revision: item.revision })}>
               <Image aria-hidden className="size-4 shrink-0 text-accent-line" />
               <bdi className="min-w-0 flex-1 truncate text-[13px]">{item.screen_name ?? item.screen_id}</bdi>
-              <span className="shrink-0 text-xs text-muted-foreground">v{item.revision} · {item.approved_at ? 'Approved' : 'Draft'}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">v{item.revision} · {item.approved_at ? tr('panels.approved') : tr('panels.draft')}</span>
             </button>
           </li>
         ))}
@@ -68,12 +69,12 @@ function Outputs({ projectId, folds, from, files = [], pictures = [] }: {
       </Rows>
       {pictures.length > 0 && <div className="flex flex-wrap gap-2 px-3 py-2.5">
         {pictures.slice(-SHOWN).map(picture => (
-          <ImageZoom key={picture.id} src={attachmentUrl(picture.threadId, picture.id)} alt={picture.name ?? 'Attached image'} loading="lazy"
+          <ImageZoom key={picture.id} src={attachmentUrl(picture.threadId, picture.id)} alt={picture.name ?? tr('panels.attachedImage')} loading="lazy"
             className="size-16 rounded-lg border border-border object-cover" />
         ))}
       </div>}
-      {(mockups.length > SHOWN || files.length > SHOWN) && <Quiet>Showing the newest {SHOWN}.</Quiet>}
-      {count === 0 && !list.isPending && !list.isError && <Quiet>No files or designs yet.</Quiet>}
+      {(mockups.length > SHOWN || files.length > SHOWN) && <Quiet>{tr('panels.showingTheNewest', { SHOWN })}</Quiet>}
+      {count === 0 && !list.isPending && !list.isError && <Quiet>{tr('panels.noFilesOrDesignsYet')}</Quiet>}
     </Section>
   )
 }

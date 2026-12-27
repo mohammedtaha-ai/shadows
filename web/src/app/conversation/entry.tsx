@@ -1,3 +1,4 @@
+import { Rich, tr } from '@/i18n'
 import { Quotable, QuotedText } from '@/app/quote'
 import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
@@ -84,7 +85,7 @@ export function Entry({
               <ImageZoom
                 key={image.id}
                 src={attachmentUrl(entry.thread_id, image.id)}
-                alt={image.name ?? 'Attached image'}
+                alt={image.name ?? tr('conversation.attachedImage')}
                 loading="lazy"
                 className="max-h-48 max-w-64 rounded-lg border border-accent-line/25 object-contain"
               />
@@ -115,12 +116,12 @@ export function Entry({
     const selection = { mockup_id, revision }
     return (
       <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
-        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}Mockup saved</span>
+        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}{tr('conversation.mockupSaved')}</span>
         {onOpenMockup && !readOnly ? (
-          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>Open mockup v{revision}</Button>
+          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>{tr('conversation.openMockupV', { revision })}</Button>
         ) : (
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups', ...selection }}
-            className="text-primary underline">Open mockup v{revision}</Link>
+            className="text-primary underline">{tr('conversation.openMockupV', { revision })}</Link>
         )}
       </div>
     )
@@ -140,7 +141,7 @@ export function Entry({
       <p
         className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success"
       >
-        <span dir="auto">{entry.body}</span> · by you
+        <Rich text="conversation.byYou" values={{ body: entry.body }} parts={{ span: <span dir="auto" /> }} />
       </p>
     )
   }
@@ -191,12 +192,12 @@ export function Entry({
     const refusedIn = requestedMode ?? policy.initial_mode
     return (
       <p className="flex items-start gap-2 rounded-xl border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-xs text-warning">
-        <ShieldX aria-label="Permission refused" className="mt-px size-3.5 shrink-0" />
+        <ShieldX aria-label={tr('conversation.permissionRefused')} className="mt-px size-3.5 shrink-0" />
         <span>
           <code className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
-          {refusedIn !== null && <> — refused in {modeLabel(policy, refusedIn)}</>}
+          {refusedIn !== null && <> {tr('conversation.refusedIn', { policy: modeLabel(policy, refusedIn) })}</>}
           {policy.unattended_mode !== null && refusedIn !== policy.unattended_mode && (
-            <>. {modeLabel(policy, policy.unattended_mode)} would allow it.</>
+            <>{tr('conversation.wouldAllowIt', { policy: modeLabel(policy, policy.unattended_mode) })}</>
           )}
         </span>
       </p>

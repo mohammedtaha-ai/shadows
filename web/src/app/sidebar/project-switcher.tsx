@@ -1,4 +1,5 @@
 // One job: the open project's name as the way to another project.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ChevronsUpDown, Layers, Plus } from 'lucide-react'
@@ -15,7 +16,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
   const openNewProject = useOpenNewProject()
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Switch project"
+      <DropdownMenuTrigger aria-label={tr('shell.switchProject')}
         className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-start outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-sidebar-accent">
         <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-accent text-xs font-semibold text-accent-foreground">
           {current?.name.trim().charAt(0) ?? '…'}
@@ -32,8 +33,8 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
           </DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
         <div role="separator" className="my-1 h-px bg-border" />
-        <DropdownMenuItem onClick={() => void navigate({ to: '/projects' })}><Layers />All projects</DropdownMenuItem>
-        <DropdownMenuItem onClick={openNewProject}><Plus />New project</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void navigate({ to: '/projects' })}><Layers />{tr('shell.allProjects')}</DropdownMenuItem>
+        <DropdownMenuItem onClick={openNewProject}><Plus />{tr('shell.newProject')}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

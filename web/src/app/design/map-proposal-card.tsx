@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
@@ -33,8 +34,8 @@ export function MapProposalCard({ entry, proposal, projectId, actions }: {
     data-map-proposal={proposed.id}
     className={panelVariants({ className: 'space-y-4' })}
   >
-    <h3 className="font-semibold text-foreground">{proposed.action==='first' ? 'First project map' : proposed.action==='add' ? 'Add part' : 'Change part'}</h3>
-    {proposed.old && <section className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"><h4>Changed fields</h4>
+    <h3 className="font-semibold text-foreground">{proposed.action==='first' ? tr('design.firstProjectMap') : proposed.action==='add' ? tr('design.addPart') : tr('design.changePart')}</h3>
+    {proposed.old && <section className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"><h4>{tr('design.changedFields')}</h4>
       {Object.keys(proposed.old).filter(key => JSON.stringify(proposed.old?.[key as keyof typeof proposed.old])
         !== JSON.stringify(proposed.parts[0]?.content[key as keyof typeof proposed.old])).map(key =>
         <p key={key}><strong>{key}</strong>: <del dir="auto">{JSON.stringify(proposed.old?.[key as keyof typeof proposed.old])}</del>
@@ -44,17 +45,17 @@ export function MapProposalCard({ entry, proposal, projectId, actions }: {
       && <MoveLine projectId={projectId} parent={proposed.parts[0]?.parent ?? null} />}
     <PartTree parts={proposed.parts} projectId={projectId} first={proposed.action==='first'} />
     {proposed.waivers.length>0 && <section
-      aria-label="Map waivers"
+      aria-label={tr('design.mapWaivers')}
       className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-3"
     >
-      <h4 className="font-medium text-warning">This approval includes these waivers</h4>
+      <h4 className="font-medium text-warning">{tr('design.thisApprovalIncludesTheseWaivers')}</h4>
       {proposed.waivers.map(w => (
-        <p key={w.part} dir="auto">Without {w.part} — reason: {w.reason}</p>
+        <p key={w.part} dir="auto">{tr('design.withoutReason', { part: w.part, reason: w.reason })}</p>
       ))}
     </section>}
     {actions ?? <ProposalApproval
       approval={approval}
-      buttonLabel={proposed.waivers.length ? 'Approve map and waivers' : 'Approve map'}
+      buttonLabel={proposed.waivers.length ? tr('design.approveMapAndWaivers') : tr('design.approveMap')}
       textClass="text-sm"
     />}
   </article>
@@ -91,7 +92,7 @@ function MoveLine({projectId,parent}: {projectId:string;parent:string | null}) {
   const target = useQuery({...partQuery(projectId,parent ?? ''),enabled:parent!==null})
   return (
     <p role="note" dir="auto" className="text-sm font-medium">
-      {parent===null ? 'Moves to the top level' : `Moves under: ${target.data?.part.content.title ?? parent}`}
+      {parent===null ? tr('design.movesToTheTopLevel') : tr('design.movesUnder', { content: target.data?.part.content.title ?? parent })}
     </p>
   )
 }

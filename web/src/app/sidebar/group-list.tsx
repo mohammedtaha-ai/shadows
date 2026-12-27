@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
@@ -20,14 +21,14 @@ export function GroupList({ filter }: { filter: string }) {
   const list = groups.data?.filter(group => group.name.toLowerCase().includes(filter.trim().toLowerCase()))
   const live = agents.data?.agents.filter(agent => !agent.deleted) ?? []
   return (
-    <section aria-label="Agent groups" className="mb-4 space-y-1 border-b border-sidebar-border pb-3">
+    <section aria-label={tr('shell.agentGroups')} className="mb-4 space-y-1 border-b border-sidebar-border pb-3">
       <div className="flex items-center justify-between px-2">
-        <h2 className="text-xs font-semibold text-muted-foreground">Groups</h2>
-        <Button type="button" size="icon" variant="ghost" aria-label="New group"
+        <h2 className="text-xs font-semibold text-muted-foreground">{tr('shell.groups')}</h2>
+        <Button type="button" size="icon" variant="ghost" aria-label={tr('shell.newGroup')}
           disabled={live.length === 0} onClick={() => setOpen(true)}><Plus aria-hidden /></Button>
       </div>
       {groups.error && <ErrorLine error={groups.error} />}
-      {groups.isPending && groups.fetchStatus !== 'idle' && <SkeletonContent label="Loading groups…" className="px-2" />}
+      {groups.isPending && groups.fetchStatus !== 'idle' && <SkeletonContent label={tr('shell.loadingGroups')} className="px-2" />}
       {list?.map(group => (
         <Link key={group.id} to="/aylul/groups/$groupId" params={{ groupId: group.id }}
           className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent">
@@ -37,7 +38,7 @@ export function GroupList({ filter }: { filter: string }) {
             return agent ? <ColorDot key={member.slug} id={agent.character_color} />
               : <span key={member.slug} aria-hidden className="size-2.5 rounded-full bg-muted-foreground" />
           })}
-          {group.needs_you && <span role="img" aria-label="Needs you" className="size-2 shrink-0 rounded-full bg-warning" />}
+          {group.needs_you && <span role="img" aria-label={tr('shell.needsYou')} className="size-2 shrink-0 rounded-full bg-warning" />}
         </Link>
       ))}
       {open && <NewGroupDialog agents={live} onClose={() => setOpen(false)} onCreated={groupId => {

@@ -1,6 +1,7 @@
 // A link answers slugs only, so each row is joined with the project list for
 // its name, folder and id; the routes that change a link take ids.
 
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, X } from 'lucide-react'
 import { useRef } from 'react'
@@ -29,10 +30,10 @@ export function CodeIndex({ project }: { project: Project }) {
   return (
     <section className="space-y-3">
       <div className="space-y-2">
-        <h2 className="text-sm font-medium">Reads code from</h2>
+        <h2 className="text-sm font-medium">{tr('projectSettings.readsCodeFrom')}</h2>
         {links.error !== null && <ErrorLine error={links.error} />}
         {links.data !== undefined && links.data.length === 0 && (
-          <p className="text-xs text-faint-foreground">Only this project.</p>
+          <p className="text-xs text-faint-foreground">{tr('projectSettings.onlyThisProject')}</p>
         )}
         <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
           {links.data?.map((l) => (
@@ -45,8 +46,7 @@ export function CodeIndex({ project }: { project: Project }) {
           ))}
         </ul>
         <p className="text-xs text-faint-foreground">
-          Questions asked in this project also search these projects. A link goes one way: they do
-          not search this one.
+          {tr('projectSettings.questionsAskedInThisProjectAlsoSearch')}
         </p>
         <LinkPicker projectId={project.id} candidates={candidates} />
       </div>
@@ -102,8 +102,8 @@ function LinkedRow({
           variant="ghost"
           onClick={startUnlink}
           disabled={linked === undefined || unlink.isPending}
-          aria-label={`Unlink ${name}`}
-          title="Unlink"
+          aria-label={tr('projectSettings.unlink', { name })}
+          title={tr('projectSettings.unlink2')}
         >
           <X />
         </Button>
@@ -144,7 +144,7 @@ function LinkPicker({ projectId, candidates }: { projectId: string; candidates: 
             />
           }
         >
-          Link a project…
+          {tr('projectSettings.linkAProject')}
           <ChevronDown aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent>

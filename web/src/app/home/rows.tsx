@@ -1,4 +1,5 @@
 // One job: a waiting item and an executor run, each as a row that opens where it is dealt with.
+import { tr } from '@/i18n'
 import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
@@ -19,7 +20,7 @@ function said(item: WaitingItem): string {
     case 'vision': return item.text ?? item.old_text ?? ''
     case 'roadmap': return item.outcomes.map(outcome => outcome.content.title).join(' · ')
     case 'map': return ''
-    case 'exception': return `${item.path} asks to use ${item.to_layer}`
+    case 'exception': return tr('home.asksToUse', { path: item.path, to_layer: item.to_layer })
   }
 }
 
@@ -37,7 +38,7 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
             {text !== '' && waitingLabel(item)}{named && <>{text !== '' && ' · '}<bdi>{project.name}</bdi></>}{(text !== '' || named) && ' · '}{ago(item.created_at)}
           </span>
         </span>
-        <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">Review</span>
+        <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">{tr('home.review')}</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-faint-foreground" />
       </Link>
     </li>
@@ -45,20 +46,20 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
 }
 
 const WORK = {
-  question: { Icon: MessageCircleQuestion, act: 'Answer' },
-  structure: { Icon: Layers, act: 'Review' },
-  plan: { Icon: Workflow, act: 'Approve' },
-  merge: { Icon: GitMerge, act: 'Merge' },
-  task: { Icon: CircleStop, act: 'Open' },
+  question: { Icon: MessageCircleQuestion, act: tr('home.answer') },
+  structure: { Icon: Layers, act: tr('home.review') },
+  plan: { Icon: Workflow, act: tr('home.approve') },
+  merge: { Icon: GitMerge, act: tr('home.merge') },
+  task: { Icon: CircleStop, act: tr('home.open') },
 } as const
 
 function workSaid(item: WaitingWork): { title: string; about: string } {
   switch (item.kind) {
-    case 'question': return { title: item.title, about: 'The Planner asks you, and goes on once you answer' }
-    case 'structure': return { title: item.title, about: 'A structure is proposed; its card in the conversation takes your answer' }
-    case 'plan': return { title: item.title, about: `Version ${item.version} of the plan is ready for your approval` }
-    case 'merge': return { title: item.title, about: item.note ?? `Every task is done on ${item.branch}: read it and merge it into ${item.base}` }
-    case 'task': return { title: `T${item.task} · ${item.title}`, about: `${STATES[item.state].label}; it starts again when you say so` }
+    case 'question': return { title: item.title, about: tr('home.thePlannerAsksYouAndGoesOn') }
+    case 'structure': return { title: item.title, about: tr('home.aStructureIsProposedItsCardIn') }
+    case 'plan': return { title: item.title, about: tr('home.versionOfThePlanIsReadyFor', { version: item.version }) }
+    case 'merge': return { title: item.title, about: item.note ?? tr('home.everyTaskIsDoneOnReadIt', { branch: item.branch, base: item.base }) }
+    case 'task': return { title: `T${item.task} · ${item.title}`, about: tr('home.itStartsAgainWhenYouSaySo', { STATES: STATES[item.state].label }) }
   }
 }
 
@@ -90,11 +91,11 @@ export function WorkRow({ of: { project, item }, named }: { of: InProject<Waitin
 }
 
 const STATES: Record<AttemptState, { label: string; Icon: typeof CircleCheck; className: string }> = {
-  running: { label: 'Running', Icon: LoaderCircle, className: 'text-accent-line motion-safe:animate-spin' },
-  committed: { label: 'Committed', Icon: CircleCheck, className: 'text-success' },
-  stopped: { label: 'Stopped', Icon: CircleStop, className: 'text-muted-foreground' },
-  interrupted: { label: 'Interrupted', Icon: CircleStop, className: 'text-warning' },
-  failed: { label: 'Failed', Icon: CircleAlert, className: 'text-destructive-foreground' },
+  running: { label: tr('home.running'), Icon: LoaderCircle, className: 'text-accent-line motion-safe:animate-spin' },
+  committed: { label: tr('home.committed'), Icon: CircleCheck, className: 'text-success' },
+  stopped: { label: tr('home.stopped'), Icon: CircleStop, className: 'text-muted-foreground' },
+  interrupted: { label: tr('home.interrupted'), Icon: CircleStop, className: 'text-warning' },
+  failed: { label: tr('home.failed'), Icon: CircleAlert, className: 'text-destructive-foreground' },
 }
 
 export function ExecutionRow({ of: { project, item }, named }: { of: InProject<ProjectExecution>; named?: boolean }) {
@@ -105,9 +106,9 @@ export function ExecutionRow({ of: { project, item }, named }: { of: InProject<P
         params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>
         <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-left text-sm font-medium">T{item.task} · {item.task_title ?? 'Task'}</span>
+          <span dir="auto" className="block truncate text-left text-sm font-medium">T{item.task} · {item.task_title ?? tr('home.task')}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? 'Plan'}</bdi> · {plainModel(item.model)}
+            {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? tr('home.plan')}</bdi> · {plainModel(item.model)}
           </span>
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">{label} · {ago(item.ended_at ?? item.started_at)}</span>

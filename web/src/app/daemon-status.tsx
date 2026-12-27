@@ -2,6 +2,7 @@
 // it does not. Reachability is a real call through the typed client — the
 // project list — never a guess.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, LoaderCircle, PlugZap, Unplug } from 'lucide-react'
@@ -39,10 +40,10 @@ export function ConnectionIndicator({ projectId }: { projectId?: string }) {
 }
 
 const LOOKS = {
-  connected: { Icon: PlugZap, label: 'Connected', className: 'text-success' },
-  connecting: { Icon: LoaderCircle, label: 'Connecting', className: 'text-faint-foreground' },
-  unreachable: { Icon: Unplug, label: 'Not reachable', className: 'bg-destructive/15 text-destructive-foreground' },
-  error: { Icon: Unplug, label: 'Daemon error', className: 'bg-destructive/15 text-destructive-foreground' },
+  connected: { Icon: PlugZap, label: tr('common.connected'), className: 'text-success' },
+  connecting: { Icon: LoaderCircle, label: tr('common.connecting'), className: 'text-faint-foreground' },
+  unreachable: { Icon: Unplug, label: tr('common.notReachable'), className: 'bg-destructive/15 text-destructive-foreground' },
+  error: { Icon: Unplug, label: tr('common.daemonError'), className: 'bg-destructive/15 text-destructive-foreground' },
 } as const
 
 /** What went wrong reaching the daemon, and the command that fixes the usual case. */
@@ -60,19 +61,18 @@ export function DaemonProblem({
       <CircleAlert className="text-destructive" />
       <AlertTitle className="text-sm font-semibold text-destructive-foreground">
         {isUnreachable(error)
-          ? `Shadows can't reach its daemon at ${DAEMON_URL}`
-          : `The daemon at ${DAEMON_URL} answered with an error`}
+          ? tr('common.shadowsCantReachItsDaemonAt', { DAEMON_URL })
+          : tr('common.theDaemonAtAnsweredWithAnError', { DAEMON_URL })}
       </AlertTitle>
       <AlertDescription className="mt-2.5 space-y-3 text-muted-foreground">
         {isUnreachable(error) ? (
           <>
-            <p>Start it in a terminal:</p>
-            <Command>shadows serve</Command>
+            <p>{tr('common.startItInATerminal')}</p>
+            <Command>{tr('common.shadowsServe')}</Command>
             <p>
-              Already running? It must allow this page's origin, which it does by default for
-              Vite's dev server; otherwise start it with:
+              {tr('common.alreadyRunningItMustAllowThisPages')}
             </p>
-            <Command>--allow-origin {window.location.origin}</Command>
+            <Command>{tr('common.allowOrigin', { origin: window.location.origin })}</Command>
           </>
         ) : (
           <p>
@@ -85,7 +85,7 @@ export function DaemonProblem({
           </p>
         )}
         <Button variant="outline" size="sm" onClick={retry} disabled={retrying}>
-          {retrying ? 'Trying…' : 'Try again'}
+          {retrying ? tr('common.trying') : tr('common.tryAgain')}
         </Button>
       </AlertDescription>
     </Alert>

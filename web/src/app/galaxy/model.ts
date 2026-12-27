@@ -1,25 +1,26 @@
 // One job: the graph's lookups — who holds whom, what links to what, and how each
 // state and kind reads to a person.
 
+import { tr } from '@/i18n'
 import type { Galaxy, GalaxyLink, GalaxyLinkKind, GalaxyNode, GalaxyState } from '@/api/galaxy'
 
 /** The project itself, at the centre; the daemon sends no node for it. */
 export const CORE_ID = 'project'
 
 export const STATES: { id: GalaxyState; label: string }[] = [
-  { id: 'running', label: 'Running' },
-  { id: 'waiting', label: 'Waiting' },
-  { id: 'gap', label: 'Gap' },
-  { id: 'ready', label: 'Ready' },
-  { id: 'approved', label: 'Approved' },
-  { id: 'draft', label: 'Draft' },
-  { id: 'idea', label: 'Idea' },
-  { id: 'done', label: 'Done' },
+  { id: 'running', label: tr('galaxy.running') },
+  { id: 'waiting', label: tr('galaxy.waiting') },
+  { id: 'gap', label: tr('galaxy.gap') },
+  { id: 'ready', label: tr('galaxy.ready') },
+  { id: 'approved', label: tr('galaxy.approved') },
+  { id: 'draft', label: tr('galaxy.draft') },
+  { id: 'idea', label: tr('galaxy.idea') },
+  { id: 'done', label: tr('galaxy.done') },
 ]
 
 const KIND_LABELS: Record<string, string> = {
-  project: 'Project', part: 'Part', outcome: 'Feature', plan: 'Plan', task: 'Task', screen: 'Screen', table: 'Table',
-  flow: 'Flow', technology: 'Technology',
+  project: tr('galaxy.project'), part: tr('galaxy.part'), outcome: tr('galaxy.feature'), plan: tr('galaxy.plan2'), task: tr('galaxy.task'), screen: tr('galaxy.screen'), table: tr('galaxy.table'),
+  flow: tr('galaxy.flow'), technology: tr('galaxy.technology'),
 }
 
 export const stateLabel = (state: GalaxyState) => STATES.find(s => s.id === state)?.label ?? state
@@ -27,11 +28,11 @@ export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind.charAt(0).t
 
 /** A link read from its start, and from its end. */
 export const LINK_WORDS: Record<GalaxyLinkKind, [string, string]> = {
-  needs: ['Needs', 'Needed by'],
-  serves: ['Serves', 'Served by'],
-  leads_to: ['Leads to', 'Reached from'],
-  references: ['References', 'Referenced by'],
-  builds: ['Builds', 'Built by'],
+  needs: [tr('galaxy.needs'), tr('galaxy.neededBy')],
+  serves: [tr('galaxy.serves'), tr('galaxy.servedBy')],
+  leads_to: [tr('galaxy.leadsTo'), tr('galaxy.reachedFrom')],
+  references: [tr('galaxy.references'), tr('galaxy.referencedBy')],
+  builds: [tr('galaxy.builds'), tr('galaxy.builtBy')],
 }
 
 export type Model = {

@@ -1,5 +1,6 @@
 // One job: the way from a node to what it opens: inside the galaxy, or the page that owns it.
 
+import { tr } from '@/i18n'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { GalaxyNode } from '@/api/galaxy'
@@ -14,7 +15,7 @@ export function OpenLink({ projectId, node, className, children, onInside }: {
   onInside?: (id: string) => void
 }) {
   const { workflow_id, version, task } = node.ref
-  const shared = { className, 'aria-label': `Open ${node.title}` }
+  const shared = { className, 'aria-label': tr('galaxy.open2', { node: node.title }) }
   const params = { projectId }
   if (node.kind === 'project') {
     return <Link {...shared} to="/projects/$projectId/state" params={params}>{children}</Link>

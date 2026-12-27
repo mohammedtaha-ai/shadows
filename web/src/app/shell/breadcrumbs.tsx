@@ -1,4 +1,5 @@
 // One job: where the open page is, as a path a person can climb.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
@@ -18,24 +19,24 @@ function useCrumbs(): Crumb[] {
   const plan = useQuery({ ...planQuery(workflowId ?? ''), enabled: workflowId !== undefined })
   const agents = useQuery({ ...agentsQuery, enabled: slug !== undefined })
   const groups = useQuery({ ...groupsQuery, enabled: groupId !== undefined })
-  if (pathname === '/') return [{ key: 'home', label: 'Home' }]
-  if (pathname === '/projects') return [{ key: 'projects', label: 'Projects' }]
+  if (pathname === '/') return [{ key: 'home', label: tr('shell.home') }]
+  if (pathname === '/projects') return [{ key: 'projects', label: tr('shell.projects') }]
   if (pathname.startsWith('/extensions')) {
-    const root: Crumb = { key: 'capabilities', label: 'Capabilities' }
-    return [root, { key: 'page', label: pathname.startsWith('/extensions/structures') ? 'Structures' : pathname.endsWith('/library') ? 'Shadows library' : pathname.endsWith('/add-ons') ? 'Add-ons' : 'Claude Code and Codex' }]
+    const root: Crumb = { key: 'capabilities', label: tr('shell.capabilities') }
+    return [root, { key: 'page', label: pathname.startsWith('/extensions/structures') ? tr('shell.structures') : pathname.endsWith('/library') ? tr('shell.shadowsLibrary') : pathname.endsWith('/add-ons') ? tr('shell.addOns') : tr('shell.claudeCodeAndCodex') }]
   }
   if (pathname.startsWith('/aylul')) {
     const root: Crumb = { key: 'aylul', label: 'AYLUL', link: content => <Link to="/aylul">{content}</Link> }
-    if (slug !== undefined) return [root, { key: 'agent', label: agents.data?.agents.find(a => a.slug === slug)?.name ?? slug }, { key: 'new', label: 'New conversation' }]
-    if (groupId !== undefined) return [root, { key: 'group', label: groups.data?.find(g => g.id === groupId)?.name ?? 'Group' }]
-    return pathname === '/aylul/activity' ? [root, { key: 'activity', label: 'Local activity' }] : [{ key: 'aylul', label: 'AYLUL' }]
+    if (slug !== undefined) return [root, { key: 'agent', label: agents.data?.agents.find(a => a.slug === slug)?.name ?? slug }, { key: 'new', label: tr('shell.newConversation') }]
+    if (groupId !== undefined) return [root, { key: 'group', label: groups.data?.find(g => g.id === groupId)?.name ?? tr('shell.group') }]
+    return pathname === '/aylul/activity' ? [root, { key: 'activity', label: tr('shell.localActivity') }] : [{ key: 'aylul', label: 'AYLUL' }]
   }
   if (projectId === undefined) return []
   const project = projects.data?.find(entry => entry.id === projectId)
   const crumbs: Crumb[] = [{ key: 'project', label: project?.name ?? '…',
     link: content => <Link to="/projects/$projectId" params={{ projectId }}>{content}</Link> }]
   if (workflowId !== undefined) {
-    crumbs.push({ key: 'plan', label: 'Plan' }, { key: 'workflow', label: plan.data?.title ?? '…',
+    crumbs.push({ key: 'plan', label: tr('shell.plan') }, { key: 'workflow', label: plan.data?.title ?? '…',
       link: content => <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}>{content}</Link> })
     const task = pathname.match(/\/tasks\/(\d+)$/)?.[1]
     if (task !== undefined) crumbs.push({ key: 'task', label: `T${task}` })
@@ -44,10 +45,10 @@ function useCrumbs(): Crumb[] {
   const found = pageAt(pathname, (search as { view?: string }).view)
   if (found !== undefined) return [...crumbs, { key: 'group', label: found.group.label }, { key: 'page', label: found.page.label }]
   // A conversation names itself in the bar once it is read.
-  if (threadId !== undefined) return [...crumbs, { key: 'page', label: 'Conversation' }]
+  if (threadId !== undefined) return [...crumbs, { key: 'page', label: tr('shell.conversation') }]
   const own = pathname.slice(`/projects/${projectId}/`.length)
   const named: Record<string, string> = {
-    '': 'Overview', new: 'New conversation', waiting: 'Waiting for you', settings: 'Project settings', galaxy: 'Galaxy',
+    '': tr('shell.overview'), new: tr('shell.newConversation'), waiting: tr('shell.waitingForYou2'), settings: tr('shell.projectSettings'), galaxy: tr('shell.galaxy'),
   }
   return [...crumbs, { key: 'page', label: named[own] ?? own }]
 }
@@ -55,7 +56,7 @@ function useCrumbs(): Crumb[] {
 export function Breadcrumbs() {
   const crumbs = useCrumbs()
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={tr('shell.breadcrumb')}>
       <ol className="flex min-w-0 items-center gap-1 text-sm">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1

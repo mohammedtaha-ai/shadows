@@ -1,5 +1,6 @@
 // One job: the New project dialog — a name, a folder, and the create call.
 
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useReducer, useRef, useState } from 'react'
@@ -94,28 +95,28 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
   return (
     <form onSubmit={submit} className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>New project</DialogTitle>
+        <DialogTitle>{tr('newProject.newProject')}</DialogTitle>
         <DialogDescription>
-          A project owns one folder on this machine. Its conversations run there.
+          {tr('newProject.aProjectOwnsOneFolderOnThis')}
         </DialogDescription>
       </DialogHeader>
 
       <label className="grid gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Name</span>
+        <span className="text-xs font-medium text-muted-foreground">{tr('newProject.name')}</span>
         <Input
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="My project"
+          placeholder={tr('newProject.myProject')}
         />
         <span className="font-mono text-[11px] text-faint-foreground">
-          {slug === '' ? 'The slug comes from the name.' : `slug: ${slug}`}
+          {slug === '' ? tr('newProject.theSlugComesFromTheName') : tr('newProject.slug', { slug })}
         </span>
       </label>
 
       <div className="grid gap-1.5">
         <label htmlFor="new-project-folder" className="text-xs font-medium text-muted-foreground">
-          Folder
+          {tr('newProject.folder')}
         </label>
         <Input
           id="new-project-folder"
@@ -128,7 +129,7 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
               dispatch({ type: 'go' })
             }
           }}
-          placeholder="Type or paste a path, or choose below"
+          placeholder={tr('newProject.typeOrPasteAPathOrChoose')}
           className="font-mono text-xs"
           spellCheck={false}
         />
@@ -140,9 +141,9 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
       {create.isError && <ErrorLine error={create.error} />}
 
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{tr('newProject.cancel')}</DialogClose>
         <Button type="submit" disabled={!ready}>
-          {create.isPending ? 'Creating…' : 'Create project'}
+          {create.isPending ? tr('newProject.creating') : tr('newProject.createProject')}
         </Button>
       </DialogFooter>
     </form>

@@ -1,5 +1,6 @@
 // One job: a project's or an agent's conversations: the pinned ones, then the rest, then the ones put away.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -44,7 +45,7 @@ export function ThreadList({ projectId, selected, profile, filter = '', limit }:
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [all, setAll] = useState(false)
 
-  if (isPending) return <SkeletonContent label="Loading conversations…" className="px-2" />
+  if (isPending) return <SkeletonContent label={tr('shell.loadingConversations')} className="px-2" />
 
   const ids = new Set(threads?.map(thread => thread.id))
   const childrenOf = (thread: PlanningThread) => threads?.filter(child => child.design_parent_thread_id === thread.id) ?? []
@@ -84,7 +85,7 @@ export function ThreadList({ projectId, selected, profile, filter = '', limit }:
           </Link>
           <div className="absolute end-1 flex items-center">
             {children.length > 0 && (
-              <Button size="icon-xs" variant="ghost" aria-label={`Design conversations for ${thread.title}`} aria-expanded={showChildren}
+              <Button size="icon-xs" variant="ghost" aria-label={tr('shell.designConversationsFor', { thread: thread.title })} aria-expanded={showChildren}
                 onClick={() => setExpanded(current => ({ ...current, [thread.id]: !showChildren }))}>
                 <ChevronRight className={cn('transition-transform', showChildren && 'rotate-90')} aria-hidden />
               </Button>
@@ -93,19 +94,19 @@ export function ThreadList({ projectId, selected, profile, filter = '', limit }:
               <DropdownMenuTrigger render={
                 <Button variant="ghost" size="icon-xs"
                   className="opacity-0 transition-opacity group-hover/thread:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
-                  aria-label={`Conversation options: ${thread.title}`} />
+                  aria-label={tr('shell.conversationOptions', { thread: thread.title })} />
               }>
                 <Ellipsis />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => markThread(thread.id, mark === 'pinned' ? null : 'pinned')}>
-                  {mark === 'pinned' ? <><PinOff /> Unpin</> : <><Pin /> Pin</>}
+                  {mark === 'pinned' ? <><PinOff /> {tr('shell.unpin')}</> : <><Pin /> {tr('shell.pin')}</>}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => markThread(thread.id, mark === 'archived' ? null : 'archived')}>
-                  {mark === 'archived' ? <><ArchiveRestore /> Take out of the archive</> : <><Archive /> Archive</>}
+                  {mark === 'archived' ? <><ArchiveRestore /> {tr('shell.takeOutOfTheArchive')}</> : <><Archive /> {tr('shell.archive')}</>}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => { setDeleting(thread); setOpen(true) }}>
-                  <Trash2 /> Delete
+                  <Trash2 /> {tr('shell.delete2')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -123,15 +124,15 @@ export function ThreadList({ projectId, selected, profile, filter = '', limit }:
   return (
     <>
       {pinned.length > 0 && <>
-        <p className="flex items-center gap-1.5 px-2 pt-1 pb-0.5 text-2xs text-faint-foreground"><Pin aria-hidden className="size-3" />Pinned</p>
+        <p className="flex items-center gap-1.5 px-2 pt-1 pb-0.5 text-2xs text-faint-foreground"><Pin aria-hidden className="size-3" />{tr('shell.pinned')}</p>
         <ul className="mb-1.5 space-y-px">{pinned.map(thread => renderThread(thread))}</ul>
       </>}
       <ul className="space-y-px">{shown.map(thread => renderThread(thread))}</ul>
       {shown.length < rest.length && <button type="button" onClick={() => setAll(true)} className={cn(navRow(), 'text-xs text-faint-foreground')}>
-        Show all {rest.length}
+        {tr('shell.showAll', { count: rest.length })}
       </button>}
-      {q !== '' && roots.length === 0 && <p className="px-2 py-1 text-xs text-faint-foreground">No matching conversations.</p>}
-      {archived.length > 0 && <NavFold quiet label="Archived" count={archived.length} open={archived.some(thread => thread.id === selected)}>
+      {q !== '' && roots.length === 0 && <p className="px-2 py-1 text-xs text-faint-foreground">{tr('shell.noMatchingConversations')}</p>}
+      {archived.length > 0 && <NavFold quiet label={tr('shell.archived')} count={archived.length} open={archived.some(thread => thread.id === selected)}>
         <ul className="space-y-px">{archived.map(thread => renderThread(thread))}</ul>
       </NavFold>}
       {deleting !== null && (

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useRef, type KeyboardEvent } from 'react'
 
 export function PanelDivider({ width, min, max, onWidthChange }: {
@@ -22,8 +23,8 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
   }
 
   return (
-    <div role="separator" aria-label="Resize side panel" aria-orientation="vertical"
-      aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${width} pixels`}
+    <div role="separator" aria-label={tr('panels.resizeSidePanel')} aria-orientation="vertical"
+      aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} aria-valuetext={tr('panels.pixels', { width })}
       tabIndex={0} onKeyDown={keyDown}
       className="group/divider relative z-10 -mx-1 w-2 shrink-0 touch-none cursor-col-resize outline-none"
       onPointerDown={event => {

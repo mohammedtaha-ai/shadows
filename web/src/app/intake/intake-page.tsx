@@ -1,4 +1,5 @@
 // One job: the page of taking in the project: the offer, the reading, the report and what follows.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { intakeQuery } from '@/api/intake'
@@ -19,13 +20,13 @@ export function IntakePage() {
   return (
     <ProjectPageFrame projectId={projectId} page="intake">
       {intake.error !== null && <ErrorLine error={intake.error} onRetry={() => void intake.refetch()} />}
-      {intake.isPending && <SkeletonContent label="Looking at the project…" layout="detail" />}
+      {intake.isPending && <SkeletonContent label={tr('intake.lookingAtTheProject')} layout="detail" />}
       {view !== undefined && project !== undefined && (
         view.report !== null ? <Report key={projectId} project={project} view={view} report={view.report} />
         : view.state === 'reading' || view.state === 'stopped' || view.state === 'report' ? <Reading projectId={projectId} view={view} />
         : view.state === 'offered' || view.state === 'skipped' ? <IntakeOffer key={projectId} projectId={projectId} view={view} />
-        : view.state === 'indexing' ? <SkeletonContent label="Listing the project’s files…" layout="detail" />
-        : <Nothing>There is nothing to read here: Shadows knows this project’s code.</Nothing>
+        : view.state === 'indexing' ? <SkeletonContent label={tr('intake.listingTheProjectsFiles')} layout="detail" />
+        : <Nothing>{tr('intake.thereIsNothingToReadHereShadows')}</Nothing>
       )}
     </ProjectPageFrame>
   )

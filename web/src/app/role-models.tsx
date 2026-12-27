@@ -1,4 +1,5 @@
 // One job: who runs on what — the model each role starts on, in general or in one project.
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -11,9 +12,9 @@ import { RunsOnFields } from './executor-choice'
 import { NOTHING_CHOSEN, runsOnText, useRunsOn } from './runs-on'
 
 const ROLES: { id: Role; label: string; unset: string }[] = [
-  { id: 'planner', label: 'Planner', unset: 'The model you used last' },
-  { id: 'designer', label: 'Designer', unset: 'The model you used last' },
-  { id: 'executor', label: 'Executors', unset: 'Chosen for each task, by you or the Planner' },
+  { id: 'planner', label: tr('common.planner'), unset: tr('common.theModelYouUsedLast') },
+  { id: 'designer', label: tr('common.designer'), unset: tr('common.theModelYouUsedLast') },
+  { id: 'executor', label: tr('common.executors'), unset: tr('common.chosenForEachTaskByYouOr') },
 ]
 
 /** `projectId` null edits the general choices, which a project without its own follows. */
@@ -21,10 +22,10 @@ export function RoleModels({ projectId }: { projectId: string | null }) {
   const answer = useQuery(roleModelsQuery(projectId))
   const [open, setOpen] = useState<Role | null>(null)
   if (answer.error !== null) return <ErrorLine error={answer.error} onRetry={() => void answer.refetch()} />
-  if (answer.data === undefined) return <SkeletonContent label="Loading who runs on what…" />
+  if (answer.data === undefined) return <SkeletonContent label={tr('common.loadingWhoRunsOnWhat')} />
   const { general, project } = answer.data
   return (
-    <ul aria-label="Who runs on what" className="space-y-2">
+    <ul aria-label={tr('common.whoRunsOnWhat')} className="space-y-2">
       {ROLES.map(role => (
         <RoleRow key={role.id} {...role} projectId={projectId} open={open === role.id}
           onOpen={next => setOpen(next ? role.id : null)}
@@ -77,7 +78,7 @@ function RoleRow({ id, label, unset, projectId, own, general, open, onOpen }: {
           </span>
         </span>
         {projectId !== null && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-semibold text-muted-foreground">
-          {own !== null ? 'This project' : 'General'}
+          {own !== null ? tr('common.thisProject') : tr('common.general')}
         </span>}
       </button>
       {open && (
@@ -88,9 +89,9 @@ function RoleRow({ id, label, unset, projectId, own, general, open, onOpen }: {
         }}>
           <RunsOnFields label={label} value={selection} state={state} pending={save.isPending} onChange={setEdits} />
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={!state.offered || same || save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+            <Button type="submit" size="sm" disabled={!state.offered || same || save.isPending}>{save.isPending ? tr('common.saving') : tr('common.save')}</Button>
             {own !== null && <Button type="button" size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate(null)}>
-              {projectId === null ? 'Clear' : 'Use the general choice'}
+              {projectId === null ? tr('common.clear') : tr('common.useTheGeneralChoice')}
             </Button>}
           </div>
           {save.error && <ErrorLine error={save.error} />}

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import './index.css'
 import {bootApplication,capabilities,loadNativeGate} from './desktop/startup'
 
@@ -26,4 +27,4 @@ void bootApplication(capabilities.localCore,async ()=>{
       }
     },async()=>{await router.load()})
   }
-}).catch(()=>{root.textContent='Unable to start AYLUL. Reload to retry.'})
+}).catch(()=>{root.textContent=tr('common.unableToStartAylulReloadToRetry')})

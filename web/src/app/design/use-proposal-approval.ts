@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -46,12 +47,12 @@ export function useProposalApproval<T extends Proposal>({
   })
   const live = query.data?.find(p => p.id === proposalId)
   const status = live?.status === 'Approved' ? `Approved${approvedSuffix?.(live) ?? ''}`
-    : live?.status === 'Declined' ? 'Declined'
-    : live?.withdrawn_at != null ? 'Withdrawn'
-    : live?.status === 'Superseded' ? 'Superseded'
-    : live?.outdated ? (external ? 'Outdated — ask its agent to propose again' : 'Outdated — ask the Planner to propose again')
-    : live?.status === 'Pending' ? 'Pending'
-    : query.isPending ? 'Loading status…' : 'Status unavailable'
+    : live?.status === 'Declined' ? tr('design.declined')
+    : live?.withdrawn_at != null ? tr('design.withdrawn')
+    : live?.status === 'Superseded' ? tr('design.superseded')
+    : live?.outdated ? (external ? tr('design.outdatedAskItsAgentToProposeAgain') : tr('design.outdatedAskThePlannerToProposeAgain'))
+    : live?.status === 'Pending' ? tr('design.pending')
+    : query.isPending ? tr('design.loadingStatus') : tr('design.statusUnavailable')
   const submit = () => {
     if (proposalId === null) return
     attempt.current = attemptFor(attempt.current, { projectId, proposalId })

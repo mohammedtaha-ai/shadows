@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
@@ -12,7 +13,7 @@ type NameDraft = Partial<{ name: string; calls: string }>
 export function YouCard() {
   const person = useQuery(personQuery)
   if (person.error) return <ErrorLine error={person.error} />
-  if (person.isPending) return <SkeletonContent label="Loading your profile…" layout="form" />
+  if (person.isPending) return <SkeletonContent label={tr('settings.loadingYourProfile')} layout="form" />
   return <YouForm saved={person.data} />
 }
 
@@ -56,20 +57,20 @@ function YouForm({ saved }: { saved: Person | undefined }) {
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!saved || save.isPending || unchanged) return
-    if ([value.name, value.calls].some(text => [...text.trim()].length > 64)) return setInvalid('At most 64 characters.')
-    if ([value.name, value.calls].some(text => /[\r\n]/.test(text))) return setInvalid('Names must be on one line.')
+    if ([value.name, value.calls].some(text => [...text.trim()].length > 64)) return setInvalid(tr('settings.atMost64Characters'))
+    if ([value.name, value.calls].some(text => /[\r\n]/.test(text))) return setInvalid(tr('settings.namesMustBeOnOneLine'))
     setInvalid(null)
     save.mutate({ input: patch, draft: edited })
   }
-  return <form onSubmit={submit} aria-label="You" className="space-y-4 rounded-lg border border-border p-4">
-    <h2 className="font-medium">You</h2>
+  return <form onSubmit={submit} aria-label={tr('settings.you')} className="space-y-4 rounded-lg border border-border p-4">
+    <h2 className="font-medium">{tr('settings.you')}</h2>
     <fieldset disabled={!saved} className="grid gap-4">
-      <label className="grid gap-1 text-sm">Your name<Input aria-label="Your name" value={value.name} onChange={event => { const name = event.target.value; setEdited(current => ({ ...current, name })) }} /></label>
-      <label className="grid gap-1 text-sm">What AYLUL calls you<Input aria-label="What AYLUL calls you" value={value.calls} onChange={event => { const calls = event.target.value; setEdited(current => ({ ...current, calls })) }} /></label>
-      <p className="text-xs text-muted-foreground">AYLUL uses this name when it speaks to you. Without it, AYLUL uses your name.</p>
+      <label className="grid gap-1 text-sm">{tr('settings.yourName')}<Input aria-label={tr('settings.yourName')} value={value.name} onChange={event => { const name = event.target.value; setEdited(current => ({ ...current, name })) }} /></label>
+      <label className="grid gap-1 text-sm">{tr('settings.whatAylulCallsYou')}<Input aria-label={tr('settings.whatAylulCallsYou')} value={value.calls} onChange={event => { const calls = event.target.value; setEdited(current => ({ ...current, calls })) }} /></label>
+      <p className="text-xs text-muted-foreground">{tr('settings.aylulUsesThisNameWhenItSpeaks')}</p>
       {invalid && <p role="alert">{invalid}</p>}
       {save.error && <ErrorLine error={save.error} />}
-      <Button type="submit" disabled={save.isPending || unchanged}>Save</Button>
+      <Button type="submit" disabled={save.isPending || unchanged}>{tr('settings.save')}</Button>
     </fieldset>
   </form>
 }

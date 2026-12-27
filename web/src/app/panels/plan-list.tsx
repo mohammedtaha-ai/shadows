@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Layers } from 'lucide-react'
 import { plansQuery } from '@/api/workflows'
@@ -12,10 +13,10 @@ export function PlanList({ projectId, onOpenPlan }: {
 }) {
   const plans = useQuery(plansQuery(projectId))
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="Project plans">
+    <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={tr('panels.projectPlans')}>
             {plans.isError && <ErrorLine error={plans.error} />}
-      {plans.data === undefined && plans.isPending && <SkeletonContent label="Reading plans…" layout="detail" />}
-      {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">No plans yet.</p>}
+      {plans.data === undefined && plans.isPending && <SkeletonContent label={tr('panels.readingPlans')} layout="detail" />}
+      {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">{tr('panels.noPlansYet')}</p>}
       {plans.data?.map(plan => (
         <button key={plan.id} type="button" aria-label={plan.title}
           onClick={() => onOpenPlan({ workflowId: plan.id, taskNumber: null })}

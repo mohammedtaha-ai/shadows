@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SendDesign } from './design-handoff'
 import { Nothing } from './home/section'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -47,19 +48,19 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
     onSelect({ mockup_id: next.mockup_id, revision: next.revision })
   }
   const versionPicker = selection && versions.length > 1 && (
-    <select aria-label="Mockup version" className={select} value={selection.revision}
+    <select aria-label={tr('common.mockupVersion')} className={select} value={selection.revision}
       onChange={event => pick({ mockup_id: selection.mockup_id, revision: Number(event.target.value) })}>
       {!versions.some(item => item.revision === selection.revision) && <option value={selection.revision}>v{selection.revision}</option>}
       {versions.map(item => (
-        <option key={item.revision} value={item.revision}>v{item.revision} · {item.approved_at ? 'Approved' : 'Draft'}</option>
+        <option key={item.revision} value={item.revision}>v{item.revision} · {item.approved_at ? tr('common.approved') : tr('common.draft')}</option>
       ))}
     </select>
   )
   return (
-    <section className="@container flex h-full min-h-0 flex-col gap-3" aria-label="Mockup revisions">
+    <section className="@container flex h-full min-h-0 flex-col gap-3" aria-label={tr('common.mockupRevisions')}>
       {list.isError && <ErrorLine error={list.error} />}
-      {list.isPending && <SkeletonContent label="Loading mockups…" />}
-      {list.data && items.length === 0 && <Nothing>No mockups saved yet. Ask the designer to draw a screen.</Nothing>}
+      {list.isPending && <SkeletonContent label={tr('common.loadingMockups')} />}
+      {list.data && items.length === 0 && <Nothing>{tr('common.noMockupsSavedYetAskTheDesigner')}</Nothing>}
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-0.5">
@@ -79,16 +80,16 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
             setTrail(trail.slice(0, -1))
             setMissing(undefined)
             onSelect(back)
-          }}><ArrowLeft aria-hidden className="rtl:rotate-180" />Back</Button>}
-          {cursor !== undefined && <Button size="sm" variant="ghost" onClick={() => setCursor(undefined)}>First page</Button>}
+          }}><ArrowLeft aria-hidden className="rtl:rotate-180" />{tr('common.back')}</Button>}
+          {cursor !== undefined && <Button size="sm" variant="ghost" onClick={() => setCursor(undefined)}>{tr('common.firstPage')}</Button>}
           {list.data?.next != null && (
-            <Button size="sm" variant="ghost" onClick={() => setCursor(list.data?.next ?? undefined)}>Next page</Button>
+            <Button size="sm" variant="ghost" onClick={() => setCursor(list.data?.next ?? undefined)}>{tr('common.nextPage')}</Button>
           )}
         </div>
       )}
-      {missing && <p role="status" className="text-sm text-warning">{missing} has no mockup yet.</p>}
-      {items.length > 0 && !selection && <Nothing>Pick a screen to see its design.</Nothing>}
-      {selection && exact.isPending && <SkeletonContent label="Loading mockup revision…" />}
+      {missing && <p role="status" className="text-sm text-warning">{tr('common.hasNoMockupYet', { missing })}</p>}
+      {items.length > 0 && !selection && <Nothing>{tr('common.pickAScreenToSeeItsDesign')}</Nothing>}
+      {selection && exact.isPending && <SkeletonContent label={tr('common.loadingMockupRevision')} />}
       {exact.isError && <ErrorLine error={exact.error} />}
       {revision && <RevisionPreview key={`${projectId}:${revision.mockup_id}:${revision.revision}`} projectId={projectId}
         versionPicker={versionPicker} revision={revision} parentId={parentId} onOpenScreen={screen => void openScreen(screen)} />}
@@ -98,6 +99,7 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
 
 const select = 'h-7 max-w-full rounded-lg border border-input bg-input-background px-2 text-xs'
 const widths = { Desktop: '100%', Tablet: '820px', Phone: '390px' } as const
+const WIDTH_NAMES = { Desktop: tr('common.desktop'), Tablet: tr('common.tablet'), Phone: tr('common.phone') }
 
 function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenScreen }: {
   projectId: string; revision: MockupRevision; versionPicker: ReactNode; parentId?: string; onOpenScreen: (screen: string) => void
@@ -146,39 +148,39 @@ function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenS
   const planner = useQuery({ ...threadQuery(plannerId ?? ''), enabled: stale && Boolean(plannerId) })
   const findingPlanner = (!parentId && design.isPending) || (plannerId && planner.isPending)
   const pages = revision.files.filter(item => item.media_type === 'text/html' && !item.path.startsWith('source/'))
-  const name = revision.screen_name ?? `Screen ${revision.screen_id}`
+  const name = revision.screen_name ?? tr('common.screen', { screen_id: revision.screen_id })
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2 text-sm">
         <Link to="/projects/$projectId/state" params={{ projectId }}
           search={{ view: 'screens', element: revision.screen_id, revision: revision.screen_revision }}
-          className="px-1.5 font-semibold hover:underline" title={`Screen ${revision.screen_id}, revision ${revision.screen_revision}`}>
+          className="px-1.5 font-semibold hover:underline" title={tr('common.screenRevision', { screen_id: revision.screen_id, screen_revision: revision.screen_revision })}>
           <bdi>{name}</bdi>
         </Link>
         {versionPicker}
         {pages.length > 1 && (
-          <select aria-label="Mockup page" value={file} className={select} onChange={event => open(event.target.value)}>
+          <select aria-label={tr('common.mockupPage')} value={file} className={select} onChange={event => open(event.target.value)}>
             {pages.map(page => <option key={page.path} value={page.path}>{page.path}</option>)}
           </select>
         )}
-        <div role="group" aria-label="Preview width" className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+        <div role="group" aria-label={tr('common.previewWidth')} className="flex gap-0.5 rounded-lg bg-muted p-0.5">
           {(Object.keys(widths) as (keyof typeof widths)[]).map(option => {
             const Icon = DEVICES[option]
             return (
-              <Button key={option} size="sm" variant="ghost" aria-pressed={option === width} title={option}
+              <Button key={option} size="sm" variant="ghost" aria-pressed={option === width} title={WIDTH_NAMES[option]}
                 className={option === width ? 'bg-card shadow-sm hover:bg-card' : 'text-muted-foreground'}
-                onClick={() => setWidth(option)}><Icon aria-hidden /><span className="sr-only @xl:not-sr-only">{option}</span></Button>
+                onClick={() => setWidth(option)}><Icon aria-hidden /><span className="sr-only @xl:not-sr-only">{WIDTH_NAMES[option]}</span></Button>
             )
           })}
         </div>
-        <Button size="icon-sm" variant="ghost" title="Reload" onClick={() => open(file)}><RotateCw aria-hidden /><span className="sr-only">Reload</span></Button>
+        <Button size="icon-sm" variant="ghost" title={tr('common.reload')} onClick={() => open(file)}><RotateCw aria-hidden /><span className="sr-only">{tr('common.reload')}</span></Button>
         <About summary={revision.summary} />
         <div className="ms-auto flex items-center gap-2">
           {revision.approved_at ? (
-            <p className="inline-flex items-center gap-1.5 px-1.5 text-success"><CircleCheck aria-hidden className="size-4" />Approved mockup v{revision.revision}</p>
+            <p className="inline-flex items-center gap-1.5 px-1.5 text-success"><CircleCheck aria-hidden className="size-4" />{tr('common.approvedMockupV', { revision: revision.revision })}</p>
           ) : (
             <Button size="lg" disabled={approve.isPending || stale} onClick={() => approve.mutate()}>
-              Approve mockup v{revision.revision}
+              {tr('common.approveMockupV', { revision: revision.revision })}
             </Button>
           )}
         </div>
@@ -187,20 +189,20 @@ function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenS
       {approve.error && <ErrorLine error={approve.error} />}
       {stale && (
         <p className="text-sm">
-          The Screen changed. The draft is still available.{' '}
+          {tr('common.screenChangedDraftKept')}{' '}
           {design.data?.design_origin === 'standalone' && design.data.removed_at == null ? (
             <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: revision.design_thread_id }}
-              className="text-primary underline">Review targets in this designer</Link>
+              className="text-primary underline">{tr('common.reviewTargetsInThisDesigner')}</Link>
           ) : planner.data && !planner.data.removed_at ? (
             <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: planner.data.id }}
-            className="text-primary underline">Back to Planner</Link>
-          ) : findingPlanner ? 'Finding the Planner…' : (
-            <Link to="/projects/$projectId/new" params={{ projectId }} className="text-primary underline">Open Planner</Link>
+            className="text-primary underline">{tr('common.backToPlanner')}</Link>
+          ) : findingPlanner ? tr('common.findingThePlanner') : (
+            <Link to="/projects/$projectId/new" params={{ projectId }} className="text-primary underline">{tr('common.openPlanner')}</Link>
           )}
         </p>
       )}
       <div className="flex min-h-[max(30rem,76dvh)] flex-1 flex-col rounded-xl border border-border bg-muted/40 p-2 sm:p-3">
-        <iframe key={`${opened.file}:${opened.load}`} ref={frame} title={`Mockup of ${name}, v${revision.revision}`}
+        <iframe key={`${opened.file}:${opened.load}`} ref={frame} title={tr('common.mockupOfV', { name, revision: revision.revision })}
           sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"
           srcDoc={frameDocument(mockupRoot(projectId, revision), mockupPageUrl(projectId, revision, opened.file))}
           style={{ maxWidth: widths[width] }}
@@ -215,14 +217,14 @@ const DEVICES = { Desktop: Monitor, Tablet, Phone: Smartphone } as const
 function About({ summary }: { summary: MockupRevision['summary'] }) {
   if (!summary?.purpose && !summary?.tokens?.length) return null
   const facts = [
-    ['Components', summary.components], ['States', summary.states], ['Data', summary.data],
-    ['Actions', summary.actions?.map(action => action.leads_to ? `${action.label} → ${action.leads_to}` : action.label)],
+    [tr('common.components'), summary.components], [tr('common.states'), summary.states], [tr('common.data'), summary.data],
+    [tr('common.actions'), summary.actions?.map(action => action.leads_to ? `${action.label} → ${action.leads_to}` : action.label)],
   ] as const
   const colors = summary.tokens?.filter(token => !token.dark && CSS.supports('color', token.value)) ?? []
   return (
     <details className="relative">
       <summary className="flex h-7 cursor-pointer list-none items-center gap-1 rounded-lg px-2 text-[0.8rem] text-muted-foreground hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
-        <Info aria-hidden className="size-3.5" />About this design
+        <Info aria-hidden className="size-3.5" />{tr('common.aboutThisDesign')}
       </summary>
       <div className="absolute start-0 top-full z-20 mt-2 max-h-72 w-[min(24rem,80vw)] space-y-1.5 overflow-auto rounded-xl border border-border bg-popover p-3 text-sm shadow-xl">
         {summary.purpose && <p dir="auto">{summary.purpose}</p>}
@@ -230,7 +232,7 @@ function About({ summary }: { summary: MockupRevision['summary'] }) {
           <p key={label} dir="auto"><span className="text-muted-foreground">{label}:</span> {values.join(' · ')}</p>
         ) : null)}
         {colors.length > 0 && (
-          <ul aria-label="Colours" className="flex flex-wrap gap-1.5">
+          <ul aria-label={tr('common.colours')} className="flex flex-wrap gap-1.5">
             {colors.map(token => (
               <li key={token.name} title={`${token.name}: ${token.value}`} style={{ background: token.value }}
                 className="size-5 rounded-full border border-border" />
@@ -252,11 +254,11 @@ export function MockupThumb({ projectId, screenId, name, width }: { projectId: s
   if (!found) return (
     <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center text-muted-foreground">
       <Monitor aria-hidden className="size-5 text-faint-foreground" />
-      <span className="text-2xs">{list.isPending ? 'Loading…' : list.data?.items.length ? 'Design not approved yet' : 'No design yet'}</span>
+      <span className="text-2xs">{list.isPending ? tr('common.loading') : list.data?.items.length ? tr('common.designNotApprovedYet') : tr('common.noDesignYet')}</span>
     </span>
   )
   return (
-    <iframe title={`Design of ${name}`} tabIndex={-1} aria-hidden sandbox="" referrerPolicy="no-referrer" loading="lazy"
+    <iframe title={tr('common.designOf', { name })} tabIndex={-1} aria-hidden sandbox="" referrerPolicy="no-referrer" loading="lazy"
       srcDoc={frameDocument(mockupRoot(projectId, found), mockupPageUrl(projectId, found, found.entry_file))}
       style={{ transform: `scale(${width / 1100})` }}
       className="pointer-events-none absolute top-0 left-0 h-[900px] w-[1100px] origin-top-left border-0 bg-white" />

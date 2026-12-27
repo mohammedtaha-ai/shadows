@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -18,7 +19,7 @@ import { WorkRow } from '../home/rows'
 import { Rows, Section } from '../home/section'
 import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
-import { isProposal, kindLabels, waitingIdentity } from './waiting-item'
+import { isProposal, kindCounts, waitingIdentity } from './waiting-item'
 
 type Answer = 'accept' | 'decline'
 
@@ -40,10 +41,10 @@ async function answerItem(projectId: string, item: WaitingProposal, answer: Answ
 }
 
 function nextKinds(items: WaitingProposal[], active: WaitingProposal) {
-  return (Object.keys(kindLabels) as WaitingProposal['kind'][]).flatMap(kind => {
+  return (Object.keys(kindCounts) as WaitingProposal['kind'][]).flatMap(kind => {
     const count = items.filter(item => item !== active && item.kind === kind).length
-    return count ? [`${count} ${kindLabels[kind][count === 1 ? 0 : 1]}`] : []
-  }).join(', ')
+    return count ? [tr(kindCounts[kind], { count })] : []
+  }).join(tr('common.listSeparator'))
 }
 
 export function WaitingPage() {
@@ -84,12 +85,12 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   return <div className="flex-1 overflow-y-auto bg-background p-6">
     <div className="mx-auto max-w-3xl space-y-5">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">Waiting for you</h1>
-        {current && <p aria-live="polite" className="text-sm text-muted-foreground">{index + 1} of {items.length}</p>}
+        <h1 className="text-xl font-semibold">{tr('design.waitingForYou2')}</h1>
+        {current && <p aria-live="polite" className="text-sm text-muted-foreground">{tr('design.of', { index: index + 1, count: items.length })}</p>}
       </header>
-      {query.isPending && <p role="status">Loading proposals…</p>}
+      {query.isPending && <p role="status">{tr('design.loadingProposals')}</p>}
       {query.error && <ErrorLine error={query.error} />}
-      {stale ? <p role="alert" className="text-sm text-destructive-foreground">This decision changed.</p>
+      {stale ? <p role="alert" className="text-sm text-destructive-foreground">{tr('design.thisDecisionChanged')}</p>
         : error && <ErrorLine error={error} />}
       {current && <WaitingCard item={current} projectId={projectId} busy={respond.isPending}
         onAccept={() => submit('accept')} onDecline={() => submit('decline')}
@@ -98,16 +99,16 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
           select(items[position], position)
           respond.reset()
         }} />}
-      {next && <p className="text-sm text-muted-foreground">Next: {next}</p>}
-      {asked.length > 0 && <Section title="Exceptions agents ask for" count={asked.length}>
+      {next && <p className="text-sm text-muted-foreground">{tr('design.next', { next })}</p>}
+      {asked.length > 0 && <Section title={tr('design.exceptionsAgentsAskFor')} count={asked.length}>
         <Rows>{asked.map(item => <ExceptionRequest key={item.id} projectId={projectId} exception={item} />)}</Rows>
       </Section>}
-      {project !== undefined && work.length > 0 && <Section title="Work that waits for you" count={work.length}>
+      {project !== undefined && work.length > 0 && <Section title={tr('design.workThatWaitsForYou')} count={work.length}>
         <Rows>{work.map(item => <WorkRow key={workKey(item)} of={{ project, item }} />)}</Rows>
       </Section>}
       {query.data && !current && asked.length === 0 && work.length === 0 && <div className="space-y-2">
-        <p>Nothing is waiting for you.</p>
-        <Link className="text-sm underline" to="/projects/$projectId/workspace" params={{ projectId }}>Open workspace</Link>
+        <p>{tr('design.nothingIsWaitingForYou')}</p>
+        <Link className="text-sm underline" to="/projects/$projectId/workspace" params={{ projectId }}>{tr('design.openWorkspace')}</Link>
       </div>}
       {query.data && <AnsweredList answered={query.data.answered} projectId={projectId} />}
     </div>

@@ -1,4 +1,5 @@
 // One job: the library of structures: what each looks like, who uses it, and how to get a new one.
+import { tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Archive, Copy, Download, FileUp, Plus } from 'lucide-react'
@@ -44,14 +45,14 @@ export function StructuresPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Structures</h1>
-          <p className="max-w-xl text-sm text-muted-foreground">How a project's code is divided, and which piece may use which. Agents are held to the one a project chooses.</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('structures.structures')}</h1>
+          <p className="max-w-xl text-sm text-muted-foreground">{tr('structures.howAProjectsCodeIsDividedAnd')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => { create.reset(); setNaming({}) }}><Plus aria-hidden />New</Button>
+          <Button onClick={() => { create.reset(); setNaming({}) }}><Plus aria-hidden />{tr('structures.new')}</Button>
           <TakeFromProject />
-          <Button variant="outline" onClick={() => file.current?.click()} disabled={upload.isPending}><FileUp aria-hidden />Import a file</Button>
-          <input ref={file} type="file" accept=".yaml,.yml" aria-label="Structure file" className="hidden"
+          <Button variant="outline" onClick={() => file.current?.click()} disabled={upload.isPending}><FileUp aria-hidden />{tr('structures.importAFile')}</Button>
+          <input ref={file} type="file" accept=".yaml,.yml" aria-label={tr('structures.structureFile')} className="hidden"
             onChange={event => {
               const picked = event.target.files?.[0]
               event.target.value = ''
@@ -61,27 +62,26 @@ export function StructuresPage() {
       </header>
       {upload.error && <ErrorLine error={upload.error} />}
       {archive.error && <ErrorLine error={archive.error} />}
-      {list.isPending && <SkeletonContent label="Loading structures…" />}
+      {list.isPending && <SkeletonContent label={tr('structures.loadingStructures')} />}
       {list.error && <ErrorLine error={list.error} />}
-      {list.data !== undefined && shown.length === 0 && <Nothing>{archivedShown ? 'Nothing is archived.' : 'No structures yet. Start a new one or import a file.'}</Nothing>}
+      {list.data !== undefined && shown.length === 0 && <Nothing>{archivedShown ? tr('structures.nothingIsArchived') : tr('structures.noStructuresYetStartANewOne')}</Nothing>}
       <ul className="grid gap-4 sm:grid-cols-2">
         {shown.map(item => <Card key={item.id} item={item}
           onCopy={() => { create.reset(); setNaming({ copy: item }) }}
           onArchive={() => archive.mutate({ id: item.id, archived: !item.archived })} />)}
       </ul>
       {(archivedCount > 0 || archivedShown) && <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setArchivedShown(!archivedShown)}>
-        {archivedShown ? 'Back to the library' : `Archived (${archivedCount})`}</button>}
+        {archivedShown ? tr('structures.backToTheLibrary') : tr('structures.archived', { archivedCount })}</button>}
       <NameDialog open={naming !== undefined} onClose={() => setNaming(undefined)}
-        title={naming?.copy ? `Copy ${naming.copy.name}` : 'New structure'}
-        about={naming?.copy ? 'The copy is yours to change. The original stays as it is.' : 'Starts with one part and one layer for you to shape.'}
-        initial={{ name: naming?.copy ? `${naming.copy.name} copy` : '', about: naming?.copy?.about ?? '' }}
-        action={naming?.copy ? 'Copy' : 'Create'} busy={create.isPending} error={create.error}
+        title={naming?.copy ? tr('structures.copy', { copy: naming.copy.name }) : tr('structures.newStructure')}
+        about={naming?.copy ? tr('structures.theCopyIsYoursToChangeThe') : tr('structures.startsWithOnePartAndOneLayer')}
+        initial={{ name: naming?.copy ? tr('structures.copy2', { copy: naming.copy.name }) : '', about: naming?.copy?.about ?? '' }}
+        action={naming?.copy ? tr('structures.copy3') : tr('structures.create')} busy={create.isPending} error={create.error}
         onSubmit={value => create.mutate({ ...value, copy: naming?.copy?.id })} />
     </div>
   </div>
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 function Card({ item, onCopy, onArchive }: { item: StructureSummary; onCopy: () => void; onArchive: () => void }) {
   const detail = useQuery(structureQuery(item.id))
@@ -91,18 +91,18 @@ function Card({ item, onCopy, onArchive }: { item: StructureSummary; onCopy: () 
       <div className="grid h-24 place-items-center">{detail.data && <MiniPicture content={detail.data.content} />}</div>
       <div className="space-y-1">
         <p className="flex flex-wrap items-center gap-2"><bdi className="text-base font-semibold">{item.name}</bdi>
-          {item.shipped && <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">Built in</span>}
+          {item.shipped && <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">{tr('structures.builtIn')}</span>}
           <span className="text-xs text-faint-foreground">v{item.latest}</span></p>
         <p dir="auto" className="text-sm text-muted-foreground">{item.about}</p>
-        <p className="text-xs text-faint-foreground">{plural(item.parts, 'part')} · {plural(item.layers, 'layer')}</p>
-        <p className="truncate text-xs text-muted-foreground">{item.used_by.length === 0 ? 'No project uses it' :
-          <>Used by {item.used_by.map((project, index) => <span key={project.project_id}>{index > 0 && ', '}<bdi>{project.name}</bdi> (v{project.number})</span>)}</>}</p>
+        <p className="text-xs text-faint-foreground">{tr('structures.parts', { count: item.parts })} · {tr('structures.layers', { count: item.layers })}</p>
+        <p className="truncate text-xs text-muted-foreground">{item.used_by.length === 0 ? tr('structures.noProjectUsesIt') :
+          <>{tr('structures.usedByProjects')} {item.used_by.map((project, index) => <span key={project.project_id}>{index > 0 && ', '}<bdi>{project.name}</bdi> (v{project.number})</span>)}</>}</p>
       </div>
     </Link>
     <div className="flex gap-1 border-t border-border/70 px-2 py-1.5">
-      <Button size="sm" variant="ghost" onClick={onCopy}><Copy aria-hidden />Copy</Button>
-      <Button size="sm" variant="ghost" onClick={() => void downloadStructure(item.id, item.name).then(() => exporting[1](undefined), exporting[1])}><Download aria-hidden />Export</Button>
-      {!item.shipped && <Button size="sm" variant="ghost" className="ms-auto" onClick={onArchive}><Archive aria-hidden />{item.archived ? 'Restore' : 'Archive'}</Button>}
+      <Button size="sm" variant="ghost" onClick={onCopy}><Copy aria-hidden />{tr('structures.copy3')}</Button>
+      <Button size="sm" variant="ghost" onClick={() => void downloadStructure(item.id, item.name).then(() => exporting[1](undefined), exporting[1])}><Download aria-hidden />{tr('structures.export')}</Button>
+      {!item.shipped && <Button size="sm" variant="ghost" className="ms-auto" onClick={onArchive}><Archive aria-hidden />{item.archived ? tr('structures.restore') : tr('structures.archive')}</Button>}
     </div>
     {exporting[0] && <ErrorLine error={exporting[0]} />}
   </li>

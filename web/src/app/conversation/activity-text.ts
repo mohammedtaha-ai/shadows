@@ -1,38 +1,38 @@
 // One job: the words of a tool group's summary and of each step's line.
 
+import { type TextKey, tr } from '@/i18n'
 import type { CallKind } from '@/api/threads'
 import type { ToolStep } from './activity-rows'
 
 interface Words {
-  one: string
-  many: (n: number) => string
-  /** Counted by distinct targets rather than calls. */
+  /** Written per number of calls, or of distinct targets where `byTarget`. */
+  text: TextKey
   byTarget: boolean
 }
 
 const WORDS: Readonly<Record<CallKind | 'other', Words>> = {
-  read: { one: 'read a file', many: (n) => `read ${n} files`, byTarget: true },
-  edit: { one: 'edited a file', many: (n) => `edited ${n} files`, byTarget: true },
-  delete: { one: 'deleted a file', many: (n) => `deleted ${n} files`, byTarget: true },
-  move: { one: 'moved a file', many: (n) => `moved ${n} files`, byTarget: true },
-  search: { one: 'searched once', many: (n) => `searched ${n} times`, byTarget: false },
-  execute: { one: 'ran a command', many: (n) => `ran ${n} commands`, byTarget: false },
-  fetch: { one: 'fetched a page', many: (n) => `fetched ${n} pages`, byTarget: false },
-  think: { one: 'thought', many: () => 'thought', byTarget: false },
-  switch_mode: { one: 'switched mode', many: () => 'switched mode', byTarget: false },
-  other: { one: 'used a tool', many: (n) => `used ${n} tools`, byTarget: false },
+  read: { text: 'conversation.readFiles', byTarget: true },
+  edit: { text: 'conversation.editedFiles', byTarget: true },
+  delete: { text: 'conversation.deletedFiles', byTarget: true },
+  move: { text: 'conversation.movedFiles', byTarget: true },
+  search: { text: 'conversation.searchedTimes', byTarget: false },
+  execute: { text: 'conversation.ranCommands', byTarget: false },
+  fetch: { text: 'conversation.fetchedPages', byTarget: false },
+  think: { text: 'conversation.thought', byTarget: false },
+  switch_mode: { text: 'conversation.switchedMode', byTarget: false },
+  other: { text: 'conversation.usedTools', byTarget: false },
 }
 
 const VERBS: Readonly<Record<CallKind | 'other', string | null>> = {
-  read: 'Read',
-  edit: 'Edit',
-  delete: 'Delete',
-  move: 'Move',
-  search: 'Search',
-  execute: 'Run',
-  fetch: 'Fetch',
-  think: 'Think',
-  switch_mode: 'Switch mode',
+  read: tr('conversation.verbRead'),
+  edit: tr('conversation.verbEdit'),
+  delete: tr('conversation.verbDelete'),
+  move: tr('conversation.verbMove'),
+  search: tr('conversation.verbSearch'),
+  execute: tr('conversation.verbRun'),
+  fetch: tr('conversation.verbFetch'),
+  think: tr('conversation.verbThink'),
+  switch_mode: tr('conversation.switchMode'),
   other: null,
 }
 
@@ -60,7 +60,7 @@ export function groupSummary(steps: readonly ToolStep[]): string {
     const words = WORDS[key]
     const targets = new Set(own.flatMap((step) => (step.target === null ? [] : [step.target])))
     const n = words.byTarget && targets.size > 0 ? targets.size : own.length
-    const phrase = n === 1 ? words.one : words.many(n)
+    const phrase = tr(words.text, { count: n })
     if (key !== 'edit') return phrase
     const sum = (pick: (step: ToolStep) => number | null) =>
       own.some((step) => pick(step) !== null)
@@ -72,7 +72,7 @@ export function groupSummary(steps: readonly ToolStep[]): string {
     )
     return edited === null ? phrase : `${phrase} ${edited}`
   })
-  const text = phrases.join(', ')
+  const text = phrases.join(tr('common.listSeparator'))
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 

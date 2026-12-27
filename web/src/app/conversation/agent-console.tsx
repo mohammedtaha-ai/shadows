@@ -1,6 +1,7 @@
 // One job: the agent board's console. The edits, commands, files and
 // failures of the conversation, one tab each, drawn from the steps Core reported.
 
+import { tr } from '@/i18n'
 import { FileCode2, GitCompare, ScrollText, Terminal } from 'lucide-react'
 import { cn } from 'cn'
 import { useState } from 'react'
@@ -14,10 +15,10 @@ type Tab = 'diff' | 'terminal' | 'files' | 'logs'
 type Filter = 'all' | 'completed' | 'failed'
 
 const TABS = [
-  { id: 'diff', label: 'Diff', icon: GitCompare },
-  { id: 'terminal', label: 'Terminal', icon: Terminal },
-  { id: 'files', label: 'Files', icon: FileCode2 },
-  { id: 'logs', label: 'Logs', icon: ScrollText },
+  { id: 'diff', label: tr('conversation.diff'), icon: GitCompare },
+  { id: 'terminal', label: tr('conversation.terminal'), icon: Terminal },
+  { id: 'files', label: tr('conversation.files'), icon: FileCode2 },
+  { id: 'logs', label: tr('conversation.logs'), icon: ScrollText },
 ] as const
 
 const FILTERS: readonly Filter[] = ['all', 'completed', 'failed']
@@ -36,7 +37,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
   const shownCommands = filter === 'all' ? commands : commands.filter((s) => s.status === filter)
 
   return (
-    <Panel role="region" aria-label="Console">
+    <Panel role="region" aria-label={tr('conversation.console')}>
       <div
         role="tablist"
         className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-accent-line/15 pb-3"
@@ -63,7 +64,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'diff' &&
         (edit === null ? (
-          <Empty>No edits in this conversation yet.</Empty>
+          <Empty>{tr('conversation.noEditsInThisConversationYet')}</Empty>
         ) : (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -97,7 +98,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'terminal' &&
         (commands.length === 0 ? (
-          <Empty>No commands ran in this conversation yet.</Empty>
+          <Empty>{tr('conversation.noCommandsRanInThisConversationYet')}</Empty>
         ) : (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5">
@@ -144,7 +145,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'files' &&
         (files.length === 0 ? (
-          <Empty>No files touched in this conversation yet.</Empty>
+          <Empty>{tr('conversation.noFilesTouchedInThisConversationYet')}</Empty>
         ) : (
           <ul className="space-y-1">
             {files.map((s) => (
@@ -163,7 +164,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'logs' &&
         (logs.length === 0 ? (
-          <Empty>Nothing failed or stopped.</Empty>
+          <Empty>{tr('conversation.nothingFailedOrStopped')}</Empty>
         ) : (
           <ul className="space-y-1.5">
             {logs.map((s) => (

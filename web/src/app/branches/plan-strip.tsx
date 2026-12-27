@@ -1,5 +1,6 @@
 // One job: the plan's branch under the plan page's title, with its commits, its files, what runs
 // from its own folder and the plan's choices.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Settings2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -27,7 +28,7 @@ export function PlanBranchStrip({ projectId, plan, archived }: { projectId: stri
   const branches = [data.branch, ...data.task_branches]
   if (branches.every(branch => branch.state === 'none' && branch.says === '')) return null
   return (
-    <section aria-label="Branch" className="max-h-[45%] shrink-0 overflow-y-auto border-b border-border bg-card/50 px-4 py-3 sm:px-6">
+    <section aria-label={tr('branches.branch')} className="max-h-[45%] shrink-0 overflow-y-auto border-b border-border bg-card/50 px-4 py-3 sm:px-6">
       <div className="max-w-3xl space-y-4">
         {branches.map((branch, at) => <BranchView key={branch.task ?? 0} workflowId={plan.id} branch={branch} settings={data.project}>
           <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -35,7 +36,7 @@ export function PlanBranchStrip({ projectId, plan, archived }: { projectId: stri
             <Files branch={branch} />
             {at === 0 && !archived && data.project.plan_branches && branch.state !== 'merged' &&
               <Button variant="link" size="sm" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => setChoosing(true)}>
-                <Settings2 />Branch options
+                <Settings2 />{tr('branches.branchOptions')}
               </Button>}
           </div>
           {branch.separate_folder && AT_WORK.has(branch.state) && <FolderCommands projectId={projectId} workflowId={plan.id} />}
@@ -59,12 +60,12 @@ function More({ summary, children }: { summary: ReactNode; children: ReactNode }
 function Commits({ branch }: { branch: Branch }) {
   if (branch.commit_count === 0) return null
   return (
-    <More summary={`${branch.commit_count} ${branch.commit_count === 1 ? 'commit' : 'commits'}`}>
+    <More summary={tr('branches.commits', { count: branch.commit_count })}>
       {branch.commits.map(commit => <li key={commit.sha} className="flex gap-2">
         {commit.task !== null && <span className="shrink-0 font-mono text-muted-foreground">{taskLabel(commit.task)}</span>}
         <bdi className="min-w-0 truncate" title={commit.subject}>{commit.subject}</bdi>
       </li>)}
-      {branch.commit_count > branch.commits.length && <li className="text-muted-foreground">and {branch.commit_count - branch.commits.length} older</li>}
+      {branch.commit_count > branch.commits.length && <li className="text-muted-foreground">{tr('branches.andOlder', { commit_count: branch.commit_count - branch.commits.length })}</li>}
     </More>
   )
 }
@@ -72,12 +73,12 @@ function Commits({ branch }: { branch: Branch }) {
 function Files({ branch }: { branch: Branch }) {
   if (branch.file_count === 0) return null
   return (
-    <More summary={`${branch.file_count} ${branch.file_count === 1 ? 'file' : 'files'} changed`}>
+    <More summary={tr('branches.filesChanged', { count: branch.file_count })}>
       {branch.files.map(file => <li key={file.path} className="flex items-center gap-2">
         <bdi dir="ltr" title={file.path} className="min-w-0 flex-1 truncate text-start font-mono text-2xs">{file.path}</bdi>
-        {file.added !== null && file.removed !== null ? <Counts added={file.added} removed={file.removed} /> : <span className="text-muted-foreground">binary</span>}
+        {file.added !== null && file.removed !== null ? <Counts added={file.added} removed={file.removed} /> : <span className="text-muted-foreground">{tr('branches.binary')}</span>}
       </li>)}
-      {branch.file_count > branch.files.length && <li className="text-muted-foreground">and {branch.file_count - branch.files.length} more</li>}
+      {branch.file_count > branch.files.length && <li className="text-muted-foreground">{tr('branches.andMore', { file_count: branch.file_count - branch.files.length })}</li>}
     </More>
   )
 }
@@ -89,7 +90,7 @@ function FolderCommands({ projectId, workflowId }: { projectId: string; workflow
   if (commands.length === 0) return null
   return (
     <div className="space-y-1.5 text-xs">
-      <p className="text-muted-foreground">Try it from this plan's folder</p>
+      <p className="text-muted-foreground">{tr('branches.tryItFromThisPlansFolder')}</p>
       <ul className="space-y-1.5">
         {commands.map(command => {
           const run = live.runs[command.id]

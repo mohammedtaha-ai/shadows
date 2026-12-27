@@ -1,5 +1,6 @@
 // One task's run state and mutations, with replay keys for commands that carry them.
 
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { type Attempt, type AttemptState, type ExecutorInput, type TaskRun, attemptsQuery, invalidateExecutorChoices,
@@ -10,12 +11,12 @@ import { attemptFor, type Attempt as Command } from '@/api/command-id'
 const CLASH_REREAD_MS = 3_000
 
 const LABELS:Record<AttemptState, string> = {
-  running: 'Running', committed: 'Committed', stopped: 'Stopped', interrupted: 'Interrupted', failed: 'Failed',
+  running: tr('tasks.running'), committed: tr('tasks.committed'), stopped: tr('tasks.stopped'), interrupted: tr('tasks.interrupted'), failed: tr('tasks.failed'),
 }
 
 /** The words for where the latest attempt stands. */
 export function attemptLabel(attempt: Attempt | null): string {
-  return attempt === null ? 'Not started' : LABELS[attempt.state]
+  return attempt === null ? tr('tasks.notStarted') : LABELS[attempt.state]
 }
 
 /** A failed call that got an answer ends the command; only a lost one keeps its key for the retry. */

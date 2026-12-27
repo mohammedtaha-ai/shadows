@@ -1,4 +1,5 @@
 // One job: show Core's project state (stage, parts, plans, gaps, one part in full) as Core gave it.
+import { Rich, tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -18,11 +19,11 @@ function PlanLine({ projectId, plan }: { projectId: string; plan: PlanProgress }
       {target !== null ? (
         <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: target }}
           dir="auto" className={link}>
-          {plan.title}{plan.workflow_id === null ? ' (draft)' : ''}
+          {plan.workflow_id === null ? tr('projectState.planDraft', { plan: plan.title }) : plan.title}
         </Link>
       ) : <span dir="auto">{plan.title}</span>}
       {' '}
-      {plan.tasks.done} of {plan.tasks.total} done · {plan.tasks.started} started · {plan.tasks.not_started} not started
+      {tr('projectState.tasksProgress', { done: plan.tasks.done, total: plan.tasks.total, started: plan.tasks.started, waiting: plan.tasks.not_started })}
     </li>
   )
 }
@@ -33,7 +34,7 @@ function PlanList({ projectId, plans, more }: { projectId: string; plans: PlanPr
       {plans.length > 0 && <ul className="mt-1 space-y-0.5">
         {plans.map(plan => <PlanLine key={plan.plan_id} projectId={projectId} plan={plan} />)}
       </ul>}
-      {more > 0 && <p className="mt-1 text-xs text-muted-foreground">{more} more plans</p>}
+      {more > 0 && <p className="mt-1 text-xs text-muted-foreground">{tr('projectState.morePlans', { more })}</p>}
     </>
   )
 }
@@ -48,11 +49,11 @@ function PartCard({ projectId, part, parts }: { projectId: string; part: PartSta
           dir="auto" className={`text-sm font-medium ${link}`}>
           {part.title}
         </Link>
-        <span dir="auto" className="text-xs text-muted-foreground">{part.kind ?? 'No kind'}</span>
-        {parent !== null && <span dir="auto" className="text-xs text-muted-foreground">in {parent}</span>}
+        <span dir="auto" className="text-xs text-muted-foreground">{part.kind ?? tr('projectState.noKind')}</span>
+        {parent !== null && <span dir="auto" className="text-xs text-muted-foreground">{tr('projectState.in', { parent })}</span>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {c.planned} planned · {c.built} built · {c.gap} gap · {c.unchecked} unchecked
+        {tr('projectState.plannedBuiltGapUnchecked', { planned: c.planned, built: c.built, gap: c.gap, unchecked: c.unchecked })}
       </p>
       <PlanList projectId={projectId} plans={part.plans} more={part.plans_more} />
     </article>
@@ -120,25 +121,25 @@ function PartDetailSection({ projectId, title, detail, removed }: {
   const shown = detail.elements.filter((view: ElementView) => removed || view.state.state !== 'removed')
   const hasRemoved = detail.elements.some(view => view.state.state === 'removed')
   return (
-    <section aria-label="Part detail" className="space-y-4">
+    <section aria-label={tr('projectState.partDetail')} className="space-y-4">
       <Panel className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 dir="auto" className="text-base font-semibold">{title}</h2>
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state' }} className={`text-xs ${link}`}>
-            All parts
+            {tr('projectState.allParts')}
           </Link>
         </div>
         {detail.plans.map(plan => <PlanTasksBlock key={plan.plan_id} projectId={projectId} plan={plan} />)}
-        {detail.plans_more > 0 && <p className="text-xs text-muted-foreground">{detail.plans_more} more plans</p>}
+        {detail.plans_more > 0 && <p className="text-xs text-muted-foreground">{tr('projectState.morePlans2', { plans_more: detail.plans_more })}</p>}
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Tables and screens</h3>
-          {shown.length === 0 && <p className="text-xs text-muted-foreground">No tables or screens in this part.</p>}
+          <h3 className="text-sm font-medium">{tr('projectState.tablesAndScreens')}</h3>
+          {shown.length === 0 && <p className="text-xs text-muted-foreground">{tr('projectState.noTablesOrScreensInThisPart')}</p>}
           <ul className="space-y-1 text-xs">
             {shown.map(({ element, state }) => (
               <li key={element.id} className="flex flex-wrap items-center gap-2">
                 <StateBadge state={state.state} />
                 <ElementLink projectId={projectId} id={element.id} kind={element.content.kind} name={element.content.name} />
-                {state.behind && <span className="text-muted-foreground">newer revision planned</span>}
+                {state.behind && <span className="text-muted-foreground">{tr('projectState.newerRevisionPlanned')}</span>}
               </li>
             ))}
           </ul>
@@ -147,7 +148,7 @@ function PartDetailSection({ projectId, title, detail, removed }: {
               to: '/projects/$projectId/state', params: { projectId },
               search: { view: 'state', part: detail.part_id, removed: removed ? undefined : true },
             })}>
-              {removed ? 'Hide removed' : 'Show removed'}
+              {removed ? tr('projectState.hideRemoved') : tr('projectState.showRemoved')}
             </Button>
           )}
         </div>
@@ -158,13 +159,13 @@ function PartDetailSection({ projectId, title, detail, removed }: {
 
 export function StateView({ projectId, part, removed }: { projectId: string; part?: string; removed: boolean }) {
   const state = useQuery(projectStateQuery(projectId, part))
-  if (state.isPending) return <SkeletonContent label="Loading the project's state…" layout="rows" />
+  if (state.isPending) return <SkeletonContent label={tr('projectState.loadingTheProjectsState')} layout="rows" />
   if (state.isError) {
     return part === undefined ? <ErrorLine error={state.error} /> : (
-      <section aria-label="Part" className="space-y-2">
+      <section aria-label={tr('projectState.part')} className="space-y-2">
         <ErrorLine error={state.error} />
         <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state' }} className={`text-xs ${link}`}>
-          All parts
+          {tr('projectState.allParts')}
         </Link>
       </section>
     )
@@ -174,58 +175,55 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
   return (
     <div className="space-y-6">
       <Panel className="space-y-1 p-4 text-sm">
-        <p>Stage: {data.stage}</p>
-        <p>Map revision {data.map_revision}</p>
-        {data.missing.length > 0 && <p dir="auto">Missing: {data.missing.join(', ')}</p>}
+        <p>{tr('projectState.stage', { stage: data.stage })}</p>
+        <p>{tr('projectState.mapRevision', { map_revision: data.map_revision })}</p>
+        {data.missing.length > 0 && <p dir="auto">{tr('projectState.missing', { missing: data.missing.join(', ') })}</p>}
       </Panel>
       {data.parts.length === 0 && data.unassigned.length === 0 && (
-        <p className="text-sm text-muted-foreground">No parts yet. The map comes from the Planner.</p>
+        <p className="text-sm text-muted-foreground">{tr('projectState.noPartsYetTheMapComesFrom')}</p>
       )}
       {data.task_totals !== undefined && (
-        <section aria-label="Task totals" className="space-y-1">
-          <h2 className="text-sm font-medium">Tasks</h2>
+        <section aria-label={tr('projectState.taskTotals')} className="space-y-1">
+          <h2 className="text-sm font-medium">{tr('projectState.tasks')}</h2>
           <p className="text-xs text-muted-foreground">
-            {data.task_totals.done} of {data.task_totals.total} done · {data.task_totals.started} started · {data.task_totals.not_started} not started
+            {tr('projectState.ofDoneStartedNotStarted', { done: data.task_totals.done, total: data.task_totals.total, started: data.task_totals.started, not_started: data.task_totals.not_started })}
           </p>
         </section>
       )}
       {data.outcomes !== undefined && data.outcomes.length > 0 && (
-        <section aria-label="Outcomes" className="space-y-1">
-          <h2 className="text-sm font-medium">Outcomes with plans</h2>
+        <section aria-label={tr('projectState.outcomes2')} className="space-y-1">
+          <h2 className="text-sm font-medium">{tr('projectState.outcomesWithPlans')}</h2>
           <ul className="space-y-0.5">
             {data.outcomes.map(outcome => (
               <li key={outcome.outcome_id} className="text-xs text-muted-foreground">
-                <Link to="/projects/$projectId/workspace" params={{ projectId }}
-                  search={{ view: 'roadmap', outcome: outcome.outcome_id }} dir="auto" className={link}>
-                  {outcome.title}
-                </Link>
-                {' '}{outcome.tasks.done} of {outcome.tasks.total} tasks done
+                <Rich text="projectState.ofTasksDone" values={{ outcome: outcome.title, done: outcome.tasks.done, total: outcome.tasks.total }} parts={{ link: <Link to="/projects/$projectId/workspace" params={{ projectId }}
+                  search={{ view: 'roadmap', outcome: outcome.outcome_id }} dir="auto" className={link} /> }} />
               </li>
             ))}
           </ul>
-          {(data.outcomes_more ?? 0) > 0 && <p className="text-xs text-muted-foreground">{data.outcomes_more} more outcomes</p>}
+          {(data.outcomes_more ?? 0) > 0 && <p className="text-xs text-muted-foreground">{tr('projectState.moreOutcomes', { count: data.outcomes_more ?? 0 })}</p>}
         </section>
       )}
       {data.part != null && part !== undefined && (
         <PartDetailSection projectId={projectId} title={partTitle(data.part.part_id)} detail={data.part} removed={removed} />
       )}
-      <section aria-label="Parts" className="space-y-2">
+      <section aria-label={tr('projectState.parts')} className="space-y-2">
         {data.parts.map(item => <PartCard key={item.part_id} projectId={projectId} part={item} parts={data.parts} />)}
-        {data.parts_more > 0 && <p className="text-xs text-muted-foreground">{data.parts_more} more parts</p>}
+        {data.parts_more > 0 && <p className="text-xs text-muted-foreground">{tr('projectState.moreParts', { parts_more: data.parts_more })}</p>}
       </section>
       {data.unassigned.length > 0 && (
-        <section aria-label="Plans with no part" className="space-y-1">
-          <h2 className="text-sm font-medium">Plans with no part</h2>
+        <section aria-label={tr('projectState.plansWithNoPart')} className="space-y-1">
+          <h2 className="text-sm font-medium">{tr('projectState.plansWithNoPart')}</h2>
           <PlanList projectId={projectId} plans={data.unassigned} more={data.unassigned_more} />
         </section>
       )}
-      <section aria-label="Gaps" className="space-y-2">
-        <h2 className="text-sm font-medium">Gaps</h2>
-        {data.gaps.length === 0 && <p className="text-xs text-muted-foreground">No gaps.</p>}
+      <section aria-label={tr('projectState.gaps')} className="space-y-2">
+        <h2 className="text-sm font-medium">{tr('projectState.gaps')}</h2>
+        {data.gaps.length === 0 && <p className="text-xs text-muted-foreground">{tr('projectState.noGaps')}</p>}
         <ul className="space-y-2">
           {data.gaps.map(gap => <GapLine key={gap.element_id} projectId={projectId} gap={gap} parts={data.parts} />)}
         </ul>
-        {data.gaps_more > 0 && <p className="text-xs text-muted-foreground">{data.gaps_more} more gaps</p>}
+        {data.gaps_more > 0 && <p className="text-xs text-muted-foreground">{tr('projectState.moreGaps', { gaps_more: data.gaps_more })}</p>}
       </section>
     </div>
   )

@@ -1,4 +1,5 @@
 // One job: the one bar over every page. A page may fill its middle; otherwise it says where the person is.
+import { tr } from '@/i18n'
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PanelRight } from 'lucide-react'
@@ -27,12 +28,12 @@ export function TopBar({ sidebarShown, onShowSidebar }: { sidebarShown: boolean;
       {offered.length > 0 && (
         <Tooltip>
           <TooltipTrigger render={
-            <Button ref={toggleRef} variant="ghost" size="icon" aria-label="Side panel" aria-expanded={layout.open}
+            <Button ref={toggleRef} variant="ghost" size="icon" aria-label={tr('shell.sidePanel')} aria-expanded={layout.open}
               onClick={toggle} className="aria-expanded:bg-accent aria-expanded:text-accent-foreground">
               <PanelRight aria-hidden />
             </Button>
           } />
-          <TooltipContent side="bottom">Side panel · Ctrl Alt B</TooltipContent>
+          <TooltipContent side="bottom">{tr('shell.sidePanelCtrlAltB')}</TooltipContent>
         </Tooltip>
       )}
     </div>

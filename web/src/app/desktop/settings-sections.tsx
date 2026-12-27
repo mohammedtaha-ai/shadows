@@ -1,4 +1,5 @@
 /* eslint-disable react/only-export-components -- Section metadata stays beside its content so settings consumes one desktop-owned definition. */
+import { tr } from '@/i18n'
 import type { ComponentType } from 'react'
 import { capabilities } from '@/desktop'
 import { CompanionControls } from './companion-controls'
@@ -22,8 +23,8 @@ export const desktopSettingsSections: {
   capability: 'companion' | 'localCore'
   content: ComponentType
 }[] = [
-  { id: 'character', label: 'AYLUL character', group: 'Desktop', capability: 'companion', content: CharacterSection },
-  { id: 'core', label: 'Local Core', group: 'Desktop', capability: 'localCore', content: CoreSection },
+  { id: 'character', label: tr('desktop.aylulCharacter'), group: 'Desktop', capability: 'companion', content: CharacterSection },
+  { id: 'core', label: tr('desktop.localCore'), group: 'Desktop', capability: 'localCore', content: CoreSection },
 ]
 
 export function visibleDesktopSettingsSections() {

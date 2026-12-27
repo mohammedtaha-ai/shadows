@@ -1,4 +1,5 @@
 // One job: where each card of a drawing stands. Every card has a fixed size, so none can overlap.
+import { tr } from '@/i18n'
 import dagre from '@dagrejs/dagre'
 import type { GalaxyNode } from '@/api/galaxy'
 import type { Box, LayerBand, PartScope, PlanWork, Relation, RootScope, Screen, Table, Feature } from './scope'
@@ -165,7 +166,7 @@ export function placePart(node: GalaxyNode, about: string, kind: string | null, 
   const narrow = width < 560
   page.one(node.id, { type: 'header', node, about, kind }, narrow ? SIZE.headerNarrow : SIZE.header)
 
-  const edge = [...scope.usedBy.map(n => ({ node: n, words: 'May use this part' })), ...scope.uses.map(n => ({ node: n, words: 'This part may use' }))]
+  const edge = [...scope.usedBy.map(n => ({ node: n, words: tr('galaxy.mayUseThisPart') })), ...scope.uses.map(n => ({ node: n, words: tr('galaxy.thisPartMayUse') }))]
   if (edge.length > 0) {
     page.space(SIZE.gap)
     const across = narrow ? 1 : Math.min(4, edge.length)
@@ -181,7 +182,7 @@ export function placePart(node: GalaxyNode, about: string, kind: string | null, 
   }
 
   if (scope.layers.length > 0) {
-    page.section('Layers', 'Top may use what is below')
+    page.section(tr('galaxy.layers2'), tr('galaxy.topMayUseWhatIsBelow'))
     const users = scope.layers.filter(layer => layer.uses.length > 0)
     const gutter = users.length * SIZE.lane + 12
     scope.layers.forEach((layer, i) => {
@@ -194,13 +195,13 @@ export function placePart(node: GalaxyNode, about: string, kind: string | null, 
   }
 
   if (scope.children.length > 0) {
-    page.section('Parts inside', String(scope.children.length))
+    page.section(tr('galaxy.partsInside'), String(scope.children.length))
     const each = Math.min(SIZE.box + 40, width)
     page.add(graph(scope.children.map(b => ({ id: b.node.id, width: each, height: boxHeight(b, each), card: { type: 'box', box: b } })), [], width, 'LR'))
   }
 
   if (scope.tables.length > 0) {
-    page.section('Tables', String(scope.tables.length))
+    page.section(tr('galaxy.tables'), String(scope.tables.length))
     page.add(graph(scope.tables.map(table => (
       { id: table.node.id, width: Math.min(SIZE.table, width), height: tableHeight(table), card: { type: 'table', table } }
     )), scope.relations.map(({ from, to }) => ({ from: to, to: from })), width, 'LR'))
@@ -208,7 +209,7 @@ export function placePart(node: GalaxyNode, about: string, kind: string | null, 
   }
 
   if (scope.screens.length > 0) {
-    page.section('Screens', String(scope.screens.length))
+    page.section(tr('galaxy.screens'), String(scope.screens.length))
     const each = narrow ? (width - SIZE.gap * 2) / 2 : SIZE.screen
     page.add(graph(scope.screens.map(screen => (
       { id: screen.node.id, width: each, height: SIZE.screenHeight, card: { type: 'screen', screen, width: each } }
@@ -222,17 +223,17 @@ export function placePart(node: GalaxyNode, about: string, kind: string | null, 
       height: (w: number) => 62 + plansHeight(feature.plans, w),
     })),
     ...(scope.otherPlans.length > 0 ? [{
-      id: 'other-plans', card: { type: 'plans', title: scope.features.length > 0 ? 'Other plans here' : 'Plans', plans: scope.otherPlans } as Card,
+      id: 'other-plans', card: { type: 'plans', title: scope.features.length > 0 ? tr('galaxy.otherPlansHere') : tr('galaxy.plans'), plans: scope.otherPlans } as Card,
       height: (w: number) => 44 + plansHeight(scope.otherPlans, w),
     }] : []),
   ]
   if (work.length > 0) {
-    page.section('Features and plans', scope.features.length > 0 ? `${scope.features.length} planned` : undefined)
+    page.section(tr('galaxy.featuresAndPlans'), scope.features.length > 0 ? tr('galaxy.planned', { count: scope.features.length }) : undefined)
     page.add(columns(work, width, 520))
   }
 
   if (scope.unplanned.length > 0) {
-    page.section('Features with no plan yet', String(scope.unplanned.length))
+    page.section(tr('galaxy.featuresWithNoPlanYet'), String(scope.unplanned.length))
     const across = Math.max(1, Math.floor(width / 320))
     const each = (width - (across - 1) * SIZE.gap) / across
     const rows = Math.ceil(scope.unplanned.length / across)
@@ -258,7 +259,7 @@ export function placeRoot(scope: RootScope, width: number): Drawing {
   page.add(drawn, Math.max(0, (width - right) / 2))
   page.line(...pairs(scope.uses, 'use'))
   if (scope.unplaced.length > 0) {
-    page.section('Not placed in a part yet', String(scope.unplaced.length))
+    page.section(tr('galaxy.notPlacedInAPartYet'), String(scope.unplaced.length))
     page.one('unplaced', { type: 'list', title: '', nodes: scope.unplaced }, Math.min(360, scope.unplaced.length * 30 + 16), Math.min(520, width))
   }
   return page.done()

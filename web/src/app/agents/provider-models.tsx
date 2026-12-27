@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -18,8 +19,8 @@ export function ProviderModels({ listed, picked, onChange, manual, onManualChang
     onChange([...picked, { id: manual, contextWindow: listed.find(item => item.id === manual)?.context_window }]); onManualChange('')
   }
   const rows = [...picked.map((pick, index) => ({ id: pick.id, context_window: pick.contextWindow, index })), ...listed.filter(item => !picked.some(pick => pick.id === item.id)).map(item => ({ ...item, index: -1 }))]
-  return <section className="grid gap-3" aria-label="Provider models">
-    {rows.length > 0 && <Input aria-label="Search models" placeholder="Search models" value={search} onChange={event => setSearch(event.target.value)} />}
+  return <section className="grid gap-3" aria-label={tr('agents.providerModels')}>
+    {rows.length > 0 && <Input aria-label={tr('agents.searchModels')} placeholder={tr('agents.searchModels')} value={search} onChange={event => setSearch(event.target.value)} />}
     <div className="max-h-64 space-y-3 overflow-y-auto">
       {rows.filter(row => row.id.toLowerCase().includes(search.toLowerCase()) || (refusal?.field.startsWith(`models[${row.index}].`) ?? false)).map(row => {
         const index = row.index
@@ -30,14 +31,14 @@ export function ProviderModels({ listed, picked, onChange, manual, onManualChang
           }} />{row.id}</label>
           {chosen && refusal?.field === `models[${index}].id` && <p role="alert" className="text-xs text-destructive-foreground">{refusal.message}</p>}
           {chosen && <div className="flex flex-wrap items-center gap-3">
-            <label className="flex gap-2 text-xs"><input type="radio" name="provider-default-model" aria-label={`${row.id} default`} checked={index === 0} onChange={() => onChange([chosen, ...picked.filter((_, position) => position !== index)])} />Default</label>
-            <label className="text-xs">Context window<Input type="number" aria-label={`Context window for ${row.id}`} value={chosen.contextWindow ?? ''} onChange={event => onChange(picked.map((pick, position) => position === index ? { ...pick, contextWindow: event.target.value === '' ? undefined : Number(event.target.value) } : pick))} /><span>Leave blank for Core's default.</span></label>
+            <label className="flex gap-2 text-xs"><input type="radio" name="provider-default-model" aria-label={tr('agents.default2', { rowId: row.id })} checked={index === 0} onChange={() => onChange([chosen, ...picked.filter((_, position) => position !== index)])} />{tr('agents.default')}</label>
+            <label className="text-xs">{tr('agents.contextWindow')}<Input type="number" aria-label={tr('agents.contextWindowFor', { rowId: row.id })} value={chosen.contextWindow ?? ''} onChange={event => onChange(picked.map((pick, position) => position === index ? { ...pick, contextWindow: event.target.value === '' ? undefined : Number(event.target.value) } : pick))} /><span>{tr('agents.leaveBlankForCoresDefault')}</span></label>
             {refusal?.field === `models[${index}].context_window` && <p role="alert" className="text-xs text-destructive-foreground">{refusal.message}</p>}
           </div>}
         </div>
       })}
     </div>
-    <div className="flex gap-2"><Input aria-label="Add a model by id" placeholder="Add a model by id" value={manual} onChange={event => onManualChange(event.target.value)}
+    <div className="flex gap-2"><Input aria-label={tr('agents.addAModelById')} placeholder={tr('agents.addAModelById')} value={manual} onChange={event => onManualChange(event.target.value)}
       onKeyDown={event => {
         // An Enter that confirms an IME composition is not an Add; Safari reports it
         // after compositionend, with only keyCode 229 to tell it apart.
@@ -45,7 +46,7 @@ export function ProviderModels({ listed, picked, onChange, manual, onManualChang
         // Enter here would otherwise submit the provider form with the id still unadded.
         event.preventDefault(); add()
       }} />
-      <Button type="button" variant="outline" onClick={add}>Add</Button>
+      <Button type="button" variant="outline" onClick={add}>{tr('agents.add')}</Button>
     </div>
     {refusal?.field === 'models' && <p role="alert" className="text-xs text-destructive-foreground">{refusal.message}</p>}
   </section>

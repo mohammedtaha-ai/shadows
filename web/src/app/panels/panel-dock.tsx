@@ -1,4 +1,5 @@
 // One job: the side panel beside any page of a project: its tabs, the "+" that adds one, and the panel shown.
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { ChevronRight, Plus, X } from 'lucide-react'
 import { Suspense, useEffect, useId, useRef, useState } from 'react'
@@ -55,7 +56,7 @@ export function PanelDock({ available }: { available: number | null }) {
   return (
     <>
       {!narrow && <PanelDivider width={width} min={MIN} max={max} onWidthChange={resize} />}
-      <aside ref={panel} tabIndex={-1} aria-label="Side panel" style={narrow ? undefined : { width }}
+      <aside ref={panel} tabIndex={-1} aria-label={tr('panels.sidePanel')} style={narrow ? undefined : { width }}
         className={cn('flex min-h-0 max-w-full shrink-0 flex-col bg-card/60 focus:outline-none', narrow && 'w-full')}
         onKeyDown={event => {
           if (event.key !== 'Escape' || event.defaultPrevented || menuOpen) return
@@ -65,7 +66,7 @@ export function PanelDock({ available }: { available: number | null }) {
       >
         <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border/70 px-2">
           {tabs.length > 0 && (
-            <div role="tablist" aria-label="Side panel tabs" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+            <div role="tablist" aria-label={tr('panels.sidePanelTabs')} className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
               {tabs.map((tab, index) => {
                 const { title, icon: Icon } = entry(tab)
                 return (
@@ -87,7 +88,7 @@ export function PanelDock({ available }: { available: number | null }) {
                         document.getElementById(`${id}-${next}`)?.focus()
                       }}
                     ><Icon className="size-3.5 shrink-0" aria-hidden /> {title}</button>
-                    <button type="button" aria-label={`Close ${title} tab`} onClick={() => closeTab(tab)}
+                    <button type="button" aria-label={tr('panels.closeTab', { title })} onClick={() => closeTab(tab)}
                       className={cn('mx-0.5 grid size-5 shrink-0 place-items-center rounded outline-none hover:bg-background/60 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:opacity-100',
                         active === tab ? 'opacity-70' : 'opacity-0 group-hover/tab:opacity-70')}
                     ><X className="size-3" aria-hidden /></button>
@@ -98,24 +99,24 @@ export function PanelDock({ available }: { available: number | null }) {
           )}
           {tabs.length > 0 && addable.length > 0 && (
             <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-              <PopoverTrigger aria-label="Add side panel tab" className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+              <PopoverTrigger aria-label={tr('panels.addSidePanelTab')} className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground">
                 <Plus className="size-4" aria-hidden />
               </PopoverTrigger>
               <PopoverContent align="start" className="w-48 p-1">{addable}</PopoverContent>
             </Popover>
           )}
-          {tabs.length === 0 && <h2 className="px-1.5 text-sm font-medium">Open beside this page</h2>}
-          <button type="button" aria-label="Close side panel" onClick={close}
+          {tabs.length === 0 && <h2 className="px-1.5 text-sm font-medium">{tr('panels.openBesideThisPage')}</h2>}
+          <button type="button" aria-label={tr('panels.closeSidePanel')} onClick={close}
             className="ms-auto grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           ><X className="size-4" aria-hidden /></button>
         </div>
-        {active === null && <div aria-label="Available side panels" className="space-y-1.5 overflow-y-auto p-4">{choices(false)}</div>}
+        {active === null && <div aria-label={tr('panels.availableSidePanels')} className="space-y-1.5 overflow-y-auto p-4">{choices(false)}</div>}
         {shown.map(tab => {
           const { component: Content } = entry(tab)
           return (
             <div key={tab} role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}`} hidden={tab !== active}
               className={cn('min-h-0 flex-1 flex-col', tab === active && 'flex')}>
-              <Suspense fallback={<SkeletonContent label="Opening…" className="p-4" />}>
+              <Suspense fallback={<SkeletonContent label={tr('panels.opening')} className="p-4" />}>
                 <Content context={context} state={layout.state[tab]} onState={next => setState(tab, next)} />
               </Suspense>
             </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { PlanningThread } from '@/api/threads'
 // Orchestrate the draft's first send.
 
@@ -91,7 +92,7 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
         ? { mode: chosen.mode, model: choices.current.model, effort: choices.current.effort }
         : chosen
       if (images.length > 0 && !choices.capabilities.image) {
-        throw new Error(choices.capabilities.image_reason ?? 'This session does not support images.')
+        throw new Error(choices.capabilities.image_reason ?? tr('conversation.noImages'))
       }
       const attachments = await uploadImages(thread.id, images, changed)
       const operationId = await startTurn(thread.id, commandId, text, settings, {

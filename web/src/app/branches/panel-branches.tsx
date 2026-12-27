@@ -1,4 +1,5 @@
 // One job: the branches of the project's plans, on top of the panel's Changes section.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { PlanBranch } from '@/api/branches'
@@ -22,7 +23,7 @@ function PlanName({ projectId, workflowId }: { projectId: string; workflowId: st
   return (
     <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}
       className="block truncate rounded text-[13px] font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-      <bdi>{plan?.title ?? 'Plan'}</bdi>
+      <bdi>{plan?.title ?? tr('branches.plan')}</bdi>
     </Link>
   )
 }

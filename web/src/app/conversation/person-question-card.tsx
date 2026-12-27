@@ -1,6 +1,7 @@
 // One job: a question the Planner asked the person, drawn as buttons until it
 // is answered, and as the chosen option after.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
@@ -49,7 +50,7 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
   const offering = chosen === null && !closed && !forked
   const refused = daemonCode(answer.error) === 'INVALID_COMMAND' ? null : answer.error
   return (
-    <section aria-label="Question" className="surface-glow space-y-3 rounded-lg p-4">
+    <section aria-label={tr('conversation.question')} className="surface-glow space-y-3 rounded-lg p-4">
       <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{card.question}</p>
       {offering ? (
         <div className="flex flex-wrap gap-2">
@@ -65,7 +66,7 @@ export function PersonQuestionCard({ entry }: { entry: ThreadEntry }) {
           ))}
         </div>
       ) : chosen !== null ? (
-        <p dir="auto" className="text-xs text-success">You chose: {card.options[chosen] ?? ''}</p>
+        <p dir="auto" className="text-xs text-success">{tr('conversation.youChose2', { options: card.options[chosen] ?? '' })}</p>
       ) : (
         <ul className="list-disc space-y-0.5 ps-5 text-xs text-muted-foreground">
           {card.options.map((label, index) => <li key={index} dir="auto">{label}</li>)}

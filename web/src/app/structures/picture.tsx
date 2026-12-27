@@ -1,5 +1,6 @@
 // One job: draw a structure: parts as containers, layers as nodes, arrows for "may use". The layer
 // under the pointer or focus lights what it may use and what may use it. A list on a phone.
+import { Rich, tr } from '@/i18n'
 import '@xyflow/react/dist/style.css'
 import { BaseEdge, Controls, Handle, MarkerType, type Edge, type EdgeProps, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react'
 import { cn } from 'cn'
@@ -93,10 +94,10 @@ export function StructurePicture({ content, folders = {}, label }: {
     </div>
     <p role="status" className="hidden min-h-10 text-sm text-muted-foreground sm:block">
       {active === undefined || spec === undefined
-        ? 'Arrows mean “may use”. Point at a layer, or tab to it, to see what it does.'
+        ? tr('structures.arrowsMeanMayUsePointAtA')
         : <><bdi dir="auto" className="font-semibold text-foreground">{spec.id}</bdi>: <span dir="auto">{spec.role}</span>{' '}
-          <span className="text-success">May use: <bdi>{names(uses)}</bdi>.</span>{' '}
-          <span className="text-warning">Used by: <bdi>{names(usedBy)}</bdi>.</span></>}
+          <span className="text-success"><Rich text="structures.mayUse2" values={{ uses: names(uses) }} parts={{ bdi: <bdi /> }} /></span>{' '}
+          <span className="text-warning"><Rich text="structures.usedBy" values={{ usedBy: names(usedBy) }} parts={{ bdi: <bdi /> }} /></span></>}
     </p>
     <LayerList content={content} folders={folders} />
   </section>
@@ -117,7 +118,7 @@ function LayerList({ content, folders }: { content: StructureContent; folders: R
           <p dir="auto" className="font-medium">{layer.id}</p>
           <p dir="auto" className="text-xs text-muted-foreground">{layer.role}</p>
           {folders[key] && <p className="font-mono text-[11px] text-muted-foreground"><bdi dir="ltr">{folders[key].join(', ')}</bdi></p>}
-          <p className="pt-0.5 text-xs">May use: <bdi>{targets.map(t => t.startsWith(`${part.name}/`) ? t.slice(part.name.length + 1) : t.replace('/', ' · ')).join(', ') || 'nothing'}</bdi></p>
+          <p className="pt-0.5 text-xs"><Rich text="structures.mayUseList" parts={{ bdi: <bdi /> }} values={{ layers: targets.map(t => t.startsWith(`${part.name}/`) ? t.slice(part.name.length + 1) : t.replace('/', ' · ')).join(', ') || tr('structures.nothingElse') }} /></p>
         </li>
       })}</ul>
     </div>)}

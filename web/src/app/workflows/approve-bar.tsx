@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
@@ -10,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { designKeys, editDesign, outcomesQuery } from '@/api/design'
 
-const CHANGED_WHILE_LOOKING = 'The plan changed while you were looking; review it again'
+const CHANGED_WHILE_LOOKING = tr('workflows.thePlanChangedWhileYouWereLooking')
 
 /** Approve, with the validator's list above it. It stays enabled with
  * blockers: pressed anyway, the daemon's `422` lists what is missing. */
@@ -48,20 +49,20 @@ export function ApproveBar({ plan }: { plan: Plan }) {
 
   return (
     <section
-      aria-label="Approval"
+      aria-label={tr('workflows.approval')}
       className="flex items-start justify-between gap-4 border-b border-border px-6 py-3"
     >
       <div className="min-w-0 space-y-2 text-xs">
         {plan.blockers.length === 0 && missing.length === 0 ? (
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <CircleCheck className="size-3.5 text-success" aria-hidden />
-            Nothing blocks approval.
+            {tr('workflows.nothingBlocksApproval')}
           </p>
         ) : (
           <div>
             <p className="mb-1 flex items-center gap-1.5 text-muted-foreground">
               <CircleAlert className="size-3.5 text-destructive-foreground" aria-hidden />
-              Before it can be approved:
+              {tr('workflows.beforeItCanBeApproved')}
             </p>
             {plan.blockers.length > 0 && (
               <ul className="ml-5 list-disc space-y-0.5 text-foreground">
@@ -78,7 +79,7 @@ export function ApproveBar({ plan }: { plan: Plan }) {
         {approve.error !== null && <Refusal error={approve.error} />}
       </div>
       <Button onClick={press} disabled={approve.isPending} className="shrink-0">
-        {approve.isPending ? 'Approving…' : 'Approve'}
+        {approve.isPending ? tr('workflows.approving') : tr('workflows.approve')}
       </Button>
     </section>
   )
@@ -88,17 +89,17 @@ export function ApproveBar({ plan }: { plan: Plan }) {
 function Requirements({ missing, projectId, planId }: { missing: readonly string[]; projectId: string; planId: string }) {
   if (missing.length === 0) return null
   return (
-    <ul aria-label="Approval requirements" className="ml-5 list-disc space-y-0.5 text-foreground">
+    <ul aria-label={tr('workflows.approvalRequirements')} className="ml-5 list-disc space-y-0.5 text-foreground">
       {missing.includes('part') && (
         <li>
           <Link to="/projects/$projectId/galaxy" params={{ projectId }}
-            search={{ view: '2d' }} className="underline">Link a part in the galaxy</Link>
+            search={{ view: '2d' }} className="underline">{tr('workflows.linkAPartInTheGalaxy')}</Link>
         </li>
       )}
       {missing.includes('outcome') && (
         <li className="space-y-1">
           <Link to="/projects/$projectId/workspace" params={{ projectId }}
-            search={{ view: 'roadmap' }} className="underline">Link a roadmap outcome</Link>
+            search={{ view: 'roadmap' }} className="underline">{tr('workflows.linkARoadmapOutcome')}</Link>
           <OutcomePicker projectId={projectId} planId={planId} />
         </li>
       )}
@@ -134,12 +135,12 @@ function OutcomePicker({ projectId, planId }: { projectId: string; planId: strin
   }
   return (
     <div className="flex items-center gap-2">
-      <select aria-label="Roadmap outcome" value={chosen} onChange={(e) => setChosen(e.target.value)}
+      <select aria-label={tr('workflows.roadmapOutcome')} value={chosen} onChange={(e) => setChosen(e.target.value)}
         className="rounded-md border border-border bg-background px-2 py-1 text-xs">
-        <option value="">Choose an outcome…</option>
+        <option value="">{tr('workflows.chooseAnOutcome')}</option>
         {page.items.map((o) => <option key={o.id} value={o.id}>{o.content.title}</option>)}
       </select>
-      <Button size="sm" variant="outline" onClick={submit} disabled={chosen === '' || link.isPending}>Link</Button>
+      <Button size="sm" variant="outline" onClick={submit} disabled={chosen === '' || link.isPending}>{tr('workflows.link')}</Button>
       {link.error !== null && <ErrorLine error={link.error} />}
     </div>
   )
@@ -159,7 +160,7 @@ function Refusal({ error }: { error: Error }) {
   if (code === 'WORKFLOW_VALIDATION_FAILED' && problems !== undefined) {
     return (
       <div role="alert" className="text-destructive-foreground">
-        <p>Not approved:</p>
+        <p>{tr('workflows.notApproved')}</p>
         <ul className="ml-5 list-disc space-y-0.5">
           {problems.map((p) => (
             <li key={p} dir="auto">
