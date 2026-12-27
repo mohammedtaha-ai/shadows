@@ -1,5 +1,5 @@
 // One job: the ready add-ons Shadows ships, switched on for each role of one project.
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, shipped } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -73,21 +73,21 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
   const shown = save.isPending ? save.variables : { roles: addOn.roles, settings }
   const on = shown.roles.length > 0
   return (
-    <li className="surface-panel space-y-3 rounded-xl p-4" aria-label={addOn.name}>
+    <li className="surface-panel space-y-3 rounded-xl p-4" aria-label={shipped(addOn.id, addOn.name)}>
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-sm font-medium">{addOn.name}</h2>
+          <h2 className="text-sm font-medium">{shipped(addOn.id, addOn.name)}</h2>
           <a href={addOn.source} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 hover:underline">
             {addOn.license}<ArrowUpRight aria-label={tr('extensions.sourceOpensInANewTab')} className="size-3" /></a>
           {addOn.installs_on_machine && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><HardDriveDownload aria-hidden className="size-3" />{tr('extensions.installsOnThisMachine')}</span>}
           {addOn.asks && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><Hand aria-hidden className="size-3" />{tr('extensions.asksYouAtEachUse')}</span>}
         </div>
-        <p className="text-xs text-muted-foreground">{addOn.gives}</p>
+        <p dir="auto" className="text-lead text-xs text-muted-foreground">{shipped(`${addOn.id}-about`, addOn.gives)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {roles.map(role => (
           <label key={role} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" role="switch" aria-label={tr('extensions.for2', { addOn: addOn.name, ROLES: ROLES[role] })} disabled={save.isPending}
+            <input type="checkbox" role="switch" aria-label={tr('extensions.for2', { addOn: shipped(addOn.id, addOn.name), ROLES: ROLES[role] })} disabled={save.isPending}
               checked={shown.roles.includes(role)} onChange={event => save.mutate({ settings,
                 roles: event.target.checked ? [...addOn.roles, role] : addOn.roles.filter(held => held !== role) })} />
             <span className={cn(!addOn.suits.includes(role) && !shown.roles.includes(role) && 'text-muted-foreground')}
@@ -95,7 +95,7 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
           </label>
         ))}
         {on && addOn.settings.map(setting => (
-          <label key={setting.id} className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          <label key={setting.id} className="ms-auto flex items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" disabled={save.isPending} checked={shown.settings[setting.id] ?? setting.on}
               onChange={event => save.mutate({ roles: addOn.roles, settings: { ...settings, [setting.id]: event.target.checked } })} />
             {setting.label}

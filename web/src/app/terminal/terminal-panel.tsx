@@ -48,7 +48,7 @@ export function TerminalPanel({ context: { projectId }, state, onState }: PanelP
           {list.map(terminal => (
             <span key={terminal.id} className={cn('inline-flex shrink-0 items-center rounded-md text-xs', terminal.id === shown.id ? 'bg-muted font-medium' : 'text-muted-foreground hover:bg-muted/60')}>
               <button type="button" role="tab" aria-selected={terminal.id === shown.id} onClick={() => onState({ terminal: terminal.id })}
-                className="rounded-md py-1 pl-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{nameOf(terminal)}</button>
+                className="rounded-md py-1 ps-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{nameOf(terminal)}</button>
               <button type="button" aria-label={tr('terminal.close', { terminal: nameOf(terminal) })} title={tr('terminal.closeEndingWhatRunsInIt')} onClick={() => close.mutate(terminal.id)}
                 className="grid size-6 place-items-center rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"><X aria-hidden className="size-3" /></button>
             </span>

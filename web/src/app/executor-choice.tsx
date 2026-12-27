@@ -24,7 +24,7 @@ export function RunsOnFields({ label, value, state, pending, onChange }: {
     <div className="grid gap-3">
       <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
         <span>{tr('common.cli', { label })}</span>
-        <select aria-label={`${label} CLI`} className={SELECT} value={harness} disabled={pending || harnesses.data === undefined}
+        <select aria-label={tr('common.cli', { label })} className={SELECT} value={harness} disabled={pending || harnesses.data === undefined}
           onChange={(event) => onChange({ harness: event.target.value, model: '', effort: null })}>
           <option value="">{tr('common.chooseCli')}</option>
           {harness !== '' && cli === undefined && <option value={harness} disabled>{harness}</option>}

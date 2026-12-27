@@ -66,7 +66,7 @@ function Servers({ projectId }: { projectId: string }) {
           type="button"
           aria-expanded={open}
           aria-label={tr('settings.languageServers')}
-          className="flex w-full items-center gap-4 text-left"
+          className="flex w-full items-center gap-4 text-lead"
           onClick={() => setOpen(value => !value)}
         >
           <span className="flex-1">
@@ -76,7 +76,7 @@ function Servers({ projectId }: { projectId: string }) {
           <span className="text-sm text-muted-foreground">{summary}</span>
           <ChevronRight aria-hidden className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
         </button>
-        {open && <div className="mt-3 space-y-3 pl-4">
+        {open && <div className="mt-3 space-y-3 ps-4">
           {list(wanted)}
           {others.length > 0 && !showMore && <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setShowMore(true)}>
             {tr('settings.moreLanguages', { count: others.length })}

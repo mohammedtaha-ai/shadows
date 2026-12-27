@@ -1,4 +1,5 @@
 // One job: the library of structures: what each looks like, who uses it, and how to get a new one.
+import { structureAbout, structureName } from '@/app/structures/named'
 import { tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -90,10 +91,10 @@ function Card({ item, onCopy, onArchive }: { item: StructureSummary; onCopy: () 
     <Link to="/extensions/structures/$structureId" params={{ structureId: item.id }} className="block grow space-y-3 p-4 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60">
       <div className="grid h-24 place-items-center">{detail.data && <MiniPicture content={detail.data.content} />}</div>
       <div className="space-y-1">
-        <p className="flex flex-wrap items-center gap-2"><bdi className="text-base font-semibold">{item.name}</bdi>
+        <p className="flex flex-wrap items-center gap-2"><bdi className="text-base font-semibold">{structureName(item)}</bdi>
           {item.shipped && <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">{tr('structures.builtIn')}</span>}
           <span className="text-xs text-faint-foreground">v{item.latest}</span></p>
-        <p dir="auto" className="text-sm text-muted-foreground">{item.about}</p>
+        <p dir="auto" className="text-sm text-muted-foreground">{structureAbout(item)}</p>
         <p className="text-xs text-faint-foreground">{tr('structures.parts', { count: item.parts })} · {tr('structures.layers', { count: item.layers })}</p>
         <p className="truncate text-xs text-muted-foreground">{item.used_by.length === 0 ? tr('structures.noProjectUsesIt') :
           <>{tr('structures.usedByProjects')} {item.used_by.map((project, index) => <span key={project.project_id}>{index > 0 && ', '}<bdi>{project.name}</bdi> (v{project.number})</span>)}</>}</p>

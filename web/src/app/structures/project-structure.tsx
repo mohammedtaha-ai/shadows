@@ -1,5 +1,6 @@
 // One job: a project's structure: which one, its picture with the project's own folders, a newer
 // version, whether agents are refused or warned, and what breaks it.
+import { structureName } from '@/app/structures/named'
 import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -99,7 +100,7 @@ function Change({ current, busy, onUse }: { current: ProjectStructure; busy: boo
   return <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3">
     <label className="grid min-w-40 flex-1 gap-1 text-xs text-muted-foreground">{tr('structures.structure')}
       <select className={fieldClass} value={id} onChange={event => { setId(event.target.value); setNumber(undefined) }}>
-        {options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        {options.map(item => <option key={item.id} value={item.id}>{structureName(item)}</option>)}
       </select></label>
     <label className="grid gap-1 text-xs text-muted-foreground">{tr('structures.version')}
       <select className={fieldClass} value={number} onChange={event => setNumber(Number(event.target.value))}>

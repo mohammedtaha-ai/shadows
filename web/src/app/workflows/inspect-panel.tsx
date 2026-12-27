@@ -29,7 +29,7 @@ export function InspectPanel({
   return (
     <aside
       aria-label={taskLabel(task.number)}
-      className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
+      className="flex w-80 shrink-0 flex-col overflow-y-auto border-s border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
     >
       <header className="mb-3 flex items-start justify-between gap-2 border-b border-border/50 pb-2.5">
         <div className="min-w-0">
@@ -60,20 +60,20 @@ export function InspectPanel({
       >
         {tr('workflows.openTask')}
       </Link>
-      <Section name="Goal">
+      <Section name={tr('tasks.goal')}>
         <p dir="auto" className="text-muted-foreground leading-relaxed">
           {task.goal}
         </p>
       </Section>
       <BindingEditor key={`${plan.id}:${task.number}`} plan={plan} task={task.number} />
-      <Section name="Reads" badge={task.reads.length}>
+      <Section name={tr('tasks.readsList')} badge={task.reads.length}>
         <Paths paths={task.reads} kind="read" />
       </Section>
-      <Section name="Writes" badge={task.writes.length}>
+      <Section name={tr('tasks.writesList')} badge={task.writes.length}>
         <Paths paths={task.writes} kind="write" />
       </Section>
       {pins.length > 0 && (
-        <Section name="Tables and screens" badge={pins.length}>
+        <Section name={tr('tasks.elementsList')} badge={pins.length}>
           <ul className="space-y-1.5">
             {pins.map((pin, index) => (
               <li key={`${pin.id}:${index}`} dir="auto" className="text-xs text-secondary-foreground">
@@ -83,7 +83,7 @@ export function InspectPanel({
           </ul>
         </Section>
       )}
-      <Section name="Acceptance" badge={task.acceptance.length}>
+      <Section name={tr('tasks.acceptance2')} badge={task.acceptance.length}>
         {task.acceptance.length > 0 && (
           <Planned
             title={tr('workflows.acceptanceProgress')}

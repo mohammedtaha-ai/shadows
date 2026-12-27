@@ -64,7 +64,7 @@ export function MapProposalCard({ entry, proposal, projectId, actions }: {
 function PartTree({parts,projectId,first,parent=null,depth=0}: {parts:MapProposal['parts'];projectId:string;
   first:boolean;parent?:string | null;depth?:number}) {
   if (depth>parts.length) return null
-  return <ul className="space-y-3 border-l border-accent-line/25 pl-3">{parts.filter(p => !first || (p.parent_key ?? null)===parent).map(p =>
+  return <ul className="space-y-3 border-s border-accent-line/25 ps-3">{parts.filter(p => !first || (p.parent_key ?? null)===parent).map(p =>
     <li key={p.key} id={`map-part-${p.key}`} className="space-y-2">
       <h4 dir="auto" className="font-medium text-foreground">{p.content.title}</h4>
       <p dir="auto" className="whitespace-pre-wrap">{p.content.responsibility}</p>

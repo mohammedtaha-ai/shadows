@@ -1,5 +1,5 @@
 // One job: what people wrote on the pull request. Shadows follows none of it until the person sends it.
-import { tr } from '@/i18n'
+import { tr, said } from '@/i18n'
 import { MessageSquare, Send } from 'lucide-react'
 import type { Branch } from '@/api/branches'
 import { Button } from '@/components/ui/button'
@@ -36,7 +36,7 @@ export function Comments({ workflowId, branch }: { workflowId: string; branch: B
         <Button size="sm" variant="outline" disabled={!send.allowed || act.isPending} onClick={() => act.mutate('send_comments')}>
           <Send />{tr('branches.sendToAnExecutor')}
         </Button>
-        {!send.allowed && <p dir="auto" className="text-muted-foreground">{send.reason}</p>}
+        {!send.allowed && <p dir="auto" className="text-muted-foreground">{said(send.reason ?? '')}</p>}
         {send.allowed && <p className="text-muted-foreground">{tr('branches.anyoneCanWriteTheseReadThemBefore')}</p>}
         {act.error !== null && <ErrorLine error={act.error} />}
       </div>}

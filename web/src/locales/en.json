@@ -294,7 +294,8 @@
     "commits_one": "{{count}} commit",
     "commits_other": "{{count}} commits",
     "comments_one": "{{count}} comment",
-    "comments_other": "{{count}} comments"
+    "comments_other": "{{count}} comments",
+    "into": "into"
   },
   "browser": {
     "newTab": "New tab",
@@ -340,6 +341,7 @@
     "open": "Open",
     "openInMyBrowser": "Open in my browser"
   },
+  "catalog": {},
   "commandPalette": {
     "goToAnything": "Go to anything",
     "goToAPageConversationPlanOr": "Go to a page, conversation, plan or setting",
@@ -558,7 +560,8 @@
     "data": "Data",
     "actions": "Actions",
     "phone": "Phone",
-    "tablet": "Tablet"
+    "tablet": "Tablet",
+    "isApproved": "approved"
   },
   "conversation": {
     "theUsageLimitOfStoppedThisTurn": "The usage limit of {{whose}} stopped this turn.{{cut}}",
@@ -979,7 +982,10 @@
     "stopTurn": "Stop",
     "stop": "Stop {{task}}?",
     "fileCount_one": "{{count}} file",
-    "fileCount_other": "{{count}} files"
+    "fileCount_other": "{{count}} files",
+    "fiveHourLimit": "5-hour limit",
+    "weeklyLimit": "Weekly",
+    "contextHeard": "heard"
   },
   "design": {
     "visionItem": "Vision item",
@@ -1426,7 +1432,12 @@
     "hookExeMissing": "aylul-hook.exe was not found. Build it first.",
     "npmMissing": "npm was not found beside Node.js. Reinstall Node.js with npm.",
     "working": "Working",
-    "ended": "Ended"
+    "ended": "Ended",
+    "trayOpen": "Open Shadows",
+    "trayShow": "Show AYLUL",
+    "trayHide": "Hide AYLUL",
+    "trayQuit": "Quit Shadows",
+    "trayQuitAndStop": "Quit and stop Shadows"
   },
   "environment": {
     "notRunning": "Not running",
@@ -1512,8 +1523,10 @@
     "wouldRedirectTheAgentsThemselvesSoOnly_other": "<span>{{kept_from_agents}}</span> would redirect the agents themselves, so only the commands get them.",
     "theVariable": "the variable",
     "onThisMachine": "{{platform}} (this machine)",
-    "valueHint": "value"
+    "valueHint": "value",
+    "isRunning": "running"
   },
+  "errors": {},
   "extensions": {
     "clearSearch": "Clear search",
     "isNotAvailableOnThisComputer": "{{cli}} is not available on this computer.",
@@ -2196,8 +2209,9 @@
     "nothingDoneYet": "Nothing done yet.",
     "nothingLeftToDo": "Nothing left to do.",
     "stillMissingHere": "Still missing here: <bdi>{{missing}}</bdi>",
-    "open": "Open",
-    "all": "All"
+    "all": "All",
+    "openTasks": "Open",
+    "doneTasks": "Done"
   },
   "projectSettings": {
     "instructions": "Instructions",
@@ -2294,7 +2308,9 @@
     "remove2": "Remove <span>{{project}}</span>?",
     "theProjectIsHiddenFromShadowsAnd": "The project is hidden from Shadows, and its code index and links are dropped. Its folder on disk is not touched. Its slug, <code>{{slug}}</code>, stays taken.",
     "earlierGrant": "Earlier grant · {{name}} · {{revision}}",
-    "planner": "Planner"
+    "planner": "Planner",
+    "readClaudeMd": "Read the project's CLAUDE.md",
+    "keepCliTools": "Agents keep everything their CLI comes with"
   },
   "projectState": {
     "noRoute": "No route",
@@ -2396,7 +2412,8 @@
     "noTables": "No tables yet. The Planner writes them when a plan needs them.",
     "noScreens": "No screens yet. The Planner writes them when a plan needs them.",
     "through": "through {{table}}",
-    "tasksProgress": "{{done}} of {{total}} done · {{started}} started · {{waiting}} not started"
+    "tasksProgress": "{{done}} of {{total}} done · {{started}} started · {{waiting}} not started",
+    "pathMatch": "Path"
   },
   "quote": {
     "selectedWords": "Selected words",
@@ -2410,6 +2427,7 @@
     "withReply": "With reply",
     "removeQuote": "Remove quote"
   },
+  "said": {},
   "settings": {
     "agentsModels": "Agents & models",
     "appearanceLanguage": "Appearance & language",
@@ -2446,7 +2464,6 @@
     "languageAndTheme": "Language and theme",
     "saving": "Saving…",
     "language": "Language",
-    "defaultEnglish": "Default (English)",
     "english": "English",
     "saved": "Saved ({{language}})",
     "theme": "Theme",
@@ -2641,7 +2658,8 @@
     "starting": "Starting",
     "running": "Running",
     "failed": "Failed",
-    "running2": "{{running}} running"
+    "running2": "{{running}} running",
+    "systemLanguage": "This computer's language"
   },
   "shell": {
     "home": "Home",
@@ -2653,7 +2671,6 @@
     "needsYou": "Needs you",
     "settings": "Settings",
     "waitingForYou": "{{value}} waiting for you",
-    "delete": "Delete \"",
     "itLeavesTheListForGoodIts": "It leaves the list for good. Its plans stay in the project, and their history still names it.",
     "delete2": "Delete",
     "deleting": "Deleting…",
@@ -2736,7 +2753,9 @@
     "skills": "Skills",
     "marketplace": "Marketplace",
     "installed": "Installed",
-    "projectNav": "Project"
+    "projectNav": "Project",
+    "deleteNamed": "Delete \"<name>{{title}}</name>\"?",
+    "aylul": "AYLUL"
   },
   "structures": {
     "arrowsMeanMayUsePointAtA": "Arrows mean “may use”. Point at a layer, or tab to it, to see what it does.",
@@ -3105,7 +3124,16 @@
     "passedAt": "Passed at {{commit}}",
     "passed": "Passed",
     "didNotPassAt": "Did not pass at {{commit}}",
-    "wasSaved": "Saved"
+    "wasSaved": "Saved",
+    "goal": "Goal",
+    "acceptance2": "Acceptance",
+    "outcomes": "Outcomes",
+    "filesList": "Files",
+    "writesList": "Writes",
+    "readsList": "Reads",
+    "elementsList": "Tables and screens",
+    "implementationSteps": "Implementation steps",
+    "isDone": "done"
   },
   "terminal": {
     "connectionLostJoiningAgain": "Connection lost. Joining again…",
@@ -3206,7 +3234,27 @@
     "draft": "draft",
     "agreed": "agreed",
     "error": "error",
-    "warning": "warning"
+    "warning": "warning",
+    "idea": "idea",
+    "vision": "vision",
+    "map": "map",
+    "roadmap": "roadmap",
+    "plans": "plans",
+    "plan": "plan",
+    "Planner": "Planner",
+    "UI/UX Designer": "UI/UX Designer",
+    "marketplace": "marketplace",
+    "plugins": "plugins",
+    "skills": "skills",
+    "Auto": "Auto",
+    "Default": "Default",
+    "Plan Mode": "Plan Mode",
+    "Low": "Low",
+    "Medium": "Medium",
+    "High": "High",
+    "Max": "Max",
+    "Accept edits": "Accept edits",
+    "Xhigh": "Xhigh"
   },
   "workflows": {
     "isMissingFromThisVersion": "{{own}} is missing from this version",

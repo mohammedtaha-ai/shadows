@@ -19,7 +19,7 @@ export function TaskGroupView({ data, selected }: NodeProps<TaskGroupNode>) {
   return <div data-task-frame={`t${data.task.number}`}
     className={cn('h-full w-full rounded-2xl border border-accent-line/25 bg-accent-line/5',
       (selected || data.focused) && 'ring-2 ring-accent-line')}>
-    <p dir="auto" className="absolute left-3 right-3 top-2 truncate text-xs font-semibold">
+    <p dir="auto" className="absolute start-3 end-3 top-2 truncate text-xs font-semibold">
       {taskLabel(data.task.number)} · {data.task.title}
     </p>
     {/* Keep the stable task id connectable while React Flow swaps its edge set.

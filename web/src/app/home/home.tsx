@@ -68,7 +68,7 @@ function Today() {
                 {permissions.map(request => <li key={`${request.thread_id}:${request.request_id}`}>
                   <Link to="/aylul" className={rowClass}>
                     <span className="min-w-0 flex-1">
-                      <span dir="auto" className="block truncate text-left text-sm font-medium">{request.title}</span>
+                      <span dir="auto" className="block truncate text-lead text-sm font-medium">{request.title}</span>
                       <span className="block text-xs text-muted-foreground"><Rich text="home.asksForPermission" values={{ agent: request.agent }} parts={{ bdi: <bdi /> }} /></span>
                     </span>
                   </Link>

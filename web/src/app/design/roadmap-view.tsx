@@ -63,7 +63,7 @@ function OutcomeTasks({ projectId, read }: { projectId: string; read: UseQueryRe
           {target !== null
             ? <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: target }} dir="auto" className="text-sm font-medium text-accent-line hover:underline">{plan.title}</Link>
             : <span dir="auto" className="text-sm font-medium">{plan.title}</span>}
-          {plan.workflow_id === null && <span className="ml-2 text-muted-foreground">{tr('design.draft')}</span>}
+          {plan.workflow_id === null && <span className="ms-2 text-muted-foreground">{tr('design.draft')}</span>}
           {plan.workflow_id !== null && <ul className="space-y-0.5">{tasks.map(task => <li key={task.number} className="flex flex-wrap gap-x-2">
             <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
               params={{ projectId, workflowId: plan.workflow_id!, version: String(plan.version), task: String(task.number) }}

@@ -17,7 +17,7 @@ function CountHeaders() {
 export function UsageTables({ report }: { report: UsageReport }) {
   const max = report.by_provider.reduce((value, row) => Math.max(value, total(row)), 1)
   const providers = new Map(report.by_provider.map(provider => [provider.provider_slug, title(provider)]))
-  return <div className="space-y-6 text-sm [&_caption]:mb-3 [&_caption]:text-left [&_caption]:font-medium [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_td]:px-2 [&_td]:py-2">
+  return <div className="space-y-6 text-sm [&_caption]:mb-3 [&_caption]:text-lead [&_caption]:font-medium [&_th]:px-2 [&_th]:py-2 [&_th]:text-lead [&_td]:px-2 [&_td]:py-2">
     <p className="text-xs text-muted-foreground">{tr('settings.tokensIncludeOnlyReportedUsage')}</p>
     <div className="overflow-x-auto"><table className="w-full">
       <caption>{tr('settings.byProvider')}</caption><thead><tr><th scope="col">{tr('settings.provider')}</th><CountHeaders /><th scope="col">{tr('settings.tokensCompared')}</th></tr></thead>

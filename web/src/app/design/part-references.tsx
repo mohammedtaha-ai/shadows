@@ -33,5 +33,5 @@ function PartChoice({ part, ...props }: ChoiceProps & { part: Part }) {
   const [expanded, setExpanded] = useState(false)
   return <div><div className="flex gap-2 text-sm"><button type="button" aria-label={expanded ? tr('design.collapseReference', { content: part.content.title }) : tr('design.expandReference', { content: part.content.title })} onClick={() => setExpanded(!expanded)}>{expanded ? '−' : '+'}</button>
     <label><input type="checkbox" checked={props.selected.includes(part.id)} onChange={e => props.change(e.target.checked ? [...props.selected, part.id].sort() : props.selected.filter(id => id !== part.id))} /> {part.content.title}</label>
-  </div>{expanded && <div className="ml-4 border-l pl-2"><PartChoices parent={part.id} {...props} /></div>}</div>
+  </div>{expanded && <div className="ms-4 border-s ps-2"><PartChoices parent={part.id} {...props} /></div>}</div>
 }

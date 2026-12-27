@@ -1,6 +1,6 @@
 // One job: one branch as it stands: its name and base, what it changed, Core's sentence, its pull
 // request and the next step. The Activity panel and the plan page show the same.
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { cn } from 'cn'
 import { ArrowRight, Folder, GitBranch, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -30,15 +30,15 @@ export function BranchView({ workflowId, branch, settings, children }: {
           <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <bdi className="min-w-0 truncate" title={branch.branch}>{branch.branch}</bdi>
           {branch.base !== null && <>
-            <ArrowRight aria-label="into" className="size-3 shrink-0 text-faint-foreground" />
+            <ArrowRight aria-label={tr('branches.into')} className="size-3 shrink-0 text-faint-foreground" />
             <bdi className="shrink-0">{branch.base}</bdi>
           </>}
         </span>}
         {started && branch.file_count > 0 && <Counts added={branch.added} removed={branch.removed} />}
       </div>
-      <p dir="auto" className="text-[13px] leading-5 text-secondary-foreground">{branch.says}</p>
+      <p dir="auto" className="text-[13px] leading-5 text-secondary-foreground">{said(branch.says)}</p>
       {branch.note !== null && <p className="flex gap-2 text-xs text-warning">
-        <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" /><span dir="auto">{branch.note}</span>
+        <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" /><span dir="auto">{said(branch.note)}</span>
       </p>}
       {branch.separate_folder && started && branch.state !== 'merged' && branch.folder !== null && <Where label={tr('branches.worksIn')} path={branch.folder} />}
       {branch.kept_folder !== null && <Where label={tr('branches.keptItHoldsFilesThatWereNot')} path={branch.kept_folder} />}

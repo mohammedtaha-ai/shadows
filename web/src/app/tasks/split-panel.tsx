@@ -95,7 +95,7 @@ function Parts({ projectId, plan, task, parts, run, onSplitMore }: {
     <ul className="mt-1 space-y-1">
       {parts.map(part => <li key={part} className="flex items-center gap-2">
         <TaskLink projectId={projectId} plan={plan} task={part} />
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">{word(part)}{word(part) === 'done' && <Check aria-hidden className="size-3 text-success" />}</span>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">{word(part)}{rows.get(part)?.done === true && <Check aria-hidden className="size-3 text-success" />}</span>
       </li>)}
     </ul>
     {run.closing && <div className="mt-3 text-xs">

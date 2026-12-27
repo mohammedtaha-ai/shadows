@@ -71,7 +71,7 @@ export function RunPanel({ context: { projectId }, state, onState }: PanelProps<
             className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
               command.id === shown.id ? 'bg-muted font-medium' : 'text-muted-foreground hover:bg-muted/60')}
           >
-            {live.runs[command.id]?.state === 'running' && <span aria-label="running" className="size-1.5 rounded-full bg-emerald-500" />}
+            {live.runs[command.id]?.state === 'running' && <span aria-label={tr('environment.isRunning')} className="size-1.5 rounded-full bg-emerald-500" />}
             <bdi>{command.name}</bdi>
           </button>
         ))}

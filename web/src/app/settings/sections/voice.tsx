@@ -1,5 +1,5 @@
 // One job: who hears the person and who reads replies aloud, and each provider's settings.
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, shipped } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import {
@@ -54,7 +54,7 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
             <span className="font-medium">{tr('settings.hearsYou')}</span>
             <select className={select} value={listen ?? ''} disabled={choose.isPending}
               onChange={event => choose.mutate({ listen: event.target.value as SpeechProviderId, speak: speak ?? 'browser' })}>
-              {ready.map(provider => <option key={provider.id} value={provider.id}>{provider.label}</option>)}
+              {ready.map(provider => <option key={provider.id} value={provider.id}>{shipped(`speech-${provider.id}`, provider.label)}</option>)}
             </select>
           </label>
           <label className="space-y-1.5 text-sm">
@@ -62,7 +62,7 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
             <select className={select} value={speak ?? 'browser'} disabled={choose.isPending}
               onChange={event => { stopSpeaking(); choose.mutate({ listen, speak: event.target.value }) }}>
               <option value="browser">{tr('settings.thisDevicesOwnVoice')}</option>
-              {ready.map(provider => <option key={provider.id} value={provider.id}>{provider.label}</option>)}
+              {ready.map(provider => <option key={provider.id} value={provider.id}>{shipped(`speech-${provider.id}`, provider.label)}</option>)}
             </select>
           </label>
         </div>
@@ -79,7 +79,7 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
               onClick={() => setOpen(open === provider.id ? null : provider.id)}
               className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60">
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">{provider.label}</span>
+                <span className="block text-sm font-semibold">{shipped(`speech-${provider.id}`, provider.label)}</span>
                 <span className="block text-xs text-muted-foreground">{HINTS[provider.id]}</span>
               </span>
               {provider.ready && <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-semibold text-success">{tr('settings.ready')}</span>}

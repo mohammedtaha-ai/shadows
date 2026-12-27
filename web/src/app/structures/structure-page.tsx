@@ -1,4 +1,5 @@
 // One job: one structure: its picture first, then its rules, its versions and the editor.
+import { structureAbout } from '@/app/structures/named'
 import { formatDate, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
@@ -48,7 +49,7 @@ function Detail({ structure }: { structure: Structure }) {
         <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight"><bdi>{structure.name}</bdi>
           <span className="text-sm font-normal text-faint-foreground">{structure.number === latest ? `v${latest}` : tr('structures.versionOf', { number: structure.number, latest })}</span>
           {structure.shipped && <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">{tr('structures.builtIn')}</span>}</h1>
-        <p dir="auto" className="max-w-2xl text-sm text-muted-foreground">{structure.about}</p>
+        <p dir="auto" className="max-w-2xl text-sm text-muted-foreground">{structureAbout(structure)}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {structure.shipped

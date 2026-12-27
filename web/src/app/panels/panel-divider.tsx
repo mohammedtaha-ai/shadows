@@ -1,4 +1,5 @@
 import { tr } from '@/i18n'
+import { isRtl } from '@/i18n/language'
 import { useRef, type KeyboardEvent } from 'react'
 
 export function PanelDivider({ width, min, max, onWidthChange }: {
@@ -7,12 +8,14 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
   max: number
   onWidthChange: (width: number) => void
 }) {
+  // The panel stands at the page's end, so a move towards its start widens it.
+  const wider = isRtl() ? -1 : 1
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null)
   const change = (next: number) => onWidthChange(Math.max(min, Math.min(max, Math.round(next))))
   const keyDown = (event: KeyboardEvent) => {
     const targets: Record<string, number> = {
-      ArrowLeft: width + 24,
-      ArrowRight: width - 24,
+      ArrowLeft: width + 24 * wider,
+      ArrowRight: width - 24 * wider,
       Home: min,
       End: max,
     }
@@ -34,7 +37,7 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
       }}
       onPointerMove={event => {
         const start = drag.current
-        if (start?.pointerId === event.pointerId) change(start.width + start.x - event.clientX)
+        if (start?.pointerId === event.pointerId) change(start.width + (start.x - event.clientX) * wider)
       }}
       onPointerUp={event => {
         if (drag.current?.pointerId === event.pointerId) drag.current = null
@@ -46,7 +49,7 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
         if (drag.current?.pointerId === event.pointerId) drag.current = null
       }}
     >
-      <span className="absolute inset-y-0 left-[3.5px] w-px bg-border transition-colors group-hover/divider:w-0.5 group-hover/divider:bg-accent-line group-focus-visible/divider:w-0.5 group-focus-visible/divider:bg-accent-line" aria-hidden />
+      <span className="absolute inset-y-0 start-[3.5px] w-px bg-border transition-colors group-hover/divider:w-0.5 group-hover/divider:bg-accent-line group-focus-visible/divider:w-0.5 group-focus-visible/divider:bg-accent-line" aria-hidden />
     </div>
   )
 }

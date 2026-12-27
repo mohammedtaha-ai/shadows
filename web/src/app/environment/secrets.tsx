@@ -77,7 +77,7 @@ function NewSecret({ projectId, name, onName }: { projectId: string; name: strin
       <div className="flex items-center gap-2" dir="ltr">
         <Input aria-label={tr('environment.newSecretName')} placeholder="STRIPE_SECRET_KEY" className="max-w-56 font-mono text-xs" value={name}
           onChange={event => onName(event.target.value.trim())} />
-        <Input type="password" autoComplete="off" aria-label={tr('environment.newSecretValue')} placeholder="value" className="font-mono text-xs" value={value}
+        <Input type="password" autoComplete="off" aria-label={tr('environment.newSecretValue')} placeholder={tr('environment.valueHint')} className="font-mono text-xs" value={value}
           onChange={event => setValue(event.target.value)} />
         <Button type="submit" size="sm" variant="outline" disabled={!name || !value || change.isPending}>{tr('environment.addSecret')}</Button>
       </div>

@@ -1,0 +1,7 @@
+module: web/src/i18n
+owns: The page's language, its texts by key, numbers and dates in it, and its direction.
+rules:
+  - A text is read as its module loads, so main.tsx loads the language before any other module, and another language is one reload.
+  - The person's choice is saved in Core; localStorage keeps it for the next start and for the companion's window.
+  - A name inside a right-to-left sentence is isolated, so it keeps its own direction.
+  - Values Core names go through word(), what it ships through shipped(), its sentences through said(); an unknown one is shown as Core wrote it.

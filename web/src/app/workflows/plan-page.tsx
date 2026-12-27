@@ -293,7 +293,7 @@ function DeliveryLinks({ plan, projectId }: { plan: Plan; projectId: string }) {
           {tr('workflows.serves')}{' '}
           {delivery.outcomes.map((o) => (
             <Link key={o.outcome_id} to="/projects/$projectId/workspace" params={{ projectId }}
-              search={{ view: 'roadmap', outcome: o.outcome_id }} dir="auto" className="mr-1.5 underline">{o.title}</Link>
+              search={{ view: 'roadmap', outcome: o.outcome_id }} dir="auto" className="me-1.5 underline">{o.title}</Link>
           ))}
         </span>
       )}
@@ -302,7 +302,7 @@ function DeliveryLinks({ plan, projectId }: { plan: Plan; projectId: string }) {
           {tr('workflows.affects')}{' '}
           {delivery.parts.map((part) => (
             <Link key={part.part_id} to="/projects/$projectId/galaxy" params={{ projectId }}
-              search={{ view: '2d', in: `part:${part.part_id}`, node: `part:${part.part_id}` }} dir="auto" className="mr-1.5 underline">{part.title}</Link>
+              search={{ view: '2d', in: `part:${part.part_id}`, node: `part:${part.part_id}` }} dir="auto" className="me-1.5 underline">{part.title}</Link>
           ))}
         </span>
       )}

@@ -1,5 +1,5 @@
 // One job: what a project does with its plans' work, and whether GitHub can be reached for it.
-import { tr } from '@/i18n'
+import { tr, said } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { CircleCheck, TriangleAlert } from 'lucide-react'
@@ -31,7 +31,7 @@ export function Branches({ projectId }: { projectId: string }) {
           : <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />}
         <div className="min-w-0 space-y-1">
           <p className="font-medium">{github.usable ? tr('projectSettings.githubIsConnected') : tr('projectSettings.githubIsNotConnected')}</p>
-          <p dir="auto" className="text-xs break-words text-muted-foreground">{github.says}</p>
+          <p dir="auto" className="text-xs break-words text-muted-foreground">{said(github.says)}</p>
           <p className="text-xs text-muted-foreground">
             {github.usable ? tr('projectSettings.shadowsUsesYourOwnGithubSignIn')
               : tr('projectSettings.untilItIsPlansAreMergedOn')}

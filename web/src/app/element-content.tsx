@@ -14,23 +14,23 @@ export function ElementContent({ element, names }: {
       {element.deleted && <p className="text-destructive-foreground">{tr('common.deletedInThisRevision')}</p>}
       <p dir="auto">{content.purpose}</p>
       {content.kind === 'table' ? (
-        <table aria-label={tr('common.columns', { content: content.name })} className="w-full border-collapse text-left">
+        <table aria-label={tr('common.columns', { content: content.name })} className="w-full border-collapse text-lead">
           <thead className="text-muted-foreground">
             <tr>
-              <th className="pr-3 font-medium">{tr('common.name')}</th>
-              <th className="pr-3 font-medium">{tr('common.type')}</th>
-              <th className="pr-3 font-medium">{tr('common.meaning')}</th>
-              <th className="pr-3 font-medium">{tr('common.key')}</th>
+              <th className="pe-3 font-medium">{tr('common.name')}</th>
+              <th className="pe-3 font-medium">{tr('common.type')}</th>
+              <th className="pe-3 font-medium">{tr('common.meaning')}</th>
+              <th className="pe-3 font-medium">{tr('common.key')}</th>
               <th className="font-medium">{tr('common.references')}</th>
             </tr>
           </thead>
           <tbody>
             {content.columns.map(column => (
               <tr key={column.name} className="align-top">
-                <td dir="auto" className="pr-3 font-mono">{column.name}</td>
-                <td className="pr-3 font-mono">{column.type_name}</td>
-                <td dir="auto" className="pr-3">{column.meaning}</td>
-                <td className="pr-3">{column.primary_key ? tr('common.primaryKey') : ''}</td>
+                <td dir="auto" className="pe-3 font-mono">{column.name}</td>
+                <td className="pe-3 font-mono">{column.type_name}</td>
+                <td dir="auto" className="pe-3">{column.meaning}</td>
+                <td className="pe-3">{column.primary_key ? tr('common.primaryKey') : ''}</td>
                 <td dir="auto">
                   {column.references != null ? `→ ${name(column.references.table)}.${column.references.column}` : ''}
                 </td>
@@ -41,7 +41,7 @@ export function ElementContent({ element, names }: {
       ) : content.kind === 'flow' ? (
         <>
           <p dir="auto">{content.actor}: {content.trigger}</p>
-          <ol aria-label={tr('common.steps')} className="list-decimal pl-4">
+          <ol aria-label={tr('common.steps')} className="list-decimal ps-4">
             {content.steps.map((step, index) => <li key={index} dir="auto">{step}</li>)}
           </ol>
           {(content.rules ?? []).map(rule => <p key={rule} dir="auto">{tr('common.rule', { rule })}</p>)}
@@ -60,7 +60,7 @@ export function ElementContent({ element, names }: {
           {(content.leads_to ?? []).length > 0 && (
             <div>
               <p className="text-muted-foreground">{tr('common.leadsTo')}</p>
-              <ul aria-label={tr('common.leadsTo')} className="list-disc pl-4">
+              <ul aria-label={tr('common.leadsTo')} className="list-disc ps-4">
                 {(content.leads_to ?? []).map((link, index) => (
                   <li key={`${link.screen}:${index}`} dir="auto">{tr('common.when', { screen: name(link.screen), when: link.when })}</li>
                 ))}

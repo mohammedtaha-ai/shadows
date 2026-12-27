@@ -4,7 +4,7 @@ import type { Operation } from '@/api/threads'
 export type PlanningContextState = NonNullable<NonNullable<Operation['invocation']>['planning_context']>
 
 export function ContextState({ state }: { state: PlanningContextState }) {
-  return <>{state === 'heard' ? 'heard' : tr('conversation.notConfirmedYet')}</>
+  return <>{state === 'heard' ? tr('conversation.contextHeard') : tr('conversation.notConfirmedYet')}</>
 }
 
 export function ContextMark({ state, onOpen }: { state: PlanningContextState; onOpen: () => void }) {

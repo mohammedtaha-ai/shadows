@@ -34,7 +34,7 @@ export function ConnectionIndicator({ projectId }: { projectId?: string }) {
           <span className="sr-only">{label} · {DAEMON_HOST}</span>
         </p>
       } />
-      <TooltipContent side="right">{label} · <span className="font-mono">{DAEMON_HOST}</span></TooltipContent>
+      <TooltipContent side="inline-end">{label} · <span className="font-mono">{DAEMON_HOST}</span></TooltipContent>
     </Tooltip>
   )
 }
@@ -77,7 +77,7 @@ export function DaemonProblem({
         ) : (
           <p>
             {error instanceof ApiError && error.problem.kind === 'daemon' && (
-              <code className="mr-2 font-mono text-destructive-foreground">
+              <code className="me-2 font-mono text-destructive-foreground">
                 {error.problem.code}
               </code>
             )}

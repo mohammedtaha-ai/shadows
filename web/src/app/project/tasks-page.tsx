@@ -14,7 +14,7 @@ import { ProjectPageFrame } from './page-frame'
 import { PlanProgressBar } from './plan-progress'
 
 const route = getRouteApi('/projects/$projectId/tasks')
-const FILTERS = [['open', tr('project.open')], ['done', tr('project.done')], ['all', tr('project.all')]] as const
+const FILTERS = [['open', tr('project.openTasks')], ['done', tr('project.doneTasks')], ['all', tr('project.all')]] as const
 type Filter = (typeof FILTERS)[number][0]
 
 function look(row: TaskProgress | undefined) {
@@ -70,7 +70,7 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
         const content = <>
           <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
           <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">T{task.number}</span>
-          <span dir="auto" className="min-w-0 flex-1 truncate text-left text-sm">{task.title}</span>
+          <span dir="auto" className="min-w-0 flex-1 truncate text-lead text-sm">{task.title}</span>
           <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
         </>
         return <li key={task.id}>

@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { tr, said } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
@@ -65,10 +65,10 @@ export function ApproveBar({ plan }: { plan: Plan }) {
               {tr('workflows.beforeItCanBeApproved')}
             </p>
             {plan.blockers.length > 0 && (
-              <ul className="ml-5 list-disc space-y-0.5 text-foreground">
+              <ul className="ms-5 list-disc space-y-0.5 text-foreground">
                 {plan.blockers.map((b) => (
                   <li key={b.message} dir="auto">
-                    {b.message}
+                    {said(b.message)}
                   </li>
                 ))}
               </ul>
@@ -89,7 +89,7 @@ export function ApproveBar({ plan }: { plan: Plan }) {
 function Requirements({ missing, projectId, planId }: { missing: readonly string[]; projectId: string; planId: string }) {
   if (missing.length === 0) return null
   return (
-    <ul aria-label={tr('workflows.approvalRequirements')} className="ml-5 list-disc space-y-0.5 text-foreground">
+    <ul aria-label={tr('workflows.approvalRequirements')} className="ms-5 list-disc space-y-0.5 text-foreground">
       {missing.includes('part') && (
         <li>
           <Link to="/projects/$projectId/galaxy" params={{ projectId }}
@@ -161,7 +161,7 @@ function Refusal({ error }: { error: Error }) {
     return (
       <div role="alert" className="text-destructive-foreground">
         <p>{tr('workflows.notApproved')}</p>
-        <ul className="ml-5 list-disc space-y-0.5">
+        <ul className="ms-5 list-disc space-y-0.5">
           {problems.map((p) => (
             <li key={p} dir="auto">
               {p}

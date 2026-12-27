@@ -135,7 +135,7 @@ function Surface({ drawing, label }: { drawing: Drawing; label: string }) {
         minZoom={0.15} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
         panOnScroll zoomOnDoubleClick={false} proOptions={{ hideAttribution: true }}
         translateExtent={[[-drawing.width, -200], [drawing.width * 2, drawing.height + 400]]} />
-      <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl border border-border bg-card/90 p-1 shadow-sm">
+      <div className="absolute end-3 bottom-3 flex gap-1 rounded-xl border border-border bg-card/90 p-1 shadow-sm">
         <Tool label={tr('galaxy.zoomIn')} onClick={() => void flow.zoomIn()}><Plus aria-hidden className="size-4" /></Tool>
         <Tool label={tr('galaxy.zoomOut')} onClick={() => void flow.zoomOut()}><Minus aria-hidden className="size-4" /></Tool>
         <Tool label={tr('galaxy.fitAll')} onClick={() => void flow.fitView({ padding: 0.04, duration: 250 })}><Maximize aria-hidden className="size-4" /></Tool>

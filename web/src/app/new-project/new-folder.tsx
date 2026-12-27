@@ -37,7 +37,7 @@ export function NewFolder({
           create.reset()
           setName('')
         }}
-        className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-lead text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <FolderPlus className="size-3.5" />
         {tr('newProject.newFolderHere')}

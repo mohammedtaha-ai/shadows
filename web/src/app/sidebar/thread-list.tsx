@@ -78,7 +78,7 @@ export function ThreadList({ projectId, selected, profile, filter = '', limit }:
             className={cn(navRow(isSelected), children.length > 0 ? 'pe-14' : 'pe-8')}
           >
             {role ? <RoleIcon {...role} /> : <MessageSquare aria-hidden className="size-4 shrink-0" />}
-            <span dir="auto" className="min-w-0 flex-1 truncate text-left">
+            <span dir="auto" className="min-w-0 flex-1 truncate text-lead">
               {thread.title}
             </span>
             {isSelected && <RowActivity projectId={projectId} threadId={thread.id} />}

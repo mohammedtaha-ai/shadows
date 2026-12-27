@@ -1,4 +1,4 @@
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, said } from '@/i18n'
 import { Quotable, QuotedText } from '@/app/quote'
 import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
@@ -93,7 +93,7 @@ export function Entry({
           </div>}
           {entry.body !== '' && <div
             dir="auto"
-            className="max-w-full rounded-2xl rounded-br-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
+            className="max-w-full rounded-2xl rounded-ee-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
           >
             <QuotedText text={entry.body} />
           </div>}
@@ -181,7 +181,7 @@ export function Entry({
     return (
       <p className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-        <span dir="auto">{entry.body}</span>
+        <span dir="auto">{said(entry.body)}</span>
       </p>
     )
   }

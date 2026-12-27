@@ -79,8 +79,8 @@ export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigur
 export function LimitBars({ limits, now }: { limits: Limits; now: number }) {
   return (
     <section aria-label={tr('conversation.limits')} className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs">
-      <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
-      <Bar name="Weekly" window={limits.sevenDay} now={now} />
+      <Bar name={tr('conversation.fiveHourLimit')} window={limits.fiveHour} now={now} />
+      <Bar name={tr('conversation.weeklyLimit')} window={limits.sevenDay} now={now} />
       <p className="text-faint-foreground">{tr('conversation.updated', { observedAt: clock(limits.observedAt) })}</p>
     </section>
   )

@@ -19,6 +19,7 @@ pub fn run() {
             commands::hide_main,
             commands::preferences::desktop_preferences,
             commands::preferences::set_desktop_preferences,
+            commands::preferences::set_tray_texts,
             commands::desktop::companion_binding,
             commands::desktop::refresh_companion_appearance,
             commands::desktop::select_companion_agent,

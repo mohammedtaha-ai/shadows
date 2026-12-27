@@ -164,19 +164,19 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
         </div>
       </header>
       {form === '3d' && (
-        <div className="pointer-events-none absolute top-14 left-3 z-20 flex max-w-sm flex-col items-start gap-2 max-sm:top-24 max-sm:right-3">
+        <div className="pointer-events-none absolute top-14 start-3 z-20 flex max-w-sm flex-col items-start gap-2 max-sm:top-24 max-sm:end-3">
           <MapNotices projectId={projectId} whole={trail.length === 1} />
         </div>
       )}
       {form === 'list' ? (
         // The list scrolls above the filters, clear of the card.
-        <div className={`flex h-full flex-col ${node ? 'sm:pr-84 max-sm:pb-[48%]' : ''}`}>
+        <div className={`flex h-full flex-col ${node ? 'sm:pe-84 max-sm:pb-[48%]' : ''}`}>
           <div className="flex flex-wrap gap-2 px-3 pt-14 empty:hidden max-sm:pt-24"><MapNotices projectId={projectId} whole={trail.length === 1} /></div>
           <Outline model={model} filter={filter} selected={selected} onSelect={select} />
           <div className="shrink-0 p-3">{notes}</div>
         </div>
       ) : form === '2d' ? (
-        <div className={`flex h-full flex-col pt-14 max-sm:pt-24 ${node ? 'sm:pr-84 max-sm:pb-[48%]' : ''}`}>
+        <div className={`flex h-full flex-col pt-14 max-sm:pt-24 ${node ? 'sm:pe-84 max-sm:pb-[48%]' : ''}`}>
           <div className="flex shrink-0 flex-wrap items-start gap-2 px-3 pb-2 empty:hidden"><MapNotices projectId={projectId} whole={trail.length === 1} /></div>
           <div className="min-h-0 flex-1">
             <Suspense fallback={<div className="p-6"><SkeletonContent label={tr('galaxy.drawingTheInside')} layout="graph" /></div>}>
@@ -195,7 +195,7 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
               onPick={id => { change({ node: id ?? undefined }); setFocus(f => ({ id, nonce: f.nonce + 1 })) }}
               onOpen={id => { const n = model.byId.get(id); if (n && HAS_INSIDE.has(n.kind)) dive(id); else open(id) }} />
           </Suspense>
-          <div className={`absolute bottom-0 left-0 z-10 max-w-full p-3 ${node ? 'max-sm:hidden sm:max-w-[calc(100%-21rem)]' : ''}`}>{notes}</div>
+          <div className={`absolute bottom-0 start-0 z-10 max-w-full p-3 ${node ? 'max-sm:hidden sm:max-w-[calc(100%-21rem)]' : ''}`}>{notes}</div>
         </>
       )}
       {node && <SideCard projectId={projectId} model={model} node={node} onSelect={select}

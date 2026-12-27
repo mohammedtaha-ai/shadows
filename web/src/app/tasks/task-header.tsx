@@ -1,4 +1,4 @@
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, said } from '@/i18n'
 import { partOf, taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -93,7 +93,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
             <WaitsForMerge key={needName(need)} need={need} projectId={projectId} workflowId={workflowId} linked={linked} />
           ) : (
             <li key={needName(need)} className="flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5">
-              {need.done && <Check aria-label="done" className="size-3" />}
+              {need.done && <Check aria-label={tr('tasks.isDone')} className="size-3" />}
               <span>{needName(need)} {need.title}</span>
             </li>
           ))}
@@ -107,7 +107,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         )}
         {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.code !== 'waits_for_merge' && run.start.reason !== null && (
           <span dir="auto" className="text-xs text-muted-foreground">
-            {attemptFinishing(run) ? tr('tasks.theAttemptIsFinishingAndItsFiles') : run.start.reason}
+            {attemptFinishing(run) ? tr('tasks.theAttemptIsFinishingAndItsFiles') : said(run.start.reason)}
           </span>
         )}
         <Button size="lg" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>

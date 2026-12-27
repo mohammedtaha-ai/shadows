@@ -95,7 +95,7 @@ function Row({
       <button
         type="button"
         onClick={onClick}
-        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-muted ${
+        className={`flex w-full items-center gap-2 px-3 py-1.5 text-lead transition-colors hover:bg-muted ${
           selected ? 'bg-secondary text-secondary-foreground' : ''
         }`}
       >

@@ -116,7 +116,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
           aria-expanded={open}
           aria-controls={sectionId}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 ps-2 pe-8 text-left text-[13px]',
+            'flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 ps-2 pe-8 text-lead text-[13px]',
             open || current ? 'font-medium text-sidebar-foreground' : 'text-muted-foreground',
           )}
         >
@@ -147,7 +147,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
           params={{ slug: agent.slug }}
           aria-label={tr('shell.newConversationWith', { agent: agent.name })}
           title={tr('shell.newConversation')}
-          className="absolute top-1.5 right-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute top-1.5 end-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <Plus aria-hidden className="size-3.5" />
         </Link>

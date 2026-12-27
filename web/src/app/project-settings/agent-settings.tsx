@@ -107,7 +107,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
       )}
       {project && (
         <SavingSwitch
-          name="Agents keep everything their CLI comes with"
+          name={tr('projectSettings.keepCliTools')}
           description={full
             ? tr('projectSettings.thePlannerTheDesignerAndTheExecutors')
             : tr('projectSettings.agentsHaveOnlyShadowsToolsAndWhat')}

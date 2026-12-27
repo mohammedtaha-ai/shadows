@@ -47,7 +47,7 @@ export function ProjectOverview() {
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-72 space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight"><bdi>{project.name}</bdi></h1>
-            {purpose !== undefined && <p dir="auto" className="max-w-2xl text-left text-sm text-muted-foreground">{purpose.text}</p>}
+            {purpose !== undefined && <p dir="auto" className="max-w-2xl text-lead text-sm text-muted-foreground">{purpose.text}</p>}
           </div>
           <Link to="/projects/$projectId/new" params={{ projectId }} className={buttonVariants()}>
             <MessageSquarePlus aria-hidden />{tr('project.talkToThePlanner')}
@@ -71,7 +71,7 @@ export function ProjectOverview() {
               <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.id }} className={rowClass}>
                 <Workflow aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
-                  <span dir="auto" className="block truncate text-left text-sm font-medium">{plan.title}</span>
+                  <span dir="auto" className="block truncate text-lead text-sm font-medium">{plan.title}</span>
                   <span className="block text-xs text-muted-foreground">{stateLabel(plan)}</span>
                 </span>
                 <PlanProgressBar plan={plan} />
@@ -92,7 +92,7 @@ export function ProjectOverview() {
             return <li key={thread.id}>
               <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: thread.id }} className={rowClass}>
                 {role && <RoleIcon {...role} />}
-                <span dir="auto" className="min-w-0 flex-1 truncate text-left text-sm font-medium">{thread.title}</span>
+                <span dir="auto" className="min-w-0 flex-1 truncate text-lead text-sm font-medium">{thread.title}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{role?.label}</span>
               </Link>
             </li>

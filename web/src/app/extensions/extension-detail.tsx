@@ -32,7 +32,7 @@ const STATUS: Record<NativeItem['availability'], string> = { ready: tr('extensio
 
 function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="sm" aria-label={tr('extensions.backTo', { label })} onClick={onBack} className="mt-5 mb-3.5 -ml-2 text-xs text-muted-foreground">
+    <Button type="button" variant="ghost" size="sm" aria-label={tr('extensions.backTo', { label })} onClick={onBack} className="mt-5 mb-3.5 -ms-2 text-xs text-muted-foreground">
       <ArrowLeft aria-hidden className="size-3.5" />
       {label}
     </Button>

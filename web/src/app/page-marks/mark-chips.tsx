@@ -16,7 +16,7 @@ export function MarkChips({ disabled }: { disabled: boolean }) {
             onClick={() => { void browser.changeMarks(group.tab, { kind: 'edit', id: mark.id }).catch(() => {}) }}
             className="flex max-w-56 items-center gap-2.5 rounded-xl border border-border bg-card py-1.5 ps-1.5 pe-3 text-start shadow-2xs outline-none enabled:hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
             <span className="grid h-9 w-8 shrink-0 place-items-center rounded-lg bg-accent-softer">
-              <span className="grid size-5 place-items-center rounded-full rounded-br-xs bg-accent-line text-[0.7rem] font-semibold text-primary-foreground tabular-nums">{mark.id}</span>
+              <span className="grid size-5 place-items-center rounded-full rounded-ee-xs bg-accent-line text-[0.7rem] font-semibold text-primary-foreground tabular-nums">{mark.id}</span>
             </span>
             <span className="min-w-0">
               <bdi className="block truncate text-xs font-medium">{mark.comment || tr('pageMarks.noComment')}</bdi>

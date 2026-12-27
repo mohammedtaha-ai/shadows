@@ -1,6 +1,6 @@
 // One job: what the person can do with a branch now: one next step, the quieter ones beside it, and
 // the reason where there is none. What is allowed, and why not, is Core's.
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, said } from '@/i18n'
 import { cn } from 'cn'
 import { GitMerge, GitPullRequestCreate, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
@@ -39,7 +39,7 @@ export function BranchActions({ workflowId, branch, settings }: { workflowId: st
         {next === 'merge' && <Button disabled={act.isPending} onClick={() => { act.reset(); setAsked('merge') }}><GitMerge />{tr('branches.merge')}</Button>}
         {next === 'update' && <Button disabled={act.isPending} onClick={() => run('update')}><RefreshCw />{update}</Button>}
         {next === 'open_pull_request' && <Button disabled={act.isPending} onClick={() => run('open_pull_request')}><GitPullRequestCreate />{tr('branches.openPullRequest')}</Button>}
-        {reason !== null && <p dir="auto" className={cn('min-w-0 basis-full text-xs text-muted-foreground', onlyQuiet && 'ps-2.5')}>{reason}</p>}
+        {reason !== null && <p dir="auto" className={cn('min-w-0 basis-full text-xs text-muted-foreground', onlyQuiet && 'ps-2.5')}>{said(reason)}</p>}
         {can.merge_anyway.allowed && <Button variant="outline" size="sm" disabled={act.isPending}
           onClick={() => { act.reset(); setAsked('merge_anyway') }}>{tr('branches.mergeAnyway')}</Button>}
         {can.update.allowed && next !== 'update' && <Button variant="ghost" size="sm" className="text-muted-foreground"
@@ -59,7 +59,7 @@ export function BranchActions({ workflowId, branch, settings }: { workflowId: st
             </DialogDescription>
           </DialogHeader>
           {asked === 'merge_anyway' && <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
-            <p dir="auto">{can.merge.reason}</p>
+            <p dir="auto">{said(can.merge.reason ?? '')}</p>
             {failed.length > 0 && <ul className="mt-1 list-disc ps-5">{failed.map((name, at) => <li key={at}><bdi>{name}</bdi></li>)}</ul>}
           </div>}
           {act.error !== null && <ErrorLine error={act.error} />}

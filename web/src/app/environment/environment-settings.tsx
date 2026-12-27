@@ -230,7 +230,7 @@ function CommandRow({ command, address, onChange, onRemove, children }: {
         <select aria-label={tr('environment.kindOf', { name })} className={field} value={command.kind ?? 'other'} onChange={event => onChange({ kind: event.target.value as CommandKind })}>
           {KINDS.map(kind => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
         </select>
-        <div className="ml-auto flex items-center gap-2">{children}</div>
+        <div className="ms-auto flex items-center gap-2">{children}</div>
         <Button size="icon-sm" variant="ghost" aria-label={tr('environment.remove', { name })} onClick={onRemove}><X /></Button>
       </div>
       <Input aria-label={tr('environment.commandLineOf', { name })} dir="ltr" placeholder={tr('environment.npmRunDev')} className="font-mono text-xs" value={text}
@@ -247,7 +247,7 @@ function CommandRow({ command, address, onChange, onRemove, children }: {
           <input type="checkbox" checked={command.auto_start ?? false} onChange={event => onChange({ auto_start: event.target.checked })} />
           {tr('environment.startWithShadows')}
         </label>
-        <span className="ml-auto">{address}</span>
+        <span className="ms-auto">{address}</span>
       </div>
     </li>
   )

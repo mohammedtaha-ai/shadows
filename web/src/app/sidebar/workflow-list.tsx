@@ -43,7 +43,7 @@ function PlanRow({ plan, projectId, selected }: { plan: PlanListing; projectId: 
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.id }} title={`${plan.title} · ${stateLabel(plan)}`}
         aria-current={selected ? 'page' : undefined} className={navRow(selected)}>
         <Icon className={navIcon} aria-hidden />
-        <span dir="auto" className="min-w-0 flex-1 truncate text-left">{plan.title}</span>
+        <span dir="auto" className="min-w-0 flex-1 truncate text-lead">{plan.title}</span>
         <span className="shrink-0 text-2xs text-faint-foreground">{stateLabel(plan)}</span>
       </Link>
     </li>

@@ -27,7 +27,7 @@ export function ProjectSettings() {
             <p className="text-xs text-faint-foreground">
               <span dir="auto">{project.name}</span>
               {project.directory != null && (
-                <span className="ml-2 font-mono">{project.directory}</span>
+                <span className="ms-2 font-mono">{project.directory}</span>
               )}
             </p>
           )}

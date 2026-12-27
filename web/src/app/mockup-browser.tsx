@@ -70,7 +70,7 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
                 <Button key={item.mockup_id} size="sm" variant="ghost" title={item.screen_id} aria-pressed={shown}
                   className={shown ? 'bg-card shadow-sm hover:bg-card' : 'text-muted-foreground'} onClick={() => pick(item)}>
                   <bdi>{item.screen_name ?? item.screen_id}</bdi>
-                  {items.some(other => other.mockup_id === item.mockup_id && other.approved_at) && <Check aria-label="approved" className="text-success" />}
+                  {items.some(other => other.mockup_id === item.mockup_id && other.approved_at) && <Check aria-label={tr('common.isApproved')} className="text-success" />}
                 </Button>
               )
             })}

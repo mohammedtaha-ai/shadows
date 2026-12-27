@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { Rich, tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
@@ -53,7 +53,7 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <ConfirmPanel
-          question={<>{tr('shell.delete')}<span dir="auto">{thread.title}</span>"?</>}
+          question={<Rich text="shell.deleteNamed" values={{ title: thread.title }} parts={{ name: <span dir="auto" /> }} />}
           description={tr('shell.itLeavesTheListForGoodIts')}
           error={remove.error} confirmLabel={tr('shell.delete2')} pending={remove.isPending} pendingLabel={tr('shell.deleting')}
           cancelDisabledWhilePending onConfirm={confirm} presentation={{ kind: 'dialog' }}

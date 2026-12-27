@@ -18,7 +18,7 @@ export function FocusChip({ pointed, onClear }: { pointed: PointedTask; onClear:
   return (
     <div
       data-focus-chip
-      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/50 bg-accent-softer py-0.5 pr-1 pl-2.5 text-xs text-secondary-foreground"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/50 bg-accent-softer py-0.5 pe-1 ps-2.5 text-xs text-secondary-foreground"
     >
       <Crosshair aria-hidden className="size-3 shrink-0" />
       <span dir="auto" className="shrink-0 font-medium">

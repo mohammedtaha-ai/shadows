@@ -182,7 +182,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
       ) : (
         <>
           {scope !== undefined && (
-            <Button type="button" variant="ghost" size="sm" className="-ml-2 mb-2 text-accent-line" onClick={() => onOpenMarketplace(null)}>
+            <Button type="button" variant="ghost" size="sm" className="-ms-2 mb-2 text-accent-line" onClick={() => onOpenMarketplace(null)}>
               <ArrowLeft aria-hidden />
               {tr('extensions.allMarketplaces')}
             </Button>
@@ -296,7 +296,7 @@ function Sections({ cli, name, maker, marketplaces, tools, onOpen, onShowAll }: 
                 <button
                   type="button"
                   onClick={() => onShowAll({ marketplace: market.name })}
-                  className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
+                  className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 text-lead outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
                 >
                   <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-[11px] border border-border text-muted-foreground"><Laptop className="size-[18px]" /></span>
                   <b dir="auto" className="min-w-0 flex-1 text-sm font-semibold break-words">{market.name}</b>
@@ -397,7 +397,7 @@ function Featured({ item, onOpen }: { item: NativeItem; onOpen: (key: string) =>
       className="relative isolate mb-5 overflow-hidden rounded-2xl px-4 py-4 text-white shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--palette-accent-line)_30%,transparent)] @md:px-[22px] @md:py-5 bg-[radial-gradient(ellipse_at_82%_109%,color-mix(in_srgb,var(--palette-accent-line)_55%,transparent)_0,transparent_56%),linear-gradient(110deg,color-mix(in_srgb,var(--palette-accent)_22%,#0d0820)_5%,color-mix(in_srgb,var(--palette-accent)_45%,#0d0820)_65%,color-mix(in_srgb,var(--palette-accent)_55%,#0d0820))]"
     >
       <div aria-hidden className="absolute inset-0 -z-20 bg-[radial-gradient(color-mix(in_srgb,var(--palette-accent-line)_35%,transparent)_0.9px,transparent_1px)] bg-size-[15px_15px] mask-[linear-gradient(90deg,transparent_24%,black_95%)]" />
-      <div aria-hidden className="absolute top-[45%] right-[14%] -z-10 scale-[.6] @md:right-[17%] @md:scale-100">
+      <div aria-hidden className="absolute top-[45%] end-[14%] -z-10 scale-[.6] @md:end-[17%] @md:scale-100">
         {[34, 10, -14].map((lift, index) => (
           <span
             key={lift}
@@ -456,7 +456,7 @@ export function ItemRow({ item, onOpen, detail = false, tags = [] }: {
         type="button"
         data-row-key={item.key}
         onClick={() => onOpen(item.key)}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-[3px] py-[5px] text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:gap-[11px]"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-[3px] py-[5px] text-lead outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:gap-[11px]"
       >
         <ItemPicture kind={item.kind} />
         <span className="flex min-w-0 flex-col gap-0.5 break-words">

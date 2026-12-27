@@ -80,7 +80,7 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
         <span className="text-muted-foreground">
           {tr('workflows.at', { began: whoBegan(last.began), format: clock.format(new Date(last.created_at)) })}
         </span>
-        <span className="ml-auto tabular-nums text-muted-foreground">
+        <span className="ms-auto tabular-nums text-muted-foreground">
           <Rich text="workflows.passedLeft" values={{ passed, tr: tr('workflows.failed', { failed }), unfinished }} parts={{ span: <span className={failed > 0 ? 'text-destructive' : undefined} /> }} />
         </span>
         <Button variant="ghost" size="icon-sm" aria-label={tr('workflows.closeTheRecheckPanel')} onClick={onClose}>
@@ -91,7 +91,7 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
       <div className="flex min-h-0 flex-1">
         {/* `relative`: each row's screen-reader state is absolutely placed, and without a positioned list its
             box escapes this scroller to the page's `main`, which then overflows the window. */}
-        <ul aria-label={tr('workflows.checks')} className="relative w-72 shrink-0 overflow-y-auto border-r border-border py-1">
+        <ul aria-label={tr('workflows.checks')} className="relative w-72 shrink-0 overflow-y-auto border-e border-border py-1">
           {list.map((row) => {
             const state = stateOf(row, output.running)
             const rowId = rowKey(row)
@@ -99,7 +99,7 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
               <li key={rowId}>
                 <button type="button" aria-pressed={rowId === key} title={row.command}
                   onClick={() => { if (recheckId !== undefined) setPicked({ recheck: recheckId, key: rowId }) }}
-                  className={cn('flex w-full items-center gap-2 px-3 py-1 text-left text-xs hover:bg-accent/40',
+                  className={cn('flex w-full items-center gap-2 px-3 py-1 text-lead text-xs hover:bg-accent/40',
                     rowId === key && 'bg-accent/60')}>
                   <StateIcon state={state} />
                   <span className="sr-only">{STATE_NAMES[state]}</span>

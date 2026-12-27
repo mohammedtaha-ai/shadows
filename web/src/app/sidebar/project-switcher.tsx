@@ -21,7 +21,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
         <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-accent text-xs font-semibold text-accent-foreground">
           {current?.name.trim().charAt(0) ?? '…'}
         </span>
-        <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold text-left">{current?.name ?? '…'}</span>
+        <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold text-lead">{current?.name ?? '…'}</span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-faint-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">

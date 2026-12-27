@@ -37,7 +37,7 @@ export function PlannerSwitches({ project }: { project: Project }) {
       <h2 className="text-sm font-medium">{tr('projectSettings.whatThePlannerMayUse')}</h2>
       <p className="text-xs text-faint-foreground">{FIXED_LINE}</p>
       <SavingSwitch
-        name="Read the project's CLAUDE.md"
+        name={tr('projectSettings.readClaudeMd')}
         description={tr('projectSettings.addsTheClaudeMdInTheProjects')}
         enabled={project.planner_reads_claude_md}
         request={{ project: project.id, setting: 'planner_reads_claude_md' }}

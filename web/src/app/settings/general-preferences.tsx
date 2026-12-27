@@ -1,4 +1,5 @@
 import { tr } from '@/i18n'
+import { LANGUAGES } from '@/i18n/language'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
@@ -100,12 +101,12 @@ export function GeneralPreferences() {
             className="rounded border border-input bg-background p-2"
             onChange={event => {
               const next = event.target.value
-              if (next === '' || next === 'en') changeLanguage(next || null)
+              changeLanguage(next || null)
             }}
           >
-            <option value="">{tr('settings.defaultEnglish')}</option>
-            <option value="en">{tr('settings.english')}</option>
-            {value.language && value.language !== 'en' && (
+            <option value="">{tr('settings.systemLanguage')}</option>
+            {LANGUAGES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {value.language && !LANGUAGES.some(({ id }) => id === value.language) && (
               <option value={value.language} disabled>{tr('settings.saved', { language: value.language })}</option>
             )}
           </select>

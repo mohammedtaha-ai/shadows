@@ -2,7 +2,7 @@
 // `+`, mode and folder; on the right model, effort and the context ring —
 // every menu built from what the harness session offers.
 
-import { tr } from '@/i18n'
+import { tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, Folder, Plus } from 'lucide-react'
 import { type ReactNode, type RefObject, useRef } from 'react'
@@ -159,7 +159,7 @@ export function ComposerBar({
             </span>
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {choices !== null && settings !== null && (
             <>
               <Setting
@@ -244,7 +244,7 @@ function Setting({
           />
         }
       >
-        {labelOf(options, value)}
+        {word(labelOf(options, value))}
         <ChevronDown aria-hidden className="text-accent-line" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">
@@ -260,7 +260,7 @@ function Setting({
               {group.models.map((o) => (
                 <DropdownMenuRadioItem key={o.id} value={o.id} disabled={!o.enabled}>
                   <span className="flex flex-col">
-                    <span>{o.label}</span>
+                    <span>{word(o.label)}</span>
                     {describe?.(o.id) != null && (
                       <span className="max-w-64 text-xs text-muted-foreground">
                         {describe(o.id)}

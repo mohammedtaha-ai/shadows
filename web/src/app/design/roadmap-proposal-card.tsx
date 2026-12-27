@@ -85,7 +85,7 @@ function PartTitle({projectId,partId}: {projectId:string;partId:string}) {
 function OutcomeTree({outcomes,projectId,first,parent=null,depth=0}: {
   outcomes:RoadmapProposal['outcomes'];projectId:string;first:boolean;parent?:string | null;depth?:number}) {
   if (depth>outcomes.length) return null
-  return <ul className="space-y-3 border-l border-accent-line/25 pl-3">{outcomes.filter(o => !first || (o.parent_key ?? null)===parent)
+  return <ul className="space-y-3 border-s border-accent-line/25 ps-3">{outcomes.filter(o => !first || (o.parent_key ?? null)===parent)
     .map(o => <li key={o.key} className="space-y-2">
       <OutcomeText content={o.content} />
       <section aria-label={tr('design.referencedParts')} className="text-sm"><h5>{tr('design.parts')}</h5>

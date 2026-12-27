@@ -1,4 +1,4 @@
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, word } from '@/i18n'
 import { DesignTargets } from './design-targets'
 import { intakeQuery } from '@/api/intake'
 import { IntakeOffer } from '../intake/offer'
@@ -163,7 +163,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
             {harness !== AYLUL_HARNESS && <StageChip projectId={projectId} />}
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{agentName ?? project?.name ?? '…'}</bdi>
-              {projectDraft ? ' · ' + (meta?.label ?? role) : null}
+              {projectDraft ? ' · ' + word(meta?.label ?? role) : null}
             </p>
           </div>
         </div>
@@ -203,7 +203,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       {planId && (
         <div className="px-6 pb-2">
           <div className="mx-auto max-w-3xl">
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 pr-1.5 pl-3 text-xs text-secondary-foreground shadow-xs transition-all">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 pe-1.5 ps-3 text-xs text-secondary-foreground shadow-xs transition-all">
               <span dir="auto" className="truncate font-medium">
                 {tr('conversation.continuing', { plan: planTitle })}
               </span>

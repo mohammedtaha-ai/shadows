@@ -19,13 +19,13 @@ export function MapPartDetails({content,projectId,groups=[]}: {
   return <div className="space-y-2 text-sm">
     {content.kind && <p>{tr('design.kind', { kind: content.kind })}</p>}
     <p>{tr('design.servesItems')} {(content.serves ?? []).length ? (content.serves ?? []).map(id =>
-      <span key={id} title={items.find(i => i.id === id)?.text ?? tr('design.removedVisionItem')} className="mr-2">{id}</span>) : tr('design.noLinkedItems')}</p>
+      <span key={id} title={items.find(i => i.id === id)?.text ?? tr('design.removedVisionItem')} className="me-2">{id}</span>) : tr('design.noLinkedItems')}</p>
     <p>{tr('design.folder', { folder: content.folder || tr('design.noFolder') })}</p>
     {groups.length > 0 ? <p>{tr('design.groupsItems')} {groups.map(group => 'part' in group
       ? <Link key={group.part} to="/projects/$projectId/galaxy" params={{projectId}}
-        search={{view:'2d',in:`part:${group.part}`,node:`part:${group.part}`}} className="mr-2 text-accent-line hover:underline"
+        search={{view:'2d',in:`part:${group.part}`,node:`part:${group.part}`}} className="me-2 text-accent-line hover:underline"
         dir="auto">{group.title}</Link>
-      : <a key={group.anchor} href={`#${group.anchor}`} className="mr-2 text-accent-line hover:underline"
+      : <a key={group.anchor} href={`#${group.anchor}`} className="me-2 text-accent-line hover:underline"
         dir="auto">{group.title}</a>)}</p>
       : (content.layers ?? []).length > 0 && <ul aria-label={tr('design.layers', { content: content.title })} className="space-y-1">
         {content.layers?.map(layer => <li key={layer.layer} className="break-words">

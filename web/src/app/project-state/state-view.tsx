@@ -1,5 +1,5 @@
 // One job: show Core's project state (stage, parts, plans, gaps, one part in full) as Core gave it.
-import { Rich, tr } from '@/i18n'
+import { Rich, tr, word } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -175,7 +175,7 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
   return (
     <div className="space-y-6">
       <Panel className="space-y-1 p-4 text-sm">
-        <p>{tr('projectState.stage', { stage: data.stage })}</p>
+        <p>{tr('projectState.stage', { stage: word(data.stage) })}</p>
         <p>{tr('projectState.mapRevision', { map_revision: data.map_revision })}</p>
         {data.missing.length > 0 && <p dir="auto">{tr('projectState.missing', { missing: data.missing.join(', ') })}</p>}
       </Panel>

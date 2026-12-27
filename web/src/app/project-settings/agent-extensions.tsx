@@ -90,14 +90,14 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     </>
     return <li key={item.key} className="flex items-center gap-3 py-3 text-sm">
       {group && !plugin ? <button type="button" aria-label={item.name} title={item.key}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-lead hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setDetail(item.key)}>
         <span className="min-w-0 flex-1 break-words">{label}</span>
         <ChevronRight className="size-4 shrink-0" aria-hidden />
       </button> : <div className="min-w-0 flex-1 break-words px-2">{label}</div>}
       <span className="text-xs text-muted-foreground">{scope === 'agent' ? tr('projectSettings.agent') : scope === 'provider' ? tr('projectSettings.provider') : tr('projectSettings.blocked')}</span>
       {scope === 'agent' && !blocked && <input type="checkbox" role="switch" aria-label={item.name}
-        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/50 before:absolute before:left-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:left-[18px] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/50 before:absolute before:start-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:start-[18px] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         disabled={disabled || !data?.complete || (!!item.parent_key && !plugin?.enabled)}
         checked={enabled} onChange={() => change({role,item_key:item.key,item_revision:item.revision,enabled:!enabled})} />}
     </li>
@@ -134,7 +134,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
       {!plugin && legacy.map(s => <div key={s.item_key} className="flex items-center gap-3 text-xs">
         {rules.some(r => r.item.key === s.item_key)
           ? <span className="min-w-0 flex-1 break-all">{tr('projectSettings.earlierGrant', { name: rules.find(r => r.item.key === s.item_key)?.item.name, revision: s.item_revision.slice(0,12) })}</span>
-          : <button type="button" className="min-w-0 flex-1 break-all text-left hover:underline" title={s.item_key}
+          : <button type="button" className="min-w-0 flex-1 break-all text-lead hover:underline" title={s.item_key}
               onClick={() => void navigate({to:'/extensions',search:previous => ({
                 settings:previous.settings,agent:previous.agent,origin,cli,item:s.item_key,
                 project:projectId,profile:data.profile_id,agent_role:role,

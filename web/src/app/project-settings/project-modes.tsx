@@ -56,7 +56,7 @@ export function ProjectModes({ project }: { project: Project }) {
   }
 
   return (
-    <section className="w-full max-w-sm space-y-3 text-left">
+    <section className="w-full max-w-sm space-y-3 text-lead">
       <h2 className="text-sm font-medium">{tr('projectSettings.allowedModes')}</h2>
       {(harnesses ?? []).map((h) => {
         const modes = allowed[h.kind] ?? []

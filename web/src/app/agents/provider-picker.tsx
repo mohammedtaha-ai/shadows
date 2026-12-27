@@ -17,9 +17,9 @@ export function ProviderPicker({ onChoose }: { onChoose: (group: PresetGroup | n
     <Input aria-label={tr('agents.searchProviders')} placeholder={tr('agents.searchProviders')} value={search} onChange={event => setSearch(event.target.value)} />
     <div className="grid grid-cols-2 gap-3">
       {groups.map(group => <button type="button" key={group.name} aria-pressed={picked?.name === group.name}
-        className="rounded-lg border border-border p-4 text-left aria-pressed:border-accent-line aria-pressed:bg-secondary"
+        className="rounded-lg border border-border p-4 text-lead aria-pressed:border-accent-line aria-pressed:bg-secondary"
         onClick={() => setPicked(group)}>{group.name}</button>)}
-      <button type="button" aria-pressed={picked === null} className="rounded-lg border border-border p-4 text-left aria-pressed:border-accent-line aria-pressed:bg-secondary"
+      <button type="button" aria-pressed={picked === null} className="rounded-lg border border-border p-4 text-lead aria-pressed:border-accent-line aria-pressed:bg-secondary"
         onClick={() => setPicked(null)}>{tr('agents.custom')}</button>
     </div>
     {groups.length === 0 && <p className="text-sm text-muted-foreground">{tr('agents.noProviderMatches')}</p>}

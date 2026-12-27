@@ -24,7 +24,7 @@ export function ComponentList({ title, items, onOpen }: { title: string; items: 
                 type="button"
                 data-row-key={item.key}
                 onClick={() => onOpen(item.key)}
-                className="flex w-full min-w-0 items-start gap-3 rounded-lg px-1 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex w-full min-w-0 items-start gap-3 rounded-lg px-1 py-3 text-lead outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <ItemPicture kind={item.kind} size="sm" />
                 <span className="block min-w-0 flex-1 space-y-0.5">

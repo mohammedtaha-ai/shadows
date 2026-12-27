@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { tr, word } from '@/i18n'
 import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { ArrowLeft, Asterisk, SquareTerminal } from 'lucide-react'
@@ -19,12 +19,14 @@ const CLIS: { id: NativeCli; Icon: typeof Asterisk; tone: string }[] = [
   { id: 'codex', Icon: SquareTerminal, tone: 'text-accent-line' },
   { id: 'claude-code', Icon: Asterisk, tone: 'text-warning' },
 ]
+const PREVIOUS = tr('extensions.previousExtension')
 const TABS: { id: NativeTab; label: string; search: string }[] = [
-  { id: 'marketplace', label: tr('extensions.marketplace'), search: 'marketplace' },
-  { id: 'installed', label: tr('extensions.installed2'), search: 'plugins' },
-  { id: 'skills', label: tr('extensions.skills'), search: 'skills' },
+  { id: 'marketplace', label: tr('extensions.marketplace'), search: word('marketplace') },
+  { id: 'installed', label: tr('extensions.installed2'), search: word('plugins') },
+  { id: 'skills', label: tr('extensions.skills'), search: word('skills') },
   { id: 'mcp', label: tr('extensions.mcpServers'), search: tr('extensions.mcpServers') },
 ]
+const searchHint = (cli: keyof typeof CLI_NAMES, tab: NativeTab) => tr('extensions.search', { CLI_NAMES: CLI_NAMES[cli], search: TABS.find(entry => entry.id === tab)?.search })
 
 export function ExtensionsPage() {
   const { cli = 'claude-code', tab, q = '', item, marketplace, order, project, profile, agent_role, origin } = route.useSearch()
@@ -80,7 +82,7 @@ export function ExtensionsPage() {
   const opened: NativeListing | null = marketplace === undefined ? null : order === undefined ? { marketplace } : { marketplace, order }
   const open = useCallback((key: string) => {
     if (item === undefined) listScroll.current = scroller.current?.scrollTop ?? 0
-    setTrail(previous => item === undefined ? [tabLabel] : [...previous, tr('extensions.previousExtension')])
+    setTrail(previous => item === undefined ? [tabLabel] : [...previous, PREVIOUS])
     void navigate({ search: previous => ({ ...previous, item: key }) })
   }, [item, navigate, tabLabel])
   const back = useCallback(() => {
@@ -131,7 +133,7 @@ export function ExtensionsPage() {
         </header>
         {origin && !projects.isPending && (!source ? <p role="alert" className="mt-3 text-xs">{tr('extensions.projectUnavailableYouCanStillBrowse')}</p>
           : returnToAgent ? <div className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <Button size="sm" variant="ghost" className="-ml-2 text-accent-line" onClick={returnToAgent}>
+            <Button size="sm" variant="ghost" className="-ms-2 text-accent-line" onClick={returnToAgent}>
               <ArrowLeft aria-hidden />
               {tr('extensions.backToAgent')}
             </Button>
@@ -169,7 +171,7 @@ export function ExtensionsPage() {
           ))}
         </div>
         <div role="tabpanel" id="extensions-panel" aria-labelledby={`extensions-tab-${shownTab}`} className="space-y-4">
-          <CatalogSearch value={q} label={tr('extensions.searchExtensions', { CLI_NAMES: CLI_NAMES[cli] })} placeholder={tr('extensions.search', { CLI_NAMES: CLI_NAMES[cli], search: shown.search })} onChange={setQuery} />
+          <CatalogSearch value={q} label={tr('extensions.searchExtensions', { CLI_NAMES: CLI_NAMES[cli] })} placeholder={searchHint(cli, shownTab)} onChange={setQuery} />
           {/* A provider or search change is a new query key, so another provider's late answer lands in its own cache. */}
           <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} opened={opened} onOpenMarketplace={openMarketplace} onClear={() => setQuery('')} onOpen={open} onAgentAccess={agentAccess} />
         </div>

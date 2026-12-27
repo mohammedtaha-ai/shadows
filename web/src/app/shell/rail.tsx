@@ -18,7 +18,7 @@ import { type Area, useOpenArea } from './area'
 const AREAS: { id: Area; label: string; icon: LucideIcon }[] = [
   { id: 'home', label: tr('shell.home'), icon: House },
   { id: 'projects', label: tr('shell.projects'), icon: FolderGit2 },
-  { id: 'aylul', label: 'AYLUL', icon: Bot },
+  { id: 'aylul', label: tr('shell.aylul'), icon: Bot },
   { id: 'capabilities', label: tr('shell.capabilities'), icon: Boxes },
 ]
 
@@ -74,7 +74,7 @@ export function Rail({ area }: { area: Area }) {
 function Labelled({ label, children }: { label: string; children: ReactElement }) {
   return <Tooltip>
     <TooltipTrigger delay={250} render={children} />
-    <TooltipContent side="right">{label}</TooltipContent>
+    <TooltipContent side="inline-end">{label}</TooltipContent>
   </Tooltip>
 }
 

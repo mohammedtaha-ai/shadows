@@ -21,7 +21,7 @@ export function SlashMenu({
   }, [highlighted])
   const current = items[highlighted]
   return (
-    <div className="absolute right-0 bottom-full left-0 pointer-events-none mb-2 flex items-start gap-2 *:pointer-events-auto">
+    <div className="absolute end-0 bottom-full start-0 pointer-events-none mb-2 flex items-start gap-2 *:pointer-events-auto">
       <ul
         role="listbox"
         aria-label={tr('conversation.commands')}

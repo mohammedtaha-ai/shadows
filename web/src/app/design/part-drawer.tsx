@@ -18,7 +18,7 @@ export function PartDrawer({ projectId, partId, inside, places, onClose }: {
   const part = useQuery({ ...partQuery(projectId, partId ?? ''), enabled: partId !== undefined })
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent className="top-0 right-0 left-auto flex h-dvh max-w-full translate-x-0 translate-y-0 flex-col gap-3 rounded-none p-4 sm:max-w-lg">
+      <DialogContent className="top-0 end-0 start-auto flex h-dvh max-w-full translate-x-0 translate-y-0 flex-col gap-3 rounded-none p-4 sm:max-w-lg">
         <DialogTitle>{partId === undefined ? tr('design.newPart') : <><Rich text="design.edit3" parts={{ bdi: <bdi>{part.data?.part.content.title}</bdi> }} /></>}</DialogTitle>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {partId !== undefined && part.isPending && <SkeletonContent label={tr('design.loadingPart')} layout="form" />}

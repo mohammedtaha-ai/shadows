@@ -26,10 +26,10 @@ function useCrumbs(): Crumb[] {
     return [root, { key: 'page', label: pathname.startsWith('/extensions/structures') ? tr('shell.structures') : pathname.endsWith('/library') ? tr('shell.shadowsLibrary') : pathname.endsWith('/add-ons') ? tr('shell.addOns') : tr('shell.claudeCodeAndCodex') }]
   }
   if (pathname.startsWith('/aylul')) {
-    const root: Crumb = { key: 'aylul', label: 'AYLUL', link: content => <Link to="/aylul">{content}</Link> }
+    const root: Crumb = { key: 'aylul', label: tr('shell.aylul'), link: content => <Link to="/aylul">{content}</Link> }
     if (slug !== undefined) return [root, { key: 'agent', label: agents.data?.agents.find(a => a.slug === slug)?.name ?? slug }, { key: 'new', label: tr('shell.newConversation') }]
     if (groupId !== undefined) return [root, { key: 'group', label: groups.data?.find(g => g.id === groupId)?.name ?? tr('shell.group') }]
-    return pathname === '/aylul/activity' ? [root, { key: 'activity', label: tr('shell.localActivity') }] : [{ key: 'aylul', label: 'AYLUL' }]
+    return pathname === '/aylul/activity' ? [root, { key: 'activity', label: tr('shell.localActivity') }] : [{ key: 'aylul', label: tr('shell.aylul') }]
   }
   if (projectId === undefined) return []
   const project = projects.data?.find(entry => entry.id === projectId)

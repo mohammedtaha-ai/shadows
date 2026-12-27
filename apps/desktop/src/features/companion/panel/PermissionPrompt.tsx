@@ -1,13 +1,8 @@
+import {named,text} from '../../../platform/language.ts';
 import React from 'react';
 import {answerCompanionPermission} from '../../../platform/companion';
 import type {WaitingRequest} from '../../../platform/companion-state';
 
-const REFUSALS:Record<string,string>={
-  permission_settled:'Already answered',
-  permission_not_found:'No longer waiting',
-  permission_option_not_offered:'That option is no longer offered',
-  companion_core_unavailable:'AYLUL could not be reached. Press the option again to retry.',
-};
 function codeOf(reason:unknown):string{
   if(typeof reason==='string')return reason;
   if(reason&&typeof reason==='object'&&typeof (reason as {message?:unknown}).message==='string')return (reason as {message:string}).message;
@@ -32,10 +27,10 @@ export function PermissionPrompt({request}:{request:WaitingRequest}){
     }catch(reason){
       const code=codeOf(reason);
       if(code!=='companion_core_unavailable')attempt.current=null;
-      setLine(REFUSALS[code]??'The answer was not accepted.');
+      setLine(named('permission',code,text('permission.refused')));
     }finally{setPending(false);}
   };
-  return <section className="aylul-permission" aria-label="Permission request">
+  return <section className="aylul-permission" aria-label={text('permission.region')}>
     <p className="aylul-permission-title" dir="auto">{request.title}</p>
     <div className="aylul-permission-options">
       {request.options.map(option=><button key={option.optionId} type="button" disabled={pending} onClick={()=>{void answer(option.optionId);}}>{option.name}</button>)}

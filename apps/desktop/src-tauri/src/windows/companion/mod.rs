@@ -42,6 +42,8 @@ struct Shared {
     origin: Mutex<Option<(i32, i32)>>,
     input: Mutex<input::Placement>,
     toggle: Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>,
+    /// The toggle's words: to show her, and to hide her.
+    toggle_names: Mutex<Option<(String, String)>>,
     rebuilding: Mutex<bool>,
     visibility_intent: std::sync::atomic::AtomicU64,
     webview_options: OnceLock<WebviewOptions>,
@@ -157,13 +159,18 @@ fn publish(app: &tauri::AppHandle, handle: &Handle) -> CompanionState {
     }
     let toggle = handle.store.shared.toggle.lock().unwrap().clone();
     if let Some(item) = toggle {
-        let _ = item.set_text(if state.visible {
-            "Hide AYLUL"
-        } else {
-            "Show AYLUL"
+        let named = handle.store.shared.toggle_names.lock().unwrap().clone();
+        let (show, hide) = named.unwrap_or_else(|| {
+            let english = super::tray::TrayTexts::default();
+            (english.show_companion, english.hide_companion)
         });
+        let _ = item.set_text(if state.visible { hide } else { show });
     }
     state
+}
+pub(super) fn name_toggle(app: &tauri::AppHandle, handle: &Handle, show: String, hide: String) {
+    *handle.store.shared.toggle_names.lock().unwrap() = Some((show, hide));
+    publish(app, handle);
 }
 pub fn attach_toggle(
     app: &tauri::AppHandle,
