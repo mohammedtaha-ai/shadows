@@ -56,11 +56,11 @@ async fn a_command_sent_twice_is_done_once() {
     conflict(service.reject(reject, &two.id, true).await);
 
     let delete = command();
-    let deleted = service.delete(delete.clone(), &two.id, false).await;
+    let deleted = service.delete(delete.clone(), &two.id, None).await;
     let deleted = deleted.unwrap();
-    let again = service.delete(delete.clone(), &two.id, false).await;
+    let again = service.delete(delete.clone(), &two.id, None).await;
     assert_eq!(again.unwrap(), deleted);
-    conflict(service.delete(delete, &one.id, false).await);
+    conflict(service.delete(delete, &one.id, None).await);
 }
 
 #[tokio::test]

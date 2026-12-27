@@ -416,6 +416,9 @@ pub struct WorkspaceChanges {
     /// What deleting the workspace would not keep: files Git ignores, and repositories somebody
     /// made inside it.
     pub not_kept: Vec<String>,
+    /// Opaque confirmation for this work's current ignored paths and file metadata.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loss_review: Option<String>,
 }
 
 /// Results combined with the person's branch, aside. Nothing of the person's has moved.

@@ -116,7 +116,7 @@ async fn a_work_starts_from_what_it_stands_on_and_brings_it_along() {
         panic!("{refused:?}");
     };
     assert_eq!(works, [three.id.clone(), four.id.clone()]);
-    let refused = world.workspaces.delete(command(), &one.id, true).await;
+    let refused = world.workspaces.delete(command(), &one.id, None).await;
     assert!(matches!(refused, Err(WorkspacesError::StoodOn { .. })));
 
     let prepared = world.prepared(&[&four]).await;

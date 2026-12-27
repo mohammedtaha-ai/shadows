@@ -38,6 +38,13 @@ function Parts({ projectId, modes }: { projectId: string; modes: WorkModes }) {
           title={role.role in ROLES ? t(ROLES[role.role]) : role.role} choices={[{ mode: null, label: t('asProject') }, ...own]} />)}
       </div>}
       <p className="text-xs text-muted-foreground">{t('after')} {t('notSeparated')}</p>
+      <details className="rounded-lg border p-3 text-sm">
+        <summary className="cursor-pointer font-medium">{t('guideTitle')}</summary>
+        <ol className="mt-3 list-decimal space-y-2 ps-5 text-muted-foreground">
+          {(['guidePlace', 'guideDirect', 'guideRisk', 'guideVerify', 'guideRemove'] as const)
+            .map(key => <li key={key}>{t(key)}</li>)}
+        </ol>
+      </details>
     </section>
     <DirectList projectId={projectId} grants={modes.direct} />
     <RulesForm projectId={projectId} saved={modes.policy} used={used} />

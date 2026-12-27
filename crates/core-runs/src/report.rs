@@ -86,7 +86,37 @@ impl Runs {
             .collect();
         let folder = self.folder_of(&attempt).await?;
         let git = self.git_on(&attempt.project_id, &folder).await?;
-        let (sha, range) = self.verify(&git, &attempt, commit.trim()).await?;
+        let saved;
+        let commit =
+            if let Some(id) = &attempt.workspace_id
+                && Self::hosted_commit(&attempt)
+                && commit.trim() == "workspace"
+            {
+                let writes = self.inner.store.writes(&attempt.id).await?;
+                let matcher = Scope::new(&writes).map_err(RunsError::BadScope)?;
+                let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
+                let works = &self.inner.workspaces;
+                let paths: Vec<_> = works
+                    .changes(id)
+                    .await?
+                    .uncommitted
+                    .into_iter()
+                    .filter(|path| !matcher.admits_under(&prefix, path))
+                    .collect();
+                if !paths.is_empty() {
+                    return Err(RunsError::OutsideWrites { paths });
+                }
+                let agent = core_harness::Harness::label(&attempt.harness);
+                saved = works.keep_agent_work(id, agent).await?.ok_or_else(|| {
+                    RunsError::EmptyCommit {
+                        commit: "workspace".into(),
+                    }
+                })?;
+                &saved
+            } else {
+                commit.trim()
+            };
+        let (sha, range) = self.verify(&git, &attempt, commit).await?;
         // After what refuses, so that a refusal names what the executor wrote.
         let hide = self.redactor(&attempt.project_id).await?;
         let reported = Reported {

@@ -592,6 +592,50 @@ async fn a_commit_outside_the_permission_is_told_when_a_later_one_is_reported() 
     f.finish().await;
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn a_hosted_codex_commit_refuses_an_empty_or_out_of_scope_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = shadows_agent::codex::CodexProgram::new(
+        shadows_core::testing::fake_codex_path(),
+        home.path().to_owned(),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mcp = format!("http://{}/mcp", listener.local_addr().unwrap());
+    let f = fixture_on(true, None, "Web", Some(Arc::new(codex)), Some(mcp)).await;
+    let router = shadows_mcp::service(f.core.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    f.ignore_scripts();
+    let runs = f.core.runs();
+    runs.set_first_prompt_for_tests("interrupt");
+    runs.choose_executor_for_test(&f.workflow, 3, "codex", "fixture-model", None)
+        .await
+        .unwrap();
+    let attempt = runs
+        .start("isolated".into(), &f.workflow, 1, 3)
+        .await
+        .unwrap();
+    assert_eq!(attempt.state, AttemptState::Running, "{attempt:?}");
+    let folder = f.folder(&attempt).await;
+    let grant = f.executor(&attempt).await;
+    let before = git(&folder, &["rev-parse", "HEAD"]);
+    let empty = f.report(&grant, "workspace").await;
+    assert!(
+        matches!(empty, Err(RunsError::EmptyCommit { .. })),
+        "{empty:?}"
+    );
+    std::fs::write(folder.join("notes.txt"), "not in scope").unwrap();
+    let refused = f.report(&grant, "workspace").await;
+    assert!(
+        matches!(&refused, Err(RunsError::OutsideWrites { paths }) if paths == &["notes.txt"]),
+        "{refused:?}"
+    );
+    assert_eq!(git(&folder, &["rev-parse", "HEAD"]), before);
+    assert!(!f.root.join("notes.txt").exists());
+    server.abort();
+    f.finish().await;
+}
+
 /// The person let one agent write in their folder, not whichever is chosen after it.
 #[tokio::test]
 async fn a_permission_for_one_agent_is_not_anothers() {
@@ -737,6 +781,8 @@ async fn a_work_sent_back_over_a_conflict_is_settled_by_its_agent() {
 
     // That try settled nothing. The next one leaves the marks where they are, and is refused.
     f.settled(&second).await;
+    // The attempt record settles before its asynchronous workspace cleanup.
+    saved_work::freed(&f, &second.id).await;
     std::fs::remove_file(folder.join("release")).unwrap();
     let third = back("b2").await.unwrap();
     assert_eq!(text_in(&folder, PATH), both);

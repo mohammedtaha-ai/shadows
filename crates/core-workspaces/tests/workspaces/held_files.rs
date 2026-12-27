@@ -214,12 +214,12 @@ async fn a_program_working_in_the_folder_stops_its_deletion_whole() {
     write(folder, "half.txt", "typed there\n");
     let before = theirs(folder);
     let held = hold(folder, "a.txt", READ);
-    let refused = world.workspaces.delete(command(), &work.id, false).await;
+    let refused = world.workspaces.delete(command(), &work.id, None).await;
     assert!(matches!(refused, Err(WorkspacesError::FolderInUse(_))));
     drop(held);
     assert_eq!(theirs(folder), before);
     assert_eq!(world.now(&work).await.state, WorkspaceState::Ready);
-    let deleted = world.workspaces.delete(command(), &work.id, false).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     let deleted = deleted.unwrap();
     assert_eq!((deleted.files, deleted.commits), (1, 1));
 }

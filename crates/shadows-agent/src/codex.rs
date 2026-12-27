@@ -207,24 +207,34 @@ impl CodexProgram {
     fn ask_filesystem(project: &str, directories: &[std::path::PathBuf]) -> String {
         let root = project.replace('\\', "/");
         let root = root.trim_end_matches('/');
-        let entries = [
+        let mut entries = vec![
             (":root".to_string(), "read"),
             (":tmpdir".to_string(), "write"),
             (root.to_string(), "write"),
-            (format!("{root}/.git"), "write"),
-            (format!("{root}/.git/hooks"), "read"),
-            (format!("{root}/.git/config"), "read"),
-            (format!("{root}/.git/config.lock"), "deny"),
-        ]
-        .into_iter()
-        .chain(
-            directories
-                .iter()
-                .map(|path| (path.to_string_lossy().replace('\\', "/"), "write")),
-        )
-        .map(|(path, access)| format!("{}=\"{access}\"", json!(path)))
-        .collect::<Vec<_>>()
-        .join(",");
+        ];
+        // A linked worktree has a pointer file. MXC cannot create a
+        // filesystem policy for descendants of a file (0x80070003).
+        // Never follow a project-provided pointer to grant directory access.
+        if Path::new(project).join(".git").is_file() {
+            entries.push((format!("{root}/.git"), "read"));
+        } else {
+            entries.extend([
+                (format!("{root}/.git"), "write"),
+                (format!("{root}/.git/hooks"), "read"),
+                (format!("{root}/.git/config"), "read"),
+                (format!("{root}/.git/config.lock"), "deny"),
+            ]);
+        }
+        let entries = entries
+            .into_iter()
+            .chain(
+                directories
+                    .iter()
+                    .map(|path| (path.to_string_lossy().replace('\\', "/"), "write")),
+            )
+            .map(|(path, access)| format!("{}=\"{access}\"", json!(path)))
+            .collect::<Vec<_>>()
+            .join(",");
         format!(
             "permissions.{}.filesystem={{{entries}}}",
             session::ASK_PROFILE

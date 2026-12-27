@@ -33,7 +33,18 @@ const MODEL: &str = live::SUBSCRIPTION_MODEL;
 #[tokio::test]
 #[ignore = "live: needs Codex CLI and a signed-in dedicated home"]
 async fn live_a_codex_executor_commits_only_its_writes() {
+    codex_commit(true).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs Codex CLI and a signed-in dedicated home"]
+async fn live_codex_commits_in_a_linked_worktree_without_touching_the_project() {
+    codex_commit(false).await;
+}
+
+async fn codex_commit(direct: bool) {
     let world = World::start(true).await;
+    let before = git(&world.root, &["rev-parse", "HEAD"]);
     let app = world.app();
     let workflow = world.approved(vec![shout(1, "Hello")], Vec::new()).await;
     let catalog = app.core.harness().catalog("codex").await.unwrap();
@@ -62,16 +73,16 @@ async fn live_a_codex_executor_commits_only_its_writes() {
         )
         .await
         .unwrap();
-    // This fixture checks a commit in world.root. A Claude grant cannot
-    // authorize the newly selected Codex executor in this temporary repo.
-    shadows_core::testing::allow_direct_for(
-        &app.core,
-        &app.project,
-        (&workflow, 1, 1),
-        "codex",
-        "shout.go",
-    )
-    .await;
+    if direct {
+        shadows_core::testing::allow_direct_for(
+            &app.core,
+            &app.project,
+            (&workflow, 1, 1),
+            "codex",
+            "shout.go",
+        )
+        .await;
+    }
     let attempt = runs
         .start("start-codex".into(), &workflow, 1, 1)
         .await
@@ -102,6 +113,20 @@ async fn live_a_codex_executor_commits_only_its_writes() {
         .unwrap();
     assert_eq!(operation.invocation.unwrap().requested_mode, "ask");
     let commit = done.commit.as_deref().unwrap();
+    assert_eq!(done.workspace_id.is_some(), !direct);
+    if !direct {
+        assert_eq!(git(&world.root, &["rev-parse", "HEAD"]), before);
+        assert!(!world.root.join("shout.go").exists());
+        assert!(
+            git(&world.root, &["status", "--porcelain"])
+                .trim()
+                .is_empty()
+        );
+        assert_eq!(
+            git(&world.root, &["rev-parse", &format!("{commit}^")]),
+            before
+        );
+    }
     assert_eq!(
         git(
             &world.root,

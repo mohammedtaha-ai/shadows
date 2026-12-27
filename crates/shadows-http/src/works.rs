@@ -384,6 +384,8 @@ pub(super) struct DeleteWork {
     /// The person saw the files that Git does not keep, and lets them go.
     #[serde(default)]
     accept_not_kept: bool,
+    /// The loss preview the person confirmed. A boolean alone can never authorize loss.
+    loss_review: Option<String>,
 }
 
 /// Stops the work's agent and removes its folder and branch. What was nowhere else is kept
@@ -405,6 +407,11 @@ pub(super) async fn delete(
     Query(q): Query<DeleteWork>,
 ) -> Result<Json<Deleted>, WorkFailure> {
     let runs = s.core.runs();
-    let deleted = runs.delete_work(q.command_id, &work, q.accept_not_kept);
+    let review = if q.accept_not_kept {
+        q.loss_review
+    } else {
+        None
+    };
+    let deleted = runs.delete_work(q.command_id, &work, review);
     Ok(Json(deleted.await?))
 }

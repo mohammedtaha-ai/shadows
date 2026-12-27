@@ -10794,6 +10794,8 @@ export interface components {
             files: components["schemas"]["WorkWrittenFile"][];
             /** @description Written on the work's branch after its result, and so not in it. */
             left_out: string[];
+            /** @description Opaque confirmation for this work's current ignored paths and file metadata. */
+            loss_review?: string | null;
             /**
              * @description What deleting the workspace would not keep: files Git ignores, and repositories somebody
              *     made inside it.
@@ -26887,6 +26889,8 @@ export interface operations {
                 command_id: string;
                 /** @description The person saw the files that Git does not keep, and lets them go. */
                 accept_not_kept?: boolean;
+                /** @description The loss preview the person confirmed. A boolean alone can never authorize loss. */
+                loss_review?: string;
             };
             header?: never;
             path: {

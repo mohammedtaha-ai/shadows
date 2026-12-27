@@ -46,6 +46,16 @@ const ALWAYS: &[&str] = &[
     "azure-pipelines*",
     "bitbucket-pipelines.yml",
     "jenkinsfile*",
+    "migrations",
+    "schema.prisma",
+    "*.tf",
+    "*.tfvars",
+    "*.tfstate*",
+    "dockerfile",
+    "dockerfile.*",
+    "docker-compose*.y*ml",
+    "compose.y*ml",
+    "compose.*.y*ml",
 ];
 
 /// The files that name what a project depends on. Any change to one may bring a dependency in.
@@ -499,6 +509,39 @@ mod tests {
         unfinished.max_lines = None;
         let missing = "max_lines".into();
         assert_eq!(rule(unfinished, &fine), PolicyRule::Incomplete { missing });
+    }
+
+    #[test]
+    fn deployment_and_data_changes_wait_even_with_green_checks() {
+        let mut open = policy();
+        open.allow_new_dependencies = true;
+        let policy = SavedPolicy::Set { policy: open };
+        for path in [
+            "db/migrations/2026/drop.sql",
+            "prisma/schema.prisma",
+            "deploy/production.tf",
+            "app/Dockerfile.release",
+            "docker-compose.yml",
+            "api/compose.prod.yaml",
+            "secrets/production.tfvars",
+            "web/.env.production",
+        ] {
+            assert!(
+                matches!(
+                    policy.judge(&facts(&[path])),
+                    Judgment::Waits {
+                        reason: Held::Policy {
+                            rule: PolicyRule::Sensitive { .. }
+                        }
+                    }
+                ),
+                "{path}"
+            );
+        }
+        assert_eq!(
+            policy.judge(&facts(&["src/migration-notes.md"])),
+            Judgment::Allowed
+        );
     }
 
     #[test]

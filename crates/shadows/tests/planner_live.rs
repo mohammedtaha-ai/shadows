@@ -15,7 +15,16 @@ use crate::plan;
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_the_planner_lists_the_real_files() {
-    let live = live::live_adapter();
+    lists_files(live::live_adapter(), live::PICKED).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn subscription_lists_the_real_files() {
+    lists_files(live::subscription_adapter(), live::SUBSCRIPTION_MODEL).await;
+}
+
+async fn lists_files(live: live::LiveAdapter, model: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let l = listening::listening_on(tmp.path(), live.adapter.clone()).await;
     let project = l.app.core.projects().get(&l.app.project).await.unwrap();
@@ -25,11 +34,21 @@ async fn live_the_planner_lists_the_real_files() {
     std::fs::create_dir_all(root.join("routes")).unwrap();
     std::fs::write(root.join("app/Models/Customer.php"), "<?php").unwrap();
     std::fs::write(root.join("routes/web.php"), "<?php").unwrap();
-    let done = live::planner_turn(
+    // This fixture creates files after the project opens and runs without
+    // the daemon's watcher. Wait for a real scan before asking for paths.
+    let path = format!("/api/projects/{}/code/refresh", l.app.project);
+    let (status, scan) = app::call(&l.app, "POST", &path, None).await;
+    assert_eq!(
+        (status, scan["state"].as_str()),
+        (200, Some("ready")),
+        "{scan}"
+    );
+    let done = live::planner_turn_on(
         &l.app,
         "live-files",
         "List this project's files with project_files, entering the folders it shows, \
          and answer with the paths of its PHP files only.",
+        model,
     )
     .await;
     assert_eq!(done.status_kind, "Completed", "{done:?}");
@@ -98,7 +117,16 @@ async fn live_an_expired_claude_session_is_replaced_by_a_new_one() {
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_the_planner_writes_a_contract_without_a_function_body() {
-    let live = live::live_adapter();
+    writes_contract(live::live_adapter(), live::PICKED).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn subscription_writes_a_contract_without_a_function_body() {
+    writes_contract(live::subscription_adapter(), live::SUBSCRIPTION_MODEL).await;
+}
+
+async fn writes_contract(live: live::LiveAdapter, model: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let l = listening::listening_on(tmp.path(), live.adapter.clone()).await;
     let workflow = plan::draft(&l.app).await.workflow_id;
@@ -108,7 +136,7 @@ async fn live_the_planner_writes_a_contract_without_a_function_body() {
          cents and returns their sum. Its one acceptance item: an empty cart totals 0. Write it \
          with plan_edit, with its contract."
     );
-    let done = live::planner_turn(&l.app, "live-contract", &prompt).await;
+    let done = live::planner_turn_on(&l.app, "live-contract", &prompt, model).await;
     assert_eq!(done.status_kind, "Completed", "{done:?}");
     let (_, read) = app::call(&l.app, "GET", &format!("/api/workflows/{workflow}"), None).await;
     let contract = &read["tasks"][0]["contract"];

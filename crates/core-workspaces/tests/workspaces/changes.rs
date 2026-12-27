@@ -56,7 +56,7 @@ async fn every_file_names_who_wrote_it_and_shows_its_lines_until_and_after_the_e
     assert_eq!(by(&changes, "new.txt"), [Writer::Person]);
 
     world.applied(&work).await;
-    let deleted = service.delete(command(), &work.id, true).await;
+    let deleted = service.delete(command(), &work.id, None).await;
     deleted.unwrap();
     assert_eq!(world.now(&work).await.state, WorkspaceState::Deleted);
     let changes = service.changes(&work.id).await.unwrap();

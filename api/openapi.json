@@ -23585,6 +23585,13 @@
             },
             "type": "array"
           },
+          "loss_review": {
+            "description": "Opaque confirmation for this work's current ignored paths and file metadata.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "not_kept": {
             "description": "What deleting the workspace would not keep: files Git ignores, and repositories somebody\nmade inside it.",
             "items": {
@@ -46164,6 +46171,15 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "The loss preview the person confirmed. A boolean alone can never authorize loss.",
+            "in": "query",
+            "name": "loss_review",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],

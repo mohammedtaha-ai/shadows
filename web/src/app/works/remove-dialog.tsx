@@ -27,9 +27,9 @@ export function RemoveDialog({ work, open, home, onDone, onClose }: {
   // Agreed to for exactly these files: others found since ask again.
   const [agreed, setAgreed] = useState<string | null>(null)
   const lost = changes.data?.not_kept
-  const about = JSON.stringify(lost ?? null)
+  const about = changes.data?.loss_review ?? undefined
   const remove = useWorkCommand(
-    ({ lose }: { lose: boolean }, commandId) => deleteWork(work.id, commandId, lose),
+    ({ review }: { review: string | undefined }, commandId) => deleteWork(work.id, commandId, review),
     async deleted => {
       writeWords(workPlace(work.id), { text: '' })
       onDone(deleted)
@@ -42,14 +42,18 @@ export function RemoveDialog({ work, open, home, onDone, onClose }: {
   return (
     <DecisionDialog open={open} title={t('removeTitle')} about={t(work.applied_commit === null ? 'removeAbout' : 'removeAboutApplied')} home={home} danger
       confirm={t('removeNow')} confirming={t('removing')} pending={remove.pending}
-      blocked={!known || (lost.length > 0 && agreed !== about)}
-      onConfirm={() => { if (lost !== undefined) remove.press({ lose: lost.length > 0 }) }} onClose={onClose}>
+      blocked={!known || (lost.length > 0 && (!about || agreed !== about))}
+      onConfirm={() => {
+        if (known && (!lost.length || (about && agreed === about))) {
+          remove.press({ review: lost.length ? about : undefined })
+        }
+      }} onClose={() => { setAgreed(null); onClose() }}>
       <ReadLine read={changes} reading={t('readingLoss')} unread={t('lossUnread')} />
       {lost !== undefined && (lost.length === 0 ? <p>{t('losesNothing')}</p> : <div className="space-y-2">
         <p className="font-medium text-warning">{t('loses')}</p>
         <PathList label={words('filesLabel')} prefix={work.prefix} paths={lost} />
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={agreed === about} onChange={event => setAgreed(event.target.checked ? about : null)} />
+          <input type="checkbox" disabled={!about} checked={!!about && agreed === about} onChange={event => setAgreed(event.target.checked && about ? about : null)} />
           {t('agreeLoss')}
         </label>
       </div>)}

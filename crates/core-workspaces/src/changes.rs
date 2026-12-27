@@ -74,7 +74,9 @@ impl Workspaces {
                 .map(|file| file.path)
                 .collect(),
         };
+        let loss_review = Self::loss_review(&work, &not_kept).await?;
         Ok(WorkspaceChanges {
+            loss_review,
             files,
             commits,
             brought_in: brought_in.into_iter().map(|logged| logged.commit).collect(),
@@ -170,5 +172,41 @@ impl Workspaces {
             lost
         });
         Ok((files, lost.await.map_err(WorkspacesError::Git)?))
+    }
+
+    // Keep names and content out of the DELETE URL. The preview is bound to
+    // the workspace and visible paths, size and modification time. Do not
+    // follow a link, load a secret or recursively open nested repositories.
+    pub(crate) async fn loss_review(
+        work: &Workspace,
+        paths: &[String],
+    ) -> Result<Option<String>, WorkspacesError> {
+        if paths.is_empty() {
+            return Ok(None);
+        }
+        let (root, id, mut paths) = (work.top.clone(), work.id.clone(), paths.to_vec());
+        folder::blocking(move || -> std::io::Result<_> {
+            paths.sort();
+            let mut rows = Vec::with_capacity(paths.len());
+            for path in paths {
+                let info =
+                    std::fs::symlink_metadata(Path::new(&root).join(path.trim_end_matches('/')))?;
+                rows.push((
+                    path,
+                    info.len(),
+                    info.modified()?,
+                    info.is_dir(),
+                    info.is_symlink(),
+                ));
+            }
+            let fields = serde_json::to_value((&id, rows)).map_err(std::io::Error::other)?;
+            Ok(Some(core_db::CommandContext::fingerprint(
+                "workspace.loss",
+                &fields,
+            )))
+        })
+        .await
+        .map_err(WorkspacesError::Git)?
+        .map_err(|error| WorkspacesError::Git(error.to_string()))
     }
 }

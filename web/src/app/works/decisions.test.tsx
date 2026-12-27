@@ -245,9 +245,21 @@ it('rejects a work only after saying which others go with it, and that nothing i
   expect(asked).toEqual([false, true])
 })
 
+  it('refuses to accept a loss without a current preview token', async () => {
+    await open(workAnswers({
+      work: workFixture({ state: 'rejected' }),
+      changes: workChangesFixture({ not_kept: ['shop/data.db'] }),
+    }))
+    press('Delete its copy')
+    await until(() => dialog()?.textContent.includes('data.db') === true)
+    expect(app!.checkbox('I know these files are lost for good')!.disabled).toBe(true)
+    expect(dialogButton('Delete its copy')!.disabled).toBe(true)
+    expect(sent('DELETE /api/works/k1')).toBe(0)
+  })
+
 it('names what deleting loses for good, and does not delete before the person agrees to it', async () => {
   await open({
-    ...workAnswers({ work: workFixture({ state: 'rejected' }), changes: workChangesFixture({ not_kept: ['shop/data.db'] }) }),
+    ...workAnswers({ work: workFixture({ state: 'rejected' }), changes: workChangesFixture({ not_kept: ['shop/data.db'], loss_review: 'preview-1' }) }),
     'DELETE /api/works/k1': { files: 1, commits: 0, kept_ref: 'refs/shadows/kept/1' },
   })
   press('Delete its copy')
@@ -258,6 +270,7 @@ it('names what deleting loses for good, and does not delete before the person ag
   press('Delete its copy')
   await until(() => sent('DELETE /api/works/k1') === 1)
   expect(app!.urls.find(url => url.startsWith('DELETE /api/works/k1'))).toContain('accept_not_kept=true')
+  expect(app!.urls.find(url => url.startsWith('DELETE /api/works/k1'))).toContain('loss_review=preview-1')
   await until(() => app!.text().includes('refs/shadows/kept/1'))
 })
 

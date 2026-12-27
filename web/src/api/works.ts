@@ -114,9 +114,9 @@ export function rejectWork(id: string, commandId: string, includeDependents: boo
   }))
 }
 
-export function deleteWork(id: string, commandId: string, acceptNotKept: boolean): Promise<Deleted> {
+export function deleteWork(id: string, commandId: string, review?: string): Promise<Deleted> {
   return unwrap(client.DELETE('/api/works/{work}', {
-    params: { path: { work: id }, query: { command_id: commandId, accept_not_kept: acceptNotKept } },
+    params: { path: { work: id }, query: { command_id: commandId, accept_not_kept: !!review, loss_review: review } },
   }))
 }
 

@@ -158,8 +158,24 @@ impl Place {
 }
 
 impl Runs {
+    // The Windows sandbox cannot safely be given write access to the
+    // repository's shared Git directory just to update one linked index.
+    pub(crate) fn hosted_commit(attempt: &Attempt) -> bool {
+        cfg!(windows) && !Self::shares(attempt) && attempt.harness == "codex"
+    }
+
     /// How the executor of `attempt` commits, as every one of its turns says it.
     pub(crate) fn how_to_commit(attempt: &Attempt) -> &'static str {
+        if Self::hosted_commit(attempt) {
+            return "Your folder is an isolated Git worktree. Never read or edit other folders, \
+                switch branches, stage, commit, merge or push. Use your own shell in this folder, \
+                not code_where, code_outline, code_lsp, environment_run or task_question for code. \
+                Ports, databases and services are shared. Run only authorized checks. Leave only \
+                the task's writes, no binaries or installers. When done, leave your edits UNCOMMITTED \
+                and call task_report with the literal string 'workspace' as commit. Shadows saves \
+                and verifies the commit for you. Report honestly what you did and ran, with \
+                not_verified listing skipped checks or [] if none.";
+        }
         match Self::shares(attempt) {
             true => crate::COMMIT,
             false => COMMIT_APART,
@@ -560,7 +576,7 @@ impl Runs {
             return Ok(true);
         }
         match works
-            .delete(format!("{command}:renew"), &work.id, false)
+            .delete(format!("{command}:renew"), &work.id, None)
             .await
         {
             Ok(_) => Ok(true),

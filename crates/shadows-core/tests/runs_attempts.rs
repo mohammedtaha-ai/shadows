@@ -223,6 +223,16 @@ async fn fixture_unasked(
     title: &str,
     codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
 ) -> Fixture {
+    fixture_on(approve, adapter, title, codex, None).await
+}
+
+async fn fixture_on(
+    approve: bool,
+    adapter: Option<Arc<ClaudeAdapter>>,
+    title: &str,
+    codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
+    mcp: Option<String>,
+) -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let storage = Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
     let root = tmp.path().join("project");
@@ -340,6 +350,7 @@ async fn fixture_unasked(
         adapter.unwrap_or_else(acp::fake_adapter),
         storage.clone(),
         shadows_core::testing::SessionsConfig {
+            mcp_url: mcp.clone(),
             codex,
             secrets: Some(secrets.clone()),
             claude_home: Some(tmp.path().join("claude")),
@@ -355,7 +366,7 @@ async fn fixture_unasked(
         handles: Arc::new(LiveHandles::default()),
         bus: tokio::sync::broadcast::channel(64).0,
         ui: tokio::sync::broadcast::channel(16).0,
-        mcp_url: acp::MCP_URL.to_string(),
+        mcp_url: mcp.unwrap_or_else(|| acp::MCP_URL.to_string()),
     });
     Fixture {
         core,

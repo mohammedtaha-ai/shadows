@@ -148,7 +148,7 @@ async fn a_project_that_is_itself_a_worktree_moves_only_its_own_branch() {
     assert_eq!(read(&main, "a.txt"), "one\n");
     assert_eq!(read(&world.top, "a.txt"), "two\n");
 
-    let deleted = world.workspaces.delete(command(), &work.id, false).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     assert_eq!(deleted.unwrap().commits, 0);
     // The person's own worktree is not one of Shadows'.
     assert!(git(&main, &["worktree", "list"]).lines().count() == 2);
@@ -221,7 +221,7 @@ async fn a_path_too_long_for_git_refuses_the_work_and_leaves_nothing() {
     world.applied(&work).await;
     assert_eq!(read(&world.top, &deep), "two\n");
     assert_eq!(git(&world.top, &["status", "--porcelain"]), "");
-    let deleted = world.workspaces.delete(command(), &work.id, false).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     assert!(deleted.is_ok(), "{deleted:?}");
     assert!(!folder.exists());
 }
@@ -265,7 +265,7 @@ async fn submodules_are_named_as_empty_in_the_new_folder() {
     assert_eq!(read(&world.top, "a.txt"), "two\n");
     // Cloned by Git itself, with the line ends of the machine.
     assert_eq!(read(&world.top, "vendor/lib/lib.txt").trim_end(), "lib");
-    let deleted = world.workspaces.delete(command(), &work.id, false).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     assert!(deleted.is_ok(), "{deleted:?}");
 }
 

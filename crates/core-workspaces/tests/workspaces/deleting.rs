@@ -6,6 +6,25 @@ use core_workspaces::{Deleted, UndoOutcome, WorkspaceState, WorkspacesError};
 use crate::support::{World, command, commit_all, exists, git, read, theirs, try_git, write};
 
 #[tokio::test]
+async fn consent_to_losing_an_ignored_file_expires_when_the_file_changes() {
+    let world = World::new().await;
+    let work = world.work("one", &[]).await;
+    let folder = Path::new(&work.folder);
+    write(folder, "run.log", "reviewed\n");
+    let old = world
+        .workspaces
+        .changes(&work.id)
+        .await
+        .unwrap()
+        .loss_review;
+    assert!(old.is_some());
+    write(folder, "run.log", "new work since review\n");
+    let result = world.workspaces.delete(command(), &work.id, old).await;
+    assert!(matches!(result, Err(WorkspacesError::NotKept { .. })));
+    assert_eq!(read(folder, "run.log"), "new work since review\n");
+}
+
+#[tokio::test]
 async fn what_only_the_folder_held_is_kept_under_a_reference_and_counted() {
     let world = World::new().await;
     write(&world.top, "z.txt", "my edit\n");
@@ -20,7 +39,7 @@ async fn what_only_the_folder_held_is_kept_under_a_reference_and_counted() {
     git(folder, &["add", "z.txt"]);
     write(folder, "z.txt", "typed over\n");
 
-    let deleted = world.workspaces.delete(command(), &work.id, false).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     let deleted = deleted.unwrap();
     assert_eq!((deleted.files, deleted.commits), (4, 1));
     let kept = deleted.kept_ref.unwrap();
@@ -59,7 +78,7 @@ async fn an_applied_or_untouched_work_leaves_nothing_to_keep() {
     world.applied(&applied).await;
     let untouched = world.work("two", &[]).await;
     for work in [&applied, &untouched] {
-        let deleted = world.workspaces.delete(command(), &work.id, false).await;
+        let deleted = world.workspaces.delete(command(), &work.id, None).await;
         assert_eq!(deleted.unwrap(), nothing);
     }
     assert_eq!(git(&world.top, &["for-each-ref", "refs/shadows"]), "");
@@ -91,7 +110,7 @@ async fn files_git_would_not_keep_are_named_before_they_are_lost() {
     git(folder, &["init", "-q", "clone"]);
     let before = theirs(folder);
     let changes = world.workspaces.changes(&work.id).await.unwrap();
-    let refused = world.workspaces.delete(command(), &work.id, false).await;
+    let refused = world.workspaces.delete(command(), &work.id, None).await;
     let Err(WorkspacesError::NotKept { mut files }) = refused else {
         panic!("{refused:?}");
     };
@@ -103,13 +122,19 @@ async fn files_git_would_not_keep_are_named_before_they_are_lost() {
     assert_eq!(theirs(folder), before);
 
     write(folder, ".env", "SECRET=2\n");
-    let refused = world.workspaces.delete(command(), &work.id, false).await;
+    let refused = world.workspaces.delete(command(), &work.id, None).await;
     let Err(error @ WorkspacesError::NotKept { .. }) = refused else {
         panic!("{refused:?}");
     };
     let text = error.to_string();
     assert!(text.contains(".env") && !text.contains("SECRET"), "{text}");
-    let deleted = world.workspaces.delete(command(), &work.id, true).await;
+    let review = world
+        .workspaces
+        .changes(&work.id)
+        .await
+        .unwrap()
+        .loss_review;
+    let deleted = world.workspaces.delete(command(), &work.id, review).await;
     assert!(deleted.is_ok());
     assert!(!folder.exists());
     assert_eq!(read(&world.top, ".env"), "SECRET=1\n");
@@ -136,7 +161,13 @@ async fn what_a_link_in_the_folder_leads_to_stays() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(&to, &link).unwrap();
     assert!(exists(&link, "lib.txt"));
-    let deleted = world.workspaces.delete(command(), &work.id, true).await;
+    let review = world
+        .workspaces
+        .changes(&work.id)
+        .await
+        .unwrap()
+        .loss_review;
+    let deleted = world.workspaces.delete(command(), &work.id, review).await;
     assert!(deleted.is_ok(), "{deleted:?}");
     assert!(!folder.exists());
     assert_eq!(read(&world.top, "target/shared/lib.txt"), "mine\n");
@@ -151,7 +182,7 @@ async fn a_branch_the_person_has_checked_out_stays() {
     git(folder, &["checkout", "-q", "--detach"]);
     git(&world.top, &["checkout", "-q", &work.branch]);
     let before = theirs(&world.top);
-    let deleted = world.workspaces.delete(command(), &work.id, false).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     assert!(deleted.is_ok(), "{deleted:?}");
     assert_eq!(theirs(&world.top), before);
     write(&world.top, "m.txt", "mine\n");

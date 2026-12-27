@@ -133,11 +133,6 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
 
 /// Sends `prompt` on the app's Planner thread through the real adapter and
 /// waits up to three minutes for the turn to end; answers the operation.
-pub async fn planner_turn(app: &App, command: &str, prompt: &str) -> Operation {
-    planner_turn_on(app, command, prompt, PICKED).await
-}
-
-/// `planner_turn` asking for `model`.
 pub async fn planner_turn_on(app: &App, command: &str, prompt: &str, model: &str) -> Operation {
     let turn = SendTurn {
         command_id: command.into(),

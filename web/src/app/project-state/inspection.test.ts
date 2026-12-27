@@ -23,6 +23,15 @@ test('finds local calendar labels that can skip yesterday on a short day',()=>{
  expect(inspectSources(files).find(x=>x.kind==='calendar-days')?.refs).toEqual(['local.dart:2'])
 })
 
+test('test doubles cannot hide production stubs or count as runtime wiring',()=>{
+ const app={path:'src/store.dart',text:"final ledger = Provider<Store>((ref) => throw UnimplementedError('inject me'));"}
+ const mocks=['__tests__/one.tsx','packages/shop/test/widget.dart','app\\tests\\two.rs','a_test.dart','a.spec.jsx']
+   .map(path=>({path,text:'ledger.overrideWithValue(fake); throw UnimplementedError(); todo!();'}))
+ const leads=inspectSources([...mocks,app,{path:'ui/real.tsx',text:'onClick={()=>{}}'}])
+ expect(leads.find(l=>l.kind==='binding')).toBeUndefined()
+ expect(leads.find(l=>l.kind==='stub')?.refs).toEqual(['src/store.dart:1','ui/real.tsx:1'])
+})
+
 test('a configured runtime override needs a startup check, not an unfinished feature label',()=>{
  const binding={path:'provider.dart',text:"final ledger = Provider<Store>(\n (ref) => throw UnimplementedError('inject me'));"}
  expect(inspectSources([binding])[0].kind).toBe('stub')

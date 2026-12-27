@@ -578,7 +578,7 @@ async fn the_person_takes_a_running_work_over_and_a_repeat_stops_no_newer_agent(
     let refused = runs.reject_work("no".into(), &work, false).await.unwrap();
     assert_eq!(refused, std::slice::from_ref(&work));
     assert_eq!(f.state_of(&second).await.state, AttemptState::Stopped);
-    let deleted = runs.delete_work("gone".into(), &work, false).await;
+    let deleted = runs.delete_work("gone".into(), &work, None).await;
     deleted.unwrap();
     assert!(!Path::new(&taken.folder).exists());
     f.finish().await;

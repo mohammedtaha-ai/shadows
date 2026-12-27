@@ -215,7 +215,7 @@ async fn what_the_person_types_after_a_work_opened_outlives_every_end_of_it() {
     let works = service.reject(command(), &refused.id, false).await;
     assert_eq!(works.unwrap(), from_ref(&refused.id));
     assert_eq!(theirs(&world.top), mine);
-    let deleted = service.delete(command(), &refused.id, false).await;
+    let deleted = service.delete(command(), &refused.id, None).await;
     assert!(deleted.unwrap().kept_ref.is_some());
     assert_eq!(theirs(&world.top), mine);
 
@@ -237,7 +237,7 @@ async fn what_the_person_types_after_a_work_opened_outlives_every_end_of_it() {
     let undone = service.undo(command(), &taken.id).await.unwrap();
     assert_eq!(undone, held);
     assert_eq!(theirs(&world.top), mine);
-    service.delete(command(), &taken.id, false).await.unwrap();
+    service.delete(command(), &taken.id, None).await.unwrap();
     assert_eq!(theirs(&world.top), mine);
     let undone = service.undo(command(), &taken.id).await.unwrap();
     assert_eq!(undone, held);

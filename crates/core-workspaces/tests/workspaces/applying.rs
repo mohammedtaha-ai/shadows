@@ -104,7 +104,7 @@ async fn a_result_the_person_merged_themselves_stays_taken_once_its_folder_is_de
     git(&world.top, &["merge", "-q", "--ff-only", &work.branch]);
     let prepared = world.prepared(&[&work]).await;
     world.apply(&prepared).await;
-    let deleted = world.workspaces.delete(command(), &work.id, true).await;
+    let deleted = world.workspaces.delete(command(), &work.id, None).await;
     deleted.unwrap();
     let next = world.open_work("two", std::slice::from_ref(&work.id)).await;
     let next = next.unwrap().workspace;

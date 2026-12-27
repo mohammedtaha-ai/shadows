@@ -120,10 +120,6 @@ async fn subscription_fixture() -> (Fixture, LiveAdapter) {
 }
 
 impl Fixture {
-    async fn start_live(&self, command: &str, task: u32, prompt: &str) -> Attempt {
-        self.start_live_on(PICKED, command, task, prompt).await
-    }
-
     async fn start_live_on(&self, model: &str, command: &str, task: u32, prompt: &str) -> Attempt {
         self.core.runs().set_first_prompt_for_tests(prompt);
         self.core
@@ -398,7 +394,20 @@ async fn live_an_addition_continues_the_executor_in_its_session() {
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_an_executor_turn_in_another_mode_is_refused() {
-    let (f, _live) = live_fixture().await;
+    an_executor_turn_in_another_mode_is_refused(live_fixture().await, PICKED).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn subscription_an_executor_turn_in_another_mode_is_refused() {
+    an_executor_turn_in_another_mode_is_refused(subscription_fixture().await, SUBSCRIPTION_MODEL)
+        .await;
+}
+
+async fn an_executor_turn_in_another_mode_is_refused(
+    (f, _live): (Fixture, LiveAdapter),
+    model: &'static str,
+) {
     let project = f.project.clone();
     let thread = f
         .storage
@@ -422,7 +431,7 @@ async fn live_an_executor_turn_in_another_mode_is_refused() {
     };
     f.core
         .harness()
-        .open_executor(&thread, scope, PICKED.into(), None)
+        .open_executor(&thread, scope, model.into(), None)
         .await
         .unwrap();
     // A mode the project allows, and one Shadows offers no thread.
@@ -436,7 +445,7 @@ async fn live_an_executor_turn_in_another_mode_is_refused() {
                     command_id: format!("mode-{mode}"),
                     prompt: "Use the Write tool to create web/x.txt containing A.".into(),
                     attachments: vec![],
-                    model: PICKED.into(),
+                    model: model.into(),
                     mode: mode.into(),
                     effort: None,
                     focus: None,
@@ -470,7 +479,20 @@ async fn live_an_executor_turn_in_another_mode_is_refused() {
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_stop_while_the_session_opens_sends_no_turn() {
-    let (f, _live) = live_fixture().await;
+    stop_while_the_session_opens_sends_no_turn(live_fixture().await, PICKED).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn subscription_stop_while_the_session_opens_sends_no_turn() {
+    stop_while_the_session_opens_sends_no_turn(subscription_fixture().await, SUBSCRIPTION_MODEL)
+        .await;
+}
+
+async fn stop_while_the_session_opens_sends_no_turn(
+    (f, _live): (Fixture, LiveAdapter),
+    model: &'static str,
+) {
     f.core
         .runs()
         .set_first_prompt_for_tests("Use the Write tool to create web/late.txt containing A.");
@@ -478,7 +500,7 @@ async fn live_stop_while_the_session_opens_sends_no_turn() {
     let workflow = f.workflow.clone();
     let starting = tokio::spawn(async move {
         core.runs()
-            .choose_executor_for_test(&workflow, 5, "claude-code", PICKED, None)
+            .choose_executor_for_test(&workflow, 5, "claude-code", model, None)
             .await
             .unwrap();
         core.runs().start("live-open".into(), &workflow, 1, 5).await
@@ -522,9 +544,26 @@ async fn live_stop_while_the_session_opens_sends_no_turn() {
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_stop_ends_a_running_attempt_and_frees_its_scope() {
-    let (f, _live) = live_fixture().await;
+    stop_ends_a_running_attempt_and_frees_its_scope(live_fixture().await, PICKED).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn subscription_stop_ends_a_running_attempt_and_frees_its_scope() {
+    stop_ends_a_running_attempt_and_frees_its_scope(
+        subscription_fixture().await,
+        SUBSCRIPTION_MODEL,
+    )
+    .await;
+}
+
+async fn stop_ends_a_running_attempt_and_frees_its_scope(
+    (f, _live): (Fixture, LiveAdapter),
+    model: &'static str,
+) {
     let attempt = f
-        .start_live(
+        .start_live_on(
+            model,
             "live-2",
             5,
             "Run the Bash command `sleep 60` and then reply with the word DONE.",
@@ -557,7 +596,23 @@ async fn live_stop_ends_a_running_attempt_and_frees_its_scope() {
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_an_executors_first_turn_hears_no_planner_instructions() {
-    let (f, _live) = live_fixture().await;
+    an_executors_first_turn_hears_no_planner_instructions(live_fixture().await, PICKED).await;
+}
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn subscription_an_executors_first_turn_hears_no_planner_instructions() {
+    an_executors_first_turn_hears_no_planner_instructions(
+        subscription_fixture().await,
+        SUBSCRIPTION_MODEL,
+    )
+    .await;
+}
+
+async fn an_executors_first_turn_hears_no_planner_instructions(
+    (f, _live): (Fixture, LiveAdapter),
+    model: &'static str,
+) {
     f.core
         .instructions()
         .save(
@@ -568,7 +623,8 @@ async fn live_an_executors_first_turn_hears_no_planner_instructions() {
         .await
         .unwrap();
     let attempt = f
-        .start_live(
+        .start_live_on(
+            model,
             "live-3",
             1,
             "Reply with the single word OK. Do not use any tool.",

@@ -50,9 +50,9 @@ export function inspectSources(files:Source[]):Lead[]{
     // Keep a marker so an explained catch is not mistaken for a silent one.
     path:f.path,text:f.text.replace(/^[ \t]*\/\/[^\n]*/gm,'//'),
   })).sort((a,b)=>a.path.localeCompare(b.path))
-  const refs=(pattern:RegExp,filter?:RegExp,extension?:RegExp)=>{
+  const refs=(pattern:RegExp,filter?:RegExp,extension?:RegExp,sources=ordered)=>{
     const matches:string[]=[]
-    for(const f of ordered){
+    for(const f of sources){
       if(extension && !extension.test(f.path))continue
       if(filter && !filter.test(f.text))continue
       const m=pattern.exec(f.text)
@@ -149,15 +149,19 @@ export function inspectSources(files:Source[]):Lead[]{
     'معالجة فارغة مع تعليق','Commented catch without executable handling',
     'اقرأ التعليق وتحقق من مسار التعافي أو إبلاغ المستخدم قبل تصنيف الحالة عيبًا.',
     'Read the comment and verify recovery or reporting elsewhere before classifying a defect.')
-  const overrides=new Set(ordered.flatMap(f=>Array.from(f.text.matchAll(/\b(\w+)\.overrideWith(?:Value)?\(/g),m=>m[1])))
-  const providers=ordered.filter(f=>f.text.includes('UnimplementedError(')).flatMap(f=>
+  // Test doubles cannot establish runtime wiring. Exclude them before taking
+  // the first few examples so they cannot crowd real application paths out.
+  const testPath=/(?:^|\/)(?:__tests__|tests?|integration_test|androidTest)\/|[._](?:test|spec)\.[^/]+$/i
+  const runtime=ordered.filter(f=>!testPath.test(f.path.replaceAll('\\','/')))
+  const overrides=new Set(runtime.flatMap(f=>Array.from(f.text.matchAll(/\b(\w+)\.overrideWith(?:Value)?\(/g),m=>m[1])))
+  const providers=runtime.filter(f=>f.text.includes('UnimplementedError(')).flatMap(f=>
     Array.from(f.text.matchAll(/\bfinal\s+(\w+)\s*=\s*Provider[^;]{0,250}UnimplementedError\(/g))
       .filter(m=>overrides.has(m[1])).map(m=>f.path+':'+f.text.slice(0,(m.index??0)+m[0].length).split('\n').length))
   add('binding',providers,'بديل مهيّأ عند التشغيل','Runtime override found',
     'وُجد تعريف بديل للمزوّد. اختبر بدء التطبيق قبل تصنيف الاستثناء عطلًا.','A provider override exists. Verify startup before classifying it as a failure.')
   const unfinished=[
-    ...refs(/(?:\bthrow\s+(?:new\s+)?UnimplementedError\(|onPressed:\s*\(\)\s*\{\s*\}|onClick=\{\(\)\s*=>\s*\{\s*\}\})/,undefined,calendarFiles),
-    ...refs(/(?:^|[;{=>])\s*todo!\(\)/m,undefined,/\.rs$/i),
+    ...refs(/(?:\bthrow\s+(?:new\s+)?UnimplementedError\(|onPressed:\s*\(\)\s*\{\s*\}|onClick=\{\(\)\s*=>\s*\{\s*\}\})/,undefined,calendarFiles,runtime),
+    ...refs(/(?:^|[;{=>])\s*todo!\(\)/m,undefined,/\.rs$/i,runtime),
   ]
   add('stub',unfinished.filter(ref=>!providers.includes(ref)),
     'مسار قد يكون غير مكتمل','Possibly incomplete path','تحقق من وصول المستخدم للمسار وأثر الضغط الفعلي.','Check reachability and the observable effect of the action.')

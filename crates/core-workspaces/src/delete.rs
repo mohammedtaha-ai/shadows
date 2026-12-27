@@ -17,18 +17,25 @@ fn kept_ref(id: &WorkspaceId) -> String {
     format!("refs/shadows/kept/{id}")
 }
 
+fn deletion(command: String, id: &WorkspaceId, review: Option<String>) -> CommandContext {
+    let mut params = serde_json::json!({ "workspace": id, "accept_not_kept": review.is_some() });
+    if let Some(review) = review {
+        params["loss_review"] = review.into();
+    }
+    CommandContext::user(command, "workspace.delete", params)
+}
+
 impl Workspaces {
     /// Deletes a workspace. Its uncommitted files, and its commits the person's branch does not
     /// have, are kept under a reference the answer names. Files Git ignores, and repositories
-    /// made inside, cannot be kept: they are named, and lost only with `accept_not_kept`.
+    /// made inside, cannot be kept. Consent is scoped to a specific preview.
     pub async fn delete(
         &self,
         command: String,
         id: &WorkspaceId,
-        accept_not_kept: bool,
+        loss_review: Option<String>,
     ) -> Result<Deleted, WorkspacesError> {
-        let params = serde_json::json!({ "workspace": id, "accept_not_kept": accept_not_kept });
-        let ctx = CommandContext::user(command, "workspace.delete", params);
+        let ctx = deletion(command, id, loss_review);
         let (this, id) = (self.clone(), id.clone());
         Self::whole(async move {
             let store = &this.inner.store;
@@ -60,10 +67,7 @@ impl Workspaces {
             if std::fs::symlink_metadata(&work.top).is_ok() {
                 this.must_be_ours(&work)?;
                 this.whole_again(&work).await?;
-                let (_, files) = this.uncommitted(&work).await?;
-                if !files.is_empty() && !accept_not_kept {
-                    return Err(WorkspacesError::NotKept { files });
-                }
+                this.check_loss(&work, &ctx).await?;
             }
             store.begin_delete(&id, &ctx).await?;
             this.inner.seam.reached(Step::DeleteRecorded).await;
@@ -72,6 +76,22 @@ impl Workspaces {
             deleted.ok_or_else(|| WorkspacesError::Git("the work is not deleted".into()))
         })
         .await
+    }
+
+    async fn check_loss(
+        &self,
+        work: &Workspace,
+        ctx: &CommandContext,
+    ) -> Result<(), WorkspacesError> {
+        let (_, files) = self.uncommitted(work).await?;
+        if !files.is_empty() {
+            let review = Self::loss_review(work, &files).await?;
+            let expected = deletion(ctx.command_id.clone(), &work.id, review);
+            if expected.request_fingerprint != ctx.request_fingerprint {
+                return Err(WorkspacesError::NotKept { files });
+            }
+        }
+        Ok(())
     }
 
     /// Goes on with a deletion that has begun, from wherever it was left.
@@ -92,6 +112,12 @@ impl Workspaces {
         self.inner.seam.reached(Step::WorkKept).await;
         if there {
             self.must_be_ours(work)?;
+            // A background writer or an interrupted deletion may have left
+            // new ignored files since the person confirmed the preview.
+            if let Err(error) = self.check_loss(work, ctx).await {
+                self.stop_delete(work, &person).await?;
+                return Err(error);
+            }
             let from = top.clone();
             let moved = folder::blocking(move || folder::move_aside(&from)).await;
             if let Err(error) = moved.map_err(WorkspacesError::Git)? {

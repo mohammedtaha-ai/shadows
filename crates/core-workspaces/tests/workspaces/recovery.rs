@@ -32,10 +32,28 @@ impl World {
     async fn dies_deleting(&self, work: &Workspace, step: Step) -> Pause {
         let pause = self.workspaces.hold_at(step);
         let (service, id) = (self.workspaces.clone(), work.id.clone());
-        tokio::spawn(async move { service.delete("the-command".into(), &id, false).await });
+        tokio::spawn(async move { service.delete("the-command".into(), &id, None).await });
         pause.arrived().await;
         pause
     }
+}
+
+#[tokio::test]
+async fn recovery_does_not_remove_an_ignored_file_added_after_the_work_was_kept() {
+    let world = World::new().await;
+    let work = world.work("one", &[]).await;
+    let folder = Path::new(&work.folder);
+    let _dead = world.dies_deleting(&work, Step::WorkKept).await;
+    write(folder, "late.log", "new work\n");
+    let service = world.restarted();
+    let found = service.recover().await.unwrap();
+    assert_eq!(found.failed.len(), 1, "{found:?}");
+    assert_eq!(read(folder, "late.log"), "new work\n");
+    assert_eq!(
+        service.get(&work.id).await.unwrap().state,
+        WorkspaceState::Open
+    );
+    is_settled(&service).await;
 }
 
 /// A second start finds nothing left to do.
@@ -88,7 +106,7 @@ async fn a_folder_somebody_else_made_is_never_removed() {
     std::fs::remove_dir_all(folder).unwrap();
     write(folder, "precious.txt", "not Shadows'\n");
     git(folder, &["init", "-q"]);
-    let refused = service.delete(command(), &work.id, true).await;
+    let refused = service.delete(command(), &work.id, None).await;
     assert!(matches!(refused, Err(WorkspacesError::NotOurFolder(_))));
     assert_eq!(read(folder, "precious.txt"), "not Shadows'\n");
 }
@@ -284,7 +302,7 @@ async fn a_deletion_that_died_anywhere_is_finished_with_all_it_held_kept() {
         let branch = try_git(&world.top, &["rev-parse", "-q", "--verify", &work.branch]);
         assert!(branch.is_err(), "{step:?}");
         assert_eq!(theirs(&world.top), before, "{step:?}");
-        let again = service.delete("the-command".into(), &work.id, false).await;
+        let again = service.delete("the-command".into(), &work.id, None).await;
         assert_eq!(again.unwrap().files, 1);
     }
 }

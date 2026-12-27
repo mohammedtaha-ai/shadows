@@ -86,11 +86,11 @@ impl Runs {
         &self,
         command: String,
         id: &WorkspaceId,
-        accept_not_kept: bool,
+        loss_review: Option<String>,
     ) -> Result<Deleted, RunsError> {
         let works = &self.inner.workspaces;
         self.still(&works.get(id).await?).await?;
-        Ok(works.delete(command, id, accept_not_kept).await?)
+        Ok(works.delete(command, id, loss_review).await?)
     }
 
     /// Leaves a work to the person: its agent is stopped, and the answer says where its folder

@@ -67,7 +67,7 @@ async fn a_planted_hook_leaves_no_trace() {
         "{applied:?}"
     );
     service.undo(command(), &work.id).await.unwrap();
-    service.delete(command(), &work.id, false).await.unwrap();
+    service.delete(command(), &work.id, None).await.unwrap();
     if exists(world.tmp.path(), "trace.txt") {
         panic!("ran: {}", read(world.tmp.path(), "trace.txt"));
     }

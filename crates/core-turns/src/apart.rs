@@ -447,7 +447,7 @@ impl OwnWork {
         operation: &OperationId,
     ) -> Result<(), TurnsError> {
         let command = format!("empty-{operation}");
-        match self.works.delete(command, &work.id, false).await {
+        match self.works.delete(command, &work.id, None).await {
             Ok(_) | Err(WorkspacesError::NotKept { .. }) => Ok(()),
             Err(error) => Err(error.into()),
         }
