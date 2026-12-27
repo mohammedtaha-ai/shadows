@@ -185,6 +185,8 @@ export type FromWorker =
   | { type: 'frame'; key: string; event: string; data: string }
   | { type: 'error'; key: string }
   | { type: 'alive' }
+  /** The worker could not start, and never will for this tab. */
+  | { type: 'failed' }
 
 const ALIVE_MS = 10_000
 /** A tab silent this long is dropped by the worker. */
@@ -200,8 +202,11 @@ export class PortClient {
 
   private readonly port: MessagePort
 
-  constructor(port: MessagePort) {
+  private readonly onFailed?: () => void
+
+  constructor(port: MessagePort, onFailed?: () => void) {
     this.port = port
+    this.onFailed = onFailed
     port.onmessage = (event: MessageEvent<FromWorker>) => this.receive(event.data)
   }
 
@@ -269,6 +274,7 @@ export class PortClient {
   }
 
   private receive(message: FromWorker) {
+    if (message?.type === 'failed') return this.onFailed?.()
     if (!message || this.keys.size === 0) return
     this.arm()
     if (message.type === 'alive') return

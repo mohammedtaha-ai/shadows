@@ -76,10 +76,21 @@ export class Hub {
   }
 }
 
+/** Attaches each tab once the hub is ready, or tells it that the worker did not start: a
+ * rejection inside a worker reaches no page by itself. */
+export function welcome(start: () => Promise<Hub>): (port: MessagePort) => void {
+  let hub: Promise<Hub> | undefined
+  return port => {
+    void (hub ??= start()).then(ready => ready.attach(port), (error: unknown) => {
+      console.error('The event worker did not start.', error)
+      port.postMessage({ type: 'failed' } satisfies FromWorker)
+    })
+  }
+}
+
 // A SharedWorkerGlobalScope has this name; a page or a test importing the module does not.
 declare const SharedWorkerGlobalScope: (new () => object) | undefined
 if (typeof SharedWorkerGlobalScope !== 'undefined' && self instanceof SharedWorkerGlobalScope) {
-  let hub: Promise<Hub> | undefined
   const start = async () => {
     const origin = self.name.split('|')[1]
     try { if (origin) setDaemonOrigin(origin) } catch { /* the build's own origin stays */ }
@@ -87,8 +98,8 @@ if (typeof SharedWorkerGlobalScope !== 'undefined' && self instanceof SharedWork
     const api = streamApi(streams, errors)
     return new Hub(onPing => new StreamConnection(api, onPing))
   }
+  const greet = welcome(start)
   ;(self as unknown as { onconnect: (event: MessageEvent) => void }).onconnect = (event) => {
-    const port = event.ports[0]
-    void (hub ??= start()).then(ready => ready.attach(port))
+    greet(event.ports[0])
   }
 }

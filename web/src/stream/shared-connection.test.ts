@@ -179,7 +179,7 @@ it('the worker imports no React, query cache or DOM module', () => {
   const root = path.resolve(import.meta.dirname, '..')
   const resolve = (from: string, specifier: string) => {
     const base = specifier.startsWith('@/') ? path.join(root, specifier.slice(2)) : path.resolve(path.dirname(from), specifier)
-    return [`${base}.ts`, path.join(base, 'index.ts')].find(existsSync)
+    return [`${base}.ts`, path.join(base, 'index.ts'), `${base}.tsx`, path.join(base, 'index.tsx'), base].find(existsSync)
   }
   const seen = new Set<string>(), problems: string[] = []
   const visit = (file: string) => {
@@ -192,7 +192,9 @@ it('the worker imports no React, query cache or DOM module', () => {
       if (/^(react|react-dom|@tanstack\/)/.test(specifier) || /^@\/(app|components)\//.test(specifier)) problems.push(`${file} imports ${specifier}`)
       else if (/^(\.|@\/)/.test(specifier)) {
         const next = resolve(file, specifier)
-        if (next && !next.endsWith('.d.ts')) visit(next)
+        // The dev server adds React's refresh code to every .tsx, and that code needs a window.
+        if (!next || next.endsWith('.tsx')) problems.push(`${file} imports ${specifier}`)
+        else if (!next.endsWith('.d.ts') && !next.endsWith('.json')) visit(next)
       }
     }
   }

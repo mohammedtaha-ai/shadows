@@ -51,14 +51,16 @@ class Chosen implements Transport {
   private join() {
     const worker = startWorker()
     if (!worker) return
-    const shared = this.shared = new PortClient(worker.port)
-    worker.addEventListener('error', () => {
+    const failed = () => {
       if (this.shared !== shared) return
       // Its keys reconnect, and now find this tab's own connection.
       this.own ??= new OwnConnection()
       this.shared = undefined
       shared.fail()
-    })
+    }
+    const shared = this.shared = new PortClient(worker.port, failed)
+    // Its script did not load; `failed` over the port is a module it loads later that did not.
+    worker.addEventListener('error', failed)
   }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {

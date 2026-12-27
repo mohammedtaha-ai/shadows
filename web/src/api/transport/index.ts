@@ -1,7 +1,7 @@
 // The one transport to the daemon: the generated client, the origin it is
 // bound to, and how a failed call becomes one typed error. Domain modules own
 // the operations; nothing outside `api/` imports this module.
-import { tr } from '@/i18n'
+import { tr } from '@/i18n/texts'
 import {deadlineFor,retryAfter} from './deadline'
 import createClient from 'openapi-fetch'
 import { daemonOrigin } from '../daemon-origin'
