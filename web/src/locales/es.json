@@ -2598,7 +2598,20 @@
     "uncommitted changes inside the task's writes: {{paths}}": "cambios sin commit dentro de lo que escribe la tarea: {{paths}}",
     "the task's required files do not exist: {{paths}}": "los archivos que necesita la tarea no existen: {{paths}}",
     "Plan v{{version}} approved by the Planner at your request": "El Planificador aprobó el plan v{{version}} a petición tuya",
-    "Plan v{{version}} approved": "Plan v{{version}} aprobado"
+    "Plan v{{version}} approved": "Plan v{{version}} aprobado",
+    "CLI unavailable": "CLI no disponible",
+    "The plan changed after this offer. Ask the Planner for a fresh offer.": "El plan cambió después de esta oferta. Pide al Planificador una oferta nueva.",
+    "Ask the Planner for a fresh offer.": "Pide al Planificador una oferta nueva.",
+    "Grant the plugin before choosing its skills.": "Permite el plugin antes de elegir sus skills.",
+    "Component inventory could not be verified.": "No se pudo comprobar el inventario de componentes.",
+    "Plugins are disabled for the managed Codex designer.": "Los plugins están desactivados para el diseñador de Codex gestionado.",
+    "Could not confirm the change. Check installed state.": "No se pudo confirmar el cambio. Comprueba lo instalado.",
+    "Check the configured CLI and refresh.": "Comprueba la CLI configurada y actualiza.",
+    "This catalog is not supported by the configured CLI.": "La CLI configurada no admite este catálogo.",
+    "The harness does not support image prompts": "Esta herramienta no admite imágenes en los mensajes",
+    "The pull request is not open yet.": "El pull request aún no está abierto.",
+    "Start Shadows with --codex and --codex-home to use Codex": "Inicia Shadows con --codex y --codex-home para usar Codex",
+    "Coming later": "Llegará más adelante"
   },
   "settings": {
     "agentsModels": "Agentes y modelos",

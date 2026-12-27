@@ -1,5 +1,5 @@
 
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Lock } from 'lucide-react'
 import { useRef } from 'react'
@@ -122,7 +122,7 @@ export function CliMenu({
           {(harnesses ?? []).filter((h) => (h.kind === AYLUL_HARNESS) === assistant).map((h) => (
             <DropdownMenuRadioItem key={h.kind} value={h.kind} disabled={!h.available}>
               <span>{h.label}</span>
-              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ?? tr('conversation.notAvailable')}</span>}
+              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ? said(h.reason) : tr('conversation.notAvailable')}</span>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

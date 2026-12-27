@@ -1,4 +1,4 @@
-import { Rich, formatNumber, tr, word } from '@/i18n'
+import { Rich, formatNumber, said, tr, word } from '@/i18n'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Globe, Laptop, Package, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -129,7 +129,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
     return (
       <div className="space-y-3" role="status">
         <p className="text-sm">{STATUS_LINE[first.status](name)}</p>
-        {first.reason != null && <p dir="auto" className="text-xs text-muted-foreground">{first.reason}</p>}
+        {first.reason != null && <p dir="auto" className="text-xs text-muted-foreground">{said(first.reason)}</p>}
         <p className="text-xs text-faint-foreground">{tr('extensions.theOtherCommandLineKeepsWorking')}</p>
         <Button type="button" variant="outline" size="sm" disabled={refreshing} onClick={() => { void refresh() }}>
           {first.status === 'timeout' ? tr('extensions.retry') : tr('extensions.refresh')}

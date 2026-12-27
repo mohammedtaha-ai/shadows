@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, useContext } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
@@ -26,7 +26,7 @@ function Candidate({ projectId, candidate, checked, toggle }: {
   return <label className="flex items-center gap-2 py-1">
     <input type="checkbox" disabled={!ready && !checked} checked={checked} onChange={toggle} />
     <bdi>{target?.name}</bdi> {screen.id} · r{screen.revision}{task && ' · T' + task.task}
-    {!ready && !page.isPending && <span>{target?.reason ?? tr('conversation.reviewTheCurrentScreen')}</span>}
+    {!ready && !page.isPending && <span>{target?.reason ? said(target.reason) : tr('conversation.reviewTheCurrentScreen')}</span>}
   </label>
 }
 

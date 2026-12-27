@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { CircleAlert } from 'lucide-react'
 import type { NativeItem } from '@/api/native-extensions'
 import { ItemPicture } from './marketplace'
@@ -35,7 +35,7 @@ export function ComponentList({ title, items, onOpen }: { title: string; items: 
                       <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
                       <span>
                         {problem}
-                        {item.reason != null && <>: <span dir="auto">{item.reason}</span></>}
+                        {item.reason != null && <>: <span dir="auto">{said(item.reason)}</span></>}
                       </span>
                     </span>
                   )}

@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { Quotable } from '@/app/quote'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -95,7 +95,7 @@ function Offer({ projectId, parent, offerId, screens }: {
         </div>
       )}
       {!child && linked?.filter(h => !h.available).map(h =>
-        <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
+        <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {said(h.reason ?? '')}</p>)}
       {!child && roles.error && <ErrorLine error={roles.error} />}
       {start.error && <ErrorLine error={start.error} />}
     </section>

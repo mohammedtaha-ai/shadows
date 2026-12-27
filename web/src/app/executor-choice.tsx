@@ -1,6 +1,6 @@
 // One job: choosing a CLI, one model of its catalog and that model's effort. The task page and
 // the settings of who runs on what draw the same three menus.
-import { tr } from '@/i18n'
+import { said, tr } from '@/i18n'
 import { cn } from 'cn'
 import { modelGroups, plainModel } from '@/api/model-groups'
 import { Button } from '@/components/ui/button'
@@ -31,7 +31,7 @@ export function RunsOnFields({ label, value, state, pending, onChange }: {
           {choices.map(item => (
             <option key={item.kind} value={item.kind}
               disabled={!item.available || (item.kind === harness && unavailable)}>
-              {item.label}{!item.available && item.reason ? ` · ${item.reason}` : ''}
+              {item.label}{!item.available && item.reason ? ` · ${said(item.reason)}` : ''}
             </option>
           ))}
         </select>
@@ -58,13 +58,13 @@ export function RunsOnFields({ label, value, state, pending, onChange }: {
             {effort !== null && !efforts.some(item => item.id === effort) &&
               <option disabled value={effort}>{effort}</option>}
             {efforts.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
-              {item.label}{!item.enabled && item.reason ? ` · ${item.reason}` : ''}
+              {item.label}{!item.enabled && item.reason ? ` · ${said(item.reason)}` : ''}
             </option>)}
           </select>
         </label>
       )}
     </div>
-    {cli && !cli.available && cli.reason && <p className="text-xs text-muted-foreground">{cli.reason}</p>}
+    {cli && !cli.available && cli.reason && <p className="text-xs text-muted-foreground">{said(cli.reason)}</p>}
     {catalog.error && (unavailable ? <ErrorLine error={catalog.error} /> : (
       <div className="flex items-center gap-2 text-xs text-destructive-foreground">
         <span role="alert">{tr('common.couldNotReadSModels', { cli: cli?.label ?? harness })}</span>
