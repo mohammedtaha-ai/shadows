@@ -30,6 +30,11 @@ try{
     import * as api from './${file}'
     const family=process.argv[2]
     const call={
+      'json-equality':input=>{
+        const [left,right]=JSON.parse(input)
+        const compare=api.dequal??api.default
+        return compare(left,right)
+      },
       'svg-box':x=>{
         const {width,height}=api.default.calculate(Buffer.from('<svg viewBox="'+x+'"></svg>'))
         return width+'x'+height

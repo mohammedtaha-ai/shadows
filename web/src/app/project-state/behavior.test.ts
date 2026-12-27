@@ -1,5 +1,28 @@
 import { expect, it } from 'vitest'
 import { analyze, exercise, verifyReport, recommend } from './behavior'
+import { isDeepStrictEqual } from 'node:util'
+
+it('checks JSON equality in both directions, including distinct objects and reordered fields',()=>{
+ for(const source of [
+   'module.exports = function equal(a,b){return Object.keys(a).every(k=>equal(a[k],b[k]))}',
+   'function dequal(x,y) {return Object.keys(x).every(k=>dequal(x[k],y[k]))} exports.dequal = dequal',
+ ]){
+   expect(recommend(source)).toBe('json-equality')
+ }
+ expect(recommend('function equal(x,y) {return true}')).toBeUndefined()
+ expect(recommend('module.exports = function equal(a,b){return a===b}')).toBeUndefined()
+ expect(recommend('module.exports = function equal(a,b){return Object.keys(a).length===Object.keys(b).length}')).toBeUndefined()
+ const reference=exercise('json-equality',input=>{
+   const [a,b]=JSON.parse(String(input))
+   return isDeepStrictEqual(a,b)
+ })
+ expect(analyze(reference)).toMatchObject({mismatches:0,errors:0})
+ expect(reference.length).toBeGreaterThan(100)
+ for(const broken of [()=>true,()=>false,()=>1,()=>undefined]){
+   const result=analyze(exercise('json-equality',broken))
+   expect(result.mismatches+result.errors).toBeGreaterThan(0)
+ }
+})
 it('checks new contracts without silently counting an unsupported output as success',()=>{
  for(const [contract,signature] of [
    ['url','module.exports = encodeUrl'],

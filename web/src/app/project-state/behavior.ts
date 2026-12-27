@@ -1,4 +1,4 @@
-export const families=['count','stable','decimal','numeric','lines','duration','path','url','html','capital','literal','css-text','position','final-eol','occurrences','svg-box','suffix-range','events'] as const
+export const families=['count','stable','decimal','numeric','lines','duration','path','url','html','capital','literal','css-text','position','final-eol','occurrences','svg-box','suffix-range','events','json-equality'] as const
 export type Family=typeof families[number]
 type Input=number|string
 type Observation={expected:string;actual:string|null}
@@ -14,7 +14,26 @@ export function exercise(family:Family,call:(value:Input)=>unknown):Observation[
     try { rows.push({expected,actual:text(run())}) }
     catch { rows.push({expected,actual:null}) }
   }
-  if(family==='svg-box'){
+  if(family==='json-equality'){
+    // Each group contains equivalent JSON values. Parsing each pair gives
+    // separate objects even for diagonal tests. Include both argument orders.
+    const groups:unknown[][]=[
+      [null],[false],[0],['0'],[''],[[]],[{}],[[1,2]],[[2,1]],
+      [{a:1,b:[null,'عربي🙂']},{b:[null,'عربي🙂'],a:1}],
+      [{a:1,b:[null,'عربي']}],[{a:1,b:[null,'عربي🙂'],c:false}],
+      [{constructor:{name:'A'}}],[{constructor:{name:'B'}}],
+      [{valueOf:'text'}],[{toString:'text'}],[{hasOwnProperty:1}],
+    ]
+    for(const [i,left] of groups.entries())for(const [j,right] of groups.entries()){
+      for(const a of left)for(const b of right){
+        probe(String(i===j),()=>{
+          const equal=call(JSON.stringify([a,b]))
+          if(typeof equal!=='boolean')throw Error('Expected boolean')
+          return String(equal)
+        })
+      }
+    }
+  }else if(family==='svg-box'){
     // All separators encode the same viewBox. Keep a plain-space control.
     for(const sep of [' ','  ','\t','\n',',',', ',' , ','\t, ']){
       probe('32x18',()=>text(call(['0','0','32','18'].join(sep))))
@@ -148,6 +167,10 @@ export function analyze(input:unknown){
 
 export function recommend(text:string): Family | undefined {
   const signals: Family[]=[]
+  const comparator=/module\.exports\s*=\s*function\s+(equal|deepEqual)\s*\(\s*\w+\s*,\s*\w+\s*\)/.exec(text)?.[1]
+    ?? /exports\.(dequal)\s*=\s*dequal\b/.exec(text)?.[1]
+  if(comparator && text.includes('Object.keys(')
+    && (text.match(new RegExp('\\b'+comparator+'\\s*\\(', 'g'))?.length??0)>1) signals.push('json-equality')
   if(/module\.exports\s*=\s*\{[^}]*\bcalculate\b/.test(text)&&/viewBox/.test(text)&&/function parseViewbox\s*\(/i.test(text)) signals.push('svg-box')
   if(/module\.exports\s*=\s*rangeParser\b/.test(text)&&/function rangeParser\s*\(/.test(text)) signals.push('suffix-range')
   if(/function createParser\s*\(/.test(text)&&/export\s*\{[^}]*\bcreateParser\b/.test(text)&&/\bonEvent\b/.test(text)) signals.push('events')
