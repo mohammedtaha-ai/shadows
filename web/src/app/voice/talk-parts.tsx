@@ -30,7 +30,7 @@ export function TalkButton({ on, disabled = false, onCall, onStart, onStop }: {
 }) {
   const speech = useQuery(speechQuery)
   const openSettings = useOpenSettings()
-  const label = on ? tr('voice.endTheVoiceConversation') : 'Talk'
+  const label = on ? tr('voice.endTheVoiceConversation') : tr('voice.talk')
   const live = speech.data?.live?.key_set === true
   if (!live && !on && onStart === undefined && speech.data?.listen != null) return null
   return (

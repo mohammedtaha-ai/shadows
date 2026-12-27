@@ -367,7 +367,15 @@
     "structure-Laravel-about": "Las carpetas propias de Laravel: controladores ligeros, form requests, acciones y modelos Eloquent, con páginas React o vistas Blade.",
     "structure-React": "React",
     "structure-React-about": "Una aplicación React sobre un servidor que ya existe: rutas, funciones, un solo lugar que llama al servidor y componentes compartidos.",
-    "speech-local": "Servidor local"
+    "speech-local": "Servidor local",
+    "live-voice-Kore": "Firme y clara, mujer",
+    "live-voice-Aoede": "Ligera y relajada, mujer",
+    "live-voice-Leda": "Joven y alegre, mujer",
+    "live-voice-Sulafat": "Cálida y tranquila, mujer",
+    "live-voice-Achird": "Amable y cálida, hombre",
+    "live-voice-Puck": "Animada, hombre",
+    "live-voice-Charon": "Tranquila y experta, hombre",
+    "live-voice-Orus": "Firme y grave, hombre"
   },
   "commandPalette": {
     "goToAnything": "Ir a cualquier parte",

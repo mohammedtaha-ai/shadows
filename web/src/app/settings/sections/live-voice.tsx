@@ -1,5 +1,5 @@
 // One job: the live call's key and voice.
-import { tr } from '@/i18n'
+import { shipped, tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { chooseLiveVoice, type LiveVoice, removeLiveKey, setLiveKey, type Speech, speechQuery, testLive } from '@/api/speech'
@@ -53,7 +53,7 @@ export function LiveVoiceSettings({ live, select, onSpeech, onUnsavedChange }: {
       <label className="block space-y-1.5 text-sm">
         <span className="block font-medium">{tr('settings.voice')}</span>
         <select className={select} value={live.voice} disabled={choose.isPending} onChange={event => choose.mutate(event.target.value)}>
-          {live.voices.map(voice => <option key={voice.id} value={voice.id}>{voice.id}: {voice.description}</option>)}
+          {live.voices.map(voice => <option key={voice.id} value={voice.id}>{voice.id}: {shipped(`live-voice-${voice.id}`, voice.description)}</option>)}
         </select>
       </label>
       {[save.error, choose.error, forget.error].map((error, index) => error !== null && <ErrorLine key={index} error={error} />)}
