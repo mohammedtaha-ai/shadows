@@ -1,4 +1,4 @@
-export const families=['count','stable','decimal','numeric','lines','duration','path','url','html','capital','literal','css-text','position','final-eol','occurrences'] as const
+export const families=['count','stable','decimal','numeric','lines','duration','path','url','html','capital','literal','css-text','position','final-eol','occurrences','svg-box','suffix-range','events'] as const
 export type Family=typeof families[number]
 type Input=number|string
 type Observation={expected:string;actual:string|null}
@@ -14,7 +14,26 @@ export function exercise(family:Family,call:(value:Input)=>unknown):Observation[
     try { rows.push({expected,actual:text(run())}) }
     catch { rows.push({expected,actual:null}) }
   }
-  if(family==='capital'){
+  if(family==='svg-box'){
+    // All separators encode the same viewBox. Keep a plain-space control.
+    for(const sep of [' ','  ','\t','\n',',',', ',' , ','\t, ']){
+      probe('32x18',()=>text(call(['0','0','32','18'].join(sep))))
+    }
+  }else if(family==='suffix-range'){
+    // A nonempty suffix longer than the representation covers all its bytes.
+    for(const n of [1,2,7,8,9,16,128]){
+      probe(Math.max(0,8-n)+'-7',()=>text(call(n)))
+    }
+  }else if(family==='events'){
+    // Split at every UTF-16 boundary, including between CR and LF.
+    for(const br of ['\n','\r\n','\r']){
+      // A final CR can be buffered while waiting for LF. A comment resolves it.
+      const stream='data: first'+br+'data: مرحبا🙂'+br+br+':end\n'
+      for(let i=0;i<=stream.length;i++){
+        probe('first\nمرحبا🙂',()=>text(call(JSON.stringify([stream.slice(0,i),stream.slice(i)]))))
+      }
+    }
+  }else if(family==='capital'){
     // Single-letter words, including cased letters outside the BMP.
     for(const letter of ['a','b','é','π','д','𐐨','𐐩','𐑏','𞤢']){
       probe(letter.toUpperCase(),()=>text(call(letter)))
@@ -129,6 +148,9 @@ export function analyze(input:unknown){
 
 export function recommend(text:string): Family | undefined {
   const signals: Family[]=[]
+  if(/module\.exports\s*=\s*\{[^}]*\bcalculate\b/.test(text)&&/viewBox/.test(text)&&/function parseViewbox\s*\(/i.test(text)) signals.push('svg-box')
+  if(/module\.exports\s*=\s*rangeParser\b/.test(text)&&/function rangeParser\s*\(/.test(text)) signals.push('suffix-range')
+  if(/function createParser\s*\(/.test(text)&&/export\s*\{[^}]*\bcreateParser\b/.test(text)&&/\bonEvent\b/.test(text)) signals.push('events')
   if(/export function capitalCase\s*\(/.test(text)) signals.push('capital')
   if(/function createDedent\(/.test(text)&&/module\.exports\s*=\s*exports\.default/.test(text)) signals.push('literal')
   if(/function declarations\(/.test(text)&&/VALUE_REGEX/.test(text)&&/module\.exports\s*=\s*index\b/.test(text)) signals.push('css-text')

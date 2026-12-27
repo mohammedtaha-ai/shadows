@@ -21,7 +21,7 @@ if(!family)throw Error('No unique contract. Review the API before selecting a sp
 const digest=createHash('sha256').update(source).digest('hex')
 const dir=mkdtempSync(join(tmpdir(),'elon-probe-'))
 try{
-  const file=['lines','duration','capital','final-eol','occurrences'].includes(family)?'entry.mjs':'entry.cjs'
+  const file=['events','lines','duration','capital','final-eol','occurrences'].includes(family)?'entry.mjs':'entry.cjs'
   writeFileSync(join(dir,file),source)
   copyFileSync(modulePath,join(dir,'behavior.ts'))
   writeFileSync(join(dir,'run.mjs'),`
@@ -30,6 +30,22 @@ try{
     import * as api from './${file}'
     const family=process.argv[2]
     const call={
+      'svg-box':x=>{
+        const {width,height}=api.default.calculate(Buffer.from('<svg viewBox="'+x+'"></svg>'))
+        return width+'x'+height
+      },
+      'suffix-range':n=>{
+        const ranges=api.default(8,'bytes=-'+n)
+        if(ranges===-1||ranges===-2)return 'rejected'
+        if(!Array.isArray(ranges)||ranges.length!==1)throw Error()
+        return ranges[0].start+'-'+ranges[0].end
+      },
+      events:x=>{
+        const seen=[]
+        const parser=api.createParser({onEvent:event=>seen.push(event.data)})
+        for(const chunk of JSON.parse(x))parser.feed(chunk)
+        return seen.length===1?seen[0]:'wrong event count'
+      },
       capital:x=>api.capitalCase(x,{locale:false}),
       'final-eol':x=>api.default(x),
       occurrences:x=>String(api.ccount(x,'a')),

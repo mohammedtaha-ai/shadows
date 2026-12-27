@@ -44,6 +44,7 @@ shadows-agent = { path = "../shadows-agent" }
 test-support = ["core-db/test-support", "core-harness/test-support", "core-runtime/test-support", "core-threads/test-support"]
 
 [dev-dependencies]
+codebase = { path = "../codebase", features = ["test-support"] }
 core-design = { path = "../core-design", features = ["test-support"] }
 core-secrets = { path = "../core-secrets" }
 core-turns = { path = ".", features = ["test-support"] }

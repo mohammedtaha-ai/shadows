@@ -294,6 +294,50 @@ impl Report {
                 }
             };
             let nearby = &lines[i.saturating_sub(5)..=(i + 5).min(lines.len() - 1)];
+            // Match the binding being indexed, not an unrelated parse nearby.
+            if let Some((lhs, rhs)) = l.split_once('=') {
+                let binding = lhs.split_whitespace().last().unwrap_or_default();
+                if (rhs.contains(".split(' ')") || rhs.contains(".split(\" \")"))
+                    && !binding.is_empty()
+                {
+                    let access = format!("{binding}[");
+                    if lines.iter().skip(i + 1).take(7).any(|s| {
+                        s.contains(&access)
+                            && (s.contains("parseInt(")
+                                || s.contains("Number(")
+                                || s.contains("parseFloat("))
+                    }) {
+                        add(
+                            "SPACE_FIELDS",
+                            "Compare repeated spaces, tabs and permitted separators in numeric fields. Check for shifted indexes and NaN.",
+                        );
+                    }
+                }
+                if binding == "start"
+                    && (rhs.trim().starts_with("size - ") || rhs.trim().starts_with("length - "))
+                {
+                    let tail = &lines[i..(i + 24).min(lines.len())];
+                    if tail.iter().any(|s| s.contains("start < 0"))
+                        && !tail
+                            .iter()
+                            .any(|s| s.contains("start = Math.max(") || s.contains("start = 0"))
+                    {
+                        add(
+                            "SUFFIX_BOUND",
+                            "Check suffix lengths just below, equal to and above the available size. Verify whether the contract requires clipping.",
+                        );
+                    }
+                }
+            }
+            if l.contains("% 1000")
+                && (l.contains("* 1000") || l.contains("* 1e6") || l.contains("* 1_000_000"))
+                && !l.contains("% 1)")
+            {
+                add(
+                    "UNIT_PRECISION",
+                    "Round-trip large integer inputs near powers of two. Scaling before taking the remainder may create fractional units.",
+                );
+            }
             if (l.contains("[0]") || l.contains(".charAt(0)") || l.contains(".slice(0, 1)"))
                 && nearby
                     .iter()
@@ -307,11 +351,26 @@ impl Report {
                     "Check a cased non-BMP initial against Unicode code-point capitalization.",
                 );
             }
-            if l.contains(".indexOf(")
-                && l.contains(".length")
-                && nearby
-                    .iter()
-                    .any(|s| s.contains("while (") || s.contains("while("))
+            // The stride must actually refer to the search argument. On
+            // bundled lines a separate expression often reads another length.
+            if l.split(".indexOf(").skip(1).any(|rest| {
+                let Some((args, _)) = rest.split_once(')') else {
+                    return false;
+                };
+                let Some((needle, from)) = args.split_once(',') else {
+                    return false;
+                };
+                let needle = needle.trim();
+                !needle.is_empty()
+                    && needle
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'))
+                    && from
+                        .split(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '$' | '.'))
+                        .any(|token| token.strip_suffix(".length") == Some(needle))
+            }) && nearby
+                .iter()
+                .any(|s| s.contains("while (") || s.contains("while("))
             {
                 add(
                     "SEARCH_PROGRESS",
@@ -357,6 +416,12 @@ impl Report {
         ) {
             self.text_checks(&name, &lines);
         }
+        // A bundled copy still needs semantic checks. Only omit it from the
+        // similarity index so it cannot hide a pair of authored source files.
+        let header = &text.as_bytes()[..text.len().min(2048)];
+        let header = String::from_utf8_lossy(header).to_ascii_lowercase();
+        let bundled = (header.contains("generated") && header.contains("do not edit"))
+            || (header.contains("define.amd") && header.contains("factory"));
         let mut adjusted = None;
         let mut unadjusted = None;
         let mut inverse = None;
@@ -402,9 +467,13 @@ impl Report {
             {
                 stub.get_or_insert(i + 1);
             }
-            if repeated.is_none()
+            if !bundled
+                && repeated.is_none()
                 && line.len() > 18
                 && let Some(chunk) = lines.get(i..i + 10)
+                && !lines[i.saturating_sub(14)..=i]
+                    .iter()
+                    .any(|s| s.starts_with("var __extends = (this && this.__extends)"))
                 && chunk.iter().filter(|l| l.len() > 20).count() >= 7
                 && chunk
                     .iter()
@@ -528,6 +597,14 @@ mod tests {
             "control.js",
             "// upper(word[0]) + word.slice(1);\nreturn word.toUpperCase();",
         );
+        r.check(
+            "fixed.js",
+            "while (running) { let pos = text.indexOf('!') + suffix.length; }",
+        );
+        r.check(
+            "other.js",
+            "while (running) { pos = text.indexOf(key, pos + other.length); }",
+        );
         r.check("safe.dart", "a.difference(DateTime.utc(y,m,d)).inDays;");
         assert_eq!(r.leads.len(), 2);
         r.visit("private/missing.dart", None);
@@ -537,6 +614,55 @@ mod tests {
                 && message.contains("INCOMPLETE")
                 && !message.contains("private")
         );
+    }
+    #[test]
+    fn delimiter_and_scale_boundaries() {
+        let mut r = Report::default();
+        for (src, tag) in [
+            (
+                "const parts = box.split(' ');\nreturn parseInt(parts[2], 10)",
+                "SPACE_FIELDS",
+            ),
+            (
+                "const start = size - end;\nif (start < 0) continue;",
+                "SUFFIX_BOUND",
+            ),
+            (
+                "microseconds: Math.trunc(ms * 1000) % 1000,",
+                "UNIT_PRECISION",
+            ),
+        ] {
+            r.check("src/read.js", src);
+            assert!(r.leads.last().unwrap().contains(tag));
+        }
+        let count = r.leads.len();
+        r.check("src/ok.js", "const parts = box.split(' ');\nreturn parts.join(' ');\nconst start = Math.max(0, size - end);\nif (start < 0) continue;\nconst sub = (ms % 1) * 1000;");
+        assert_eq!(r.leads.len(), count);
+    }
+    #[test]
+    fn bundled_copies_do_not_mask_source_duplicates_or_other_checks() {
+        let block = (0..15)
+            .map(|i| format!("const result{i} = compute_value({i});"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut r = Report::default();
+        for header in [
+            "// This is a generated file. Do not edit.",
+            "(function (global, factory) {\nif (define.amd) define(factory)",
+        ] {
+            r.check(
+                "bundle.js",
+                &format!("{header}\n{block}\ntry {{ run() }} catch {{}}"),
+            );
+        }
+        r.check("original.js", &block);
+        assert_eq!(
+            r.leads.iter().filter(|l| l.contains("EMPTY_CATCH")).count(),
+            2
+        );
+        assert!(!r.leads.iter().any(|l| l.contains("similar")));
+        r.check("copy.js", &block);
+        assert!(r.leads.iter().any(|l| l.contains("similar")));
     }
     #[test]
     fn duplication() {

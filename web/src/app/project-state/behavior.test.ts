@@ -78,3 +78,17 @@ it('recognizes independent export contracts and exercises positive controls',()=
  }
  expect(recommend(checks[0][1]+checks[3][1])).toBeUndefined()
 })
+it('checks separators, suffix bounds and fragmented event streams with controls',()=>{
+ for(const [family,signature,good] of [
+   ['svg-box',"module.exports = {calculate}; function parseViewbox(){}; const attribute='viewBox'",()=> '32x18'],
+   ['suffix-range','module.exports = rangeParser; function rangeParser(size, str) {}',(n:number|string)=>Math.max(0,8-Number(n))+'-7'],
+   ['events','function createParser(config){}; export { createParser }; const onEvent = fn;',()=> 'first\nمرحبا🙂']
+ ] as const){
+   expect(recommend(signature)).toBe(family)
+   const result=analyze(exercise(family,good))
+   expect(result.total).toBeGreaterThan(4)
+   expect(result.errors+result.mismatches).toBe(0)
+   expect(analyze(exercise(family,()=> 'incorrect')).mismatches).toBe(result.total)
+   expect(analyze(exercise(family,()=>{throw Error()})).errors).toBe(result.total)
+ }
+})
