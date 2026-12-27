@@ -30,7 +30,7 @@ export function Shell() {
   const sidebar = useSidebarState()
   const previous = useRef(sidebar.shown)
   useEffect(() => {
-    if (!previous.current && sidebar.shown) document.querySelector<HTMLButtonElement>('#app-sidebar [aria-label="Hide sidebar"]')?.focus()
+    if (!previous.current && sidebar.shown) document.querySelector<HTMLButtonElement>('#app-sidebar [data-sidebar-toggle]')?.focus()
     previous.current = sidebar.shown
   }, [sidebar.shown])
   const [body, width] = useWidth()

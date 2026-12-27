@@ -2,6 +2,7 @@
 // rows, each opening alone to its command and result; a lone call is its own row,
 // and inside a turn box the run is the framed rows alone.
 
+import { Rich, tr } from '@/i18n'
 import { cn } from 'cn'
 import { useLocation } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -76,7 +77,7 @@ function ErrorText({ text, indent }: { text: string; indent: string }) {
           onClick={() => setAll(!all)}
           className="mt-1 text-xs font-medium text-accent-line underline underline-offset-2"
         >
-          {all ? 'Show less' : 'Show all'}
+          {all ? tr('conversation.showLess') : tr('conversation.showAll')}
         </button>
       )}
     </div>
@@ -87,16 +88,16 @@ function StatusMark({ step }: { step: ToolStep }) {
   if (running(step)) {
     return (
       <LoaderCircle
-        aria-label="Running"
+        aria-label={tr('conversation.running')}
         className="mt-px size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
       />
     )
   }
   if (step.status === 'failed') {
-    return <X aria-label="Failed" className="mt-px size-3.5 shrink-0 text-destructive" />
+    return <X aria-label={tr('conversation.failed')} className="mt-px size-3.5 shrink-0 text-destructive" />
   }
   if (step.status === 'stopped') {
-    return <Ban aria-label="Stopped" className="mt-px size-3.5 shrink-0 text-faint-foreground" />
+    return <Ban aria-label={tr('conversation.stopped')} className="mt-px size-3.5 shrink-0 text-faint-foreground" />
   }
   return <CheckCircle2 aria-hidden className="mt-px size-3.5 shrink-0 text-success/90" />
 }
@@ -115,7 +116,7 @@ function ToolDetail({ source, call, indent }: { source: ToolSource; call: string
   const body = (() => {
     if (detail.isPending) {
       return (
-        <div role="status" aria-label="Loading details" className="space-y-2">
+        <div role="status" aria-label={tr('conversation.loadingDetails')} className="space-y-2">
           <div className="h-10 animate-pulse rounded-md bg-muted/50 motion-reduce:animate-none" />
           <div className="h-16 animate-pulse rounded-md bg-muted/40 motion-reduce:animate-none" />
         </div>
@@ -123,29 +124,29 @@ function ToolDetail({ source, call, indent }: { source: ToolSource; call: string
     }
     if (detail.isError) return (
       <p className="text-xs text-destructive">
-        Could not read the details. <button type="button" className="underline" onClick={() => void detail.refetch()}>Retry</button>
+        <Rich text="conversation.couldNotReadTheDetailsRetry" parts={{ button: <button type="button" className="underline" onClick={() => void detail.refetch()} /> }} />
       </p>
     )
     const read = detail.data
     if (!read.available) {
-      return <p className="text-xs text-muted-foreground">Details are no longer available</p>
+      return <p className="text-xs text-muted-foreground">{tr('conversation.detailsAreNoLongerAvailable')}</p>
     }
     return (
       <>
         {read.input !== null && (
           <div>
-            <pre aria-label="Command" dir="auto" className={CODE}>{read.input}</pre>
-            {read.input_truncated && <p className="mt-1 text-xs text-warning">Command cut; showing its start.</p>}
+            <pre aria-label={tr('conversation.command')} dir="auto" className={CODE}>{read.input}</pre>
+            {read.input_truncated && <p className="mt-1 text-xs text-warning">{tr('conversation.commandCutShowingItsStart')}</p>}
           </div>
         )}
         {read.output === null ? (
-          <p className="text-xs text-muted-foreground">This call has no text output.</p>
+          <p className="text-xs text-muted-foreground">{tr('conversation.thisCallHasNoTextOutput')}</p>
         ) : (
           <div>
-            <pre aria-label="Output" dir="auto" className={cn(CODE, 'max-h-80')}>
-              {read.output || '(empty output)'}
+            <pre aria-label={tr('conversation.output')} dir="auto" className={cn(CODE, 'max-h-80')}>
+              {read.output || tr('conversation.emptyOutput')}
             </pre>
-            {read.output_truncated && <p className="mt-1 text-xs text-warning">Output cut; showing its start.</p>}
+            {read.output_truncated && <p className="mt-1 text-xs text-warning">{tr('conversation.outputCutShowingItsStart')}</p>}
           </div>
         )}
       </>
@@ -193,7 +194,7 @@ function StepLine({
           {line.counts}
         </span>
       )}
-      {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">failed</span>}
+      {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">{tr('conversation.failed2')}</span>}
       {time !== null && (
         <span className="ms-auto shrink-0 ps-2 font-mono text-2xs text-faint-foreground tabular-nums">
           {time}
@@ -214,7 +215,7 @@ function StepLine({
         <button
           type="button"
           aria-expanded={shown}
-          aria-label={drawable ? 'Show diff' : `${shown ? 'Hide' : 'Show'} details: ${line.text}`}
+          aria-label={drawable ? tr('conversation.showDiff') : (shown ? tr('conversation.hideDetails', { lineText: line.text }) : tr('conversation.showDetails', { lineText: line.text }))}
           onClick={() => setShown(!shown)}
           className={cn(headClass, 'cursor-pointer')}
         >
@@ -323,7 +324,7 @@ export const ToolGroup = memo(function ToolGroup({
             />
             {busy ? (
               <LoaderCircle
-                aria-label="Running"
+                aria-label={tr('conversation.running')}
                 className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
               />
             ) : (
@@ -332,7 +333,7 @@ export const ToolGroup = memo(function ToolGroup({
             <span dir="auto" className="font-medium text-foreground">
               {groupSummary(steps)}
             </span>
-            {failed > 0 && <span className="font-medium text-destructive">· {failed} failed</span>}
+            {failed > 0 && <span className="font-medium text-destructive">{tr('conversation.failed3', { failed })}</span>}
             {time !== null && (
               <span className="ms-auto rounded-full border border-border/70 bg-background/60 px-2 py-0.5 font-mono text-2xs text-muted-foreground tabular-nums">
                 {time}

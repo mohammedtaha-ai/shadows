@@ -1,4 +1,5 @@
 // One job: marks as the words an agent reads beside the picture.
+import { tr } from '@/i18n'
 import type { PageMark } from '@/desktop'
 
 export interface MarkedPage { readonly url: string; readonly title: string; readonly marks: readonly PageMark[] }
@@ -10,7 +11,7 @@ const plain = (text: string) => text.replace(/\s+/g, ' ').replaceAll('`', "'")
 
 /** What a chip calls the thing marked. */
 export function markName(mark: PageMark): string {
-  if (mark.kind !== 'element') return { pencil: 'Drawing', rectangle: 'Rectangle', text: 'Text' }[mark.kind]
+  if (mark.kind !== 'element') return { pencil: tr('pageMarks.drawing'), rectangle: tr('pageMarks.rectangle'), text: tr('pageMarks.text') }[mark.kind]
   return mark.name || mark.words.slice(0, 60) || mark.component?.names[0] || mark.role || mark.tag
 }
 

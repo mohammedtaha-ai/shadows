@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CircleCheck, LockKeyhole, Package } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -25,13 +26,13 @@ export type DetailProps = {
   chooser?: ReactNode
 }
 
-const KIND: Record<NativeItem['kind'], string> = { plugin: 'Plugin', skill: 'Skill', mcp: 'MCP server' }
-const SCOPE: Record<NativeItem['scope'], string> = { user: 'User', project: 'Project', local: 'Local', profile: 'Profile', unknown: 'Unknown' }
-const STATUS: Record<NativeItem['availability'], string> = { ready: 'Ready', setup_required: 'Needs setup', unknown: 'Unknown' }
+const KIND: Record<NativeItem['kind'], string> = { plugin: tr('extensions.plugin'), skill: tr('extensions.skill'), mcp: tr('extensions.mcpServer') }
+const SCOPE: Record<NativeItem['scope'], string> = { user: tr('extensions.user'), project: tr('extensions.project'), local: tr('extensions.local'), profile: tr('extensions.profile'), unknown: tr('extensions.unknown') }
+const STATUS: Record<NativeItem['availability'], string> = { ready: tr('extensions.ready'), setup_required: tr('extensions.needsSetup'), unknown: tr('extensions.unknown') }
 
 function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="sm" aria-label={`Back to ${label}`} onClick={onBack} className="mt-5 mb-3.5 -ml-2 text-xs text-muted-foreground">
+    <Button type="button" variant="ghost" size="sm" aria-label={tr('extensions.backTo', { label })} onClick={onBack} className="mt-5 mb-3.5 -ms-2 text-xs text-muted-foreground">
       <ArrowLeft aria-hidden className="size-3.5" />
       {label}
     </Button>
@@ -53,15 +54,15 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         <BackButton label={backLabel} onBack={onBack} />
         {chooser}
         {editor}
-        <section role="alert" aria-label="Extension unavailable" className="space-y-3">
-          <h2 className="text-sm font-medium">Extension unavailable</h2>
+        <section role="alert" aria-label={tr('extensions.extensionUnavailable')} className="space-y-3">
+          <h2 className="text-sm font-medium">{tr('extensions.extensionUnavailable')}</h2>
           <p className="text-xs text-muted-foreground">
-            Core could not read this extension. Back keeps your place in the list; Retry reads it again.
+            {tr('extensions.coreCouldNotReadThisExtensionBack')}
           </p>
           <ErrorLine error={detail.error} />
           <ChangeReview cli={cli} item={item} />
           <Button type="button" variant="outline" size="sm" disabled={detail.isFetching} onClick={() => { void detail.refetch() }}>
-            Retry
+            {tr('extensions.retry')}
           </Button>
         </section>
       </div>
@@ -71,7 +72,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
     return (
       <div className="space-y-4">
         <BackButton label={backLabel} onBack={onBack} />
-        <SkeletonContent label="Loading extension…" layout="rows" />
+        <SkeletonContent label={tr('extensions.loadingExtension')} layout="rows" />
       </div>
     )
   }
@@ -82,13 +83,13 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
   const servers = components.filter(component => component.kind === 'mcp')
   const others = components.filter(component => component.kind === 'plugin')
   const facts: [string, string][] = [
-    ['Command line', provider],
-    ['Source', shown.marketplace],
-    ...(shown.version != null ? [['Version', shown.version] as [string, string]] : []),
-    ['Scope', SCOPE[shown.scope]],
-    ['Status', shown.installed ? 'Installed' : 'Not installed'],
-    ['Availability', STATUS[shown.availability]],
-    ['Profile', profile_label],
+    [tr('extensions.commandLine'), provider],
+    [tr('extensions.source'), shown.marketplace],
+    ...(shown.version != null ? [[tr('extensions.version'), shown.version] as [string, string]] : []),
+    [tr('extensions.scope'), SCOPE[shown.scope]],
+    [tr('extensions.status'), shown.installed ? tr('extensions.installed2') : tr('extensions.notInstalled')],
+    [tr('extensions.availability'), STATUS[shown.availability]],
+    [tr('extensions.profile'), profile_label],
   ]
 
   return (
@@ -103,7 +104,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         {shown.installed && (
           <span className="inline-flex items-center gap-[5px] text-xs text-success">
             <CircleCheck aria-hidden className="size-4" />
-            Installed
+            {tr('extensions.installed2')}
           </span>
         )}
       </header>
@@ -113,11 +114,11 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         <div className="min-w-0 space-y-1">
           <p className="text-[13px] font-semibold">{provider} · {KIND[shown.kind]}</p>
           <p className="text-xs text-muted-foreground">
-            {shown.parent_key != null ? 'Included with a package. Updates follow it.' : `Installation and updates stay in ${provider}.`}
+            {shown.parent_key != null ? tr('extensions.includedWithAPackageUpdatesFollowIt') : tr('extensions.installationAndUpdatesStayIn', { provider })}
           </p>
           {shown.parent_key != null && (
             <Button type="button" variant="outline" size="sm" onClick={() => onOpen(shown.parent_key!)}>
-              Open the package
+              {tr('extensions.openThePackage')}
             </Button>
           )}
         </div>
@@ -131,7 +132,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
       <section className="flex gap-3 rounded-xl border border-border bg-card px-4 py-[15px]">
         <LockKeyhole aria-hidden className="mt-[3px] size-4 shrink-0 text-accent-line" />
         <div className="min-w-0 space-y-1">
-          <p className="text-[13px] font-semibold">Managed by {provider}</p>
+          <p className="text-[13px] font-semibold">{tr('extensions.managedBy', { provider })}</p>
           <p dir="auto" className="text-xs text-muted-foreground">{impact}</p>
         </div>
       </section>
@@ -150,20 +151,20 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
 
       {shown.kind === 'plugin' && (inventory === 'unknown'
         ? (
-          <section role="status" aria-label="Inventory unavailable" className="space-y-1">
-            <h2 className="text-sm font-medium">Inventory unavailable</h2>
+          <section role="status" aria-label={tr('extensions.inventoryUnavailable')} className="space-y-1">
+            <h2 className="text-sm font-medium">{tr('extensions.inventoryUnavailable')}</h2>
             <p className="text-xs text-muted-foreground">
-              {provider} did not list what this package includes, so Shadows shows no component list and offers no access for it.
+              {tr('extensions.didNotListWhatThisPackageIncludes', { provider })}
             </p>
           </section>
         )
         : components.length === 0
-          ? <p className="text-xs text-muted-foreground">This package includes no skills or MCP servers.</p>
+          ? <p className="text-xs text-muted-foreground">{tr('extensions.thisPackageIncludesNoSkillsOrMcp')}</p>
           : (
             <div className="space-y-5">
-              <ComponentList title="Included skills" items={skills} onOpen={onOpen} />
-              <ComponentList title="Included MCP servers" items={servers} onOpen={onOpen} />
-              <ComponentList title="Included packages" items={others} onOpen={onOpen} />
+              <ComponentList title={tr('extensions.includedSkills')} items={skills} onOpen={onOpen} />
+              <ComponentList title={tr('extensions.includedMcpServers')} items={servers} onOpen={onOpen} />
+              <ComponentList title={tr('extensions.includedPackages')} items={others} onOpen={onOpen} />
             </div>
           ))}
     </div>

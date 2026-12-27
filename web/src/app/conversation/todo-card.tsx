@@ -1,5 +1,6 @@
 // One job: an agent's task list drawn as a checklist.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { Circle, CircleCheck, LoaderCircle } from 'lucide-react'
 import type { TodoItem } from '@/stream'
@@ -32,7 +33,7 @@ export function TodoCard({ items }: { items: readonly TodoItem[] }) {
     <section data-todo-card className="surface-glow max-w-xl rounded-xl px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-xs font-semibold tracking-wide text-secondary-foreground">
-          Tasks · {done} of {items.length} done
+          {tr('conversation.tasksOfDone', { done, count: items.length })}
         </h3>
         <span className="font-mono text-xs font-semibold text-accent-line tabular-nums">
           {percent}%

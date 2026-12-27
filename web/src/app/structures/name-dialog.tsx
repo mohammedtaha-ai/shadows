@@ -1,4 +1,5 @@
 // One job: ask the name of a new or copied structure.
+import { tr } from '@/i18n'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,13 +26,13 @@ function Form({ title, about, initial, action, busy, error, onSubmit }: Omit<Par
   }
   return <form onSubmit={submit} className="grid gap-4">
     <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{about}</DialogDescription></DialogHeader>
-    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">Name
+    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">{tr('structures.name')}
       <Input autoFocus dir="auto" value={name} onChange={event => setName(event.target.value)} /></label>
-    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">What it is for
+    <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">{tr('structures.whatItIsFor')}
       <Input dir="auto" value={text} onChange={event => setText(event.target.value)} /></label>
     {error !== null && <ErrorLine error={error as Error} />}
     <DialogFooter>
-      <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+      <DialogClose render={<Button type="button" variant="outline" />}>{tr('structures.cancel')}</DialogClose>
       <Button type="submit" disabled={busy || name.trim() === ''}>{action}</Button>
     </DialogFooter>
   </form>

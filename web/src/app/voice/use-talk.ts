@@ -1,5 +1,6 @@
 // One job: a spoken conversation: hear the person, send what they said, say the
 // reply sentence by sentence as it arrives, and give way the moment they speak.
+import { tr } from '@/i18n'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { speechQuery, transcribe } from '@/api/speech'
@@ -126,7 +127,7 @@ export function useTalk(reply: HeardReply, send: (words: string) => boolean) {
         setBefore(latest.current.op)
         if (words === '') return setMic('listening')
         if (sender.current(words)) return setMic('sent')
-        setProblem('That could not be sent. Check the conversation below.')
+        setProblem(tr('voice.thatCouldNotBeSentCheckThe'))
         setMic('listening')
       } catch (error) {
         if (microphone.current !== open) return

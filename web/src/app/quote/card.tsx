@@ -1,4 +1,5 @@
 // One job: the card a quote is answered in.
+import { tr } from '@/i18n'
 import { ArrowUp, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useDictation } from '@/app/voice'
@@ -19,7 +20,7 @@ export function QuoteCard({ quote, anchor, record, onKeep, onClose }: {
   const dictation = useDictation(words => {
     setReply(now => (now.trim() === '' ? words : `${now.trimEnd()} ${words}`))
     field.current?.focus()
-  }, { sends: false, label: 'Speak your reply' })
+  }, { sends: false, label: tr('quote.speakYourReply') })
 
   const start = useRef(dictation.start)
   useEffect(() => {
@@ -46,7 +47,7 @@ export function QuoteCard({ quote, anchor, record, onKeep, onClose }: {
   }, [untouched])
 
   return (
-    <Floating anchor={anchor} role="dialog" aria-label={`Reply to ${quote.who}`} className="w-[min(23rem,calc(100vw-1rem))] p-2.5"
+    <Floating anchor={anchor} role="dialog" aria-label={tr('quote.replyTo', { who: quote.who })} className="w-[min(23rem,calc(100vw-1rem))] p-2.5"
       onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
         event.stopPropagation()
@@ -57,13 +58,13 @@ export function QuoteCard({ quote, anchor, record, onKeep, onClose }: {
           className="line-clamp-2 min-w-0 flex-1 border-s-2 border-accent-line/70 ps-2.5 text-start text-xs leading-5 text-muted-foreground [unicode-bidi:plaintext]">
           {quote.text}
         </blockquote>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Close" className="-me-1 -mt-1 text-muted-foreground" onClick={onClose}>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={tr('quote.close')} className="-me-1 -mt-1 text-muted-foreground" onClick={onClose}>
           <X aria-hidden />
         </Button>
       </div>
       {dictation.strip && <div className="mt-2">{dictation.strip}</div>}
       <div className="mt-2 flex items-end gap-1">
-        <textarea ref={field} dir="auto" rows={1} value={reply} aria-label={`Reply to ${quote.who}`} placeholder={`Reply to ${quote.who}`}
+        <textarea ref={field} dir="auto" rows={1} value={reply} aria-label={tr('quote.replyTo', { who: quote.who })} placeholder={tr('quote.replyTo', { who: quote.who })}
           className="field-sizing-content max-h-32 min-h-8 min-w-0 flex-1 resize-none self-center bg-transparent px-1.5 py-1 text-start text-sm outline-none placeholder:text-faint-foreground"
           onChange={event => setReply(event.target.value)}
           onKeyDown={event => {
@@ -72,7 +73,7 @@ export function QuoteCard({ quote, anchor, record, onKeep, onClose }: {
             onKeep(reply)
           }} />
         {dictation.button}
-        <Button type="button" size="icon" variant="ghost" aria-label="Keep reply" title="Keep reply" className="rounded-xl text-accent-line"
+        <Button type="button" size="icon" variant="ghost" aria-label={tr('quote.keepReply')} title={tr('quote.keepReply')} className="rounded-xl text-accent-line"
           onClick={() => onKeep(reply)}>
           <ArrowUp aria-hidden />
         </Button>

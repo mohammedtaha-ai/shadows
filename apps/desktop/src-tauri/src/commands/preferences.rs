@@ -37,3 +37,15 @@ pub async fn set_desktop_preferences(
     .await
     .map_err(|_| "desktop_preferences_save_failed".to_owned())?
 }
+/// The tray's words in the person's language, from the page that has its file.
+#[tauri::command]
+pub fn set_tray_texts(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
+    texts: crate::windows::tray::TrayTexts,
+) -> Result<(), String> {
+    main_only(&window)?;
+    crate::windows::tray::set_texts(&app, &desktop.companion(), texts)
+        .map_err(|_| "tray_texts_failed".into())
+}

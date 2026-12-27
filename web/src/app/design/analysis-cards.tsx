@@ -1,5 +1,6 @@
 // What the analysis chose and wrote: technologies with what they were chosen over, and the
 // business flows as steps.
+import { tr } from '@/i18n'
 import { Check, CircleCheck, Flag, TriangleAlert, User } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { AnalysisElement, ApprovalItem } from '@/api/design'
@@ -11,12 +12,12 @@ export interface Act { busy: boolean; approve: (items: ApprovalItem[]) => void }
 
 function ApproveElement({ element, busy, approve }: { element: AnalysisElement } & Act) {
   if (element.approved_at != null) {
-    return <span className="inline-flex shrink-0 items-center gap-1 text-xs text-success"><CircleCheck aria-hidden className="size-3.5" />Approved</span>
+    return <span className="inline-flex shrink-0 items-center gap-1 text-xs text-success"><CircleCheck aria-hidden className="size-3.5" />{tr('design.approved')}</span>
   }
   return (
-    <Button size="sm" variant="outline" disabled={busy} aria-label={`Approve ${element.content.name}`}
+    <Button size="sm" variant="outline" disabled={busy} aria-label={tr('design.approve2', { content: element.content.name })}
       onClick={() => approve([{ kind: 'element', id: element.id, revision: element.revision }])}>
-      <Check aria-hidden />Approve
+      <Check aria-hidden />{tr('design.approve')}
     </Button>
   )
 }
@@ -25,8 +26,8 @@ export function Technologies({ elements, ...act }: { elements: AnalysisElement[]
   const found = elements.flatMap(element => element.content.kind === 'technology' ? [{ element, tech: element.content }] : [])
   return (
     <div id="technologies" className="scroll-mt-4">
-      <Section title="Technologies" count={found.length}>
-        {found.length === 0 && <Nothing>None chosen yet. Ask the Planner to compare options for each part of the stack.</Nothing>}
+      <Section title={tr('design.technologies')} count={found.length}>
+        {found.length === 0 && <Nothing>{tr('design.noneChosenYetAskThePlannerTo')}</Nothing>}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {found.map(({ element, tech }) => (
             <li key={element.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
@@ -43,7 +44,7 @@ export function Technologies({ elements, ...act }: { elements: AnalysisElement[]
               {(tech.alternatives ?? []).length > 0 && (
                 <details className="text-xs">
                   <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                    Over {(tech.alternatives ?? []).map(other => other.name).join(', ')}
+                    {tr('design.over', { map: (tech.alternatives ?? []).map(other => other.name).join(', ') })}
                   </summary>
                   <ul className="mt-2 space-y-1.5 border-s border-border ps-3">
                     {(tech.alternatives ?? []).map(other => (
@@ -70,13 +71,13 @@ export function Flows({ elements, names, ...act }: { elements: AnalysisElement[]
   const list = (ids: string[] | undefined) => (ids ?? []).map(names)
   return (
     <div id="flows" className="scroll-mt-4">
-      <Section title="Business flows" count={found.length}>
-        {found.length === 0 && <Nothing>None written yet. Walk the Planner through what a user does, step by step.</Nothing>}
+      <Section title={tr('design.businessFlows')} count={found.length}>
+        {found.length === 0 && <Nothing>{tr('design.noneWrittenYetWalkThePlannerThrough')}</Nothing>}
         <ul className="space-y-3">
           {found.map(({ element, flow }) => {
             const rules = flow.rules ?? []
             const errors = flow.errors ?? []
-            const touches = ([['Screens', list(flow.screens)], ['Reads', list(flow.reads)], ['Writes', list(flow.writes)]] as const)
+            const touches = ([[tr('design.screens'), list(flow.screens)], [tr('design.reads'), list(flow.reads)], [tr('design.writes'), list(flow.writes)]] as const)
               .filter(([, items]) => items.length > 0)
             return (
               <li key={element.id} dir={directionOf(flow.name)} className="overflow-hidden rounded-xl border border-border bg-card">
@@ -91,7 +92,7 @@ export function Flows({ elements, names, ...act }: { elements: AnalysisElement[]
                   <ApproveElement element={element} {...act} />
                 </header>
                 <div className="grid gap-x-8 gap-y-5 p-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                  <ol aria-label="Steps">
+                  <ol aria-label={tr('design.steps')}>
                     {flow.steps.map((step, index) => (
                       <li key={index} dir="auto" className="relative flex gap-3 pb-3 text-sm last:pb-0">
                         {index < flow.steps.length - 1 && <span aria-hidden className="absolute start-3 top-6 bottom-0 w-px bg-border" />}
@@ -102,12 +103,12 @@ export function Flows({ elements, names, ...act }: { elements: AnalysisElement[]
                   </ol>
                   <div className="space-y-4">
                     {rules.length > 0 && (
-                      <Named title="Rules">
+                      <Named title={tr('design.rules')}>
                         {rules.map(rule => <li key={rule} dir="auto" className="flex gap-2"><Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-success" />{rule}</li>)}
                       </Named>
                     )}
                     {errors.length > 0 && (
-                      <Named title="When it fails">
+                      <Named title={tr('design.whenItFails')}>
                         {errors.map(error => (
                           <li key={error.when} dir="auto" className="flex gap-2">
                             <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />

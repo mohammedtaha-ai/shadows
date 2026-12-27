@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ExternalLink, Globe } from 'lucide-react'
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
@@ -15,13 +16,13 @@ export function BrowserElsewhere({ ask }: { ask?: string }) {
     }}>
       <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><Globe className="size-5" aria-hidden /></span>
       <div className="max-w-xs space-y-1">
-        <h3 className="text-sm font-medium">Pages open in a new tab here</h3>
-        <p className="text-xs text-muted-foreground">The built-in browser, beside the conversation, comes with the Shadows desktop app.</p>
+        <h3 className="text-sm font-medium">{tr('browser.pagesOpenInANewTabHere')}</h3>
+        <p className="text-xs text-muted-foreground">{tr('browser.theBuiltInBrowserBesideTheConversation')}</p>
       </div>
       <div className="flex w-full max-w-sm gap-2">
-        <Input aria-label="Address" dir="ltr" placeholder="localhost:5173 or a web address" value={text} onChange={event => setTyped(event.target.value)} />
+        <Input aria-label={tr('browser.address')} dir="ltr" placeholder={tr('browser.localhost5173OrAWebAddress')} value={text} onChange={event => setTyped(event.target.value)} />
         <a className={buttonVariants({ variant: 'default' })} href={address ?? undefined} aria-disabled={address === null}
-          target="_blank" rel="noreferrer noopener"><ExternalLink aria-hidden /> Open</a>
+          target="_blank" rel="noreferrer noopener"><ExternalLink aria-hidden /> {tr('browser.open')}</a>
       </div>
     </form>
   )

@@ -1,4 +1,5 @@
 // One job: the files this conversation edited, each opening to its edits.
+import { tr } from '@/i18n'
 import { ChevronRight, FileCode2 } from 'lucide-react'
 import type { DiffHunk } from '@/api/threads'
 import { ToolDiff } from './tool-diff'
@@ -6,7 +7,7 @@ import { ToolDiff } from './tool-diff'
 export interface FileEdits { readonly path: string; readonly added: number; readonly removed: number; readonly diff: readonly DiffHunk[] }
 
 export function SessionEdits({ edits }: { edits: readonly FileEdits[] }) {
-  if (edits.length === 0) return <p className="text-sm text-muted-foreground">No file edited in this conversation.</p>
+  if (edits.length === 0) return <p className="text-sm text-muted-foreground">{tr('conversation.noFileEditedInThisConversation')}</p>
   return (
     <ul className="space-y-1.5">
       {edits.map(file => <li key={file.path}>

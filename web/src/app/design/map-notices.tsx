@@ -1,4 +1,5 @@
 // One job: what about the project map waits for the person: proposals, drift, missing parts.
+import { Rich, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { mapProposalsQuery, stageQuery } from '@/api/design'
@@ -23,25 +24,25 @@ export function MapNotices({ projectId, whole }: {
   return (
     <>
       {!approved && !stage.isPending && !proposals.isPending && stage.error === null && proposals.error === null && (
-        <p className={card}>The first map comes from the Planner or an external agent. Ask for it in a conversation or from your agent.</p>
+        <p className={card}>{tr('design.theFirstMapComesFromThePlanner')}</p>
       )}
       {pending.length > 0 && (
         <aside role="status" className={card}>
-          <p className="font-medium">{pending.length} map {pending.length === 1 ? 'proposal awaits' : 'proposals await'} your approval</p>
+          <p className="font-medium">{tr('design.mapProposalsAwaitYourApproval', { count: pending.length })}</p>
           <ul className="text-muted-foreground">{[...counts].map(([threadId, count]) => <li key={threadId}>
             <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId }} className="hover:text-foreground hover:underline">
-              <bdi>{threads.data?.find(t => t.id === threadId)?.title ?? 'a conversation'}</bdi> · {count} pending</Link></li>)}</ul>
+              <Rich text="design.pendingFrom" values={{ title: threads.data?.find(t => t.id === threadId)?.title ?? tr('design.aConversation'), count }} parts={{ name: <bdi /> }} /></Link></li>)}</ul>
         </aside>
       )}
       <span className="pointer-events-auto empty:hidden"><WaitingLink projectId={projectId} kind="map" /></span>
       {(stage.data?.drift?.length ?? 0) > 0 && (
-        <aside aria-label="Map drift" className={card}>
-          <p className="font-medium">Drift</p>
+        <aside aria-label={tr('design.mapDrift')} className={card}>
+          <p className="font-medium">{tr('design.drift')}</p>
           <ul className="max-h-24 overflow-y-auto">{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul>
         </aside>
       )}
       {whole && stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && (
-        <p role="status" className={card}>The project’s structure also asks for a part of kind <strong className="font-medium">{stage.data.missing.join(', ')}</strong>, and there is none yet.</p>
+        <p role="status" className={card}><Rich text="design.theProjectsStructureAlsoAsksForA" values={{ missing: stage.data.missing.join(', ') }} parts={{ strong: <strong className="font-medium" /> }} /></p>
       )}
       {stage.error && <ErrorLine error={stage.error} />}{proposals.error && <ErrorLine error={proposals.error} />}
     </>

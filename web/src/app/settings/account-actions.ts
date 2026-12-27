@@ -1,21 +1,22 @@
+import { tr } from '@/i18n'
 import type { AuthAction, AuthView } from '@/desktop'
 
 type AccountAction = { action: AuthAction | 'cancel'; label: string; confirm?: string; danger?: boolean }
 
 export function accountView(auth: AuthView | null, busy: boolean, loggingIn: boolean): { message: string; actions: AccountAction[] } {
-  if (busy && loggingIn) return { message: 'Finish signing in in your browser.', actions: [{ action: 'cancel', label: 'Cancel sign-in' }] }
-  const check: AccountAction = { action: 'status', label: 'Check again' }
-  if (!auth) return { message: busy ? 'Checking your account…' : 'Your session could not be verified.', actions: [check] }
-  const login: AccountAction = { action: auth.hasEnrollment ? 'login' : 'enroll', label: 'Sign in' }
+  if (busy && loggingIn) return { message: tr('settings.finishSigningInInYourBrowser'), actions: [{ action: 'cancel', label: tr('settings.cancelSignIn') }] }
+  const check: AccountAction = { action: 'status', label: tr('settings.checkAgain') }
+  if (!auth) return { message: busy ? tr('settings.checkingYourAccount') : tr('settings.yourSessionCouldNotBeVerified'), actions: [check] }
+  const login: AccountAction = { action: auth.hasEnrollment ? 'login' : 'enroll', label: tr('settings.signIn2') }
   switch (auth.state) {
-    case 'signed_out': return { message: 'You are not signed in. Everything works on this machine.', actions: [login] }
-    case 'signed_in': return { message: 'Signed in', actions: [
-      { action: 'logout', label: 'Sign out' },
-      { action: 'logout_all', label: 'Sign out all sessions', confirm: 'Sign out all backend sessions for this account?' },
-      { action: 'revoke_device', label: 'Revoke this device', confirm: 'Revoke this device registration and its sessions?', danger: true },
+    case 'signed_out': return { message: tr('settings.youAreNotSignedInEverythingWorks'), actions: [login] }
+    case 'signed_in': return { message: tr('settings.signedIn'), actions: [
+      { action: 'logout', label: tr('settings.signOut') },
+      { action: 'logout_all', label: tr('settings.signOutAllSessions'), confirm: tr('settings.signOutAllBackendSessionsForThis') },
+      { action: 'revoke_device', label: tr('settings.revokeThisDevice'), confirm: tr('settings.revokeThisDeviceRegistrationAndItsSessions'), danger: true },
     ] }
-    case 'unavailable': return { message: 'The account server is unavailable. Your device stays registered.', actions: [check] }
-    case 'verification_refused': return { message: 'Your session could not be verified.', actions: [{ ...login, label: 'Sign in again' }, check] }
-    case 'device_revoked': return { message: 'This device was revoked.', actions: [{ action: 'enroll', label: 'Register this device again' }] }
+    case 'unavailable': return { message: tr('settings.theAccountServerIsUnavailableYourDevice'), actions: [check] }
+    case 'verification_refused': return { message: tr('settings.yourSessionCouldNotBeVerified'), actions: [{ ...login, label: tr('settings.signInAgain') }, check] }
+    case 'device_revoked': return { message: tr('settings.thisDeviceWasRevoked'), actions: [{ action: 'enroll', label: tr('settings.registerThisDeviceAgain') }] }
   }
 }

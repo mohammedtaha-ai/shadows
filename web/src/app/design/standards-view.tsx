@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // Only the project's additions are edited here; its structure is changed on the structure's own page.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -28,7 +29,7 @@ function same(a: Draft, b: Draft) { return JSON.stringify(a) === JSON.stringify(
 export function StandardsView({ projectId }: { projectId: string }) {
   const saved = useQuery(standardsQuery(projectId))
   return <>
-    {saved.isPending && <SkeletonContent label="Loading the project's additions…" layout="form" />}
+    {saved.isPending && <SkeletonContent label={tr('design.loadingTheProjectsAdditions')} layout="form" />}
     {saved.error !== null && <ErrorLine error={saved.error} />}
     {saved.data !== undefined && <Editor key={projectId} projectId={projectId} saved={saved.data} />}
   </>
@@ -62,38 +63,38 @@ function Editor({ projectId, saved }: { projectId: string; saved: EffectiveStand
     setDraft({ ...draft, rules: [...draft.rules, { id: `P${number}`, text: '', partsText: '' }] })
   }
   const dirty = JSON.stringify(contentOf(draft)) !== JSON.stringify(contentOf(draftOf(saved.additions?.content ?? empty)))
-  return <Section title="This project’s additions">
-    {draft.parts.length === 0 && draft.rules.length === 0 && <Nothing>Nothing added yet. Add a rule this project must keep, or a part kind of its own.</Nothing>}
+  return <Section title={tr('design.thisProjectsAdditions')}>
+    {draft.parts.length === 0 && draft.rules.length === 0 && <Nothing>{tr('design.nothingAddedYetAddARuleThis')}</Nothing>}
     {draft.parts.map((part, index) => <div key={index} className="space-y-2 rounded-xl border border-border bg-card p-4">
-      <label className="block space-y-1 text-sm"><span>Part name</span>
-        <input dir="auto" aria-label={`Part ${index + 1} name`} value={part.name} className={inputClass}
+      <label className="block space-y-1 text-sm"><span>{tr('design.partName')}</span>
+        <input dir="auto" aria-label={tr('design.partName2', { index: index + 1 })} value={part.name} className={inputClass}
           onChange={event => setDraft({ ...draft, parts: draft.parts.map((p, i) => i === index ? { ...p, name: event.target.value } : p) })} />
       </label>
-      <label className="block space-y-1 text-sm"><span>Owns</span>
-        <textarea dir="auto" aria-label={`Part ${index + 1} owns`} value={part.owns} className={inputClass}
+      <label className="block space-y-1 text-sm"><span>{tr('design.owns')}</span>
+        <textarea dir="auto" aria-label={tr('design.partOwns', { index: index + 1 })} value={part.owns} className={inputClass}
           onChange={event => setDraft({ ...draft, parts: draft.parts.map((p, i) => i === index ? { ...p, owns: event.target.value } : p) })} />
       </label>
-      <Button size="sm" variant="secondary" aria-label={`Remove part ${index + 1}`} onClick={() => setDraft({ ...draft, parts: draft.parts.filter((_, i) => i !== index) })}>Remove</Button>
+      <Button size="sm" variant="secondary" aria-label={tr('design.removePart', { index: index + 1 })} onClick={() => setDraft({ ...draft, parts: draft.parts.filter((_, i) => i !== index) })}>{tr('design.remove')}</Button>
     </div>)}
     {draft.rules.map((rule, index) => <div key={rule.id} className="space-y-2 rounded-xl border border-border bg-card p-4">
       <p className="text-sm"><bdi dir="auto">{rule.id}</bdi></p>
-      <label className="block space-y-1 text-sm"><span>Rule text</span>
-        <textarea dir="auto" aria-label={`Rule ${rule.id} text`} value={rule.text} className={inputClass}
+      <label className="block space-y-1 text-sm"><span>{tr('design.ruleText')}</span>
+        <textarea dir="auto" aria-label={tr('design.ruleText2', { ruleId: rule.id })} value={rule.text} className={inputClass}
           onChange={event => setDraft({ ...draft, rules: draft.rules.map((r, i) => i === index ? { ...r, text: event.target.value } : r) })} />
       </label>
-      <label className="block space-y-1 text-sm"><span>Parts (comma-separated; empty means all)</span>
-        <input dir="auto" aria-label={`Rule ${rule.id} parts`} value={rule.partsText} className={inputClass}
+      <label className="block space-y-1 text-sm"><span>{tr('design.partsCommaSeparatedEmptyMeansAll')}</span>
+        <input dir="auto" aria-label={tr('design.ruleParts', { ruleId: rule.id })} value={rule.partsText} className={inputClass}
           onChange={event => setDraft({ ...draft, rules: draft.rules.map((r, i) => i === index ? { ...r, partsText: event.target.value } : r) })} />
       </label>
-      <Button size="sm" variant="secondary" aria-label={`Remove rule ${rule.id}`} onClick={() => setDraft({ ...draft, rules: draft.rules.filter((_, i) => i !== index) })}>Remove</Button>
+      <Button size="sm" variant="secondary" aria-label={tr('design.removeRule', { ruleId: rule.id })} onClick={() => setDraft({ ...draft, rules: draft.rules.filter((_, i) => i !== index) })}>{tr('design.remove')}</Button>
     </div>)}
     <div className="flex gap-2">
-      <Button size="sm" variant="secondary" onClick={() => setDraft({ ...draft, parts: [...draft.parts, { name: '', owns: '' }] })}>Add part</Button>
-      <Button size="sm" variant="secondary" onClick={addRule}>Add rule</Button>
+      <Button size="sm" variant="secondary" onClick={() => setDraft({ ...draft, parts: [...draft.parts, { name: '', owns: '' }] })}>{tr('design.addPart')}</Button>
+      <Button size="sm" variant="secondary" onClick={addRule}>{tr('design.addRule')}</Button>
     </div>
     <div className="flex items-center gap-3">
-      <Button size="lg" onClick={submit} disabled={save.isPending || !dirty}>Save</Button>
-      <span className="text-xs text-muted-foreground">{saved.additions == null ? 'Not saved yet' : `version ${saved.additions.number}`}</span>
+      <Button size="lg" onClick={submit} disabled={save.isPending || !dirty}>{tr('design.save2')}</Button>
+      <span className="text-xs text-muted-foreground">{saved.additions == null ? tr('design.notSavedYet') : tr('design.version2', { number: saved.additions.number })}</span>
     </div>
     {save.error !== null && <ErrorLine error={save.error} />}
   </Section>

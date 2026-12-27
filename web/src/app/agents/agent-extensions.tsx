@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentExtensionsQuery, setAgentExtension, saveAgentExtensionAnswer } from '@/api/extensions'
@@ -12,10 +13,10 @@ export function AgentExtensions({ slug }: { slug: string }) {
   const openLibrary = useOpenLibrary()
   const client = useQueryClient()
   return (
-    <section role="group" aria-label="Capabilities" className="space-y-3">
-      <h2 className="font-medium">Capabilities</h2>
+    <section role="group" aria-label={tr('agents.capabilities')} className="space-y-3">
+      <h2 className="font-medium">{tr('agents.capabilities')}</h2>
       {state.isPending ? (
-        <SkeletonContent label="Loading capabilities…" />
+        <SkeletonContent label={tr('agents.loadingCapabilities')} />
       ) : state.error ? (
         <div className="space-y-3">
           <ErrorLine error={state.error} />
@@ -25,18 +26,18 @@ export function AgentExtensions({ slug }: { slug: string }) {
             disabled={state.isFetching}
             onClick={() => { void state.refetch() }}
           >
-            Retry capabilities
+            {tr('agents.retryCapabilities')}
           </Button>
         </div>
       ) : state.data.plugins.length + state.data.skills.length + state.data.mcp.length === 0 ? (
-        <p>No capabilities yet.</p>
+        <p>{tr('agents.noCapabilitiesYet')}</p>
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">Changes apply when the next conversation session opens.</p>
+          <p className="text-xs text-muted-foreground">{tr('agents.changesApplyWhenTheNextConversationSession')}</p>
           {(['skill', 'plugin', 'mcp'] as const).map(kind => (
             <div key={kind} className="space-y-3">
               <h3 className="text-sm text-muted-foreground">
-                {kind === 'skill' ? 'Skills' : kind === 'plugin' ? 'Plugins' : 'MCP tools'}
+                {kind === 'skill' ? tr('agents.skills') : kind === 'plugin' ? tr('agents.plugins') : tr('agents.mcpTools')}
               </h3>
               {(kind === 'plugin' ? state.data.plugins : kind === 'skill' ? state.data.skills : state.data.mcp).map(item => (
                 <SavingSwitch
@@ -58,7 +59,7 @@ export function AgentExtensions({ slug }: { slug: string }) {
           ))}
         </>
       )}
-      <Button type="button" variant="link" onClick={() => openLibrary()}>Add to library</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>{tr('agents.addToLibrary')}</Button>
     </section>
   )
 }

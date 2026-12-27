@@ -1,5 +1,6 @@
 // Compose the message box, its pickers and the delivery controls.
 
+import { tr } from '@/i18n'
 import { useSearch } from '@tanstack/react-router'
 import { Square } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
@@ -189,10 +190,10 @@ export function Composer({
     // No pickers without a session, and the effort picker waits, as it does
     // for the menu, until the session holds the chosen model.
     if (choices === null || settings === null) {
-      return setCarriedError(new Error('The session is not ready yet.'))
+      return setCarriedError(new Error(tr('conversation.sessionNotReady')))
     }
     if (command.setting === 'effort' && !effortsKnown(menuChoices ?? choices, settings.model)) {
-      return setCarriedError(new Error('Efforts are known once the session holds the chosen model.'))
+      return setCarriedError(new Error(tr('conversation.effortsKnownLater')))
     }
     setCarriedError(null)
     setPrompt('')
@@ -314,7 +315,7 @@ export function Composer({
           accept="image/*"
           multiple
           hidden
-          aria-label="Add photos"
+          aria-label={tr('conversation.addPhotos')}
           disabled={imageReason !== null || inFlight}
           onChange={e => { addImages(Array.from(e.target.files ?? [])); e.target.value = '' }}
         />
@@ -378,8 +379,8 @@ export function Composer({
                   submit()
                 }
               },
-              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : agentRole === 'ui_ux' ? 'Ask the Designer…' : 'Ask the Planner…',
-              'aria-label': 'Message',
+              placeholder: harness === AYLUL_HARNESS ? tr('conversation.askAylul') : agentRole === 'ui_ux' ? tr('conversation.askTheDesigner') : tr('conversation.askThePlanner'),
+              'aria-label': tr('conversation.message'),
             }}
           overlay={<>
             {menu !== null && (
@@ -402,7 +403,7 @@ export function Composer({
             <ComposerSendButton
               onClick={() => submit()}
               disabled={!canSend}
-              label={anchorRecovery === 'clear' ? 'Send without the anchor' : 'Send'}
+              label={anchorRecovery === 'clear' ? tr('conversation.sendWithoutTheAnchor') : tr('conversation.send')}
             />
           ) : (
             <Button
@@ -416,10 +417,10 @@ export function Composer({
             </Button>
           )}</>} />
         {stopped?.limit != null && running === null && (
-          <LimitNote cut={stopped.limit} model={stopped.invocation?.requested_model} account={`your ${harnessLabel} account`}>
+          <LimitNote cut={stopped.limit} model={stopped.invocation?.requested_model} account={tr('conversation.yourAccount2', { harnessLabel })}>
             {harness === 'claude-code' && (choices?.models.some(model => model.provider !== null)
-              ? <Button type="button" variant="outline" size="xs" onClick={() => setOpened('model')}>Go on with another model</Button>
-              : <Button type="button" variant="outline" size="xs" onClick={() => openSettings('providers')}>Add a provider</Button>)}
+              ? <Button type="button" variant="outline" size="xs" onClick={() => setOpened('model')}>{tr('conversation.goOnWithAnotherModel')}</Button>
+              : <Button type="button" variant="outline" size="xs" onClick={() => openSettings('providers')}>{tr('conversation.addAProvider')}</Button>)}
           </LimitNote>
         )}
         <ComposerBar
@@ -438,7 +439,7 @@ export function Composer({
           onOpened={setOpened}
           messageBox={messageBox}
           elsewhere={threadId !== null && harness === 'claude-code'
-            ? <OtherModel threadId={threadId} harness={harness} account={`Your ${harnessLabel} account`} /> : undefined}
+            ? <OtherModel threadId={threadId} harness={harness} account={tr('conversation.yourAccount', { harnessLabel })} /> : undefined}
           imageReason={imageReason}
           onPhotos={pickPhotos}
           onSlashCommands={() => {
@@ -455,7 +456,7 @@ export function Composer({
         {error !== null && <ErrorLine error={error} />}
         {anchorRecovery === 'set' && <Button variant="outline" size="sm"
           disabled={!canSend}
-          onClick={() => submit(true)}>Send without the anchor</Button>}
+          onClick={() => submit(true)}>{tr('conversation.sendWithoutTheAnchor')}</Button>}
         {companionProblem && (
           <p role="status" className="text-xs text-muted-foreground">{companionProblem}</p>
         )}

@@ -1,4 +1,5 @@
 // The project's identity shown as it looks: its colours, its type, and the directions to choose from.
+import { tr } from '@/i18n'
 import { Check, Moon, Sun } from 'lucide-react'
 import { type CSSProperties, useState } from 'react'
 import type { Identity, IdentityView } from '@/api/design'
@@ -20,9 +21,9 @@ export function IdentityBoard({ view, busy, onApprove }: {
   const hasDark = shown != null && Object.keys(shown.content.dark ?? {}).length > 0
   return (
     <div id="identity" className="scroll-mt-4">
-      <Section title="Identity">
+      <Section title={tr('design.identity')}>
         {shown == null
-          ? <Nothing>None yet. Ask the designer for two or three directions to compare.</Nothing>
+          ? <Nothing>{tr('design.noneYetAskTheDesignerForTwo')}</Nothing>
           : (
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
@@ -31,19 +32,19 @@ export function IdentityBoard({ view, busy, onApprove }: {
                     <Button key={version.version} size="sm" variant="ghost" aria-pressed={version.version === shown.version}
                       className={version.version === shown.version ? 'bg-card shadow-sm hover:bg-card' : 'text-muted-foreground'}
                       onClick={() => setChosen(version.version)}>
-                      <span dir="auto">{version.label || `Version ${version.version}`}</span>
-                      {version.version === view.current?.version && version.approved_at != null && ' · in use'}
+                      <span dir="auto">{version.label || tr('design.version', { version: version.version })}</span>
+                      {version.version === view.current?.version && version.approved_at != null && ` · ${tr('design.inUse')}`}
                     </Button>
                   ))}
                 </div>
                 <span className="flex-1" />
                 {hasDark && (
                   <Button size="sm" variant="ghost" onClick={() => setScheme(scheme === 'light' ? 'dark' : 'light')}>
-                    {scheme === 'light' ? <Moon aria-hidden /> : <Sun aria-hidden />}Show {scheme === 'light' ? 'dark' : 'light'}
+                    {scheme === 'light' ? <Moon aria-hidden /> : <Sun aria-hidden />}{scheme === 'light' ? tr('design.showDark') : tr('design.showLight')}
                   </Button>
                 )}
                 {(shown.approved_at == null || shown.version !== view.current?.version) && (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onApprove(shown.version)}><Check aria-hidden />Use this identity</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onApprove(shown.version)}><Check aria-hidden />{tr('design.useThisIdentity')}</Button>
                 )}
               </div>
               <Board identity={shown} scheme={hasDark ? scheme : 'light'} />
@@ -72,18 +73,18 @@ function Board({ identity, scheme }: { identity: Identity; scheme: Scheme }) {
   const line = `1px solid ${colour('border', '#c9ccd4')}`
   const arabic = fonts(type.arabic, type.latin)
   const facts = ([
-    ['Arabic font', type.arabic], ['Latin font', type.latin], ['Heading font', type.heading],
-    ['Text size', type.base_size == null ? undefined : `${type.base_size}px`],
-    ['Corner radius', content.radius == null ? undefined : `${content.radius}px`],
-    ['Spacing unit', content.spacing == null ? undefined : `${content.spacing}px`],
-    ['Density', content.density], ['Components', content.components],
+    [tr('design.arabicFont'), type.arabic], [tr('design.latinFont'), type.latin], [tr('design.headingFont'), type.heading],
+    [tr('design.textSize'), type.base_size == null ? undefined : `${type.base_size}px`],
+    [tr('design.cornerRadius'), content.radius == null ? undefined : `${content.radius}px`],
+    [tr('design.spacingUnit'), content.spacing == null ? undefined : `${content.spacing}px`],
+    [tr('design.density'), content.density], [tr('design.components'), content.components],
   ] as const).filter(([, value]) => value != null)
   return (
     <div>
       <div className="grid gap-6 p-5 sm:p-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]" style={{ background: colour('background', dark ? '#111318' : '#ffffff'), color: text, fontFamily: body }}>
         <div className="flex min-w-0 flex-col justify-center gap-4">
           <p aria-hidden className="flex items-baseline gap-5 text-6xl leading-none font-semibold" style={{ fontFamily: heading }}>
-            <span style={{ color: colour('primary', '#2f5bd7') }}>Aa</span>
+            <span style={{ color: colour('primary', '#2f5bd7') }}>{tr('design.aa')}</span>
             <span lang="ar" style={{ fontFamily: fonts(type.heading, type.arabic, type.latin) }}>أب</span>
           </p>
           <p className="text-3xl font-semibold text-start break-words" dir="auto" style={{ fontFamily: heading }}>{content.name}</p>
@@ -94,16 +95,16 @@ function Board({ identity, scheme }: { identity: Identity; scheme: Scheme }) {
             <p className="text-lg font-semibold" style={{ fontFamily: fonts(type.heading, type.arabic, type.latin) }}>بلاغ جديد من الموقع</p>
             <p className="text-sm" style={{ fontFamily: arabic, color: muted }}>أُرسل البلاغ رقم ١٢٤ وسيراجعه المشرف.</p>
           </div>
-          <div aria-hidden className="px-3 py-2 text-sm" style={{ border: line, borderRadius: radius, color: muted }}>Where is the problem?</div>
+          <div aria-hidden className="px-3 py-2 text-sm" style={{ border: line, borderRadius: radius, color: muted }}>{tr('design.whereIsTheProblem')}</div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="px-4 py-2 font-medium" style={primary}>Send report</span>
-            <span className="px-4 py-2" style={{ borderRadius: radius, border: line }}>Cancel</span>
+            <span className="px-4 py-2 font-medium" style={primary}>{tr('design.sendReport')}</span>
+            <span className="px-4 py-2" style={{ borderRadius: radius, border: line }}>{tr('design.cancel')}</span>
             {colours['accent'] !== undefined && <span aria-hidden className="ms-auto size-2.5 rounded-full" style={{ background: colours['accent'] }} />}
           </div>
         </div>
       </div>
       <div className="space-y-4 border-t border-border p-4">
-        <ul aria-label={`${scheme} colours`} className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
+        <ul aria-label={tr('design.colours', { scheme })} className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
           {Object.entries(colours).map(([role, value]) => (
             <li key={role} className="text-xs">
               <span aria-hidden className="mb-1.5 block h-12 rounded-lg border border-border" style={{ background: value }} />
@@ -116,7 +117,7 @@ function Board({ identity, scheme }: { identity: Identity; scheme: Scheme }) {
           <ul className="space-y-1 text-xs text-destructive-foreground">
             {low.map(pair => (
               <li key={`${pair.text}:${pair.background}`}>
-                {pair.text.replaceAll('_', ' ')} on {pair.background} is hard to read: {pair.ratio}:1, below 4.5:1
+                {tr('design.onIsHardToRead1Below', { pairText: pair.text.replaceAll('_', ' '), background: pair.background, ratio: pair.ratio })}
               </li>
             ))}
           </ul>
@@ -129,7 +130,7 @@ function Board({ identity, scheme }: { identity: Identity; scheme: Scheme }) {
           </dl>
         )}
         {(content.notes ?? '') !== '' && <p dir="auto" className="max-w-prose text-xs whitespace-pre-line">{content.notes}</p>}
-        <p className="text-2xs text-faint-foreground">A font shows here only when it is installed on this computer.</p>
+        <p className="text-2xs text-faint-foreground">{tr('design.aFontShowsHereOnlyWhenIt')}</p>
       </div>
     </div>
   )

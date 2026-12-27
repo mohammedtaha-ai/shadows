@@ -1,5 +1,6 @@
 // Own the selected images and their upload lifecycle.
 
+import { tr } from '@/i18n'
 import { useRef, useState } from 'react'
 import type { SessionChoices } from '@/api/sessions'
 import { uploadImages, retryImageUpload, type PendingImage } from './upload-images'
@@ -15,8 +16,8 @@ export function useImages(
   const filePicker = useRef<HTMLInputElement | null>(null)
   const [images, setImages] = useState<PendingImage[]>(initialImages)
   const imagesChanged = () => setImages(now => [...now])
-  const imageReason = choices === null ? 'The session is not ready yet.'
-    : !choices.capabilities.image ? choices.capabilities.image_reason ?? 'This session does not support images.' : null
+  const imageReason = choices === null ? tr('conversation.theSessionIsNotReadyYet')
+    : !choices.capabilities.image ? choices.capabilities.image_reason ?? tr('conversation.thisSessionDoesNotSupportImages') : null
   const add = (files: File[]) => {
     if (imageReason !== null) {
       refuse(new Error(imageReason))

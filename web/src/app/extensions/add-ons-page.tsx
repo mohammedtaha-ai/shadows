@@ -1,4 +1,5 @@
 // One job: the ready add-ons Shadows ships, switched on for each role of one project.
+import { Rich, tr, shipped } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -13,7 +14,7 @@ import { CopyButton } from '../copy-button'
 import { ErrorLine } from '../error-line'
 
 const route = getRouteApi('/extensions/add-ons')
-const ROLES: Record<AddOnRole, string> = { planner: 'Planner', designer: 'Designer', executor: 'Executors', aylul: 'AYLUL' }
+const ROLES: Record<AddOnRole, string> = { planner: tr('extensions.planner'), designer: tr('extensions.designer'), executor: tr('extensions.executors'), aylul: 'AYLUL' }
 
 export function AddOnsPage() {
   const { project: asked } = route.useSearch()
@@ -25,12 +26,12 @@ export function AddOnsPage() {
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
         <header className="space-y-3">
           <div className="space-y-1">
-            <h1 className="text-xl font-semibold tracking-tight">Add-ons</h1>
-            <p className="text-sm text-muted-foreground">Ready tools you switch on for a project’s agents. All are off until you do, and a conversation takes a change at its next message.</p>
+            <h1 className="text-xl font-semibold tracking-tight">{tr('extensions.addOns')}</h1>
+            <p className="text-sm text-muted-foreground">{tr('extensions.readyToolsYouSwitchOnForA')}</p>
           </div>
           {project !== undefined && (
-            <label className="flex items-center gap-2 text-sm">For
-              <select aria-label="Project" value={project.id}
+            <label className="flex items-center gap-2 text-sm">{tr('extensions.for')}
+              <select aria-label={tr('extensions.project')} value={project.id}
                 onChange={event => void navigate({ to: '/extensions/add-ons', search: { project: event.target.value }, replace: true })}
                 className="h-8 max-w-72 rounded-lg border border-input bg-input-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               >{projects.data?.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
@@ -38,7 +39,7 @@ export function AddOnsPage() {
           )}
         </header>
         {projects.isError && <ErrorLine error={projects.error} />}
-        {projects.data !== undefined && project === undefined && <p className="text-sm text-muted-foreground">Create a project first: add-ons belong to one.</p>}
+        {projects.data !== undefined && project === undefined && <p className="text-sm text-muted-foreground">{tr('extensions.createAProjectFirstAddOnsBelong')}</p>}
         {project !== undefined && <AddOns key={project.id} project={project} />}
       </div>
     </div>
@@ -47,7 +48,7 @@ export function AddOnsPage() {
 
 function AddOns({ project }: { project: Project }) {
   const addOns = useQuery(addOnsQuery(project.id))
-  if (addOns.isPending) return <SkeletonContent label="Reading add-ons…" layout="detail" />
+  if (addOns.isPending) return <SkeletonContent label={tr('extensions.readingAddOns')} layout="detail" />
   if (addOns.isError) return <ErrorLine error={addOns.error} onRetry={() => void addOns.refetch()} />
   return (
     <ul className="space-y-3">
@@ -72,29 +73,29 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
   const shown = save.isPending ? save.variables : { roles: addOn.roles, settings }
   const on = shown.roles.length > 0
   return (
-    <li className="surface-panel space-y-3 rounded-xl p-4" aria-label={addOn.name}>
+    <li className="surface-panel space-y-3 rounded-xl p-4" aria-label={shipped(addOn.id, addOn.name)}>
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-sm font-medium">{addOn.name}</h2>
+          <h2 className="text-sm font-medium">{shipped(addOn.id, addOn.name)}</h2>
           <a href={addOn.source} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 hover:underline">
-            {addOn.license}<ArrowUpRight aria-label="Source, opens in a new tab" className="size-3" /></a>
-          {addOn.installs_on_machine && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><HardDriveDownload aria-hidden className="size-3" />Installs on this machine</span>}
-          {addOn.asks && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><Hand aria-hidden className="size-3" />Asks you at each use</span>}
+            {addOn.license}<ArrowUpRight aria-label={tr('extensions.sourceOpensInANewTab')} className="size-3" /></a>
+          {addOn.installs_on_machine && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><HardDriveDownload aria-hidden className="size-3" />{tr('extensions.installsOnThisMachine')}</span>}
+          {addOn.asks && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><Hand aria-hidden className="size-3" />{tr('extensions.asksYouAtEachUse')}</span>}
         </div>
-        <p className="text-xs text-muted-foreground">{addOn.gives}</p>
+        <p dir="auto" className="text-lead text-xs text-muted-foreground">{shipped(`${addOn.id}-about`, addOn.gives)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {roles.map(role => (
           <label key={role} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" role="switch" aria-label={`${addOn.name} for ${ROLES[role]}`} disabled={save.isPending}
+            <input type="checkbox" role="switch" aria-label={tr('extensions.for2', { addOn: shipped(addOn.id, addOn.name), ROLES: ROLES[role] })} disabled={save.isPending}
               checked={shown.roles.includes(role)} onChange={event => save.mutate({ settings,
                 roles: event.target.checked ? [...addOn.roles, role] : addOn.roles.filter(held => held !== role) })} />
             <span className={cn(!addOn.suits.includes(role) && !shown.roles.includes(role) && 'text-muted-foreground')}
-              title={addOn.suits.includes(role) ? undefined : 'Possible, but made for another role'}>{ROLES[role]}</span>
+              title={addOn.suits.includes(role) ? undefined : tr('extensions.possibleButMadeForAnotherRole')}>{ROLES[role]}</span>
           </label>
         ))}
         {on && addOn.settings.map(setting => (
-          <label key={setting.id} className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          <label key={setting.id} className="ms-auto flex items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" disabled={save.isPending} checked={shown.settings[setting.id] ?? setting.on}
               onChange={event => save.mutate({ roles: addOn.roles, settings: { ...settings, [setting.id]: event.target.checked } })} />
             {setting.label}
@@ -104,7 +105,7 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
       {save.error && <ErrorLine error={save.error} />}
       {addOn.missing.map(need => (
         <div key={need.program} className={cn('space-y-1 rounded-lg border border-border p-2.5 text-xs', on && 'border-warning')}>
-          <p>This computer lacks <code className="font-mono">{need.program}</code>.{on && ' Until you install it, the agents are told so and go on without this.'}</p>
+          <p><Rich text="extensions.lacksProgram" values={{ program: need.program }} parts={{ code: <code className="font-mono" /> }} />{on && ` ${tr('extensions.untilInstalled')}`}</p>
           <div className="flex items-center gap-2" dir="ltr">
             <code className="min-w-0 flex-1 break-all font-mono text-muted-foreground">{need.install}</code>
             <CopyButton text={need.install} size="icon-xs" />
@@ -114,8 +115,7 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
       {on && addOn.secrets.map(secret => {
         const set = environment.data?.secrets.some(held => held.name === secret.name)
         return <p key={secret.name} className="text-xs text-muted-foreground">
-          <code className="font-mono">{secret.name}</code> {set ? 'is set.' : <>is not set. {secret.about}{' '}
-            <Link to="/projects/$projectId/settings" params={{ projectId: project.id }} search={{ section: 'environment' }} className="text-primary underline-offset-4 hover:underline">Set it in Environment</Link></>}
+          <code className="font-mono">{secret.name}</code> {set ? tr('extensions.isSet') : <><Rich text="extensions.isNotSetSetItInEnvironment" values={{ about: secret.about }} parts={{ link: <Link to="/projects/$projectId/settings" params={{ projectId: project.id }} search={{ section: 'environment' }} className="text-primary underline-offset-4 hover:underline" /> }} /></>}
         </p>
       })}
       {on && <p className="truncate font-mono text-xs text-faint-foreground" dir="ltr" title={addOn.command}>{addOn.command}</p>}

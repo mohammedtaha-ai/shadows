@@ -4,6 +4,7 @@
 // it on the session at once and its answer carries them; until
 // then the effort menu is disabled, the effort stays and Send waits.
 
+import { tr } from '@/i18n'
 import type { Choice, SessionChoices, TurnSettings } from '@/api/sessions'
 
 /** The session's current values, except a mode that is disabled moves to the
@@ -29,7 +30,7 @@ export function modeNote(prev: TurnSettings, next: SessionChoices): string | nul
   const model = labelOf(next.models, next.current.model)
   const from = labelOf(next.modes, prev.mode)
   const to = labelOf(next.modes, next.current.mode)
-  return `${model} does not offer ${from}; switched to ${to}`
+  return tr('conversation.doesNotOfferSwitchedTo', { model, from, to })
 }
 
 /** A turn can start with `s`: its mode is offered and enabled. False when no
@@ -85,6 +86,6 @@ function usableMode(c: SessionChoices, mode: string): string {
 }
 
 export function labelOf(choices: readonly Choice[], id: string | null): string {
-  if (id === null) return 'None'
+  if (id === null) return tr('conversation.none')
   return choices.find((c) => c.id === id)?.label ?? id
 }

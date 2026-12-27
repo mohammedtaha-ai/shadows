@@ -1,5 +1,6 @@
 // One job: a call's sound: the microphone as pieces to send, and the voice's pieces played in
 // order until the person speaks over them.
+import { tr } from '@/i18n'
 import { microphoneError } from '@/app/voice'
 import capture from './capture.worklet.js?url&no-inline'
 
@@ -16,7 +17,7 @@ function loudness(analyser: AnalyserNode, samples: Float32Array<ArrayBuffer>): n
 async function microphone(): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  }).catch((error: unknown) => { throw microphoneError(error, 'call again') })
+  }).catch((error: unknown) => { throw microphoneError(error, 'call') })
 }
 
 export class Sound {
@@ -80,7 +81,7 @@ export class Sound {
    * where the browser slows every timer. `onLost` says no microphone is left. */
   static async open(onPiece: (pcm: string) => void, onTick: () => void, onLost: () => void): Promise<Sound> {
     if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') {
-      throw new Error('This window cannot use the microphone. Open Shadows on this machine or over https.')
+      throw new Error(tr('live.windowHasNoMicrophone'))
     }
     // Made before anything is awaited, while the person's press still allows sound.
     const context = new AudioContext()

@@ -1,5 +1,6 @@
 // One job: finding a node by its name.
 
+import { tr } from '@/i18n'
 import { Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { kindLabel, search, type Model } from './model'
@@ -35,9 +36,9 @@ export function Finder({ model, onPick }: { model: Model; onPick: (id: string) =
 
   return (
     <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-faint-foreground" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 start-2.5 z-10 size-3.5 -translate-y-1/2 text-faint-foreground" />
       <input
-        ref={input} type="search" dir="auto" value={query} placeholder="Find anything…" aria-label="Find in the galaxy"
+        ref={input} type="search" dir="auto" value={query} placeholder={tr('galaxy.findAnything')} aria-label={tr('galaxy.findInTheGalaxy')}
         role="combobox" aria-expanded={shown} aria-controls={list} aria-autocomplete="list"
         aria-activedescendant={shown && found[at] ? `${list}-${at}` : undefined}
         onChange={e => { setQuery(e.target.value); setOpen(true); setAt(0) }}
@@ -49,11 +50,11 @@ export function Finder({ model, onPick }: { model: Model; onPick: (id: string) =
           else if (e.key === 'Enter' && found[at]) pick(found[at].id)
           else if (e.key === 'Escape') { e.stopPropagation(); setQuery(''); input.current?.blur() }
         }}
-        className="h-8 w-full rounded-xl border border-border bg-card/80 pr-2 pl-8 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-8 w-full rounded-xl border border-border bg-card/80 pe-2 ps-8 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {shown && (
-        <ul id={list} role="listbox" className="surface-panel absolute top-full right-0 z-30 mt-1 w-full min-w-64 rounded-xl p-1 text-xs">
-          {found.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">Nothing has that name.</li>}
+        <ul id={list} role="listbox" className="surface-panel absolute top-full end-0 z-30 mt-1 w-full min-w-64 rounded-xl p-1 text-xs">
+          {found.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">{tr('galaxy.nothingHasThatName')}</li>}
           {found.map((node, i) => (
             <li key={node.id} id={`${list}-${i}`} role="option" aria-selected={i === at}
               onMouseDown={e => { e.preventDefault(); pick(node.id) }} onMouseEnter={() => setAt(i)}

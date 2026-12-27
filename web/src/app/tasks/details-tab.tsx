@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { PlanDelivery, PlanTask } from '@/api/workflows'
 import type { ReactNode } from 'react'
@@ -18,7 +19,7 @@ function Paths({ name, paths, scopes, projectId, titles }: {
   return (
     <section className="space-y-1.5">
       <h4 className="text-xs font-medium text-muted-foreground">{name}</h4>
-      {paths.length === 0 ? <p className="text-xs text-faint-foreground">None</p> : (
+      {paths.length === 0 ? <p className="text-xs text-faint-foreground">{tr('tasks.none')}</p> : (
         <ul className="space-y-1">
           {paths.map((p) => {
             const owners = scopes?.find((s) => s.path === p)?.owners
@@ -26,10 +27,10 @@ function Paths({ name, paths, scopes, projectId, titles }: {
               <li key={p} className="text-xs">
                 <span className="font-mono break-all">{p}</span>
                 {owners !== undefined && (owners.length === 0
-                  ? <span className="ml-2 text-faint-foreground">unmapped</span>
+                  ? <span className="ms-2 text-faint-foreground">{tr('tasks.unmapped')}</span>
                   : owners.map((o) => (
                     <Link key={o.part_id} to="/projects/$projectId/galaxy" params={{ projectId }}
-                      search={{ view: '2d', in: `part:${o.part_id}`, node: `part:${o.part_id}` }} dir="auto" className="ml-2 underline">
+                      search={{ view: '2d', in: `part:${o.part_id}`, node: `part:${o.part_id}` }} dir="auto" className="ms-2 underline">
                       {titles.get(o.part_id) ?? o.part_id}
                     </Link>
                   )))}
@@ -56,14 +57,14 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
       <div className="min-w-0 space-y-4">
         <section className={card}>
           <div className="flex items-center justify-between gap-3">
-            <Heading name="Goal" />
+            <Heading name={tr('tasks.goal')} />
             <Link to="/projects/$projectId/new" params={{ projectId }} className="shrink-0 text-xs text-accent-line hover:underline"
-              search={{ role: 'ui_ux', workflow_id: workflowId, version: Number(version), task: task.number }}>Design screens</Link>
+              search={{ role: 'ui_ux', workflow_id: workflowId, version: Number(version), task: task.number }}>{tr('tasks.designScreens')}</Link>
           </div>
           <p dir="auto" className="text-muted-foreground">{task.goal}</p>
         </section>
         <section className={card}>
-          <Heading name="Acceptance" />
+          <Heading name={tr('tasks.acceptance2')} />
           <ol className="space-y-1.5">
             {task.acceptance.map((item) => <li key={item.number} dir="auto" className="flex gap-2">
               <span className="w-4 shrink-0 font-mono text-2xs text-faint-foreground">{item.number}.</span> <span>{item.text}</span>
@@ -72,7 +73,7 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
         </section>
         {!!task.contract?.steps?.length && (
           <section className={card}>
-            <Heading name="Implementation steps" />
+            <Heading name={tr('tasks.implementationSteps')} />
             <ol className="ms-4 list-decimal space-y-1 marker:text-muted-foreground">
               {task.contract.steps.map((step, index) => <li key={index} dir="auto">{step}</li>)}
             </ol>
@@ -82,8 +83,8 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
       </div>
       <div className="min-w-0 space-y-4">
         {delivery != null && delivery.outcomes.length > 0 && (
-          <section className={card} aria-label="Outcomes served">
-            <Heading name="Outcomes" />
+          <section className={card} aria-label={tr('tasks.outcomesServed')}>
+            <Heading name={tr('tasks.outcomes')} />
             <ul className="space-y-1">
               {delivery.outcomes.map((o) => (
                 <li key={o.outcome_id} className="text-xs">
@@ -95,9 +96,9 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
           </section>
         )}
         <section className={card}>
-          <Heading name="Files" />
-          <Paths name="Writes" paths={task.writes} scopes={owned?.writes} projectId={projectId} titles={titles} />
-          <Paths name="Reads" paths={task.reads} scopes={owned?.reads} projectId={projectId} titles={titles} />
+          <Heading name={tr('tasks.filesList')} />
+          <Paths name={tr('tasks.writesList')} paths={task.writes} scopes={owned?.writes} projectId={projectId} titles={titles} />
+          <Paths name={tr('tasks.readsList')} paths={task.reads} scopes={owned?.reads} projectId={projectId} titles={titles} />
         </section>
         <div className="rounded-xl border border-border bg-card p-4 empty:hidden">{executor}</div>
       </div>

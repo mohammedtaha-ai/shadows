@@ -1,4 +1,5 @@
 
+import { tr } from '@/i18n'
 import { useEffect, useRef } from 'react'
 import type { SlashCommand } from '@/stream'
 
@@ -20,10 +21,10 @@ export function SlashMenu({
   }, [highlighted])
   const current = items[highlighted]
   return (
-    <div className="absolute right-0 bottom-full left-0 pointer-events-none mb-2 flex items-start gap-2 *:pointer-events-auto">
+    <div className="absolute end-0 bottom-full start-0 pointer-events-none mb-2 flex items-start gap-2 *:pointer-events-auto">
       <ul
         role="listbox"
-        aria-label="Commands"
+        aria-label={tr('conversation.commands')}
         dir="ltr"
         className="max-h-80 w-72 max-w-[60%] shrink-0 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-sm shadow-md"
       >

@@ -1,3 +1,4 @@
+import { Rich, tr, word } from '@/i18n'
 import { DesignTargets } from './design-targets'
 import { intakeQuery } from '@/api/intake'
 import { IntakeOffer } from '../intake/offer'
@@ -47,10 +48,10 @@ export function AgentDraftRoute() {
   const providers = useQuery(providersQuery)
   const error = workspace.error ?? providers.error
   if (error) return <ErrorLine error={error} />
-  if (workspace.data === undefined || providers.data === undefined) return <SkeletonContent label="Loading agent…" layout="conversation" className="p-8" />
+  if (workspace.data === undefined || providers.data === undefined) return <SkeletonContent label={tr('conversation.loadingAgent')} layout="conversation" className="p-8" />
   const agent = workspace.data.agents.find(a => a.slug === slug)
   const provider = providers.data.find(p => p.slug === agent?.provider)
-  if (agent === undefined || provider === undefined) return <p className="p-8">Agent not found.</p>
+  if (agent === undefined || provider === undefined) return <p className="p-8">{tr('conversation.agentNotFound')}</p>
   return <Draft key={slug} projectId={workspace.data.project_id} profile={slug}
     provider={provider} defaultModel={agent.default_model} agentName={agent.name} />
 }
@@ -107,14 +108,14 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   const changed = !!screen_id && !!exact && exact.screen.revision !== screen_revision
   const initial = exact?.eligible && !changed ? [{ screen: exact.screen, task: binding }] : []
   const targets = selection ?? initial
-  const problem = role !== 'ui_ux' ? undefined : initialDesign?.invalidDesign ? 'Incomplete design link.'
+  const problem = role !== 'ui_ux' ? undefined : initialDesign?.invalidDesign ? tr('conversation.incompleteDesignLink')
     : !scoped ? undefined
-    : source.isPending ? 'Checking the original screen and task…'
-    : source.error ? 'Could not verify the design link.'
-    : changed ? 'Screen revision changed. Open the current screen to review it.'
-    : !matches.length ? 'No matching screen was found for this revision or task.'
-    : exact && !exact.eligible ? exact.reason ?? 'Ask the Planner for a matching task.'
-    : !targets.length ? 'Choose screens for this task before sending.'
+    : source.isPending ? tr('conversation.checkingTheOriginalScreenAndTask')
+    : source.error ? tr('conversation.couldNotVerifyTheDesignLink')
+    : changed ? tr('conversation.screenRevisionChangedOpenTheCurrentScreen')
+    : !matches.length ? tr('conversation.noMatchingScreenWasFoundForThis')
+    : exact && !exact.eligible ? exact.reason ?? tr('conversation.askThePlannerForAMatchingTask')
+    : !targets.length ? tr('conversation.chooseScreensForThisTaskBeforeSending')
     : undefined
   const place = `new.${profile ?? projectId}${initialDesign === undefined ? '' : JSON.stringify(initialDesign)}`
   const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets, () => forgetUnsent(place))
@@ -122,7 +123,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   function chooseRole(next: string) {
     if (role === next) return
     if (next !== 'planner' && (planId || anchor)) {
-      if (!window.confirm('Leave the Planner selection? Your message will stay in this draft.')) return
+      if (!window.confirm(tr('conversation.leaveThePlannerSelectionYourMessageWill'))) return
       void navigate({ to: '/projects/$projectId/new', params: { projectId }, search: {}, replace: true })
     }
     setEditing(false)
@@ -159,11 +160,11 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
             {projectDraft ? <RoleIcon {...roleAppearance(roles.data, role)} size={20} /> : <Code2 aria-hidden className="size-4 text-accent-line" />}
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">New conversation</h1>
+            <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">{tr('conversation.newConversation')}</h1>
             {harness !== AYLUL_HARNESS && <StageChip projectId={projectId} />}
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{agentName ?? project?.name ?? '…'}</bdi>
-              {projectDraft ? ' · ' + (meta?.label ?? role) : null}
+              {projectDraft ? ' · ' + word(meta?.label ?? role) : null}
             </p>
           </div>
         </div>
@@ -175,16 +176,16 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       {projectDraft && role === 'ui_ux' && <>
         <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} onEditing={setEditing} filters={filters} />
         {problem && <div role="status" className="px-4 py-2 text-xs">{problem}{' '}
-          {exact?.built_revision != null && <span>Current r{exact.screen.revision} · Implemented r{exact.built_revision} {exact.behind && '· Needs update'} </span>}
-          {source.error && <button className="underline" onClick={() => void source.refetch()}>Retry</button>}
-          <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>
+          {exact?.built_revision != null && <span>{tr('conversation.screenNow', { revision: exact.screen.revision })} · {tr('conversation.screenBuilt', { revision: exact.built_revision })} {exact.behind && tr('conversation.needsUpdate')} </span>}
+          {source.error && <button className="underline" onClick={() => void source.refetch()}>{tr('conversation.retry')}</button>}
+          <button className="text-primary underline" onClick={() => chooseRole('planner')}>{tr('conversation.switchToPlanner')}</button>
         </div>}
       </>}
       {projectDraft && !availability?.available && !roles.isPending && (
         <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
-          {availability?.reason ?? 'Role unavailable. Refresh to check this CLI.'}
-          {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>}
-          <button className="text-primary underline" onClick={() => void roles.refetch()}>Refresh roles</button>
+          {availability?.reason ?? tr('conversation.roleUnavailableRefreshToCheckThisCli')}
+          {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>{tr('conversation.switchToPlanner')}</button>}
+          <button className="text-primary underline" onClick={() => void roles.refetch()}>{tr('conversation.refreshRoles')}</button>
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-auto p-4 text-center">
@@ -196,16 +197,16 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            {role === 'ui_ux' ? 'Discuss a screen or select design targets before your first message.' : 'The conversation starts with your first message.'}
+            {role === 'ui_ux' ? tr('conversation.discussAScreenOrSelectDesignTargets') : tr('conversation.theConversationStartsWithYourFirstMessage')}
           </p>
         </div>}
       </div>
       {planId && (
         <div className="px-6 pb-2">
           <div className="mx-auto max-w-3xl">
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 pr-1.5 pl-3 text-xs text-secondary-foreground shadow-xs transition-all">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 pe-1.5 ps-3 text-xs text-secondary-foreground shadow-xs transition-all">
               <span dir="auto" className="truncate font-medium">
-                Continuing: {planTitle}
+                {tr('conversation.continuing', { plan: planTitle })}
               </span>
               <button
                 type="button"
@@ -222,12 +223,12 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       )}
       {selectedAnchor !== undefined && <div className="px-6 pb-2">
         <div className="mx-auto max-w-3xl text-sm text-muted-foreground">
-          {anchorName === undefined ? 'Planning anchor selected' : <>Anchored at <bdi>{anchorName}</bdi></>}
+          {anchorName === undefined ? tr('conversation.planningAnchorSelected') : <><Rich text="conversation.anchoredAt2" values={{ anchorName }} parts={{ bdi: <bdi /> }} /></>}
         </div>
       </div>}
       {catalog.isFetching && models === undefined && (
         <p role="status" className="mx-auto w-full max-w-3xl px-6 pb-1 text-xs text-muted-foreground">
-          Reading {label} models…
+          {tr('conversation.readingModels', { label })}
         </p>
       )}
       <Composer

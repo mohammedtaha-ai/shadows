@@ -1,5 +1,6 @@
 // One job: the open session's background tasks, each running one with its own stop.
 
+import { tr } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { stopTask } from '@/api/sessions'
 import { Button } from '@/components/ui/button'
@@ -40,8 +41,8 @@ export function BackgroundTasks({ threadId, tasks }: { threadId: string; tasks: 
         {task.summary && <p dir="auto" className="text-xs text-muted-foreground">{task.summary}</p>}
         {task.state === 'running' && task.can_stop && (
           <Button type="button" variant="outline" size="xs" className="mt-2" disabled={stopping}
-            aria-label={`Stop ${title}`} onClick={() => void stop(task.id)}>
-            {stopping ? 'Stopping…' : 'Stop'}
+            aria-label={tr('conversation.stop3', { title })} onClick={() => void stop(task.id)}>
+            {stopping ? tr('conversation.stopping') : tr('conversation.stop2')}
           </Button>
         )}
       </Panel>
@@ -49,12 +50,12 @@ export function BackgroundTasks({ threadId, tasks }: { threadId: string; tasks: 
   }
   return <div className="space-y-3">
     {error && <ErrorLine error={error} />}
-    {running.length > 0 && <section aria-label="Running">
-      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">Running</h4>
+    {running.length > 0 && <section aria-label={tr('conversation.running')}>
+      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{tr('conversation.running')}</h4>
       <ul className="space-y-1.5">{running.map(item)}</ul>
     </section>}
-    {finished.length > 0 && <section aria-label="Finished">
-      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">Finished</h4>
+    {finished.length > 0 && <section aria-label={tr('conversation.finished')}>
+      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{tr('conversation.finished')}</h4>
       <ul className="space-y-1.5">{finished.map(item)}</ul>
     </section>}
   </div>

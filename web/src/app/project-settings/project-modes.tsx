@@ -2,6 +2,7 @@
 // set, whatever a client shows. Each change is one command; changes are sent
 // in order, and the list shows the set as last asked for while they travel.
 
+import { tr } from '@/i18n'
 import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type Project, setProjectModes } from '@/api/projects'
@@ -55,8 +56,8 @@ export function ProjectModes({ project }: { project: Project }) {
   }
 
   return (
-    <section className="w-full max-w-sm space-y-3 text-left">
-      <h2 className="text-sm font-medium">Allowed modes</h2>
+    <section className="w-full max-w-sm space-y-3 text-lead">
+      <h2 className="text-sm font-medium">{tr('projectSettings.allowedModes')}</h2>
       {(harnesses ?? []).map((h) => {
         const modes = allowed[h.kind] ?? []
         return (
@@ -64,7 +65,7 @@ export function ProjectModes({ project }: { project: Project }) {
             <legend className="text-xs text-muted-foreground">{h.label}</legend>
             {h.modes.length === 0 ? (
               <p className="text-xs text-faint-foreground">
-                Modes are decided when {h.label} is enabled.
+                {tr('projectSettings.modesAreDecidedWhenIsEnabled', { h: h.label })}
               </p>
             ) : (
               <>
@@ -81,7 +82,7 @@ export function ProjectModes({ project }: { project: Project }) {
                 ))}
                 {modes.length === 0 && (
                   <p className="text-xs text-destructive-foreground">
-                    No mode left: turns cannot start on {h.label} in this project.
+                    {tr('projectSettings.noModeLeftTurnsCannotStartOn', { h: h.label })}
                   </p>
                 )}
               </>

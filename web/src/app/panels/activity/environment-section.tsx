@@ -1,4 +1,5 @@
 // One job: the project's commands as they stand now, and the shells left open.
+import { Rich, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MonitorPlay, SquareTerminal } from 'lucide-react'
@@ -20,13 +21,13 @@ export function EnvironmentSection({ projectId, folds }: { projectId: string; fo
   const script = data?.content.setup?.[data.platform as 'linux' | 'macos' | 'windows']
   const commands = [
     ...(data?.content.commands ?? []).map(({ id, name }) => ({ id, name })),
-    ...(script ? [{ id: SETUP, name: 'Setup' }] : []),
+    ...(script ? [{ id: SETUP, name: tr('panels.setup') }] : []),
   ]
   const running = commands.filter(command => live.runs[command.id]?.state === 'running').length
   return (
-    <Section id="environment" title="Environment" icon={MonitorPlay} folds={folds} holds={commands.length > 0 || terminals.length > 0}
-      summary={running > 0 ? <span className="text-success">{running} running</span> : commands.length > 0 ? 'Nothing running' : undefined}>
-      {environment.isPending && <SkeletonContent label="Reading the environment…" className="p-3" />}
+    <Section id="environment" title={tr('panels.environment')} icon={MonitorPlay} folds={folds} holds={commands.length > 0 || terminals.length > 0}
+      summary={running > 0 ? <span className="text-success">{tr('panels.running', { running })}</span> : commands.length > 0 ? tr('panels.nothingRunning') : undefined}>
+      {environment.isPending && <SkeletonContent label={tr('panels.readingTheEnvironment')} className="p-3" />}
       {environment.isError && <div className="p-3"><ErrorLine error={environment.error} onRetry={() => void environment.refetch()} /></div>}
       <Rows>
         {commands.map(({ id, name }) => {
@@ -35,7 +36,7 @@ export function EnvironmentSection({ projectId, folds }: { projectId: string; fo
           return (
             <li key={id} className="space-y-1 px-3 py-2">
               <div className="flex items-center gap-2">
-                <button type="button" aria-label={`Show ${name} output`} onClick={() => open('run', { command: id })}
+                <button type="button" aria-label={tr('panels.showOutput', { name })} onClick={() => open('run', { command: id })}
                   className="min-w-0 flex-1 rounded-md text-start outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
                   <bdi className="block truncate text-[13px] font-medium">{name}</bdi>
                 </button>
@@ -49,12 +50,12 @@ export function EnvironmentSection({ projectId, folds }: { projectId: string; fo
         {terminals.length > 0 && <li>
           <button type="button" onClick={() => open('terminal')} className={rowButton}>
             <SquareTerminal aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-[13px]">{terminals.length === 1 ? '1 terminal open' : `${terminals.length} terminals open`}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px]">{terminals.length === 1 ? tr('panels.n1TerminalOpen') : tr('panels.terminalsOpen', { count: terminals.length })}</span>
           </button>
         </li>}
       </Rows>
       {data !== undefined && commands.length === 0 && <Quiet>
-        No commands yet. <Link to="/projects/$projectId/settings" params={{ projectId }} search={{ section: 'environment' }} className={quietLink}>Add one</Link>
+        <Rich text="panels.noCommandsYetAddOne" parts={{ link: <Link to="/projects/$projectId/settings" params={{ projectId }} search={{ section: 'environment' }} className={quietLink} /> }} />
       </Quiet>}
     </Section>
   )

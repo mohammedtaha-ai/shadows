@@ -1,4 +1,5 @@
 // Display projections of the server's phase order and exact dependency previews.
+import { tr } from '@/i18n'
 import type { Phase, PhaseEndpoint, Plan } from '@/api/workflows'
 import dagre from '@dagrejs/dagre'
 import { handles, layoutPlan, placeGraph, type PlanEdge, type PlanNode } from './layout'
@@ -26,7 +27,7 @@ function addPhaseEdge(edges: Map<string, PlanEdge>, source: string, target: stri
   kind: 'phase_order' | 'phase_wait', broken = false): void {
   const id = `${kind}:${source}:${target}`
   edges.set(id, { id, source, target, type: 'link', data: {
-    kind, label: kind === 'phase_order' ? 'then' : 'waits for', broken,
+    kind, label: kind === 'phase_order' ? 'then' : tr('workflows.waitsFor'), broken,
   } })
 }
 
@@ -50,7 +51,7 @@ function addPreviews(plan: Plan, nodes: Map<string, PhaseGraphNode>, edges: Map<
       prerequisite = `missing:${waiting}:${JSON.stringify(preview.reference)}`
       nodes.set(prerequisite, { id: prerequisite, type: 'phase', position: { x: 0, y: 0 },
         width: PHASE_WIDTH, height: PHASE_HEIGHT,
-        data: { foreign: true, broken: preview.broken ?? 'Phase is unavailable' } })
+        data: { foreign: true, broken: preview.broken ?? tr('workflows.phaseIsUnavailable') } })
     }
     addPhaseEdge(edges, prerequisite, waiting, 'phase_wait', preview.broken != null)
   }

@@ -1,4 +1,5 @@
 // One job: the face of each card of a drawing.
+import { type TextKey, tr } from '@/i18n'
 import { cn } from 'cn'
 import { Boxes, Flag, KeyRound, Link2, ListTodo, PanelsTopLeft, Table2 } from 'lucide-react'
 import type { GalaxyNode } from '@/api/galaxy'
@@ -21,7 +22,7 @@ export function CardFace({ card }: { card: Card }) {
           <bdi className="min-w-0 truncate text-xl font-semibold text-foreground">{card.node.title}</bdi>
           {card.kind && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{card.kind}</span>}
         </span>
-        <span dir="auto" className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{card.about || 'No responsibility written yet.'}</span>
+        <span dir="auto" className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{card.about || tr('galaxy.noResponsibilityWrittenYet')}</span>
         <Standing node={card.node} />
       </Press>
     )
@@ -38,7 +39,7 @@ export function CardFace({ card }: { card: Card }) {
           <span className="min-w-0 truncate text-xs text-faint-foreground max-sm:hidden" title={card.layer.role}>{card.layer.role}</span>
         </p>
         <p dir="ltr" className="truncate font-mono text-[11px] text-muted-foreground" title={card.layer.folder}>
-          {card.layer.unused !== null ? `Not used: ${card.layer.unused}` : card.layer.folder || 'No folder yet'}
+          {card.layer.unused !== null ? tr('galaxy.notUsed2', { unused: card.layer.unused }) : card.layer.folder || tr('galaxy.noFolderYet')}
         </p>
       </div>
     )
@@ -50,13 +51,13 @@ export function CardFace({ card }: { card: Card }) {
           <Head node={node} icon={Table2} />
           {shown.map(column => (
             <span key={column.name} style={{ height: SIZE.row }} dir="ltr" className="flex items-center gap-1.5 px-3 font-mono text-[11px]">
-              {column.key ? <KeyRound aria-label="Key" className="size-3 shrink-0 text-warning" />
-                : column.refs ? <Link2 aria-label="Reference" className="size-3 shrink-0 text-accent-line" /> : <span className="w-3 shrink-0" />}
+              {column.key ? <KeyRound aria-label={tr('galaxy.key')} className="size-3 shrink-0 text-warning" />
+                : column.refs ? <Link2 aria-label={tr('galaxy.reference')} className="size-3 shrink-0 text-accent-line" /> : <span className="w-3 shrink-0" />}
               <span className="min-w-0 flex-1 truncate text-foreground">{column.name}</span>
               <span className="shrink-0 text-faint-foreground">{column.type}</span>
             </span>
           ))}
-          {columns.length > shown.length && <span style={{ height: SIZE.row }} className="flex items-center px-3 text-2xs text-faint-foreground">and {columns.length - shown.length} more</span>}
+          {columns.length > shown.length && <span style={{ height: SIZE.row }} className="flex items-center px-3 text-2xs text-faint-foreground">{tr('galaxy.andMore', { count: columns.length - shown.length })}</span>}
         </Press>
       )
     }
@@ -110,9 +111,9 @@ export function CardFace({ card }: { card: Card }) {
             </span>
             <span dir="auto" className="line-clamp-3 h-[51px] text-xs leading-[17px] text-muted-foreground">{about}</span>
             <span className="flex gap-3 text-2xs text-faint-foreground">
-              <Count icon={Flag} n={counts.features} word="feature" />
-              <Count icon={PanelsTopLeft} n={counts.screens} word="screen" />
-              <Count icon={Table2} n={counts.tables} word="table" />
+              <Count icon={Flag} n={counts.features} text="galaxy.features" />
+              <Count icon={PanelsTopLeft} n={counts.screens} text="galaxy.screenCount" />
+              <Count icon={Table2} n={counts.tables} text="galaxy.tableCount" />
             </span>
             <span className="mt-auto block w-full"><Standing node={node} /></span>
           </Press>
@@ -161,7 +162,7 @@ function Plans({ plans }: { plans: PlanWork[] }) {
     <div className="min-h-0 flex-1 px-3">
       {plans.map(({ node, tasks }) => (
         <div key={node.id} className="pb-1">
-          <Press node={node} className="flex w-full items-center gap-2 rounded-md text-xs" label={`${node.title}, plan, ${stateLabel(node.state)}`}>
+          <Press node={node} className="flex w-full items-center gap-2 rounded-md text-xs" label={tr('galaxy.plan', { node: node.title, state: stateLabel(node.state) })}>
             <span style={{ height: SIZE.plan }} className="flex min-w-0 flex-1 items-center gap-2">
               <ListTodo aria-hidden className="size-3 shrink-0 text-faint-foreground" />
               <bdi className="min-w-0 flex-1 truncate text-muted-foreground">{node.title}</bdi>
@@ -206,14 +207,14 @@ function Standing({ node }: { node: GalaxyNode }) {
           <span className="h-1.5 max-w-48 flex-1 overflow-hidden rounded-full bg-accent-line/15">
             <span className="block h-full rounded-full bg-success" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
           </span>
-          <span className="tabular-nums">{progress.done} of {progress.total} tasks</span>
+          <span className="tabular-nums">{tr('galaxy.ofTasks', { done: progress.done, total: progress.total })}</span>
         </>
       )}
     </span>
   )
 }
 
-function Count({ icon: Icon, n, word }: { icon: typeof Table2; n: number; word: string }) {
+function Count({ icon: Icon, n, text }: { icon: typeof Table2; n: number; text: TextKey }) {
   if (n === 0) return null
-  return <span className="inline-flex items-center gap-1"><Icon aria-hidden className="size-3" />{n} {word}{n === 1 ? '' : 's'}</span>
+  return <span className="inline-flex items-center gap-1"><Icon aria-hidden className="size-3" />{tr(text, { count: n })}</span>
 }

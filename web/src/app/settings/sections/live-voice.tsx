@@ -1,4 +1,5 @@
 // One job: the live call's key and voice.
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { chooseLiveVoice, type LiveVoice, removeLiveKey, setLiveKey, type Speech, speechQuery, testLive } from '@/api/speech'
@@ -29,35 +30,35 @@ export function LiveVoiceSettings({ live, select, onSpeech, onUnsavedChange }: {
     onSuccess: () => { save.reset(); return client.invalidateQueries({ queryKey: speechQuery.queryKey }) },
   })
   return (
-    <section aria-label="Live call" className="space-y-3 rounded-xl border border-accent-line/35 bg-accent/10 p-4">
+    <section aria-label={tr('settings.liveCall')} className="space-y-3 rounded-xl border border-accent-line/35 bg-accent/10 p-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="text-sm font-semibold">Live call</h3>
+          <h3 className="text-sm font-semibold">{tr('settings.liveCall')}</h3>
           <p className="text-xs text-muted-foreground">
-            Talk with the Planner, the Designer or your own agent as on a phone call. {live.label} is the voice; the agent keeps its own model and does the work.
+            {tr('settings.talkWithThePlannerTheDesignerOr', { live: live.label })}
           </p>
         </div>
-        {live.key_set && <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-semibold text-success">Ready</span>}
+        {live.key_set && <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-semibold text-success">{tr('settings.ready')}</span>}
       </div>
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate() }}>
         <label className="min-w-52 flex-1 space-y-1.5 text-sm">
-          <span className="block font-medium">{live.label} API key</span>
+          <span className="block font-medium">{tr('settings.apiKey2', { live: live.label })}</span>
           <Input type="password" autoComplete="off" dir="ltr" value={key} onChange={event => setKey(event.target.value)}
-            placeholder={live.key_set ? 'Saved. Paste a new one to replace it.' : 'Paste the key'} />
+            placeholder={live.key_set ? tr('settings.savedPasteANewOneToReplace') : tr('settings.pasteTheKey')} />
         </label>
-        <Button type="submit" size="sm" disabled={key.trim() === '' || save.isPending}>Save</Button>
-        {live.key_set && <Button type="button" size="sm" variant="ghost" disabled={forget.isPending} onClick={() => forget.mutate()}>Remove key</Button>}
+        <Button type="submit" size="sm" disabled={key.trim() === '' || save.isPending}>{tr('settings.save')}</Button>
+        {live.key_set && <Button type="button" size="sm" variant="ghost" disabled={forget.isPending} onClick={() => forget.mutate()}>{tr('settings.removeKey')}</Button>}
       </form>
       {save.data !== undefined && <p role="status" className={save.data.test.ok ? 'text-sm text-success' : 'text-sm text-destructive-foreground'}>{save.data.test.message}</p>}
       <label className="block space-y-1.5 text-sm">
-        <span className="block font-medium">Voice</span>
+        <span className="block font-medium">{tr('settings.voice')}</span>
         <select className={select} value={live.voice} disabled={choose.isPending} onChange={event => choose.mutate(event.target.value)}>
           {live.voices.map(voice => <option key={voice.id} value={voice.id}>{voice.id}: {voice.description}</option>)}
         </select>
       </label>
       {[save.error, choose.error, forget.error].map((error, index) => error !== null && <ErrorLine key={index} error={error} />)}
       <p className="text-xs text-muted-foreground">
-        A key is free at aistudio.google.com/api-keys, with a small number of calls each day. On the free plan Google may use what is said to improve its products; on a paid plan it does not. Shadows keeps no recording.
+        {tr('settings.aKeyIsFreeAtAistudioGoogle')}
       </p>
     </section>
   )

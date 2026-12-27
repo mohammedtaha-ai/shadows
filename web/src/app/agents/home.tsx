@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: the main pane of the AYLUL workspace when no conversation is open —
 // the next step, a provider and then an agent, until both exist.
@@ -21,16 +22,16 @@ export function AylulHome() {
     return <div className="flex flex-1 items-center justify-center p-8"><ErrorLine error={error} /></div>
   }
   if (providers.data?.length === 0) {
-    return <Step icon={Server} title="Add a provider first" to="providers" action="Add a provider"
-      detail="A provider is an Anthropic-compatible URL, its key and its models. Enter it once; every agent on it shares the key." />
+    return <Step icon={Server} title={tr('agents.addAProviderFirst')} to="providers" action={tr('agents.addAProvider')}
+      detail={tr('agents.aProviderIsAnAnthropicCompatibleUrl')} />
   }
   if (agents.data?.agents.length === 0) {
-    return <Step icon={Bot} title="Add an agent to start" to="agents" action="New agent"
-      detail="An agent runs on one provider and keeps its own conversations, model and variables." />
+    return <Step icon={Bot} title={tr('agents.addAnAgentToStart')} to="agents" action={tr('agents.newAgent')}
+      detail={tr('agents.anAgentRunsOnOneProviderAnd')} />
   }
   if (providers.data === undefined || agents.data === undefined) {
     return (
-      <SkeletonContent label="Looking for your agents…" layout="cards" className="flex-1 overflow-y-auto px-8 py-8" />
+      <SkeletonContent label={tr('agents.lookingForYourAgents')} layout="cards" className="flex-1 overflow-y-auto px-8 py-8" />
     )
   }
   const providerList = providers.data
@@ -39,8 +40,8 @@ export function AylulHome() {
     <div className="flex flex-1 flex-col overflow-y-auto px-4 py-8 sm:px-8">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
         <header className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">AYLUL</h1>
-          <p className="text-sm text-muted-foreground">Your own assistants. Ask what is going on, or think an idea through before it becomes a plan.</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('agents.aylul')}</h1>
+          <p className="text-sm text-muted-foreground">{tr('agents.yourOwnAssistantsAskWhatIsGoing')}</p>
         </header>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {agents.data.agents.map(agent => {
@@ -53,15 +54,15 @@ export function AylulHome() {
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <h2 dir="auto" className="truncate text-sm font-semibold text-foreground">{agent.name}</h2>
                       <p dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
-                        {agent.description || (agent.engine === 'shadows' ? 'Knows your projects' : 'Works in its own folder')}
+                        {agent.description || (agent.engine === 'shadows' ? tr('agents.knowsYourProjects') : tr('agents.worksInItsOwnFolder'))}
                       </p>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-accent-line/30 bg-accent-line/15 px-2.5 py-1 text-xs font-medium text-foreground transition-colors group-hover:bg-accent-line/30">
-                      <MessageSquare aria-hidden className="size-3.5" />Talk
+                      <MessageSquare aria-hidden className="size-3.5" />{tr('agents.talk')}
                     </span>
                   </div>
                   <p className="flex flex-wrap items-center gap-x-2 border-t border-border pt-3 text-2xs text-muted-foreground">
-                    <span>{agent.engine === 'shadows' ? 'Shadows engine' : 'Claude Code'}</span>·
+                    <span>{agent.engine === 'shadows' ? tr('agents.shadowsEngine') : 'Claude Code'}</span>·
                     <span>{provider?.name ?? agent.provider}</span>·
                     <span className="font-mono">{agent.default_model}</span>
                   </p>

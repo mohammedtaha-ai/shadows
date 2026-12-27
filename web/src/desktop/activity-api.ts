@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import {nativeCall as invoke} from './native';
 
 type Step = { at: string; tool: string; target: string; summary: string };
@@ -25,14 +26,14 @@ export const previewHooks = () => call<Plan>('hooks.preview');
 export const installHooks = (before: string) => call<{ backupPath: string }>('hooks.install', { before });
 
 const MESSAGES: Record<string, string> = {
-  sidecar_unavailable: "AYLUL's local service is not running. Restart AYLUL.",
-  sidecar_timeout: "AYLUL's local service did not answer. Try again.",
-  not_pending: 'This item was already answered or has ended.',
-  rule_too_broad: 'That rule would allow too much. Name the exact command, one file as /path from the project root, or one site.',
-  project_unknown: 'AYLUL does not know this session\'s project folder, so it cannot write the rule.',
-  settings_invalid: 'The settings file is not valid JSON. AYLUL did not change it.',
-  settings_changed: 'The settings file changed since the preview. Preview again.',
-  preview_mismatch: 'The rule changed since the preview. Preview it again.',
-  hook_exe_missing: 'aylul-hook.exe was not found. Build it first.',
+  sidecar_unavailable: tr('desktop.aylulsLocalServiceIsNotRunningRestart'),
+  sidecar_timeout: tr('desktop.aylulsLocalServiceDidNotAnswerTry'),
+  not_pending: tr('desktop.thisItemWasAlreadyAnsweredOrHas'),
+  rule_too_broad: tr('desktop.thatRuleWouldAllowTooMuchName'),
+  project_unknown: tr('desktop.aylulDoesNotKnowThisSessionsProject'),
+  settings_invalid: tr('desktop.theSettingsFileIsNotValidJson'),
+  settings_changed: tr('desktop.theSettingsFileChangedSinceThePreview'),
+  preview_mismatch: tr('desktop.theRuleChangedSinceThePreviewPreview'),
+  hook_exe_missing: tr('desktop.hookExeMissing'),
 };
-export const aylulMessage = (code: string) => MESSAGES[code] ?? 'Unable to complete this action. Please retry.';
+export const aylulMessage = (code: string) => MESSAGES[code] ?? tr('desktop.unableToCompleteThisActionPleaseRetry');

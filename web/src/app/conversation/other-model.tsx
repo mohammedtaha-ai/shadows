@@ -1,5 +1,6 @@
 // One job: leaving a service that does not open any more. A conversation on a provider that was
 // removed or lost its key has no session, so its models come from the CLI's catalog.
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { harnessCatalogQuery } from '@/api/harnesses'
 import { modelGroups } from '@/api/model-groups'
@@ -17,9 +18,9 @@ export function OtherModel({ threadId, harness, account }: { threadId: string; h
   })
   if (!catalog.data?.models.length) return null
   return <>
-    <select aria-label="Choose another model" className={cn(fieldClass, 'w-auto text-xs')} value="" disabled={move.isPending}
+    <select aria-label={tr('conversation.chooseAnotherModel')} className={cn(fieldClass, 'w-auto text-xs')} value="" disabled={move.isPending}
       onChange={event => move.mutate(event.target.value)}>
-      <option value="">{move.isPending ? 'Moving…' : 'Choose another model'}</option>
+      <option value="">{move.isPending ? tr('conversation.moving') : tr('conversation.chooseAnotherModel')}</option>
       {modelGroups(catalog.data.models).map(group => (
         <optgroup key={group.provider ?? ''} label={group.provider ?? account}>
           {group.models.map(model => <option key={model.id} value={model.id}>{model.label}</option>)}

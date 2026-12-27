@@ -1,3 +1,4 @@
+import { Rich, tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
@@ -52,9 +53,9 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <ConfirmPanel
-          question={<>Delete "<span dir="auto">{thread.title}</span>"?</>}
-          description="It leaves the list for good. Its plans stay in the project, and their history still names it."
-          error={remove.error} confirmLabel="Delete" pending={remove.isPending} pendingLabel="Deleting…"
+          question={<Rich text="shell.deleteNamed" values={{ title: thread.title }} parts={{ name: <span dir="auto" /> }} />}
+          description={tr('shell.itLeavesTheListForGoodIts')}
+          error={remove.error} confirmLabel={tr('shell.delete2')} pending={remove.isPending} pendingLabel={tr('shell.deleting')}
           cancelDisabledWhilePending onConfirm={confirm} presentation={{ kind: 'dialog' }}
         />
       </DialogContent>

@@ -1,5 +1,6 @@
 // One job: the same project as a nested list, for a keyboard, a screen reader, or a browser without WebGL.
 
+import { tr } from '@/i18n'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { GalaxyNode } from '@/api/galaxy'
@@ -20,7 +21,7 @@ export function Outline({ model, filter, selected, onSelect }: Props) {
   const open = new Set(selected ? pathTo(model, selected).map(n => n.id) : [])
   const shown = (node: GalaxyNode) => !narrowed || kept.has(node.id)
   return (
-    <nav aria-label="Project outline" className="mt-14 min-h-0 flex-1 overflow-y-auto px-3 pb-3 max-sm:mt-24">
+    <nav aria-label={tr('galaxy.projectOutline')} className="mt-14 min-h-0 flex-1 overflow-y-auto px-3 pb-3 max-sm:mt-24">
       <ul className="mx-auto max-w-3xl space-y-0.5">
         {(model.children.get(CORE_ID) ?? []).filter(shown).map(node => (
           <Item key={node.id} node={node} model={model} filter={filter} selected={selected} onSelect={onSelect} shown={shown} open={open} />
@@ -39,7 +40,7 @@ function Item({ node, shown, open, ...props }: Props & { node: GalaxyNode; shown
     <li>
       <div className={`flex items-center gap-1 rounded-lg ${props.selected === node.id ? 'bg-accent-line/15' : ''}`}>
         {children.length > 0 ? (
-          <button type="button" aria-expanded={expanded} aria-label={`${expanded ? 'Fold' : 'Unfold'} ${node.title}`}
+          <button type="button" aria-expanded={expanded} aria-label={`${expanded ? tr('galaxy.fold') : tr('galaxy.unfold')} ${node.title}`}
             onClick={() => setToggled(!expanded)} className="rounded-md p-1 text-faint-foreground hover:text-foreground">
             <ChevronRight aria-hidden className={`size-3.5 ${expanded ? 'rotate-90' : ''}`} />
           </button>

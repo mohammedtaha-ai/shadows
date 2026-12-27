@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { Agent } from '@/api/aylul-profiles'
@@ -34,20 +35,20 @@ export function NewGroupDialog({ agents, onClose, onCreated }: {
   return (
     <Dialog open onOpenChange={open => { if (!open && !locked.current) onClose() }}>
       <DialogContent>
-        <DialogTitle>New group</DialogTitle>
-        <DialogDescription>Choose up to six agents.</DialogDescription>
+        <DialogTitle>{tr('agents.newGroup')}</DialogTitle>
+        <DialogDescription>{tr('agents.chooseUpToSixAgents')}</DialogDescription>
         <form className="space-y-4" onSubmit={event => {
           event.preventDefault()
           if (!valid || locked.current) return
           locked.current = true
           create.mutate()
         }}>
-          <label htmlFor="new-group-name" className="block">Group name</label>
+          <label htmlFor="new-group-name" className="block">{tr('agents.groupName')}</label>
           <input id="new-group-name" value={name} maxLength={120} disabled={create.isPending}
             onChange={event => setName(event.target.value)}
             className="w-full rounded-md border border-border bg-input px-3 py-2" />
           <fieldset className="max-h-56 space-y-2 overflow-y-auto" disabled={create.isPending}>
-            <legend className="mb-1">Members</legend>
+            <legend className="mb-1">{tr('agents.members')}</legend>
             {agents.map(agent => {
               const checked = members.includes(agent.slug)
               return <label key={agent.slug} className="flex items-center gap-2">
@@ -58,7 +59,7 @@ export function NewGroupDialog({ agents, onClose, onCreated }: {
             })}
           </fieldset>
           {create.error && <ErrorLine error={create.error} />}
-          <Button type="submit" disabled={!valid || create.isPending}>Create group</Button>
+          <Button type="submit" disabled={!valid || create.isPending}>{tr('agents.createGroup')}</Button>
         </form>
       </DialogContent>
     </Dialog>

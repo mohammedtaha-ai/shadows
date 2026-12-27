@@ -1,6 +1,7 @@
 // One job: the danger zone at the foot of a provider or agent form — what
 // deleting does, and a dialog that confirms it.
 
+import { tr } from '@/i18n'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ export function DeleteZone({ title, summary, consequence, action, pending, error
   const [open, setOpen] = useState(false)
   const confirmation = <ConfirmPanel
     question={action} description={consequence} error={error}
-    confirmLabel={title} pending={pending} pendingLabel="Deleting..."
+    confirmLabel={title} pending={pending} pendingLabel={tr('agents.deleting')}
     onCancel={() => setOpen(false)} onConfirm={onConfirm}
     presentation={inline
       ? { kind: 'inline', ariaLabel: action, className: 'grid gap-4', heading: true }
@@ -40,7 +41,7 @@ export function DeleteZone({ title, summary, consequence, action, pending, error
         </div>}
         <Button size="sm" variant="destructive" onClick={() => setOpen(true)}>
           <Trash2 />
-          Delete
+          {tr('agents.delete')}
         </Button>
       </div>
       {inline ? open && confirmation : <Dialog open={open} onOpenChange={setOpen}><DialogContent>{confirmation}</DialogContent></Dialog>}

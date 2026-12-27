@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 
 import { Link } from '@tanstack/react-router'
@@ -82,7 +83,7 @@ function LiveCard({
           {plan.isError ? (
             <ErrorLine error={plan.error} />
           ) : (
-            <SkeletonContent label="Reading the plan…" />
+            <SkeletonContent label={tr('conversation.readingThePlan')} />
           )}
         </div>
       ) : (
@@ -122,8 +123,8 @@ export function PlanHeading({
             {plan.title}
           </h2>
           <p dir="auto" className="text-xs text-faint-foreground">
-            Plan v{plan.version} · revision {plan.revision}
-            {plan.state === 'Frozen' && ' · Approved'}
+            {tr('conversation.planVRevision', { version: plan.version, revision: plan.revision })}
+            {plan.state === 'Frozen' && ` · ${tr('conversation.planApproved')}`}
           </p>
           {plan.state === 'Frozen' && <p className="text-xs text-faint-foreground">
             <ApprovedBy by={plan.approved_by} projectId={projectId} /></p>}
@@ -136,7 +137,7 @@ export function PlanHeading({
           className="flex items-center gap-1.5 rounded-lg border border-accent-line/25 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/25 hover:text-foreground"
         >
           <ExternalLink aria-hidden className="size-3" />
-          <span dir="auto">Open plan</span>
+          <span dir="auto">{tr('conversation.openPlan')}</span>
         </Link>
         {children}
       </div>

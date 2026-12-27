@@ -1,5 +1,6 @@
 // One job: the one live call this window can have: opening it, what the voice may do through
 // it, and what the person sees of it.
+import { tr } from '@/i18n'
 import { useSyncExternalStore } from 'react'
 import { openLiveCall } from '@/api/speech'
 import { getThread } from '@/api/threads'
@@ -90,7 +91,7 @@ export async function startCall(threadId: string, microphoneOpen?: () => void): 
     let line: Line | null = null
     sound = await Sound.open(pcm => line?.hear(pcm), () => { for (const pulse of pulses) pulse() }, () => {
       if (!current()) return
-      finish('The microphone was disconnected.')
+      finish(tr('live.microphoneGone'))
       line?.hangUp()
     })
     if (!current()) return sound.close()
@@ -121,7 +122,7 @@ export async function startCall(threadId: string, microphoneOpen?: () => void): 
     parts = { sound: voice, line, behind }
   } catch (error) {
     sound?.close()
-    if (current()) finish(error instanceof Error ? error.message : 'The call could not be opened.')
+    if (current()) finish(error instanceof Error ? error.message : tr('live.notOpened'))
   }
 }
 
@@ -163,7 +164,7 @@ function quiet() {
   if (now?.working) return
   silence = setTimeout(() => {
     const line = parts?.line
-    finish('Nobody spoke for ten minutes, so the call was ended.')
+    finish(tr('live.nobodySpoke'))
     line?.hangUp()
   }, SILENCE_MS)
 }

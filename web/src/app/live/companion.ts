@@ -1,5 +1,6 @@
 // One job: the character on the desktop as a side of the call: it shows this window's call and
 // can start, mute and end it, also while this window is hidden.
+import { tr } from '@/i18n'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentsQuery, agentThreadsQuery } from '@/api/aylul-profiles'
@@ -34,7 +35,7 @@ function view(): LiveCallView | null {
 /** The conversation the character is in, or a new one with its agent. */
 async function conversation(client: QueryClient): Promise<string> {
   const { agent, target, generation } = await companionBinding()
-  if (agent === null) throw new Error('Choose an agent for the character first.')
+  if (agent === null) throw new Error(tr('live.chooseAgentFirst'))
   if (target !== null) return target.threadId
   const { project_id } = await client.fetchQuery(agentsQuery)
   const thread = await createThread(project_id, { command_id: crypto.randomUUID(), title: 'New conversation', harness: 'aylul', profile: agent })
@@ -57,7 +58,7 @@ async function begin(client: QueryClient) {
     await startCall(thread, () => clearTimeout(unseen))
   } catch (error) {
     // Native code answers a failure with a plain string.
-    refuseCall(error instanceof Error ? error.message : typeof error === 'string' ? error : 'The call could not be opened.')
+    refuseCall(error instanceof Error ? error.message : typeof error === 'string' ? error : tr('live.notOpened'))
   } finally {
     clearTimeout(unseen)
   }

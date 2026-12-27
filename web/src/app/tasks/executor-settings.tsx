@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useState } from 'react'
 import type { ExecutorChoice, ExecutorInput } from '@/api/runs'
 import { Button } from '@/components/ui/button'
@@ -6,10 +7,10 @@ import { RunsOnFields } from '../executor-choice'
 import { NOTHING_CHOSEN, runsOnText, useRunsOn } from '../runs-on'
 
 const CHOSEN_BY: Record<ExecutorChoice['chosen_by'], string> = {
-  person: 'Chosen by you',
-  planner: 'Chosen by the Planner',
-  external: 'Chosen by an external agent',
-  default: 'The default for executors',
+  person: tr('tasks.chosenByYou'),
+  planner: tr('tasks.chosenByThePlanner'),
+  external: tr('tasks.chosenByAnExternalAgent'),
+  default: tr('tasks.theDefaultForExecutors'),
 }
 
 export function ExecutorSettings({ saved, pending, error, save }: {
@@ -26,11 +27,11 @@ export function ExecutorSettings({ saved, pending, error, save }: {
   const canSave = changed && state.offered
 
   return (
-    <section aria-label="Executor settings" className="space-y-3">
-      <h3 className="text-sm font-semibold">Executor</h3>
-      {saved === null ? <p className="text-xs text-muted-foreground">No executor chosen yet</p> : (
+    <section aria-label={tr('tasks.executorSettings')} className="space-y-3">
+      <h3 className="text-sm font-semibold">{tr('tasks.executor')}</h3>
+      {saved === null ? <p className="text-xs text-muted-foreground">{tr('tasks.noExecutorChosenYet')}</p> : (
         <p className="break-words text-xs text-muted-foreground">
-          Saved: {runsOnText(saved, state)} · {CHOSEN_BY[saved.chosen_by]}
+          {tr('tasks.saved', { saved: runsOnText(saved, state), CHOSEN_BY: CHOSEN_BY[saved.chosen_by] })}
         </p>
       )}
       {state.harnesses.error && <ErrorLine error={state.harnesses.error} />}
@@ -41,8 +42,8 @@ export function ExecutorSettings({ saved, pending, error, save }: {
           () => setEdits(null), () => {},
         )
       }}>
-        <RunsOnFields label="Executor" value={selection} state={state} pending={pending} onChange={setEdits} />
-        <Button type="submit" size="sm" disabled={!canSave || pending}>{pending ? 'Saving…' : 'Save executor'}</Button>
+        <RunsOnFields label={tr('tasks.executor')} value={selection} state={state} pending={pending} onChange={setEdits} />
+        <Button type="submit" size="sm" disabled={!canSave || pending}>{pending ? tr('tasks.saving') : tr('tasks.saveExecutor')}</Button>
         {error && <ErrorLine error={error} />}
       </form>
     </section>

@@ -4,6 +4,7 @@ use tauri_plugin_global_shortcut::GlobalShortcutExt;
 pub mod companion;
 mod main_policy;
 mod placement;
+pub mod tray;
 
 pub struct MainWindow {
     configured_origin: Arc<dyn Fn() -> Option<String> + Send + Sync>,
@@ -106,19 +107,28 @@ pub fn setup(
             }
         }
     });
-    let show = tauri::menu::MenuItem::with_id(app, "show", "Open Shadows", true, None::<&str>)?;
-    let quit = tauri::menu::MenuItem::with_id(app, "quit", "Quit Shadows", true, None::<&str>)?;
-    let stop = tauri::menu::MenuItem::with_id(
+    let words = tray::TrayTexts::default();
+    let show = tauri::menu::MenuItem::with_id(app, "show", &words.open, true, None::<&str>)?;
+    let quit = tauri::menu::MenuItem::with_id(app, "quit", &words.quit, true, None::<&str>)?;
+    let stop =
+        tauri::menu::MenuItem::with_id(app, "quit-stop", &words.quit_and_stop, true, None::<&str>)?;
+    let toggle = tauri::menu::MenuItem::with_id(
         app,
-        "quit-stop",
-        "Quit and stop Shadows",
+        "companion-toggle",
+        &words.show_companion,
         true,
         None::<&str>,
     )?;
-    let toggle =
-        tauri::menu::MenuItem::with_id(app, "companion-toggle", "Show AYLUL", true, None::<&str>)?;
     (actions.attach_toggle)(toggle.clone());
     let menu = tauri::menu::Menu::with_items(app, &[&show, &toggle, &quit, &stop])?;
+    tauri::Manager::manage(
+        app,
+        tray::TrayItems {
+            open: show.clone(),
+            quit: quit.clone(),
+            quit_and_stop: stop.clone(),
+        },
+    );
     // Neutral application icon, not substitute character artwork.
     let mut pixels = vec![0u8; 16 * 16 * 4];
     for p in pixels.as_chunks_mut::<4>().0 {

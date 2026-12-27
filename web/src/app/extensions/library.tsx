@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -31,7 +32,7 @@ export function PluginsSection() {
   return <div className="space-y-4">
     <div
       role="tablist"
-      aria-label="Extension library"
+      aria-label={tr('extensions.extensionLibrary')}
       className="flex gap-2"
     >{kinds.map(value => <button
       type="button"
@@ -53,14 +54,14 @@ export function PluginsSection() {
         const next = event.key === 'Home' ? 'plugin' : event.key === 'End' ? 'mcp' : kinds[(kinds.indexOf(kind) + (event.key === 'ArrowRight' ? 1 : 2)) % kinds.length]
         setKind(next); event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-kind="${next}"]`)?.focus()
       }}
-    >{value === 'plugin' ? 'Plugins' : value === 'skill' ? 'Skills' : 'MCP tools'}</button>)}</div>
+    >{value === 'plugin' ? tr('extensions.plugins') : value === 'skill' ? tr('extensions.skills') : tr('extensions.mcpTools')}</button>)}</div>
     <div
       role="tabpanel"
       id={`${id}-panel`}
       aria-labelledby={`${id}-${kind}`}
       className="space-y-4"
     >
-      {library.isPending ? <SkeletonContent label="Loading library…" /> : library.error ? (
+      {library.isPending ? <SkeletonContent label={tr('extensions.loadingLibrary')} /> : library.error ? (
         <div className="space-y-3">
           <ErrorLine error={library.error} />
           <Button
@@ -69,12 +70,12 @@ export function PluginsSection() {
             disabled={library.isFetching}
             onClick={() => { void library.refetch() }}
           >
-            Retry
+            {tr('extensions.retry')}
           </Button>
         </div>
       ) : <>
         <Button type="button" onClick={() => setAdding(true)}>
-          {kind === 'mcp' ? 'Add MCP tool' : 'Add'}
+          {kind === 'mcp' ? tr('extensions.addMcpTool') : tr('extensions.add')}
         </Button>
         <ExtensionList
           kind={kind}

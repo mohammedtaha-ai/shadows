@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { ComponentProps } from 'react'
 import { cn } from 'cn'
 
@@ -18,7 +19,7 @@ export function SkeletonText({ label, className }: { label: string; className?: 
 }
 
 /** A single announced loading region with non-interactive placeholders. */
-export function SkeletonContent({ label = 'Loading…', layout = 'rows', className }: {
+export function SkeletonContent({ label = tr('common.loading'), layout = 'rows', className }: {
   label?: string
   layout?: Layout
   className?: string
@@ -57,7 +58,7 @@ export function SkeletonContent({ label = 'Loading…', layout = 'rows', classNa
       </div>}
       {layout === 'conversation' && <div className="flex min-h-80 flex-col gap-7">
         <div className="flex items-center gap-3 border-b border-border pb-4"><Skeleton className="size-9 rounded-xl" /><Skeleton className="h-5 w-48" /></div>
-        <div className="ml-auto w-3/5 space-y-3 rounded-2xl border border-border p-4"><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-2/3" /></div>
+        <div className="ms-auto w-3/5 space-y-3 rounded-2xl border border-border p-4"><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-2/3" /></div>
         <div className="w-4/5 space-y-3"><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-5/6" /><Skeleton className="h-3 w-3/5" /></div>
         <Skeleton className="mt-auto h-24 w-full rounded-2xl" />
       </div>}

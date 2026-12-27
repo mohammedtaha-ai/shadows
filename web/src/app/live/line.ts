@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 // One job: the socket of a call: what goes to the voice, what comes back, and joining the same
 // call again when the provider moves it or the network drops.
 
@@ -83,7 +84,7 @@ export class Line {
       this.open = false
       clearTimeout(this.stable)
       if (this.problem !== null || this.tries >= WAITS.length) {
-        return this.finish(this.problem ?? 'The call was cut off. Check the connection, then call again.')
+        return this.finish(this.problem ?? tr('live.cutOff'))
       }
       this.retry = setTimeout(() => this.join(), WAITS[this.tries])
       this.tries += 1
@@ -127,8 +128,8 @@ export class Line {
           return
         }
         this.problem = LIMITS.has(frame.error?.code ?? '')
-          ? 'Gemini says the limit of calls is reached. The free plan has a small one for each day.'
-          : `Gemini ended the call: ${frame.error?.message ?? 'no reason given'}`
+          ? tr('live.limitReached')
+          : tr('live.endedBy', { reason: frame.error?.message ?? tr('live.noReason') })
         return
       default:
     }

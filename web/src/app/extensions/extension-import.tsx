@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { addExtension, invalidateLibraryViews, type ExtensionKind } from '@/api/extensions'
@@ -27,17 +28,17 @@ export function ExtensionImport({ kind, onDone }: { kind: ExtensionKind; onDone:
   function submit(event: FormEvent) {
     event.preventDefault()
     if (locked.current) return
-    if (!path.trim()) return setInvalid('Enter a folder path.')
+    if (!path.trim()) return setInvalid(tr('extensions.enterAFolderPath'))
     setInvalid(null); locked.current = true; add.mutate(path.trim())
   }
   return <div className="space-y-4">
-    <Button type="button" variant="ghost" aria-label="Back" disabled={add.isPending} onClick={onDone}>←</Button>
+    <Button type="button" variant="ghost" aria-label={tr('extensions.back')} disabled={add.isPending} onClick={onDone}>←</Button>
     <form onSubmit={submit} className="grid gap-4">
-      <label className="grid gap-2 text-sm">Folder path<Input aria-label="Folder path" autoFocus value={path} disabled={add.isPending} onChange={event => setPath(event.target.value)} /></label>
-      <p className="text-xs text-muted-foreground">Folder on the daemon's machine.</p>
+      <label className="grid gap-2 text-sm">{tr('extensions.folderPath')}<Input aria-label={tr('extensions.folderPath')} autoFocus value={path} disabled={add.isPending} onChange={event => setPath(event.target.value)} /></label>
+      <p className="text-xs text-muted-foreground">{tr('extensions.folderOnTheDaemonsMachine')}</p>
       {invalid && <p role="alert">{invalid}</p>}
       {add.error && <ErrorLine error={add.error} />}
-      <Button type="submit" disabled={add.isPending || !path.trim()}>{add.isPending ? 'Adding…' : 'Add'}</Button>
+      <Button type="submit" disabled={add.isPending || !path.trim()}>{add.isPending ? tr('extensions.adding') : tr('extensions.add')}</Button>
     </form>
   </div>
 }

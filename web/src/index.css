@@ -26,6 +26,11 @@
 @import "@fontsource/plus-jakarta-sans/500.css";
 @import "@fontsource/plus-jakarta-sans/600.css";
 @import "@fontsource/plus-jakarta-sans/700.css";
+/* Only its Arabic letters: the page loads them when a text has some. */
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-700.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 
@@ -34,6 +39,18 @@
 @source "../node_modules/streamdown/dist/*.js";
 
 @custom-variant dark (&:is(.dark *));
+/* The page's own direction: an Arabic title in an English page turns nothing around. */
+@custom-variant rtl (&:where(html[dir="rtl"] *));
+
+/* A row's text stands at the page's start whatever language the text itself is in. */
+@utility text-lead {
+  text-align: left;
+  html[dir="rtl"] & { text-align: right; }
+}
+@utility text-trail {
+  text-align: right;
+  html[dir="rtl"] & { text-align: left; }
+}
 
 /* 1. The palette. */
 :root {
@@ -68,7 +85,7 @@
   --palette-success: #10b981;
   --palette-overlay: #04020ab8;
 
-  --typeface-sans: "Plus Jakarta Sans", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --typeface-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --typeface-serif: var(--typeface-sans);
   --typeface-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
@@ -217,6 +234,21 @@ html[data-theme="light"] {
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+@layer components {
+  /* In a right-to-left page an arrow that points onward points left. */
+  html[dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left) { rotate: 180deg; }
+  html[dir="rtl"] [dir="ltr"] :is(.lucide-arrow-right, .lucide-arrow-left) { rotate: none; }
+  html[dir="rtl"] :is(.lucide-arrow-up-right, .lucide-panel-left, .lucide-panel-right, .lucide-send, .lucide-reply, .lucide-log-out, .lucide-external-link) { scale: -1 1; }
+  /* Code, paths and commands read left to right in every language. */
+  html[dir="rtl"] :is(pre, .xterm) { direction: ltr; }
+  html[dir="rtl"] :is(code, kbd, samp, .font-mono) { unicode-bidi: plaintext; }
+  /* An empty field is written from the page's side, before `dir="auto"` has a letter to go by. */
+  html[dir="rtl"] :is(input, textarea):placeholder-shown { direction: rtl; }
+  html[dir="rtl"] .react-flow__node { direction: rtl; }
+  /* Spacing letters apart breaks Arabic's joined writing. */
+  html:lang(ar) * { letter-spacing: normal !important; }
 }
 
 @layer base {

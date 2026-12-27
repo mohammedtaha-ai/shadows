@@ -1,6 +1,7 @@
 // One job: place a project's tables or screens as React Flow nodes and edges, with each node's
 // and label's size decided here so the box dagre spaced is the box drawn and edges draw without measuring.
 
+import { tr } from '@/i18n'
 import dagre from '@dagrejs/dagre'
 import { type Edge, type Node, type NodeHandle, Position } from '@xyflow/react'
 import type { ElementView } from '@/api/project-state'
@@ -146,7 +147,7 @@ export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edge
     if (content.kind !== 'table') continue
     const source = view.element.id
     const rows = content.columns.map(column => {
-      const key = column.primary_key === true ? ' · key' : ''
+      const key = column.primary_key === true ? ` · ${tr('projectState.keyColumn')}` : ''
       const ref = column.references != null ? ` → ${nameOf(column.references.table)}.${column.references.column}` : ''
       return `${column.name} ${column.type_name}${key}${ref}`
     })
@@ -160,7 +161,7 @@ export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edge
     // A foreign key already draws the other kinds; many to many is the one no column shows.
     for (const relation of content.relations ?? []) {
       if (relation.kind !== 'many_to_many' || relation.to === source || !shown.has(relation.to)) continue
-      const through = relation.through == null ? '' : ` through ${nameOf(relation.through)}`
+      const through = relation.through == null ? '' : ` ${tr('projectState.through', { table: nameOf(relation.through) })}`
       edges.push(edge(`many:${source}:${relation.to}`, source, relation.to, `N:M${through}`))
     }
   }
@@ -180,8 +181,8 @@ export function screenDiagram(views: ElementView[]): { nodes: ElementNode[]; edg
     const source = view.element.id
     // A link to a screen that is not shown cannot be drawn, so its node lists it.
     const hidden = (content.leads_to ?? []).filter(link => !shown.has(link.screen))
-      .map(link => `→ ${link.screen} when ${link.when}`)
-    nodes.push(node(view, [content.route ?? 'No route', content.purpose, ...hidden], SCREEN_WIDTH))
+      .map(link => tr('projectState.leadsWhen', { screen: link.screen, when: link.when }))
+    nodes.push(node(view, [content.route ?? tr('projectState.noRoute'), content.purpose, ...hidden], SCREEN_WIDTH))
     ;(content.leads_to ?? []).forEach((link, index) => {
       if (link.screen === source || !shown.has(link.screen)) return
       edges.push(edge(`link:${source}:${index}`, source, link.screen, link.when))

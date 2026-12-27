@@ -1,4 +1,5 @@
 // One job: speaking into a message box, from the press to the words.
+import { tr } from '@/i18n'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { speechQuery, transcribe } from '@/api/speech'
@@ -62,7 +63,7 @@ export function useDictation(onText: (text: string, send: boolean) => void, { se
       const text = await transcribe(audio, abort.current.signal)
       if (mine !== turn.current) return
       setPhase('idle')
-      if (text === '') setProblem('No words were heard. Try again, a little closer to the microphone.')
+      if (text === '') setProblem(tr('voice.noWordsWereHeardTryAgainA'))
       else deliver.current(text, send)
     } catch (error) {
       if (mine !== turn.current) return

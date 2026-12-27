@@ -1,5 +1,6 @@
 // One job: every project with its latest conversations, folded until asked for.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -26,10 +27,10 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
   const queues = useQueries({ queries: projects?.map(project => waitingQuery(project.id)) ?? [] })
   const { isOpen, toggle } = useOpenProjects(undefined)
 
-  if (query.isPending) return <SkeletonContent label="Loading project list…" className="px-2" />
+  if (query.isPending) return <SkeletonContent label={tr('shell.loadingProjectList')} className="px-2" />
   if (allProjects === undefined || projects === undefined) return null
   if (projects.length === 0) {
-    return <p className="px-2 py-1.5 text-xs text-faint-foreground">{allProjects.length === 0 ? 'No projects yet.' : 'No matching projects.'}</p>
+    return <p className="px-2 py-1.5 text-xs text-faint-foreground">{allProjects.length === 0 ? tr('shell.noProjectsYet') : tr('shell.noMatchingProjects')}</p>
   }
 
   return (
@@ -49,7 +50,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
                   <Follow projectId={project.id} />
                   {waiting > 0 && <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }} className={navLink}>
                     <Clock className={cn(navIcon, 'text-warning')} aria-hidden />
-                    Waiting for you
+                    {tr('shell.waitingForYou2')}
                     <span className="ms-auto rounded-full bg-warning/15 px-1.5 text-2xs font-semibold text-warning tabular-nums">{waiting}</span>
                   </Link>}
                   <ThreadList projectId={project.id} limit={LATEST} />
@@ -78,15 +79,15 @@ function ProjectRow({ project, open, waiting, sectionId, onToggle }: {
       <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={sectionId}
         className="grid size-8 shrink-0 place-items-center rounded-lg text-faint-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
         <ChevronRight aria-hidden className={cn('size-4 transition-transform', open && 'rotate-90')} />
-        <span className="sr-only">Conversations in {project.name}</span>
+        <span className="sr-only">{tr('shell.conversationsIn', { project: project.name })}</span>
       </button>
       <Link to="/projects/$projectId" params={{ projectId: project.id }} title={project.directory ?? undefined}
         className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pe-1 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <bdi className="truncate">{project.name}</bdi>
-        {waiting > 0 && !open && <span role="img" aria-label="Waiting for you" className="size-2 shrink-0 rounded-full bg-warning" />}
+        {waiting > 0 && !open && <span role="img" aria-label={tr('shell.waitingForYou2')} className="size-2 shrink-0 rounded-full bg-warning" />}
       </Link>
       {/* The conversation exists once its first message is sent. */}
-      <Link to="/projects/$projectId/new" params={{ projectId: project.id }} aria-label={`New conversation in ${project.name}`} title="New conversation"
+      <Link to="/projects/$projectId/new" params={{ projectId: project.id }} aria-label={tr('shell.newConversationIn', { project: project.name })} title={tr('shell.newConversation')}
         className="grid size-6 shrink-0 place-items-center rounded-md text-faint-foreground opacity-0 outline-none group-hover/project:opacity-100 hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:opacity-100">
         <Plus aria-hidden className="size-3.5" />
       </Link>

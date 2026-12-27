@@ -1,3 +1,4 @@
+import { type TextKey, tr } from '@/i18n'
 import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
@@ -19,6 +20,13 @@ function proposed(entry: ThreadEntry): Snapshot | null {
 }
 
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
+/** Whole phrases: which word leads differs between languages. */
+const CHANGE = {
+  add: { purpose: 'design.addPurpose', users: 'design.addUsers', goals: 'design.addGoals', boundaries: 'design.addBoundaries', technical_direction: 'design.addTechnical_direction' },
+  edit: { purpose: 'design.editPurpose', users: 'design.editUsers', goals: 'design.editGoals', boundaries: 'design.editBoundaries', technical_direction: 'design.editTechnical_direction' },
+  remove: { purpose: 'design.removePurpose', users: 'design.removeUsers', goals: 'design.removeGoals', boundaries: 'design.removeBoundaries', technical_direction: 'design.removeTechnical_direction' },
+} as const satisfies Record<string, Record<string, TextKey>>
+
 export function VisionProposalCard({ entry, proposal, projectId, actions }: {
   entry?: ThreadEntry; proposal?: VisionProposal; projectId: string; actions?: ReactNode
 }) {
@@ -29,14 +37,12 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     approvedSuffix: live => live.item_id ? ` · ${live.item_id}` : '',
   })
   if (snapshot === null) return <p dir="auto">{entry?.body}</p>
-  const label = {purpose:'purpose',users:'user',goals:'goal',boundaries:'boundary',technical_direction:'technical direction'}[snapshot.field]
-  const action = { add: 'Add', edit: 'Edit', remove: 'Remove' }[snapshot.action]
   return <article
     data-vision-proposal={snapshot.id}
     className={panelVariants({ className: 'space-y-3' })}
   >
     <h3 className="text-sm font-semibold text-foreground">
-      {action} {label}{snapshot.item_id ? ` · ${snapshot.item_id}` : ''}
+      {tr(CHANGE[snapshot.action][snapshot.field])}{snapshot.item_id ? ` · ${snapshot.item_id}` : ''}
     </h3>
     {snapshot.action === 'edit' && (
       <del
@@ -51,7 +57,7 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     </p>
     {actions ?? <ProposalApproval
       approval={approval}
-      buttonLabel="Approve"
+      buttonLabel={tr('design.approve')}
       textClass="text-xs text-muted-foreground"
     />}
   </article>

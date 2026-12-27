@@ -83,11 +83,11 @@ function DropdownMenuRadioItem({
     <MenuPrimitive.RadioItem
       closeOnClick
       data-slot="dropdown-menu-radio-item"
-      className={cn(itemClass, "pr-8", className)}
+      className={cn(itemClass, "pe-8", className)}
       {...props}
     >
       {children}
-      <span className="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center">
+      <span className="pointer-events-none absolute end-2 flex size-3.5 items-center justify-center">
         <MenuPrimitive.RadioItemIndicator>
           <CheckIcon className="size-3.5" />
         </MenuPrimitive.RadioItemIndicator>

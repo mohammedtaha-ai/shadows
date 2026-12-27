@@ -1,4 +1,5 @@
 // One job: the project's tables or screens as a diagram, a list and one opened element.
+import { tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -14,8 +15,8 @@ import { ElementPanel } from './element-panel'
 import { StateBadge } from './state-badge'
 
 const KINDS = {
-  table: { view: 'tables', diagram: tableDiagram, canvas: 'ER diagram', list: 'Tables list', loading: 'Loading tables…', noun: 'table', plural: 'tables' },
-  screen: { view: 'screens', diagram: screenDiagram, canvas: 'Screen flow', list: 'Screens list', loading: 'Loading screens…', noun: 'screen', plural: 'screens' },
+  table: { view: 'tables', diagram: tableDiagram, canvas: tr('projectState.erDiagram'), list: tr('projectState.tablesList'), loading: tr('projectState.loadingTables'), none: tr('projectState.noTables') },
+  screen: { view: 'screens', diagram: screenDiagram, canvas: tr('projectState.screenFlow'), list: tr('projectState.screensList'), loading: tr('projectState.loadingScreens'), none: tr('projectState.noScreens') },
 } as const
 
 export function ElementsView({ kind, projectId, element, revision, removed }: {
@@ -34,7 +35,7 @@ export function ElementsView({ kind, projectId, element, revision, removed }: {
   if (elements.isPending) return <SkeletonContent label={config.loading} layout="graph" />
   if (elements.isError) return <ErrorLine error={elements.error} />
   if (ofKind.length === 0) {
-    return <Nothing>No {config.plural} yet. The Planner writes them when a plan needs them.</Nothing>
+    return <Nothing>{config.none}</Nothing>
   }
   const names = (id: string) => all?.find(view => view.element.id === id)?.element.content.name
   const open = (id?: string) => void navigate({
@@ -68,7 +69,7 @@ export function ElementsView({ kind, projectId, element, revision, removed }: {
             to: '/projects/$projectId/state', params: { projectId },
             search: { view: config.view, element, revision, removed: removed ? undefined : true },
           })}>
-            {removed ? 'Hide removed' : 'Show removed'}
+            {removed ? tr('projectState.hideRemoved') : tr('projectState.showRemoved')}
           </Button>
         )}
       </div>
@@ -77,7 +78,7 @@ export function ElementsView({ kind, projectId, element, revision, removed }: {
           <ElementPanel key={opened.element.id} projectId={projectId} view={opened}
             revision={revision} names={names} onClose={() => open()} />
         ) : (
-          <Nothing>No {config.noun} {element} in this project.</Nothing>
+          <Nothing>{tr('projectState.noInThisProject', { noun: word(kind), element })}</Nothing>
         )}
       </div>}
     </div>

@@ -1,10 +1,11 @@
 // One job: the app's settings, one section at a time, in groups.
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { type ComponentType, lazy, Suspense, useState } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { GROUPS, type SectionId, visibleSections } from './sections'
+import { GROUP_NAMES, GROUPS, type SectionId, visibleSections } from './sections'
 import { desktopSettingsSections } from '@/app/desktop'
 import { useCloseSettings, useOpenSettings } from '@/app/navigation'
 
@@ -49,14 +50,14 @@ export function SettingsDialog() {
         finalFocus={() => document.querySelector<HTMLButtonElement>('[data-settings-trigger]')}
       >
         <nav
-          aria-label="Settings sections"
+          aria-label={tr('settings.settingsSections')}
           className="flex shrink-0 gap-1 overflow-auto border-b border-border bg-sidebar px-3 py-2.5 max-md:me-12 max-md:rounded-ee-xl max-md:border-e md:w-56 md:flex-col md:gap-4 md:border-e md:border-b-0 md:py-4"
         >
           {GROUPS.map(group => {
             const items = sections.filter(section => section.group === group)
             return items.length > 0 && (
               <div key={group} className="flex shrink-0 gap-1 md:flex-col md:gap-px">
-                <h2 className="px-2.5 pb-1 text-xs font-medium text-faint-foreground max-md:hidden">{group}</h2>
+                <h2 className="px-2.5 pb-1 text-xs font-medium text-faint-foreground max-md:hidden">{GROUP_NAMES[group]}</h2>
                 {items.map(section => (
                   <button
                     key={section.id}
@@ -76,7 +77,7 @@ export function SettingsDialog() {
                 ))}
                 {group === 'Agents & models' && !unsaved && (
                   <Link to="/extensions" className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-                    Capabilities<ArrowUpRight aria-label="Opens its own page" className="size-3.5" />
+                    {tr('settings.capabilities')}<ArrowUpRight aria-label={tr('settings.opensItsOwnPage')} className="size-3.5" />
                   </Link>
                 )}
               </div>

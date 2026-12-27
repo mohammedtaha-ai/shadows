@@ -3,6 +3,7 @@
 // box drawn, so nothing overlaps, and the edges can be drawn before (or, in a
 // test, without) the browser measures anything.
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import dagre from '@dagrejs/dagre'
 import { type Edge, type Node, type NodeHandle, Position } from '@xyflow/react'
@@ -75,7 +76,7 @@ function linkId(link: Pick<PlanLink, 'kind' | 'after' | 'task'>): string {
 /** "1 part waits for T8", "2 parts wait for T8". */
 function waitsFor(count: number, after: number | string): string {
   const name = typeof after === 'number' ? taskLabel(after) : after
-  return count === 1 ? `1 part waits for ${name}` : `${count} parts wait for ${name}`
+  return tr('workflows.partsWaitFor', { count, name })
 }
 
 /** The plan's nodes and edges, placed left to right: a task is always right
@@ -130,7 +131,7 @@ function taskNode(task: PlanTask, plan: Plan, changed: boolean): TaskNode {
     changed,
     writes,
     moreWrites,
-    needs: needs.length === 0 ? null : `needs ${needs.join(', ')}`,
+    needs: needs.length === 0 ? null : tr('workflows.needs', { needs: needs.join(', ') }),
     waits,
   }
   const lines = writes.length + (moreWrites > 0 ? 1 : 0) + (data.needs === null ? 0 : 1) + waits.length

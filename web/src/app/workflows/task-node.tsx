@@ -3,6 +3,7 @@
 // `dir="auto"`, so an Arabic title, goal or path reads right to left inside
 // its row.
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Handle, type NodeProps, Position } from '@xyflow/react'
@@ -25,7 +26,7 @@ export function StartNodeView({ data }: NodeProps<StartNode>) {
         dir="auto"
         className="h-4 text-2xs leading-4 font-semibold tracking-wider text-accent-line uppercase"
       >
-        Plan
+        {tr('workflows.plan')}
       </span>
       <p dir="auto" className="mt-1 h-5 truncate text-sm leading-5 font-semibold text-foreground">
         {data.title}
@@ -65,11 +66,11 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           {taskLabel(task.number)}
         </span>
         {task.part_of != null && (
-          <span dir="auto" className="text-faint-foreground">part of {taskLabel(task.part_of)}</span>
+          <span dir="auto" className="text-faint-foreground">{tr('workflows.partOf', { part_of: taskLabel(task.part_of) })}</span>
         )}
         {changed && (
           <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
-            changed
+            {tr('workflows.changed')}
           </span>
         )}
       </div>
@@ -97,7 +98,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           ))}
           {data.moreWrites > 0 && (
             <p dir="auto" className="h-4 text-faint-foreground">
-              +{data.moreWrites} more
+              {tr('workflows.more', { moreWrites: data.moreWrites })}
             </p>
           )}
           {data.needs !== null && (

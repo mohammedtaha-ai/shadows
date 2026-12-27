@@ -1,5 +1,6 @@
 // One job: how much of the project is in each state and of each kind, and narrowing the view to some of it.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import type { GalaxyState } from '@/api/galaxy'
 import { kindLabel, STATES, type Filter, type Model } from './model'
@@ -23,7 +24,7 @@ export function Legend({ model, filter, onFilter }: { model: Model; filter: Filt
   )
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <div role="group" aria-label="Filter by state" className="flex max-w-full gap-1 overflow-x-auto sm:flex-wrap">
+      <div role="group" aria-label={tr('galaxy.filterByState')} className="flex max-w-full gap-1 overflow-x-auto sm:flex-wrap">
         {STATES.filter(s => states.has(s.id)).map(s => (
           <button key={s.id} type="button" aria-pressed={filter.states.has(s.id)} className={chip(filter.states.has(s.id))}
             onClick={() => onFilter({ ...filter, states: toggle(filter.states, s.id) })}>
@@ -31,7 +32,7 @@ export function Legend({ model, filter, onFilter }: { model: Model; filter: Filt
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Filter by kind" className="flex max-w-full gap-1 overflow-x-auto sm:flex-wrap">
+      <div role="group" aria-label={tr('galaxy.filterByKind')} className="flex max-w-full gap-1 overflow-x-auto sm:flex-wrap">
         {[...kinds].map(([kind, count]) => (
           <button key={kind} type="button" aria-pressed={filter.kinds.has(kind)} className={chip(filter.kinds.has(kind))}
             onClick={() => onFilter({ ...filter, kinds: toggle(filter.kinds, kind) })}>

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { RequestWait } from '../request-wait'
 import { DesignerRunning } from './design-scope'
 import { DesignTargets } from './design-targets'
@@ -72,7 +73,7 @@ export function ConversationRoute() {
   // A deleted thread must never mount the component that opens its session.
   if (thread === undefined) {
     const error = list.error ?? historical.error
-    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label="Loading conversation…" layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
+    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label={tr('conversation.loadingConversation')} layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
   }
   if (thread.removed_at != null) {
     return <DeletedConversation key={threadId} thread={thread} projectId={projectId} />
@@ -150,7 +151,7 @@ function Conversation({
   const label = info?.label ?? harness
   const configuredAgents = useQuery({ ...agentsQuery, enabled: harness === 'aylul' })
   const agentLabel = configuredAgents.data === undefined ? '…' :
-    configuredAgents.data.agents.find(a => a.slug === thread?.profile)?.name ?? 'Deleted agent'
+    configuredAgents.data.agents.find(a => a.slug === thread?.profile)?.name ?? tr('conversation.deletedAgent')
   // Limits are account-wide: reported live on this stream, else as the
   // daemon last kept them for the harness.
   const limits = c.limits ?? (info?.limits == null ? null : toLimits(info.limits))
@@ -176,18 +177,18 @@ function Conversation({
   const cliLocked = thread?.agent_role === 'ui_ux' || c.latest !== null || thread?.forked_from_thread != null
   const current = session.state === 'ready' ? session.choices.current : null
   const facts = [
-    ...(role ? [{ label: 'Role', value: role.label }] : harness === 'aylul' ? [{ label: 'Agent', value: agentLabel }] : []),
-    { label: 'Runs on', value: label },
-    { label: 'Model', value: modelLabel },
-    ...(current?.effort ? [{ label: 'Effort', value: current.effort }] : []),
-    ...(current?.mode ? [{ label: 'Mode', value: modeLabel(policyOf(harnesses, harness), current.mode) }] : []),
+    ...(role ? [{ label: tr('conversation.role'), value: role.label }] : harness === 'aylul' ? [{ label: tr('conversation.agent'), value: agentLabel }] : []),
+    { label: tr('conversation.runsOn'), value: label },
+    { label: tr('conversation.model'), value: modelLabel },
+    ...(current?.effort ? [{ label: tr('conversation.effort'), value: current.effort }] : []),
+    ...(current?.mode ? [{ label: tr('conversation.mode'), value: modeLabel(policyOf(harnesses, harness), current.mode) }] : []),
   ]
 
   return (
-    <QuoteArea speaker={harness === 'aylul' ? agentLabel : role?.label ?? 'Planner'} place={inThread(threadId)}>
+    <QuoteArea speaker={harness === 'aylul' ? agentLabel : role?.label ?? tr('conversation.planner')} place={inThread(threadId)}>
       <div className="flex h-full min-h-0 flex-col">
         <ConversationHeader
-          title={thread?.title ?? 'Conversation'}
+          title={thread?.title ?? tr('conversation.conversation')}
           role={role}
           details={<>
               <p className="truncate text-xs text-faint-foreground">
@@ -195,7 +196,7 @@ function Conversation({
                 {role && <> · <bdi>{role.label}</bdi></>}
               </p>
               {parent && <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
-                params={{ projectId, threadId: parent.id }}>Back to Planner</Link>}
+                params={{ projectId, threadId: parent.id }}>{tr('conversation.backToPlanner')}</Link>}
               {roleId === 'planner' && <>
                 <StageChip projectId={projectId} />
                 <AnchorChip projectId={projectId} threadId={threadId} />
@@ -205,13 +206,13 @@ function Conversation({
           controls={<>
               {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
                 role="group"
-                aria-label="Mode"
+                aria-label={tr('conversation.mode')}
                 className="flex items-center rounded-xl border border-accent-line/25 bg-card p-0.5"
               >
                 {(
                   [
-                    ['chat', 'Chat Mode', MessageSquare],
-                    ['agent', 'Agent Mode', Code2],
+                    ['chat', tr('conversation.chatMode'), MessageSquare],
+                    ['agent', tr('conversation.agentMode'), Code2],
                   ] as const
                 ).map(([id, text, Icon]) => (
                   <button
@@ -230,7 +231,7 @@ function Conversation({
                 ))}
               </div>}
               {c.stream.tasks.length > 0 && <button type="button" onClick={() => openPanel('details')} className="text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
-                Background tasks: {c.stream.tasks.filter(task => task.state === 'running').length} running
+                {tr('conversation.backgroundTasksRunning', { count: c.stream.tasks.filter(task => task.state === 'running').length })}
               </button>}
               <span className={cliLocked ? 'max-sm:hidden' : undefined}><CliPicker
                 projectId={projectId}
@@ -266,7 +267,7 @@ function Conversation({
           )}
           {view === 'agent' ? (
             <AgentBoard
-              title={thread?.title ?? 'Conversation'}
+              title={thread?.title ?? tr('conversation.conversation')}
               projectName={project?.name ?? '…'}
               agentLabel={harness === 'aylul' ? agentLabel : label}
               modelLabel={modelLabel}
@@ -297,7 +298,7 @@ function Conversation({
               models={session.state === 'ready' ? session.choices.models : []}
               harness={harness}
               toolSource={{ kind: 'thread', id: threadId }}
-              emptyText={thread?.agent_role === 'ui_ux' ? 'Ask the Designer about these screens.' : undefined}
+              emptyText={thread?.agent_role === 'ui_ux' ? tr('conversation.askTheDesignerAboutTheseScreens') : undefined}
               forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
               projectId={projectId}
               onPointAt={onPointAt}

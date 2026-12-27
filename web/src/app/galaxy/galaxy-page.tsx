@@ -1,5 +1,6 @@
 // One job: the galaxy page — what is shown, what is selected, and how it is narrowed.
 
+import { Rich, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { ChevronRight, LayoutDashboard, List, Orbit, Plus, Sparkles } from 'lucide-react'
@@ -36,7 +37,7 @@ export function GalaxyPage() {
     <div className="galaxy-sky relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {model === undefined ? (
         <div className="p-6 pt-16">
-          {query.isPending ? <SkeletonContent label="Loading the galaxy…" /> : <ErrorLine error={query.error!} />}
+          {query.isPending ? <SkeletonContent label={tr('galaxy.loadingTheGalaxy')} /> : <ErrorLine error={query.error!} />}
         </div>
       ) : model.nodes.length === 0 ? (
         <Empty projectId={projectId} name={model.core.title} />
@@ -118,20 +119,20 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
 
   const notes = (
     <>
-      {!supported && <p className="mb-1.5 text-xs text-muted-foreground">This browser cannot draw in 3D, so the project is drawn in 2D.</p>}
-      {truncated && <p className="mb-1.5 text-xs text-warning">Only part of this large project is shown.</p>}
+      {!supported && <p className="mb-1.5 text-xs text-muted-foreground">{tr('galaxy.thisBrowserCannotDrawIn3dSo')}</p>}
+      {truncated && <p className="mb-1.5 text-xs text-warning">{tr('galaxy.onlyPartOfThisLargeProjectIs')}</p>}
       <Legend model={model} filter={filter} onFilter={setFilter} />
     </>
   )
   const forms: { id: Form; label: string; icon: typeof Orbit }[] = [
     ...(supported ? [{ id: '3d' as const, label: '3D', icon: Orbit }] : []),
-    { id: '2d', label: '2D', icon: LayoutDashboard }, { id: 'list', label: 'List', icon: List },
+    { id: '2d', label: '2D', icon: LayoutDashboard }, { id: 'list', label: tr('galaxy.list'), icon: List },
   ]
 
   return (
     <div ref={frame} className="relative min-h-0 flex-1">
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center gap-2 p-3 *:pointer-events-auto max-sm:flex-wrap">
-        <nav aria-label="Where you are" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-xl border border-border/60 bg-card/75 px-2 py-1 text-xs max-sm:order-2 max-sm:w-full">
+        <nav aria-label={tr('galaxy.whereYouAre')} className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-xl border border-border/60 bg-card/75 px-2 py-1 text-xs max-sm:order-2 max-sm:w-full">
           {trail.map((step, i) => (
             <span key={step.id} className={`flex items-center gap-0.5 ${i === trail.length - 1 ? 'shrink-0' : 'min-w-8'}`}>
               {i > 0 && <ChevronRight aria-hidden className="size-3 shrink-0 text-faint-foreground" />}
@@ -146,12 +147,12 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
         <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 max-sm:order-1 max-sm:w-full">
           <Finder model={model} onPick={select} />
           {approved && (
-            <button type="button" onClick={() => setEditing({ inside: under })} aria-label="Add part" title="Add part"
+            <button type="button" onClick={() => setEditing({ inside: under })} aria-label={tr('galaxy.addPart')} title={tr('galaxy.addPart')}
               className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card/80 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-              <Plus aria-hidden className="size-3.5" /><span className="max-md:hidden">Add part</span>
+              <Plus aria-hidden className="size-3.5" /><span className="max-md:hidden">{tr('galaxy.addPart')}</span>
             </button>
           )}
-          <div role="group" aria-label="Shown as" className="flex h-8 shrink-0 items-center gap-0.5 rounded-xl border border-border bg-card/80 p-0.5">
+          <div role="group" aria-label={tr('galaxy.shownAs')} className="flex h-8 shrink-0 items-center gap-0.5 rounded-xl border border-border bg-card/80 p-0.5">
             {forms.map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" aria-pressed={form === id}
                 onClick={() => { storeForm(id); change({ view: id }) }}
@@ -163,22 +164,22 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
         </div>
       </header>
       {form === '3d' && (
-        <div className="pointer-events-none absolute top-14 left-3 z-20 flex max-w-sm flex-col items-start gap-2 max-sm:top-24 max-sm:right-3">
+        <div className="pointer-events-none absolute top-14 start-3 z-20 flex max-w-sm flex-col items-start gap-2 max-sm:top-24 max-sm:end-3">
           <MapNotices projectId={projectId} whole={trail.length === 1} />
         </div>
       )}
       {form === 'list' ? (
         // The list scrolls above the filters, clear of the card.
-        <div className={`flex h-full flex-col ${node ? 'sm:pr-84 max-sm:pb-[48%]' : ''}`}>
+        <div className={`flex h-full flex-col ${node ? 'sm:pe-84 max-sm:pb-[48%]' : ''}`}>
           <div className="flex flex-wrap gap-2 px-3 pt-14 empty:hidden max-sm:pt-24"><MapNotices projectId={projectId} whole={trail.length === 1} /></div>
           <Outline model={model} filter={filter} selected={selected} onSelect={select} />
           <div className="shrink-0 p-3">{notes}</div>
         </div>
       ) : form === '2d' ? (
-        <div className={`flex h-full flex-col pt-14 max-sm:pt-24 ${node ? 'sm:pr-84 max-sm:pb-[48%]' : ''}`}>
+        <div className={`flex h-full flex-col pt-14 max-sm:pt-24 ${node ? 'sm:pe-84 max-sm:pb-[48%]' : ''}`}>
           <div className="flex shrink-0 flex-wrap items-start gap-2 px-3 pb-2 empty:hidden"><MapNotices projectId={projectId} whole={trail.length === 1} /></div>
           <div className="min-h-0 flex-1">
-            <Suspense fallback={<div className="p-6"><SkeletonContent label="Drawing the inside…" layout="graph" /></div>}>
+            <Suspense fallback={<div className="p-6"><SkeletonContent label={tr('galaxy.drawingTheInside')} layout="graph" /></div>}>
               <Inside projectId={projectId} model={model} scope={inside} selected={selected} filter={filter}
                 // Room is kept for the card, so opening it never lays the drawing out again.
                 width={Math.round(Math.max(300, Math.min(1080, size.width - (narrow ? 24 : 368))))}
@@ -189,12 +190,12 @@ function Galaxy({ projectId, model, truncated }: { projectId: string; model: Mod
         </div>
       ) : (
         <>
-          <Suspense fallback={<div className="p-6 pt-16"><SkeletonContent label="Loading the galaxy…" /></div>}>
+          <Suspense fallback={<div className="p-6 pt-16"><SkeletonContent label={tr('galaxy.loadingTheGalaxy')} /></div>}>
             <Stage model={model} filter={filter} selected={selected} focus={focus} covered={covered}
               onPick={id => { change({ node: id ?? undefined }); setFocus(f => ({ id, nonce: f.nonce + 1 })) }}
               onOpen={id => { const n = model.byId.get(id); if (n && HAS_INSIDE.has(n.kind)) dive(id); else open(id) }} />
           </Suspense>
-          <div className={`absolute bottom-0 left-0 z-10 max-w-full p-3 ${node ? 'max-sm:hidden sm:max-w-[calc(100%-21rem)]' : ''}`}>{notes}</div>
+          <div className={`absolute bottom-0 start-0 z-10 max-w-full p-3 ${node ? 'max-sm:hidden sm:max-w-[calc(100%-21rem)]' : ''}`}>{notes}</div>
         </>
       )}
       {node && <SideCard projectId={projectId} model={model} node={node} onSelect={select}
@@ -226,18 +227,17 @@ function Empty({ projectId, name }: { projectId: string; name: string }) {
     <div className="flex flex-1 items-center justify-center p-6">
       <div className="surface-panel max-w-md space-y-4 rounded-2xl p-8 text-center">
         <Sparkles aria-hidden className="mx-auto size-8 text-accent-line" />
-        <h1 className="text-lg font-semibold text-foreground">The galaxy of <bdi>{name}</bdi> is still empty</h1>
+        <h1 className="text-lg font-semibold text-foreground"><Rich text="galaxy.theGalaxyOfIsStillEmpty" values={{ name }} parts={{ bdi: <bdi /> }} /></h1>
         <p className="text-sm text-muted-foreground">
-          Its parts become solar systems, its features and screens their planets, and its tasks their moons. The first map comes from the Planner
-          or an external agent: talk the project through and it fills up.
+          {tr('galaxy.itsPartsBecomeSolarSystemsItsFeatures')}
         </p>
         <div className="flex flex-wrap justify-center gap-2 text-sm font-medium">
           <Link to="/projects/$projectId/new" params={{ projectId }} className="rounded-xl bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90">
-            Talk to the Planner
+            {tr('galaxy.talkToThePlanner')}
           </Link>
           <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'vision' }}
             className="rounded-xl border border-border px-4 py-2 text-foreground hover:bg-accent-line/10">
-            Write the vision
+            {tr('galaxy.writeTheVision')}
           </Link>
         </div>
       </div>

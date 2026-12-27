@@ -1,4 +1,5 @@
 // One job: a drawing on a surface that pans and zooms, read from the top like a page.
+import { tr } from '@/i18n'
 import '@xyflow/react/dist/style.css'
 import {
   BaseEdge, getSmoothStepPath, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow,
@@ -134,10 +135,10 @@ function Surface({ drawing, label }: { drawing: Drawing; label: string }) {
         minZoom={0.15} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
         panOnScroll zoomOnDoubleClick={false} proOptions={{ hideAttribution: true }}
         translateExtent={[[-drawing.width, -200], [drawing.width * 2, drawing.height + 400]]} />
-      <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl border border-border bg-card/90 p-1 shadow-sm">
-        <Tool label="Zoom in" onClick={() => void flow.zoomIn()}><Plus aria-hidden className="size-4" /></Tool>
-        <Tool label="Zoom out" onClick={() => void flow.zoomOut()}><Minus aria-hidden className="size-4" /></Tool>
-        <Tool label="Fit all" onClick={() => void flow.fitView({ padding: 0.04, duration: 250 })}><Maximize aria-hidden className="size-4" /></Tool>
+      <div className="absolute end-3 bottom-3 flex gap-1 rounded-xl border border-border bg-card/90 p-1 shadow-sm">
+        <Tool label={tr('galaxy.zoomIn')} onClick={() => void flow.zoomIn()}><Plus aria-hidden className="size-4" /></Tool>
+        <Tool label={tr('galaxy.zoomOut')} onClick={() => void flow.zoomOut()}><Minus aria-hidden className="size-4" /></Tool>
+        <Tool label={tr('galaxy.fitAll')} onClick={() => void flow.fitView({ padding: 0.04, duration: 250 })}><Maximize aria-hidden className="size-4" /></Tool>
       </div>
     </div>
   )

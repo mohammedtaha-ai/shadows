@@ -1,4 +1,5 @@
 // One job: the candidate structures side by side, counted against the code, and the picture of one.
+import { Rich, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { useState } from 'react'
@@ -7,7 +8,6 @@ import { structureQuery } from '@/api/structures'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { StructurePicture } from '../structures/picture'
-import { many } from './words'
 
 /** Where the code of each layer is now, keyed as the picture asks: `part/layer`. */
 function folders(candidate: StructureCandidate) {
@@ -30,22 +30,22 @@ export function Candidates({ report }: { report: IntakeReport }) {
           className="w-full space-y-2 rounded-2xl p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <span className="flex flex-wrap items-center gap-2">
             <bdi className="text-sm font-semibold">{candidate.name}</bdi>
-            {candidate.structure === fits && <span className="rounded-full border border-accent-line/40 bg-accent/30 px-2 py-0.5 text-2xs font-semibold">Recommended</span>}
+            {candidate.structure === fits && <span className="rounded-full border border-accent-line/40 bg-accent/30 px-2 py-0.5 text-2xs font-semibold">{tr('intake.recommended')}</span>}
           </span>
           <span className="flex items-baseline gap-1.5">
             <span className={cn('text-2xl font-semibold tabular-nums', candidate.violations > 0 ? 'text-warning' : 'text-success')}>{candidate.violations}</span>
-            <span className="text-xs text-muted-foreground">{candidate.violations === 1 ? 'import breaks it' : 'imports break it'}</span>
+            <span className="text-xs text-muted-foreground">{candidate.violations === 1 ? tr('intake.importBreaksIt') : tr('intake.importsBreakIt')}</span>
           </span>
           <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-muted">
             <span className="block h-full rounded-full bg-accent-line" style={{ width: `${candidate.files === 0 ? 0 : candidate.placed / candidate.files * 100}%` }} />
           </span>
-          <span className="block text-xs text-muted-foreground">Speaks of {candidate.placed} of {many(candidate.files, 'file')}</span>
-          {candidate.outside.length > 0 && <span className="block text-xs text-muted-foreground">Outside it: <bdi dir="ltr" className="font-mono text-2xs">{candidate.outside.join(', ')}</bdi></span>}
+          <span className="block text-xs text-muted-foreground">{tr('intake.speaksOfOf', { placed: candidate.placed, files: tr('intake.files', { count: candidate.files }) })}</span>
+          {candidate.outside.length > 0 && <span className="block text-xs text-muted-foreground"><Rich text="intake.outsideIt" values={{ outside: candidate.outside.join(', ') }} parts={{ bdi: <bdi dir="ltr" className="font-mono text-2xs" /> }} /></span>}
         </button>
       </li>)}
     </ul>
     {shown.examples.length > 0 && <details className="rounded-xl border border-border bg-card px-4 py-2 text-xs">
-      <summary className="cursor-pointer font-medium">What breaks <bdi>{shown.name}</bdi></summary>
+      <summary className="cursor-pointer font-medium"><Rich text="intake.whatBreaks" values={{ shown: shown.name }} parts={{ bdi: <bdi /> }} /></summary>
       <ul className="space-y-1 py-2 text-muted-foreground">{shown.examples.map((example, i) => <li key={i} dir="auto">{example}</li>)}</ul>
     </details>}
     <Picture key={shown.structure} candidate={shown} />
@@ -55,6 +55,6 @@ export function Candidates({ report }: { report: IntakeReport }) {
 function Picture({ candidate }: { candidate: StructureCandidate }) {
   const detail = useQuery(structureQuery(candidate.structure, candidate.number))
   if (detail.error) return <ErrorLine error={detail.error} />
-  if (!detail.data) return <SkeletonContent label="Loading the picture…" layout="form" />
-  return <StructurePicture content={detail.data.content} folders={folders(candidate)} label={`${candidate.name} picture`} />
+  if (!detail.data) return <SkeletonContent label={tr('intake.loadingThePicture')} layout="form" />
+  return <StructurePicture content={detail.data.content} folders={folders(candidate)} label={tr('intake.picture', { candidate: candidate.name })} />
 }

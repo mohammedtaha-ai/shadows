@@ -1,17 +1,18 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
 import { isDesktop } from '@/desktop'
+import { tr } from '@/i18n'
 import { toWav } from './wav'
 
-/** Why the microphone did not open, in words that say what to do. `again` is what the person
- * does next. */
-export function microphoneError(error: unknown, again: string): Error {
+/** Why the microphone did not open, in words that say what to do. `next` is what the person
+ * does then. */
+export function microphoneError(error: unknown, next: 'press' | 'call'): Error {
   const name = error instanceof DOMException ? error.name : ''
   const windowsApp = isDesktop() && navigator.userAgent.includes('Windows')
-  return new Error(name === 'NotFoundError' ? 'No microphone was found.'
-    : name === 'NotReadableError' ? 'Another program is using the microphone.'
+  return new Error(name === 'NotFoundError' ? tr('voice.noMicrophone')
+    : name === 'NotReadableError' ? tr('voice.microphoneBusy')
     : name === 'NotAllowedError' && windowsApp
-      ? `The microphone is blocked. In Windows, open Settings > Privacy & security > Microphone, turn on “Let desktop apps access your microphone”, then ${again}.`
-      : `The microphone is blocked. Allow it for this page, then ${again}.`, { cause: error })
+      ? next === 'press' ? tr('voice.windowsBlockedThenPress') : tr('voice.windowsBlockedThenCall')
+      : next === 'press' ? tr('voice.blockedThenPress') : tr('voice.blockedThenCall'), { cause: error })
 }
 
 export class Microphone {
@@ -33,14 +34,14 @@ export class Microphone {
 
   static async open(): Promise<Microphone> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      throw new Error('This window cannot record. Open Shadows on this machine or over https.')
+      throw new Error(tr('voice.cannotRecord'))
     }
     try {
       return new Microphone(await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       }))
     } catch (error) {
-      throw microphoneError(error, 'press again')
+      throw microphoneError(error, 'press')
     }
   }
 

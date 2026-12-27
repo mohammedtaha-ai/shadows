@@ -1,5 +1,6 @@
 // One job: saying sentences aloud in order, through the chosen provider or the
 // system's own voice, and stopping at once when asked.
+import { tr } from '@/i18n'
 import { useSyncExternalStore } from 'react'
 import { speak, speechQuery, type SpeechProvider } from '@/api/speech'
 import type { QueryClient } from '@tanstack/react-query'
@@ -80,7 +81,7 @@ async function drain(client: QueryClient) {
   } catch (error) {
     if (mine !== generation) return
     queue = []
-    publish({ owner: null, failed: state.owner, error: error instanceof Error ? error.message : 'The reply could not be read aloud.' })
+    publish({ owner: null, failed: state.owner, error: error instanceof Error ? error.message : tr('voice.theReplyCouldNotBeReadAloud') })
   } finally {
     if (mine === generation) playing = false
   }
@@ -95,7 +96,7 @@ function play(blob: Blob, rate: number) {
     const done = () => { URL.revokeObjectURL(url); resolve() }
     halt = () => { audio.pause(); done() }
     audio.onended = done
-    audio.onerror = () => { URL.revokeObjectURL(url); reject(new Error('This audio could not be played.')) }
+    audio.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tr('voice.cannotPlay'))) }
     audio.play().catch(error => { URL.revokeObjectURL(url); reject(error) })
   })
 }
@@ -103,7 +104,7 @@ function play(blob: Blob, rate: number) {
 function systemVoice(text: string) {
   return new Promise<void>((resolve, reject) => {
     if (!('speechSynthesis' in window)) {
-      return reject(new Error('This browser has no voice of its own. Set one up in Settings, under Voice.'))
+      return reject(new Error(tr('voice.noBrowserVoice')))
     }
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en'
@@ -111,7 +112,7 @@ function systemVoice(text: string) {
     utterance.onend = () => resolve()
     utterance.onerror = event => event.error === 'canceled' || event.error === 'interrupted'
       ? resolve()
-      : reject(new Error('This device has no voice for this language. Set one up in Settings, under Voice.'))
+      : reject(new Error(tr('voice.noVoiceForLanguage')))
     window.speechSynthesis.speak(utterance)
   })
 }

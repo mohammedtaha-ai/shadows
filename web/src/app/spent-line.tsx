@@ -1,11 +1,11 @@
+import { formatNumber, tr } from '@/i18n'
 import type { Spent } from '@/api/runs'
 
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
-const count = (value: number) => compact.format(value).toLowerCase()
+const count = (value: number) => formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 }).toLowerCase()
 
 function duration(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  if (seconds < 60) return tr('common.seconds', { seconds })
+  return tr('common.minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
 }
 
 /** Core's measured values for an attempt or a plan total. */
@@ -14,16 +14,16 @@ export function SpentLine({ spent, work, checkWait, check, partial = false, unkn
   partial?: boolean; unknown?: number
 }) {
   const { tokens, tool_calls: calls } = spent
-  const parts = tokens === null ? ['Tokens unknown'] : [
-    `${count(tokens.output)} out`, `${count(tokens.input)} in`,
-    `${count(tokens.cache_read)} cache read`, `${count(tokens.cache_write)} cache write`,
+  const parts = tokens === null ? [tr('common.tokensUnknown')] : [
+    tr('common.tokensOut', { tokens: count(tokens.output) }), tr('common.tokensIn', { tokens: count(tokens.input) }),
+    tr('common.cacheRead', { cache_read: count(tokens.cache_read) }), tr('common.cacheWrite', { cache_write: count(tokens.cache_write) }),
   ]
-  parts.push(calls === null ? 'Tool calls unknown' : `${count(calls)} tool ${calls === 1 ? 'call' : 'calls'}`)
-  if (work != null) parts.push(`${duration(work)} work`)
-  if (checkWait != null && check != null) parts.push(`checks waited ${duration(checkWait)}, ran ${duration(check)}`)
-  else if (checkWait != null) parts.push(`checks waited ${duration(checkWait)}`)
-  else if (check != null) parts.push(`checks ran ${duration(check)}`)
-  if (partial) parts.push('so far')
-  if (unknown > 0) parts.push(`${unknown} unknown`)
+  parts.push(calls === null ? tr('common.toolCallsUnknown') : tr('common.toolCalls', { count: calls, calls: count(calls) }))
+  if (work != null) parts.push(tr('common.workTook', { time: duration(work) }))
+  if (checkWait != null && check != null) parts.push(tr('common.checksWaitedRan', { waited: duration(checkWait), ran: duration(check) }))
+  else if (checkWait != null) parts.push(tr('common.checksWaited', { waited: duration(checkWait) }))
+  else if (check != null) parts.push(tr('common.checksRan', { ran: duration(check) }))
+  if (partial) parts.push(tr('common.soFar'))
+  if (unknown > 0) parts.push(tr('common.spentUnknown', { count: unknown }))
   return <p className="text-xs tabular-nums text-muted-foreground">{parts.join(' · ')}</p>
 }

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
@@ -21,12 +22,12 @@ export function ProjectSettings() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
         <header className="space-y-1">
-          <h1 className="text-base font-medium">Project settings</h1>
+          <h1 className="text-base font-medium">{tr('projectSettings.projectSettings')}</h1>
           {project !== undefined && (
             <p className="text-xs text-faint-foreground">
               <span dir="auto">{project.name}</span>
               {project.directory != null && (
-                <span className="ml-2 font-mono">{project.directory}</span>
+                <span className="ms-2 font-mono">{project.directory}</span>
               )}
             </p>
           )}

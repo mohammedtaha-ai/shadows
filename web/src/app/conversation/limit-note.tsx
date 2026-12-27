@@ -1,4 +1,5 @@
 // One job: saying that a usage limit stopped the latest turn, and how to go on without waiting.
+import { formatDate, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { providersQuery } from '@/api/aylul-profiles'
@@ -11,10 +12,10 @@ function until(cut: Cut): string {
   if (cut.resets_at === null) return ''
   const at = new Date(cut.resets_at * 1000)
   const near = at.getTime() - Date.now() < 86_400_000
-  const text = at.toLocaleString(undefined, near
+  const text = formatDate(at, near
     ? { hour: 'numeric', minute: '2-digit' }
     : { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
-  return ` It lifts ${cut.reported ? 'at' : 'around'} ${text}.`
+  return ` ${cut.reported ? tr('conversation.liftsAt', { time: text }) : tr('conversation.liftsAround', { time: text })}`
 }
 
 export function LimitNote({ cut, model, account, children }: {
@@ -30,7 +31,7 @@ export function LimitNote({ cut, model, account, children }: {
   const whose = slug === undefined ? account : providers.data?.find(provider => provider.slug === slug)?.name ?? slug
   return (
     <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
-      <span className="min-w-0 flex-1">The usage limit of {whose} stopped this turn.{until(cut)}</span>
+      <span className="min-w-0 flex-1">{tr('conversation.theUsageLimitOfStoppedThisTurn', { whose, cut: until(cut) })}</span>
       {children}
     </div>
   )

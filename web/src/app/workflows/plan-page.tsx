@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -71,7 +72,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
   if (plan.data === undefined) {
     return (
       <div className="p-6 text-sm text-faint-foreground">
-        {plan.isError ? <ErrorLine error={plan.error} /> : <SkeletonContent label="Reading the plan…" layout="graph" />}
+        {plan.isError ? <ErrorLine error={plan.error} /> : <SkeletonContent label={tr('workflows.readingThePlan')} layout="graph" />}
       </div>
     )
   }
@@ -91,7 +92,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
           className="flex items-center gap-2 border-b border-accent-line/15 bg-accent-line/10 px-6 py-2 text-xs text-secondary-foreground"
         >
           <Archive className="size-3.5 text-accent-line" aria-hidden />
-          Archived · read only
+          {tr('workflows.archivedReadOnly')}
         </p>
       ) : p.state === 'Frozen' ? (
         <p
@@ -99,10 +100,8 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
         >
           <Lock className="size-3.5 text-accent-line" aria-hidden />
           {/* A frozen version is not edited in place: the first edit makes the next draft, later ones reuse it. */}
-          Approved v{p.version} ·{' '}
-          {p.next == null
-            ? `editing creates draft v${p.version + 1}`
-            : `v${p.version + 1} is its next version`}
+          {p.next == null ? tr('workflows.approvedEditing', { version: p.version, next: p.version + 1 })
+            : tr('workflows.approvedHasNext', { version: p.version, next: p.version + 1 })}
         </p>
       ) : (
         <ApproveBar plan={p} />
@@ -113,7 +112,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
         </div>
       )}
       {!opened && <PlanBranchStrip projectId={projectId} plan={p} archived={p.plan_state === 'Archived'} />}
-      <nav aria-label="Tasks" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-1.5">
+      <nav aria-label={tr('workflows.tasks')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-1.5">
         {p.tasks.map(t => <Button key={t.id} size="sm" variant="ghost" title={t.title}
           ref={button => { if (button) taskButtons.current.set(t.number, button); else taskButtons.current.delete(t.number) }}
           aria-pressed={selected === t.number} onClick={() => open(t.number)}>{taskLabel(t.number)}</Button>)}
@@ -130,8 +129,8 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
         {opened && <div className="absolute inset-0">
           {task ? <TaskView plan={p} task={task} onBack={back} onOpenTask={openForeign} />
             : <section role="alert" className="space-y-3 p-6">
-              <p>Task {search.task === undefined ? '' : `${taskLabel(search.task)} `}is unavailable</p>
-              <Button onClick={back}>Back to plan</Button>
+              <p>{tr('workflows.taskUnavailable', { task: search.task === undefined ? '' : taskLabel(search.task) })}</p>
+              <Button onClick={back}>{tr('workflows.backToPlan')}</Button>
             </section>}
         </div>}
       </div>
@@ -218,9 +217,9 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
         <div className="flex items-center gap-2">
           {onTogglePhases && <Button variant="outline" size="sm" onClick={onTogglePhases}
             aria-pressed={showPhases} aria-controls="main-plan-graph">
-            {showPhases ? 'Hide phases' : 'Show phases'}
+            {showPhases ? tr('workflows.hidePhases') : tr('workflows.showPhases')}
           </Button>}
-          <nav aria-label="Versions" className="flex items-center gap-1 text-xs">
+          <nav aria-label={tr('workflows.versions')} className="flex items-center gap-1 text-xs">
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -231,12 +230,12 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
                   />
                 }
               >
-                Versions
+                {tr('workflows.versions')}
                 <ChevronDown className="size-3" aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48 shadow-lg">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Versions</DropdownMenuLabel>
+                  <DropdownMenuLabel>{tr('workflows.versions')}</DropdownMenuLabel>
                   {planVersions?.versions.map((v) => (
                     <DropdownMenuItem
                       key={v.workflow_id}
@@ -248,7 +247,7 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
                       }
                       className={cn(v.workflow_id === plan.id && 'font-medium bg-accent')}
                     >
-                      <span>v{v.version} · {v.state === 'Frozen' ? 'Approved' : 'Draft'}</span>
+                      <span>v{v.version} · {v.state === 'Frozen' ? tr('workflows.approved') : tr('workflows.draft')}</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuGroup>
@@ -265,7 +264,7 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
               className: 'text-xs shadow-2xs transition-all hover:bg-accent/40',
             })}
           >
-            Continue this plan
+            {tr('workflows.continueThisPlan')}
           </Link>
           <RecheckControl workflowId={plan.id} onStarted={onRecheckStarted} />
           <Button
@@ -275,7 +274,7 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
             disabled={archive.isPending || unarchive.isPending}
             className="text-xs shadow-2xs transition-all hover:bg-accent/40"
           >
-            {isArchived ? 'Unarchive' : 'Archive'}
+            {isArchived ? tr('workflows.unarchive') : tr('workflows.archive')}
           </Button>
         </div>
       </div>
@@ -290,20 +289,20 @@ function DeliveryLinks({ plan, projectId }: { plan: Plan; projectId: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
       {delivery.outcomes.length > 0 && (
-        <span aria-label="Outcomes served">
-          Serves{' '}
+        <span aria-label={tr('workflows.outcomesServed')}>
+          {tr('workflows.serves')}{' '}
           {delivery.outcomes.map((o) => (
             <Link key={o.outcome_id} to="/projects/$projectId/workspace" params={{ projectId }}
-              search={{ view: 'roadmap', outcome: o.outcome_id }} dir="auto" className="mr-1.5 underline">{o.title}</Link>
+              search={{ view: 'roadmap', outcome: o.outcome_id }} dir="auto" className="me-1.5 underline">{o.title}</Link>
           ))}
         </span>
       )}
       {delivery.parts.length > 0 && (
-        <span aria-label="Parts affected">
-          Affects{' '}
+        <span aria-label={tr('workflows.partsAffected')}>
+          {tr('workflows.affects')}{' '}
           {delivery.parts.map((part) => (
             <Link key={part.part_id} to="/projects/$projectId/galaxy" params={{ projectId }}
-              search={{ view: '2d', in: `part:${part.part_id}`, node: `part:${part.part_id}` }} dir="auto" className="mr-1.5 underline">{part.title}</Link>
+              search={{ view: '2d', in: `part:${part.part_id}`, node: `part:${part.part_id}` }} dir="auto" className="me-1.5 underline">{part.title}</Link>
           ))}
         </span>
       )}
@@ -321,13 +320,13 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
   const count = plan.tasks.length
   const done = rows?.filter((t) => t.done).length
   return (
-    <section aria-label="Plan progress" className="min-w-52 space-y-1.5">
+    <section aria-label={tr('workflows.planProgress')} className="min-w-52 space-y-1.5">
       <p className="text-xs tabular-nums">
-        {count} {count === 1 ? 'task' : 'tasks'} · {done ?? '—'} done
+        {tr('workflows.tasksDone2', { count, done: done ?? '—' })}
       </p>
       {total !== undefined && (total.total.tokens !== null || total.total.tool_calls !== null || total.unknown > 0) &&
-        <div aria-label="Plan usage"><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>}
-      <div role="progressbar" aria-label="Tasks done" aria-valuemin={0} aria-valuemax={count}
+        <div aria-label={tr('workflows.planUsage')}><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>}
+      <div role="progressbar" aria-label={tr('workflows.tasksDone')} aria-valuemin={0} aria-valuemax={count}
         aria-valuenow={done ?? 0}
         className="h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-accent-line/20">
         <div className="h-full bg-success"
@@ -340,7 +339,7 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
           return (
             <Link key={t.id} to="/projects/$projectId/workflows/$workflowId"
               params={{ projectId, workflowId: plan.id }} search={{ task: t.number, selected: t.number }}
-              title={mark === null ? t.title : `${t.title} · ${mark}`} data-mark={mark ?? undefined}
+              title={mark === null ? t.title : `${t.title} · ${{ done: tr('workflows.taskDone'), running: tr('workflows.taskRunning'), 'not started': tr('workflows.taskNotStarted') }[mark]}`} data-mark={mark ?? undefined}
               className={cn('rounded border px-1.5 py-0.5 font-mono text-2xs',
                 mark === 'done' && 'border-success/40 bg-success/10 text-success',
                 mark === 'running' && 'animate-pulse border-accent-line/50 bg-accent-line/10 text-accent-line',

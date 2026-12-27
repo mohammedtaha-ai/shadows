@@ -1,4 +1,5 @@
 // One job: what happens with the project's structure: keep it, order new work, or order all of it.
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
@@ -18,16 +19,16 @@ export function Choice({ projectId, view, report, done }: {
   const structure = picked ?? fits ?? report.candidates[0]?.structure
   const name = report.candidates.find(candidate => candidate.structure === structure)?.name
   const cards: { choice: IntakeChoice; does: string; needs: boolean }[] = [
-    { choice: 'keep', needs: false, does: 'Its own structure is written down and followed from now on. No code moves.' },
-    { choice: 'new_only', needs: true, does: `New code follows ${name ?? 'the structure'}. What old code breaks stays listed until a task touches it.` },
-    { choice: 'reorder', needs: true, does: `A plan you approve also moves the old code into ${name ?? 'the structure'}, area by area, without changing what it does. It works on its own branch, so yours stays as it is until you merge.` },
+    { choice: 'keep', needs: false, does: tr('intake.itsOwnStructureIsWrittenDownAnd') },
+    { choice: 'new_only', needs: true, does: tr('intake.newOnlyDoes', { structure: name ?? tr('intake.theStructure') }) },
+    { choice: 'reorder', needs: true, does: tr('intake.reorderDoes', { structure: name ?? tr('intake.theStructure') }) },
   ]
   return <div className="space-y-3">
     {report.candidates.length > 0 && <label className="flex flex-wrap items-center gap-2 text-sm">
-      <span>Structure to order by</span>
+      <span>{tr('intake.structureToOrderBy')}</span>
       <select className={cn(fieldClass, 'w-auto text-sm')} value={structure} disabled={choose.isPending} onChange={event => setPicked(event.target.value)}>
         {report.candidates.map(candidate => <option key={candidate.structure} value={candidate.structure}>
-          {candidate.name}{candidate.structure === fits ? ' (Planner recommends)' : ''}
+          {candidate.structure === fits ? tr('intake.plannerRecommends', { structure: candidate.name }) : candidate.name}
         </option>)}
       </select>
     </label>}
@@ -38,12 +39,12 @@ export function Choice({ projectId, view, report, done }: {
         <div className="space-y-1.5">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">{chosen && <Check aria-hidden className="size-4 text-accent-line" />}{CHOSEN[card.choice]}</h3>
           <p className="text-sm text-muted-foreground">{card.does}</p>
-          {advised && <p className="text-sm"><span className="font-medium text-accent-line">The Planner advises this.</span>{' '}<bdi>{report.advises?.why}</bdi></p>}
+          {advised && <p className="text-sm"><span className="font-medium text-accent-line">{tr('intake.thePlannerAdvisesThis')}</span>{' '}<bdi>{report.advises?.why}</bdi></p>}
         </div>
         <Button className="mt-auto" variant={advised && view.choice === null ? 'default' : 'outline'}
           disabled={choose.isPending || (card.needs && structure === undefined)}
           onClick={() => choose.mutate({ choice: card.choice, structure: card.needs ? structure : undefined })}>
-          {chosen ? 'Chosen' : `Choose: ${CHOSEN[card.choice].toLowerCase()}`}
+          {chosen ? tr('intake.chosen') : tr('intake.choose', { toLowerCase: CHOSEN[card.choice].toLowerCase() })}
         </Button>
       </li>
     })}</ul>

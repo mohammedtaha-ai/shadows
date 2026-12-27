@@ -1,4 +1,5 @@
 // One job: draw laid-out tables or screens on a React Flow canvas, with a list below that is always shown.
+import { tr } from '@/i18n'
 import '@xyflow/react/dist/style.css'
 import { BaseEdge, Controls, EdgeLabelRenderer, type EdgeProps, Handle, MarkerType, MiniMap, type NodeMouseHandler, type NodeProps, Position, ReactFlow } from '@xyflow/react'
 import { useMemo } from 'react'
@@ -14,12 +15,12 @@ function ElementNodeView({ data }: NodeProps<ElementNode>) {
   const { element, state } = data.view
   return (
     <article data-element={element.id} data-element-kind={element.content.kind}
-      className="box-border h-full w-full overflow-hidden rounded-xl border border-border bg-card px-3 py-2 text-left shadow-sm">
+      className="box-border h-full w-full overflow-hidden rounded-xl border border-border bg-card px-3 py-2 text-lead shadow-sm">
       <p dir="auto" className="truncate text-sm font-medium" style={line(NODE_LINES.name)}>{element.content.name}</p>
-      <p className="truncate text-[11px] text-faint-foreground" style={line(NODE_LINES.meta)}>{element.id} r{element.revision} · as planned</p>
+      <p className="truncate text-[11px] text-faint-foreground" style={line(NODE_LINES.meta)}>{tr('projectState.rAsPlanned', { elementId: element.id, revision: element.revision })}</p>
       <div className="flex items-center" style={{ height: NODE_LINES.badge }}><StateBadge state={state.state} /></div>
       {state.behind && state.built_revision !== null && (
-        <p className="truncate text-[11px] text-muted-foreground" style={line(NODE_LINES.behind)}>built r{state.built_revision}, newer planned</p>
+        <p className="truncate text-[11px] text-muted-foreground" style={line(NODE_LINES.behind)}>{tr('projectState.builtRNewerPlanned', { built_revision: state.built_revision })}</p>
       )}
       <ul style={{ marginTop: NODE_LINES.gap }}>
         {data.rows.map((row, index) => (

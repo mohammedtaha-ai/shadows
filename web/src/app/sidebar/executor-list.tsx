@@ -1,4 +1,5 @@
 // One job: the project's executor runs beside its conversations, the running ones first.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -17,15 +18,15 @@ export function ExecutorList({ projectId }: { projectId: string }) {
   const ordered = newest.sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running')).slice(0, SHOWN)
   const running = ordered.filter(run => run.state === 'running').length
   return (
-    <NavFold quiet label={running > 0 ? `Executors · ${running} running` : 'Executors'} open={running > 0}>
+    <NavFold quiet label={running > 0 ? tr('shell.executorsRunning', { running }) : tr('shell.executors')} open={running > 0}>
       <ul className="space-y-px">
         {ordered.map(run => (
           <li key={run.id}>
             <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" activeProps={{ 'aria-current': 'page' }}
               params={{ projectId, workflowId: run.workflow_id, version: String(run.version), task: String(run.task) }} className={navLink}>
-              {run.state === 'running' ? <LoaderCircle aria-label="Running" className="size-4 shrink-0 text-accent-line motion-safe:animate-spin" />
+              {run.state === 'running' ? <LoaderCircle aria-label={tr('shell.running')} className="size-4 shrink-0 text-accent-line motion-safe:animate-spin" />
                 : <SquareTerminal aria-hidden className={cn('size-4 shrink-0', run.state === 'failed' && 'text-destructive-foreground')} />}
-              <span dir="auto" className="min-w-0 flex-1 truncate text-left">T{run.task} · {run.task_title ?? run.plan_title ?? 'Task'}</span>
+              <span dir="auto" className="min-w-0 flex-1 truncate text-lead">T{run.task} · {run.task_title ?? run.plan_title ?? tr('shell.task')}</span>
             </Link>
           </li>
         ))}

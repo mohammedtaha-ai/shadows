@@ -2,6 +2,7 @@
 // One job: one run of a Planner turn's notices and tool calls as a collapsible
 // box with a one-line summary; open while the run is live, folded once it ends.
 
+import { formatList, tr } from '@/i18n'
 import { cn } from 'cn'
 import { useLocation } from '@tanstack/react-router'
 import { ChevronRight, LoaderCircle, Terminal } from 'lucide-react'
@@ -9,8 +10,6 @@ import { type ReactNode, useEffect } from 'react'
 import { useOpenChoice } from './transcript-window'
 import { noticeName } from './notice-item'
 import type { BoxNotice, TurnSummary } from './turn-blocks'
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /** Shadows' notices carry no attempt card, so they are named by their sender. */
 const senderName = (notice: BoxNotice) => (notice.sender === 'Shadows' ? 'Shadows' : noticeName(notice.card))
@@ -20,10 +19,10 @@ function summaryLine(summary: TurnSummary): string {
   const parts = [
     ...(summary.notices.length === 0
       ? []
-      : [`received a notice from ${summary.notices.map(senderName).join(' and ')}`]),
-    ...(summary.tools === 0 ? [] : [`ran ${plural(summary.tools, 'tool', 'tools')}`]),
+      : [tr('conversation.receivedNotice', { sender: formatList(summary.notices.map(senderName)) })]),
+    ...(summary.tools === 0 ? [] : [tr('conversation.ranTools', { count: summary.tools })]),
   ]
-  const line = parts.join(', ')
+  const line = parts.join(tr('common.listSeparator'))
   return line.charAt(0).toUpperCase() + line.slice(1)
 }
 
@@ -46,7 +45,7 @@ export function TurnHead({ summary, live, open, onToggle }: {
       />
       {live ? (
         <LoaderCircle
-          aria-label="Running"
+          aria-label={tr('conversation.running')}
           className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
         />
       ) : (

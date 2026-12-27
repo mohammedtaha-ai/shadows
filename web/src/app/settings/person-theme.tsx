@@ -1,10 +1,14 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { personQuery } from '@/api/person'
+import { followLanguage } from '@/i18n/language'
 
+/** Keeps the page in the person's saved theme and language. */
 export function PersonTheme() {
   const person = useQuery(personQuery)
   const theme = person.data?.theme
+  const language = person.data?.language
+  useEffect(() => { if (language !== undefined) followLanguage(language) }, [language])
   useEffect(() => {
     const root = document.documentElement
     const dark = root.classList.contains('dark')

@@ -1,4 +1,5 @@
 
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
@@ -27,7 +28,7 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
     <div className="flex h-full min-h-0 min-w-0 flex-col">
         <TopBarContent><h1 className="min-w-0 truncate px-2 text-sm font-medium"><bdi>{thread.title}</bdi></h1></TopBarContent>
         <p className="border-b border-border bg-muted/40 px-6 py-3 text-sm text-muted-foreground">
-          This conversation was deleted. You can read it, but not write in it.
+          {tr('conversation.thisConversationWasDeletedYouCanRead')}
         </p>
         {error !== null && <div className="px-6 pt-3"><ErrorLine error={error} /></div>}
         <Messages

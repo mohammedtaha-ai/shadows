@@ -1,4 +1,5 @@
 // One job: a project's secrets: their names, and a field that only writes.
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -15,7 +16,7 @@ export function Secrets({ projectId, view }: { projectId: string; view: Environm
     ...view.missing_secrets.map(name => ({ name, set: false })),
   ]
   if (!view.secrets_available) {
-    return <p role="alert" className="text-xs text-destructive-foreground">This machine could not open its secrets key, so no secret can be stored. Shadows’ log says why.</p>
+    return <p role="alert" className="text-xs text-destructive-foreground">{tr('environment.thisMachineCouldNotOpenItsSecrets')}</p>
   }
   return (
     <div className="space-y-2">
@@ -52,15 +53,15 @@ function SecretRow({ projectId, name, set }: { projectId: string; name: string; 
         <KeyRound aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span dir="ltr" className="w-52 truncate font-mono text-xs" title={name}>{name}</span>
         {value === null ? <>
-          <span className="flex-1 text-xs text-muted-foreground">Set</span>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setValue('')}>Replace</Button>
-          <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${name}`} disabled={change.isPending}
+          <span className="flex-1 text-xs text-muted-foreground">{tr('environment.set')}</span>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setValue('')}>{tr('environment.replace')}</Button>
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={tr('environment.remove', { name })} disabled={change.isPending}
             onClick={() => change.mutate({ name, value: null })}><Trash2 /></Button>
         </> : <>
-          <Input type="password" autoComplete="off" aria-label={`Value of ${name}`} placeholder={set ? 'New value' : 'Not set yet'} value={value}
+          <Input type="password" autoComplete="off" aria-label={tr('environment.valueOf2', { name })} placeholder={set ? tr('environment.newValue') : tr('environment.notSetYet')} value={value}
             onChange={event => setValue(event.target.value)} className="flex-1 font-mono text-xs" />
-          <Button type="submit" size="sm" disabled={value === '' || change.isPending}>Set</Button>
-          {set && <Button type="button" size="sm" variant="ghost" onClick={() => setValue(null)}>Cancel</Button>}
+          <Button type="submit" size="sm" disabled={value === '' || change.isPending}>{tr('environment.set')}</Button>
+          {set && <Button type="button" size="sm" variant="ghost" onClick={() => setValue(null)}>{tr('environment.cancel')}</Button>}
         </>}
       </form>
       {change.error && <ErrorLine error={change.error} />}
@@ -74,11 +75,11 @@ function NewSecret({ projectId, name, onName }: { projectId: string; name: strin
   return (
     <form className="space-y-1" onSubmit={event => { event.preventDefault(); if (name && value) change.mutate({ name, value }) }}>
       <div className="flex items-center gap-2" dir="ltr">
-        <Input aria-label="New secret name" placeholder="STRIPE_SECRET_KEY" className="max-w-56 font-mono text-xs" value={name}
+        <Input aria-label={tr('environment.newSecretName')} placeholder="STRIPE_SECRET_KEY" className="max-w-56 font-mono text-xs" value={name}
           onChange={event => onName(event.target.value.trim())} />
-        <Input type="password" autoComplete="off" aria-label="New secret value" placeholder="value" className="font-mono text-xs" value={value}
+        <Input type="password" autoComplete="off" aria-label={tr('environment.newSecretValue')} placeholder={tr('environment.valueHint')} className="font-mono text-xs" value={value}
           onChange={event => setValue(event.target.value)} />
-        <Button type="submit" size="sm" variant="outline" disabled={!name || !value || change.isPending}>Add secret</Button>
+        <Button type="submit" size="sm" variant="outline" disabled={!name || !value || change.isPending}>{tr('environment.addSecret')}</Button>
       </div>
       {change.error && <ErrorLine error={change.error} />}
     </form>

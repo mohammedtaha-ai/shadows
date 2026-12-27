@@ -1,4 +1,5 @@
 
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Lock } from 'lucide-react'
 import { useRef } from 'react'
@@ -58,7 +59,7 @@ export function CliPicker({
         <TooltipTrigger
           render={
             <span
-              aria-label="CLI locked for this conversation"
+              aria-label={tr('conversation.cliLockedForThisConversation')}
               className="flex items-center gap-1 px-1.5 text-xs text-muted-foreground"
             />
           }
@@ -67,7 +68,7 @@ export function CliPicker({
           {label}
         </TooltipTrigger>
         <TooltipContent>
-          The CLI is fixed once a conversation has run a turn; a fork keeps its source’s.
+          {tr('conversation.theCliIsFixedOnceAConversation')}
         </TooltipContent>
       </Tooltip>
     )
@@ -121,7 +122,7 @@ export function CliMenu({
           {(harnesses ?? []).filter((h) => (h.kind === AYLUL_HARNESS) === assistant).map((h) => (
             <DropdownMenuRadioItem key={h.kind} value={h.kind} disabled={!h.available}>
               <span>{h.label}</span>
-              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ?? 'Not available'}</span>}
+              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ?? tr('conversation.notAvailable')}</span>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

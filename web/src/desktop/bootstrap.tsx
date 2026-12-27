@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import {createRoot} from 'react-dom/client'
 import type {ReactNode} from 'react'
 import {setDaemonOrigin} from '../api/daemon-origin'
@@ -15,13 +16,13 @@ export async function prepareDesktop(connectionSettings:ReactNode):Promise<void>
   const render=(view:ConnectionView)=>root.render(<main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 p-8">
     <header className="space-y-2">
       <img src="./favicon.svg" alt="" className="size-11"/>
-      <h1 className="text-2xl font-semibold tracking-tight">{view.state==='starting'?'Starting Shadows':updated(view)?'A new version is ready':view.state==='failed'?'Shadows did not start':'Welcome to Shadows'}</h1>
-      <p role="status" className="text-sm text-muted-foreground">{view.state==='starting'?'One moment: its local program is starting.':
-        view.error?connectionProblem(view.error):'It plans and builds with the Claude Code and Codex already on this computer. These are the programs it found.'}</p>
+      <h1 className="text-2xl font-semibold tracking-tight">{view.state==='starting'?tr('desktop.startingShadows'):updated(view)?tr('desktop.aNewVersionIsReady'):view.state==='failed'?tr('desktop.shadowsDidNotStart'):tr('desktop.welcomeToShadows')}</h1>
+      <p role="status" className="text-sm text-muted-foreground">{view.state==='starting'?tr('desktop.oneMomentItsLocalProgramIsStarting'):
+        view.error?connectionProblem(view.error):tr('desktop.itPlansAndBuildsWithTheClaude')}</p>
       {view.detail&&<p dir="ltr" className="break-words font-mono text-xs text-muted-foreground">{view.detail}</p>}
       {updated(view)&&<p className="text-sm text-muted-foreground">{restartCost(view.working)}</p>}
     </header>
-    {updated(view)?<div><Button type="button" onClick={()=>{void restartConnection().catch(()=>{})}}>Restart Shadows</Button></div>
+    {updated(view)?<div><Button type="button" onClick={()=>{void restartConnection().catch(()=>{})}}>{tr('desktop.restartShadows')}</Button></div>
       :view.state!=='starting'&&connectionSettings}
   </main>)
   try{

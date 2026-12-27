@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import '@xyflow/react/dist/style.css'
 import {
   Controls,
@@ -128,12 +129,12 @@ export function PlanLegend({ className, phases = false }: { className: string; p
   return (
     <div data-plan-legend className={className}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        {phases && <span>then: phase order · waits for: phase prerequisite</span>}
+        {phases && <span>{tr('workflows.thenPhaseOrderWaitsForPhasePrerequisite')}</span>}
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
             <line x1="0" y1="3" x2="22" y2="3" stroke="var(--accent-line)" strokeWidth="1.5" />
           </svg>
-          needs: starts after
+          {tr('workflows.needsStartsAfter')}
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
@@ -147,7 +148,7 @@ export function PlanLegend({ className, phases = false }: { className: string; p
               strokeDasharray="6 5"
             />
           </svg>
-          completes after: parts wait
+          {tr('workflows.completesAfterPartsWait')}
         </span>
       </div>
     </div>

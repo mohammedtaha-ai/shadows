@@ -1,4 +1,5 @@
 // One job: every decision of the project, the ones still open first.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -10,19 +11,19 @@ import { ErrorLine } from '../error-line'
 import { directionOf } from '../text-direction'
 
 const LOOKS: Record<DecisionRecord['state'], { label: string; className: string }> = {
-  proposed: { label: 'Waits for you', className: 'bg-warning/15 text-warning' },
-  accepted: { label: 'Accepted', className: 'bg-success/15 text-success' },
-  declined: { label: 'Declined', className: 'bg-destructive/15 text-destructive-foreground' },
-  superseded: { label: 'Replaced', className: 'bg-muted text-muted-foreground' },
+  proposed: { label: tr('design.waitsForYou'), className: 'bg-warning/15 text-warning' },
+  accepted: { label: tr('design.accepted'), className: 'bg-success/15 text-success' },
+  declined: { label: tr('design.declined'), className: 'bg-destructive/15 text-destructive-foreground' },
+  superseded: { label: tr('design.replaced'), className: 'bg-muted text-muted-foreground' },
 }
 const ORDER: DecisionRecord['state'][] = ['proposed', 'accepted', 'declined', 'superseded']
 
 export function DecisionsView({ projectId }: { projectId: string }) {
   const decisions = useQuery(decisionsQuery(projectId))
   if (decisions.error !== null) return <ErrorLine error={decisions.error} />
-  if (decisions.data === undefined) return <SkeletonContent label="Reading the decisions…" />
+  if (decisions.data === undefined) return <SkeletonContent label={tr('design.readingTheDecisions')} />
   if (decisions.data.length === 0) return <Nothing>
-    No decision yet. When a choice of technology or rule comes up, the Planner proposes it here with its reason.
+    {tr('design.noDecisionYetWhenAChoiceOf')}
   </Nothing>
   const sorted = [...decisions.data].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.created_at.localeCompare(a.created_at))
   return (
@@ -38,10 +39,10 @@ export function DecisionsView({ projectId }: { projectId: string }) {
             </div>
             <div className="text-sm"><ReplyText text={decision.decision} /></div>
             {decision.rationale !== '' && <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer text-xs font-medium hover:text-foreground">Why</summary>
+              <summary className="cursor-pointer text-xs font-medium hover:text-foreground">{tr('design.why')}</summary>
               <div className="pt-1.5"><ReplyText text={decision.rationale} /></div>
             </details>}
-            {decision.state === 'proposed' && <Link to="/projects/$projectId/waiting" params={{ projectId }} className="inline-block text-xs font-medium text-accent-line hover:underline">Answer it</Link>}
+            {decision.state === 'proposed' && <Link to="/projects/$projectId/waiting" params={{ projectId }} className="inline-block text-xs font-medium text-accent-line hover:underline">{tr('design.answerIt')}</Link>}
           </li>
         )
       })}

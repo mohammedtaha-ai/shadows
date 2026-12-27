@@ -1,4 +1,5 @@
 // One job: the project's files as a tree, with the way from a file to what the project knows about it.
+import { tr } from '@/i18n'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -17,7 +18,7 @@ import { SourceView } from './source-view'
 // Read ahead this far by itself; a larger project continues on demand.
 const READ_AHEAD = 10
 const ROW = 28
-const EXCLUDED: Record<string, string> = { dependencies: 'Dependencies', ignored: 'Ignored', secret: 'Secret', link: 'Link' }
+const EXCLUDED: Record<string, string> = { dependencies: tr('panels.dependencies'), ignored: tr('panels.ignored'), secret: tr('panels.secret'), link: tr('panels.link') }
 
 /** `chosen` and `line`: a file another page asked for, and the line it spoke of. */
 export interface FilesState { open: string[]; chosen?: string; line?: number }
@@ -72,23 +73,23 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
   const selected = rows[at]
 
   return (
-    <section aria-label="Project files" className="flex min-h-0 flex-1 flex-col">
+    <section aria-label={tr('panels.projectFiles')} className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1.5 p-2.5">
         <div className="relative flex-1">
           <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint-foreground" />
-          <input type="search" aria-label="Filter files" placeholder="Filter files" value={filter} onChange={event => setFilter(event.target.value)}
+          <input type="search" aria-label={tr('panels.filterFiles')} placeholder={tr('panels.filterFiles')} value={filter} onChange={event => setFilter(event.target.value)}
             className="h-8 w-full rounded-lg border border-border bg-input-background ps-8 pe-2 text-xs outline-none placeholder:text-faint-foreground focus:border-accent-line/60" />
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Read the folder again" title="Read the folder again" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+        <Button variant="ghost" size="icon-sm" aria-label={tr('panels.readTheFolderAgain')} title={tr('panels.readTheFolderAgain')} disabled={refresh.isPending} onClick={() => refresh.mutate()}>
           <RefreshCw aria-hidden className={cn(refresh.isPending && 'motion-safe:animate-spin')} />
         </Button>
       </div>
       {(files.error ?? refresh.error) !== null && <div className="px-3 pb-2"><ErrorLine error={(files.error ?? refresh.error)!} onRetry={() => void files.refetch()} /></div>}
-      {files.isPending && <SkeletonContent label="Reading the files…" className="px-3" />}
+      {files.isPending && <SkeletonContent label={tr('panels.readingTheFiles')} className="px-3" />}
       {pages !== undefined && rows.length === 0 && <p className="px-4 py-2 text-sm text-muted-foreground">
-        {filter.trim() !== '' ? 'No file matches.' : listing === 'indexing' ? 'Reading the folder…' : listing === 'missing' ? 'The project’s folder is not there any more.' : 'The folder is empty.'}
+        {filter.trim() !== '' ? tr('panels.noFileMatches') : listing === 'indexing' ? tr('panels.readingTheFolder') : listing === 'missing' ? tr('panels.theProjectsFolderIsNotThereAny') : tr('panels.theFolderIsEmpty')}
       </p>}
-      <div ref={scroller} role="tree" aria-label="Files" tabIndex={0} onKeyDown={keyDown} aria-activedescendant={selected && `file-${at}`}
+      <div ref={scroller} role="tree" aria-label={tr('panels.files')} tabIndex={0} onKeyDown={keyDown} aria-activedescendant={selected && `file-${at}`}
         className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset" dir="ltr">
         <div style={{ height: list.getTotalSize() }} className="relative">
           {list.getVirtualItems().map(({ index, start }) => {
@@ -113,7 +114,7 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
       </div>
       {hasNextPage && !readOn && <button type="button" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}
         className="border-t border-border/70 px-4 py-2 text-xs font-medium text-accent-line hover:bg-muted">
-        {isFetchingNextPage ? 'Reading more…' : `${entries.length} read. Read more`}
+        {isFetchingNextPage ? tr('panels.readingMore') : tr('panels.readReadMore', { count: entries.length })}
       </button>}
       {selected !== undefined && !selected.folder && <>
         <footer className="flex items-center gap-1 border-t border-border/70 px-3 py-1.5">
@@ -121,10 +122,10 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
           <CopyButton text={selected.entry.path} size="icon-xs" />
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'where', topic: selected.entry.path }}
             className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-accent-line hover:bg-muted">
-            <FileSearch aria-hidden className="size-3.5" /> What is it for?
+            <FileSearch aria-hidden className="size-3.5" /> {tr('panels.whatIsItFor')}
           </Link>
         </footer>
-        {selected.entry.kind !== 'excluded' && <div role="region" aria-label="File text" tabIndex={0} className="max-h-[55%] shrink-0 overflow-auto border-t border-border/70 bg-background/40">
+        {selected.entry.kind !== 'excluded' && <div role="region" aria-label={tr('panels.fileText')} tabIndex={0} className="max-h-[55%] shrink-0 overflow-auto border-t border-border/70 bg-background/40">
           <SourceView key={`${selected.entry.path}:${selected.entry.path === asked ? state?.line : ''}`} projectId={projectId} path={selected.entry.path}
             line={selected.entry.path === asked ? state?.line : undefined} />
         </div>}

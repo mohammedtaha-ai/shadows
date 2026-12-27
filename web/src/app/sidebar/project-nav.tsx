@@ -1,4 +1,5 @@
 // One job: everything inside one project: its overview, its design, its plans and its conversations.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams, useRouter } from '@tanstack/react-router'
 import { Blocks, Clock, LayoutDashboard, type LucideIcon, Orbit, PencilRuler, Plus, Settings, Workflow } from 'lucide-react'
@@ -31,7 +32,7 @@ export function ProjectNav({ projectId, filter }: { projectId: string; filter: s
     <div className="space-y-4">
       <div className="space-y-px">
         <Link to="/projects/$projectId" params={{ projectId }} activeOptions={{ exact: true, includeSearch: false }} activeProps={{ 'aria-current': 'page' }} className={navLink}>
-          <LayoutDashboard aria-hidden className={navIcon} />Overview
+          <LayoutDashboard aria-hidden className={navIcon} />{tr('shell.overview')}
         </Link>
         {galaxy && <a href={router.history.createHref(`/projects/${projectId}/galaxy`)} aria-current={pathname.endsWith('/galaxy') ? 'page' : undefined} className={navLink}
           onClick={event => {
@@ -39,10 +40,10 @@ export function ProjectNav({ projectId, filter }: { projectId: string; filter: s
             event.preventDefault()
             router.history.push(`/projects/${projectId}/galaxy`)
           }}>
-          <Orbit aria-hidden className={navIcon} />Galaxy
+          <Orbit aria-hidden className={navIcon} />{tr('shell.galaxy')}
         </a>}
         <Link to="/projects/$projectId/waiting" params={{ projectId }} activeProps={{ 'aria-current': 'page' }} className={navLink}>
-          <Clock aria-hidden className={navIcon} />Waiting for you
+          <Clock aria-hidden className={navIcon} />{tr('shell.waitingForYou2')}
           {waiting > 0 && <span className="ms-auto rounded-full bg-warning/15 px-1.5 text-2xs font-semibold text-warning tabular-nums">{waiting}</span>}
         </Link>
         {PAGE_GROUPS.map(group => (
@@ -65,11 +66,11 @@ export function ProjectNav({ projectId, filter }: { projectId: string; filter: s
         <NavHeading action={
           <Tooltip>
             <TooltipTrigger render={
-              <Link to="/projects/$projectId/new" params={{ projectId }} aria-label="New conversation" className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}><Plus aria-hidden /></Link>
+              <Link to="/projects/$projectId/new" params={{ projectId }} aria-label={tr('shell.newConversation')} className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}><Plus aria-hidden /></Link>
             } />
-            <TooltipContent>New conversation</TooltipContent>
+            <TooltipContent>{tr('shell.newConversation')}</TooltipContent>
           </Tooltip>
-        }>Conversations</NavHeading>
+        }>{tr('shell.conversations')}</NavHeading>
         <div id={`project-${projectId}-section`}>
           <ThreadList projectId={projectId} selected={threadId} filter={filter} limit={12} />
         </div>
@@ -90,11 +91,11 @@ export function ProjectNavFoot({ projectId }: { projectId: string }) {
     <div className="space-y-px">
       {environment && <Link to="/projects/$projectId/settings" params={{ projectId }} search={{ section: 'environment' } as never}
         aria-current={onSettings && section === 'environment' ? 'page' : undefined} className={navRow(onSettings && section === 'environment')}>
-        <Blocks aria-hidden className={navIcon} />Environment
+        <Blocks aria-hidden className={navIcon} />{tr('shell.environment')}
       </Link>}
       <Link to="/projects/$projectId/settings" params={{ projectId }}
         aria-current={onSettings && section !== 'environment' ? 'page' : undefined} className={navRow(onSettings && section !== 'environment')}>
-        <Settings aria-hidden className={navIcon} />Project settings
+        <Settings aria-hidden className={navIcon} />{tr('shell.projectSettings')}
       </Link>
     </div>
   )

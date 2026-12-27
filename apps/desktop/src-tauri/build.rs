@@ -15,6 +15,7 @@ fn main() {
                 "hide_main",
                 "desktop_preferences",
                 "set_desktop_preferences",
+                "set_tray_texts",
                 "companion_binding",
                 "refresh_companion_appearance",
                 "select_companion_agent",

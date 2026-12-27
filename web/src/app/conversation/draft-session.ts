@@ -1,5 +1,6 @@
 // Offer the draft's choices before a session exists.
 
+import { tr } from '@/i18n'
 import type { Choice, SessionChoices } from '@/api/sessions'
 import type { Provider } from '@/api/aylul-profiles'
 import type { CatalogModel, HarnessInfo, HarnessPolicy } from '@/api/harnesses'
@@ -10,7 +11,7 @@ import type { SessionView } from './use-session'
 export const DRAFT_SESSION_MODEL = 'unopened'
 const UNOPENED: Choice = {
   id: DRAFT_SESSION_MODEL,
-  label: 'Set on send',
+  label: tr('conversation.setOnSend'),
   description: null,
   enabled: true,
   reason: null,
@@ -41,7 +42,7 @@ export function draftSession(
         label: m.label,
         description: null,
         enabled,
-        reason: enabled ? null : 'Not allowed in this project',
+        reason: enabled ? null : tr('conversation.notAllowedInThisProject'),
         provider: null,
       }
     }),

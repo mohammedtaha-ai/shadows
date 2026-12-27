@@ -1,4 +1,5 @@
 // One job: one terminal on the screen: its socket, its size and what is typed in it.
+import { tr } from '@/i18n'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal, type ITheme } from '@xterm/xterm'
@@ -107,7 +108,7 @@ export function TerminalScreen({ projectId, terminal, label, onEnded }: {
       <div ref={box} className="h-full" />
       {(standing === 'lost' || standing === 'joining') && (
         <p role="status" className="absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-          {standing === 'lost' ? 'Connection lost. Joining again…' : 'Opening…'}
+          {standing === 'lost' ? tr('terminal.connectionLostJoiningAgain') : tr('terminal.opening')}
         </p>
       )}
     </div>

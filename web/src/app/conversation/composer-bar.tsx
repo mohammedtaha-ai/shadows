@@ -2,6 +2,7 @@
 // `+`, mode and folder; on the right model, effort and the context ring —
 // every menu built from what the harness session offers.
 
+import { tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, Folder, Plus } from 'lucide-react'
 import { type ReactNode, type RefObject, useRef } from 'react'
@@ -91,7 +92,7 @@ export function ComposerBar({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Add"
+                aria-label={tr('conversation.add')}
                 className="rounded-lg border border-border/60 bg-card/60 hover:border-accent-line/40 hover:bg-accent/20"
               />
             }
@@ -105,40 +106,40 @@ export function ComposerBar({
           >
             <DropdownMenuItem
               disabled={imageReason !== null}
-              title={imageReason ?? 'Ctrl+U'}
+              title={imageReason ?? tr('conversation.ctrlU')}
               onClick={onPhotos}
             >
               <span className="flex flex-col">
-                <span>Add photos</span>
-                <span className="text-xs text-muted-foreground">{imageReason ?? 'Ctrl+U'}</span>
+                <span>{tr('conversation.addPhotos')}</span>
+                <span className="text-xs text-muted-foreground">{imageReason ?? tr('conversation.ctrlU')}</span>
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onSlashCommands}>Slash commands</DropdownMenuItem>
+            <DropdownMenuItem onClick={onSlashCommands}>{tr('conversation.slashCommands')}</DropdownMenuItem>
             {onPlugins !== undefined && (
               <DropdownMenuItem onClick={() => {
                 openingPlugins.current = true
                 onPlugins()
-              }}>Plugins</DropdownMenuItem>
+              }}>{tr('conversation.plugins')}</DropdownMenuItem>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
         {session.state === 'connecting' && (
           <span className="rounded-lg border border-border/50 bg-card/50 px-2 py-0.5 text-muted-foreground">
-            Connecting to {harnessLabel}…
+            {tr('conversation.connectingTo', { harnessLabel })}
           </span>
         )}
         {session.state === 'failed' && (
           <span className="flex min-w-0 items-center gap-2 px-1.5">
             <ErrorLine error={session.error} />
             <Button variant="outline" size="xs" onClick={session.retry}>
-              Retry
+              {tr('conversation.retry')}
             </Button>
             {elsewhere}
           </span>
         )}
         {choices !== null && settings !== null && (
           <Setting
-            title="Mode"
+            title={tr('conversation.mode')}
             options={choices.modes}
             value={settings.mode}
             disabled={changingModel}
@@ -153,17 +154,17 @@ export function ComposerBar({
           >
             <Folder aria-hidden className="size-3.5 shrink-0 text-accent-line/80" />
             <span className="truncate font-mono text-2xs text-faint-foreground">
-              <span className="sr-only">Runs in </span>
+              <span className="sr-only">{tr('conversation.runsIn')} </span>
               {directory}
             </span>
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {choices !== null && settings !== null && (
             <>
               <Setting
-                title="Model"
-                account={`Your ${harnessLabel} account`}
+                title={tr('conversation.model')}
+                account={tr('conversation.yourAccount', { harnessLabel })}
                 moves={choices.started}
                 options={choices.models}
                 value={settings.model}
@@ -176,7 +177,7 @@ export function ComposerBar({
                   the effort, disabled. A model that offers none has no menu. */}
               {settings.effort !== null && (
                 <Setting
-                  title="Effort"
+                  title={tr('conversation.effort')}
                   options={choices.efforts}
                   value={settings.effort}
                   disabled={changingModel || !effortsKnown(choices, settings.model)}
@@ -192,8 +193,7 @@ export function ComposerBar({
       {note !== null && <p className="px-1 text-xs text-muted-foreground">{note}</p>}
       {noMode && (
         <p className="px-1 text-xs text-destructive-foreground">
-          This project allows no mode for {harnessLabel}: turns cannot start. Allow one in
-          Project settings.
+          {tr('conversation.thisProjectAllowsNoModeForTurns', { harnessLabel })}
         </p>
       )}
     </div>
@@ -244,7 +244,7 @@ function Setting({
           />
         }
       >
-        {labelOf(options, value)}
+        {word(labelOf(options, value))}
         <ChevronDown aria-hidden className="text-accent-line" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">
@@ -254,13 +254,13 @@ function Setting({
               <DropdownMenuLabel>{groups.length === 1 ? title : group.provider ?? account ?? title}</DropdownMenuLabel>
               {moves && group.provider !== here && (
                 <p className="max-w-64 px-2 pb-1 text-xs text-muted-foreground">
-                  Moves this conversation: a new session there reads its latest messages.
+                  {tr('conversation.movesThisConversationANewSessionThere')}
                 </p>
               )}
               {group.models.map((o) => (
                 <DropdownMenuRadioItem key={o.id} value={o.id} disabled={!o.enabled}>
                   <span className="flex flex-col">
-                    <span>{o.label}</span>
+                    <span>{word(o.label)}</span>
                     {describe?.(o.id) != null && (
                       <span className="max-w-64 text-xs text-muted-foreground">
                         {describe(o.id)}

@@ -1,6 +1,7 @@
 // One job: Shadows' recheck card, the done tasks whose checks no longer pass, drawn as an
 // activity item that names each task's plan and links to the task's own version.
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -15,28 +16,28 @@ function PlanName({ workflowId, version }: { workflowId: string; version: number
   const plan = useQuery(planQuery(workflowId))
   return <p className="text-muted-foreground">
     {plan.data !== undefined && <><span dir="auto" className="text-secondary-foreground">{plan.data.title}</span>, </>}
-    version {version}
+    {tr('conversation.version', { version })}
   </p>
 }
 
 export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: RecheckNotice; projectId: string; body?: string }) {
   // Core sends the all-passed notice with an empty failed list and its own sentence as the entry body.
   if (recheck.failed.length === 0) {
-    return <section aria-label="Recheck passed" className="surface-panel space-y-2 rounded-xl border border-success/30 bg-success/10 p-3 text-xs">
+    return <section aria-label={tr('conversation.recheckPassed')} className="surface-panel space-y-2 rounded-xl border border-success/30 bg-success/10 p-3 text-xs">
       <p className="flex items-center gap-2.5 font-medium text-success">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-        Project recheck passed
+        {tr('conversation.projectRecheckPassed')}
       </p>
       {body !== '' && <p dir="auto" className="whitespace-pre-wrap text-secondary-foreground">{body}</p>}
     </section>
   }
-  return <section aria-label="Recheck" className="surface-panel space-y-2.5 rounded-xl p-3 text-xs">
+  return <section aria-label={tr('conversation.recheck')} className="surface-panel space-y-2.5 rounded-xl p-3 text-xs">
     <p className="flex items-center gap-2.5 font-medium text-foreground">
       <Bell aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
-      Shadows · recheck after {taskLabel(recheck.cause_task)} (version {recheck.cause_version})
+      {tr('conversation.shadowsRecheckAfterVersion', { cause_task: taskLabel(recheck.cause_task), cause_version: recheck.cause_version })}
     </p>
     <div className="space-y-2 border-t border-border/60 pt-2.5">
-      <p className="text-muted-foreground">These done tasks no longer pass:</p>
+      <p className="text-muted-foreground">{tr('conversation.theseDoneTasksNoLongerPass')}</p>
       <ul className="space-y-2">
         {recheck.failed.map(failure => <li key={failure.attempt_id} className="space-y-1.5">
           <PlanName workflowId={failure.workflow_id} version={failure.version} />
@@ -50,7 +51,7 @@ export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: 
           </ul>
         </li>)}
       </ul>
-      <p className="text-muted-foreground">Their done marks stand.</p>
+      <p className="text-muted-foreground">{tr('conversation.theirDoneMarksStand')}</p>
     </div>
   </section>
 }

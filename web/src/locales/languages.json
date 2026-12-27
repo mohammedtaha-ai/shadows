@@ -1,0 +1,5 @@
+{
+  "en": { "name": "English", "direction": "ltr", "format": "en" },
+  "ar": { "name": "العربية", "direction": "rtl", "format": "ar-u-nu-latn" },
+  "es": { "name": "Español", "direction": "ltr", "format": "es" }
+}

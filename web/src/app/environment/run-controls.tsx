@@ -1,4 +1,5 @@
 // One job: starting, restarting and stopping one command, and saying how it stands.
+import { tr } from '@/i18n'
 import { useMutation } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { ExternalLink, Globe, Play, RotateCw, Square } from 'lucide-react'
@@ -9,11 +10,11 @@ import { capabilities } from '@/desktop'
 import { ErrorLine } from '../error-line'
 
 function standing(run: RunView | undefined): { label: string; tone: string } {
-  if (run === undefined) return { label: 'Not running', tone: 'bg-faint-foreground' }
-  if (run.state === 'running') return { label: 'Running', tone: 'bg-emerald-500' }
-  if (run.state === 'stopped') return { label: 'Stopped', tone: 'bg-faint-foreground' }
-  return run.exit_code === 0 ? { label: 'Finished', tone: 'bg-emerald-500/60' }
-    : { label: run.exit_code == null ? 'Ended' : `Failed (exit ${run.exit_code})`, tone: 'bg-destructive' }
+  if (run === undefined) return { label: tr('environment.notRunning'), tone: 'bg-faint-foreground' }
+  if (run.state === 'running') return { label: tr('environment.running'), tone: 'bg-emerald-500' }
+  if (run.state === 'stopped') return { label: tr('environment.stopped'), tone: 'bg-faint-foreground' }
+  return run.exit_code === 0 ? { label: tr('environment.finished'), tone: 'bg-emerald-500/60' }
+    : { label: run.exit_code == null ? tr('environment.ended') : tr('environment.failedExit', { exit_code: run.exit_code }), tone: 'bg-destructive' }
 }
 
 export function RunState({ run }: { run: RunView | undefined }) {
@@ -21,7 +22,7 @@ export function RunState({ run }: { run: RunView | undefined }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <span aria-hidden className={cn('size-1.5 rounded-full', tone, run?.state === 'running' && 'animate-pulse')} />{label}
-      {run?.folder != null && <span title={run.folder}>in a plan's own folder</span>}
+      {run?.folder != null && <span title={run.folder}>{tr('environment.inAPlansOwnFolder')}</span>}
     </span>
   )
 }
@@ -35,7 +36,7 @@ export function RunAddress({ run }: { run: RunView | undefined }) {
     <a href={url} target="_blank" rel="noreferrer" dir="ltr"
       onClick={capabilities.browser ? event => { event.preventDefault(); openInBrowser(url) } : undefined}
       className="inline-flex items-center gap-1 rounded font-mono text-xs text-primary underline-offset-4 hover:underline"
-    >{url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')}{capabilities.browser ? <Globe aria-label="Opens in the browser panel" className="size-3" /> : <ExternalLink aria-label="Opens in a new tab" className="size-3" />}</a>
+    >{url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')}{capabilities.browser ? <Globe aria-label={tr('environment.opensInTheBrowserPanel')} className="size-3" /> : <ExternalLink aria-label={tr('environment.opensInANewTab')} className="size-3" />}</a>
   )
 }
 
@@ -53,13 +54,13 @@ export function RunControls({ projectId, command, name, run, disabled, workflow 
   const error = start.error ?? stop.error
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {running && <Button size="icon-sm" variant="ghost" aria-label={`Restart ${name}`} title="Restart" disabled={busy}
+      {running && <Button size="icon-sm" variant="ghost" aria-label={tr('environment.restart', { name })} title={tr('environment.restart2')} disabled={busy}
         onClick={() => start.mutate(true)}><RotateCw /></Button>}
       {running
-        ? <Button size="sm" variant="outline" aria-label={`Stop ${name}`} disabled={busy} onClick={() => stop.mutate()}>
-            <Square />{stop.isPending ? 'Stopping…' : 'Stop'}</Button>
-        : <Button size="sm" variant="outline" aria-label={`Run ${name}`} title={disabled} disabled={busy || disabled !== undefined}
-            onClick={() => start.mutate(false)}><Play />Run</Button>}
+        ? <Button size="sm" variant="outline" aria-label={tr('environment.stop', { name })} disabled={busy} onClick={() => stop.mutate()}>
+            <Square />{stop.isPending ? tr('environment.stopping') : tr('environment.stop2')}</Button>
+        : <Button size="sm" variant="outline" aria-label={tr('environment.run2', { name })} title={disabled} disabled={busy || disabled !== undefined}
+            onClick={() => start.mutate(false)}><Play />{tr('environment.run')}</Button>}
       {error !== null && <div className="basis-full"><ErrorLine error={error} /></div>}
     </div>
   )

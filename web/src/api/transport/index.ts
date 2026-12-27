@@ -1,6 +1,7 @@
 // The one transport to the daemon: the generated client, the origin it is
 // bound to, and how a failed call becomes one typed error. Domain modules own
 // the operations; nothing outside `api/` imports this module.
+import { tr } from '@/i18n'
 import {deadlineFor,retryAfter} from './deadline'
 import createClient from 'openapi-fetch'
 import { daemonOrigin } from '../daemon-origin'
@@ -70,9 +71,9 @@ async function requestWithDeadline(request:Request) {
   } catch(cause) {
     if (signal.aborted && signal.reason===caller.reason) throw caller.reason
     if (timer?.aborted || (cause instanceof DOMException && cause.name==='TimeoutError'))
-      throw new ApiError({kind:'timeout'},'The request timed out.',{cause,method})
+      throw new ApiError({kind:'timeout'},tr('common.requestTimedOut'),{cause,method})
     if(cause instanceof TypeError)
-      throw new ApiError({kind:'unreachable'},'The daemon is not reachable',{cause,method})
+      throw new ApiError({kind:'unreachable'},tr('common.daemonNotReachable'),{cause,method})
     throw cause
   }
 }
@@ -110,7 +111,7 @@ type Answer<T> = { data?: T; error?: unknown; response: Response }
 export async function unwrap<T>(pending: Promise<Answer<T>>): Promise<T> {
   const answer = await answered(pending)
   if (answer.data === undefined) {
-    throw toApiError(answer.response, 'a success with no body')
+    throw toApiError(answer.response, tr('common.emptySuccess'))
   }
   return answer.data
 }
@@ -128,7 +129,7 @@ async function answered<T>(pending: Promise<Answer<T>>): Promise<Answer<T>> {
     answer = await pending
   } catch (cause) {
     if (cause instanceof DOMException && cause.name==='TimeoutError')
-      throw new ApiError({kind:'timeout'},'The request timed out.',{cause})
+      throw new ApiError({kind:'timeout'},tr('common.requestTimedOut'),{cause})
     throw cause
   }
   // Read `ok`, not `error`: openapi-fetch leaves `error` undefined for a

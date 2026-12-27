@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
@@ -17,7 +18,7 @@ import { TaskHeader } from './task-header'
 import { useTaskRun } from './use-task-run'
 
 const route = getRouteApi('/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task')
-const TABS = ['Details', 'Run', 'Diff', 'Report'] as const
+const TABS = [tr('tasks.details'), tr('tasks.run'), tr('tasks.diff'), tr('tasks.report')] as const
 type Tab = (typeof TABS)[number]
 
 /** The route's component: one task of one plan version, to run and to read. */
@@ -34,19 +35,19 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   const { run, attempts, start, stop, done, executor } = useTaskRun(workflowId, version, taskNumber)
   // A link to one attempt's report (`#attempt-<id>`) opens the Report tab.
   const hash = useLocation({ select: (l) => l.hash })
-  const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? 'Report' : 'Details')
+  const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? tr('tasks.report') : tr('tasks.details'))
 
   const [selected, setSelected] = useState<string | null>(null)
   const failure = run.error ?? plan.error
   if (run.data === undefined || plan.data === undefined) {
     return (
       <div className="p-6 text-sm text-faint-foreground">
-        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label="Reading the task…" layout="detail" />}
+        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label={tr('tasks.readingTheTask')} layout="detail" />}
       </div>
     )
   }
   const planTask = plan.data.tasks.find((t) => t.number === taskNumber)
-  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">This plan has no {taskLabel(taskNumber)}.</div>
+  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">{tr('tasks.thisPlanHasNo', { taskNumber: taskLabel(taskNumber) })}</div>
   const latest = run.data.latest
   const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
   const all = latest ? [latest, ...history] : history
@@ -63,7 +64,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
       <SplitPanel projectId={projectId} plan={plan.data} task={planTask} run={run.data} />
-      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('Run') }} />
+      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab(tr('tasks.run')) }} />
       <div className="border-b border-border"><div role="tablist" className="mx-auto w-full max-w-5xl px-4 sm:px-8 flex gap-1">
         {TABS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name}

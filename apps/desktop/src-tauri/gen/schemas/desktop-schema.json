@@ -423,6 +423,12 @@
           "markdownDescription": "Enables the set_desktop_preferences command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_tray_texts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-tray-texts",
+          "markdownDescription": "Enables the set_tray_texts command without any pre-configured scope."
+        },
+        {
           "description": "Enables the share_live_call command without any pre-configured scope.",
           "type": "string",
           "const": "allow-share-live-call",
@@ -697,6 +703,12 @@
           "type": "string",
           "const": "deny-set-desktop-preferences",
           "markdownDescription": "Denies the set_desktop_preferences command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_tray_texts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-tray-texts",
+          "markdownDescription": "Denies the set_tray_texts command without any pre-configured scope."
         },
         {
           "description": "Denies the share_live_call command without any pre-configured scope.",

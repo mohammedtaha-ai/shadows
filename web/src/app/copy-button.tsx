@@ -1,6 +1,7 @@
 // One job: a button that puts a text on the clipboard and says, briefly, that
 // it did.
 
+import { tr } from '@/i18n'
 import { Check, Copy } from 'lucide-react'
 import { type ComponentProps, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -36,8 +37,8 @@ export function CopyButton({
       variant="ghost"
       size={size}
       onClick={copy}
-      aria-label={copied ? 'Copied' : 'Copy'}
-      title={copied ? 'Copied' : 'Copy'}
+      aria-label={copied ? tr('common.copied') : tr('common.copy')}
+      title={copied ? tr('common.copied') : tr('common.copy')}
     >
       {copied ? <Check /> : <Copy />}
     </Button>

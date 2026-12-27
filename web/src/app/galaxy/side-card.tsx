@@ -1,5 +1,6 @@
 // One job: what the selected body is, what it holds and what it links to.
 
+import { tr } from '@/i18n'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, X } from 'lucide-react'
 import type { GalaxyNode } from '@/api/galaxy'
@@ -20,7 +21,7 @@ export function SideCard({ projectId, model, node, inside, onSelect, onClose, on
   for (const link of model.links) {
     const end = link.from === node.id ? [link.to, LINK_WORDS[link.kind]?.[0]] : link.to === node.id ? [link.from, LINK_WORDS[link.kind]?.[1]] : null
     if (!end) continue
-    const words = end[1] ?? 'Linked'
+    const words = end[1] ?? tr('galaxy.linked')
     links.set(words, [...(links.get(words) ?? []), model.byId.get(end[0]!)!])
   }
   const children = model.children.get(node.id) ?? []
@@ -33,14 +34,14 @@ export function SideCard({ projectId, model, node, inside, onSelect, onClose, on
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {counts.map(s => <span key={s.id} className="inline-flex items-center gap-1.5"><StateDot state={s.id} />{s.count} {s.label.toLowerCase()}</span>)}
           </p>
-          <Group title="Holds" nodes={children} onSelect={onSelect} />
+          <Group title={tr('galaxy.holds')} nodes={children} onSelect={onSelect} />
         </div>
       )}
     </>
   )
   return (
-    <aside aria-label="Selected item"
-      className="surface-panel absolute inset-x-2 bottom-2 z-20 flex max-h-[48%] flex-col rounded-2xl sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-80">
+    <aside aria-label={tr('galaxy.selectedItem')}
+      className="surface-panel absolute inset-x-2 bottom-2 z-20 flex max-h-[48%] flex-col rounded-2xl sm:inset-x-auto sm:top-16 sm:end-3 sm:bottom-3 sm:max-h-none sm:w-80">
       <header className="flex items-start gap-3 border-b border-border/60 p-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="flex items-center gap-2 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -49,7 +50,7 @@ export function SideCard({ projectId, model, node, inside, onSelect, onClose, on
           </p>
           <h2 className="text-base leading-snug font-semibold text-foreground"><bdi>{node.title}</bdi></h2>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close details"
+        <button type="button" onClick={onClose} aria-label={tr('galaxy.closeDetails')}
           className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent/30 hover:text-foreground">
           <X aria-hidden className="size-4" />
         </button>
@@ -58,9 +59,9 @@ export function SideCard({ projectId, model, node, inside, onSelect, onClose, on
         {node.progress && node.progress.total > 0 && (
           <div className="space-y-1.5">
             <p className="flex justify-between text-xs text-muted-foreground">
-              <span>Done</span><span>{node.progress.done} of {node.progress.total}</span>
+              <span>{tr('galaxy.done')}</span><span>{tr('galaxy.of', { done: node.progress.done, total: node.progress.total })}</span>
             </p>
-            <div role="progressbar" aria-label="Tasks done" aria-valuemin={0} aria-valuemax={node.progress.total} aria-valuenow={node.progress.done}
+            <div role="progressbar" aria-label={tr('galaxy.tasksDone')} aria-valuemin={0} aria-valuemax={node.progress.total} aria-valuenow={node.progress.done}
               className="h-1.5 overflow-hidden rounded-full bg-accent-line/15">
               <div className="h-full rounded-full bg-success" style={{ width: `${(node.progress.done / node.progress.total) * 100}%` }} />
             </div>
@@ -70,23 +71,23 @@ export function SideCard({ projectId, model, node, inside, onSelect, onClose, on
         {part ? (
           // A part's drawing already shows what it holds and links to.
           (links.size > 0 || children.length > 0) && <details>
-            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Everything linked to it</summary>
+            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">{tr('galaxy.everythingLinkedToIt')}</summary>
             <div className="mt-2 space-y-3">{linked}</div>
           </details>
         ) : linked}
       </div>
       {inside !== node.id ? (
         <OpenLink projectId={projectId} node={node} onInside={onOpen} className={OPEN}>
-          {node.id === CORE_ID ? 'Open project state' : 'Open'}<ArrowUpRight aria-hidden className="size-4" />
+          {node.id === CORE_ID ? tr('galaxy.openProjectState') : tr('galaxy.open')}<ArrowUpRight aria-hidden className="size-4" />
         </OpenLink>
       ) : node.kind === 'table' || node.kind === 'screen' ? (
         <Link to="/projects/$projectId/state" params={{ projectId }} className={OPEN}
           search={{ view: node.kind === 'screen' ? 'screens' : 'tables', element: node.ref.element_id! }}>
-          Open in project state<ArrowUpRight aria-hidden className="size-4" />
+          {tr('galaxy.openInProjectState')}<ArrowUpRight aria-hidden className="size-4" />
         </Link>
       ) : node.kind === 'outcome' && (
         <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'roadmap', outcome: node.ref.outcome_id! }} className={OPEN}>
-          Edit on the roadmap<ArrowUpRight aria-hidden className="size-4" />
+          {tr('galaxy.editOnTheRoadmap')}<ArrowUpRight aria-hidden className="size-4" />
         </Link>
       )}
     </aside>
@@ -112,7 +113,7 @@ function Group({ title, nodes, onSelect }: { title: string; nodes: GalaxyNode[];
           </li>
         ))}
       </ul>
-      {nodes.length > SHOWN && <p className="px-2 text-2xs text-faint-foreground">and {nodes.length - SHOWN} more — search finds them</p>}
+      {nodes.length > SHOWN && <p className="px-2 text-2xs text-faint-foreground">{tr('galaxy.andMoreSearchFindsThem', { count: nodes.length - SHOWN })}</p>}
     </section>
   )
 }

@@ -5,6 +5,7 @@
 // this file only joins pages the daemon answered.
 //
 // Nothing here imports threads.ts at runtime: threads.ts re-exports this file.
+import { tr } from '@/i18n'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { readEntryPage, readProjectedEntry, type EntryPage, type WindowRequest } from './entry-pages'
 import type { ThreadEntry } from './threads'
@@ -259,7 +260,7 @@ async function syncOnce(client: QueryClient, threadId: string, coord: Coordinato
     const now = client.getQueryData<History>(key)
     if (!page || !now || coord.epoch !== epoch) return
     if (now.rangeEnd === from) {
-      if (page.has_newer) throw new Error('The conversation could not be read past its latest loaded entry.')
+      if (page.has_newer) throw new Error(tr('common.conversationUnreadPast'))
       break
     }
     if (!page.has_newer) break
@@ -271,7 +272,7 @@ async function syncOnce(client: QueryClient, threadId: string, coord: Coordinato
 }
 
 function recordSyncError(client: QueryClient, threadId: string, error: unknown) {
-  const message = error instanceof Error ? error.message : 'The conversation could not be read.'
+  const message = error instanceof Error ? error.message : tr('common.theConversationCouldNotBeRead')
   client.setQueryData<History>(historyKey(threadId), cur =>
     cur && cur.syncError !== message ? { ...cur, syncError: message, revision: cur.revision + 1 } : cur)
 }

@@ -1,3 +1,4 @@
+import { Rich, tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: agent editing inside Settings, including scoped environment and deletion.
 
@@ -73,16 +74,13 @@ function AgentFields({ slug, onDone }: { slug: string | null; onDone: () => void
 
   if (providers.error !== null) return <ErrorLine error={providers.error} />
   if (slug !== null && agents.error !== null) return <ErrorLine error={agents.error} />
-  if (providers.isPending || (slug !== null && agents.isPending)) return <SkeletonContent label="Loading agent settings…" layout="form" />
+  if (providers.isPending || (slug !== null && agents.isPending)) return <SkeletonContent label={tr('agents.loadingAgentSettings')} layout="form" />
   if (slug !== null && original === undefined) return null
   if (providers.data === undefined) return null
   if (providers.data.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        An agent needs a provider.{' '}
-        <button type="button" onClick={() => openSettings('providers')} className="text-foreground underline underline-offset-4">
-          Add a provider first
-        </button>
+        <Rich text="agents.anAgentNeedsAProviderAddA" parts={{ button: <button type="button" onClick={() => openSettings('providers')} className="text-foreground underline underline-offset-4" /> }} />
       </p>
     )
   }
@@ -90,36 +88,36 @@ function AgentFields({ slug, onDone }: { slug: string | null; onDone: () => void
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={save.isPending} className="grid gap-4">
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-xs text-muted-foreground">Outfit</legend>
+          <legend className="mb-2 text-xs text-muted-foreground">{tr('agents.outfit')}</legend>
           <OutfitPicker value={value.outfit ?? 'default'} onChange={id => setEdited({ ...value, outfit: id })} />
         </fieldset>
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-xs text-muted-foreground">Character colour</legend>
+          <legend className="mb-2 text-xs text-muted-foreground">{tr('agents.characterColour')}</legend>
           <ColorSwatches value={colorOf(value.character_color).id} disabled={save.isPending} onChange={id => setEdited({ ...value, character_color: id })} />
           <p className="text-xs text-muted-foreground">{!capabilities.companion
-            ? 'AYLUL wears this colour on the desktop when this agent is the companion agent.'
-            : slug !== null && binding?.agent === slug ? 'AYLUL wears this colour now.'
-              : 'AYLUL wears this colour when this agent is the companion agent.'}</p>
+            ? tr('agents.aylulWearsThisColourOnTheDesktop')
+            : slug !== null && binding?.agent === slug ? tr('agents.aylulWearsThisColourNow')
+              : tr('agents.aylulWearsThisColourWhenThisAgent')}</p>
         </fieldset>
-        <Field label="Name" hint={slug === null ? 'Its address is made from the name and never changes.' : undefined}>
-          <Input aria-label="Agent name" value={value.name} required placeholder="AYLUL"
+        <Field label={tr('agents.name')} hint={slug === null ? tr('agents.itsAddressIsMadeFromTheName') : undefined}>
+          <Input aria-label={tr('agents.agentName')} value={value.name} required placeholder="AYLUL"
             onChange={(e) => setEdited({ ...value, name: e.target.value })} />
         </Field>
-        <Field label="Description">
-          <Input aria-label="Agent description" value={value.description ?? ''} placeholder="Main role in one line, e.g. English teacher"
+        <Field label={tr('agents.description')}>
+          <Input aria-label={tr('agents.agentDescription')} value={value.description ?? ''} placeholder={tr('agents.mainRoleInOneLineEG')}
             onChange={e => setEdited({ ...value, description: e.target.value })} />
         </Field>
-        <Field label="Engine" hint={value.engine === 'shadows'
-          ? 'Talks to the model itself and reads all your projects. It has no files, no commands and no plugins.'
-          : 'Claude Code in the agent’s own folder, with its files, commands and plugins. It does not see your projects.'}>
-          <Select aria-label="Engine" value={value.engine ?? 'claude_code'}
+        <Field label={tr('agents.engine')} hint={value.engine === 'shadows'
+          ? tr('agents.talksToTheModelItselfAndReads')
+          : tr('agents.claudeCodeInTheAgentsOwnFolder')}>
+          <Select aria-label={tr('agents.engine')} value={value.engine ?? 'claude_code'}
             onChange={e => setEdited({ ...value, engine: e.target.value as AgentInput['engine'] })}>
-            <option value="shadows">Shadows</option>
-            <option value="claude_code">Claude Code</option>
+            <option value="shadows">{tr('agents.shadows')}</option>
+            <option value="claude_code">{tr('agents.claudeCode')}</option>
           </Select>
         </Field>
-        <Field label="Provider">
-          <Select aria-label="Provider" value={value.provider}
+        <Field label={tr('agents.provider')}>
+          <Select aria-label={tr('agents.provider')} value={value.provider}
             onChange={(e) => {
               const next = providers.data.find((p) => p.slug === e.target.value)
               // The default model must be one of the new provider's.
@@ -128,24 +126,24 @@ function AgentFields({ slug, onDone }: { slug: string | null; onDone: () => void
             {providers.data.map((p) => <option key={p.slug} value={p.slug}>{providerTitle(p, presets.data ?? [])}</option>)}
           </Select>
         </Field>
-        <Field label="Default model" hint="New conversations start on it; each can switch to another of the provider's models.">
-          <Select aria-label="Default model" value={value.default_model} className="font-mono"
+        <Field label={tr('agents.defaultModel')} hint={tr('agents.newConversationsStartOnItEachCan')}>
+          <Select aria-label={tr('agents.defaultModel')} value={value.default_model} className="font-mono"
             onChange={(e) => setEdited({ ...value, default_model: e.target.value })}>
             {provider?.models.map(({ id }) => <option key={id} value={id}>{id}</option>)}
           </Select>
         </Field>
-        <Field label="Instructions" hint="Edit instructions here. Changes made directly to CLAUDE.md are overwritten when a conversation opens.">
-          <TextArea aria-label="Agent instructions" rows={10} value={instructions ?? initialInstructions}
-            placeholder="Describe its style, method and rules"
+        <Field label={tr('agents.instructions')} hint={tr('agents.editInstructionsHereChangesMadeDirectlyTo')}>
+          <TextArea aria-label={tr('agents.agentInstructions')} rows={10} value={instructions ?? initialInstructions}
+            placeholder={tr('agents.describeItsStyleMethodAndRules')}
             onChange={e => setInstructions(e.target.value)} />
         </Field>
         {save.error !== null && <ErrorLine error={save.error} />}
-        {dirty && <p role="status" className="text-xs font-medium text-warning">Unsaved changes</p>}
+        {dirty && <p role="status" className="text-xs font-medium text-warning">{tr('agents.unsavedChanges')}</p>}
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={value.provider === '' || value.default_model === ''}>
-            {save.isPending ? 'Saving…' : slug === null ? 'Create agent' : 'Save agent'}
+            {save.isPending ? tr('agents.saving') : slug === null ? tr('agents.createAgent') : tr('agents.saveAgent')}
           </Button>
-          <p className="text-xs text-faint-foreground">Changes apply to new and resumed conversations.</p>
+          <p className="text-xs text-faint-foreground">{tr('agents.changesApplyToNewAndResumedConversations')}</p>
         </div>
       </fieldset>
     </form>
@@ -170,12 +168,10 @@ export function DeleteAgent({ slug, name, onDone, compact = false }: { slug: str
     <DeleteZone
       inline
       compact={compact}
-      title="Delete agent"
-      summary="Its conversations stay readable, and its home folder stays on disk."
-      action={`Delete ${name}?`}
-      consequence={<>Its variables are removed and its running conversations stop. Sending in one of
-        its conversations is refused from then on. Its slug, <code className="font-mono">{slug}</code>,
-        stays taken.</>}
+      title={tr('agents.deleteAgent')}
+      summary={tr('agents.itsConversationsStayReadableAndItsHome')}
+      action={tr('agents.delete2', { name })}
+      consequence={<><Rich text="agents.itsVariablesAreRemovedAndItsRunning" values={{ slug }} parts={{ code: <code className="font-mono" /> }} /></>}
       pending={remove.isPending}
       error={remove.error}
       onConfirm={() => remove.mutate()}

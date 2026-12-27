@@ -8,6 +8,7 @@ public_api:
   companion_panel: Owned companion-only open/close; one Presence operation supplies bounded metadata and serializes the native panel state.
   open_main_from_companion: Companion-only closed optional MainTarget, default bound; resolve through Presence before Navigation restores main.
   desktop_preferences: Main-only no-argument full native preference read with actual OS login-item state.
+  set_tray_texts: Main-only; the tray menu's words in the page's language. English until the page gives them.
   set_desktop_preferences: Main-only flat optional launchAtLogin/closeToTray patch; return full camelCase view only after saving.
   refresh_companion_appearance: Main-only no-argument metadata reread; return { ok true } only after guarded companion-state publication.
   companion_binding/target_companion_thread/set_companion_previews: Main-only configuration-scoped binding operations; validation reads precede mutation; target waits at most two seconds for scoped observer readiness and rechecks generation afterward.

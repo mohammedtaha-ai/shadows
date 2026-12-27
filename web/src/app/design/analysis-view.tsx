@@ -1,5 +1,6 @@
 // The analysis and design period at a glance: how far each area is, what is open, and one
 // approval for everything that waits.
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -20,19 +21,19 @@ import { IdentityBoard } from './identity-board'
 type Area = AreaReadiness['area']
 /** How each area is named, drawn and, when its content has a place, where it opens. */
 const AREAS: Record<Area, { label: string; icon: LucideIcon; view?: 'vision' | 'decisions'; galaxy?: true; state?: 'tables' | 'screens'; anchor?: string }> = {
-  vision: { label: 'Vision', icon: Target, view: 'vision' },
-  technologies: { label: 'Technologies', icon: Cpu, anchor: 'technologies' },
-  flows: { label: 'Business flows', icon: Route, anchor: 'flows' },
-  tables: { label: 'Tables', icon: Table2, state: 'tables' },
-  screens: { label: 'Screens', icon: PanelsTopLeft, state: 'screens' },
-  identity: { label: 'Identity', icon: Palette, anchor: 'identity' },
-  decisions: { label: 'Decisions', icon: Gavel, view: 'decisions' },
-  map: { label: 'Parts', icon: Network, galaxy: true },
+  vision: { label: tr('design.vision'), icon: Target, view: 'vision' },
+  technologies: { label: tr('design.technologies'), icon: Cpu, anchor: 'technologies' },
+  flows: { label: tr('design.businessFlows'), icon: Route, anchor: 'flows' },
+  tables: { label: tr('design.tables'), icon: Table2, state: 'tables' },
+  screens: { label: tr('design.screens'), icon: PanelsTopLeft, state: 'screens' },
+  identity: { label: tr('design.identity'), icon: Palette, anchor: 'identity' },
+  decisions: { label: tr('design.decisions'), icon: Gavel, view: 'decisions' },
+  map: { label: tr('design.parts'), icon: Network, galaxy: true },
 }
 const STATES: Record<AreaReadiness['state'], { label: string; tone: string; fill: string }> = {
-  empty: { label: 'Not started', tone: 'text-faint-foreground', fill: 'bg-border' },
-  open: { label: 'In progress', tone: 'text-warning', fill: 'bg-warning' },
-  agreed: { label: 'Agreed', tone: 'text-success', fill: 'bg-success' },
+  empty: { label: tr('design.notStarted'), tone: 'text-faint-foreground', fill: 'bg-border' },
+  open: { label: tr('design.inProgress'), tone: 'text-warning', fill: 'bg-warning' },
+  agreed: { label: tr('design.agreed'), tone: 'text-success', fill: 'bg-success' },
 }
 /** Open points shown before the rest fold away. */
 const POINTS = 4
@@ -50,7 +51,7 @@ export function AnalysisView({ projectId }: { projectId: string }) {
     onSuccess: () => { attempt.current = null },
     onSettled: () => client.invalidateQueries({ queryKey: designKeys.all(projectId) }),
   })
-  if (analysis.isPending) return <SkeletonContent label="Loading the analysis…" layout="cards" />
+  if (analysis.isPending) return <SkeletonContent label={tr('design.loadingTheAnalysis')} layout="cards" />
   if (analysis.isError) return <ErrorLine error={analysis.error} />
   const data = analysis.data
   const names = (id: string) => data.elements.find(e => e.id === id)?.content.name ?? id
@@ -59,15 +60,15 @@ export function AnalysisView({ projectId }: { projectId: string }) {
   const agreed = data.areas.filter(area => area.state === 'agreed').length
   return (
     <div className="space-y-8">
-      <section aria-label="Readiness" className="overflow-hidden rounded-xl border border-border bg-card">
+      <section aria-label={tr('design.readiness')} className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
-            <p className="text-sm font-semibold">{agreed} of {data.areas.length} areas agreed</p>
+            <p className="text-sm font-semibold">{tr('design.ofAreasAgreed', { agreed, count: data.areas.length })}</p>
             <p className="text-xs text-muted-foreground">{summary(data)}</p>
           </div>
           {data.pending.length > 0 && (
             <Button size="lg" disabled={act.busy} onClick={() => act.approve(data.pending.map(p => p.item))}>
-              {act.busy ? 'Approving…' : `Approve all ${data.pending.length}`}
+              {act.busy ? tr('design.approving') : tr('design.approveAll', { count: data.pending.length })}
             </Button>
           )}
         </div>
@@ -95,8 +96,8 @@ export function AnalysisView({ projectId }: { projectId: string }) {
 }
 
 function summary(data: Analysis) {
-  const open = data.open === 1 ? '1 open point' : `${data.open} open points`
-  const waiting = data.pending.length === 0 ? 'nothing waits for you' : `${data.pending.length} waiting for your approval`
+  const open = tr('design.openPoints', { count: data.open })
+  const waiting = data.pending.length === 0 ? tr('design.nothingWaits') : tr('design.waitingForYourApproval', { count: data.pending.length })
   return `${open} · ${waiting}`
 }
 
@@ -112,7 +113,7 @@ function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string 
     </span>
     <span className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground">
       <span>{state.label}</span>
-      {area.written > 0 && area.area !== 'map' && <span className="tabular-nums" title="Approved of written">{area.approved}/{area.written}</span>}
+      {area.written > 0 && area.area !== 'map' && <span className="tabular-nums" title={tr('design.approvedOfWritten')}>{area.approved}/{area.written}</span>}
     </span>
     <span aria-hidden className="h-1 overflow-hidden rounded-full bg-border">
       <span className={cn('block h-full rounded-full', state.fill)} style={{ width: `${share * 100}%` }} />
@@ -144,18 +145,18 @@ function OpenPoints({ areas }: { areas: AreaReadiness[] }) {
   if (points.length === 0) return null
   const row = ({ area, text, conflict }: typeof points[number]) => (
     <li key={`${area}:${text}`} className="flex items-center gap-3 px-4 py-2.5">
-      <TriangleAlert aria-label={conflict ? 'Conflict' : 'Missing'}
+      <TriangleAlert aria-label={conflict ? tr('design.conflict') : tr('design.missing')}
         className={cn('size-4 shrink-0', conflict ? 'text-destructive-foreground' : 'text-warning')} />
       <span dir="auto" className="min-w-0 flex-1 text-sm break-words">{text}</span>
       <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{AREAS[area].label}</span>
     </li>
   )
   return (
-    <Section title="Still open" count={points.length}>
+    <Section title={tr('design.stillOpen')} count={points.length}>
       <Rows>{points.slice(0, POINTS).map(row)}</Rows>
       {points.length > POINTS && (
         <details className="group">
-          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground group-open:mb-2.5">{points.length - POINTS} more</summary>
+          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground group-open:mb-2.5">{tr('design.more', { count: points.length - POINTS })}</summary>
           <Rows>{points.slice(POINTS).map(row)}</Rows>
         </details>
       )}
