@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Subscriptions } from '@/api/streams'
 import { versionQuery } from '@/api/version'
 import { FakeSource } from '@/test/fake-event-source'
+import { stubLocks } from '@/test/fake-locks'
 import { connectKey } from './multiplex-source'
 import { welcome } from './shared-connection.worker'
 import { subscribeProjectStream, subscribeThreadStream } from './thread-registry'
@@ -154,6 +155,7 @@ it('a worker that fails to start falls back once and never uses both for one key
   const { cache, sockets, requests, ready } = await setup()
   const workers: (EventTarget & { port: MessagePort })[] = []
   const posted: unknown[] = []
+  stubLocks()
   vi.stubGlobal('SharedWorker', class extends EventTarget {
     port = { postMessage: (message: unknown) => posted.push(message), onmessage: null } as unknown as MessagePort
     constructor() {
@@ -185,6 +187,7 @@ it.each([['with no key open', false], ['with a key open', true]])('a worker whos
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const greet = welcome(() => Promise.reject(new ReferenceError('window is not defined')))
   let connected = () => {}
+  stubLocks()
   vi.stubGlobal('SharedWorker', class extends EventTarget {
     port = { postMessage: () => {}, onmessage: null } as unknown as MessagePort
     constructor() {

@@ -5,14 +5,13 @@
 // It imports no React, query cache or DOM module. The daemon's origin travels in the
 // worker's name, because a worker cannot read what the page set at startup.
 import { setDaemonOrigin } from '@/api/daemon-origin'
-import { MAX_VIEWS, StreamConnection, TAB_SILENCE_MS, streamApi, type FromWorker, type Kind, type ToWorker } from './shared-connection'
+import { MAX_VIEWS, StreamConnection, streamApi, type FromWorker, type Kind, type ToWorker } from './shared-connection'
 
 const KINDS: readonly string[] = ['thread', 'project', 'recheck', 'environment']
 
 interface Tab {
   port: MessagePort
   views: Map<string, () => void>
-  timer?: ReturnType<typeof setTimeout>
 }
 
 export class Hub {
@@ -27,20 +26,15 @@ export class Hub {
     this.connect = connect
   }
 
+  /** A tab's silence says nothing: a hidden page has nothing to say, and slow timers. It is
+   * dropped when it says bye, or when the browser frees its lock because it is gone. */
   attach(port: MessagePort): void {
     const tab: Tab = { port, views: new Map() }
     this.tabs.add(tab)
-    this.watch(tab)
     port.onmessage = (event: MessageEvent<ToWorker>) => this.receive(tab, event.data)
   }
 
-  private watch(tab: Tab) {
-    clearTimeout(tab.timer)
-    tab.timer = setTimeout(() => this.drop(tab), TAB_SILENCE_MS)
-  }
-
   private drop(tab: Tab) {
-    clearTimeout(tab.timer)
     this.tabs.delete(tab)
     tab.port.onmessage = null
     for (const remove of tab.views.values()) remove()
@@ -53,8 +47,8 @@ export class Hub {
 
   private receive(tab: Tab, message: ToWorker) {
     if (!this.tabs.has(tab) || !message) return
-    this.watch(tab)
     if (message.type === 'bye') return this.drop(tab)
+    if (message.type === 'held') return void navigator.locks.request(message.lock, () => this.drop(tab))
     if (message.type === 'unsubscribe') {
       tab.views.get(message.key)?.()
       tab.views.delete(message.key)

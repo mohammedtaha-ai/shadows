@@ -72,6 +72,9 @@ function startWorker(): SharedWorker | undefined {
   // The desktop is one page, with nobody to share with, and its web view does not start a shared
   // worker from the app's own files, nor say so.
   if (typeof SharedWorker === 'undefined' || desktop.localCore) return undefined
+  // Without Web Locks (a plain http address other than this machine's) the worker could not
+  // learn that a tab is gone.
+  if (!globalThis.navigator?.locks) return undefined
   try {
     // The name carries the daemon origin the page was configured with.
     return new SharedWorker(new URL('./shared-connection.worker.ts', import.meta.url),

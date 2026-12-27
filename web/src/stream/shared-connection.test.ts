@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Subscriptions } from '@/api/streams'
 import { FakeSource } from '@/test/fake-event-source'
+import { stubLocks } from '@/test/fake-locks'
 import { Hub } from './shared-connection.worker'
 import { PortClient, StreamConnection, type StreamApi } from './shared-connection'
 
@@ -12,6 +13,7 @@ const realTimeout = globalThis.setTimeout
 let sockets: FakeSource[]
 let puts: Subscriptions[]
 let hub: Hub
+let locks: ReturnType<typeof stubLocks>
 const open: MessageChannel[] = []
 
 const settle = async () => {
@@ -23,6 +25,7 @@ const settle = async () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  locks = stubLocks()
   sockets = []
   puts = []
   vi.stubGlobal('EventSource', class extends FakeSource {
@@ -128,16 +131,49 @@ it('a broken connection sends error to every key of every tab, each reconnects f
   expect(puts.at(-1)!.subscriptions.map(s => s.after).sort()).toEqual([2, 9])
 })
 
-it('a tab silent for 30 s is dropped', async () => {
-  const channel = new MessageChannel()
+const anHour = async (i = 0) => {
+  for (let passed = 0; passed < 3_600_000; passed += 15_000) {
+    await vi.advanceTimersByTimeAsync(15_000)
+    sockets[i].emit('ping')
+    if (passed % 300_000 === 0) await settle()
+  }
+  await settle()
+}
+
+it('a tab silent for an hour still hears its views, and a new one on the same port', async () => {
+  const other = tab(), channel = new MessageChannel()
   open.push(channel)
+  other.client.subscribe('project', 'p', 0)
   hub.attach(channel.port1)
-  channel.port2.postMessage({ type: 'subscribe', key: '["thread","t"]', kind: 'thread', id: 't', after: 0 })
+  // A page whose own timers do not run at all.
+  const heard: unknown[] = []
+  channel.port2.onmessage = event => { if (event.data.type === 'frame') heard.push(event.data.key) }
+  channel.port2.postMessage({ type: 'subscribe', key: 'one', kind: 'thread', id: 't', after: 0 })
   await settle()
   await ready()
-  expect(sockets[0].closed).toBe(false)
-  await vi.advanceTimersByTimeAsync(30_001)
-  expect(sockets[0].closed).toBe(true)
+  await anHour()
+  frame(0, puts.at(-1)!.subscriptions.find(s => s.id === 't')!)
+  await settle()
+  expect(heard).toEqual(['one'])
+  channel.port2.postMessage({ type: 'unsubscribe', key: 'one' })
+  await anHour()
+  channel.port2.postMessage({ type: 'subscribe', key: 'two', kind: 'thread', id: 't', after: 4 })
+  await settle()
+  frame(0, puts.at(-1)!.subscriptions.find(s => s.id === 't')!)
+  await settle()
+  expect(heard).toEqual(['one', 'two'])
+})
+
+it('a tab that is gone without a word is dropped', async () => {
+  const a = tab(), b = tab()
+  a.client.subscribe('thread', 't', 0)
+  b.client.subscribe('thread', 't', 3)
+  await settle()
+  await ready()
+  // The browser frees what a page held when it ends, a crash included.
+  locks.lose(locks.names()[0])
+  await settle()
+  expect(puts.at(-1)!.subscriptions.map(s => s.after)).toEqual([3])
 })
 
 it('frames of a stale generation or unknown view are ignored', async () => {
