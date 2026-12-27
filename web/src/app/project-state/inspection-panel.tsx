@@ -37,6 +37,11 @@ export function Inspection({projectId}:{projectId:string}){
     <p role="status">{progress || (result && (ar?'ملفات المصدر المقروءة':'Source files read')+' '+result.count+' / '+result.total)}</p>
     {error && <p role="alert">{ar?'تعذّر إكمال القراءة. تحقّق من اتصال المشروع واكتمال الفهرسة ثم أعد المحاولة.':'Read incomplete. Check the connection and project index, then retry.'}</p>}
     {result && <div>
+      <p className="text-xs text-muted-foreground" data-support={result.supportCount}>
+        {ar?'من المقروء، ملفات اختبار وقياس وأمثلة':'Tests, benchmarks and fixtures read'} {result.supportCount}
+        {' · '}{ar?'مصادر مستبعدة بقواعد المسار':'Excluded by path'} {result.excluded}
+        {' · '}{ar?'أنواع أخرى في الفهرس':'Other indexed files'} {result.other}
+      </p>
       {result.total!==result.count && <p role="alert">
         {ar?'تغطية جزئية. خارج حد الملفات أو الحجم':'Partial coverage. File or byte limit'} {result.outside}
         {' · '}{ar?'غير مقروءة أو أكبر من 512 كيلوبايت':'Unreadable or over 512 KiB'} {result.unreadable}
@@ -59,13 +64,21 @@ export function Inspection({projectId}:{projectId:string}){
         <p>{ar?'راجع العقد قبل تشغيل أداة elon-probe على نسخة عامة منفصلة. لا تنفّذ هذه الشاشة أي ملف.':'Check the contract before running elon-probe on a separate reviewed public copy. This screen executes no files.'}</p>
         {result.suggestions.map(s=><p className="break-all" dir="ltr" key={s.file}>{s.file} · {s.family}</p>)}
       </details>}
-      {result.leads.length===0 && <p>{ar?'لم تلتقط قواعد قراءة الكود إشارة مستقلة. لا يُثبت ذلك سلامة المشروع.':'No matches under the static rules. This does not establish correctness.'}</p>}
+      {result.leads.length===0 && <p>{ar?'لم تلتقط القواعد إشارة في ملفات المنتج المقروءة. لا يُثبت ذلك سلامة المشروع.':'No matches in the product sources read. This does not establish correctness.'}</p>}
       {result.leads.map(item=><div key={item.kind} className="space-y-1 py-2">
         <strong>{ar?item.ar:item.en}</strong>
         {item.experiment && <p>{ar?'اختلافات في محاكاة الصيغة':'Formula simulation mismatches'} <bdi dir="ltr">{item.experiment}</bdi></p>}
         <p>{ar?item.testAr:item.testEn}</p>
         {item.refs.map(ref=><div dir="ltr" className="break-all font-mono text-xs" key={ref}>{ref}</div>)}
       </div>)}
+      {result.supportLeads.length>0 && <details>
+        <summary>{ar?'ملاحظات على الاختبارات والقياسات والأمثلة':'Test, benchmark and fixture observations'}</summary>
+        <p>{ar?'قد تتعمّد هذه الملفات إثارة الأخطاء. تحقّق من غرض الاختبار.':'Errors can be intentional here. Check the purpose of the test.'}</p>
+        {result.supportLeads.map(item=><div key={item.kind} className="py-2">
+          <strong>{ar?item.ar:item.en}</strong>
+          {item.refs.map(ref=><div dir="ltr" className="break-all font-mono text-xs" key={ref}>{ref}</div>)}
+        </div>)}
+      </details>}
     </div>}
   </div>
 }

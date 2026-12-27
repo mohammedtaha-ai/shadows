@@ -33,3 +33,12 @@ it('counts files outside the byte budget separately from unreadable sources',asy
  const result=await readProject('sample',new AbortController().signal,()=>{})
  expect([result.total,result.count,result.unreadable,result.outside]).toEqual([100,96,1,3])
 })
+it('accounts for test and benchmark sources without mixing them into product findings',async()=>{
+ const paths=['src/a.ts','test/a.ts','b.spec.ts','c_test.dart','benchmarks/clock.js','vendor/a.ts','build/a.ts','notes.txt']
+ api.inspectionPage.mockResolvedValue({state:'ready',generation:1,entries:paths.map(path=>({kind:'file',path}))})
+ api.inspectionFile.mockImplementation((_id,path)=>({state:'text',size:30,text:path==='src/a.ts'?'ok':'try { save() } catch {}'}))
+ const r=await readProject('sample',new AbortController().signal,()=>{})
+ expect([r.total,r.count,r.supportCount,r.excluded,r.other]).toEqual([5,5,4,2,1])
+ expect(r.leads).toEqual([])
+ expect(r.supportLeads[0].refs).toContain('benchmarks/clock.js:1')
+})

@@ -144,7 +144,7 @@ export function inspectSources(files:Source[]):Lead[]{
     'مرّر الكمية 1.50 والسعر 101 من أصغر وحدة عبر المسارين. قارن 151 و152 وتحقق من سياسة التقريب المعتمدة قبل أي تعديل.',
     'Use 1.50 units at 101 minor units. Compare 151 versus 152 and confirm the intended policy before changing either path.')
   add('errors',refs(/\bcatch\s*(?:\([^\n)]*\))?\s*\{\s*\}/,undefined,calendarFiles),
-    'تجاهل استثناء','Empty error handler','أوقف العملية أثناء الحفظ ثم افحص الحالة بعد إعادة الفتح.','Interrupt a save and verify the state after reopening.')
+    'معالجة استثناء فارغة','Empty error handler','جرّب مدخلًا يسبّب الاستثناء. افحص التحقّق التالي والقيمة البديلة، وتأكد أن العملية لا تُعلن نجاحًا خاطئًا.','Trigger the exception. Check subsequent validation and fallback values, then verify the operation does not report a false success.')
   add('documented-catch',refs(/\bcatch\s*(?:\([^\n)]*\))?\s*\{\s*(?:\/\/[ \t]*\r?\n\s*)+\}/,undefined,calendarFiles),
     'معالجة فارغة مع تعليق','Commented catch without executable handling',
     'اقرأ التعليق وتحقق من مسار التعافي أو إبلاغ المستخدم قبل تصنيف الحالة عيبًا.',
