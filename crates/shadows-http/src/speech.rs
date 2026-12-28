@@ -8,8 +8,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use shadows_core::{
-    CoreError, ErrorCode, LiveCall, Speech, SpeechChoice, SpeechProviderId, SpeechProviderInput,
-    SpeechTest, ThreadId,
+    CallSpeaker, CoreError, ErrorCode, LiveCall, Speech, SpeechChoice, SpeechProviderId,
+    SpeechProviderInput, SpeechTest, ThreadId,
 };
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -235,4 +235,28 @@ pub(super) async fn open_live_call(
 ) -> Result<Response, Failure> {
     let call = s.core.open_live_call(&b.thread_id).await?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(call)).into_response())
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SpokenWords {
+    command_id: String,
+    by: CallSpeaker,
+    text: String,
+}
+
+/// Keeps one utterance of a live call in its conversation. It starts no turn.
+#[utoipa::path(post, path="/api/threads/{id}/spoken", tag="speech", request_body=SpokenWords,
+    params(("id" = ThreadId, Path, description = "The thread")),
+    responses((status=204),(status=400,body=ErrorBody),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn keep_spoken(
+    State(s): State<AppState>,
+    Path(thread): Path<ThreadId>,
+    EnvJson(b): EnvJson<SpokenWords>,
+) -> Result<StatusCode, Failure> {
+    let threads = s.core.threads();
+    threads
+        .keep_spoken(b.command_id, &thread, b.by, &b.text)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

@@ -618,6 +618,8 @@
     "isApproved": "معتمد"
   },
   "conversation": {
+    "youSaidAloud": "أنت، بصوتك في مكالمة",
+    "theVoiceSaid": "الصوت، في مكالمة",
     "theLastTurnFailed": "فشل آخر رد: {{reason}}",
     "theUsageLimitOfStoppedThisTurn": "أوقف حدّ الاستخدام في {{whose}} هذا الدور.{{cut}}",
     "runningATool": "تشغيل أداة",
@@ -2256,6 +2258,7 @@
     "failed": "فشل"
   },
   "live": {
+    "wordsNotKept": "تعذّر حفظ بعض كلام هذه المكالمة في المحادثة.",
     "theCallEnded": "انتهت المكالمة",
     "isWorkingYouCanKeepTalking": "{{call}} يعمل الآن. يمكنك متابعة الكلام.",
     "yourMicrophoneIsOff": "الميكروفون مغلق",

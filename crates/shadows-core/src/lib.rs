@@ -137,9 +137,9 @@ pub use core_speech::{
     SpeechService, SpeechTest,
 };
 pub use core_threads::{
-    Attachment, AttachmentId, AttachmentRef, DesignOfferId, DesignScreenRef, DesignSessionOffer,
-    EntryRef, MAX_IMAGE_BYTES, OperationRef, PlanningThread, TaskRef, ThreadEntry, ThreadEntryId,
-    ThreadEntryKind, ThreadId, Threads, WorkflowRef,
+    Attachment, AttachmentId, AttachmentRef, CallSpeaker, DesignOfferId, DesignScreenRef,
+    DesignSessionOffer, EntryRef, MAX_IMAGE_BYTES, OperationRef, PlanningThread, TaskRef,
+    ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, Threads, WorkflowRef,
 };
 pub use core_turns::{
     Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,

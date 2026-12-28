@@ -207,6 +207,7 @@ export const deadlines: [string,string,number|null][] = [
   ["POST","/api/threads/{id}/session",65000],
   ["POST","/api/threads/{id}/session/permissions/{request_id}",35000],
   ["POST","/api/threads/{id}/session/tasks/{task_id}/stop",35000],
+  ["POST","/api/threads/{id}/spoken",35000],
   ["POST","/api/threads/{id}/turns",65000],
   ["POST","/api/workflows/{id}/approve",35000],
   ["POST","/api/workflows/{id}/bindings",35000],

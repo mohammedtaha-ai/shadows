@@ -44,6 +44,7 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         ))
         .routes(routes!(crate::speech::test_live))
         .routes(routes!(crate::speech::open_live_call))
+        .routes(routes!(crate::speech::keep_spoken))
 }
 
 #[inline(never)]

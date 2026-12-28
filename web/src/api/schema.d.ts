@@ -3456,6 +3456,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/threads/{id}/spoken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keeps one utterance of a live call in its conversation. It starts no turn. */
+        post: operations["keep_spoken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/threads/{id}/tools/{call}": {
         parameters: {
             query?: never;
@@ -4525,6 +4542,11 @@ export interface components {
         BuildState: "planned" | "built" | "gap" | "unchecked" | "removed";
         /** @enum {string} */
         CallKind: "read" | "edit" | "delete" | "move" | "search" | "execute" | "think" | "fetch" | "switch_mode" | "other";
+        /**
+         * @description Who said the words of a live call.
+         * @enum {string}
+         */
+        CallSpeaker: "person" | "voice";
         /** @enum {string} */
         CallStatus: "pending" | "in_progress" | "completed" | "failed" | "stopped";
         /** @description Whether the person can do one thing now, and why not. */
@@ -8277,6 +8299,11 @@ export interface components {
             command_id: string;
             parts: components["schemas"]["SplitPart"][];
         };
+        SpokenWords: {
+            by: components["schemas"]["CallSpeaker"];
+            command_id: string;
+            text: string;
+        };
         /** @enum {string} */
         Stage: "idea" | "vision" | "map" | "roadmap" | "plans";
         StageView: {
@@ -9019,7 +9046,7 @@ export interface components {
          *     Each variant uses its name for storage and serialization.
          * @enum {string}
          */
-        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "StructureProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion";
+        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "StructureProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion" | "Spoken";
         /** Format: uuid */
         ThreadId: string;
         ThreadPlanningAnchor: {
@@ -23295,6 +23322,80 @@ export interface operations {
             };
             /** @description Harness request failed */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    keep_spoken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The thread */
+                id: components["schemas"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpokenWords"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -334,6 +334,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/pending-images.tsx` | Present selected image previews | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/image-zoom.tsx` | Opens one conversation image large in a dialog | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-session-settings.ts` | Own session-setting changes | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/spoken-words.tsx` | Words said on a call | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/failure-note.tsx` | Why the latest turn failed | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-send.ts` | Deliver the composed message | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-stop.ts` | Stop the running turn | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-session.ts` | Harness session state the conversation screen reads | `web/src/app/conversation/contract.yaml` |
@@ -447,6 +449,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/settings/sections/voice.tsx` | Voice provider settings | `web/src/app/settings/contract.yaml` |
 | `web/src/app/live/index.ts` | Live call public entry | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/call.ts` | The window's one call and what the voice may do | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/talk.ts` | Writes a call's words into its conversation | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/line.ts` | The call's socket, joined again when it drops | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/sound.ts` | Microphone pieces out, the voice in | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/capture.worklet.js` | The microphone at 16 kHz | `web/src/app/live/contract.yaml` |

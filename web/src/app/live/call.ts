@@ -2,12 +2,13 @@
 // it, and what the person sees of it.
 import { tr } from '@/i18n'
 import { useSyncExternalStore } from 'react'
-import { openLiveCall } from '@/api/speech'
+import { keepSpoken, openLiveCall } from '@/api/speech'
 import { getThread } from '@/api/threads'
 import { endListening, stopSpeaking } from '@/app/voice'
 import { Behind, type Outcome } from './behind'
 import { Line } from './line'
 import { Sound } from './sound'
+import { Talk } from './talk'
 
 export interface Said {
   readonly id: string
@@ -38,7 +39,7 @@ const SILENCE_MS = 10 * 60_000
 const KEPT = 6
 
 let now: LiveCall | null = null
-let parts: { sound: Sound; line: Line; behind: Behind } | null = null
+let parts: { sound: Sound; line: Line; behind: Behind; talk: Talk } | null = null
 /** Raised by every call begun or ended: what an earlier one still awaits changes nothing. */
 let generation = 0
 let silence: ReturnType<typeof setTimeout> | undefined
@@ -100,12 +101,16 @@ export async function startCall(threadId: string, microphoneOpen?: () => void): 
     if (!current()) return sound.close()
     const voice = sound
     change({ agent: call.agent, profile: thread.profile, projectId: thread.project_id })
+    const talk = new Talk((commandId, by, text) => keepSpoken(threadId, commandId, by, text), () => {
+      if (current()) change({ problem: tr('live.wordsNotKept') })
+    })
     line = new Line(call, {
       ready: () => { change({ phase: 'talking', reconnecting: false }); quiet() },
       lost: () => change({ reconnecting: true }),
       audio: pcm => voice.play(pcm),
       interrupted: () => voice.hush(),
-      words: (id, by, text) => { quiet(); hearWords(id, by, text) },
+      words: (id, by, text) => { quiet(); hearWords(id, by, text); talk.hear(id, by, text) },
+      said: id => talk.over(id),
       asks: (callId, tool, input) => {
         void perform(tool, input).then(result => line?.answer(callId, tool, result))
       },
@@ -119,7 +124,7 @@ export async function startCall(threadId: string, microphoneOpen?: () => void): 
       },
       news: text => line?.tell(text),
     })
-    parts = { sound: voice, line, behind }
+    parts = { sound: voice, line, behind, talk }
   } catch (error) {
     sound?.close()
     if (current()) finish(error instanceof Error ? error.message : tr('live.notOpened'))
@@ -152,6 +157,7 @@ function finish(problem: string | null) {
   generation += 1
   clearTimeout(silence)
   parts?.behind.close()
+  void parts?.talk.settle()
   parts?.sound.close()
   parts = null
   if (problem === null) show(null)
@@ -181,12 +187,16 @@ function hearWords(id: string, by: Said['by'], text: string) {
 /** What the voice asked for. A failure is an answer too: the voice says it. */
 async function perform(tool: string, input: Record<string, unknown>): Promise<Outcome> {
   const behind = parts?.behind
+  const talk = parts?.talk
   const word = (name: string) => typeof input[name] === 'string' ? input[name].trim() : ''
   if (behind === undefined) return { error: 'The call has ended.' }
   try {
     switch (tool) {
       case 'ask_agent':
-        return word('request') === '' ? { error: 'The request is empty.' } : await behind.ask(word('request'))
+        if (word('request') === '') return { error: 'The request is empty.' }
+        // The agent is told what led to the request; a write that waits does not hold it up.
+        await Promise.race([talk?.settle('person'), new Promise(resolve => setTimeout(resolve, 800))])
+        return await behind.ask(word('request'))
       case 'check_progress': return await behind.progress()
       case 'stop_agent': return await behind.stop()
       case 'answer_question': return await behind.choose(word('question_id'), word('choice'))

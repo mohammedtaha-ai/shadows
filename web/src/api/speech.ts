@@ -67,3 +67,9 @@ export function testLive() {
 export function openLiveCall(threadId: string) {
   return unwrap(client.POST('/api/speech/live/calls', { body: { thread_id: threadId } }))
 }
+/** Keeps one utterance of a call in its conversation; it starts no turn. */
+export function keepSpoken(threadId: string, commandId: string, by: components['schemas']['CallSpeaker'], text: string): Promise<void> {
+  return unwrapEmpty(client.POST('/api/threads/{id}/spoken', {
+    params: { path: { id: threadId } }, body: { command_id: commandId, by, text },
+  }))
+}

@@ -1,12 +1,14 @@
 //! Opening a live call in a conversation: who the person will be talking to and what was said
 //! there before, for the voice that speaks for that agent.
-use crate::{AppCore, CoreError, ErrorCode, ThreadEntryKind, ThreadId};
+use crate::{AppCore, CoreError, ErrorCode, ThreadEntry, ThreadEntryKind, ThreadId};
 use core_speech::{LiveBriefing, LiveCall};
 use core_threads::ThreadKind;
 
-/// How much of the conversation the voice hears about.
-const MESSAGES: u32 = 14;
-const MESSAGE_CHARS: usize = 1_200;
+/// How much of the conversation the voice hears about, its latest messages first to be kept. The
+/// voice holds 128k tokens, and the call itself needs most of them.
+const MESSAGES: u32 = 200;
+const MESSAGE_CHARS: usize = 4_000;
+const BRIEFING_CHARS: usize = 60_000;
 
 impl AppCore {
     pub async fn open_live_call(&self, thread: &ThreadId) -> Result<LiveCall, CoreError> {
@@ -30,20 +32,7 @@ impl AppCore {
             ),
         };
         let said = self.threads().latest_messages(thread, MESSAGES).await?;
-        let said = said
-            .iter()
-            .map(|entry| {
-                let by = if entry.author.kind == "User" {
-                    "The person"
-                } else if entry.kind == ThreadEntryKind::AgentMessage {
-                    "You"
-                } else {
-                    "Another agent"
-                };
-                let body: String = entry.body.chars().take(MESSAGE_CHARS).collect();
-                format!("{by}: {}", body.replace('\n', " "))
-            })
-            .collect();
+        let said = briefed(&said);
         let open_questions = self
             .threads()
             .entries(thread)
@@ -62,6 +51,27 @@ impl AppCore {
             })
             .await?)
     }
+}
+
+/// The latest messages that fit, oldest first, one line for each.
+fn briefed(said: &[ThreadEntry]) -> Vec<String> {
+    let mut room = BRIEFING_CHARS;
+    let mut lines: Vec<_> = said
+        .iter()
+        .rev()
+        .map(|entry| {
+            let body: String = entry.body.chars().take(MESSAGE_CHARS).collect();
+            format!("{}: {}", entry.told_as(), body.replace('\n', " "))
+        })
+        .take_while(|line| {
+            let size = line.chars().count();
+            let fits = size <= room;
+            room = room.saturating_sub(size);
+            fits
+        })
+        .collect();
+    lines.reverse();
+    lines
 }
 
 /// A question card as the voice takes it, while the person has not chosen.

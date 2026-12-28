@@ -733,6 +733,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-turns/src/shutdown.rs` | live shutdown orchestration | `crates/core-turns/contract.yaml` |
 
+| `crates/core-turns/src/call.rs` | a call's talk as background for the next turn | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/spawn.rs` | live registration | `crates/core-turns/contract.yaml` |
 
 | `crates/core-events/src/error.rs` | event subscription failures | `crates/core-events/contract.yaml` |

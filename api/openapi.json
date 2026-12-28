@@ -2593,6 +2593,14 @@
         ],
         "type": "string"
       },
+      "CallSpeaker": {
+        "description": "Who said the words of a live call.",
+        "enum": [
+          "person",
+          "voice"
+        ],
+        "type": "string"
+      },
       "CallStatus": {
         "enum": [
           "pending",
@@ -16279,6 +16287,25 @@
         ],
         "type": "object"
       },
+      "SpokenWords": {
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/CallSpeaker"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "by",
+          "text"
+        ],
+        "type": "object"
+      },
       "Stage": {
         "enum": [
           "idea",
@@ -18810,7 +18837,8 @@
           "DesignSessionMessage",
           "MockupSaved",
           "DesignHandoff",
-          "DesignTargetSuggestion"
+          "DesignTargetSuggestion",
+          "Spoken"
         ],
         "type": "string"
       },
@@ -39254,6 +39282,102 @@
         "summary": "Requests that the adapter stop one background task.",
         "tags": [
           "threads"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/threads/{id}/spoken": {
+      "post": {
+        "operationId": "keep_spoken",
+        "parameters": [
+          {
+            "description": "The thread",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpokenWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Keeps one utterance of a live call in its conversation. It starts no turn.",
+        "tags": [
+          "speech"
         ],
         "x-shadows-timeout-ms": 35000
       }

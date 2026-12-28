@@ -4,9 +4,12 @@ import type { BehindEvents } from './behind'
 import type { LineEvents } from './line'
 
 const parts = vi.hoisted(() => ({
-  line: null as unknown as LineEvents, behind: null as unknown as BehindEvents, lose: () => {}, hungUp: 0, closed: 0,
+  line: null as unknown as LineEvents, kept: [] as string[], behind: null as unknown as BehindEvents, lose: () => {}, hungUp: 0, closed: 0,
 }))
-vi.mock('@/api/speech', () => ({ openLiveCall: async () => ({ agent: 'the Planner', id: 'c', socket: 'wss://voice' }) }))
+vi.mock('@/api/speech', () => ({
+  keepSpoken: async (_thread: string, _id: string, by: string, text: string) => { parts.kept.push(`${by}: ${text}`) },
+  openLiveCall: async () => ({ agent: 'the Planner', id: 'c', socket: 'wss://voice' }),
+}))
 vi.mock('@/api/threads', () => ({ getThread: async () => ({ project_id: 'p', profile: null }) }))
 vi.mock('@/app/voice', () => ({ stopSpeaking: () => {}, endListening: () => {} }))
 vi.mock('./sound', () => ({ Sound: { open: async (_piece: unknown, _tick: unknown, lost: () => void) => {
@@ -49,4 +52,12 @@ it('ends the call and hangs up when no microphone is left', () => {
   expect(currentCall()).toMatchObject({ phase: 'ended', problem: 'The microphone was disconnected.' })
   expect(parts.hungUp).toBe(1)
   expect(parts.closed).toBe(1)
+})
+
+it('keeps the words of a call that ends before they were complete', async () => {
+  parts.kept = []
+  parts.line.words('1', 'person', 'Good night')
+  endCall()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(parts.kept).toEqual(['person: Good night'])
 })

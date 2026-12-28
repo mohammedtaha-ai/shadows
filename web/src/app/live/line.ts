@@ -12,6 +12,8 @@ export interface LineEvents {
   interrupted: () => void
   /** Words as they are understood; `id` groups the parts of one utterance. */
   words: (id: string, by: 'person' | 'voice', text: string) => void
+  /** The utterance `id` is complete. */
+  said: (id: string) => void
   /** The voice asks the client to do something; answer it with `answer`. */
   asks: (callId: string, tool: string, input: Record<string, unknown>) => void
   /** The call is over. `problem` says why when nobody ended it. */
@@ -115,7 +117,7 @@ export class Line {
       }
       case 'output.transcript.stop':
         this.speakers.delete(frame.transcript_id ?? '')
-        return
+        return this.on.said(frame.transcript_id ?? '')
       case 'function_call':
         return this.on.asks(frame.call_id ?? '', frame.name ?? '', frame.arguments ?? {})
       case 'interaction.completed':

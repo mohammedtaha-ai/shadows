@@ -18,7 +18,7 @@ class Socket {
   drops() { this.readyState = 3; this.onclose() }
 }
 
-const on = { ready: vi.fn(), lost: vi.fn(), audio: vi.fn(), interrupted: vi.fn(), words: vi.fn(), asks: vi.fn(), ended: vi.fn() }
+const on = { ready: vi.fn(), lost: vi.fn(), audio: vi.fn(), interrupted: vi.fn(), words: vi.fn(), said: vi.fn(), asks: vi.fn(), ended: vi.fn() }
 
 beforeEach(() => { Socket.all = []; vi.useFakeTimers(); vi.stubGlobal('WebSocket', Socket); vi.clearAllMocks() })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })

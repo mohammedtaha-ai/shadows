@@ -564,6 +564,8 @@
     "isApproved": "approved"
   },
   "conversation": {
+    "youSaidAloud": "You, aloud on a call",
+    "theVoiceSaid": "The voice, on a call",
     "theLastTurnFailed": "The last turn failed: {{reason}}",
     "theUsageLimitOfStoppedThisTurn": "The usage limit of {{whose}} stopped this turn.{{cut}}",
     "runningATool": "Running a tool",
@@ -2016,6 +2018,7 @@
     "failed": "Failed"
   },
   "live": {
+    "wordsNotKept": "Some words of this call could not be kept in the conversation.",
     "theCallEnded": "The call ended",
     "isWorkingYouCanKeepTalking": "{{call}} is working. You can keep talking.",
     "yourMicrophoneIsOff": "Your microphone is off",

@@ -386,13 +386,7 @@ fn handover(said: &[core_threads::ThreadEntry]) -> Option<String> {
     let mut kept = Vec::new();
     let mut size = 0;
     for entry in said.iter().rev() {
-        let by = if entry.author.kind == "User" {
-            "The person"
-        } else if entry.kind == core_threads::ThreadEntryKind::AgentMessage {
-            "You"
-        } else {
-            "Another agent"
-        };
+        let by = entry.told_as();
         let mut body: String = entry.body.chars().take(TOLD_EACH).collect();
         if body.len() < entry.body.len() {
             body.push_str(" [cut]");
