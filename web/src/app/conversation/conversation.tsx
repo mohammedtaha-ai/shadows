@@ -18,6 +18,7 @@ import type { Project } from '@/api/projects'
 import type { PlanningThread, ThreadEntry } from '@/api/threads'
 import { harnessesQuery, modeLabel, policyOf } from '@/api/harnesses'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
+import { openQuestions } from '@/api/questions'
 import { projectsQuery } from '@/api/projects'
 import { threadQuery, threadsQuery } from '@/api/threads'
 import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
@@ -49,6 +50,7 @@ import { usePublishActivity } from '../activity-presence'
 import { useActivityVisual } from './use-activity-visual'
 import { useConversation } from './use-conversation'
 import { useSession } from './use-session'
+import { QuestionDock } from './question-dock'
 import { WaitingMessages } from './waiting-messages'
 
 const route = getRouteApi('/projects/$projectId/threads/$threadId')
@@ -135,6 +137,13 @@ function Conversation({
     if (narrow) requestAnimationFrame(() => messageBox.current?.focus())
   } }), [offerConversation, narrow, onPointAt])
   const c = useConversation(threadId, showHere, projectId)
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set())
+  const entries = c.entries.data
+  // An old link's window does not hold what came after its last entry.
+  const asked = useMemo(() => c.entries.hasNewer ? []
+    : openQuestions(entries ?? []).filter(entry => !refused.has(entry.id)), [entries, c.entries.hasNewer, refused])
+  // A question that waits stands above the message box, and takes its place here once it is answered.
+  const told = useMemo(() => asked.length === 0 ? entries : entries?.filter(entry => !asked.includes(entry)), [entries, asked])
   const activity = useActivityVisual(threadId, c)
   usePublishActivity(projectId, threadId, activity.state)
   // Open the session with the conversation so its menus are ready for the first message.
@@ -286,7 +295,7 @@ function Conversation({
           ) : (
             <DesignerRunning.Provider value={!c.known || c.running !== null}>
             <Messages
-              entries={c.entries.data}
+              entries={told}
               history={c.entries}
               loading={!c.stream.caughtUp}
               reply={c.reply}
@@ -312,6 +321,8 @@ function Conversation({
             </DesignerRunning.Provider>
           )}
           <WaitingMessages threadId={threadId} running={c.running !== null} />
+          {asked[0] !== undefined && <QuestionDock key={asked[0].id} entry={asked[0]} left={asked.length}
+            onRefused={id => setRefused(now => new Set(now).add(id))} />}
           <Composer
             // A late anchor handoff replaces the composer that was locked during that write.
             key={carried?.anchor === undefined ? undefined : carried.attempt.commandId}

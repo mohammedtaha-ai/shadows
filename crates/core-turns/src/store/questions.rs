@@ -92,7 +92,8 @@ impl super::TurnsStore {
     }
 
     /// The questions of a project's conversations still open, oldest first: not chosen, and no
-    /// message of the person's after them. One answered in other words is not open.
+    /// message of the person's after them. One answered in other words is not open; the click on
+    /// another question's option leaves the rest open.
     pub async fn open_questions(
         &self,
         project: &ProjectId,
@@ -107,7 +108,15 @@ impl super::TurnsStore {
                                  WHERE later.thread_id = q.thread_id
                                    AND later.ordinal > e.ordinal
                                    AND later.kind = 'UserMessage'
-                                   AND later.author_kind = 'User')
+                                   AND later.author_kind = 'User'
+                                   AND NOT EXISTS (
+                                       SELECT 1 FROM person_question other
+                                        WHERE other.thread_id = q.thread_id
+                                          AND other.chosen IS NOT NULL
+                                          AND later.body =
+                                              'Answer to \"' || other.question || '\": '
+                                              || json_extract(other.options,
+                                                     '$[' || other.chosen || '].label')))
               ORDER BY q.asked_at, q.id",
         )
         .bind(project.as_str())

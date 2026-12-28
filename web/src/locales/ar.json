@@ -1079,7 +1079,15 @@
     "fileCount_other": "{{count}} ملف",
     "fiveHourLimit": "حدّ 5 ساعات",
     "weeklyLimit": "الأسبوعي",
-    "contextHeard": "وصل"
+    "contextHeard": "وصل",
+    "questionForYou": "سؤال لك",
+    "orAnswerInYourWords": "أو اكتب جوابك بكلماتك في الأسفل.",
+    "questionsLeft_zero": "لا أسئلة متبقية",
+    "questionsLeft_one": "بقي سؤال واحد",
+    "questionsLeft_two": "بقي سؤالان",
+    "questionsLeft_few": "بقيت {{count}} أسئلة",
+    "questionsLeft_many": "بقي {{count}} سؤالاً",
+    "questionsLeft_other": "بقي {{count}} سؤال"
   },
   "design": {
     "visionItem": "بند في الرؤية",

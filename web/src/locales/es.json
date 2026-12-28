@@ -1025,7 +1025,12 @@
     "fileCount_other": "{{count}} archivos",
     "fiveHourLimit": "Límite de 5 horas",
     "weeklyLimit": "Semanal",
-    "contextHeard": "recibido"
+    "contextHeard": "recibido",
+    "questionForYou": "Una pregunta para ti",
+    "orAnswerInYourWords": "O escribe tu propia respuesta abajo.",
+    "questionsLeft_one": "Queda {{count}} pregunta",
+    "questionsLeft_many": "Quedan {{count}} preguntas",
+    "questionsLeft_other": "Quedan {{count}} preguntas"
   },
   "design": {
     "visionItem": "Elemento de la visión",
