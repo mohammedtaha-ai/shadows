@@ -4,12 +4,15 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Subscriptions } from '@/api/streams'
 import { versionQuery } from '@/api/version'
 import { FakeSource } from '@/test/fake-event-source'
+import { stubLocks } from '@/test/fake-locks'
 import { connectKey } from './multiplex-source'
+import { welcome } from './shared-connection.worker'
 import { subscribeProjectStream, subscribeThreadStream } from './thread-registry'
 import type { Notice } from './thread-stream'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -152,6 +155,7 @@ it('a worker that fails to start falls back once and never uses both for one key
   const { cache, sockets, requests, ready } = await setup()
   const workers: (EventTarget & { port: MessagePort })[] = []
   const posted: unknown[] = []
+  stubLocks()
   vi.stubGlobal('SharedWorker', class extends EventTarget {
     port = { postMessage: (message: unknown) => posted.push(message), onmessage: null } as unknown as MessagePort
     constructor() {
@@ -176,4 +180,32 @@ it('a worker that fails to start falls back once and never uses both for one key
   expect(posted.filter(message => (message as { type: string }).type === 'subscribe')).toHaveLength(1)
   workers[0].dispatchEvent(new Event('error'))
   expect(sockets).toHaveLength(1)
+})
+
+it.each([['with no key open', false], ['with a key open', true]])('a worker whose modules do not load tells the tab, which falls back %s', async (_, early) => {
+  const { cache, sockets, requests, ready } = await setup()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const greet = welcome(() => Promise.reject(new ReferenceError('window is not defined')))
+  let connected = () => {}
+  stubLocks()
+  vi.stubGlobal('SharedWorker', class extends EventTarget {
+    port = { postMessage: () => {}, onmessage: null } as unknown as MessagePort
+    constructor() {
+      super()
+      connected = () => greet({ postMessage: (data: unknown) => this.port.onmessage?.({ data } as MessageEvent) } as unknown as MessagePort)
+    }
+  })
+  const reconnect = () => {
+    const source = connectKey(cache, 'thread', 'a', 0, 'legacy')
+    source.addEventListener('error', () => { source.close(); reconnect() })
+  }
+  if (early) reconnect()
+  else connectKey(cache, 'thread', 'gone', 0, 'legacy').close()
+  expect(sockets).toHaveLength(0)
+  connected()
+  await vi.advanceTimersByTimeAsync(5)
+  if (!early) reconnect()
+  expect(sockets).toHaveLength(1)
+  await ready()
+  expect(requests[0].subscriptions.map(({ id }) => id)).toEqual(['a'])
 })

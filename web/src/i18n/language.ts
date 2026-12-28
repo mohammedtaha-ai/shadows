@@ -1,19 +1,15 @@
 // One job: which language the app speaks, and loading its texts before anything is drawn.
 import i18next from 'i18next'
-import en from '@/locales/en.json'
 import languages from '@/locales/languages.json'
+import { activeLanguage, type Language } from './texts'
 
-export type Language = keyof typeof languages
+export { isRtl } from './texts'
+
 /** Every language there is: a line in `languages.json` and a file beside it, no code. */
 export const LANGUAGES = Object.entries(languages).map(([id, { name, direction }]) => ({ id: id as Language, name, direction }))
 
 const TEXTS = import.meta.glob<Record<string, unknown>>(['../locales/*.json', '!../locales/en.json', '!../locales/languages.json'], { import: 'default' })
 const KEPT = 'shadows.language'
-
-void i18next.init({
-  lng: 'en', fallbackLng: 'en', resources: { en: { translation: en } }, initAsync: false,
-  interpolation: { escapeValue: false }, returnNull: false,
-})
 
 const known = (tag: string | null | undefined): Language | undefined => {
   const base = tag?.toLowerCase().split('-')[0]
@@ -27,12 +23,6 @@ export const languageFor = (saved: string | null | undefined): Language =>
 function kept(): string | null {
   try { return localStorage.getItem(KEPT) } catch { return null }
 }
-
-export const activeLanguage = (): Language => i18next.language as Language
-/** The locale numbers and dates are written in. */
-export const activeLocale = (): string => languages[activeLanguage()].format
-
-export const isRtl = (): boolean => languages[activeLanguage()].direction === 'rtl'
 
 /** Loads the language kept from the last visit. Texts are read as modules load, so this runs before the app's are. */
 export async function startLanguage(): Promise<void> {

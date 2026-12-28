@@ -51,14 +51,16 @@ class Chosen implements Transport {
   private join() {
     const worker = startWorker()
     if (!worker) return
-    const shared = this.shared = new PortClient(worker.port)
-    worker.addEventListener('error', () => {
+    const failed = () => {
       if (this.shared !== shared) return
       // Its keys reconnect, and now find this tab's own connection.
       this.own ??= new OwnConnection()
       this.shared = undefined
       shared.fail()
-    })
+    }
+    const shared = this.shared = new PortClient(worker.port, failed)
+    // Its script did not load; `failed` over the port is a module it loads later that did not.
+    worker.addEventListener('error', failed)
   }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {
@@ -70,6 +72,9 @@ function startWorker(): SharedWorker | undefined {
   // The desktop is one page, with nobody to share with, and its web view does not start a shared
   // worker from the app's own files, nor say so.
   if (typeof SharedWorker === 'undefined' || desktop.localCore) return undefined
+  // Without Web Locks (a plain http address other than this machine's) the worker could not
+  // learn that a tab is gone.
+  if (!globalThis.navigator?.locks) return undefined
   try {
     // The name carries the daemon origin the page was configured with.
     return new SharedWorker(new URL('./shared-connection.worker.ts', import.meta.url),
