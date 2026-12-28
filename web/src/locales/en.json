@@ -985,7 +985,11 @@
     "fileCount_other": "{{count}} files",
     "fiveHourLimit": "5-hour limit",
     "weeklyLimit": "Weekly",
-    "contextHeard": "heard"
+    "contextHeard": "heard",
+    "questionForYou": "Question for you",
+    "orAnswerInYourWords": "Or write your own answer below.",
+    "questionsLeft_one": "{{count}} question left",
+    "questionsLeft_other": "{{count}} questions left"
   },
   "design": {
     "visionItem": "Vision item",

@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { entryOfKind } from '@/test/contract-fixtures'
+import { agentEntry, entryOfKind, userEntry } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp, type Answer } from '@/test/test-app'
 
 const card = (chosen: number | null, threadId?: string) => ({
@@ -29,7 +29,11 @@ it('renders_the_planners_options', async () => {
 })
 
 it('a_click_answers_once', async () => {
-  const a = await open(asked(), { [answerRoute]: () => Response.json({ id: 'm1' }, { status: 202 }) })
+  let chosen: number | null = null
+  const a = await open(asked(), {
+    'GET /api/threads/t1/entries': () => Response.json([asked(chosen)]),
+    [answerRoute]: () => { chosen = 1; return Response.json({ id: 'm1' }, { status: 202 }) },
+  })
   act(() => { a.button('Postgres')!.click(); a.button('Postgres')!.click() })
   await until(() => a.button('Postgres') === undefined && a.text().includes('You chose: Postgres'))
   expect(a.calls.filter(call => call === answerRoute)).toHaveLength(1)
@@ -59,4 +63,21 @@ it('a_forked_question_has_no_buttons', async () => {
   act(() => unnamed.button('SQLite')!.click())
   await until(() => unnamed.calls.includes(answerRoute) && unnamed.button('SQLite') === undefined)
   expect(unnamed.text()).toContain('Postgres')
+})
+
+it('a_question_stays_beside_the_message_box_until_the_person_answers', async () => {
+  const dock = (a: TestApp) => a.button('SQLite')
+  const long = { ...agentEntry('a1', 'A long explanation'), ordinal: 2 }
+  const a = await open(asked(), { 'GET /api/threads/t1/entries': [{ ...asked(), ordinal: 1 }, long] })
+  await until(() => a.text().includes('A long explanation'))
+  expect(a.text().indexOf('Which database?')).toBeGreaterThan(a.text().indexOf('A long explanation'))
+  expect(a.text().split('Which database?')).toHaveLength(2)
+  // Answered in the person's own words, it is only a line of the conversation.
+  const typed = await open(asked(), { 'GET /api/threads/t1/entries': [{ ...asked(), ordinal: 1 }, long, { ...userEntry('u1', 'Use files'), ordinal: 3 }] })
+  await until(() => typed.text().includes('Use files'))
+  expect(dock(typed)).toBeUndefined()
+  // A click on one question leaves the next one asking.
+  const first = { ...asked(1), id: 'q0', ordinal: 1, card: { ...card(1, 't1'), question_id: 'q0', question: 'Which cache?' } }
+  const next = await open(asked(), { 'GET /api/threads/t1/entries': [first, { ...asked(), ordinal: 2 }, { ...userEntry('u1', 'Answer to "Which cache?": Postgres'), ordinal: 3 }] })
+  await until(() => dock(next) !== undefined)
 })
