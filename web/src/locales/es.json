@@ -600,6 +600,7 @@
     "isApproved": "aprobada"
   },
   "conversation": {
+    "theLastTurnFailed": "El último turno falló: {{reason}}",
     "theUsageLimitOfStoppedThisTurn": "El límite de uso de {{whose}} detuvo este turno.{{cut}}",
     "runningATool": "Ejecutando una herramienta",
     "writingTheReply": "Escribiendo la respuesta",

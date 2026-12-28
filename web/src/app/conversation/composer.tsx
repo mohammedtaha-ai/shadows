@@ -22,6 +22,7 @@ import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
 import { useComposerInbox } from './composer-inbox'
 import { ComposerBar } from './composer-bar'
+import { FailureNote } from './failure-note'
 import { LimitNote } from './limit-note'
 import { OtherModel } from './other-model'
 import type { Operation } from '@/api/threads'
@@ -69,7 +70,7 @@ export function Composer({
   heard,
   stopped = null,
 }: {
-  /** The conversation's latest turn, when none runs: a usage limit may have stopped it. */
+  /** The conversation's latest turn, when none runs: a usage limit may have stopped it, or it failed. */
   stopped?: Operation | null
   agentRole?: string
   /** The open conversation's latest reply; given, the person can talk and hear it. */
@@ -422,6 +423,9 @@ export function Composer({
               ? <Button type="button" variant="outline" size="xs" onClick={() => setOpened('model')}>{tr('conversation.goOnWithAnotherModel')}</Button>
               : <Button type="button" variant="outline" size="xs" onClick={() => openSettings('providers')}>{tr('conversation.addAProvider')}</Button>)}
           </LimitNote>
+        )}
+        {stopped?.status_kind === 'Failed' && stopped.limit == null && stopped.failure_reason && running === null && (
+          <FailureNote reason={stopped.failure_reason} />
         )}
         <ComposerBar
           harnessLabel={harnessLabel}

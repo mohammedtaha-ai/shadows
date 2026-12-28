@@ -618,6 +618,7 @@
     "isApproved": "معتمد"
   },
   "conversation": {
+    "theLastTurnFailed": "فشل آخر رد: {{reason}}",
     "theUsageLimitOfStoppedThisTurn": "أوقف حدّ الاستخدام في {{whose}} هذا الدور.{{cut}}",
     "runningATool": "تشغيل أداة",
     "writingTheReply": "كتابة الرد",

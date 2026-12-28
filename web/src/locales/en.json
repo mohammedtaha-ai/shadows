@@ -564,6 +564,7 @@
     "isApproved": "approved"
   },
   "conversation": {
+    "theLastTurnFailed": "The last turn failed: {{reason}}",
     "theUsageLimitOfStoppedThisTurn": "The usage limit of {{whose}} stopped this turn.{{cut}}",
     "runningATool": "Running a tool",
     "writingTheReply": "Writing the reply",
