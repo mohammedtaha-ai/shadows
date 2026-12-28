@@ -2,13 +2,10 @@
 //! transaction, and writer attribution does not limit a conversation's reach.
 
 use serde_json::json;
-use shadows_core::testing::acp;
 use shadows_core::{OperationId, WorkflowState};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 use app::{ctx, http_start, test_app, wait_terminal};
 use plan::{add, draft, edit, edit_ctx, planner, writer_ctx};

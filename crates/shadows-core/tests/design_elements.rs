@@ -137,7 +137,7 @@ impl Fixture {
         ElementInput {
             id: None,
             expected_revision: None,
-            part_id: self.seed.database.clone(),
+            part_id: Some(self.seed.database.clone()),
             outcomes: vec![self.seed.outcome.clone()],
             content: ElementContent::Table(TableContent {
                 name: name.into(),
@@ -149,6 +149,7 @@ impl Fixture {
                     primary_key: true,
                     references: None,
                 }],
+                relations: vec![],
             }),
         }
     }
@@ -157,7 +158,7 @@ impl Fixture {
         ElementInput {
             id: None,
             expected_revision: None,
-            part_id: self.seed.frontend.clone(),
+            part_id: Some(self.seed.frontend.clone()),
             outcomes: vec![self.seed.outcome.clone()],
             content: ElementContent::Screen(ScreenContent {
                 name: name.into(),
@@ -237,6 +238,7 @@ fn table_ref(input: &mut ElementInput, table_id: &str, column: &str) {
         references: Some(ColumnRef {
             table: table_id.into(),
             column: column.into(),
+            one_to_one: false,
         }),
     });
 }
@@ -347,7 +349,7 @@ async fn a_stale_revision_is_refused() {
 async fn a_table_needs_a_database_part_and_a_screen_a_frontend_part() {
     let f = Fixture::new().await;
     let mut table = f.table("users");
-    table.part_id = f.seed.frontend.clone();
+    table.part_id = Some(f.seed.frontend.clone());
     invalid(
         f.put("table", table).await,
         &format!(
@@ -356,7 +358,7 @@ async fn a_table_needs_a_database_part_and_a_screen_a_frontend_part() {
         ),
     );
     let mut screen = f.screen("Login", "/login");
-    screen.part_id = f.seed.database.clone();
+    screen.part_id = Some(f.seed.database.clone());
     invalid(
         f.put("screen", screen).await,
         &format!(
@@ -373,10 +375,6 @@ async fn an_element_serves_an_outcome_of_the_project() {
     let f = Fixture::new().await;
     let mut table = f.table("users");
     table.outcomes.clear();
-    invalid(
-        f.put("empty", table.clone()).await,
-        "an element serves at least one roadmap outcome",
-    );
     let dir = f.tmp.path().join("foreign");
     std::fs::create_dir(&dir).unwrap();
     let foreign = f
@@ -604,7 +602,7 @@ async fn the_project_has_at_most_500_elements() {
     }
     invalid(
         f.put("overflow", f.table("overflow")).await,
-        "this project has 500 tables and screens; delete one first",
+        "this project has 500 elements; delete one first",
     );
     let revision = f
         .put("revision", next(f.table("first"), "E1", 1))
@@ -619,5 +617,94 @@ async fn the_project_has_at_most_500_elements() {
         f.put("overflow", f.table("overflow")).await.unwrap().id,
         "E501"
     );
+    f.close().await;
+}
+
+/// A person designs before any map: one call writes elements that name each other, the analysis
+/// says what does not agree, and one approval takes them all.
+#[tokio::test]
+async fn a_batch_is_reviewed_and_approved_at_once() {
+    let f = Fixture::new().await;
+    let batch = serde_json::from_value::<Vec<ElementInput>>(serde_json::json!([
+        {"content": {"kind": "flow", "name": "Send a report", "purpose": "Report from the field",
+            "actor": "guard", "trigger": "taps Send", "steps": ["Store it", "Upload it"],
+            "errors": [{"when": "no connection", "then": "it waits"}],
+            "writes": ["Reports", "photos"], "screens": ["New report"]}},
+        {"content": {"kind": "table", "name": "reports", "purpose": "One field report",
+            "columns": [{"name": "id", "type_name": "uuid", "primary_key": true},
+                {"name": "guard_id", "type_name": "uuid",
+                 "references": {"table": "guards", "column": "id"}}],
+            "relations": [{"to": "guards", "kind": "many_to_one"},
+                {"to": "sites", "kind": "many_to_many", "through": "report_sites"}]}},
+        {"content": {"kind": "table", "name": "guards", "purpose": "Who reports",
+            "columns": [{"name": "id", "type_name": "uuid", "primary_key": true}]}},
+        {"content": {"kind": "screen", "name": "New report", "purpose": "Write a report"}},
+        {"content": {"kind": "technology", "name": "PostgreSQL", "purpose": "Stores it all",
+            "role": "database", "why": "PostGIS", "alternatives": []}}
+    ]))
+    .unwrap();
+    let design = f.core.design();
+    let written = design
+        .put_elements_for(&f.grant, "batch".into(), batch)
+        .await
+        .unwrap();
+    assert_eq!(written.len(), 5);
+    let ElementContent::Flow(flow) = &written[0].content else {
+        panic!("expected the flow first");
+    };
+    assert_eq!(
+        flow.writes,
+        ["E2", "photos"],
+        "a name not written yet stays"
+    );
+    assert_eq!(flow.screens, ["E4"]);
+
+    let analysis = design.analysis(&f.project).await.unwrap();
+    let said: Vec<_> = analysis
+        .areas
+        .iter()
+        .flat_map(|a| a.conflicts.iter().chain(&a.missing))
+        .collect();
+    for expected in [
+        "Send a report (E1) writes `photos`, which is no table",
+        "reports (E2) is related to `sites`, which is no table",
+        "no flow writes guards (E3)",
+        "New report (E4) has no approved mockup",
+    ] {
+        assert!(said.iter().any(|s| *s == expected), "{expected}: {said:?}");
+    }
+    assert_eq!(analysis.relations.len(), 1, "{:?}", analysis.relations);
+
+    let items: Vec<_> = analysis.pending.into_iter().map(|p| p.item).collect();
+    assert_eq!(items.len(), 5);
+    let outcomes = design
+        .approve_many("all".into(), &f.project, items.clone())
+        .await
+        .unwrap();
+    assert!(outcomes.iter().all(|o| o.approved), "{outcomes:?}");
+
+    // Placing an approved element on the map is not a change of its design.
+    let mut placed = next(f.screen("New report", "/"), "E4", 1);
+    placed.content = written[3].content.clone();
+    let placed = f.put("place", placed).await.unwrap();
+    assert_eq!(placed.revision, 1);
+    assert_eq!(placed.part_id.as_ref(), Some(&f.seed.frontend));
+    assert!(placed.approved_at.is_some());
+
+    let ElementInput { content, .. } = f.table("guards");
+    let ElementContent::Table(mut table) = content else {
+        panic!("expected a table");
+    };
+    table.purpose = "Security guards".into();
+    let changed = ElementInput {
+        id: Some("E3".into()),
+        expected_revision: Some(1),
+        part_id: None,
+        outcomes: vec![],
+        content: ElementContent::Table(table),
+    };
+    let changed = f.put("purpose", changed).await.unwrap();
+    assert_eq!(changed.revision, 2);
+    assert!(changed.approved_at.is_none());
     f.close().await;
 }

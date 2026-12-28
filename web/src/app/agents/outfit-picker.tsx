@@ -1,9 +1,10 @@
+import { tr } from '@/i18n'
 import { OUTFITS, outfitOf } from './outfits'
 
 export function OutfitPicker({ value, onChange, disabled }: {
   value: string; onChange: (id: string) => void; disabled?: boolean
 }) {
-  return <div role="radiogroup" aria-label="Outfit" className="grid grid-cols-5 gap-2">
+  return <div role="radiogroup" aria-label={tr('agents.outfit')} className="grid grid-cols-5 gap-2">
     {OUTFITS.map(outfit => (
       <label
         key={outfit.id}

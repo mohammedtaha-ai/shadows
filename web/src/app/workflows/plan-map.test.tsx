@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import type { PlanMap } from '@/api/workflows'
 import { answers } from '@/test/fake-daemon'
-import { planFixture, planListing, planTask, planVersionsFixture, projectFixture, taskProgress } from '@/test/contract-fixtures'
+import { planFixture, planTask, planVersionsFixture, taskProgress } from '@/test/contract-fixtures'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
 let app: TestApp | undefined
@@ -105,27 +105,3 @@ it('says a linked task status is unavailable when its progress read fails', asyn
     ?.textContent === 'Status unavailable · v2')
 })
 
-it('keeps another open projects sidebar current without duplicating the active project stream', async () => {
-  let version = 1
-  const other = { ...projectFixture, id: 'p2', slug: 'api', name: 'API project' }
-  app = await startApp('/projects/p1/map', { ...answers(),
-    'GET /api/projects': [projectFixture, other],
-    'GET /api/projects/p1/plan-map': { project_id: 'p1', plans: [], links: [] },
-    'GET /api/projects/p2/threads': [],
-    'GET /api/projects/p2/workflows': () => Response.json([planListing(planFixture({
-      id: `w${version}`, plan_id: 'backend', title: 'Backend', version,
-    }))]),
-  })
-  await until(() => app!.container.querySelector('button[aria-controls="project-p2-section"]') !== null)
-  await act(async () => app!.container.querySelector<HTMLButtonElement>('button[aria-controls="project-p2-section"]')!.click())
-  await until(() => app!.text().includes('Backend'))
-  const sources = app.sources.filter(source => !source.closed)
-  expect(sources.filter(source => source.url.includes('/projects/p1/events'))).toHaveLength(1)
-  const foreign = sources.find(source => source.url.includes('/projects/p2/events'))
-  expect(foreign).toBeDefined()
-  act(() => foreign!.caughtUp(0))
-  version = 2
-  act(() => foreign!.durable(20, 'WorkflowDraftStarted', null, { plan_id: 'backend', workflow_id: 'w2' }))
-  await until(() => app!.container.querySelector('a[href="/projects/p2/workflows/w2"]') !== null)
-  expect(app.text()).toContain('Draft v2')
-})

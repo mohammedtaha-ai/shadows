@@ -3,9 +3,7 @@
 //! it starts. A refused Start writes no attempt and no executor thread. The
 //! executor runs on `fake_acp`, held until a `release` file appears.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

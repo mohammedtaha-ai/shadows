@@ -1,0 +1,5 @@
+export type { PanelContext, PanelEntry, PanelProps } from './panel'
+export { PanelsProvider } from './panels-provider'
+export { PanelDock } from './panel-dock'
+export { PanelContent } from './conversation-slot'
+export { usePanels } from './panels-context'

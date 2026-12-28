@@ -1,7 +1,8 @@
+import { partOf } from '@/api/task-label'
 import { refreshDesignScope } from '@/api/design-targets'
 import type { QueryClient } from '@tanstack/react-query'
 import { invalidateWorkflows, invalidateProjectWorkflows, invalidatePlanProgress } from '@/api/workflows'
-import { invalidateDesign } from '@/api/design'
+import { designKeys, invalidateDesign } from '@/api/design'
 import { invalidateAgreements, invalidateAgreementVersions } from '@/api/agreements'
 import { invalidateProjects } from '@/api/projects'
 import { invalidateEntries, invalidateOperations, invalidateThreadLists, syncLoadedHead } from '@/api/threads'
@@ -10,15 +11,19 @@ import { groupKeys } from '@/api/groups'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
+import { invalidateBranches } from '@/api/branches'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
 type RefreshTarget =
   | { kind: 'design-scope'; projectId: string; threadId?: string; entryId?: string }
   | { kind: 'entry-appended'; threadId: string; ordinal: number }
-  | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' }
+  | { kind: 'workflows' | 'projects' | 'permissions' | 'groups' | 'executor-choices' }
+  /** One project's lists, or every project's when the event does not say whose. */
+  | { kind: 'thread-lists'; projectId?: string }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
-  | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
+  | { kind: 'project-state' | 'waiting' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
+  | { kind: 'branches' }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
   | { kind: 'group'; groupId: string }
@@ -30,12 +35,12 @@ type RefreshEvent = DurableEvent & { projectId?: string }
 
 const PLAN_EVENTS = new Set(['WorkflowDraftStarted', 'WorkflowEdited', 'WorkflowFrozen', 'PlanArchived', 'PlanUnarchived'])
 const DESIGN_EVENTS = new Set([
-  'ProjectDesignChanged', 'ProjectStandardsSaved', 'VisionProposed', 'MapProposed',
+  'ProjectDesignChanged', 'IntakeChanged', 'ProjectStandardsSaved', 'StructureExceptionChanged', 'StructureProposed', 'StructureProposalAnswered', 'ProjectStructureChanged', 'VisionProposed', 'MapProposed',
   'RoadmapProposed', 'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
   'VisionProposalDeclined', 'MapProposalDeclined', 'RoadmapProposalDeclined', 'DecisionDeclined',
-  'ProposalWithdrawn',
+  'ProposalWithdrawn', 'DesignElementChanged', 'IdentityChanged', 'MockupApproved',
 ])
-const STATE_EVENTS = new Set([...PLAN_EVENTS, 'DesignElementChanged', 'CodeRecordChanged', 'TaskProgressChanged', 'ProjectDesignChanged', 'MapProposed', 'RoadmapProposed', 'RoadmapApproved'])
+const STATE_EVENTS = new Set([...PLAN_EVENTS, 'DesignElementChanged', 'CodeRecordChanged', 'TaskProgressChanged', 'TaskSplitChanged', 'ProjectDesignChanged', 'MapProposed', 'RoadmapProposed', 'RoadmapApproved'])
 const REACH_EVENTS = new Set(['PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked', 'ProjectRemoved'])
 
 /** Identifiers come from the delivery scope or event payload, never cache state. */
@@ -62,8 +67,16 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (event.kind === 'AgreementChanged') targets.push({ kind: 'agreements', projectId })
     if (REACH_EVENTS.has(event.kind)) targets.push({ kind: 'project-workflows', projectId })
     if (STATE_EVENTS.has(event.kind)) targets.push({ kind: 'project-state', projectId })
+    // What stands still for the person: a plan to approve, a branch to merge, a task that ended.
+    if (STATE_EVENTS.has(event.kind) || event.kind === 'PlanBranchChanged' || event.kind === 'RecheckFinished') targets.push({ kind: 'waiting', projectId })
     if (event.kind === 'MockupSaved' || event.kind === 'MockupApproved') targets.push({ kind: 'mockups', projectId })
     if (event.kind === 'TaskProgressChanged') targets.push({ kind: 'project-executions', projectId })
+    // A task's progress and the branch's checks move what the branch says; a merge ends what tasks waited for.
+    if (event.kind === 'PlanBranchChanged' || event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
+      targets.push({ kind: 'branches' })
+    }
+    // A merge ends what tasks of any plan waited for: read every task again.
+    if (event.kind === 'PlanBranchChanged') targets.push({ kind: 'executor-choices' })
     if (event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
       targets.push({ kind: 'waiting-checks', projectId })
     }
@@ -72,11 +85,15 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
       targets.push({ kind: 'element-revisions', projectId, elementId: payload.element_id })
     }
   }
-  if (event.kind === 'TaskProgressChanged' && typeof payload === 'object' && payload !== null &&
+  if (event.kind === 'TaskSplitChanged') targets.push({ kind: 'workflows' })
+  if ((event.kind === 'TaskProgressChanged' || event.kind === 'TaskSplitChanged') && typeof payload === 'object' && payload !== null &&
       'workflow_id' in payload && typeof payload.workflow_id === 'string' &&
       'version' in payload && typeof payload.version === 'number' &&
       'task' in payload && typeof payload.task === 'number') {
     targets.push({ kind: 'task-progress', workflowId: payload.workflow_id, version: payload.version, task: payload.task })
+    // A divided task waits for its parts and closes after them.
+    const part = partOf(payload.task)
+    if (part !== null) targets.push({ kind: 'task-progress', workflowId: payload.workflow_id, version: payload.version, task: part.task })
   }
   if (event.kind === 'TaskProgressChanged' && typeof payload === 'object' && payload !== null &&
       'attempt_id' in payload && typeof payload.attempt_id === 'string') {
@@ -107,10 +124,12 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     } else if (operation) targets.push({ kind: 'entries', threadId: event.threadId })
     if (operation) targets.push({ kind: 'operations', threadId: event.threadId })
   }
+  // A turn may end with a question to the person, or be what they answered one with.
+  if (projectId !== undefined && event.kind.startsWith('Operation')) targets.push({ kind: 'waiting', projectId })
   // A project tail has no thread scope, so these refresh the lists whatever the scope.
-  if (event.kind === 'ThreadRetitled' || event.kind === 'ThreadRemoved' || event.kind.startsWith('Operation')) targets.push({ kind: 'thread-lists' })
+  if (event.kind === 'ThreadRetitled' || event.kind === 'ThreadRemoved' || event.kind.startsWith('Operation')) targets.push({ kind: 'thread-lists', projectId })
   if (event.kind === 'ThreadEntryAppended' && typeof payload === 'object' && payload !== null &&
-      'kind' in payload && (payload.kind === 'AgentMessage' || payload.kind === 'DesignHandoff')) targets.push({ kind: 'thread-lists' })
+      'kind' in payload && (payload.kind === 'AgentMessage' || payload.kind === 'DesignHandoff')) targets.push({ kind: 'thread-lists', projectId })
   return targets
 }
 
@@ -118,6 +137,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
   for (const target of targets) {
     switch (target.kind) {
       case 'workflows': invalidateWorkflows(client); break
+      case 'branches': invalidateBranches(client); break
       case 'project-workflows': invalidateProjectWorkflows(client, target.projectId); break
       case 'design': invalidateDesign(client, target.projectId); break
       case 'agreements': invalidateAgreements(client, target.projectId); break
@@ -143,9 +163,10 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
       case 'entries': invalidateEntries(client, target.threadId); break
       case 'entry-appended': void syncLoadedHead(client, target.threadId, target.ordinal); break
       case 'operations': invalidateOperations(client, target.threadId); break
-      case 'thread-lists': invalidateThreadLists(client); break
+      case 'thread-lists': invalidateThreadLists(client, target.projectId); break
       case 'recheck': invalidateRecheck(client, target.workflowId, target.recheckId); break
       case 'attempt-reads': invalidateAttemptReads(client, target.attemptId); break
+      case 'waiting': void client.invalidateQueries({ queryKey: designKeys.waiting(target.projectId) }); break
       case 'waiting-checks': invalidateWaitingChecks(client, target.projectId); break
       case 'task-progress':
         invalidateTaskRun(client, target.workflowId, target.version, target.task)
@@ -160,7 +181,7 @@ interface RefreshScope { projectId?: string; threadId?: string; plansOnly?: bool
 
 function baseline(scope: RefreshScope): RefreshTarget[] {
   return scope.threadId === undefined
-    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }]
+    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'branches' }, { kind: 'permissions' }, { kind: 'executor-choices' }]
     : scope.plansOnly ? [{ kind: 'workflows' }]
     : [{ kind: 'workflows' }, { kind: 'entries', threadId: scope.threadId }, { kind: 'operations', threadId: scope.threadId }]
 }
@@ -178,17 +199,13 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
         targets = targets.filter(target => target.kind === 'design-scope' || target.kind === 'entries' || target.kind === 'entry-appended' || target.kind === 'operations' || target.kind === 'thread-lists')
       }
       if (live) dispatchRefresh(client, targets)
+      // Each open page replays its project from the first event. What the replay names is read
+      // once, at caught-up: read as it goes by, it would cost a request for every old event.
       else for (const target of targets) {
-        // Project design and agreement notices must reach dirty editors during replay.
-        if (scope.threadId === undefined && target.kind !== 'workflows' && target.kind !== 'project-workflows' &&
-            target.kind !== 'project-state' && target.kind !== 'project-executions' && target.kind !== 'element-revisions' &&
-            target.kind !== 'group' && target.kind !== 'groups' && target.kind !== 'executor-choices' && target.kind !== 'task-progress' && target.kind !== 'attempt-reads' && target.kind !== 'waiting-checks' && target.kind !== 'recheck' && !PLAN_EVENTS.has(event.kind)) {
-          dispatchRefresh(client, [target])
-        } else {
-          // A replayed append is read once, with the rest of the replay, at caught-up.
-          const held: RefreshTarget = target.kind === 'entry-appended' ? { kind: 'entries', threadId: target.threadId } : target
-          pending.set(JSON.stringify(held), held)
-        }
+        const held: RefreshTarget = target.kind === 'entry-appended' ? { kind: 'entries', threadId: target.threadId }
+          // Every pending suggestion card is read once, not each card an old event named.
+          : target.kind === 'design-scope' ? { ...target, entryId: undefined } : target
+        pending.set(JSON.stringify(held), held)
       }
     },
     onCaughtUp: () => {

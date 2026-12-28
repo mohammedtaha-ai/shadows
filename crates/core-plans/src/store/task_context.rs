@@ -57,25 +57,27 @@ impl PlansStore {
                 "task_context needs an approved plan version".into(),
             ));
         }
+        let label = crate::TaskLabel(number);
         let task = plan
             .tasks
             .iter()
             .find(|t| t.content.number == number)
             .ok_or_else(|| {
-                PlansError::InvalidCommand(format!("T{number} does not exist in this plan"))
+                PlansError::InvalidCommand(format!("{label} does not exist in this plan"))
             })?
             .content
             .clone();
-        let contracts = crate::task_contract::ContractRules::resolved(&plan.content(), number);
+        let contracts = crate::task_contract::ContractRules::resolved(
+            task.contract.as_ref(),
+            &plan.approved_content(),
+        );
         let phase = phase_id
             .map(|id| {
                 task.phases
                     .iter()
                     .find(|p| p.id == *id)
                     .cloned()
-                    .ok_or_else(|| {
-                        PlansError::InvalidCommand(format!("T{number} has no phase {id}"))
-                    })
+                    .ok_or_else(|| PlansError::InvalidCommand(format!("{label} has no phase {id}")))
             })
             .transpose()?;
         let mut phase_dependencies = Vec::new();
@@ -132,7 +134,7 @@ impl PlansStore {
             .filter(|scope| scope.owners.is_empty())
             .map(|scope| scope.path.clone())
             .collect();
-        let parts = layout
+        let parts: Vec<TaskPart> = layout
             .parts
             .into_iter()
             .filter_map(|part| {
@@ -152,7 +154,22 @@ impl PlansStore {
                 (tied.contains(&part.id) || !paths.is_empty()).then_some(TaskPart { part, paths })
             })
             .collect();
+        // A part that holds screens and nothing else is an interface. One that holds tables too is
+        // the whole program, and most of its tasks draw nothing.
+        let builds_interface = !mockup_revisions.is_empty()
+            || elements
+                .iter()
+                .any(|e| matches!(e.content, core_design::ElementContent::Screen(_)))
+            || parts
+                .iter()
+                .any(|p| !p.paths.is_empty() && p.part.holds == [core_standards::Held::Screen]);
+        let identity = if builds_interface {
+            Design::identity_brief_in(tx, &plan.project_id).await?
+        } else {
+            None
+        };
         Ok(TaskContext {
+            identity,
             phase,
             phase_dependencies,
             plan: ContextPlan {

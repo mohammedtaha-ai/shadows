@@ -1,6 +1,7 @@
 // One job: the floating control that returns a reader who is away from the end to the live
 // output, wearing NYLRA while the conversation works and an arrow once it rests.
 
+import { tr } from '@/i18n'
 import { ArrowDown } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 import { useState } from 'react'
@@ -19,7 +20,7 @@ export function JumpToLatest({ state, onJump }: { state: ActivityState; onJump: 
   return (
     <button
       type="button"
-      aria-label="Jump to latest message"
+      aria-label={tr('conversation.jumpToLatestMessage')}
       onClick={onJump}
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPointed(true) }}
       onPointerLeave={() => setPointed(false)}

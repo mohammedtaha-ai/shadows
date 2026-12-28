@@ -11,7 +11,7 @@ case "$mode" in
   required)
     args=()
     for name in "${flaky[@]}"; do args+=(--skip "$name"); done
-    exec cargo test --workspace -- "${args[@]}"
+    exec cargo test --workspace --no-fail-fast -- "${args[@]}"
     ;;
   quarantine)
     if [ "${#flaky[@]}" -eq 0 ]; then

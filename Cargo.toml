@@ -19,6 +19,8 @@ dunce = "1"
 futures-core = "0.3"
 # Spec §13.4's plan cycle check is petgraph's `tarjan_scc`, not a hand-written graph search.
 petgraph = "0.8"
+# A real terminal for the person's shell (MIT): ConPTY on Windows, a pty elsewhere.
+portable-pty = "0.9"
 process-wrap = { version = "10", features = ["tokio1"] }
 # Spec §13.6: Shadows' MCP server, over Streamable HTTP on the daemon's own
 # listener. Never `transport-child-process` or `which-command`: `tokio::process`
@@ -45,9 +47,6 @@ tokio-stream = "0.1"
 tokio-util = { version = "0.7", features = ["compat"] }
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
-# The architecture test parses Rust sources to find SQL and constructors.
-tree-sitter = "=0.27.0"
-tree-sitter-rust = "=0.24.2"
 # Spec §15.4: the walk of a project's folder, honouring its `.gitignore`
 # files whether or not it is a Git repository.
 ignore = "0.4.33"
@@ -56,7 +55,7 @@ ignore = "0.4.33"
 # (docs/evidence/milestone3/PROBE.md at 92e6dae); Shadows gathers the paths itself.
 notify = "=8.2.0"
 tracing-appender = "0.2"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 # Spec §1: the protocol is described, not copied. The OpenAPI document is
 # generated from the routes and their types; `utoipa-axum` 0.2 is the line
@@ -76,12 +75,10 @@ tempfile = "3"
 # own package (spec §14.3). An optional dependency of `shadows-core`, enabled
 # only by its `test-support`.
 escargot = "0.5"
-# `shadows-core`'s `tests/contracts.rs` reads each service's test and method names
-# from its Rust sources. Never a product dependency.
-syn = { version = "2", features = ["full", "parsing", "printing", "clone-impls"] }
-# Parses compiled-in base standards (§23.2) and service contracts in tests (§14.7):
-# the maintained successor of the archived `serde_yaml` line.
+# Reads extension manifests: the maintained successor of the archived `serde_yaml` line.
 yaml-rust2 = "0.13"
+# Reads and writes project structures through serde, with limits on what a file may expand to.
+serde-saphyr = "3"
 # `crates/shadows/tests/protocol.rs` drives the real router in-process with `oneshot`. Already
 # in the graph through axum; listed here only to name its `util` trait.
 tower = { version = "0.5", features = ["util"] }
@@ -94,6 +91,118 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Compiling the OpenAPI schema that checks an API agreement took about a minute in a debug
+# build, for the person and for each agreement test.
+[profile.dev.package.jsonschema]
+opt-level = 3
+debug = false
+
+[profile.dev.package.referencing]
+opt-level = 3
+debug = false
+
+[profile.dev.package.fancy-regex]
+opt-level = 3
+debug = false
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+debug = false
+
+[profile.dev.package.regex-syntax]
+opt-level = 3
+debug = false
+
+[profile.dev.package.aho-corasick]
+opt-level = 3
+debug = false
+
+# Reading a project's files into the symbol index: a debug daemon would take a minute
+# over a few thousand of them.
+[profile.dev.package.tree-sitter]
+opt-level = 3
+debug = false
+
+[profile.dev.package.shadows-index]
+opt-level = 2
+
+# Every turn takes the digest of its project's files.
+[profile.dev.package."sha2@0.10.9"]
+opt-level = 3
+debug = false
+
+# The person runs this build all day. The database, JSON, the server and the file scan are
+# most of what it does; unoptimised, they made a long conversation take over half a second.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.sqlx-core]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.sqlx-sqlite]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.serde_json]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.serde_core]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.memchr]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.bytes]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.tokio]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.hyper]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.axum]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.axum-core]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.tracing-subscriber]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.ignore]
+opt-level = 2
+debug = false
+debug-assertions = false
+
+[profile.dev.package.globset]
+opt-level = 2
+debug = false
+debug-assertions = false
 
 [workspace.lints.rust]
 unsafe_code = "deny"

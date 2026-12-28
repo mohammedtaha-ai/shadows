@@ -23,7 +23,7 @@ use utoipa::OpenApi;
                        plain text."
     ),
     components(schemas(
-        crate::streams::StreamFrame,
+        crate::streams::StreamFrame, shadows_core::EnvironmentEvent,
         shadows_core::NativeTab, shadows_core::NativeOrder,
         shadows_core::ToolCallCard, shadows_core::DiffHunk, shadows_core::DiffLine,
         shadows_core::DiffOp, shadows_core::CallKind, shadows_core::CallStatus,
@@ -32,10 +32,10 @@ use utoipa::OpenApi;
         shadows_core::WaitingPermission, shadows_core::PermissionAnswer,
         shadows_core::PermissionOption, shadows_core::AttemptNotice, shadows_core::Notice,
         shadows_core::QuestionId, shadows_core::CheckResult, shadows_core::AgentReplyNotice,
-        shadows_core::RecheckNotice, shadows_core::RecheckFailure,
+        shadows_core::RecheckNotice, shadows_core::RecheckFailure, shadows_core::IntakeNotice,
         shadows_core::DecisionRecord, shadows_core::DecisionInput, shadows_core::DecisionState,
         shadows_core::Chooser, shadows_core::ExecutorChoice, shadows_core::ExecutorInput,
-        shadows_core::CatalogModel, shadows_core::HarnessCatalog
+        shadows_core::CatalogModel, shadows_core::HarnessCatalog, shadows_core::Role
     )),
     tags(
         (name = "extensions", description = "Native CLI marketplaces"),
@@ -45,6 +45,9 @@ use utoipa::OpenApi;
         (name = "threads", description = "Planning threads and their entries"),
         (name = "turns", description = "Starting and stopping a Planner turn"),
         (name = "workflows", description = "Plan versions and a person's approval of one"),
+        (name = "environment",
+            description = "What a project needs to run, and its running commands"),
+        (name = "intake", description = "Taking in a project whose code Shadows did not build"),
         (name = "runs", description = "Executor attempts at a task of an approved plan version"),
         (name = "grants", description = "External agents' access to the MCP server"),
         (name = "code", description = "The code index: where a name is defined or used, what a \

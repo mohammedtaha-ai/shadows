@@ -1,3 +1,5 @@
+import { Rich, tr, said } from '@/i18n'
+import { Quotable, QuotedText } from '@/app/quote'
 import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
 // One job: how one durable thread entry reads in the conversation — a
@@ -15,6 +17,7 @@ import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
 import { PlanCard } from './plan-card'
 import { SubagentCardView } from './subagent-card'
+import { StructureProposalCard } from '@/app/structures/proposal-card'
 import { MapProposalCard, RoadmapProposalCard, VisionProposalCard } from '@/app/design'
 import { DecisionProposalCard } from './decision-proposal-card'
 import { TodoCard } from './todo-card'
@@ -73,7 +76,7 @@ export function Entry({
 }) {
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
-    if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} />
+    if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} intake={notice.intake} merged={notice.merged} projectId={projectId} sender={notice.sender} />
     return (
       <div className="flex justify-end">
         <div className="flex max-w-[82%] flex-col items-end gap-2">
@@ -82,7 +85,7 @@ export function Entry({
               <ImageZoom
                 key={image.id}
                 src={attachmentUrl(entry.thread_id, image.id)}
-                alt={image.name ?? 'Attached image'}
+                alt={image.name ?? tr('conversation.attachedImage')}
                 loading="lazy"
                 className="max-h-48 max-w-64 rounded-lg border border-accent-line/25 object-contain"
               />
@@ -90,15 +93,15 @@ export function Entry({
           </div>}
           {entry.body !== '' && <div
             dir="auto"
-            className="max-w-full rounded-2xl rounded-br-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
+            className="max-w-full rounded-2xl rounded-ee-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
           >
-            <p>{entry.body}</p>
+            <QuotedText text={entry.body} />
           </div>}
         </div>
       </div>
     )
   }
-  if (entry.kind === 'AgentMessage') return <ReplyText text={entry.body} />
+  if (entry.kind === 'AgentMessage') return readOnly ? <ReplyText text={entry.body} /> : <Quotable><ReplyText text={entry.body} /></Quotable>
   if (entry.kind === 'DesignSessionOffer') {
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }
@@ -113,12 +116,12 @@ export function Entry({
     const selection = { mockup_id, revision }
     return (
       <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
-        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}Mockup saved</span>
+        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}{tr('conversation.mockupSaved')}</span>
         {onOpenMockup && !readOnly ? (
-          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>Open mockup v{revision}</Button>
+          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>{tr('conversation.openMockupV', { revision })}</Button>
         ) : (
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups', ...selection }}
-            className="text-primary underline">Open mockup v{revision}</Link>
+            className="text-primary underline">{tr('conversation.openMockupV', { revision })}</Link>
         )}
       </div>
     )
@@ -138,7 +141,7 @@ export function Entry({
       <p
         className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success"
       >
-        <span dir="auto">{entry.body}</span> · by you
+        <Rich text="conversation.byYou" values={{ body: entry.body }} parts={{ span: <span dir="auto" /> }} />
       </p>
     )
   }
@@ -150,6 +153,10 @@ export function Entry({
         <span dir="auto">{entry.body}</span> · {entry.card.reason}
       </p>
     )
+  }
+  // Not yet one of the served entry kinds.
+  if (entry.kind === 'StructureProposal' && typeof entry.card?.id === 'string') {
+    return <StructureProposalCard projectId={projectId} proposalId={entry.card.id} fallback={entry.body ?? ''} />
   }
   if (entry.kind === 'VisionProposal') {
     return <VisionProposalCard entry={entry} projectId={projectId} />
@@ -174,7 +181,7 @@ export function Entry({
     return (
       <p className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-        <span dir="auto">{entry.body}</span>
+        <span dir="auto">{said(entry.body)}</span>
       </p>
     )
   }
@@ -185,12 +192,12 @@ export function Entry({
     const refusedIn = requestedMode ?? policy.initial_mode
     return (
       <p className="flex items-start gap-2 rounded-xl border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-xs text-warning">
-        <ShieldX aria-label="Permission refused" className="mt-px size-3.5 shrink-0" />
+        <ShieldX aria-label={tr('conversation.permissionRefused')} className="mt-px size-3.5 shrink-0" />
         <span>
           <code className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
-          {refusedIn !== null && <> — refused in {modeLabel(policy, refusedIn)}</>}
+          {refusedIn !== null && <> {tr('conversation.refusedIn', { policy: modeLabel(policy, refusedIn) })}</>}
           {policy.unattended_mode !== null && refusedIn !== policy.unattended_mode && (
-            <>. {modeLabel(policy, policy.unattended_mode)} would allow it.</>
+            <>{tr('conversation.wouldAllowIt', { policy: modeLabel(policy, policy.unattended_mode) })}</>
           )}
         </span>
       </p>

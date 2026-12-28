@@ -61,10 +61,16 @@ impl SessionSetup {
         if let Some(agent) = self.claude_agent {
             options.insert("agent".into(), serde_json::json!(agent));
         }
-        if !self.permissions.is_empty() {
+        let mut rules = serde_json::Map::new();
+        for (word, list) in [("allow", &self.permissions), ("deny", &self.denied)] {
+            if !list.is_empty() {
+                rules.insert(word.into(), serde_json::json!(list));
+            }
+        }
+        if !rules.is_empty() {
             options.insert(
                 "settings".into(),
-                serde_json::json!({ "permissions": { "allow": self.permissions } }),
+                serde_json::json!({ "permissions": rules }),
             );
         }
         if !self.plugins.is_empty() {
@@ -119,12 +125,14 @@ impl Connection {
         let resume = |id: String| {
             ResumeSessionRequest::new(id, cwd)
                 .mcp_servers(servers.clone())
+                .additional_directories(setup.directories.clone())
                 .meta(meta.clone())
         };
         let (session_id, options) = match how {
             SessionStart::New => {
                 let request = NewSessionRequest::new(cwd)
                     .mcp_servers(servers.clone())
+                    .additional_directories(setup.directories.clone())
                     .meta(meta.clone());
                 let r = self
                     .cx
@@ -146,6 +154,7 @@ impl Connection {
             SessionStart::Fork(src) => {
                 let request = ForkSessionRequest::new(src, cwd)
                     .mcp_servers(servers.clone())
+                    .additional_directories(setup.directories.clone())
                     .meta(meta.clone());
                 let fork = self
                     .cx

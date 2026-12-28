@@ -77,6 +77,7 @@ impl RunsStore {
         Self::executor_choice_in(&mut read, workflow, task).await
     }
 
+    /// The task's own choice, or what its project, or every project, starts executors on.
     pub(super) async fn executor_choice_in(
         tx: &mut Tx,
         workflow: &WorkflowId,
@@ -114,7 +115,15 @@ impl RunsStore {
                 }));
             }
         }
-        Ok(None)
+        let project = Plans::project_of_in(tx, workflow).await?;
+        let default = core_harness::Harness::default_executor_in(tx, &project).await?;
+        Ok(default.map(|(choice, chosen_at)| ExecutorChoice {
+            harness: choice.harness,
+            model: choice.model,
+            effort: choice.effort,
+            chosen_by: Chooser::Default,
+            chosen_at,
+        }))
     }
 
     pub async fn executor_targets(
@@ -193,11 +202,7 @@ impl RunsStore {
                         }
                     }
                     let (first, _) = targets.first().ok_or(RunsError::NotFound)?;
-                    let by = match chosen_by {
-                        Chooser::Person => "person",
-                        Chooser::Planner => "planner",
-                        Chooser::External => "external",
-                    };
+                    let by = chosen_by.as_str();
                     let chosen_at = Storage::now();
                     let choice = ExecutorChoice {
                         harness: input.harness,

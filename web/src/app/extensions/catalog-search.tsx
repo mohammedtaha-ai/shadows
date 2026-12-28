@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -20,7 +21,7 @@ export function CatalogSearch({ value, label, placeholder, onChange }: { value: 
 
   return (
     <div className="relative flex items-center">
-      <Search aria-hidden className="pointer-events-none absolute left-[13px] size-4 text-faint-foreground" />
+      <Search aria-hidden className="pointer-events-none absolute start-[13px] size-4 text-faint-foreground" />
       <input
         type="search"
         dir="auto"
@@ -29,14 +30,14 @@ export function CatalogSearch({ value, label, placeholder, onChange }: { value: 
         aria-label={label}
         placeholder={placeholder}
         onChange={event => setTyped(event.target.value)}
-        className="h-[39px] w-full [&::-webkit-search-cancel-button]:appearance-none rounded-[11px] border border-border bg-card pr-9 pl-[38px] text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-accent-line focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:text-base"
+        className="h-[39px] w-full [&::-webkit-search-cancel-button]:appearance-none rounded-[11px] border border-border bg-card pe-9 ps-[38px] text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-accent-line focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:text-base"
       />
       {typed !== '' && (
         <button
           type="button"
-          aria-label="Clear search"
+          aria-label={tr('extensions.clearSearch')}
           onClick={() => { setTyped(''); onChange('') }}
-          className="absolute right-2 rounded p-1 text-faint-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="absolute end-2 rounded p-1 text-faint-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <X aria-hidden className="size-3.5" />
         </button>

@@ -1,0 +1,8 @@
+module: crates/core-speech/src
+owns: Speech providers, the choice of which hears and which speaks, and the requests to them.
+rules:
+  - A hosted provider's address is fixed; only the local server's is the person's, https or loopback http.
+  - Keys live in core-secrets under speech/{id} and never leave Core.
+  - Audio and provider answers are never stored or logged; a recording is at most 10 MiB.
+  - "`listen` and `speak` are the person's choice while it is ready, else the first ready provider; speak `null` means the client's own voice."
+  - Speed is the client's playback rate; no provider is asked for it.

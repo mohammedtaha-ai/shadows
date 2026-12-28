@@ -19,6 +19,7 @@ code-record = { path = "../code-record" }
 core-design = { path = "../core-design" }
 core-grants = { path = "../core-grants" }
 core-harness = { path = "../core-harness" }
+core-intake = { path = "../core-intake" }
 core-instructions = { path = "../core-instructions" }
 core-operations = { path = "../core-operations" }
 core-plans = { path = "../core-plans" }

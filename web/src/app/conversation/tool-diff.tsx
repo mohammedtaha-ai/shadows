@@ -1,5 +1,6 @@
 // One job: an edit's hunks drawn as lines with their old and new numbers.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { Fragment } from 'react'
 import type { DiffHunk } from '@/api/threads'
@@ -27,11 +28,12 @@ function numbered(hunk: DiffHunk) {
 /** `diff` null with a count set is a diff Core left out for its size. */
 export function ToolDiff({ diff }: { diff: readonly DiffHunk[] | null }) {
   if (diff === null || diff.length === 0) {
-    return <p className="ps-6 text-xs text-muted-foreground">Diff too long to show</p>
+    return <p className="ps-6 text-xs text-muted-foreground">{tr('conversation.diffTooLongToShow')}</p>
   }
   return (
     <div
       dir="ltr"
+      data-diff-frame
       className="ms-6 mt-1.5 overflow-x-auto rounded-xl border border-accent-line/25 bg-background py-1 font-mono text-xs"
     >
       {diff.map((hunk, index) => {
@@ -40,7 +42,7 @@ export function ToolDiff({ diff }: { diff: readonly DiffHunk[] | null }) {
           <Fragment key={index}>
             {before !== undefined && before.path === hunk.path && (
               <div
-                aria-label="Gap"
+                aria-label={tr('conversation.gap')}
                 className="border-y border-border/40 bg-accent-softer/40 px-3 py-0.5 text-center text-muted-foreground"
               >
                 ⋯

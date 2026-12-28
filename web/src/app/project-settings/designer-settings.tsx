@@ -1,3 +1,4 @@
+import { said, tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   designerExtensionsQuery,
@@ -5,7 +6,7 @@ import {
   setDesignerExtension,
 } from '@/api/extensions'
 import { designerInstructionsQuery } from '@/api/projects'
-import { useOpenSettings } from '@/app/navigation'
+import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
@@ -18,26 +19,26 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
   onInstructions: (open: boolean) => void
 }) {
   const client = useQueryClient()
-  const open = useOpenSettings()
+  const openLibrary = useOpenLibrary()
   const instructions = useQuery(designerInstructionsQuery(projectId))
   const extensions = useQuery(designerExtensionsQuery(projectId))
   const lists = [
-    { kind: 'skill', label: 'Skills', items: extensions.data?.skills ?? [] },
-    { kind: 'mcp', label: 'MCP servers', items: extensions.data?.mcp ?? [] },
+    { kind: 'skill', label: tr('projectSettings.skills'), items: extensions.data?.skills ?? [] },
+    { kind: 'mcp', label: tr('projectSettings.mcpServers'), items: extensions.data?.mcp ?? [] },
   ] as const
 
   return (
-    <section aria-label="Codex UI/UX designer" className="space-y-3">
-      <h2 className="text-sm font-medium">Codex UI/UX designer</h2>
+    <section aria-label={tr('projectSettings.uiUxDesigner')} className="space-y-3">
+      <h2 className="text-sm font-medium">{tr('projectSettings.uiUxDesigner')}</h2>
       <p className="text-xs text-muted-foreground">
-        Changes apply the next time a Codex design session opens or resumes.
+        {tr('projectSettings.instructionsReachEveryDesignerTheNextTime')}
       </p>
-      {(instructions.isPending || extensions.isPending) && <SkeletonContent label="Loading designer settings…" />}
+      {(instructions.isPending || extensions.isPending) && <SkeletonContent label={tr('projectSettings.loadingDesignerSettings')} />}
       {instructions.error && <ErrorLine error={instructions.error} />}
       {instructions.data && (
         <InstructionsPanel open={instructionsOpen} onOpen={onInstructions}>
           <details className="surface-panel space-y-2 rounded-lg p-3 text-sm">
-            <summary className="cursor-pointer">Built-in design prompt</summary>
+            <summary className="cursor-pointer">{tr('projectSettings.builtInDesignPrompt')}</summary>
             <p className="whitespace-pre-wrap text-xs text-muted-foreground">{instructions.data.base_prompt}</p>
           </details>
           {instructions.data.starter_skills.map(skill => (
@@ -50,7 +51,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
         </InstructionsPanel>
       )}
       {extensions.error && <ErrorLine error={extensions.error} />}
-      <h3 className="text-sm font-medium">Local library</h3>
+      <h3 className="text-sm font-medium">{tr('projectSettings.localLibrary')}</h3>
       {lists.filter(list => list.items.length > 0).map(({ kind, label, items }) => (
         <div key={kind} className="space-y-2">
           <h3 className="text-sm text-muted-foreground">{label}</h3>
@@ -68,9 +69,9 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
         </div>
       ))}
       {extensions.data?.unsupported.map(item => (
-        <p key={item.id} className="text-xs text-muted-foreground">{item.name} · {item.reason}</p>
+        <p key={item.id} className="text-xs text-muted-foreground">{item.name} · {said(item.reason ?? '')}</p>
       ))}
-      <Button type="button" variant="link" onClick={() => open('plugins')}>Add to designer library</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>{tr('projectSettings.addToDesignerLibrary')}</Button>
     </section>
   )
 }

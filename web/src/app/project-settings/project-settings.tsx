@@ -1,7 +1,10 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
+import { EnvironmentSettings } from '@/app/environment'
 import { AgentSettings } from './agent-settings'
+import { Branches } from './branches'
 import { CodeIndex } from './code-index'
 import { ProjectModes } from './project-modes'
 import { RemoveProject } from './remove-project'
@@ -11,21 +14,20 @@ const route = getRouteApi('/projects/$projectId/settings')
 
 export function ProjectSettings() {
   const { projectId } = route.useParams()
-  const { setup, section, agent_role: role, cli, panel } = route.useSearch()
+  const { section, agent_role: role, cli, panel } = route.useSearch()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
-  const onboarding = setup === 'ui-ux'
   const shown = section ?? 'agents'
 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
         <header className="space-y-1">
-          <h1 className="text-base font-medium">Project settings</h1>
+          <h1 className="text-base font-medium">{tr('projectSettings.projectSettings')}</h1>
           {project !== undefined && (
             <p className="text-xs text-faint-foreground">
               <span dir="auto">{project.name}</span>
               {project.directory != null && (
-                <span className="ml-2 font-mono">{project.directory}</span>
+                <span className="ms-2 font-mono">{project.directory}</span>
               )}
             </p>
           )}
@@ -35,12 +37,13 @@ export function ProjectSettings() {
           {shown === 'agents' && (
             <AgentSettings
               projectId={projectId}
-              role={onboarding ? 'ui_ux' : role}
-              cli={onboarding ? 'claude-code' : cli}
+              role={role}
+              cli={cli}
               panel={panel}
-              focusSetup={onboarding}
             />
           )}
+          {shown === 'environment' && <EnvironmentSettings key={`environment-${projectId}`} projectId={projectId} />}
+          {shown === 'branches' && <Branches key={`branches-${projectId}`} projectId={projectId} />}
           {shown === 'modes' && project !== undefined && <ProjectModes key={`modes-${projectId}`} project={project} />}
           {shown === 'code' && project !== undefined && <CodeIndex key={`code-${projectId}`} project={project} />}
           {shown === 'general' && project !== undefined && <RemoveProject key={`remove-${projectId}`} project={project} />}

@@ -1,6 +1,7 @@
 //! One job: the daemon's entry point — bind, start the application, serve it.
 
 pub mod args;
+mod programs;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -63,26 +64,35 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     // closed registry, not by the socket.
     let pool = DeadlinePool::new();
     let mut routes = with_deadlines(state, pool.clone());
+    let asked = Arc::new(tokio::sync::Notify::new());
     if let Some(desktop) = &desktop {
         desktop.publish(addr, &config.db_path)?;
-        routes = routes.layer(axum::Extension(desktop.identity()));
+        routes = routes
+            .merge(desktop.stop_route(asked.clone()))
+            .layer(axum::Extension(desktop.identity()))
+            .layer(axum::Extension(desktop.token()));
     }
     let admission = pool.clone();
     axum::serve(listener, routes)
         .with_graceful_shutdown(async move {
-            if let Err(error) = tokio::signal::ctrl_c().await {
-                // Without a signal there is no way to be asked to stop, and
-                // stopping now would end a daemon nobody asked to end. Serve
-                // on; a killed daemon's turns are recovered at next startup.
-                tracing::error!(%error, "shutdown.signal_unavailable");
-                std::future::pending::<()>().await;
+            let signal = async {
+                if let Err(error) = stop_signal().await {
+                    // Stopping now would end a daemon nobody asked to end. Serve
+                    // on; a killed daemon's turns are recovered at next startup.
+                    tracing::error!(%error, "shutdown.signal_unavailable");
+                    std::future::pending::<()>().await;
+                }
+            };
+            tokio::select! {
+                () = signal => {}
+                () = asked.notified() => {}
             }
             tracing::info!("stop signal received; cancelling this runtime's operations");
             admission.close_admission();
             let second_signal = async {
                 // An error here means no second signal can ever arrive, which
                 // is the same as one that has not arrived yet.
-                if tokio::signal::ctrl_c().await.is_err() {
+                if stop_signal().await.is_err() {
                     std::future::pending::<()>().await;
                 }
             };
@@ -99,6 +109,22 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         .await?;
     pool.drain(Duration::from_secs(10)).await;
     Ok(())
+}
+
+/// Ctrl-C, or the signal a service manager, a desktop or `kill` sends. Without the second one
+/// the daemon would die at once and leave what it runs behind.
+async fn stop_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate())?;
+        tokio::select! {
+            pressed = tokio::signal::ctrl_c() => pressed,
+            _ = terminate.recv() => Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    tokio::signal::ctrl_c().await
 }
 
 /// The daemon's whole router: the HTTP routes with `/mcp` mounted. `/mcp` reaches the same

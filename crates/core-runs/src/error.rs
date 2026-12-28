@@ -1,6 +1,6 @@
 //! Why a run command was refused.
 use core_db::StorageError;
-use core_plans::TaskParent;
+use core_plans::{TaskLabel, TaskParent};
 
 use crate::model::{ClashReason, SavedClash};
 
@@ -14,7 +14,10 @@ pub enum RunsError {
     CatalogUnavailable(String),
     #[error("a message says something; it cannot be empty")]
     EmptyMessage,
-    #[error("T{task}'s agent is answering a message; send the addition after its reply")]
+    #[error(
+        "{}'s agent is answering a message; send the addition after its reply",
+        TaskLabel(*task)
+    )]
     AgentAnswering { task: u32 },
     #[error(
         "checks did not pass {head}: {}; mark it done only with a reason",
@@ -37,9 +40,28 @@ pub enum RunsError {
     Archived,
     #[error("the task waits for {}", RunsError::named(tasks))]
     Waiting { tasks: Vec<TaskParent> },
+    #[error("the task waits for a merge: {}", RunsError::unmerged(tasks))]
+    /// Each task's title and the branch that holds its work.
+    WaitsForMerge { tasks: Vec<(String, String)> },
+    #[error(
+        "the project's folder is on {branch}, another plan's branch, until that one is merged or \
+         set aside"
+    )]
+    FolderTaken { branch: String },
+    #[error(
+        "the project's folder is on {now}, not on this plan's branch {branch}, and holds \
+         uncommitted work: commit it or put it away, then start again"
+    )]
+    OffBranch { branch: String, now: String },
+    #[error("the plan's branch could not be opened: {why}")]
+    PlaceNotOpened { why: String },
+    #[error("{0}")]
+    BranchRefused(String),
+    #[error("the merge is not finished: {why}; put it right and report again")]
+    MergeNotFinished { why: String },
     #[error("the task already has an attempt that can still write")]
     TaskBusy,
-    #[error("task {task} is running and may write the same files")]
+    #[error("{} is running and may write the same files", TaskLabel(*task))]
     Overlap { task: u32 },
     #[error("the project folder is not a git repository")]
     NotGit,
@@ -89,23 +111,31 @@ pub enum RunsError {
         paths.join(", ")
     )]
     BinaryFiles { paths: Vec<String> },
+    #[error("{}", RunsError::structure(imports, asked))]
+    BreaksStructure {
+        /// Each import with both layers and what is allowed.
+        imports: Vec<String>,
+        /// The `file:line` of those the person was just asked about.
+        asked: Vec<String>,
+    },
     #[error("the project folder is already inside a git repository")]
     AlreadyGit,
     #[error("the project has no folder")]
     NoFolder,
     #[error("the folder's file listing is not complete yet; call project_git_init again")]
     NotListed,
-    #[error("T{task} has no committed attempt waiting for your judgment")]
+    #[error("{} has no committed attempt waiting for your judgment", TaskLabel(*task))]
     NotAwaiting { task: u32 },
     #[error("an addition says what is missing or must be extended; it cannot be empty")]
     EmptyAddition,
     #[error(
-        "T{task} had its 3 additions: it is stopped and goes back to the person; tell them \
+        "{} had its 3 additions: it is stopped and goes back to the person; tell them \
          what is still missing; then call task_lessons with what stopped the work and what \
-         the plan should have said"
+         the plan should have said",
+        TaskLabel(*task)
     )]
     AdditionsSpent { task: u32 },
-    #[error("T{task} has no record of a stop on the cap")]
+    #[error("{} has no record of a stop on the cap", TaskLabel(*task))]
     NoLesson { task: u32 },
     #[error("stopped_by and plan_should_have_said must both say something")]
     EmptyLesson,
@@ -123,6 +153,8 @@ pub enum RunsError {
          smaller page of consumers"
     )]
     QuestionTooLarge,
+    #[error("the exception is not valid: {0}")]
+    InvalidException(String),
     #[error("the conflict is not valid: {0}")]
     InvalidConflict(String),
     #[error(
@@ -130,6 +162,8 @@ pub enum RunsError {
          the Planner decides what happens next"
     )]
     ContractConflict,
+    #[error("{0}")]
+    SplitRefused(String),
     #[error("not found")]
     NotFound,
     #[error("the task's writes are not valid patterns: {0}")]
@@ -160,6 +194,12 @@ impl RunsError {
             Self::Superseded => "superseded",
             Self::Archived => "archived",
             Self::Waiting { .. } => "waiting",
+            Self::WaitsForMerge { .. } => "waits_for_merge",
+            Self::FolderTaken { .. } => "folder_taken",
+            Self::OffBranch { .. } => "off_branch",
+            Self::PlaceNotOpened { .. } => "place_not_opened",
+            Self::BranchRefused(_) => "branch_refused",
+            Self::MergeNotFinished { .. } => "merge_not_finished",
             Self::TaskBusy => "task_busy",
             Self::Overlap { .. } => "overlap",
             Self::NotGit => "not_git",
@@ -174,6 +214,7 @@ impl RunsError {
             Self::EmptyCommit { .. } => "empty_commit",
             Self::OutsideWrites { .. } => "outside_writes",
             Self::BinaryFiles { .. } => "binary_files",
+            Self::BreaksStructure { .. } => "breaks_structure",
             Self::AlreadyGit => "already_git",
             Self::NoFolder => "no_folder",
             Self::NotListed => "not_listed",
@@ -189,8 +230,10 @@ impl RunsError {
             Self::ContextNotRecorded => "context_not_recorded",
             Self::InvalidQuestion(_) => "invalid_question",
             Self::QuestionTooLarge => "question_too_large",
+            Self::InvalidException(_) => "invalid_exception",
             Self::InvalidConflict(_) => "invalid_conflict",
             Self::ContractConflict => "contract_conflict",
+            Self::SplitRefused(_) => "split_refused",
             Self::NotFound => "not_found",
             Self::BadScope(_) => "bad_scope",
             Self::Unavailable(_) => "unavailable",
@@ -210,6 +253,9 @@ impl RunsError {
                 | Self::Superseded
                 | Self::Archived
                 | Self::Waiting { .. }
+                | Self::WaitsForMerge { .. }
+                | Self::FolderTaken { .. }
+                | Self::OffBranch { .. }
                 | Self::TaskBusy
                 | Self::Overlap { .. }
                 | Self::NotGit
@@ -221,6 +267,22 @@ impl RunsError {
         )
     }
 
+    /// A division Plans refused, with its reasons as Plans says them.
+    pub(crate) fn from_split(error: core_plans::PlansError) -> Self {
+        use core_plans::PlansError;
+        match error {
+            PlansError::PlanInvalid(problems) => Self::SplitRefused(
+                (problems.into_iter().map(|p| p.message))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            ),
+            PlansError::InvalidCommand(_) | PlansError::TaskNotInPlan(_) => {
+                Self::SplitRefused(error.to_string())
+            }
+            other => Self::from_plans(other),
+        }
+    }
+
     /// A plan read that failed: an unknown version is not found, anything else
     /// is unavailable.
     pub(crate) fn from_plans(error: core_plans::PlansError) -> Self {
@@ -228,6 +290,26 @@ impl RunsError {
             core_plans::PlansError::Storage(StorageError::NotFound(_)) => Self::NotFound,
             other => Self::Unavailable(other.to_string()),
         }
+    }
+
+    /// The imports that break the structure and the two ways on, as an executor acts
+    /// on them.
+    fn structure(imports: &[String], asked: &[String]) -> String {
+        let mut said = format!(
+            "the commit breaks the project's structure: {}. Reach what you need through a \
+             layer that may, inside your writes; commit the fix and report that commit. If \
+             the task cannot be built otherwise, call structure_exception_ask with the path, \
+             the layer and why, then report again: the person decides",
+            imports.join("; ")
+        );
+        if !asked.is_empty() {
+            said.push_str(&format!(
+                ". Shadows has now asked the person about {}: report this commit again and it \
+                 is accepted while they decide",
+                asked.join(", ")
+            ));
+        }
+        said
     }
 
     /// Each path with what stops its return, as a person reads them.
@@ -242,6 +324,13 @@ impl RunsError {
                 };
                 format!("{} ({why})", file.path)
             })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    fn unmerged(tasks: &[(String, String)]) -> String {
+        (tasks.iter())
+            .map(|(task, branch)| format!("“{task}” is done on the branch {branch}"))
             .collect::<Vec<_>>()
             .join(", ")
     }

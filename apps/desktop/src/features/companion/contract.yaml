@@ -28,8 +28,6 @@ exports:
     file: apps/desktop/src/features/companion/native-presentation.ts
   - name: DesktopCompanion
     file: apps/desktop/src/features/companion/DesktopCompanion.tsx
-  - name: Companion
-    file: apps/desktop/src/features/companion/Companion.tsx
   - name: renderCharacter
     file: apps/desktop/src/features/companion/renderer/character.ts
   - name: renderScene

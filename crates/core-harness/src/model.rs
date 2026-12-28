@@ -12,12 +12,45 @@ pub struct CatalogModel {
     #[schema(required)]
     pub description: Option<String>,
     pub efforts: Vec<shadows_agent::choices::Choice>,
+    /// The saved provider this model runs on, by name; null for the CLI's own account.
+    #[schema(required)]
+    pub provider: Option<String>,
+}
+
+impl From<CatalogModel> for shadows_agent::choices::Choice {
+    fn from(model: CatalogModel) -> Self {
+        Self {
+            id: model.id,
+            label: model.label,
+            description: model.description,
+            enabled: true,
+            reason: None,
+            provider: model.provider,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, utoipa::ToSchema)]
 pub struct HarnessCatalog {
     pub harness: String,
     pub models: Vec<CatalogModel>,
+}
+
+impl HarnessCatalog {
+    /// What of a model and an effort it does not offer, as `setting: value`; None when an
+    /// unattended session can run on them.
+    pub fn refusal(&self, model: &str, effort: Option<&str>) -> Option<String> {
+        let Some(found) = self.models.iter().find(|m| m.id == model) else {
+            return Some(format!("model: {model}"));
+        };
+        match effort {
+            None if !found.efforts.is_empty() => Some("effort: required".into()),
+            Some(id) if !found.efforts.iter().any(|e| e.id == id && e.enabled) => {
+                Some(format!("effort: {id}"))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The model and effort last chosen for this harness.
@@ -139,12 +172,43 @@ pub struct InvocationVersions {
     pub additions: Option<String>,
 }
 
+/// Who a turn acts for. Recorded with the turn, never worked out from its times: a notice's
+/// turn can be recorded before a usage limit and run after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BegunBy {
+    /// The person: a message, Send, Continue, a task they started, and what the Planner
+    /// starts inside such a turn.
+    Person,
+    /// Shadows itself, or an external agent: a notice, a returned check, a delivery.
+    Shadows,
+}
+
+impl BegunBy {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Shadows => "shadows",
+        }
+    }
+
+    /// A turn recorded before this was kept says nothing, so it proves nothing.
+    pub(crate) fn from_recorded(stored: Option<&str>) -> Self {
+        match stored {
+            Some("person") => Self::Person,
+            _ => Self::Shadows,
+        }
+    }
+}
+
 /// Nonsecret input pinned by the transaction that starts a turn.
 pub struct NewInvocation<'a> {
     pub identity: &'a [String; 6],
     pub settings: &'a shadows_agent::TurnSettings,
     pub versions: &'a InvocationVersions,
     pub snapshot: Option<&'a AylulUsageSnapshot>,
+    /// The account the turn runs on; `None` when it is unknown.
+    pub account: Option<&'a shadows_agent::AccountKey>,
+    pub begun_by: BegunBy,
 }
 
 pub struct InvocationUsage {
@@ -185,7 +249,9 @@ pub struct CarriedContext {
     pub cuts: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
 pub struct ContextSource {
     pub kind: String,
     pub id: String,

@@ -2,9 +2,7 @@
 //! the context, written into the turn's invocation when it completes; the
 //! account limits, kept per harness; a `usage` frame as each report arrives.
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{entries, start_settled, test_app, test_app_at, wait_terminal};
 
@@ -33,7 +31,7 @@ async fn a_completed_turn_records_what_the_harness_reported() {
     let limits = app
         .core
         .harness()
-        .latest_limits("claude-code")
+        .latest_limits("claude-code", None)
         .await
         .unwrap()
         .unwrap();
@@ -159,4 +157,22 @@ async fn a_turn_started_during_a_session_hold_keeps_its_output() {
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn the_account_route_answers_a_key_or_null() {
+    let app = test_app().await;
+    let path = "/api/harnesses/claude-code/account";
+    // The fake CLI has no sign-in to report.
+    let body: serde_json::Value = app::get_json(&app, path).await;
+    assert_eq!(body, serde_json::json!({ "account": null }));
+    let status = r#"{"authMethod":"claude.ai","apiProvider":"firstParty",
+        "email":"a@example.com","orgId":"org-1"}"#;
+    let key = shadows_core::AccountKey::from_claude_status(status);
+    app.core
+        .harness()
+        .sign_in_for_test("claude-code", key.clone());
+    let body: serde_json::Value = app::get_json(&app, path).await;
+    assert_eq!(body, serde_json::json!({ "account": key }));
+    app::shut_down_app(app).await;
 }

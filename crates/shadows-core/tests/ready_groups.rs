@@ -3,9 +3,7 @@
 //! observation; every Start checks admission again. The executor runs on
 //! `fake_acp`, held until a `release` file appears.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::PathBuf;
 use std::sync::Arc;

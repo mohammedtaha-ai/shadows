@@ -39,10 +39,7 @@ impl MapVersionsRows {
         conn: &mut SqliteConnection,
         p: &ProjectId,
     ) -> Result<EffectiveStandards, StorageError> {
-        Ok(EffectiveStandards {
-            base: Standards::base().clone(),
-            additions: Standards::current_in(conn, p).await?,
-        })
+        Standards::effective_in(conn, p).await
     }
 }
 
@@ -187,6 +184,23 @@ impl DesignStore {
 pub(crate) struct MapVersionsRows;
 
 impl super::DesignStore {
+    /// Where the approved map does not fit the structure the project uses. Empty without a map.
+    pub async fn map_misfits(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<crate::MapMisfit>, crate::DesignError> {
+        let mut tx = self.storage.reader().begin().await?;
+        let standards = MapVersionsRows::effective(&mut tx, project).await?;
+        let rows = MapVersionsRows::rows(&mut tx, project).await?;
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        let waived = MapVersionsRows::waived(&mut tx, project).await?;
+        let contents = MapVersionsRows::contents(&rows)?;
+        let parts = MapVersionsRows::views(&rows, &contents);
+        Ok(map_rules::MapRules::misfits(&parts, &waived, &standards))
+    }
+
     /// The live map and the effective standards a proposal is checked against, in one
     /// snapshot.
     pub async fn map_needs(

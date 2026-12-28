@@ -42,6 +42,7 @@ async fn gopls(root: &Path) -> Server {
             args: vec![],
             root: root.to_path_buf(),
             env: std::env::vars().collect(),
+            options: serde_json::Value::Null,
         },
         WAIT,
     )
@@ -149,6 +150,7 @@ async fn a_missing_command_is_a_spawn_error() {
             args: vec![],
             root: root(&dir),
             env: std::env::vars().collect(),
+            options: serde_json::Value::Null,
         },
         WAIT,
     )

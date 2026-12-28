@@ -1,14 +1,11 @@
 //! Two independently pinned plans through proposal, review, agreement and adoption.
+use crate::app;
+use crate::plan;
 use serde_json::json;
-use shadows_core::testing::acp;
 use shadows_core::{
     AgreementBinding, AgreementContent, AgreementParty, AgreementRole, CoreError, DesignOp,
     PartContent, PartId, PlanOp, StorageError,
 };
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 #[tokio::test]
 async fn two_plans_adopt_independently_and_retain_frozen_pins_after_restart() {

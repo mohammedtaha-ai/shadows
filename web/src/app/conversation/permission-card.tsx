@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { waitingPermissionsQuery } from '@/api/permissions'
 import type { ThreadEntry } from '@/api/threads'
@@ -12,14 +13,14 @@ export function PermissionCard({ entry, projectId }: { entry: ThreadEntry; proje
   const waiting = useQuery({ ...waitingPermissionsQuery, enabled: requestId !== null })
   const request = waiting.error === null && waiting.data !== undefined ? matchingPermission(entry, waiting.data) : undefined
   return (
-    <section aria-label="Permission request" className="surface-glow space-y-3 rounded-lg p-4">
+    <section aria-label={tr('conversation.permissionRequest')} className="surface-glow space-y-3 rounded-lg p-4">
       <PermissionAnswer key={requestId} request={request}>
-        <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{entry.body}</p>
+        <p dir="auto" className="text-sm font-medium break-words whitespace-pre-wrap">{entry.body}</p>
         {waiting.isPending && requestId !== null && (
-          <p role="status" className="text-xs text-muted-foreground">Checking request…</p>
+          <p role="status" className="text-xs text-muted-foreground">{tr('conversation.checkingRequest')}</p>
         )}
         {!request && waiting.isSuccess && (
-          <p className="text-xs text-muted-foreground">This request is no longer waiting.</p>
+          <p className="text-xs text-muted-foreground">{tr('conversation.thisRequestIsNoLongerWaiting')}</p>
         )}
         {waiting.error && <ErrorLine error={waiting.error} />}
       </PermissionAnswer>

@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { writeSaved } from './saved-answer'
 import type { components } from './schema'
-import { invalidateEntries, threadEntriesKey, type ThreadEntry } from './threads'
+import { historyKey, refreshProjected, type History, type ThreadEntry } from './threads'
 import { client, unwrap } from './transport'
 
 type Queued = components['schemas']['Queued']
@@ -32,6 +31,22 @@ export function readQuestionCard(card: ThreadEntry['card']): QuestionCard | null
   }
 }
 
+const answerText = (card: QuestionCard) => `Answer to "${card.question}": ${card.options[card.chosen ?? -1]}`
+
+/** The questions of `entries` that still wait for the person, oldest first, as Core's waiting list
+ * counts them: not chosen, asked in this conversation, and with no later message of the person's
+ * except clicks on other questions. */
+export function openQuestions(entries: readonly ThreadEntry[]): ThreadEntry[] {
+  const cards = new Map(entries.flatMap(entry => {
+    const card = entry.kind === 'PersonQuestion' ? readQuestionCard(entry.card) : null
+    return card === null ? [] : [[entry, card] as const]
+  }))
+  const clicks = new Set([...cards.values()].filter(card => card.chosen !== null).map(answerText))
+  const last = entries.findLast(entry => entry.kind === 'UserMessage' && entry.author.kind === 'User' && !clicks.has(entry.body))
+  return [...cards].filter(([entry, card]) => card.chosen === null && entry.ordinal > (last?.ordinal ?? -1) &&
+    (card.threadId === null || card.threadId === entry.thread_id)).map(([entry]) => entry)
+}
+
 /** The person's click on option `option`: their message to the Planner. A second answer is refused as a conflict. */
 export function answerQuestion(
   threadId: string,
@@ -47,17 +62,23 @@ export function answerQuestion(
   )
 }
 
-/** Writes the choice into the entry's card: rewriting the card writes no journal event, so no live frame follows. */
+/** Writes the choice into the loaded entry's card and reads that entry again: rewriting the card
+ * writes no journal event, so no live frame follows. Without `option`, only reads it again. */
 export async function saveAnsweredQuestion(
   queryClient: QueryClient,
   threadId: string,
   questionId: string,
-  option: number,
+  option?: number,
 ): Promise<void> {
-  await writeSaved<ThreadEntry[]>(queryClient, threadEntriesKey(threadId), entries =>
-    entries?.map(entry =>
-      readQuestionCard(entry.card)?.questionId === questionId
-        ? { ...entry, card: { ...entry.card, chosen: option } }
-        : entry))
-  invalidateEntries(queryClient, threadId)
+  const asked = (entry: ThreadEntry) => readQuestionCard(entry.card)?.questionId === questionId
+  const ids = queryClient.getQueryData<History>(historyKey(threadId))?.items.filter(asked).map(entry => entry.id) ?? []
+  if (option !== undefined) {
+    queryClient.setQueryData<History>(historyKey(threadId), history => history && {
+      ...history,
+      items: history.items.map(entry => asked(entry) ? { ...entry, card: { ...entry.card, chosen: option } } : entry),
+      revision: history.revision + 1,
+    })
+  }
+  // A read that fails leaves the card as written; the next one corrects it.
+  await refreshProjected(queryClient, threadId, ids).catch(() => {})
 }

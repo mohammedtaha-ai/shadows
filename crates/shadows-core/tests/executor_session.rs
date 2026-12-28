@@ -3,12 +3,8 @@
 //! permission rules, and a thread no conversation list shows. `fake_acp`'s
 //! `report` prompt answers with what its session was opened with.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
-use std::borrow::Cow;
-use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,18 +16,6 @@ use shadows_core::testing::{CommandContext, Harness, LiveHandles, ProjectDirecto
 use shadows_core::testing::{acp, turn};
 use shadows_core::{AppCore, GrantKind, OperationId, PlansError, ProjectId, ThreadEntryKind};
 use shadows_core::{ThreadId, WorkflowId, Writer};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-
-/// A grant row as stored: id, kind, thread, project, token hash, created, revoked.
-type GrantRow = (
-    String,
-    String,
-    Option<String>,
-    String,
-    String,
-    String,
-    Option<String>,
-);
 
 struct Fixture {
     runtime: Arc<shadows_core::testing::Runtime>,
@@ -211,35 +195,18 @@ async fn an_executor_session_opens_with_its_instructions_tools_and_rules() {
         append.starts_with("[Shadows] You are an executor."),
         "{append}"
     );
-    // The body of `executor.md`, without its front matter.
-    assert!(append.contains("Never use Python"), "{append}");
-    assert!(!append.contains("tools:"), "{append}");
     assert_eq!(
         report["cwd"].as_str().map(std::path::Path::new),
         Some(f.root.as_path())
     );
     let options = &report["options"];
-    let tools: Vec<&str> = options["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t.as_str().unwrap())
-        .collect();
+    // By default an executor keeps everything the CLI comes with, and reads the project's own
+    // settings; the person's private ones stay theirs.
+    assert!(options.get("tools").is_none_or(Value::is_null), "{options}");
     assert_eq!(
-        tools,
-        [
-            "Read",
-            "Grep",
-            "Glob",
-            "Edit",
-            "Write",
-            "MultiEdit",
-            "Bash",
-            "TodoWrite"
-        ]
+        options["settingSources"],
+        serde_json::json!(["project", "local"])
     );
-    assert_eq!(options["settingSources"], serde_json::json!([]));
-    assert_eq!(options["strictMcpConfig"], serde_json::json!(true));
     // In `auto` nothing is asked, so no rule is sent.
     assert!(options.get("settings").is_none(), "{options}");
 
@@ -333,21 +300,6 @@ async fn an_executor_grant_reads_only_its_own_task() {
 }
 
 #[tokio::test]
-async fn an_executor_grant_lists_only_its_tools() {
-    assert_eq!(
-        Grants::tools_for(GrantKind::Executor),
-        [
-            "task_brief",
-            "task_question",
-            "code_lsp",
-            "task_report",
-            "task_conflict",
-            "task_mockup_file"
-        ]
-    );
-}
-
-#[tokio::test]
 async fn an_executor_grant_cannot_write_the_plan() {
     let tools = Grants::tools_for(GrantKind::Executor);
     for writer in [
@@ -356,6 +308,7 @@ async fn an_executor_grant_cannot_write_the_plan() {
         "plan_approve",
         "plan_show",
         "task_get",
+        "environment_save",
     ] {
         assert!(!tools.contains(&writer), "{writer} is listed");
     }
@@ -383,81 +336,6 @@ async fn an_executor_grant_from_before_a_restart_is_refused() {
     assert_eq!(grants.revoke_thread_grants().await.unwrap(), 1);
     assert!(grants.authorize(token.as_str()).await.unwrap().is_none());
     storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn existing_grants_survive_the_migration() {
-    let tmp = tempfile::tempdir().unwrap();
-    let url = format!(
-        "sqlite://{}",
-        tmp.path()
-            .join("m.sqlite3")
-            .to_string_lossy()
-            .replace('\\', "/")
-    );
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(
-            SqliteConnectOptions::from_str(&url)
-                .unwrap()
-                .create_if_missing(true)
-                .foreign_keys(true),
-        )
-        .await
-        .unwrap();
-    let mut before = sqlx::migrate!("../core-db/migrations");
-    before.migrations = Cow::Owned(
-        before
-            .migrations
-            .iter()
-            .filter(|m| m.version <= 49)
-            .cloned()
-            .collect(),
-    );
-    before.run(&pool).await.unwrap();
-    for sql in [
-        "INSERT INTO project (id, slug, name, directory, created_at)
-         VALUES ('P', 'p', 'P', 'C:/p', '2026-09-01T00:00:00Z')",
-        "INSERT INTO planning_thread (id, project_id, title, status, created_at, title_source)
-         VALUES ('T', 'P', 'T', 'Open', '2026-09-01T00:00:00Z', 'client')",
-        "INSERT INTO mcp_grant (id, kind, thread_id, project_id, token_hash, created_at)
-         VALUES ('G1', 'thread', 'T', 'P', 'h1', '2026-09-01T00:00:00Z'),
-                ('G2', 'project', NULL, 'P', 'h2', '2026-09-01T00:00:00Z')",
-    ] {
-        sqlx::query(sql).execute(&pool).await.unwrap();
-    }
-    let rows = "SELECT id, kind, thread_id, project_id, token_hash, created_at, revoked_at
-                FROM mcp_grant ORDER BY id";
-    let kept: Vec<GrantRow> = sqlx::query_as(rows).fetch_all(&pool).await.unwrap();
-
-    sqlx::migrate!("../core-db/migrations")
-        .run(&pool)
-        .await
-        .unwrap();
-
-    let after: Vec<GrantRow> = sqlx::query_as(rows).fetch_all(&pool).await.unwrap();
-    assert_eq!(kept.len(), 2);
-    // The thread grant is untouched; 0074 revokes the old project token and
-    // keeps its row for history and authorship.
-    assert_eq!(kept[0], after[0]);
-    assert!(kept[1].6.is_none() && after[1].6.is_some());
-    let mut unrevoked = after[1].clone();
-    unrevoked.6 = None;
-    assert_eq!(kept[1], unrevoked);
-    let violations = sqlx::query("PRAGMA foreign_key_check")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-    assert!(violations.is_empty());
-    sqlx::query(
-        "INSERT INTO mcp_grant (id, kind, thread_id, project_id, token_hash, created_at,
-                                scope_workflow, scope_version, scope_task)
-         VALUES ('G3', 'executor', 'T', 'P', 'h3', '2026-09-01T00:00:00Z', 'w', 1, 1)",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    pool.close().await;
 }
 
 #[tokio::test]

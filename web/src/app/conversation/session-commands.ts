@@ -1,5 +1,6 @@
 // Route /model and /effort through the pickers so session changes stay visible to Shadows.
 
+import { tr } from '@/i18n'
 import type { Choice, SessionChoices } from '@/api/sessions'
 
 export type SessionCommand =
@@ -18,10 +19,10 @@ export function sessionCommand(text: string, choices: SessionChoices | null): Se
   const setting = found[1] as 'model' | 'effort'
   const asked = (found[2] ?? '').trim()
   if (asked === '') return { kind: 'open', setting }
-  if (choices === null) return { kind: 'unknown', message: 'The session is not ready yet.' }
+  if (choices === null) return { kind: 'unknown', message: tr('conversation.theSessionIsNotReadyYet') }
   const id = match(setting === 'model' ? choices.models : choices.efforts, asked)
   if (id === null) {
-    return { kind: 'unknown', message: `This session offers no ${setting} named “${asked}”.` }
+    return { kind: 'unknown', message: tr('conversation.thisSessionOffersNoNamed', { setting, asked }) }
   }
   return { kind: 'set', setting, id }
 }

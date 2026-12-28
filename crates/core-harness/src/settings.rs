@@ -80,7 +80,7 @@ impl Sessions {
         let connection = opened.connection();
         let answer = tokio::time::timeout(
             self.config.setup_wait,
-            connection.set_option(&opened.session_id, config_id, value),
+            connection.set_option(&opened.session_id, config_id, crate::model_name(value)),
         )
         .await
         .map_err(|_| {
@@ -311,7 +311,9 @@ impl Sessions {
 /// words, or the session gone.
 fn refused(error: ConnectionError) -> SettingRefused {
     match error {
-        ConnectionError::Rpc(message) => SettingRefused::Harness(message),
+        ConnectionError::Rpc(message) | ConnectionError::UsageLimit(message) => {
+            SettingRefused::Harness(message)
+        }
         // Only a resume answers it; a setting on a gone session is a closed one.
         ConnectionError::Closed | ConnectionError::SessionNotFound(_) => {
             SettingRefused::Lease(LeaseError::Closed)
@@ -348,6 +350,13 @@ impl super::Harness {
         model: &str,
     ) -> Result<(OpenSession, Offered, Option<String>), HarnessError> {
         let closed = || HarnessError::HarnessStartFailed("the harness session closed".into());
+        // A model of another provider on a CLI that cannot reach one is refused below.
+        let opened = &if opened.runs(model) || !opened.can_move() {
+            opened.clone()
+        } else {
+            self.sessions.open_on(thread, model, false).await?
+        };
+        self.sessions.settle_move(thread, opened).await?;
         let offered = self.sessions.offered(thread).await.ok_or_else(closed)?;
         if offered.current.model == model || !offered.offers_model(model) {
             return Ok((opened.clone(), offered, None));

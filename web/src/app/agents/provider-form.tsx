@@ -1,6 +1,7 @@
 // One job: the form for one provider — its name, URL, write-only key, models
 // and context window, and deleting it.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import {
@@ -19,7 +20,7 @@ import { ProviderModels, type ModelPick } from './provider-models'
 import { testLine } from './provider-test'
 
 // Shown only while the field holds text, so adding or clearing the id removes it.
-const UNADDED = 'You have an unadded model id. Add it or clear the field before saving.'
+const UNADDED = tr('agents.youHaveAnUnaddedModelIdAdd')
 
 export function ProviderForm({ provider, group, onSaved, onCancel, onDirtyChange }: {
   provider: Provider | null
@@ -152,41 +153,41 @@ export function ProviderForm({ provider, group, onSaved, onCancel, onDirtyChange
     <div className="space-y-8">
       <form onSubmit={submit} noValidate className="space-y-4">
         <fieldset disabled={busy} className="grid gap-4">
-          {group ? <h3 className="font-medium">{group.name}</h3> : <Field label="Name">
-            <Input aria-label="Provider name" value={name} required placeholder="MiniMax"
+          {group ? <h3 className="font-medium">{group.name}</h3> : <Field label={tr('agents.name')}>
+            <Input aria-label={tr('agents.providerName')} value={name} required placeholder="MiniMax"
               onChange={(e) => { setName(e.target.value); clearRefusal('name') }} />
             {refusal?.field === 'name' && <p role="alert">{refusal.message}</p>}
           </Field>}
-          {group && group.presets.length > 1 && <fieldset aria-label="Region" role="radiogroup" className="flex gap-4">
-            <legend className="mb-2 text-sm">Region</legend>
+          {group && group.presets.length > 1 && <fieldset aria-label={tr('agents.region')} role="radiogroup" className="flex gap-4">
+            <legend className="mb-2 text-sm">{tr('agents.region')}</legend>
             {group.presets.map(item => <label key={item.id} className="flex gap-2 text-sm">
-              <input type="radio" name="provider-region" aria-label={item.region === 'china' ? 'China' : 'International'} checked={preset?.id === item.id} onChange={() => { setPreset(item); credentialsChanged() }} />
-              {item.region === 'china' ? 'China' : 'International'}
+              <input type="radio" name="provider-region" aria-label={item.region === 'china' ? tr('agents.china') : tr('agents.international')} checked={preset?.id === item.id} onChange={() => { setPreset(item); credentialsChanged() }} />
+              {item.region === 'china' ? tr('agents.china') : tr('agents.international')}
             </label>)}
           </fieldset>}
-          {!group && <Field label="URL" hint="Anthropic-compatible. http:// only for this machine.">
-            <Input aria-label="Provider URL" type="url" value={url} required
+          {!group && <Field label="URL" hint={tr('agents.anthropicCompatibleHttpOnlyForThisMachine')}>
+            <Input aria-label={tr('agents.providerUrl')} type="url" value={url} required
               placeholder="https://api.example.com/anthropic" className="font-mono"
               onChange={(e) => { setUrl(e.target.value); clearRefusal('base_url'); credentialsChanged() }} />
             {refusal?.field === 'base_url' && <p role="alert">{refusal.message}</p>}
           </Field>}
-          <Field label="Label" hint="Shown in parentheses, to tell two keys apart.">
-            <Input aria-label="Label" value={label} onChange={event => { setLabel(event.target.value); clearRefusal('label') }} />
+          <Field label={tr('agents.label')} hint={tr('agents.shownInParenthesesToTellTwoKeys')}>
+            <Input aria-label={tr('agents.label')} value={label} onChange={event => { setLabel(event.target.value); clearRefusal('label') }} />
             {refusal?.field === 'label' && <p role="alert">{refusal.message}</p>}
           </Field>
           <Field
-            label={provider?.key_set === true ? 'API key (saved, enter a new one to replace it)' : 'API key'}
-            hint="Stored encrypted and never shown again."
+            label={provider?.key_set === true ? tr('agents.apiKeySavedEnterANewOne') : tr('agents.apiKey')}
+            hint={tr('agents.storedEncryptedAndNeverShownAgain')}
           >
             <div className="flex gap-2">
-              <Input aria-label="API key" type="password" autoComplete="new-password" value={apiKey}
+              <Input aria-label={tr('agents.apiKey')} type="password" autoComplete="new-password" value={apiKey}
                 placeholder={provider?.key_set === true ? '••••••••' : ''}
                 onChange={(e) => { setKey(e.target.value); credentialsChanged() }} />
-              <Button type="button" variant="outline" disabled={!apiKey && !testedKey && !provider?.key_set} onClick={() => test.mutate(apiKey || testedKey)}>Test connection</Button>
+              <Button type="button" variant="outline" disabled={!apiKey && !testedKey && !provider?.key_set} onClick={() => test.mutate(apiKey || testedKey)}>{tr('agents.testConnection')}</Button>
               {provider?.key_set === true && (
                 <Button type="button" variant="outline" size="sm" className="h-8"
                   onClick={() => removeKey.mutate(provider.slug)}>
-                  Remove key
+                  {tr('agents.removeKey')}
                 </Button>
               )}
             </div>
@@ -200,20 +201,20 @@ export function ProviderForm({ provider, group, onSaved, onCancel, onDirtyChange
           {save.error !== null && !(save.error instanceof ApiError && save.error.problem.kind === 'daemon' && save.error.problem.field) && <ErrorLine error={save.error} />}
           {removeKey.error !== null && <ErrorLine error={removeKey.error} />}
           <div className="flex items-center gap-3">
-            <Button type="submit">{save.isPending ? 'Saving…' : provider ? 'Save provider' : `Add ${picked.length} ${picked.length === 1 ? 'model' : 'models'}`}</Button>
-            <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-            {dirty && <p role="status" className="text-xs text-destructive-foreground">Unsaved changes. Save or Cancel.</p>}
-            <p className="text-xs text-faint-foreground">Changes apply to new and resumed conversations.</p>
+            <Button type="submit">{save.isPending ? tr('agents.saving') : provider ? tr('agents.saveProvider') : tr('agents.addModels', { count: picked.length })}</Button>
+            <Button type="button" variant="outline" onClick={onCancel}>{tr('agents.cancel')}</Button>
+            {dirty && <p role="status" className="text-xs text-destructive-foreground">{tr('agents.unsavedChangesSaveOrCancel')}</p>}
+            <p className="text-xs text-faint-foreground">{tr('agents.changesApplyToNewAndResumedConversations')}</p>
           </div>
         </fieldset>
       </form>
       {provider !== null && (
         <DeleteZone
           inline
-          title="Delete provider"
-          summary="Only a provider no agent uses can be deleted."
-          action={`Delete ${provider.name}?`}
-          consequence="Its URL, models and key are removed. An agent on it must move to another provider first."
+          title={tr('agents.deleteProvider')}
+          summary={tr('agents.onlyAProviderNoAgentUsesCan')}
+          action={tr('agents.delete3', { provider: provider.name })}
+          consequence={tr('agents.itsUrlModelsAndKeyAreRemoved')}
           pending={remove.isPending}
           error={remove.error}
           onConfirm={() => remove.mutate(provider.slug)}

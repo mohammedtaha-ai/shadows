@@ -1,3 +1,5 @@
+import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { Controls, MarkerType, MiniMap, Panel, ReactFlow } from '@xyflow/react'
 import { useEffect, useMemo, useRef } from 'react'
 import type { PhaseEndpoint, Plan, PlanTask } from '@/api/workflows'
@@ -27,25 +29,25 @@ export function TaskView({ plan, task, onBack, onOpenTask }: {
   useEffect(() => { back.current?.focus() }, [task.number])
   const related = graph.nodes.filter((n): n is PhaseNode => n.type === 'phase' && n.data.foreign)
   return (
-    <section aria-label={`Task T${task.number} phases`} className="flex h-full min-h-0 flex-col bg-background"
+    <section aria-label={tr('workflows.taskPhases', { number: taskLabel(task.number) })} className="flex h-full min-h-0 flex-col bg-background"
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onBack() } }}>
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <Button ref={back} variant="outline" size="sm" onClick={onBack}>Back to plan</Button>
-        <h2 dir="auto" className="min-w-0 truncate text-sm font-semibold">T{task.number} · {task.title}</h2>
+        <Button ref={back} variant="outline" size="sm" onClick={onBack}>{tr('workflows.backToPlan')}</Button>
+        <h2 dir="auto" className="min-w-0 truncate text-sm font-semibold">{taskLabel(task.number)} · {task.title}</h2>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <div className="flex min-h-96 min-w-0 flex-1 flex-col lg:min-h-0">
           {(task.phases?.length ?? 0) === 0 ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">This task has no phases</p>
-          ) : <ol aria-label="Phase order" className="flex flex-wrap gap-3 border-b border-border px-4 py-2 text-xs">
+            <p className="px-4 py-3 text-sm text-muted-foreground">{tr('workflows.thisTaskHasNoPhases')}</p>
+          ) : <ol aria-label={tr('workflows.phaseOrder')} className="flex flex-wrap gap-3 border-b border-border px-4 py-2 text-xs">
             {task.phases?.map(phase => <li key={phase.id} dir="auto">
-              <span className="font-mono text-accent-line">T{task.number} · P{phase.number}</span> {phase.title}
+              <span className="font-mono text-accent-line">{taskLabel(task.number)} · P{phase.number}</span> {phase.title}
             </li>)}
           </ol>}
-          {related.length > 0 && <nav aria-label="Phase dependencies" className="flex flex-wrap gap-2 px-4 py-2 text-xs">
+          {related.length > 0 && <nav aria-label={tr('workflows.phaseDependencies')} className="flex flex-wrap gap-2 px-4 py-2 text-xs">
             {related.map(node => node.data.endpoint ? <Button key={node.id} size="sm" variant="outline"
               className="border-dashed" onClick={() => node.data.endpoint && onOpenTask(node.data.endpoint)}>
-              Open T{node.data.endpoint.task} · P{node.data.endpoint.phase_number} · {node.data.endpoint.plan_title} v{node.data.endpoint.version}
+              {tr('workflows.openPV', { task: taskLabel(node.data.endpoint.task), phase_number: node.data.endpoint.phase_number, plan_title: node.data.endpoint.plan_title, version: node.data.endpoint.version })}
             </Button> : <p role="alert" key={node.id} className="text-destructive">{node.data.broken}</p>)}
           </nav>}
           <div ref={canvas} className="min-h-72 flex-1" data-task-canvas>

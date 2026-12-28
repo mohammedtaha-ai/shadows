@@ -92,6 +92,7 @@ impl Fixture {
                 title: format!(" {key} "),
                 intended_result: format!("{key} works"),
                 acceptance: vec![format!("{key} is accepted")],
+                built_from: vec![],
             },
             parts: parts.iter().map(|n| self.parts[*n].clone()).collect(),
         }

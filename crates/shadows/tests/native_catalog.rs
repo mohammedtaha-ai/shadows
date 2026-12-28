@@ -1,8 +1,5 @@
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/native.rs"]
-mod native;
+use crate::app;
+use crate::native;
 
 #[tokio::test]
 async fn stalled_codex_does_not_hide_installed_or_claude() {
@@ -118,7 +115,11 @@ async fn claude_catalog_is_scoped_and_paged() {
     assert_eq!(page["items"][0]["installed"], true);
     assert!(!page.to_string().contains("CANARY"));
     let changed = format!("{next}&q=other");
-    assert_eq!(app::call(&app, "GET", &changed, None).await.0, 409);
+    let (status, moved) = app::call(&app, "GET", &changed, None).await;
+    assert_eq!(
+        (status, &moved["code"]),
+        (409, &serde_json::json!("INVALID_CURSOR"))
+    );
     for query in ["limit=0", "limit=101", "limit=bad", "other=1"] {
         let bad = format!("{url}&{query}");
         assert_eq!(app::call(&app, "GET", &bad, None).await.0, 422);

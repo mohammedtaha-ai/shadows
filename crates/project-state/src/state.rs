@@ -114,7 +114,7 @@ impl ProjectState {
             let listed = listed.into_iter().cloned().collect();
             let mut counts = StateCounts::default();
             for (element, state) in facts.elements.iter().zip(&facts.states) {
-                if element.part_id == layout_part.id {
+                if element.part_id.as_ref() == Some(&layout_part.id) {
                     match state.state {
                         BuildState::Planned => counts.planned += 1,
                         BuildState::Built => counts.built += 1,
@@ -303,16 +303,24 @@ impl ProjectState {
             .live_versions_for_layout(project, &layout)
             .await?;
         let mut progress = Vec::with_capacity(live.len());
+        let mut read =
+            (self.storage.reader().begin().await).map_err(core_db::StorageError::from)?;
         for plan in &live {
             progress.push(match &plan.live {
                 Some(frozen) => {
-                    self.runs
-                        .progress(&frozen.workflow_id, frozen.version)
-                        .await?
+                    let numbers = frozen.tasks.iter().map(|task| task.number);
+                    core_runs::Runs::progress_in(
+                        &mut read,
+                        &frozen.workflow_id,
+                        frozen.version,
+                        numbers,
+                    )
+                    .await?
                 }
                 None => Vec::new(),
             });
         }
+        drop(read);
         let mut planned = Vec::new();
         for (plan, progress) in live.iter().zip(&progress) {
             let Some(frozen) = &plan.live else { continue };
@@ -378,7 +386,9 @@ impl ProjectState {
             .zip(&facts.states)
             .filter(|(_, s)| matches!(s.state, BuildState::Gap | BuildState::Unchecked))
             .map(|(element, state)| {
-                let place = order.get(&element.part_id).copied().unwrap_or(usize::MAX);
+                let place = (element.part_id.as_ref())
+                    .and_then(|part| order.get(part).copied())
+                    .unwrap_or(usize::MAX);
                 let gap = ElementGap {
                     element_id: element.id.clone(),
                     kind: element.content.kind(),
@@ -433,7 +443,7 @@ impl ProjectState {
             .elements
             .iter()
             .zip(&facts.states)
-            .filter(|(element, _)| &element.part_id == part)
+            .filter(|(element, _)| element.part_id.as_ref() == Some(part))
             .map(|(element, state)| ElementView {
                 element: element.clone(),
                 state: state.clone(),

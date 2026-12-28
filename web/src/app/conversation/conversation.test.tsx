@@ -95,7 +95,7 @@ it('shows the project stage in the conversation header', async () => {
   expect(header()?.textContent).toContain('missing database')
   stage = { stage: 'structure', missing: [] }
   const stream = a.sources.find(source => source.url.includes('/projects/p1/events'))!
-  act(() => stream.durable(1, 'ProjectDesignChanged'))
+  act(() => { stream.caughtUp(0); stream.durable(1, 'ProjectDesignChanged') })
   await until(() => header()?.textContent?.includes('Stage: structure') === true)
   expect(header()?.textContent).not.toContain('missing')
 })

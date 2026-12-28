@@ -325,13 +325,12 @@ async fn next_leads_a_draft_to_approval() {
     );
     let (workflow, revision) = f.add_task(&draft).await;
     let missing_outcome = f.external_state().await;
-    assert!(person_page(&missing_outcome, "roadmap"));
-    assert!(!has_step(&missing_outcome, "plan_edit"));
+    assert!(has_step(&missing_outcome, "plan_edit"));
     assert!(!person_page(&missing_outcome, "plan"));
     f.link_outcome(&draft, outcome).await;
     let ready = f.external_state().await;
     assert!(person_page(&ready, "plan"));
-    assert!(!person_page(&ready, "roadmap"));
+    assert!(!has_step(&ready, "plan_edit"));
     let part: shadows_core::PartId =
         serde_json::from_value(step(&ready, "draft_start")["needs"]["parts"][0]["part_id"].clone())
             .unwrap();

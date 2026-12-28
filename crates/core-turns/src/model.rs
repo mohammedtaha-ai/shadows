@@ -131,6 +131,9 @@ pub struct Operation {
     pub created_at: String,
     pub started_at: Option<String>,
     pub finished_at: Option<String>,
+    /// The usage limit that cut a `Failed` turn; `None` for any other failure.
+    #[schema(required)]
+    pub limit: Option<shadows_agent::events::LimitCut>,
     /// Journal sequence of the operation's latest lifecycle event.
     pub seq: i64,
     /// What the turn asked of the harness and what it reported.
@@ -161,10 +164,25 @@ newtype_id! {
     QuestionId
 }
 
+impl QuestionId {
+    /// The id as storage holds it.
+    pub(crate) fn from_recorded(id: String) -> Self {
+        Self(id)
+    }
+}
+
 /// One option of a question: the text of the button the person clicks.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct QuestionOption {
     pub label: String,
+}
+
+/// A question the person has not answered, and the conversation that asked it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenQuestion {
+    pub id: QuestionId,
+    pub thread_id: ThreadId,
+    pub question: String,
 }
 
 /// What `person_ask` answers the Planner.

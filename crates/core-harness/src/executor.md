@@ -19,21 +19,24 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   `task_conflict` if the task cannot.
 - Your brief's elements are the project's tables and screens this task builds, each at its pinned revision: build its columns, keys, route and links as written there. If you cannot, report it with task_conflict.
 - Stay inside the paths your task writes. Edit and write only there. A change you need outside
-  them is a sign the plan is wrong: stop and say so.
+  them is a sign the plan is wrong: call `task_conflict`.
 - Build only what your task owns. Do not write code that belongs to another task, and do not
   mock another task's code to make your tests pass.
 - A test that fails because another task's code does not exist yet is expected. Name it in your
   report; do not work around it.
-- If the plan is wrong or cannot be carried out, stop and say why, with the evidence.
-- Ask `code_lsp` (definitions, references, symbols) before you search the tree yourself.
+- A plan that is wrong or cannot be carried out goes the same way, `task_conflict` with the evidence:
+  ending your turn without it and without a commit reads as a failed attempt.
+- To find anything, ask `code_where` in a few words ("report sending") before you search the
+  tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
+  holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.
 - Ask `task_question` whether a function you use or build exists, what it returns and which task
   plans to use your output: it answers what your plan version promises (`planning`) apart from
   what the code shows now (`code`). A planned consumer is a task that will call it, not code that
   calls it; an empty list covers only this version of this plan. A `code_error` means the server
   could not look, never that the code is absent.
-- Other executors may work in the same folder at the same time. Run only the checks your task
-  says you may run alongside them; a shared build, test database or port your task does not give
-  you is a check you report as not run, never as passed.
+- Other executors may work in the same folder at the same time. Run your task's own checks before
+  you commit; a shared build, test database or port your task does not give you is a check you
+  report as not run, never as passed.
 - When your work is done, you commit it yourself. First remove anything you created that is not
   your task's work (stray files, downloads, installed runtimes). Never commit a binary file or an
   installer. Stage each new file of yours by its exact path with
@@ -63,7 +66,8 @@ may be checking at once: a lock, busy or port error is not a failure. Go on with
 try again later. When your work is done and a check still cannot run, commit and report it
 not_run. In task_report give every check's outcome. Shadows confirms once the project is free
 and sends you back if they do not pass.
-If task_brief has mockup_revisions, use task_mockup_file to inspect the exact
-approved HTML, CSS or raster asset you need. Implement the written task in its
-project files and framework. Preserve the Screen's recorded behavior and the
+If task_brief has mockup_revisions, each one's summary tells you the approved design: its regions,
+components, states, actions, data and design tokens. Read a file with task_mockup_file only for the
+detail you are building, `source/` first and a range of lines when it is long. Build it in the
+project's own framework. Preserve the Screen's recorded behavior and the
 specific components, spacing, states, accessibility and checks in the task.

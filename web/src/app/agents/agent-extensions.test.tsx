@@ -43,7 +43,7 @@ it('capabilities include MCP switches and Add to library even when nonempty', as
   expect(a.calls).toContain('PUT /api/aylul/agents/ay/extensions/mcp/m1')
   expect(a.queryClient.getQueryData<AgentExtensions>(agentExtensionsQuery('ay').queryKey)?.mcp[0].enabled).toBe(true)
   act(() => a.button('Add to library')!.click())
-  await until(() => document.querySelector('[data-slot="dialog-title"]')?.textContent === 'Plugins & Skills')
+  await until(() => a.path() === '/extensions/library' && document.querySelector('[role="dialog"]') === null)
 })
 it('a switch saves at once', async () => {
   let resolve!: (response: Response) => void, enabled = false
@@ -102,8 +102,7 @@ it('an empty library links to the section', async () => {
   const a = app = await startApp('/?settings=agents&agent=ay', { ...routes(), 'GET /api/aylul/agents/ay/extensions': { plugins: [], skills: [], mcp: [] } })
   await until(() => a.text().includes('No capabilities yet.'))
   act(() => a.button('Add to library')!.click())
-  await until(() => document.querySelector('[data-slot="dialog-title"]')?.textContent === 'Plugins & Skills')
-  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1); expect(a.path()).toBe('/')
+  await until(() => a.path() === '/extensions/library' && document.querySelector('[role="dialog"]') === null)
 })
 it('an extension load failure is local', async () => {
   const a = app = await startApp('/?settings=agents&agent=ay', { ...routes(), 'GET /api/aylul/agents/ay/extensions': () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Extensions unavailable.' }, { status: 500 }) })
@@ -119,10 +118,10 @@ it('library removal clears every agent view', async () => {
     [`DELETE /api/aylul/extensions/plugin/${plugin.id}`]: () => { removed = true; return new Response(null, { status: 204 }) },
   })
   a.queryClient.setQueryData(agentExtensionsQuery('zed').queryKey, view())
-  act(() => a.button('Plugins & Skills')!.click()); await until(() => a.button('Remove') !== undefined)
+  act(() => a.button('Add to library')!.click()); await until(() => a.button('Remove') !== undefined)
   act(() => a.button('Remove')!.click()); act(() => a.buttons('Remove').at(-1)!.click())
   await until(() => a.text().includes('No plugins yet.'))
-  act(() => a.button('Agents')!.click()); await until(() => a.buttons('Edit').length === 2)
+  act(() => a.button('Settings')!.click()); await until(() => a.button('AYLUL agents') !== undefined); act(() => a.button('AYLUL agents')!.click()); await until(() => a.buttons('Edit').length === 2)
   act(() => a.buttons('Edit')[1].click()); await until(() => a.text().includes('No capabilities yet.'))
   expect(switchOf('git')).toBeNull()
   act(() => a.button('Back')!.click()); await until(() => a.buttons('Edit').length === 2)

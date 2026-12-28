@@ -1,5 +1,6 @@
 // Opens from the figures already held, with no daemon request; the full breakdown is the /context slash command.
 
+import { formatDate, tr } from '@/i18n'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -26,20 +27,31 @@ export function ContextRing({
       <PopoverTrigger
         openOnHover
         delay={300}
-        render={<Button variant="ghost" size="icon-xs" aria-label="Context and limits" className="hover:bg-accent/25" />}
+        render={<Button variant="ghost" size="icon-xs" aria-label={tr('conversation.contextAndLimits')} className="hover:bg-accent/25" />}
       >
         <Ring percent={shown?.percent ?? null} />
       </PopoverTrigger>
       <PopoverContent
         side="top"
         align="end"
-        className="surface-glow w-72 space-y-3.5 rounded-xl p-4 text-xs"
+        className="surface-glow w-72 rounded-xl p-4"
       >
+        <ContextFiguresView usage={usage} limits={limits} now={now} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The figures themselves: how full the context is, and the account's limits as last reported. */
+export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigures | null; limits: Limits | null; now: number }) {
+  const shown = usage === null ? null : contextShown(usage.contextUsed, usage.contextWindow)
+  return (
+    <div className="space-y-3.5 text-xs">
         <section className="space-y-1.5">
-          <h2 className="text-xs font-semibold tracking-wide text-foreground">Context</h2>
+          <h2 className="text-xs font-semibold tracking-wide text-foreground">{tr('conversation.context')}</h2>
           <p className="font-mono text-muted-foreground tabular-nums">
             {shown === null
-              ? 'No figures yet'
+              ? tr('conversation.noFiguresYet')
               : `${formatTokens(shown.used)} / ${formatTokens(shown.window)} (${shown.percent}%)`}
           </p>
           {shown !== null && (
@@ -53,27 +65,31 @@ export function ContextRing({
         </section>
         {limits === null ? (
           <p className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-1.5 text-muted-foreground">
-            Limits: no figures yet
+            {tr('conversation.limitsNoFiguresYet')}
           </p>
-        ) : (
-          <section className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5">
-            <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
-            <Bar name="Weekly" window={limits.sevenDay} now={now} />
-            <p className="text-faint-foreground">updated {clock(limits.observedAt)}</p>
-          </section>
-        )}
+        ) : <LimitBars limits={limits} now={now} />}
         <p className="border-t border-border/70 pt-2.5 text-2xs text-muted-foreground">
-          Type /context in the conversation for the full breakdown.
+          {tr('conversation.typeContextInTheConversationForThe')}
         </p>
-      </PopoverContent>
-    </Popover>
+    </div>
+  )
+}
+
+/** The account's limit windows as bars, and when they were last reported. */
+export function LimitBars({ limits, now }: { limits: Limits; now: number }) {
+  return (
+    <section aria-label={tr('conversation.limits')} className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs">
+      <Bar name={tr('conversation.fiveHourLimit')} window={limits.fiveHour} now={now} />
+      <Bar name={tr('conversation.weeklyLimit')} window={limits.sevenDay} now={now} />
+      <p className="text-faint-foreground">{tr('conversation.updated', { observedAt: clock(limits.observedAt) })}</p>
+    </section>
   )
 }
 
 /** One limit window: its use as a bar, and when it resets. */
 function Bar({ name, window, now }: { name: string; window: LimitWindow | null; now: number }) {
   if (window === null) {
-    return <p className="text-muted-foreground">{name}: not reported</p>
+    return <p className="text-muted-foreground">{tr('conversation.notReported', { name })}</p>
   }
   const percent = Math.round(window.utilization * 100)
   return (
@@ -100,7 +116,7 @@ function Bar({ name, window, now }: { name: string; window: LimitWindow | null; 
         />
       </div>
       <p className="text-faint-foreground">
-        Resets in {resetIn(window.resetsAt, now)}
+        {tr('conversation.resetsIn', { resetsAt: resetIn(window.resetsAt, now) })}
       </p>
     </div>
   )
@@ -140,5 +156,5 @@ function clock(iso: string): string {
   const at = new Date(iso)
   return Number.isNaN(at.getTime())
     ? iso
-    : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : formatDate(at, { hour: '2-digit', minute: '2-digit' })
 }

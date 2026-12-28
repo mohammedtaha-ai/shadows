@@ -1,4 +1,5 @@
 
+import { tr } from '@/i18n'
 import type { SubagentCard } from '@/stream'
 
 /** `13665` → `14s`, `252000` → `4m 12s`. */
@@ -26,8 +27,8 @@ export function numbers(card: SubagentCard): string {
   const steps = card.toolCount ?? card.steps.length
   return [
     card.durationMs === null ? null : duration(card.durationMs),
-    card.tokens === null ? null : `${tokens(card.tokens)} tokens`,
-    steps === 0 ? null : `${steps} ${steps === 1 ? 'tool' : 'tools'}`,
+    card.tokens === null ? null : tr('conversation.tokensUsed', { tokens: tokens(card.tokens) }),
+    steps === 0 ? null : tr('conversation.tools', { count: steps }),
   ]
     .filter((part) => part !== null)
     .join(' · ')

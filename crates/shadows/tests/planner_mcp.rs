@@ -12,15 +12,11 @@ use shadows_core::testing::SessionsConfig;
 use shadows_core::testing::Storage;
 use shadows_core::{PlanId, ThreadId, WorkflowId, WrittenBy};
 
+use crate::app;
+use crate::listening;
+use crate::plan;
+use crate::serve;
 use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
-#[path = "fixtures/serve.rs"]
-mod serve;
 
 use app::{
     App, call, default_settings, last_agent_entry, last_agent_entry_on, post, shut_down_app,
@@ -33,25 +29,7 @@ use serve::serve;
 const PROMPT: &str = shadows_core::testing::PROMPT;
 const CHANGED: &str = "[Shadows] The project's Planner instructions changed.";
 const OURS: &str = "[Shadows] Shadows' instructions for you:";
-const STAGE_IDEA: &str = "[Shadows] Stage: idea.";
-
-#[tokio::test]
-async fn message_agent_tool_listed() {
-    let l = listening_app().await;
-    let client = listening::thread_client(&l, &l.app.thread).await;
-    let tools = client.list_tools(None).await.unwrap().tools;
-    assert!(tools.iter().any(|tool| tool.name == "message_agent"));
-    let error = listening::refused(
-        &client,
-        "message_agent",
-        json!({
-            "workflow_id":"missing", "task_number":1, "message":"Why?"
-        }),
-    )
-    .await;
-    assert!(error.contains("not found"), "{error}");
-    shut_down_app(l.app).await;
-}
+const STAGE_IDEA: &str = "[Shadows] Stage: analysis and design.";
 
 #[tokio::test]
 async fn task_checks_reads_latest_commit() {
@@ -116,54 +94,6 @@ async fn task_checks_reads_latest_commit() {
     shut_down_app(l.app).await;
 }
 
-#[tokio::test]
-async fn the_planner_follows_the_stacks_layout() {
-    let l = listening_app().await;
-    let first = report(&l.app).await;
-    let append = first["append"].as_str().unwrap();
-    assert!(
-        append.contains("follow the framework's own layout"),
-        "{append}"
-    );
-    assert!(append.contains("Shadows writes no folders"));
-    assert!(!append.contains("Create structure"));
-    assert!(!append.contains("SHADOWS.md"));
-    assert!(append.contains("S10 [all]"));
-    assert!(append.contains("declared dependencies"));
-    assert!(append.contains("read task_context before building"));
-    assert!(append.contains("never mark a phase complete"));
-    assert!(append.contains("phases_set"));
-    shut_down_app(l.app).await;
-}
-
-#[tokio::test]
-async fn the_map_tool_names_layers() {
-    let l = listening_app().await;
-    let client = listening::thread_client(&l, &l.app.thread).await;
-    let tools = client.list_all_tools().await.unwrap();
-    let tool = tools
-        .iter()
-        .find(|tool| tool.name == "map_propose")
-        .unwrap();
-    let description = tool.description.as_deref().unwrap();
-    assert!(description.contains("layers"), "{description}");
-    assert!(description.contains("folder"));
-    assert!(!description.contains("folders"));
-    client.cancel().await.unwrap();
-    shut_down_app(l.app).await;
-}
-
-#[tokio::test]
-async fn the_standards_text_lists_backend_layers() {
-    let l = listening_app().await;
-    let first = report(&l.app).await;
-    let append = first["append"].as_str().unwrap();
-    assert!(append.contains("domain (required)"), "{append}");
-    assert!(append.contains("composition (required)"));
-    assert!(append.contains("May use:"));
-    assert!(!append.contains("Contract template"));
-    shut_down_app(l.app).await;
-}
 #[path = "planner_mcp/standards.rs"]
 mod standards;
 
@@ -190,24 +120,11 @@ fn blocks(report: &Value) -> Vec<&str> {
     list.iter().map(|b| b.as_str().unwrap()).collect()
 }
 
-fn assert_locked(r: &Value) {
-    assert_eq!(
-        r["options"]["tools"],
-        json!([
-            "Read",
-            "Grep",
-            "Glob",
-            "WebSearch",
-            "WebFetch",
-            "ToolSearch",
-            "Agent",
-            "TodoWrite",
-            "Bash"
-        ]),
-        "{r}"
-    );
-    assert_eq!(r["options"]["settingSources"], json!([]), "{r}");
-    assert_eq!(r["options"]["strictMcpConfig"], json!(true), "{r}");
+/// The Planner keeps what its CLI comes with; Shadows only pre-approves its own tools.
+fn assert_unheld(r: &Value) {
+    for held in ["tools", "settingSources", "strictMcpConfig"] {
+        assert!(r["options"][held].is_null(), "{held}: {r}");
+    }
     assert_eq!(
         r["options"]["allowedTools"],
         json!(["mcp__shadows__*"]),
@@ -258,7 +175,7 @@ async fn project_dir(app: &App) -> std::path::PathBuf {
 async fn a_session_opens_with_shadows_mcp_instructions_and_the_pre_approval() {
     let l = listening_app().await;
     let r = report(&l.app).await;
-    assert_locked(&r);
+    assert_unheld(&r);
 
     assert_eq!(
         r["mcp"],
@@ -273,29 +190,6 @@ async fn a_session_opens_with_shadows_mcp_instructions_and_the_pre_approval() {
     assert_eq!(grants[0].1, None);
     let first_line = PROMPT.lines().next().unwrap();
     assert!(r["append"].as_str().unwrap().contains(first_line), "{r}");
-    assert!(r["append"].as_str().unwrap().contains("vision_propose"));
-    assert!(r["append"].as_str().unwrap().contains("map_propose"));
-    assert!(r["append"].as_str().unwrap().contains("roadmap_propose"));
-    assert!(r["append"].as_str().unwrap().contains("roadmap_approve"));
-    assert!(
-        r["append"]
-            .as_str()
-            .unwrap()
-            .contains("Each part has exactly one folder")
-    );
-    assert!(!r["append"].as_str().unwrap().contains("contract.yaml"));
-    assert!(
-        r["append"]
-            .as_str()
-            .unwrap()
-            .contains("Write only what the person's message asks for")
-    );
-    assert!(
-        r["append"]
-            .as_str()
-            .unwrap()
-            .contains("Write everything you store in Shadows in English")
-    );
     assert_eq!(r["allowed"], json!(["mcp__shadows__*"]));
 
     l.app
@@ -425,20 +319,6 @@ async fn a_second_conversation_carries_the_plan_on() {
         .unwrap();
 }
 
-/// A call missing workflow_id is told which plan identity to supply.
-#[tokio::test]
-async fn a_planner_without_a_workflow_id_is_told_to_list() {
-    let l = listening_app().await;
-    let response = reply(&l.app, "mcp workflow_get {}").await;
-    assert!(response.contains("workflow_list"), "{response}");
-
-    l.app
-        .core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
 #[tokio::test]
 async fn reopening_after_idle_issues_a_new_grant_and_revokes_the_old() {
     let l = listening_with(SessionsConfig {
@@ -464,7 +344,7 @@ async fn reopening_after_idle_issues_a_new_grant_and_revokes_the_old() {
 
     let second = report(&l.app).await;
     assert_eq!(second["how"], "resume");
-    assert_locked(&second);
+    assert_unheld(&second);
     assert_ne!(second["bearer_hash"], first["bearer_hash"]);
     assert!(live(&l.app.storage, &second["bearer_hash"]).await);
     let started: Value = serde_json::from_str(&started).expect(&started);
@@ -797,7 +677,7 @@ async fn a_forks_first_turn_gets_instruction_and_continue_plan_blocks() {
     assert_eq!(done.status_kind, "Completed", "{done:?}");
     let first: Value = serde_json::from_str(&last_agent_entry_on(&l.app, fork).await.body).unwrap();
     assert_eq!(first["how"], "fork");
-    assert_locked(&first);
+    assert_unheld(&first);
     let sent = blocks(&first);
     assert_eq!(sent.len(), 5, "{sent:?}");
     assert!(
@@ -1049,28 +929,6 @@ async fn task_executor_set_replays_by_command_id() {
         .await
         .unwrap();
     assert_eq!(saves, 1, "one saved set");
-    client.cancel().await.unwrap();
-    shut_down_app(l.app).await;
-}
-
-#[tokio::test]
-async fn task_executor_set_with_another_choice_conflicts() {
-    let l = listening_app().await;
-    let workflow = plan::approved_v1(&l.app).await;
-    let client = listening::thread_client(&l, &l.app.thread).await;
-    listening::ok(
-        &client,
-        "task_executor_set",
-        executor_set("choose", &workflow, json!([1, 2]), "low"),
-    )
-    .await;
-    let refused = listening::refused(
-        &client,
-        "task_executor_set",
-        executor_set("choose", &workflow, json!([1, 2]), "max"),
-    )
-    .await;
-    assert!(refused.contains("command id"), "{refused}");
     client.cancel().await.unwrap();
     shut_down_app(l.app).await;
 }

@@ -1,7 +1,8 @@
+import { tr } from '@/i18n'
 import { CHARACTER_COLORS, colorOf } from './character-colors'
 
 export function ColorSwatches({ value, onChange, disabled }: { value: string; onChange: (id: string) => void; disabled?: boolean }) {
-  return <div role="radiogroup" aria-label="Character colour" className="flex gap-3">
+  return <div role="radiogroup" aria-label={tr('agents.characterColour')} className="flex gap-3">
     {CHARACTER_COLORS.map(color => <label key={color.id} title={color.label} className="relative flex cursor-pointer items-center rounded-full">
       <input type="radio" name="character-color" aria-label={color.label} value={color.id} title={color.label}
         checked={colorOf(value).id === color.id} disabled={disabled} onChange={() => onChange(color.id)}

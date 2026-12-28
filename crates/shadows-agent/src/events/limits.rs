@@ -21,7 +21,29 @@ pub struct AccountLimits {
     pub observed_at: String,
 }
 
+/// A usage limit that cut a turn.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct LimitCut {
+    /// When the account may work again, in Unix seconds; null when nothing said.
+    #[schema(required)]
+    pub resets_at: Option<i64>,
+    /// The provider gave this time for this cut; false when it is an estimate.
+    pub reported: bool,
+    /// The account that was cut; null when it is unknown.
+    #[schema(required)]
+    pub account: Option<crate::AccountKey>,
+}
+
 impl AccountLimits {
+    /// When the limit that refused the turn resets: `resetsAt` of a report whose
+    /// `status` is `rejected`. A warning refuses nothing and answers none.
+    pub fn rejected_until(rate_limit: &Value) -> Option<i64> {
+        if rate_limit.get("status")?.as_str()? != "rejected" {
+            return None;
+        }
+        rate_limit.get("resetsAt")?.as_i64()
+    }
+
     /// Reads Claude's rate-limit report (`_meta["_claude/rateLimit"]` on a
     /// `usage_update`): `unifiedWindows.five_hour` and `.seven_day`, each
     /// `{ utilization, resetsAt }`. `None` when neither window is present, so a
@@ -65,5 +87,17 @@ mod tests {
     fn a_report_without_windows_is_no_limits_rather_than_zero() {
         assert!(AccountLimits::from_report(&json!({ "status": "allowed" }), "t").is_none());
         assert!(AccountLimits::from_report(&json!({ "unifiedWindows": {} }), "t").is_none());
+    }
+    #[test]
+    fn only_a_rejected_report_gives_a_reset() {
+        let until = |status: &str| {
+            AccountLimits::rejected_until(&json!({"status": status, "resetsAt": 1_795_479_600}))
+        };
+        assert_eq!(until("rejected"), Some(1_795_479_600));
+        assert_eq!(until("allowed_warning"), None);
+        assert_eq!(
+            AccountLimits::rejected_until(&json!({"status": "rejected"})),
+            None
+        );
     }
 }

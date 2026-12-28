@@ -176,13 +176,6 @@ it('replayed_events_reconcile_the_state_once', async () => {
   expect(stateReads(a)).toBe(before + 1)
 })
 
-it('the_workspace_links_to_the_state', async () => {
-  const a = app = await startApp('/projects/p1/workspace', answers())
-  await until(() => [...a.container.querySelectorAll('a')].some(link => link.textContent === 'State'))
-  const link = [...a.container.querySelectorAll('a')].find(item => item.textContent === 'State')!
-  expect(link.getAttribute('href')!.endsWith('/projects/p1/state')).toBe(true)
-})
-
 it('the_overview_shows_the_unique_task_total_and_the_outcomes_with_roadmap_links', async () => {
   const a = app = await open('/projects/p1/state', () => stateOf({
     task_totals: { total: 3, done: 0, started: 1, not_started: 2 },

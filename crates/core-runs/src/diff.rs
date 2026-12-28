@@ -13,9 +13,9 @@ impl Runs {
     /// Reads a path inside the attempt's writes from its accepted commit.
     pub async fn file(&self, attempt: &AttemptId, path: &str) -> Result<AttemptFile, RunsError> {
         let attempt = self.inner.store.get(attempt).await?;
-        let commit = attempt.commit.ok_or(RunsError::NotFound)?;
+        let commit = attempt.commit.clone().ok_or(RunsError::NotFound)?;
         let path = path.trim().replace('\\', "/");
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.attempt_folder(&attempt).await?);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         let writes = self.inner.store.writes(&attempt.id).await?;
         let matcher = Scope::new(&writes).map_err(RunsError::BadScope)?;
@@ -65,10 +65,10 @@ impl Runs {
     /// for an attempt with no commit. A binary file counts no lines.
     pub async fn diff(&self, attempt: &AttemptId) -> Result<Vec<FileDiff>, RunsError> {
         let attempt = self.inner.store.get(attempt).await?;
-        let Some(commit) = attempt.commit else {
+        let Some(commit) = attempt.commit.clone() else {
             return Ok(Vec::new());
         };
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.attempt_folder(&attempt).await?);
         let numstat = git
             .run(&[
                 "show",

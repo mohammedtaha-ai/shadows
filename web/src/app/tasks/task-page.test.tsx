@@ -886,7 +886,7 @@ describe('the task page delivery links', () => {
     await until(() => a.text().includes('db/users.sql'))
     expect(a.text()).not.toContain('web/login.tsx')
     const hrefs = [...a.container.querySelectorAll('a')].map((l) => [l.textContent, l.getAttribute('href')])
-    expect(hrefs).toContainEqual(['Database', '/projects/p1/workspace?view=map&part=pa'])
+    expect(hrefs).toContainEqual(['Database', '/projects/p1/galaxy?view=2d&in=part%3Apa&node=part%3Apa'])
     expect(hrefs).toContainEqual(['People sign in', '/projects/p1/workspace?view=roadmap&outcome=o1'])
     expect(a.text()).toContain('unmapped')
   })

@@ -29,6 +29,8 @@ utoipa = { workspace = true }
 uuid = { workspace = true }
 lol_html = "2.7"
 cssparser = "0.36"
+# Any CSS colour, its luminance included. MIT or Apache-2.0.
+csscolorparser = "0.8"
 quick-xml = "0.41"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 base64 = "0.22"

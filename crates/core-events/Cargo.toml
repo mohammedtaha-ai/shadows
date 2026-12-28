@@ -21,6 +21,7 @@ core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
 core-threads = { path = "../core-threads" }
 core-turns = { path = "../core-turns" }
+project-environment = { path = "../project-environment" }
 serde = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }

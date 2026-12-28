@@ -61,6 +61,8 @@ pub(crate) enum RecheckCause {
     Mark(u32),
     /// The person (both none), a Planner's thread or an external agent's grant asked for it.
     Asked(Option<core_threads::ThreadId>, Option<GrantId>),
+    /// The plan's branch took in its base's newest commits.
+    Branch,
 }
 
 /// Journals `kind` (RecheckStarted or RecheckFinished) for batch `id`, identifiers only.
@@ -107,6 +109,28 @@ impl RunsStore {
         asker: Option<core_threads::ThreadId>,
         asker_grant: Option<GrantId>,
     ) -> Result<(Option<String>, bool), RunsError> {
+        let cause = RecheckCause::Asked(asker, asker_grant);
+        self.begin_recheck(command, plan, plans, cause).await
+    }
+
+    /// `ask_recheck` for a branch that took in its base.
+    pub async fn recheck_place(
+        &self,
+        command: core_db::CommandContext,
+        plan: Plan,
+        plans: Vec<PlanId>,
+    ) -> Result<(Option<String>, bool), RunsError> {
+        self.begin_recheck(command, plan, plans, RecheckCause::Branch)
+            .await
+    }
+
+    async fn begin_recheck(
+        &self,
+        command: core_db::CommandContext,
+        plan: Plan,
+        plans: Vec<PlanId>,
+        cause: RecheckCause,
+    ) -> Result<(Option<String>, bool), RunsError> {
         const SCOPE: &str = "run.recheck";
         self.storage
             .write_txn_as(move |conn| {
@@ -122,14 +146,9 @@ impl RunsStore {
                     if let Some(recorded) = seen {
                         return Ok((Some(recorded).filter(|id| !id.is_empty()), false));
                     }
-                    let id = Self::begin_recheck_in(
-                        conn,
-                        &plan,
-                        &plans,
-                        RecheckCause::Asked(asker, asker_grant),
-                        &command.command_id,
-                    )
-                    .await?;
+                    let id =
+                        Self::begin_recheck_in(conn, &plan, &plans, cause, &command.command_id)
+                            .await?;
                     let target = id.clone().unwrap_or_default();
                     let ts = Storage::now();
                     core_db::CommandContext::record_command(
@@ -158,6 +177,7 @@ impl RunsStore {
         let (cause_task, asked, asker, asker_grant) = match cause {
             RecheckCause::Mark(task) => (Some(task), false, None, None),
             RecheckCause::Asked(asker, grant) => (None, true, asker, grant),
+            RecheckCause::Branch => (None, false, None, None),
         };
         let superseded = Self::superseded_in(conn, plans).await?;
         // Every done task of the project, in any plan and version: a done task is in the
@@ -282,6 +302,76 @@ impl RunsStore {
         }
         recheck_event_in(conn, "RecheckStarted", &id, &now).await?;
         Ok(Some(id))
+    }
+
+    /// The plan batch `id` was begun for.
+    pub async fn recheck_plan(&self, id: &str) -> Result<PlanId, RunsError> {
+        let plan: String = sqlx::query_scalar("SELECT plan_id FROM run_rechecks WHERE id=?")
+            .bind(id)
+            .fetch_one(self.storage.reader())
+            .await?;
+        Ok(PlanId::from_recorded(plan))
+    }
+
+    /// The newest batch of the place's plan since it was opened: whether it ended, and how many
+    /// of its checks did not pass. A contract that could not be read judges nothing.
+    pub(crate) async fn plan_recheck(
+        &self,
+        place: &super::places::Place,
+    ) -> Result<Option<(bool, u32)>, RunsError> {
+        Ok(sqlx::query_as(
+            "SELECT b.finished_at IS NOT NULL,
+               (SELECT COUNT(*) FROM run_recheck_results r WHERE r.recheck_id=b.id
+                  AND COALESCE(r.outcome,'') <> 'passed'
+                  AND NOT (r.check_id='contract' AND COALESCE(r.outcome,'') = 'not_run'))
+             FROM run_rechecks b WHERE b.plan_id=? AND b.created_at>=?
+             ORDER BY b.created_at DESC, b.id DESC LIMIT 1",
+        )
+        .bind(&place.plan_id)
+        .bind(&place.created_at)
+        .fetch_optional(self.storage.reader())
+        .await?)
+    }
+
+    /// Whether the plan's newest batch ran at `head`.
+    pub(crate) async fn rechecked_at(
+        &self,
+        place: &super::places::Place,
+        head: &str,
+    ) -> Result<bool, RunsError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM run_recheck_results WHERE head=? AND recheck_id=
+               (SELECT id FROM run_rechecks WHERE plan_id=? AND finished_at IS NOT NULL
+                ORDER BY created_at DESC, id DESC LIMIT 1))",
+        )
+        .bind(head)
+        .bind(&place.plan_id)
+        .fetch_one(self.storage.reader())
+        .await?)
+    }
+
+    /// Takes the rows of `attempts` off batch `id`.
+    pub async fn drop_recheck_rows(
+        &self,
+        id: &str,
+        attempts: Vec<String>,
+    ) -> Result<(), RunsError> {
+        let (id, attempts) = (id.to_string(), serde_json::to_string(&attempts)?);
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "DELETE FROM run_recheck_results WHERE recheck_id=? AND finished_at IS NULL
+                         AND attempt_id IN (SELECT value FROM json_each(?))",
+                    )
+                    .bind(id)
+                    .bind(attempts)
+                    .execute(&mut *conn)
+                    .await?;
+                    Ok(())
+                })
+            })
+            .await
     }
 
     pub async fn recheck_batch(&self, id: &str) -> Result<Batch, RunsError> {

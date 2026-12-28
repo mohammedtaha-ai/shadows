@@ -49,6 +49,16 @@ impl From<RunsError> for RunFailure {
     }
 }
 
+/// For a route that is not about runs and asked Runs one thing: a refusal is its text.
+impl From<RunsError> for Failure {
+    fn from(error: RunsError) -> Self {
+        match RunFailure::from(error) {
+            RunFailure::Other(failure) => failure,
+            RunFailure::Refused(refusal) => StorageError::Unavailable(refusal.reason).into(),
+        }
+    }
+}
+
 impl axum::response::IntoResponse for RunFailure {
     fn into_response(self) -> axum::response::Response {
         match self {

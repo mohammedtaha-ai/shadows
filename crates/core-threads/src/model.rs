@@ -80,7 +80,7 @@ pub struct DesignScreenRef {
     pub revision: i64,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct OfferedScreen {
     pub id: String,
     pub revision: i64,
@@ -164,7 +164,8 @@ pub struct PlanningThread {
 pub struct TurnContext {
     pub design_origin: Option<DesignOrigin>,
     pub profile: Option<String>,
-    /// The owning project's directory; `None` when no directory is recorded.
+    /// The owning project's directory, or the worktree an executor was given; `None` when no
+    /// directory is recorded.
     pub project_directory: Option<PathBuf>,
     /// The harness session this thread's turns continue, once one of them
     /// has reached its turn-end. `None` means the next turn starts a session.
@@ -270,6 +271,8 @@ pub enum ThreadEntryKind {
     /// A vision proposal's immutable card.
     VisionProposal,
     MapProposal,
+    /// A project structure proposal's card.
+    StructureProposal,
     /// A roadmap proposal's immutable card.
     RoadmapProposal,
     /// A project decision revision as the Planner proposed it.
@@ -304,6 +307,7 @@ impl ThreadEntryKind {
             Self::PlanApproved => "PlanApproved",
             Self::VisionProposal => "VisionProposal",
             Self::MapProposal => "MapProposal",
+            Self::StructureProposal => "StructureProposal",
             Self::RoadmapProposal => "RoadmapProposal",
             Self::DecisionProposal => "DecisionProposal",
             Self::PersonQuestion => "PersonQuestion",
@@ -331,6 +335,7 @@ impl ThreadEntryKind {
             Self::PlanApproved,
             Self::VisionProposal,
             Self::MapProposal,
+            Self::StructureProposal,
             Self::RoadmapProposal,
             Self::DecisionProposal,
             Self::PersonQuestion,

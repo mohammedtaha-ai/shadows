@@ -12,7 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-axum = { workspace = true, features = ["multipart"] }
+axum = { workspace = true, features = ["multipart", "ws"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 shadows-core = { path = "../shadows-core" }
@@ -24,7 +24,6 @@ utoipa = { workspace = true }
 utoipa-axum = { workspace = true }
 
 [dev-dependencies]
-shadows-agent = { path = "../shadows-agent" }
 shadows-core = { path = "../shadows-core", features = ["test-support"] }
 tempfile = { workspace = true }
 tower = { workspace = true }

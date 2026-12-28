@@ -114,16 +114,16 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     : { name: null, aylul_calls_me: null, language: null, theme: 'system', updated_at: null }
   let instructions = o.instructions ?? null
   let standards: EffectiveStandards = {
-    base: { version: 3,
+    base: { version: 3, structure: { id: 'full', name: 'Full', number: 3 },
       parts: [
-        { name: 'backend', owns: 'All logic.', presence: 'required', layers: [
+        { name: 'backend', owns: 'All logic.', presence: 'required', holds: [], layerless: false, layers: [
           { id: 'domain', role: 'Business rules', required: true, may_use: [] },
           { id: 'application', role: 'Use cases', required: true, may_use: [{ part_kind: null, layer: 'domain' }] },
         ] },
-        { name: 'database', owns: 'Schema and storage.', presence: 'required', layers: [] },
-        { name: 'api', owns: 'Versioned API.', presence: 'waivable', layers: [] },
-        { name: 'frontend', owns: 'The interface only.', presence: 'waivable', layers: [] },
-        { name: 'integration', owns: 'Outside services.', presence: 'optional', layers: [] },
+        { name: 'database', owns: 'Schema and storage.', presence: 'required', holds: ['table'], layerless: false, layers: [] },
+        { name: 'api', owns: 'Versioned API.', presence: 'waivable', holds: [], layerless: false, layers: [] },
+        { name: 'frontend', owns: 'The interface only.', presence: 'waivable', holds: ['screen'], layerless: false, layers: [] },
+        { name: 'integration', owns: 'Outside services.', presence: 'optional', holds: [], layerless: false, layers: [] },
       ],
       rules: [
         { id: 'S1', text: 'Each service owns its tables.', parts: ['backend', 'database'] },
@@ -165,6 +165,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'PUT /api/aylul/providers/p': saveFakeProvider,
     'POST /api/aylul/providers/fixture-provider/test': { ok: true, listed: false, models: [] },
     'GET /api/harnesses': o.harnesses ?? [claudeHarness, codexHarness],
+    'GET /api/role-models': { general: { planner: null, designer: null, executor: null }, project: null },
     'GET /api/harnesses/claude-code/catalog': {
       harness: 'claude-code',
       models: [
@@ -179,6 +180,8 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/threads/t1/anchor': { anchor: null },
     'GET /api/projects/p1/agreements': [],
     'GET /api/projects/p1/standards': () => Response.json(standards),
+    'GET /api/projects/p1/intake': () => Response.json({ state: 'known', why: null, size: { files: 0, code_files: 0, bytes: 0, languages: [] },
+      area_count: 0, estimated_tokens: 0, reader: null, areas: [], thread_id: null, report: null, choice: null, left: null }),
     'GET /api/projects/p1/stage': () => Response.json({
       stage: 'idea', missing: [], drift: [], map_revision: 1,
     }),
@@ -281,7 +284,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       purpose: [], users: [], goals: [], boundaries: [], technical_direction: [],
     } },
     'GET /api/projects/p1/vision-proposals': [],
-    'GET /api/projects/p1/waiting': { items: [], answered: [] },
+    'GET /api/projects/p1/waiting': { items: [], answered: [], work: [] },
     'GET /api/projects/p1/map-proposals': [],
     'GET /api/projects/p1/roadmap-proposals': [],
     'GET /api/external-connections': [],

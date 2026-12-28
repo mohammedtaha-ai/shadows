@@ -1,3 +1,4 @@
+import { word } from '@/i18n'
 import { queryOptions } from '@tanstack/react-query'
 import { retryLost } from './error'
 import type { components } from './schema'
@@ -29,5 +30,5 @@ export type RoleAppearance = {
 /** Retain the saved ID for a historical role that the catalog no longer lists. */
 export function roleAppearance(catalog: RoleCatalog | undefined, role: string, fallbackLabel = role): RoleAppearance {
   const metadata = catalog?.roles.find(entry => entry.id === role)
-  return { role, label: metadata?.label ?? fallbackLabel, iconKey: metadata?.icon_key, tone: metadata?.tone }
+  return { role, label: word(metadata?.label ?? fallbackLabel), iconKey: metadata?.icon_key, tone: metadata?.tone }
 }

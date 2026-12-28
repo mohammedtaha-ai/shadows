@@ -21,6 +21,7 @@ use super::live::{Live, LiveMap, Slot};
 use super::offers::Offers;
 use super::setup::Setups;
 use core_threads::ThreadId;
+use shadows_agent::assistant::AssistantProgram;
 use shadows_agent::{
     choices::Offered, claude::ClaudeAdapter, codex::CodexProgram, connection::ManagedConnection,
     events::HarnessEvent,
@@ -39,6 +40,8 @@ pub struct SessionsConfig {
     /// AYLUL's profile; `None` when the daemon has no `aylul` section.
     pub aylul: Option<AylulConfig>,
     pub codex: Option<Arc<CodexProgram>>,
+    /// The program that holds Shadows' own assistant engine.
+    pub assistant: AssistantProgram,
 }
 
 impl Default for SessionsConfig {
@@ -52,6 +55,10 @@ impl Default for SessionsConfig {
             mcp_url: None,
             aylul: None,
             codex: None,
+            // The daemon's own program; a test names the one it built.
+            assistant: AssistantProgram(
+                std::env::current_exe().unwrap_or_else(|_| "shadows".into()),
+            ),
         }
     }
 }
@@ -99,9 +106,13 @@ pub enum LeaseError {
 pub struct OpenSession {
     pub session_id: String,
     pub aylul_usage: Option<super::AylulUsageSnapshot>,
+    /// The saved provider a Claude Code session runs on instead of the CLI's account.
+    pub(super) provider: Option<String>,
     pub how: &'static str,
     pub(super) connection: ManagedConnection,
     pub(super) generation: u64,
+    /// The account the session was opened under; `None` when it is unknown.
+    pub account: Option<shadows_agent::AccountKey>,
 }
 
 impl OpenSession {
@@ -122,7 +133,12 @@ pub(super) struct Sessions {
     pub(super) tasks: Arc<super::tasks::Tasks>,
     pub(super) generations: AtomicU64,
     pub(super) setups: Setups,
+    pub(super) routes: super::route::Routes,
+    pub(super) passes: super::relay::Passes,
     pub(super) codex_check: super::codex_check::CodexCheck,
+    /// Accounts a test signed the CLIs in to, answered instead of asking them.
+    #[cfg(feature = "test-support")]
+    pub(super) signed_in: std::sync::Mutex<HashMap<String, Option<shadows_agent::AccountKey>>>,
     /// Adapter processes this Sessions has spawned, counted just before each spawn.
     #[cfg(feature = "test-support")]
     pub(super) spawned: std::sync::atomic::AtomicUsize,
@@ -137,12 +153,17 @@ impl Sessions {
         owners: crate::AylulOwners,
         instructions: core_instructions::Instructions,
         grants: core_grants::Grants,
-        projects: core_projects::Projects,
     ) -> Arc<Self> {
         let period = (config.idle_after / 4)
             .min(Duration::from_secs(60))
             .max(Duration::from_millis(1));
         let extensions = owners.extensions.clone();
+        let add_ons = crate::add_ons::AddOns {
+            extensions: extensions.clone(),
+            environment: owners.environment.clone(),
+            data: config.catalog_root.clone(),
+            browser: super::desktop_browser::DesktopBrowser::default(),
+        };
         let sessions = Arc::new(Self {
             owners,
             homes: super::profile_home::Homes::default(),
@@ -151,9 +172,9 @@ impl Sessions {
                 instructions,
                 config.mcp_url.clone(),
                 grants,
-                projects,
                 extensions,
                 config.aylul.as_ref().map(|a| a.home_root.clone()),
+                add_ons,
             ),
             adapter,
             storage,
@@ -163,7 +184,11 @@ impl Sessions {
             commands: Arc::new(Commands::new()),
             tasks: Arc::new(super::tasks::Tasks::new()),
             generations: AtomicU64::new(0),
+            routes: super::route::Routes::default(),
+            passes: super::relay::Passes::default(),
             codex_check: super::codex_check::CodexCheck::default(),
+            #[cfg(feature = "test-support")]
+            signed_in: std::sync::Mutex::default(),
             #[cfg(feature = "test-support")]
             spawned: std::sync::atomic::AtomicUsize::new(0),
         });
@@ -208,6 +233,7 @@ impl Sessions {
         self.offers.forget(thread);
         self.commands.forget(thread);
         self.tasks.forget(thread);
+        self.passes.revoke(thread);
         self.setups.forget(thread).await;
     }
 

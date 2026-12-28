@@ -116,7 +116,7 @@ impl DesignStore {
         Self::list_vision_proposals_in(&mut txn, project).await
     }
 
-    pub(super) async fn list_vision_proposals_in(
+    pub(crate) async fn list_vision_proposals_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<Vec<VisionProposal>, DesignError> {

@@ -1,25 +1,35 @@
 //! One job: a project's code on disk — the `Codebase` service. It walks
-//! a project's folder into SQLite, keeps it current while the project is
-//! active, runs the language servers its files want, and answers its
+//! a project's folder into SQLite, with what each file defines, keeps it current while the
+//! project is active, runs the language servers its files want, and answers its
 //! questions through them.
 //!
 //! `model` holds the types, `store` the queries, `scan` the walk and the
 //! indexing of one file, `scope` who may read what, `watch` one active
 //! project's worker, `active` which projects have one, `links` the links as
 //! commands, `inventory` the paged file list, `inputs` the real-path check
-//! of a project path, `lsp` the language servers.
+//! of a project path, `symbols` the questions the symbol index answers, `imports`
+//! which file uses which, by its imports (`resolve` finds the file a name stands
+//! for, with the project's own `settings`), `size` how much there is and its areas, `lsp`
+//! the language servers.
 
 mod active;
+mod branch;
 mod content;
+mod imports;
 mod inputs;
 mod inventory;
 mod links;
 mod lsp;
 mod model;
+mod resolve;
 mod scan;
 mod scope;
+mod settings;
+mod size;
 mod source;
 mod store;
+mod symbols;
+
 mod watch;
 
 use std::path::PathBuf;
@@ -27,12 +37,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use active::ActiveHold;
+pub use branch::Worktree;
 pub use model::{
-    AddedServer, CodebaseConfig, IndexState, InventoryEntry, InventoryKind, InventoryPage,
-    InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion, ProjectLink,
-    ProjectStatus, ServerState, ServerStatus, Skipped,
+    AddedServer, CodeSymbol, CodebaseConfig, FileUse, FolderUse, Imports, IndexState,
+    InventoryEntry, InventoryKind, InventoryPage, InventoryQuery, InventoryState, LspAnswer,
+    LspOperation, LspQuestion, ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped,
+    Survey, SurveyFolder, SymbolHits, SymbolMatch, SymbolQuery, TextImports,
 };
 pub use scope::Asker;
+pub use size::{CodeArea, CodeSize, LanguageCount};
+pub use source::SourcePage;
 
 mod error;
 pub use error::CodebaseError;

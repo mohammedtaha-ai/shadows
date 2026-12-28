@@ -1,3 +1,5 @@
+import { tr, word } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Circle, FileCode2, FilePenLine, X } from 'lucide-react'
@@ -26,8 +28,8 @@ export function InspectPanel({
 
   return (
     <aside
-      aria-label={`T${task.number}`}
-      className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
+      aria-label={taskLabel(task.number)}
+      className="flex w-80 shrink-0 flex-col overflow-y-auto border-s border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
     >
       <header className="mb-3 flex items-start justify-between gap-2 border-b border-border/50 pb-2.5">
         <div className="min-w-0">
@@ -35,7 +37,7 @@ export function InspectPanel({
             dir="auto"
             className="inline-block rounded bg-accent-line/15 px-1.5 py-0.5 font-mono text-2xs font-semibold text-accent-line"
           >
-            T{task.number}
+            {taskLabel(task.number)}
           </span>
           <h2 dir="auto" className="mt-1 font-semibold leading-snug">
             {task.title}
@@ -44,7 +46,7 @@ export function InspectPanel({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close"
+          aria-label={tr('workflows.close')}
           onClick={onClose}
           className="rounded-full hover:bg-sidebar-accent"
         >
@@ -56,22 +58,22 @@ export function InspectPanel({
         params={{ projectId: plan.project_id, workflowId: plan.id, version: String(plan.version), task: String(task.number) }}
         className="mb-3 inline-block text-xs text-accent-line hover:underline"
       >
-        Open task
+        {tr('workflows.openTask')}
       </Link>
-      <Section name="Goal">
+      <Section name={tr('tasks.goal')}>
         <p dir="auto" className="text-muted-foreground leading-relaxed">
           {task.goal}
         </p>
       </Section>
       <BindingEditor key={`${plan.id}:${task.number}`} plan={plan} task={task.number} />
-      <Section name="Reads" badge={task.reads.length}>
+      <Section name={tr('tasks.readsList')} badge={task.reads.length}>
         <Paths paths={task.reads} kind="read" />
       </Section>
-      <Section name="Writes" badge={task.writes.length}>
+      <Section name={tr('tasks.writesList')} badge={task.writes.length}>
         <Paths paths={task.writes} kind="write" />
       </Section>
       {pins.length > 0 && (
-        <Section name="Tables and screens" badge={pins.length}>
+        <Section name={tr('tasks.elementsList')} badge={pins.length}>
           <ul className="space-y-1.5">
             {pins.map((pin, index) => (
               <li key={`${pin.id}:${index}`} dir="auto" className="text-xs text-secondary-foreground">
@@ -81,10 +83,10 @@ export function InspectPanel({
           </ul>
         </Section>
       )}
-      <Section name="Acceptance" badge={task.acceptance.length}>
+      <Section name={tr('tasks.acceptance2')} badge={task.acceptance.length}>
         {task.acceptance.length > 0 && (
           <Planned
-            title="Acceptance progress"
+            title={tr('workflows.acceptanceProgress')}
             reason='Planned: docs/core/future.md, "Acceptance ticks"'
             className="mb-2.5"
           >
@@ -112,7 +114,7 @@ export function InspectPanel({
                   </span>
                   {after.length > 0 && (
                     <span dir="auto" className="mt-1 block text-2xs text-warning italic">
-                      waits for {after.join(', ')}
+                      {tr('workflows.waitsFor2', { after: after.join(', ') })}
                     </span>
                   )}
                 </span>
@@ -126,7 +128,7 @@ export function InspectPanel({
 }
 
 function pinLine(pin: ElementPin, name: string | undefined): string {
-  return `${pin.id} r${pin.revision}${name ? ` · ${name}` : ''} · ${pin.action} · ${pin.file}${pin.symbol_id ? ` · ${pin.symbol_id}` : ''}`
+  return `${pin.id} r${pin.revision}${name ? ` · ${name}` : ''} · ${word(pin.action)} · ${pin.file}${pin.symbol_id ? ` · ${pin.symbol_id}` : ''}`
 }
 
 function Section({ name, badge, children }: { name: string; badge?: number; children: ReactNode }) {
@@ -144,7 +146,7 @@ function Section({ name, badge, children }: { name: string; badge?: number; chil
 }
 
 function Paths({ paths, kind }: { paths: string[]; kind: 'read' | 'write' }) {
-  if (paths.length === 0) return <p className="text-xs text-faint-foreground">None</p>
+  if (paths.length === 0) return <p className="text-xs text-faint-foreground">{tr('workflows.none')}</p>
   const Icon = kind === 'read' ? FileCode2 : FilePenLine
   return (
     <ul className="space-y-1.5">

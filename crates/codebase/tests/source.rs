@@ -35,16 +35,16 @@ async fn no_server_still_reads_source() {
     let (_, code, p, _db) = project_on(dir.path()).await;
     write(dir.path(), "shared.unknown", "theme\nمرحبا\nback");
     let result = code.read_source(&p, "shared.unknown", 2, 1).await.unwrap();
-    assert_eq!(result["text"], "مرحبا\n");
-    assert_eq!(result["truncated"], true);
+    assert_eq!(result.text, "مرحبا\n");
+    assert!(result.truncated);
     write(dir.path(), "shared.unknown", "theme\nchanged");
     let next = code.read_source(&p, "shared.unknown", 2, 1).await.unwrap();
-    assert_ne!(result["digest"], next["digest"]);
-    assert_eq!(next["truncated"], false);
+    assert_ne!(result.digest, next.digest);
+    assert!(!next.truncated);
     write(dir.path(), "large", &"✨".repeat(20000));
     let r = code.read_source(&p, "large", 1, 10).await.unwrap();
-    assert!(r["text"].as_str().unwrap().len() <= 32768);
-    assert_eq!(r["truncated"], true);
+    assert!(r.text.len() <= 32768);
+    assert!(r.truncated);
     write(dir.path(), ".ignore", "hidden\n");
     for path in [".env", "node_modules/a", "hidden", "cert.pem", "binary"] {
         write(dir.path(), path, "a\0");

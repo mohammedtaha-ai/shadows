@@ -93,7 +93,7 @@ export class StreamConnection {
   }
 
   /** Drops the connection and tells every key, which reconnects from its own cursor. */
-  private broken() {
+  broken() {
     const slots = this.slots
     this.slots = new Map()
     this.disconnect()
@@ -179,30 +179,39 @@ export class StreamConnection {
 export type ToWorker =
   | { type: 'subscribe'; key: string; kind: Kind; id: string; after: number }
   | { type: 'unsubscribe'; key: string }
-  | { type: 'alive' }
   | { type: 'bye' }
+  /** The tab holds this Web Lock for as long as it lives. */
+  | { type: 'held'; lock: string }
 export type FromWorker =
   | { type: 'frame'; key: string; event: string; data: string }
   | { type: 'error'; key: string }
   | { type: 'alive' }
-
-const ALIVE_MS = 10_000
-/** A tab silent this long is dropped by the worker. */
-export const TAB_SILENCE_MS = 30_000
+  /** The worker could not start, and never will for this tab. */
+  | { type: 'failed' }
 
 const keyOf = (kind: Kind, id: string) => JSON.stringify([kind, id])
 
 /** A tab's side of the worker: each key hears its frames as an EventSource would. */
 export class PortClient {
   private keys = new Map<string, Map<object, EventTarget>>()
-  private beat?: ReturnType<typeof setInterval>
   private watchdog?: ReturnType<typeof setTimeout>
 
   private readonly port: MessagePort
 
-  constructor(port: MessagePort) {
+  private readonly onFailed?: () => void
+  private leave = () => {}
+
+  constructor(port: MessagePort, onFailed?: () => void) {
     this.port = port
+    this.onFailed = onFailed
     port.onmessage = (event: MessageEvent<FromWorker>) => this.receive(event.data)
+    // The browser frees the lock however this page ends, a crash included; the worker waits for it.
+    const lock = `shadows-tab-${crypto.randomUUID()}`
+    const left = new Promise<void>(resolve => { this.leave = resolve })
+    navigator.locks.request(lock, () => {
+      this.send({ type: 'held', lock })
+      return left
+    }).catch(() => this.onFailed?.())
   }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {
@@ -218,7 +227,7 @@ export class PortClient {
       holders = new Map()
       this.keys.set(key, holders)
       this.send({ type: 'subscribe', key, kind, id, after })
-      this.start()
+      if (this.keys.size === 1) this.arm()
     }
     const held = holders
     held.set(token, listener)
@@ -230,10 +239,11 @@ export class PortClient {
     })
   }
 
-  /** Releases every view of this tab at once, as when the page goes away. */
+  /** Releases every view of this tab at once, as when the page goes away. The keys are
+   * remembered, so `fail` can tell them if the page comes back. */
   bye(): void {
     this.send({ type: 'bye' })
-    this.keys = new Map()
+    this.leave()
     this.stop()
   }
 
@@ -250,16 +260,8 @@ export class PortClient {
     try { this.port.postMessage(message) } catch { /* a closed port is found by the watchdog */ }
   }
 
-  private start() {
-    if (this.beat) return
-    this.beat = setInterval(() => this.send({ type: 'alive' }), ALIVE_MS)
-    this.arm()
-  }
-
   private stop() {
-    clearInterval(this.beat)
     clearTimeout(this.watchdog)
-    this.beat = undefined
   }
 
   /** Nothing from the worker for 45 s counts as a broken connection. */
@@ -269,6 +271,7 @@ export class PortClient {
   }
 
   private receive(message: FromWorker) {
+    if (message?.type === 'failed') return this.onFailed?.()
     if (!message || this.keys.size === 0) return
     this.arm()
     if (message.type === 'alive') return

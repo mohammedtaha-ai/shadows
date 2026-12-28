@@ -28,6 +28,26 @@ pub struct AttemptBrief {
     pub consumers_more: bool,
 }
 
+impl AttemptBrief {
+    /// The brief as its executor reads it: each mockup is its summary and the names of its
+    /// readable files, without the checksums the stored manifest holds.
+    pub fn for_agent(&self) -> Result<serde_json::Value, RunsError> {
+        let mut brief = serde_json::to_value(self).map_err(core_db::StorageError::from)?;
+        if let Some(mockups) = brief.pointer_mut("/context/mockup_revisions") {
+            let mut digests = Vec::new();
+            for mockup in &self.context.mockup_revisions {
+                let mut digest =
+                    serde_json::to_value(mockup.digest()).map_err(core_db::StorageError::from)?;
+                digest["mockup_id"] = mockup.mockup_id.clone().into();
+                digest["screen_id"] = mockup.screen_id.clone().into();
+                digests.push(digest);
+            }
+            *mockups = digests.into();
+        }
+        Ok(brief)
+    }
+}
+
 impl Runs {
     pub async fn task_mockup_file(
         &self,
@@ -35,6 +55,7 @@ impl Runs {
         mockup_id: &str,
         revision: i64,
         path: &str,
+        lines: core_plans::FileLines,
     ) -> Result<core_plans::PinnedMockupFile, RunsError> {
         let brief = self.brief_for(grant).await?;
         if brief.attempt.project_id != grant.project_id {
@@ -48,6 +69,7 @@ impl Runs {
                 mockup_id,
                 revision,
                 path,
+                lines,
             )
             .await
             .map_err(RunsError::from_plans)

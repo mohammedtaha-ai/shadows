@@ -43,17 +43,35 @@ impl Catalogs {
     }
 }
 
+impl Catalogs {
+    /// The models of the account the CLI is signed in to, as they were last read.
+    pub(super) async fn account(&self, kind: &str) -> Option<HarnessCatalog> {
+        let cached = self.for_kind(kind).ok()?.cached.lock().await;
+        cached.as_ref().map(|(catalog, _)| catalog.clone())
+    }
+}
+
 impl Harness {
     /// Handoff validation uses only choices already shown to the person.
     pub async fn cached_catalog(&self, kind: &str) -> Option<HarnessCatalog> {
-        self.catalogs
-            .for_kind(kind)
-            .ok()?
-            .cached
-            .lock()
-            .await
-            .as_ref()
-            .map(|(catalog, _)| catalog.clone())
+        let mut catalog = self.catalogs.account(kind).await?;
+        catalog
+            .models
+            .extend(self.provider_models(kind).await.ok()?);
+        Some(catalog)
+    }
+
+    /// What the saved providers offer Claude Code. Their models take no effort here: only some
+    /// know one, and none says so.
+    async fn provider_models(&self, kind: &str) -> Result<Vec<CatalogModel>, HarnessError> {
+        if kind != policy::CLAUDE_CODE {
+            return Ok(Vec::new());
+        }
+        let choices = self.sessions.provider_choices().await?;
+        Ok(choices
+            .into_iter()
+            .map(|model| catalog_model(model, Vec::new()))
+            .collect())
     }
 
     /// Catalogs the Planner can currently use.
@@ -65,7 +83,26 @@ impl Harness {
         [claude, codex].into_iter().filter_map(Result::ok).collect()
     }
 
+    /// The account's models, then each saved provider's. A person with a provider and no
+    /// account still has the provider's.
     pub async fn catalog(&self, kind: &str) -> Result<HarnessCatalog, HarnessError> {
+        let theirs = self.provider_models(kind).await?;
+        let mut catalog = match self.account_catalog(kind).await {
+            Err(error) if theirs.is_empty() => return Err(error),
+            Err(error) => {
+                tracing::warn!(kind, %error, "harness.account_models_unread");
+                HarnessCatalog {
+                    harness: kind.into(),
+                    models: Vec::new(),
+                }
+            }
+            Ok(catalog) => catalog,
+        };
+        catalog.models.extend(theirs);
+        Ok(catalog)
+    }
+
+    async fn account_catalog(&self, kind: &str) -> Result<HarnessCatalog, HarnessError> {
         let probe = self.catalogs.for_kind(kind)?;
         if kind == policy::CODEX && self.sessions.config.codex.is_none() {
             return Err(HarnessError::HarnessUnavailable(kind.into()));
@@ -263,6 +300,7 @@ fn catalog_model(model: Choice, efforts: Vec<Choice>) -> CatalogModel {
         label: model.label,
         description: model.description,
         efforts,
+        provider: model.provider,
     }
 }
 

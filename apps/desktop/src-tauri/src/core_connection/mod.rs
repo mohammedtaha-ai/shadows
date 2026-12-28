@@ -1,5 +1,6 @@
 pub mod config;
 pub mod launch;
+pub mod programs;
 use config::{read_json, write_json, Failure, LaunchConfig};
 use serde::Serialize;
 use std::{
@@ -13,6 +14,8 @@ pub struct ReadyConnection {
     pub origin: String,
     pub configuration_id: String,
     pub runtime_id: String,
+    /// What Core gave this desktop alone, in the launch receipt, to prove a request is its own.
+    pub desktop_token: Option<String>,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,7 +25,13 @@ pub struct ConnectionView {
     pub configuration_id: Option<String>,
     pub origin: Option<String>,
     pub error: Option<String>,
+    /// Core's own last words, when it failed to start.
+    pub detail: Option<String>,
+    /// How many tasks the older Core is building, when this one waits for its restart.
+    pub working: Option<usize>,
 }
+/// How long a start may take before the person is told.
+const START: Duration = Duration::from_secs(30);
 type Notify = Arc<dyn Fn(ConnectionView) + Send + Sync>;
 struct Inner {
     config: Option<LaunchConfig>,
@@ -64,6 +73,8 @@ impl Connection {
             configuration_id: config.as_ref().map(|c| c.configuration_id.clone()),
             origin: None,
             error,
+            detail: None,
+            working: None,
         };
         Arc::new(Self {
             root,
@@ -91,6 +102,9 @@ impl Connection {
     pub fn configured(&self) -> Option<LaunchConfig> {
         self.inner.lock().unwrap().config.clone()
     }
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
     pub fn ready(&self) -> Option<ReadyConnection> {
         self.inner.lock().unwrap().ready.clone()
     }
@@ -110,6 +124,8 @@ impl Connection {
                 configuration_id: Some(config.configuration_id.clone()),
                 origin: None,
                 error: None,
+                detail: None,
+                working: None,
             };
             inner.config = Some(config);
         }
@@ -126,12 +142,25 @@ impl Connection {
             inner.view.state = "starting";
             inner.view.origin = None;
             inner.view.error = None;
+            inner.view.detail = None;
+            inner.view.working = None;
             (inner.epoch, config)
         };
         self.notify();
         Some(result)
     }
     fn finish(&self, epoch: u64, result: Result<ReadyConnection, Failure>) {
+        let (mut detail, mut working) = (None, None);
+        if let (Err(error), Some(config)) = (&result, self.configured()) {
+            match *error {
+                "core_start_failed" | "core_database_newer" => {
+                    let log = launch::log_path(&self.root, &config.configuration_id);
+                    detail = launch::last_words(&log);
+                }
+                "core_updated" => working = launch::tasks_running(&config.origin),
+                _ => {}
+            }
+        }
         {
             let mut inner = self.inner.lock().unwrap();
             if inner.epoch != epoch {
@@ -148,6 +177,8 @@ impl Connection {
                 }
             });
             inner.view.revision += 1;
+            inner.view.detail = detail;
+            inner.view.working = working;
             match result {
                 Ok(ready) => {
                     inner.view.state = "ready";
@@ -181,10 +212,23 @@ impl Connection {
     }
     pub fn retry(&self) -> ConnectionView {
         if let Some((epoch, config)) = self.begin() {
-            let result = launch::ensure_running(&config, &self.root, Duration::from_secs(30));
+            let result = launch::ensure_running(&config, &self.root, START);
             self.finish(epoch, result);
         }
         self.snapshot()
+    }
+    /// Ends the running Core, whatever it is doing, and starts the program that is on disk now.
+    pub fn restart(&self) -> ConnectionView {
+        if let Some((epoch, config)) = self.begin() {
+            let result = launch::stop_running(&config, &self.root)
+                .and_then(|()| launch::ensure_running(&config, &self.root, START));
+            self.finish(epoch, result);
+        }
+        self.snapshot()
+    }
+    pub fn stop_core(&self) -> Result<(), Failure> {
+        self.configured()
+            .map_or(Ok(()), |config| launch::stop_running(&config, &self.root))
     }
 }
 #[cfg(test)]

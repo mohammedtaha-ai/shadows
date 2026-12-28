@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+autotests = false
 
 [lib]
 doctest = false
@@ -27,6 +28,9 @@ core-extensions = { path = "../core-extensions" }
 core-agents = { path = "../core-agents" }
 codebase = { path = "../codebase" }
 code-record = { path = "../code-record" }
+project-environment = { path = "../project-environment" }
+core-intake = { path = "../core-intake" }
+project-intake = { path = "../project-intake" }
 project-state = { path = "../project-state" }
 core-standards = { path = "../core-standards" }
 core-instructions = { path = "../core-instructions" }
@@ -37,6 +41,7 @@ core-db = { path = "../core-db" }
 core-runtime = { path = "../core-runtime" }
 core-secrets = { path = "../core-secrets" }
 core-providers = { path = "../core-providers" }
+core-speech = { path = "../core-speech" }
 anyhow = { workspace = true }
 escargot = { workspace = true, optional = true }
 serde = { workspace = true }
@@ -59,22 +64,22 @@ utoipa = { workspace = true }
 # and `shadows-process`'s `force_termination_failure`. Enabled for
 # `cargo test` only via the self dev-dependency below, and by `shadows`' and
 # `fake-acp`'s own `test-support`; never a default feature.
-test-support = ["core-extensions/test-support", "core-events/test-support", "core-messages/test-support", "core-project-lifecycle/test-support", "core-turns/test-support", "core-plans/test-support", "core-design/test-support", "core-harness/test-support", "core-runs/test-support", "core-operations/test-support", "core-grants/test-support", "core-threads/test-support", "dep:escargot", "shadows-process/test-support", "core-db/test-support", "core-runtime/test-support", "core-secrets/test-support", "core-providers/test-support", "core-projects/test-support", "codebase/test-support", "code-record/test-support"]
+test-support = ["core-extensions/test-support", "core-events/test-support", "core-messages/test-support", "core-project-lifecycle/test-support", "core-turns/test-support", "core-plans/test-support", "core-design/test-support", "core-harness/test-support", "core-runs/test-support", "core-operations/test-support", "core-grants/test-support", "core-threads/test-support", "dep:escargot", "shadows-process/test-support", "core-db/test-support", "core-runtime/test-support", "core-secrets/test-support", "core-providers/test-support", "core-speech/test-support", "core-projects/test-support", "codebase/test-support", "code-record/test-support"]
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-dunce = { workspace = true }
 ignore = { workspace = true }
 notify = { workspace = true }
 sha2 = { workspace = true }
 uuid = { workspace = true }
-yaml-rust2 = { workspace = true }
 axum = { workspace = true }
 tower = { workspace = true }
 shadows-mcp = { path = "../shadows-mcp" }
 tempfile = { workspace = true }
-# `tests/contracts.rs` (spec §14.7): the contracts are YAML, the sources Rust.
-syn = { workspace = true }
 # Enables `test-support` for integration tests (tests/*.rs) without turning
 # it on for `cargo build` or `cargo run`.
 shadows-core = { path = ".", features = ["test-support"] }
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

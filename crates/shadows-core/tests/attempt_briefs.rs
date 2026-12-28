@@ -3,9 +3,7 @@
 //! map or standards move on, and never invented for an attempt that has none.
 //! The executor runs on `fake_acp`, held until a `release` file appears.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

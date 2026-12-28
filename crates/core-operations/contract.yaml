@@ -35,6 +35,8 @@ shapes:
     failure_stage: Option<String>
     failure_reason: Option<String>
     interrupt_reason: Option<String>
+    # The usage limit that cut it, beside its Failed; no status of its own.
+    limit: Option<LimitCut>
     cancel_requested_at: Option<String>
     created_at: String
     started_at: Option<String>
@@ -62,7 +64,7 @@ functions:
     insert_pending_in: Checks Runtime::require_active_in before inserting Pending and its event.
     started_in: Compares Pending and the exact runtime before recording Running.
     completed_in: Compares Running and records Completed with the caller-composed invocation payload.
-    failed_in: Compares Pending or Running and records the supplied stage and reason.
+    failed_in: Compares Pending or Running and records the supplied stage, reason and, when a usage limit cut the turn, that limit (limit_json).
     cancelled_in: Compares Pending or Running; caller must confirm execution ended first.
     request_cancellation_in: Records a request without ending the operation; repeated requests are idempotent.
   transaction_reads:

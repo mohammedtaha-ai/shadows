@@ -25,6 +25,7 @@ async fn extension_routes_round_trip() {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
             },
         )
         .await

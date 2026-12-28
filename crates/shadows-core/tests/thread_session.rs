@@ -133,6 +133,19 @@ impl Fixture {
         )
     }
 
+    async fn last_reply(&self, thread: &ThreadId) -> String {
+        shadows_core::Threads::list_thread_entries_for_test(
+            &self.runtime.storage_for_test(),
+            thread,
+        )
+        .await
+        .unwrap()
+        .into_iter()
+        .rfind(|entry| entry.kind == ThreadEntryKind::AgentMessage)
+        .expect("an agent reply")
+        .body
+    }
+
     async fn recorded(&self, thread: &ThreadId) -> Option<String> {
         shadows_core::Threads::turn_context_for_test(&self.runtime.storage_for_test(), thread)
             .await
@@ -192,6 +205,13 @@ async fn a_first_turn_stopped_by_termination_records_no_session() {
 
     let (how, _) = f.session_of_a_turn(&thread).await;
     assert_eq!(how, "new");
+    // The new session never heard the first message, so its turn carries it.
+    let reply = f.last_reply(&thread).await;
+    assert!(reply.contains("The person: ignore-cancel"), "{reply}");
+    // Told once: the next turn is in a session that knows.
+    f.session_of_a_turn(&thread).await;
+    let reply = f.last_reply(&thread).await;
+    assert!(!reply.contains("The person: ignore-cancel"), "{reply}");
 
     f.sessions.close_all().await.unwrap();
     f.runtime.storage_for_test().close().await.unwrap();

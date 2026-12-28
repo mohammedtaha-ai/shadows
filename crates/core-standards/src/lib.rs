@@ -1,7 +1,13 @@
-//! Project standards: the bundled base with immutable project additions.
+//! Project standards: the library of structures, the version each project uses, and the
+//! project's own additions on top.
 
-mod base;
+mod diff;
+mod exceptions;
+mod file;
+mod library;
 mod model;
+mod proposals;
+mod shipped;
 mod store;
 mod validation;
 
@@ -9,22 +15,32 @@ use core_projects::ProjectId;
 mod error;
 use core_db::{CommandContext, Storage};
 pub use error::StandardsError;
-pub use model::{
-    AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,
-    StandardRule, StandardsAdditions, StandardsAdditionsVersion,
+pub use exceptions::{ExceptionInput, ExceptionState, StructureException};
+pub use library::{
+    NewerVersion, ProjectStructure, Structure, StructureChange, StructureChoice, StructureCreate,
+    StructureName, StructureSave, StructureSummary, StructureUser, StructureVersion, VersionRef,
 };
+pub use model::{
+    AdditionalPart, BaseStandards, EffectiveStandards, Enforce, Held, LayerRef, LayerSpec,
+    PartKind, Presence, StandardRule, StandardsAdditions, StandardsAdditionsVersion,
+    StructureContent, StructureRef,
+};
+pub use proposals::{StructureProposal, StructureProposalStatus, StructurePropose};
 use std::sync::Arc;
 use store::StandardsStore;
 
 #[derive(Clone)]
 pub struct Standards {
     store: StandardsStore,
+    /// Set once the shipped versions are written.
+    shipped: Arc<tokio::sync::OnceCell<()>>,
 }
 
 impl Standards {
     pub fn new(storage: Arc<Storage>) -> Self {
         Self {
             store: StandardsStore::new(storage),
+            shipped: Arc::default(),
         }
     }
 
@@ -40,10 +56,8 @@ impl Standards {
         &self,
         project: &ProjectId,
     ) -> Result<EffectiveStandards, StandardsError> {
-        Ok(EffectiveStandards {
-            base: Self::base().clone(),
-            additions: self.store.current(project).await?,
-        })
+        let mut tx = self.store.storage.reader().begin().await?;
+        Ok(Self::effective_in(&mut tx, project).await?)
     }
 
     pub async fn save_standards_additions(

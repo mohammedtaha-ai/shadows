@@ -258,7 +258,7 @@ impl DesignStore {
         Self::decisions_in(&mut conn, project).await
     }
 
-    pub(super) async fn decisions_in(
+    pub(crate) async fn decisions_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<Vec<DecisionRecord>, DesignError> {

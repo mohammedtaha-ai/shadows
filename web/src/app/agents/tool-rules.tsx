@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
@@ -10,9 +11,9 @@ import { ErrorLine } from '../error-line'
 type Edit = (rules: ToolRuleEntry[]) => ToolRuleEntry[]
 
 const choices = [
-  { rule: 'allow', label: 'Allow', Icon: Check },
-  { rule: 'ask', label: 'Ask before', Icon: Hand },
-  { rule: 'deny', label: 'Block', Icon: Ban },
+  { rule: 'allow', label: tr('agents.allow'), Icon: Check },
+  { rule: 'ask', label: tr('agents.askBefore'), Icon: Hand },
+  { rule: 'deny', label: tr('agents.block'), Icon: Ban },
 ] as const
 
 export function ToolRules({ slug, id }: { slug: string; id: string }) {
@@ -50,27 +51,27 @@ export function ToolRules({ slug, id }: { slug: string; id: string }) {
     if (locked.current || pending) queued.current.push(edit)
     else start(edit)
   }
-  if (state.isPending) return <SkeletonContent label="Loading tools…" />
-  if (state.error) return <div className="space-y-2"><ErrorLine error={state.error} /><Button type="button" variant="outline" disabled={state.isFetching} onClick={() => { void state.refetch() }}>Retry tools</Button></div>
+  if (state.isPending) return <SkeletonContent label={tr('agents.loadingTools')} />
+  if (state.error) return <div className="space-y-2"><ErrorLine error={state.error} /><Button type="button" variant="outline" disabled={state.isFetching} onClick={() => { void state.refetch() }}>{tr('agents.retryTools')}</Button></div>
   const { tools, rules, list_error: listError } = state.data
   const missing = rules.filter(rule => !tools.some(tool => tool.name === rule.tool))
   const setRule = (tool: string, rule: ToolRule) => change(current => [...current.filter(entry => entry.tool !== tool), { tool, rule }])
-  return <div role="group" aria-label="Tool permissions" className="space-y-3 border-t border-border pt-3">
+  return <div role="group" aria-label={tr('agents.toolPermissions')} className="space-y-3 border-t border-border pt-3">
     {listError && <p role="alert" className="text-sm text-destructive">{listError}</p>}
     {mutation.error && <ErrorLine error={mutation.error} />}
-    {pending && <p role="status" className="text-xs text-muted-foreground">Saving…</p>}
-    {tools.length > 0 && <div role="group" aria-label="Set all tools" className="flex flex-wrap items-center gap-2">
-      <span className="text-xs text-muted-foreground">Set all</span>
-      {choices.map(({ rule, label }) => <Button key={rule} type="button" size="xs" variant="outline" disabled={pending} aria-label={`${label} all tools`} onClick={() => change(current => [
+    {pending && <p role="status" className="text-xs text-muted-foreground">{tr('agents.saving')}</p>}
+    {tools.length > 0 && <div role="group" aria-label={tr('agents.setAllTools')} className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted-foreground">{tr('agents.setAll')}</span>
+      {choices.map(({ rule, label }) => <Button key={rule} type="button" size="xs" variant="outline" disabled={pending} aria-label={tr('agents.allTools', { label })} onClick={() => change(current => [
         ...current.filter(entry => !tools.some(tool => tool.name === entry.tool)), ...tools.map(tool => ({ tool: tool.name, rule })),
-      ])}>{rule === 'ask' ? 'Ask' : label}</Button>)}
+      ])}>{rule === 'ask' ? tr('agents.ask') : label}</Button>)}
     </div>}
     {tools.map(tool => {
       const current = rules.find(entry => entry.tool === tool.name)?.rule ?? 'ask'
       return <div key={tool.name} className="space-y-1">
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0 break-words text-sm font-medium">{tool.name}</span>
-          <div role="group" aria-label={`Permission for ${tool.name}`} className="flex shrink-0 gap-1">
+          <div role="group" aria-label={tr('agents.permissionFor', { tool: tool.name })} className="flex shrink-0 gap-1">
             {choices.map(({ rule, label, Icon }) => <Button key={rule} type="button" size="icon-sm" variant={current === rule ? 'secondary' : 'ghost'} disabled={pending} aria-pressed={current === rule} title={`${label} ${tool.name}`} onClick={() => setRule(tool.name, rule)}>
               <Icon aria-hidden="true" /><span className="sr-only">{label} {tool.name}</span>
             </Button>)}
@@ -79,14 +80,14 @@ export function ToolRules({ slug, id }: { slug: string; id: string }) {
         {tool.description && <p className="break-words text-xs text-muted-foreground">{tool.description}</p>}
       </div>
     })}
-    {tools.length === 0 && !listError && <p className="text-xs text-muted-foreground">No tools offered by the server.</p>}
+    {tools.length === 0 && !listError && <p className="text-xs text-muted-foreground">{tr('agents.noToolsOfferedByTheServer')}</p>}
     {missing.length > 0 && <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">{listError ? 'Saved rules' : 'No longer offered by the server'}</p>
+      <p className="text-xs text-muted-foreground">{listError ? tr('agents.savedRules') : tr('agents.noLongerOfferedByTheServer')}</p>
       {missing.map(entry => <div key={entry.tool} className="flex items-center justify-between gap-2 text-xs">
         <span className="min-w-0 break-words">{entry.tool} · {entry.rule}</span>
-        <Button type="button" size="xs" variant="outline" disabled={pending} aria-label={`Clear ${entry.tool}`} onClick={() => change(current => current.filter(rule => rule.tool !== entry.tool))}>Clear</Button>
+        <Button type="button" size="xs" variant="outline" disabled={pending} aria-label={tr('agents.clear2', { tool: entry.tool })} onClick={() => change(current => current.filter(rule => rule.tool !== entry.tool))}>{tr('agents.clear')}</Button>
       </div>)}
     </div>}
-    {listError && <Button type="button" size="xs" variant="outline" disabled={pending || state.isFetching} onClick={() => { void state.refetch() }}>Retry tools</Button>}
+    {listError && <Button type="button" size="xs" variant="outline" disabled={pending || state.isFetching} onClick={() => { void state.refetch() }}>{tr('agents.retryTools')}</Button>}
   </div>
 }

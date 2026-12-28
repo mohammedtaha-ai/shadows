@@ -3,6 +3,8 @@
 // `dir="auto"`, so an Arabic title, goal or path reads right to left inside
 // its row.
 
+import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Handle, type NodeProps, Position } from '@xyflow/react'
 import type { StartNode, TaskNode as TaskNodeType } from './layout'
@@ -24,7 +26,7 @@ export function StartNodeView({ data }: NodeProps<StartNode>) {
         dir="auto"
         className="h-4 text-2xs leading-4 font-semibold tracking-wider text-accent-line uppercase"
       >
-        Plan
+        {tr('workflows.plan')}
       </span>
       <p dir="auto" className="mt-1 h-5 truncate text-sm leading-5 font-semibold text-foreground">
         {data.title}
@@ -52,6 +54,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
       className={cn(
         'box-border flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border px-3 py-2.5 transition-colors',
         changed ? 'bg-secondary' : 'bg-card',
+        task.part_of != null && 'border-dashed',
         outline,
       )}
     >
@@ -60,11 +63,14 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           dir="auto"
           className="rounded bg-accent-line/15 px-1.5 font-mono font-semibold text-accent-line"
         >
-          T{task.number}
+          {taskLabel(task.number)}
         </span>
+        {task.part_of != null && (
+          <span dir="auto" className="text-faint-foreground">{tr('workflows.partOf', { part_of: taskLabel(task.part_of) })}</span>
+        )}
         {changed && (
           <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
-            changed
+            {tr('workflows.changed')}
           </span>
         )}
       </div>
@@ -76,7 +82,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
         {task.title}
       </p>
       <p dir="auto" className="mt-1 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground">
-        {task.goal}
+        {task.part_of == null ? task.goal : task.acceptance.map(item => item.text).join(' · ')}
       </p>
       {(data.writes.length > 0 || data.needs !== null || data.waits.length > 0) && (
         <div className="mt-1.5 text-2xs leading-4">
@@ -92,7 +98,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           ))}
           {data.moreWrites > 0 && (
             <p dir="auto" className="h-4 text-faint-foreground">
-              +{data.moreWrites} more
+              {tr('workflows.more', { moreWrites: data.moreWrites })}
             </p>
           )}
           {data.needs !== null && (

@@ -31,9 +31,9 @@ impl Plans {
         .await?;
         let mut result = Vec::new();
         for (workflow_id, version, workflow_revision, state, live) in workflows {
-            for task in
-                TaskRows::tasks_of(tx, &WorkflowId::from_recorded(workflow_id.clone())).await?
-            {
+            let (tasks, _) =
+                TaskRows::working(tx, &WorkflowId::from_recorded(workflow_id.clone())).await?;
+            for task in tasks {
                 if task
                     .content
                     .contract

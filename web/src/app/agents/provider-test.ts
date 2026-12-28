@@ -1,8 +1,9 @@
+import { tr } from '@/i18n'
 import type { ProviderTestOutcome } from '@/api/aylul-profiles'
 
 export function testLine(outcome: ProviderTestOutcome, providerName: string): { kind: 'ok' | 'error'; text: string } {
-  if (outcome.ok) return { kind: 'ok', text: outcome.listed ? 'Key works. Choose the models to add.' : 'Key works. This provider does not list its models: add them by id.' }
-  const text = outcome.reason === 'key_refused' ? 'The provider refused this key.' :
-    outcome.reason === 'unreachable' ? `Could not reach ${providerName}. Check your connection and retry.` : outcome.message || 'The test failed.'
+  if (outcome.ok) return { kind: 'ok', text: outcome.listed ? tr('agents.keyWorksChooseTheModelsToAdd') : tr('agents.keyWorksThisProviderDoesNotList') }
+  const text = outcome.reason === 'key_refused' ? tr('agents.theProviderRefusedThisKey') :
+    outcome.reason === 'unreachable' ? tr('agents.couldNotReachCheckYourConnectionAnd', { providerName }) : outcome.message || tr('agents.theTestFailed')
   return { kind: 'error', text }
 }

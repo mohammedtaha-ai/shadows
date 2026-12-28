@@ -2,6 +2,7 @@
 // folder from — its path, an "up" row, its subdirectories — and the way to
 // create a new one there.
 
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { CornerLeftUp, Folder, HardDrive } from 'lucide-react'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -32,19 +33,19 @@ export function FolderBrowser({
         }`}
       >
         {current === null ? <HardDrive className="size-3.5" /> : <Folder className="size-3.5" />}
-        <span className="truncate">{current ?? 'This computer'}</span>
+        <span className="truncate">{current ?? tr('newProject.thisComputer')}</span>
       </div>
 
-      <ul className="h-56 overflow-y-auto py-1 text-sm" aria-label="Subfolders">
+      <ul className="h-56 overflow-y-auto py-1 text-sm" aria-label={tr('newProject.subfolders')}>
         {state.at !== null && (
           <Row onClick={() => dispatch({ type: 'up', parent: listing.data?.parent ?? null })}>
             <CornerLeftUp className="size-3.5 text-faint-foreground" />
-            <span className="text-muted-foreground">Up</span>
+            <span className="text-muted-foreground">{tr('newProject.up')}</span>
           </Row>
         )}
         {listing.status === 'pending' && (
           <li className="px-3 py-1.5">
-            <SkeletonContent label="Reading folders…" />
+            <SkeletonContent label={tr('newProject.readingFolders')} />
           </li>
         )}
         {listing.status === 'error' && (
@@ -69,7 +70,7 @@ export function FolderBrowser({
           </Row>
         ))}
         {listing.status === 'success' && listing.data.entries.length === 0 && (
-          <li className="px-3 py-1.5 text-xs text-faint-foreground">No subfolders.</li>
+          <li className="px-3 py-1.5 text-xs text-faint-foreground">{tr('newProject.noSubfolders')}</li>
         )}
       </ul>
 
@@ -94,7 +95,7 @@ function Row({
       <button
         type="button"
         onClick={onClick}
-        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-muted ${
+        className={`flex w-full items-center gap-2 px-3 py-1.5 text-lead transition-colors hover:bg-muted ${
           selected ? 'bg-secondary text-secondary-foreground' : ''
         }`}
       >

@@ -76,8 +76,9 @@ const MAP_PROPOSE: &str = "Propose a project map. first proposes all parts with 
                            the part in place, another part's id to move it under that part, or \
                            none to move it to the top level. Include served vision ids, the \
                            folder, layers with their stack-specific places and contract rules. \
-                           First-map api/frontend waivers need written reasons. One call draws \
-                           one card. Approval is separate; this tool writes no approved parts.";
+                           First-map waivers, of waivable kinds, need written reasons. One call \
+                           draws one card. Approval is separate; this tool writes no \
+                           approved parts.";
 const MAP_WAIVER: &str = "A first map that carries a waiver is approved only by the person's \
                           button in Shadows: do not call `map_approve` for it; tell the person it \
                           waits on Shadows' Waiting page.";
@@ -124,7 +125,7 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
             "vision_approve" | "map_approve" | "roadmap_approve" => {
                 Some(format!("{APPROVE} {APPROVE_WAIVER}"))
             }
-            "decision_accept" => Some(APPROVE.into()),
+            "decision_accept" | "design_approve" => Some(APPROVE.into()),
             "proposal_withdraw" => Some(WITHDRAW.into()),
             _ => None,
         };
@@ -133,7 +134,11 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
         }
         let approves = matches!(
             tool.name.as_ref(),
-            "vision_approve" | "map_approve" | "roadmap_approve" | "proposal_withdraw"
+            "vision_approve"
+                | "map_approve"
+                | "roadmap_approve"
+                | "design_approve"
+                | "proposal_withdraw"
         );
         let schema = Arc::make_mut(&mut tool.input_schema);
         let properties = schema.entry("properties").or_insert_with(|| json!({}));

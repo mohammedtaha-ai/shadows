@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   projectExtensionsQuery,
@@ -8,23 +9,23 @@ import {
 } from '@/api/extensions'
 import { saveProjectAnswer, setPlannerClaudeMd, type Project } from '@/api/projects'
 import { ApiError } from '@/api/error'
-import { useOpenSettings } from '@/app/navigation'
+import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
 
 const FIXED_LINE =
-  'These switches apply to the Planner on Claude Code only. A skill or MCP server reaches the next conversation session that opens.'
+  tr('projectSettings.theseSwitchesApplyToThePlannerOn')
 
 const KINDS: { kind: PlannerExtensionKind; heading: string }[] = [
-  { kind: 'skill', heading: 'Skills' },
-  { kind: 'mcp', heading: 'MCP servers' },
+  { kind: 'skill', heading: tr('projectSettings.skills') },
+  { kind: 'mcp', heading: tr('projectSettings.mcpServers') },
 ]
 
 export function PlannerSwitches({ project }: { project: Project }) {
   const client = useQueryClient()
-  const open = useOpenSettings()
+  const openLibrary = useOpenLibrary()
   const state = useQuery(projectExtensionsQuery(project.id))
   const viewKey = projectExtensionsQuery(project.id).queryKey
   const lists: Record<PlannerExtensionKind, AgentItem[]> | null = state.data
@@ -32,28 +33,28 @@ export function PlannerSwitches({ project }: { project: Project }) {
     : null
 
   return (
-    <section role="group" aria-label="What the Planner may use" className="space-y-3">
-      <h2 className="text-sm font-medium">What the Planner may use</h2>
+    <section role="group" aria-label={tr('projectSettings.whatThePlannerMayUse')} className="space-y-3">
+      <h2 className="text-sm font-medium">{tr('projectSettings.whatThePlannerMayUse')}</h2>
       <p className="text-xs text-faint-foreground">{FIXED_LINE}</p>
       <SavingSwitch
-        name="Read the project's CLAUDE.md"
-        description="Adds the CLAUDE.md in the project's folder to the Planner's instructions. Only a new conversation receives it."
+        name={tr('projectSettings.readClaudeMd')}
+        description={tr('projectSettings.addsTheClaudeMdInTheProjects')}
         enabled={project.planner_reads_claude_md}
         request={{ project: project.id, setting: 'planner_reads_claude_md' }}
         send={(enabled, commandId) => setPlannerClaudeMd(project.id, commandId, enabled)}
         onSaved={saved => saveProjectAnswer(client, saved, 'planner_reads_claude_md')}
       />
       {state.isPending ? (
-        <SkeletonContent label="Loading the library…" />
+        <SkeletonContent label={tr('projectSettings.loadingTheLibrary')} />
       ) : state.error ? (
         <div className="space-y-3">
           <ErrorLine error={state.error} />
           <Button type="button" variant="outline" disabled={state.isFetching} onClick={() => { void state.refetch() }}>
-            Retry
+            {tr('projectSettings.retry')}
           </Button>
         </div>
       ) : lists && lists.skill.length + lists.mcp.length === 0 ? (
-        <p>No skills or MCP servers in the library.</p>
+        <p>{tr('projectSettings.noSkillsOrMcpServersInThe')}</p>
       ) : (
         lists &&
         KINDS.filter(({ kind }) => lists[kind].length > 0).map(({ kind, heading }) => (
@@ -81,7 +82,7 @@ export function PlannerSwitches({ project }: { project: Project }) {
           </div>
         ))
       )}
-      <Button type="button" variant="link" onClick={() => open('plugins')}>Add to library</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>{tr('projectSettings.addToLibrary')}</Button>
     </section>
   )
 }

@@ -3,10 +3,8 @@
 //! after `caught-up` for a stream opened later.
 
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{post, test_app};
 

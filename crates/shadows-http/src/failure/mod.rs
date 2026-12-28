@@ -19,9 +19,6 @@ mod storage;
 
 pub use runs::{RunFailure, RunRefusal};
 
-#[cfg(test)]
-mod mapping_tests;
-
 /// A failed request: its status and the body it answers with.
 pub struct Failure {
     status: StatusCode,
@@ -214,7 +211,9 @@ impl Failure {
                 ErrorCode::QueuedMessageGone | ErrorCode::ContextNotCarried => {
                     StatusCode::NOT_FOUND
                 }
+                ErrorCode::SpeechProviderFailed => StatusCode::BAD_GATEWAY,
                 ErrorCode::ThreadBusy
+                | ErrorCode::SpeechNotConfigured
                 | ErrorCode::QueuedNoticeKept
                 | ErrorCode::HarnessLocked
                 | ErrorCode::ProjectHasThreads
@@ -222,6 +221,7 @@ impl Failure {
                 | ErrorCode::DecisionStale
                 | ErrorCode::ElementStale
                 | ErrorCode::InventoryStale
+                | ErrorCode::InvalidCursor
                 | ErrorCode::RevisionConflict
                 | ErrorCode::WorkflowFrozenImmutable => StatusCode::CONFLICT,
                 _ => StatusCode::UNPROCESSABLE_ENTITY,

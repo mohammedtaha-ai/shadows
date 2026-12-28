@@ -9,7 +9,13 @@ pub enum ProjectStateError {
     #[error("ask for one part or one outcome, not both")]
     ConflictingSelectors,
     #[error(transparent)]
+    Storage(#[from] core_db::StorageError),
+    #[error(transparent)]
     Design(#[from] core_design::DesignError),
+    #[error(transparent)]
+    Standards(#[from] core_standards::StandardsError),
+    #[error(transparent)]
+    Turns(#[from] core_turns::TurnsError),
     #[error(transparent)]
     Plans(#[from] core_plans::PlansError),
     #[error(transparent)]

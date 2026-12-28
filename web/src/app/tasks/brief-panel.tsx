@@ -1,3 +1,6 @@
+import { Rich, tr, word } from '@/i18n'
+import { plainModel } from '@/api/model-groups'
+import { taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: an attempt's saved context drawn as Core recorded it, from the plan version the attempt began on.
@@ -21,13 +24,13 @@ type TaskPart = AttemptBrief['context']['parts'][number]
 function DecisionBlock({ decision }: { decision: PinnedDecision }) {
   return <li>
     <span dir="auto">{decision.id} v{decision.version} · {decision.title}</span>
-    {decision.state === 'superseded' && <span className="text-muted-foreground"> (superseded since)</span>}
+    {decision.state === 'superseded' && <span className="text-muted-foreground"> {tr('tasks.supersededSince')}</span>}
     <p dir="auto" className="whitespace-pre-wrap break-words text-muted-foreground">{decision.decision}</p>
   </li>
 }
 
 function symbolText(symbol: SymbolWork): string {
-  return `${symbol.kind} ${symbol.name} in ${symbol.path}`
+  return tr('tasks.symbolIn', { kind: word(symbol.kind), name: symbol.name, path: symbol.path })
 }
 
 /**
@@ -35,15 +38,15 @@ function symbolText(symbol: SymbolWork): string {
  * producing task is named by its title when Core resolved one, otherwise by its number.
  */
 function sourceText(source: ContractSource, producer?: string | null): string {
-  if (source.kind === 'existing') return `existing ${source.path}${source.symbol !== undefined ? ` ${source.symbol}` : ''}`
-  return `output ${source.output} of ${producer ?? `T${source.target.task}`}`
+  if (source.kind === 'existing') return tr('tasks.existing', { source: `${source.path}${source.symbol !== undefined ? ` ${source.symbol}` : ''}` })
+  return tr('tasks.outputOf', { output: source.output, producer: producer ?? taskLabel(source.target.task) })
 }
 
 /** A resolved use: its source, then the symbol or artifact its producer promises, when there is one. */
 function resolved(contract: ResolvedContract): string {
   const promised = [
     contract.symbol != null ? symbolText(contract.symbol) : null,
-    contract.artifact != null ? `artifact ${contract.artifact}` : null,
+    contract.artifact != null ? tr('tasks.artifact', { artifact: contract.artifact }) : null,
   ].filter((x) => x !== null)
   const source = sourceText(contract.reference, contract.producer_title)
   return promised.length === 0 ? source : `${source}: ${promised.join(', ')}`
@@ -53,7 +56,7 @@ type TaskPath = TaskPart['paths'][number]
 
 /** Which way a part owns a path: its folder, or one of its layers. */
 function viaText(via: TaskPath['via']): string {
-  return via === 'Folder' ? 'folder' : `layer ${via.Layer}`
+  return via === 'Folder' ? tr('tasks.folderPart') : tr('tasks.layer', { layer: via.Layer })
 }
 
 /** One layout part: its title and folder, the task's paths it owns and how, then its rules. */
@@ -68,7 +71,7 @@ function PartBlock({ part }: { part: TaskPart }) {
       </ul>
       {rules.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-muted-foreground">Rules ({rules.length})</summary>
+          <summary className="cursor-pointer text-muted-foreground">{tr('tasks.rules', { count: rules.length })}</summary>
           <ul className="list-[circle] ps-5">
             {rules.map((r) => <li key={r.id} dir="auto" className="whitespace-pre-wrap break-words"><span className="text-muted-foreground">{r.id}</span> {r.text}</li>)}
           </ul>
@@ -83,11 +86,11 @@ function produced(output: ProducedOutput, contract: TaskContract): string {
   const symbol = output.symbol_id == null ? undefined : contract.symbols?.find((s) => s.id === output.symbol_id)
   const what = symbol !== undefined
     ? symbolText(symbol)
-    : output.symbol_id != null ? `symbol ${output.symbol_id}` : output.artifact ?? null
+    : output.symbol_id != null ? tr('tasks.symbol', { symbol: output.symbol_id }) : output.artifact ?? null
   const parts = [output.id]
   if (what !== null) parts.push(what)
-  if (symbol !== undefined && output.artifact != null) parts.push(`artifact ${output.artifact}`)
-  const proof = output.acceptance !== undefined && output.acceptance.length > 0 ? ` (acceptance ${output.acceptance.join(', ')})` : ''
+  if (symbol !== undefined && output.artifact != null) parts.push(tr('tasks.artifact', { artifact: output.artifact }))
+  const proof = output.acceptance !== undefined && output.acceptance.length > 0 ? ` ${tr('tasks.provesAcceptance', { items: output.acceptance.join(', ') })}` : ''
   return `${parts.join(': ')}${proof}`
 }
 
@@ -110,44 +113,43 @@ function Brief({ brief }: { brief: AttemptBrief }) {
   const { context, attempt } = brief
   const contract = context.task.contract
   return (
-    <section aria-label="Attempt brief" className="space-y-2">
+    <section aria-label={tr('tasks.attemptBrief')} className="space-y-2">
       <p>
-        <span className="font-semibold">Original plan</span>{' '}
-        <span dir="auto">{context.plan.title}</span>, version {context.plan.version}; saved {brief.captured_at}
+        <Rich text="tasks.originalPlanVersionSaved" values={{ plan: context.plan.title, version: context.plan.version, captured_at: brief.captured_at }} parts={{ span: <span className="font-semibold" />, span2: <span dir="auto" /> }} />
       </p>
       <Link to="/projects/$projectId/new" params={{ projectId: attempt.project_id }} className="text-primary underline"
-        search={{ role: 'ui_ux', workflow_id: attempt.workflow_id, version: attempt.version, task: attempt.task }}>Design screens</Link>
+        search={{ role: 'ui_ux', workflow_id: attempt.workflow_id, version: attempt.version, task: attempt.task }}>{tr('tasks.designScreens')}</Link>
       <p dir="auto" className="whitespace-pre-wrap break-words">{context.task.goal}</p>
       <p className="text-muted-foreground">
-        base {attempt.model} · map revision {context.map_revision} · standards {context.standards.base}
-        {context.standards.additions != null && ` with ${context.standards.additions} additions`}
+        {tr('tasks.baseMapRevisionStandards', { model: plainModel(attempt.model), map_revision: context.map_revision, base: context.standards.base })}
+        {context.standards.additions != null && ` ${tr('tasks.withAdditions', { additions: context.standards.additions })}`}
       </p>
       <p>
-        <span className="font-semibold">Attempt began from </span>
-        {attempt.origin === 'checks' ? 'Returned by checks' : attempt.addition === null ? 'Start' : "the Planner's addition"}
+        <span className="font-semibold">{tr('tasks.attemptBeganFrom')} </span>
+        {attempt.origin === 'checks' ? tr('tasks.returnedByChecks') : attempt.addition === null ? tr('tasks.start') : tr('tasks.thePlannersAddition')}
         {attempt.addition !== null && <span dir="auto" className="block whitespace-pre-wrap break-words">{attempt.addition}</span>}
       </p>
-      <List label="Reads" items={context.task.reads} />
-      <List label="Writes" items={context.task.writes} />
+      <List label={tr('tasks.reads')} items={context.task.reads} />
+      <List label={tr('tasks.writes')} items={context.task.writes} />
       <MockupReferences projectId={attempt.project_id} pins={contract?.mockups} />
       {contract != null && (
-        <div aria-label="Original contract" className="space-y-1">
-          <List label="Steps" items={contract.steps} />
-          <List label="Invariants" items={contract.invariants} />
-          <List label="Forbidden" items={contract.forbidden} />
-          <List label="Produces" items={contract.produces?.map((o) => produced(o, contract))} />
-          <List label="Uses" items={contract.uses?.map(used)} />
-          <List label="Checks" items={contract.checks?.map((check) =>
-            `${check.id}: ${check.run.join(' ')}${check.folder != null ? ` · Folder: ${check.folder}` : ''}${check.timeout_secs != null ? ` · Timeout: ${check.timeout_secs}s` : ''}${check.proves?.length ? ` · Acceptance: ${check.proves.join(', ')}` : ''}`)} />
+        <div aria-label={tr('tasks.originalContract')} className="space-y-1">
+          <List label={tr('tasks.steps')} items={contract.steps} />
+          <List label={tr('tasks.invariants')} items={contract.invariants} />
+          <List label={tr('tasks.forbidden')} items={contract.forbidden} />
+          <List label={tr('tasks.produces')} items={contract.produces?.map((o) => produced(o, contract))} />
+          <List label={tr('tasks.uses')} items={contract.uses?.map(used)} />
+          <List label={tr('tasks.checks')} items={contract.checks?.map((check) =>
+            `${check.id}: ${check.run.join(' ')}${check.folder != null ? ` · ${tr('tasks.checkFolder', { folder: check.folder })}` : ''}${check.timeout_secs != null ? ` · ${tr('tasks.checkTimeout', { seconds: check.timeout_secs })}` : ''}${check.proves?.length ? ` · ${tr('tasks.checkAcceptance', { items: check.proves.join(', ') })}` : ''}`)} />
         </div>
       )}
-      <List label="Resolved contracts" items={context.contracts?.map(resolved)} />
+      <List label={tr('tasks.resolvedContracts')} items={context.contracts?.map(resolved)} />
       {context.elements != null && context.elements.length > 0 && (
-        <div aria-label="Pinned elements" className="space-y-2">
-          <p className="font-semibold">Tables and screens</p>
+        <div aria-label={tr('tasks.pinnedElements')} className="space-y-2">
+          <p className="font-semibold">{tr('tasks.tablesAndScreens')}</p>
           {context.elements.map((element) => (
             <div key={`${element.id}:${element.revision}`} className="space-y-1">
-              <p dir="auto">{element.id} r{element.revision} · {element.content.kind} {element.content.name}</p>
+              <p dir="auto">{element.id} r{element.revision} · {word(element.content.kind)} {element.content.name}</p>
               <ElementContent element={element}
                 names={(id) => context.elements?.find((other) => other.id === id)?.content.name} />
             </div>
@@ -155,34 +157,34 @@ function Brief({ brief }: { brief: AttemptBrief }) {
         </div>
       )}
       {context.decisions != null && context.decisions.length > 0 && (
-        <div aria-label="Decisions">
-          <p className="font-semibold">Decisions</p>
+        <div aria-label={tr('tasks.decisions')}>
+          <p className="font-semibold">{tr('tasks.decisions')}</p>
           <ul className="list-disc ps-5">{context.decisions.map((d) => <DecisionBlock key={d.id + d.version} decision={d} />)}</ul>
         </div>
       )}
-      <div aria-label="Original layout" className="space-y-1">
+      <div aria-label={tr('tasks.originalLayout')} className="space-y-1">
         {context.parts.length > 0 && (
           <div>
-            <p className="font-semibold">Parts</p>
+            <p className="font-semibold">{tr('tasks.parts')}</p>
             <ul className="list-disc ps-5">{context.parts.map((part) => <PartBlock key={part.part.id} part={part} />)}</ul>
           </div>
         )}
-        <List label="Unowned paths" items={context.unowned_paths} />
+        <List label={tr('tasks.unownedPaths')} items={context.unowned_paths} />
       </div>
-      <div aria-label="Planned consumers">
-        <p className="font-semibold">Planned consumers of the original version</p>
+      <div aria-label={tr('tasks.plannedConsumers')}>
+        <p className="font-semibold">{tr('tasks.plannedConsumersOfTheOriginalVersion')}</p>
         {brief.consumers.length === 0 ? (
-          <p className="text-muted-foreground">None planned in that version.</p>
+          <p className="text-muted-foreground">{tr('tasks.nonePlannedInThatVersion')}</p>
         ) : (
           <ul className="list-disc ps-5">
             {brief.consumers.map((c) => (
               <li key={`${c.task}:${c.use_index}`} dir="auto">
-                T{c.task} {c.title}{c.output !== null && ` · uses ${c.output}`}: {c.purpose}
+                {taskLabel(c.task)} {c.title}{c.output !== null && ` · ${tr('tasks.usesOutput', { output: c.output })}`}: {c.purpose}
               </li>
             ))}
           </ul>
         )}
-        {brief.consumers_more && <p className="text-muted-foreground">The first consumers only; more are planned.</p>}
+        {brief.consumers_more && <p className="text-muted-foreground">{tr('tasks.theFirstConsumersOnlyMoreArePlanned')}</p>}
       </div>
     </section>
   )
@@ -192,9 +194,9 @@ function Brief({ brief }: { brief: AttemptBrief }) {
 export function BriefPanel({ attemptId }: { attemptId: string }) {
   const brief = useQuery(attemptBriefQuery(attemptId))
   if (brief.data !== undefined) return <Brief brief={brief.data} />
-  if (brief.error === null) return <SkeletonContent label="Reading the brief…" layout="detail" />
+  if (brief.error === null) return <SkeletonContent label={tr('tasks.readingTheBrief')} layout="detail" />
   if (contextNotRecorded(brief.error)) {
-    return <p>This attempt began before its context was saved, so there is no brief to show.</p>
+    return <p>{tr('tasks.thisAttemptBeganBeforeItsContextWas')}</p>
   }
   return <ErrorLine error={brief.error} />
 }

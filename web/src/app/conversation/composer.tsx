@@ -1,5 +1,6 @@
 // Compose the message box, its pickers and the delivery controls.
 
+import { tr } from '@/i18n'
 import { useSearch } from '@tanstack/react-router'
 import { Square } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
@@ -11,10 +12,18 @@ import { useCompanionSendProblem } from '@/desktop'
 import { RequestWait } from '../request-wait'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
+import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
+import { QuoteChips, useQuotes, withQuotes } from '@/app/quote'
+import { inThread, useUnsent } from '@/app/unsent'
+import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
+import { useComposerInbox } from './composer-inbox'
 import { ComposerBar } from './composer-bar'
+import { LimitNote } from './limit-note'
+import { OtherModel } from './other-model'
+import type { Operation } from '@/api/threads'
 import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 import { FocusChip, type PointedTask } from './focus-chip'
@@ -34,9 +43,10 @@ import { type SessionView } from './use-session'
  * whose `draft` makes the thread first and answers the turn's operation. */
 export type SendTo =
   | { threadId: string }
-  | { draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
+  | { place: string; draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
 
 const NONE: readonly SlashCommand[] = []
+const UNHEARD: HeardReply = { op: null, text: '', done: true }
 
 export function Composer({
   to,
@@ -55,8 +65,14 @@ export function Composer({
   agentProfile,
   inputRef,
   agentRole,
+  heard,
+  stopped = null,
 }: {
+  /** The conversation's latest turn, when none runs: a usage limit may have stopped it. */
+  stopped?: Operation | null
   agentRole?: string
+  /** The open conversation's latest reply; given, the person can talk and hear it. */
+  heard?: HeardReply
   to: SendTo
   /** A draft's first message whose turn failed once its thread existed: its
    * text, command and error, shown here as the draft showed them. */
@@ -110,17 +126,33 @@ export function Composer({
   }, [messageBox, settingsSection])
   const threadId = 'threadId' in to ? to.threadId : null
   const companionProblem=useCompanionSendProblem(threadId)
-  const [prompt, setPrompt] = useState(carried?.text ?? '')
+  const [prompt, setPrompt] = useUnsent('draft' in to ? to.place : inThread(to.threadId), 'text', carried?.text)
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
   const [continuedPlan, setContinuedPlan] = useState(carried?.planId)
   const planId = 'draft' in to ? to.planId : continuedPlan
+
+  const marked = usePageMarks()
+  const sentMarks = useRef<PreparedMarks | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  const { quotes, remove: removeQuotes } = useQuotes()
+  // Kept until Core takes the message that carried them.
+  const sentQuotes = useRef<readonly string[]>([])
+  // What of the box went with it: nothing, when the words were spoken past it.
+  const sentDraft = useRef('')
 
   // Image callbacks run on delivery, after the selection hook has been composed.
   const { deliver, clearAttempt, sending, inFlight, error: sendError, anchorRecovery } = useSend({
     to, threadId, running, initialAttempt: carried?.attempt,
     imagesChanged: () => imagesChanged(),
     dropImages: sent => dropImages(sent),
-    clearPrompt: () => setPrompt(''),
+    clearPrompt: () => {
+      // Only what was sent leaves the box; what was added meanwhile stays.
+      const sent = sentDraft.current
+      if (sent !== '') setPrompt(now => now.startsWith(sent) ? now.slice(sent.length).trimStart() : now)
+      if (sentMarks.current !== null) marksSent(sentMarks.current)
+      sentMarks.current = null
+      removeQuotes(sentQuotes.current)
+    },
     clearContinuedPlan: () => setContinuedPlan(undefined),
     onStarted,
   })
@@ -157,10 +189,10 @@ export function Composer({
     // No pickers without a session, and the effort picker waits, as it does
     // for the menu, until the session holds the chosen model.
     if (choices === null || settings === null) {
-      return setCarriedError(new Error('The session is not ready yet.'))
+      return setCarriedError(new Error(tr('conversation.sessionNotReady')))
     }
     if (command.setting === 'effort' && !effortsKnown(menuChoices ?? choices, settings.model)) {
-      return setCarriedError(new Error('Efforts are known once the session holds the chosen model.'))
+      return setCarriedError(new Error(tr('conversation.effortsKnownLater')))
     }
     setCarriedError(null)
     setPrompt('')
@@ -196,19 +228,57 @@ export function Composer({
     settings !== null &&
     (('draft' in to && to.selectableModels === true) || effortsKnown(choices, settings.model)) &&
     sendable(choices, settings)
-  const canSend = ready && !inFlight && (prompt.trim() !== '' || images.length > 0) &&
+  const canSendText = (text: string) => ready && !inFlight && !preparing && (text.trim() !== '' || images.length > 0 || marked.length > 0 || quotes.length > 0) &&
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
+  const canSend = canSendText(prompt)
 
-  const submit = (withoutAnchor = false) => {
-    const command = sessionCommand(prompt, menuChoices)
-    if (command !== null) return act(command)
-    const text = prompt.trim()
-    if (!canSend || settings === null) return
+  /** Sends the box's text, or `said`; answers whether it was taken. */
+  const submit = (withoutAnchor = false, said?: string, fromBox = said === undefined) => {
+    const typed = said ?? prompt
+    const command = sessionCommand(typed, menuChoices)
+    if (command !== null) { act(command); return true }
+    const text = withQuotes(quotes, typed.trim())
+    if (said === undefined ? !canSend : !canSendText(said) || settings === null) return false
+    if (settings === null) return false
     setSlashFromMenu(false)
     setCarriedError(null)
     resetSettingsError()
-    deliver({ text, settings, pointed, planId, images }, withoutAnchor)
+    sentQuotes.current = quotes.map(quote => quote.id)
+    sentDraft.current = fromBox ? typed : ''
+    if (marked.length === 0) {
+      sentMarks.current = null
+      deliver({ text, settings, pointed, planId, images }, withoutAnchor)
+      return true
+    }
+    // The page's marks go with the person's words: their picture is taken now, as they stand.
+    setPreparing(true)
+    void prepareMarks().then(marks => {
+      sentMarks.current = marks
+      const words = [text, marks?.text].filter(Boolean).join('\n\n')
+      const pictures = imageReason === null ? marks?.images ?? [] : []
+      deliver({ text: words, settings, pointed, planId, images: [...images, ...pictures] }, withoutAnchor)
+    }).catch(setCarriedError).finally(() => setPreparing(false))
+    return true
   }
+  useComposerInbox({
+    receive: ({ text, images: offered }) => {
+      clearAttempt()
+      if (text !== '') setPrompt(now => now.trim() === '' ? text : `${now.trimEnd()}\n\n${text}`)
+      if (offered.length > 0) addImages(offered)
+      messageBox.current?.focus()
+    },
+    send: () => { if (!submit()) messageBox.current?.focus() },
+  })
+
+  const dictation = useDictation((words, send) => {
+    const text = prompt.trim() === '' ? words : `${prompt.trimEnd()} ${words}`
+    clearAttempt()
+    setPrompt(text)
+    setDismissed(text)
+    if (send) submit(false, text, true)
+    else requestAnimationFrame(() => messageBox.current?.focus())
+  })
+  const talk = useTalk(heard ?? UNHEARD, words => submit(false, words))
 
   const error = sendError ?? stopError ?? settingsError ?? carriedError
 
@@ -233,11 +303,13 @@ export function Composer({
           accept="image/*"
           multiple
           hidden
-          aria-label="Add photos"
+          aria-label={tr('conversation.addPhotos')}
           disabled={imageReason !== null || inFlight}
           onChange={e => { addImages(Array.from(e.target.files ?? [])); e.target.value = '' }}
         />
         <RequestWait pending={inFlight || switching || stopping} requestKey={stopping?'stop':switching?'settings':'send'} />
+        <QuoteChips disabled={inFlight || preparing} />
+        <MarkChips disabled={inFlight || preparing} />
         <PendingImages
           images={images}
           threadId={threadId}
@@ -247,6 +319,8 @@ export function Composer({
         />
 
         {pointed !== null && <FocusChip pointed={pointed} onClear={() => onPointed(pointed)} />}
+        {talk.on ? <TalkStrip phase={talk.phase} level={talk.level} problem={talk.problem}
+          onInterrupt={talk.interrupt} onEnd={talk.stop} /> : dictation.strip}
         <ComposerInput input={{
               ref: messageBox,
               value: prompt,
@@ -292,8 +366,8 @@ export function Composer({
                   submit()
                 }
               },
-              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : agentRole === 'ui_ux' ? 'Ask the Designer…' : 'Ask the Planner…',
-              'aria-label': 'Message',
+              placeholder: harness === AYLUL_HARNESS ? tr('conversation.askAylul') : agentRole === 'ui_ux' ? tr('conversation.askTheDesigner') : tr('conversation.askThePlanner'),
+              'aria-label': tr('conversation.message'),
             }}
           overlay={<>
             {menu !== null && (
@@ -310,11 +384,11 @@ export function Composer({
               </div>
             )}
           </>}
-          action={running === null ? (
+          action={<>{!talk.on && dictation.button}{heard !== undefined && <TalkButton on={talk.on} onStart={talk.start} onStop={talk.stop} />}{running === null ? (
             <ComposerSendButton
               onClick={() => submit()}
               disabled={!canSend}
-              label={anchorRecovery === 'clear' ? 'Send without the anchor' : 'Send'}
+              label={anchorRecovery === 'clear' ? tr('conversation.sendWithoutTheAnchor') : tr('conversation.send')}
             />
           ) : (
             <Button
@@ -326,7 +400,14 @@ export function Composer({
               <Square className="size-3 fill-current" />
               {stopLabel}
             </Button>
-          )} />
+          )}</>} />
+        {stopped?.limit != null && running === null && (
+          <LimitNote cut={stopped.limit} model={stopped.invocation?.requested_model} account={tr('conversation.yourAccount2', { harnessLabel })}>
+            {harness === 'claude-code' && (choices?.models.some(model => model.provider !== null)
+              ? <Button type="button" variant="outline" size="xs" onClick={() => setOpened('model')}>{tr('conversation.goOnWithAnotherModel')}</Button>
+              : <Button type="button" variant="outline" size="xs" onClick={() => openSettings('providers')}>{tr('conversation.addAProvider')}</Button>)}
+          </LimitNote>
+        )}
         <ComposerBar
           harnessLabel={harnessLabel}
           session={session.state === 'ready' && menuChoices !== null ? { state: 'ready', choices: menuChoices } : session}
@@ -342,6 +423,8 @@ export function Composer({
           opened={opened}
           onOpened={setOpened}
           messageBox={messageBox}
+          elsewhere={threadId !== null && harness === 'claude-code'
+            ? <OtherModel threadId={threadId} harness={harness} account={tr('conversation.yourAccount', { harnessLabel })} /> : undefined}
           imageReason={imageReason}
           onPhotos={pickPhotos}
           onSlashCommands={() => {
@@ -358,7 +441,7 @@ export function Composer({
         {error !== null && <ErrorLine error={error} />}
         {anchorRecovery === 'set' && <Button variant="outline" size="sm"
           disabled={!canSend}
-          onClick={() => submit(true)}>Send without the anchor</Button>}
+          onClick={() => submit(true)}>{tr('conversation.sendWithoutTheAnchor')}</Button>}
         {companionProblem && (
           <p role="status" className="text-xs text-muted-foreground">{companionProblem}</p>
         )}

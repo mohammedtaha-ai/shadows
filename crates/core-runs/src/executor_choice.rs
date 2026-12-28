@@ -131,24 +131,8 @@ impl Runs {
             .catalog(&input.harness)
             .await
             .map_err(|error| RunsError::CatalogUnavailable(error.to_string()))?;
-        let model = catalog
-            .models
-            .iter()
-            .find(|model| model.id == input.model)
-            .ok_or_else(|| RunsError::ExecutorNotOffered(format!("model: {}", input.model)))?;
-        match &input.effort {
-            None if !model.efforts.is_empty() => {
-                return Err(RunsError::ExecutorNotOffered("effort: required".into()));
-            }
-            Some(effort)
-                if !model
-                    .efforts
-                    .iter()
-                    .any(|item| item.id == *effort && item.enabled) =>
-            {
-                return Err(RunsError::ExecutorNotOffered(format!("effort: {effort}")));
-            }
-            _ => {}
+        if let Some(refused) = catalog.refusal(&input.model, input.effort.as_deref()) {
+            return Err(RunsError::ExecutorNotOffered(refused));
         }
         store
             .record_executor_saves(command, workflow.clone(), targets, input, grant.cloned())

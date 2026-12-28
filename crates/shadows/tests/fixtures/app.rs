@@ -36,7 +36,7 @@ use shadows_core::{ThreadEntry, ThreadEntryKind, ThreadId};
 use shadows_http::AppState;
 use tower::ServiceExt;
 
-use super::acp;
+use shadows_core::testing::acp;
 
 pub type Bus = tokio::sync::broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>;
 

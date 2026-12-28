@@ -73,11 +73,82 @@ fn read_or_create_entry(
 }
 
 impl SecretKey {
+    /// Outside Windows the key is a file only its owner reads, as an SSH key is: a daemon
+    /// started without a desktop session has no keychain to ask.
     #[cfg(not(windows))]
     pub fn load_or_create() -> Result<SecretKey, SecretsError> {
-        Err(SecretsError::MasterKeyUnavailable(
-            "the secrets master key requires Windows Credential Manager",
-        ))
+        let absolute = |name: &str| {
+            std::env::var_os(name)
+                .map(std::path::PathBuf::from)
+                .filter(|path| path.is_absolute())
+        };
+        let directory = absolute("XDG_DATA_HOME")
+            .or_else(|| absolute("HOME").map(|home| home.join(".local/share")))
+            .ok_or_else(|| {
+                SecretsError::MasterKeyUnavailable("cannot locate a home for the secrets key")
+            })?
+            .join("shadows");
+        Ok(SecretKey::from_bytes(read_or_create_file(&directory)?))
+    }
+}
+
+#[cfg(not(windows))]
+fn read_or_create_file(directory: &std::path::Path) -> Result<[u8; 32], SecretsError> {
+    use rand::{RngCore, rngs::OsRng};
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+    let unavailable = SecretsError::MasterKeyUnavailable;
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(directory)
+        .map_err(|_| unavailable("cannot create the secrets key folder"))?;
+    let lock = std::fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.join("secrets-master-key.lock"))
+        .map_err(|_| unavailable("cannot open the secrets master key lock"))?;
+    lock.lock()
+        .map_err(|_| unavailable("cannot acquire the secrets master key lock"))?;
+    let path = directory.join("secrets-master-key");
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let mode = std::fs::metadata(&path)
+                .map_err(|_| unavailable("cannot read the secrets master key"))?
+                .permissions()
+                .mode();
+            if mode & 0o077 != 0 {
+                return Err(unavailable(
+                    "the secrets master key file must be readable by its owner only (chmod 600)",
+                ));
+            }
+            bytes
+                .try_into()
+                .map_err(|_| unavailable("the secrets master key must contain 32 bytes"))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let mut bytes = [0; 32];
+            OsRng
+                .try_fill_bytes(&mut bytes)
+                .map_err(|_| unavailable("cannot generate the secrets master key"))?;
+            // Written whole before it takes its name, so a crash leaves no short key.
+            let partial = directory.join("secrets-master-key.new");
+            let _ = std::fs::remove_file(&partial);
+            std::fs::File::options()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&partial)
+                .and_then(|mut file| {
+                    file.write_all(&bytes)?;
+                    file.sync_all()
+                })
+                .and_then(|()| std::fs::rename(&partial, &path))
+                .map_err(|_| unavailable("cannot save the secrets master key"))?;
+            Ok(bytes)
+        }
+        Err(_) => Err(unavailable("cannot read the secrets master key")),
     }
 }
 

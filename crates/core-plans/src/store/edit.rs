@@ -11,6 +11,7 @@ use super::plan::PlanRows;
 use super::plan_event;
 use super::read::ReadRows;
 use super::task::TaskRows;
+use crate::layers::Layers;
 use crate::model::{Approved, EditOutcome, PlanId, WorkflowId, WorkflowState, WrittenBy};
 use crate::ops::Ops;
 use crate::ops::PlanOp;
@@ -147,9 +148,14 @@ impl PlansStore {
                     .bind(workflow.as_str())
                     .execute(&mut *conn)
                     .await?;
-                    let warnings = present.as_ref().map_or_else(Vec::new, |present| {
+                    let mut warnings = present.as_ref().map_or_else(Vec::new, |present| {
                         crate::rules::Rules::read_warnings(&applied.content, &ops, present)
                     });
+                    let changed = &applied.changed_tasks;
+                    if let Some(layers) = Layers::read(conn, &project, &applied.content).await? {
+                        let found = layers.findings(&applied.content, |n| changed.contains(&n));
+                        warnings.extend(found.into_iter().map(|problem| problem.message));
+                    }
                     let outcome = EditOutcome {
                         workflow_id: workflow.clone(),
                         version: plan.version,
@@ -259,7 +265,8 @@ impl PlansStore {
                                  or start it with parts"
                             }
                             crate::model::DeliveryRequirement::Outcome => {
-                                "plan has no roadmap outcome: link it on the Roadmap page"
+                                "plan has no roadmap outcome: link it with outcomes_link, or on \
+                                 the Roadmap page"
                             }
                         };
                         return Err(core_design::DesignError::StageBlocked(reason.into()).into());
@@ -280,6 +287,7 @@ impl PlansStore {
                         })
                         .collect();
                     pins(conn, &project, &content, &pinned_tasks).await?;
+                    settle_elements(conn, &project, &plan.plan_id, &content).await?;
                     sqlx::query(
                         "UPDATE workflow SET state = 'Frozen', frozen_at = ?, updated_at = ?,
                      approved_principal='user:local',approved_agent=?,approved_request_entry=?
@@ -292,6 +300,7 @@ impl PlansStore {
                     .bind(workflow.as_str())
                     .execute(&mut *conn)
                     .await?;
+                    crate::Plans::carry_splits_in(conn, &plan, &ts).await?;
                     let actor = approver.actor();
                     let thread = match &plan.written_by {
                         WrittenBy::Planner {
@@ -474,12 +483,72 @@ async fn element_pin_problem(
         }
         _ => {}
     }
-    let part = &latest.part_id;
-    Ok(
-        (!layout.owners(file).iter().any(|owner| &owner.part == part)).then(|| {
-            format!("T{number} pins {id} in `{file}`, which its part {part} does not own")
-        }),
-    )
+    // A flow crosses parts and a technology serves several, so either is built in any file.
+    let kind = latest.content.kind();
+    let Some(held) = kind.held().filter(|held| layout.held.contains(held)) else {
+        return Ok(None);
+    };
+    if let Some(part) = &latest.part_id {
+        return Ok(
+            (!layout.owners(file).iter().any(|owner| &owner.part == part)).then(|| {
+                format!("T{number} pins {id} in `{file}`, which its part {part} does not own")
+            }),
+        );
+    }
+    Ok(owner_holding(layout, file, held).is_none().then(|| {
+        format!(
+            "T{number} pins {id} in `{file}`, which no part of the map that holds a {} owns",
+            held.as_str()
+        )
+    }))
+}
+
+/// The part that owns `file` and holds this kind of element.
+fn owner_holding(
+    layout: &core_design::ProjectLayout,
+    file: &str,
+    held: core_standards::Held,
+) -> Option<core_design::PartId> {
+    let owners = layout.owners(file);
+    layout
+        .parts
+        .iter()
+        .find(|part| part.holds.contains(&held) && owners.iter().any(|owner| owner.part == part.id))
+        .map(|part| part.id.clone())
+}
+
+/// What the design left open, the approved plan settles: an element without a part belongs to
+/// the one that owns the file built for it, and one without outcomes serves the plan's.
+async fn settle_elements(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+    plan: &PlanId,
+    content: &crate::PlanContent,
+) -> Result<(), crate::PlansError> {
+    let outcomes: Vec<_> = crate::Plans::delivery_outcomes_in(conn, project, plan)
+        .await?
+        .into_iter()
+        .map(|outcome| outcome.outcome_id)
+        .collect();
+    let layout = core_design::Design::layout_in(conn, project).await?;
+    let pinned = content
+        .tasks
+        .values()
+        .filter_map(|task| task.contract.as_ref())
+        .flat_map(|contract| &contract.elements);
+    for pin in pinned {
+        let found =
+            core_design::Design::element_in(conn, project, &pin.id, Some(pin.revision)).await?;
+        if let Some(element) = found
+            && let Some(held) = element.content.kind().held()
+            && (element.part_id.is_none() || element.outcomes.is_empty())
+        {
+            let part = owner_holding(&layout, &pin.file, held);
+            core_design::Design::settle_element_in(conn, &element, part.as_ref(), &outcomes)
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 /// A version's plan, and that plan's project.

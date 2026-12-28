@@ -26,6 +26,15 @@ impl Codebase {
             .folder(asker.home())
             .await
             .ok_or_else(|| CodebaseError::InvalidCommand("the project has no folder".into()))?;
+        self.missing_inputs_in(&dir, paths).await
+    }
+
+    /// `missing_inputs` of the folder `dir`: the project's own, or a worktree of it.
+    pub async fn missing_inputs_in(
+        &self,
+        dir: &Path,
+        paths: &[String],
+    ) -> Result<Vec<String>, CodebaseError> {
         let mut checked = Vec::with_capacity(paths.len());
         for path in paths {
             let rel = Codebase::inside(path)?;
@@ -40,7 +49,7 @@ impl Codebase {
         checked.dedup();
         let mut missing = Vec::new();
         for rel in checked {
-            let full = Codebase::checked_path(&dir, &rel, true).await?;
+            let full = Codebase::checked_path(dir, &rel, true).await?;
             match tokio::fs::symlink_metadata(&full).await {
                 Ok(_) => {}
                 Err(error) if error.kind() == ErrorKind::NotFound => missing.push(rel),

@@ -3,6 +3,8 @@
 // box drawn, so nothing overlaps, and the edges can be drawn before (or, in a
 // test, without) the browser measures anything.
 
+import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import dagre from '@dagrejs/dagre'
 import { type Edge, type Node, type NodeHandle, Position } from '@xyflow/react'
 import type { Plan, PlanLink, PlanTask } from '@/api/workflows'
@@ -73,14 +75,16 @@ function linkId(link: Pick<PlanLink, 'kind' | 'after' | 'task'>): string {
 
 /** "1 part waits for T8", "2 parts wait for T8". */
 function waitsFor(count: number, after: number | string): string {
-  const name = typeof after === 'number' ? `T${after}` : after
-  return count === 1 ? `1 part waits for ${name}` : `${count} parts wait for ${name}`
+  const name = typeof after === 'number' ? taskLabel(after) : after
+  return tr('workflows.partsWaitFor', { count, name })
 }
 
 /** The plan's nodes and edges, placed left to right: a task is always right
  * of every task it waits for. Deterministic: the same plan lays out the same. */
 export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] } {
-  const changed = new Set(plan.last_edit?.changed_tasks ?? [])
+  // An edit that wrote every task is the plan's first writing: marking them all would say nothing.
+  const edited = plan.last_edit?.changed_tasks ?? []
+  const changed = new Set(edited.length < plan.tasks.length || plan.tasks.length === 1 ? edited : [])
   const start: StartNode = {
     id: 'start',
     type: 'start',
@@ -89,7 +93,7 @@ export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] }
     width: START_WIDTH,
     height: START_HEIGHT,
   }
-  const tasks = [...plan.tasks].sort((a, b) => a.number - b.number).map((task) =>
+  const tasks = plan.tasks.map((task) =>
     taskNode(task, plan, changed.has(task.number)),
   )
 
@@ -127,7 +131,7 @@ function taskNode(task: PlanTask, plan: Plan, changed: boolean): TaskNode {
     changed,
     writes,
     moreWrites,
-    needs: needs.length === 0 ? null : `needs ${needs.join(', ')}`,
+    needs: needs.length === 0 ? null : tr('workflows.needs', { needs: needs.join(', ') }),
     waits,
   }
   const lines = writes.length + (moreWrites > 0 ? 1 : 0) + (data.needs === null ? 0 : 1) + waits.length

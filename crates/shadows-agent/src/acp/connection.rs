@@ -151,10 +151,15 @@ impl AcpError {
             .get("message")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        if let Some(details) = value.pointer("/data/details").and_then(Value::as_str) {
-            AcpError::Rpc(details.to_string())
-        } else if !message.is_empty() {
-            AcpError::Rpc(message.to_string())
+        let said = value
+            .pointer("/data/details")
+            .and_then(Value::as_str)
+            .unwrap_or(message);
+        // Told by the adapter's code only: the words change with the CLI's language and version.
+        if value.pointer("/data/errorKind").and_then(Value::as_str) == Some("rate_limit") {
+            AcpError::UsageLimit(said.to_string())
+        } else if value.pointer("/data/details").is_some_and(Value::is_string) || !said.is_empty() {
+            AcpError::Rpc(said.to_string())
         } else {
             AcpError::Closed
         }

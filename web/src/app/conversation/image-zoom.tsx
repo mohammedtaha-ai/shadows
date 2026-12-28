@@ -1,5 +1,6 @@
 // One job: show one conversation image as a thumbnail that opens the whole image in a dialog.
 
+import { tr } from '@/i18n'
 import { useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
@@ -19,7 +20,7 @@ export function ImageZoom({ alt, src, image, className, loading }: {
   // A saved image lives on the daemon, another origin: only a CORS request carries the Origin its guard needs.
   return (
     <>
-      <button ref={opener} type="button" aria-label={`View ${alt}`} onClick={() => setOpen(true)}
+      <button ref={opener} type="button" aria-label={tr('conversation.view', { alt })} onClick={() => setOpen(true)}
         className="block cursor-zoom-in rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
         <img src={src} ref={image} crossOrigin="anonymous" alt={alt} loading={loading} className={className} />
       </button>

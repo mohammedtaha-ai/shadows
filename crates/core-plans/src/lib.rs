@@ -23,6 +23,7 @@ mod design_ops;
 pub use design_ops::DesignOp;
 mod dependency_graph;
 mod execution;
+mod layers;
 mod live_versions;
 pub use execution::{ExecutionPlan, ExecutionRefusal};
 pub use store::DesignTask;
@@ -35,9 +36,11 @@ pub use contract_questions::{ConsumerRef, ContractFacts, ContractSelector};
 mod contract_uses;
 mod ops;
 mod rules;
+mod split;
+mod split_proposal;
 mod task_context;
 mod task_contract;
-pub use core_design::MockupFileContent as PinnedMockupFile;
+pub use core_design::{FileLines, MockupFileContent as PinnedMockupFile};
 pub use task_context::{
     ContextPlan, ContextStandards, PhaseDependency, ScopeOwner, ScopePath, TaskContext,
     TaskOwnership, TaskPart, TaskPath,
@@ -65,13 +68,15 @@ pub use map::{MapLink, MapPlan, PlanMap};
 pub use model::{
     AcceptanceItem, Approved, DecisionPin, DeliveryOutcome, DeliveryPart, DeliveryRequirement,
     DraftReadiness, DraftStarted, EditOutcome, LastEdit, Link, LinkKind, LiveFrozen, LiveTask,
-    LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing, PlanState, PlanTask,
-    PlanVersions, TaskContent, TaskDelivery, TaskId, VersionLine, WorkflowId, WorkflowState,
-    WrittenBy,
+    LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing, PlanOutline, PlanState,
+    PlanTask, PlanVersions, TaskContent, TaskDelivery, TaskId, TaskOutline, VersionLine,
+    WorkflowId, WorkflowState, WrittenBy,
 };
 pub use model::{PlanSummary, TaskSummary};
 pub use ops::{PlanOp, TaskFields};
 pub use rules::Problem;
+pub use split::{Closing, SplitPart, TaskLabel, TaskSplit};
+pub use split_proposal::{SplitBy, SplitProposal};
 
 use scope::Scope;
 
@@ -327,9 +332,17 @@ impl Plans {
             .ok_or_else(|| {
                 Scope::refused(
                     PlansError::InvalidCommand,
-                    format!("T{number} does not exist in this plan"),
+                    format!("{} does not exist in this plan", TaskLabel(number)),
                 )
             })
+    }
+
+    /// Whether the project was ever planned here, an archived plan included.
+    pub async fn planned_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<bool, StorageError> {
+        store::PlansStore::planned_in(conn, project).await
     }
 
     /// `draft_start`: the Planner's in its own thread, an external agent's
@@ -342,7 +355,10 @@ impl Plans {
         let started = match grant.kind {
             GrantKind::Thread => self.planner_draft(grant, args).await,
             GrantKind::Project => self.external_draft(grant, args).await,
-            GrantKind::Executor | GrantKind::Designer => Err(PlansError::OutsideGrant),
+            GrantKind::Executor
+            | GrantKind::Designer
+            | GrantKind::Reader
+            | GrantKind::Assistant => Err(PlansError::OutsideGrant),
         };
         match started {
             // A request missing its reason, not an invalid plan.
@@ -369,7 +385,11 @@ impl Plans {
                     .running_for(Scope::own_thread(grant)?)
                     .await?
             }
-            GrantKind::Project | GrantKind::Executor | GrantKind::Designer => None,
+            GrantKind::Project
+            | GrantKind::Executor
+            | GrantKind::Designer
+            | GrantKind::Reader
+            | GrantKind::Assistant => None,
         };
         let expected = args.expected_revision;
         let params = json!({ "workflow": plan.id, "expected_revision": expected, "ops": args.ops });

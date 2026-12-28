@@ -1,5 +1,6 @@
 // Own the settings held for the next turn and their session mutations.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { type SessionChoices, type TurnSettings, changeEffort, changeModel, changeMode, saveSessionAnswer } from '@/api/sessions'
@@ -59,14 +60,14 @@ export function useSessionSettings(
     onSuccess: async (answer, { threadId, id }) => {
       await saveSessionAnswer(queryClient, threadId, answer)
       // Asked again it would be answered the same: say so rather than ask.
-      if (answer.current.model !== id) refuse(`The session kept ${answer.current.model}`, answer)
+      if (answer.current.model !== id) refuse(tr('conversation.theSessionKept', { model: answer.current.model }), answer)
       // The answer is the effort the move ended at (the remembered one);
       // a report streamed during the move may still carry the previous one.
       else keepEffort(answer)
     },
     onError: async (error,{threadId}) => {
       const current=await recover(error,threadId)
-      refuse(current ? 'Checked the current session.' : error.message,current ?? undefined)
+      refuse(current ? tr('conversation.checkedTheCurrentSession') : error.message,current ?? undefined)
       if(current)keepEffort(current)
     },
   })

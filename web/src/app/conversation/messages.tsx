@@ -1,6 +1,8 @@
 // One job: the conversation's messages — the durable entries in order, then
 // whatever the running turn is saying.
 
+import { tr } from '@/i18n'
+import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +19,7 @@ import { type HarnessPolicy, harnessesQuery, policyOf } from '@/api/harnesses'
 import { ActivityMark } from '../activity-mark'
 import { ACTIVITY_TEXT, type ActivityVisual } from './activity-visual'
 import { AYLUL_HARNESS } from './cli-picker'
+import { Quotable } from '@/app/quote'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
 import { MessageActions } from './message-actions'
@@ -176,9 +179,12 @@ export function Messages({
   const forkOf = (id: string) => forkFrom !== null && forkAt !== null && id === forkAt.shownId
     ? { forkProjectId: forkFrom.projectId, forkThreadId: forkFrom.threadId, forkEntryId: forkAt.entryId }
     : {}
+  // A read-only transcript has no message box for a quote to go to.
+  const said = (text: string, live?: boolean) => readOnly ? <ReplyText text={text} live={live} />
+    : <Quotable><ReplyText text={text} live={live} /></Quotable>
   const drawRow = (row: Row, inTurn = false, steps: readonly ToolStep[] | null = null, closesRun = true) => row.kind === 'text' ? (
     <Wrap inTurn={inTurn} key={row.key}>
-      <ReplyText text={row.text} />
+      {said(row.text)}
     </Wrap>
   ) : row.kind === 'tools' ? (
     <ToolRow
@@ -216,13 +222,13 @@ export function Messages({
       <div className="flex justify-center">
         <Button type="button" size="sm" variant="ghost" disabled={history.loadingOlder}
           onClick={() => void history.loadOlder()}>
-          {history.loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+          {history.loadingOlder ? tr('conversation.loadingOlderMessages') : tr('conversation.loadOlderMessages')}
         </Button>
       </div>
     )))
   }
   if (loading) {
-    lead.push(extra('loading', <SkeletonContent label="Loading history" layout={shown.length === 0 ? 'conversation' : 'rows'} />))
+    lead.push(extra('loading', <SkeletonContent label={tr('conversation.loadingHistory')} layout={shown.length === 0 ? 'conversation' : 'rows'} />))
   }
   if (!loading && shown.length === 0 && reply === null && !running) {
     lead.push(extra('empty', (
@@ -232,14 +238,14 @@ export function Messages({
         </div>
         <p className="text-sm font-medium text-muted-foreground">
           {emptyText ?? (harness === AYLUL_HARNESS
-            ? 'Ask AYLUL anything.'
-            : 'Ask the Planner something about this project.')}
+            ? tr('conversation.askAylulAnything')
+            : tr('conversation.askThePlannerSomethingAboutThisProject'))}
         </p>
       </div>
     )))
   }
   const extras: TranscriptItem[] = []
-  if (reply !== null && reply.tail !== '') extras.push(extra('reply', <ReplyText text={reply.tail} live={reply.live} />))
+  if (reply !== null && reply.tail !== '') extras.push(extra('reply', said(reply.tail, reply.live)))
   for (const [op, items] of liveLists) extras.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
   for (const card of turnCards) {
     extras.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))
@@ -248,7 +254,7 @@ export function Messages({
     extras.push(extra('waiting', (
       <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
         <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
-        <span className="text-xs font-medium text-accent-foreground">Thinking</span>
+        <span className="text-xs font-medium text-accent-foreground">{tr('conversation.thinking')}</span>
       </div>
     )))
   }
@@ -272,16 +278,16 @@ export function Messages({
     extras.push(extra('newer', (
       <div className="flex flex-wrap items-center justify-center gap-2">
         {activity?.state === 'waiting' && (
-          <span role="status" className="text-xs text-accent-foreground">A request is waiting for you in the latest messages.</span>
+          <span role="status" className="text-xs text-accent-foreground">{tr('conversation.aRequestIsWaitingForYouIn')}</span>
         )}
-        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>Load newer messages</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>{tr('conversation.loadNewerMessages')}</Button>
       </div>
     )))
   }
   if (history?.rangeError != null) {
     extras.push(extra('range-error', <ErrorLine error={history.rangeError} onRetry={() => void history.refetch()} />))
   }
-  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">Message unavailable</p>))
+  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">{tr('conversation.messageUnavailable')}</p>))
 
   const isOpen = (block: TurnBlock) => transcript.choice(boxKeys(block)) ?? block.live
   const items = transcriptItems(blocks, extras, { isOpen, lead })
@@ -449,7 +455,8 @@ const EntryRow = memo(function EntryRow({
       <div className={cn(fromPerson && 'flex flex-wrap items-center justify-end gap-2')}>
         {!readOnly && fromPerson && planningContext !== null && operationId != null &&
           <ContextMark state={planningContext} onOpen={() => onOpenContext(operationId)} />}
-        <MessageActions text={copyText(entry)} forkPoint={forkPoint} />
+        <MessageActions text={copyText(entry)} forkPoint={forkPoint}
+          readId={entry.kind === 'AgentMessage' ? entry.id : undefined} />
       </div>
     </Wrap>
   )
@@ -496,7 +503,7 @@ function answeredNotes(
     const { requested_model: requested, observed_model: observed } = invocation
     // The request names the harness's option ("sonnet"), the answer a model
     // id ("claude-sonnet-5"): an id that contains the option is the same one.
-    if (observed === null || observed.includes(requested)) continue
+    if (observed === null || observed.includes(plainModel(requested))) continue
     notes.set(entryId, `Asked for ${labelOf(models, requested)} · answered by ${observed}`)
   }
   return notes

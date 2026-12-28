@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // Environment values are write-only; only their names can be shown again.
 
@@ -15,12 +16,12 @@ export function AgentEnv({ slug }: { slug: string }) {
   return (
     <section className="space-y-3">
       <div className="space-y-1">
-        <h2 className="text-sm font-medium">Environment variables</h2>
+        <h2 className="text-sm font-medium">{tr('agents.environmentVariables')}</h2>
         <p className="text-xs text-muted-foreground">
-          Values are encrypted and never shown again. Changes apply to new and resumed conversations.
+          {tr('agents.valuesAreEncryptedAndNeverShownAgain')}
         </p>
       </div>
-      {saved.isPending && <SkeletonContent label="Loading environment variables…" />}
+      {saved.isPending && <SkeletonContent label={tr('agents.loadingEnvironmentVariables')} />}
       {saved.error !== null && <ErrorLine error={saved.error} />}
       {saved.data !== undefined && <>
         <ul className="space-y-3">
@@ -51,10 +52,10 @@ function EnvRow({ entry, slug }: { entry: EnvEntry; slug: string }) {
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <code className="font-medium">{entry.name}</code>
         <time className="text-muted-foreground" dateTime={entry.updated_at}>{entry.updated_at}</time>
-        <Button size="sm" variant="outline" aria-label={`Replace ${entry.name}`}
-          disabled={remove.isPending || replacing} onClick={() => setReplacing(true)}>Replace</Button>
-        <Button size="sm" variant="outline" aria-label={`Remove ${entry.name}`}
-          disabled={remove.isPending || replacing} onClick={() => remove.mutate()}>Remove</Button>
+        <Button size="sm" variant="outline" aria-label={tr('agents.replace2', { entry: entry.name })}
+          disabled={remove.isPending || replacing} onClick={() => setReplacing(true)}>{tr('agents.replace')}</Button>
+        <Button size="sm" variant="outline" aria-label={tr('agents.remove2', { entry: entry.name })}
+          disabled={remove.isPending || replacing} onClick={() => remove.mutate()}>{tr('agents.remove')}</Button>
       </div>
       {remove.error !== null && <ErrorLine error={remove.error} />}
       {replacing && <EnvEditor slug={slug} name={entry.name} onDone={() => setReplacing(false)} />}
@@ -89,17 +90,17 @@ function EnvEditor({ slug, name, onDone }: { slug: string; name?: string; onDone
   return (
     <form onSubmit={submit} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        {name === undefined && <Input aria-label="Environment name" value={draftName}
+        {name === undefined && <Input aria-label={tr('agents.environmentName')} value={draftName}
           placeholder="NAME" autoComplete="off" disabled={save.isPending}
           onChange={(e) => setDraftName(e.target.value.toUpperCase())} className="w-44" />}
-        <Input aria-label={name === undefined ? 'Environment value' : `Replace value for ${name}`}
+        <Input aria-label={name === undefined ? tr('agents.environmentValue') : tr('agents.replaceValueFor', { name })}
           type="password" autoComplete="new-password" value={value} disabled={save.isPending}
           onChange={(e) => setValue(e.target.value)} className="w-56" />
         <Button type="submit" size="sm" disabled={value === '' || (name ?? draftName) === '' || save.isPending}>
-          {name === undefined ? 'Add variable' : `Save ${name}`}
+          {name === undefined ? tr('agents.addVariable') : tr('agents.save', { name })}
         </Button>
         {name !== undefined && <Button type="button" size="sm" variant="outline" disabled={save.isPending}
-          onClick={onDone}>Cancel</Button>}
+          onClick={onDone}>{tr('agents.cancel')}</Button>}
       </div>
       {save.error !== null && <ErrorLine error={save.error} />}
     </form>

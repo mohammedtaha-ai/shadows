@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import {useSyncExternalStore} from 'react'
 import { getThread } from '@/api/threads'
 import {isDesktop} from './runtime'
@@ -20,7 +21,7 @@ export async function noteCompanionSend(threadId:string):Promise<void>{
     await targetCompanionThread(threadId,binding.generation)
     if(problem?.threadId===threadId){problem=null;listeners.forEach(listener=>listener())}
   }catch{
-    problem={threadId,message:'Companion was not updated. Use with companion to retry, or retry Local Core in Settings.'}
+    problem={threadId,message:tr('desktop.companionWasNotUpdatedUseWithCompanion')}
     listeners.forEach(listener=>listener())
   }
 }

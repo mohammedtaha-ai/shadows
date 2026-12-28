@@ -1,3 +1,5 @@
+import { Rich, tr } from '@/i18n'
+import { plainModel } from '@/api/model-groups'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { HarnessInfo } from '@/api/harnesses'
@@ -17,7 +19,7 @@ function cliLabel(harness: string | null | undefined, harnesses?: HarnessInfo[])
 function formatReason(version: number, changeReason: string | null | undefined): string | null {
   if (version <= 1) return null
   if (changeReason && changeReason.trim() !== '') return changeReason
-  return 'Reason not recorded'
+  return tr('workflows.reasonNotRecorded')
 }
 
 export function VersionLine({
@@ -37,7 +39,7 @@ export function VersionLine({
   if (writtenBy.kind === 'external') {
     return (
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">v{version} · External agent</p>
+        <p className="text-xs text-muted-foreground">{tr('workflows.vExternalAgent', { version })}</p>
         {reason !== null && (
           <p className="inline-block rounded-md border border-border/40 bg-accent-softer/60 px-2 py-0.5 text-xs text-faint-foreground">
             {reason}
@@ -68,8 +70,8 @@ export function VersionLine({
   return (
     <div className="space-y-1">
       <p className="text-xs text-muted-foreground">
-        v{version} · from {conversationNode}
-        {writtenBy.model ? ` · ${writtenBy.model}` : ''}
+        <Rich text="workflows.versionFrom" values={{ version }} parts={{ conversation: <>{conversationNode}</> }} />
+        {writtenBy.model ? ` · ${plainModel(writtenBy.model)}` : ''}
         {cli ? ` · ${cli}` : ''}
       </p>
       {reason !== null && (

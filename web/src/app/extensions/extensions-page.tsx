@@ -1,3 +1,4 @@
+import { tr, word } from '@/i18n'
 import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { ArrowLeft, Asterisk, SquareTerminal } from 'lucide-react'
@@ -18,12 +19,14 @@ const CLIS: { id: NativeCli; Icon: typeof Asterisk; tone: string }[] = [
   { id: 'codex', Icon: SquareTerminal, tone: 'text-accent-line' },
   { id: 'claude-code', Icon: Asterisk, tone: 'text-warning' },
 ]
+const PREVIOUS = tr('extensions.previousExtension')
 const TABS: { id: NativeTab; label: string; search: string }[] = [
-  { id: 'marketplace', label: 'Marketplace', search: 'marketplace' },
-  { id: 'installed', label: 'Installed', search: 'plugins' },
-  { id: 'skills', label: 'Skills', search: 'skills' },
-  { id: 'mcp', label: 'MCP servers', search: 'MCP servers' },
+  { id: 'marketplace', label: tr('extensions.marketplace'), search: word('marketplace') },
+  { id: 'installed', label: tr('extensions.installed2'), search: word('plugins') },
+  { id: 'skills', label: tr('extensions.skills'), search: word('skills') },
+  { id: 'mcp', label: tr('extensions.mcpServers'), search: tr('extensions.mcpServers') },
 ]
+const searchHint = (cli: keyof typeof CLI_NAMES, tab: NativeTab) => tr('extensions.search', { CLI_NAMES: CLI_NAMES[cli], search: TABS.find(entry => entry.id === tab)?.search })
 
 export function ExtensionsPage() {
   const { cli = 'claude-code', tab, q = '', item, marketplace, order, project, profile, agent_role, origin } = route.useSearch()
@@ -79,7 +82,7 @@ export function ExtensionsPage() {
   const opened: NativeListing | null = marketplace === undefined ? null : order === undefined ? { marketplace } : { marketplace, order }
   const open = useCallback((key: string) => {
     if (item === undefined) listScroll.current = scroller.current?.scrollTop ?? 0
-    setTrail(previous => item === undefined ? [tabLabel] : [...previous, 'Previous extension'])
+    setTrail(previous => item === undefined ? [tabLabel] : [...previous, PREVIOUS])
     void navigate({ search: previous => ({ ...previous, item: key }) })
   }, [item, navigate, tabLabel])
   const back = useCallback(() => {
@@ -109,8 +112,8 @@ export function ExtensionsPage() {
     <div ref={scroller} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl px-3.5 py-[17px] sm:px-[18px] sm:py-[21px] lg:p-[26px]">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold tracking-[-0.65px] sm:text-[23px]">Extensions</h1>
-          <div role="group" aria-label="Command line" className="inline-flex gap-[3px] rounded-xl border border-border bg-card p-1">
+          <h1 className="text-xl font-semibold tracking-[-0.65px] sm:text-[23px]">{tr('extensions.pluginsSkillsAndMcpServers')}</h1>
+          <div role="group" aria-label={tr('extensions.commandLine')} className="inline-flex gap-[3px] rounded-xl border border-border bg-card p-1">
             {CLIS.map(({ id, Icon, tone }) => (
               <button
                 key={id}
@@ -128,16 +131,16 @@ export function ExtensionsPage() {
             ))}
           </div>
         </header>
-        {origin && !projects.isPending && (!source ? <p role="alert" className="mt-3 text-xs">Project unavailable. You can still browse extensions.</p>
+        {origin && !projects.isPending && (!source ? <p role="alert" className="mt-3 text-xs">{tr('extensions.projectUnavailableYouCanStillBrowse')}</p>
           : returnToAgent ? <div className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <Button size="sm" variant="ghost" className="-ml-2 text-accent-line" onClick={returnToAgent}>
+            <Button size="sm" variant="ghost" className="-ms-2 text-accent-line" onClick={returnToAgent}>
               <ArrowLeft aria-hidden />
-              Back to agent
+              {tr('extensions.backToAgent')}
             </Button>
-            <span><bdi>{source.name}</bdi> / {origin.role === 'planner' ? 'Planner' : 'UI/UX Designer'} · {CLI_NAMES[origin.cli]}</span>
-          </div> : !roles.isPending && <p role="alert" className="mt-3 text-xs">Agent unavailable. Choose a new destination.</p>)}
+            <span><bdi>{source.name}</bdi> / {origin.role === 'planner' ? tr('extensions.planner') : tr('extensions.uiUxDesigner')} · {CLI_NAMES[origin.cli]}</span>
+          </div> : !roles.isPending && <p role="alert" className="mt-3 text-xs">{tr('extensions.agentUnavailableChooseANewDestination')}</p>)}
         <div hidden={item !== undefined}>
-        <div role="tablist" aria-label="Catalog" className="mt-[11px] mb-[18px] flex flex-wrap justify-between gap-x-2 border-b border-border sm:justify-start sm:gap-x-[22px]">
+        <div role="tablist" aria-label={tr('extensions.catalog')} className="mt-[11px] mb-[18px] flex flex-wrap justify-between gap-x-2 border-b border-border sm:justify-start sm:gap-x-[22px]">
           {TABS.map(({ id, label }, index) => (
             <button
               key={id}
@@ -168,7 +171,7 @@ export function ExtensionsPage() {
           ))}
         </div>
         <div role="tabpanel" id="extensions-panel" aria-labelledby={`extensions-tab-${shownTab}`} className="space-y-4">
-          <CatalogSearch value={q} label={`Search ${CLI_NAMES[cli]} extensions`} placeholder={`Search ${CLI_NAMES[cli]} ${shown.search}`} onChange={setQuery} />
+          <CatalogSearch value={q} label={tr('extensions.searchExtensions', { CLI_NAMES: CLI_NAMES[cli] })} placeholder={searchHint(cli, shownTab)} onChange={setQuery} />
           {/* A provider or search change is a new query key, so another provider's late answer lands in its own cache. */}
           <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} opened={opened} onOpenMarketplace={openMarketplace} onClear={() => setQuery('')} onOpen={open} onAgentAccess={agentAccess} />
         </div>
@@ -180,18 +183,18 @@ export function ExtensionsPage() {
             returnToAgent={agent_role && origin?.cli === cli ? returnToAgent : undefined}
             backLabel={trail.at(-1) ?? tabLabel} onBack={back} onOpen={open}
             chooser={<>
-              <label className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">Project
-                <select aria-label="Project for agent access" value={live ? live.id : ''}
+              <label className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">{tr('extensions.project')}
+                <select aria-label={tr('extensions.projectForAgentAccess')} value={live ? live.id : ''}
                   className="min-w-0 max-w-full rounded-lg border border-border bg-card px-3 py-2 text-xs"
                   onChange={event => {
                     const id = event.target.value
                     void navigate({ search: prev => ({ ...prev, project:id || undefined, agent_role:undefined, profile:undefined }), replace:true })
                   }}>
-                  <option value="">Choose project</option>
+                  <option value="">{tr('extensions.chooseProject')}</option>
                   {projects.data?.filter(p => !p.assistant).map(p => <option value={p.id} key={p.id}>{p.name} · {p.id.slice(0,8)}</option>)}
                 </select>
               </label>
-              {project && !live && !projects.isPending && <p role="alert" className="text-xs">Project unavailable. Choose a project to manage access.</p>}
+              {project && !live && !projects.isPending && <p role="alert" className="text-xs">{tr('extensions.projectUnavailableChooseAProjectToManage')}</p>}
             </>} />}
       </div>
     </div>

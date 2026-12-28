@@ -1,5 +1,6 @@
 // A stop answer does not end the turn; the running state owns that fact.
 
+import { tr } from '@/i18n'
 import { useMutation } from '@tanstack/react-query'
 import { stopTurn } from '@/api/threads'
 import type { Turn } from './turn-state'
@@ -17,7 +18,7 @@ export function useStop(running: Turn | null) {
   const mine = running !== null && stop.variables === running.id
   const failed = mine && stop.isError
   const stopping = running !== null && !failed && (running.stopRequested || mine)
-  const stopLabel = failed ? 'Stop again' : stopping ? 'Stopping…' : 'Stop'
+  const stopLabel = failed ? tr('conversation.stopAgain') : stopping ? tr('conversation.stopping') : tr('conversation.stopTurn')
 
   return { stop: stop.mutate, isPending: stop.isPending, error: stop.error, label: stopLabel }
 }

@@ -12,8 +12,9 @@ loading: Initial content reads use labelled SkeletonContent regions; placeholder
 
 # ── shapes ───────────────────────────────────────────────────────────────────────
 
-native_browse_link: >
-  Plugins & Skills keeps the local library and links to /extensions for the Claude Code and Codex marketplaces.
+library: >
+  The library of imported plugins, skills and MCP tools is the page /extensions/library (app/extensions/library.tsx).
+  ?settings=plugins redirects there, and the dialog links to Capabilities.
 
 shapes: {}
 
@@ -30,17 +31,6 @@ components:
   ExternalAgentsSection:
     signature: "() => JSX.Element"
     note: Issues a named MCP token for the checked projects. The setup panel defaults to manual HTTP instructions and offers Codex and Claude Code commands with the server name shadows. It retains the token only until dismissed or unmounted. The list shows names, scope and revocation and edits a live connection's projects from the captured revision. A live row's Wait hooks panel (project, client, platform) copies the wait address, the Stop-hook script and its settings entry from hookSetup; the text holds no token and a project with no folder shows no hook.
-  PluginsSection:
-    signature: "() => JSX.Element"
-    note: Accessible Plugins/Skills/MCP tools tabs; Add and MCP Edit replace the body without another dialog.
-  McpForm:
-    signature: "({ item: McpItem | null, onDone: () => void }) => JSX.Element"
-    note: HTTP headers and stdio environment values use password inputs, never read values. An empty value on edit omits value to retain it. Arguments are explicit rows. Core owns validation; failed attempts retain command identity, success clears secret drafts and calls invalidateLibraryViews (library, every agent view, every project view).
-  ExtensionImport:
-    signature: "({ kind: ExtensionKind, onDone: () => void }) => JSX.Element"
-  ExtensionList:
-    signature: "({ kind: ExtensionKind, items: (Item | McpItem)[], onEdit?: (item: McpItem) => void }) => JSX.Element"
-    note: ConfirmPanel renders the inline confirmation with non-submitting buttons; ExtensionList owns the selected item, mutation, per-item command attempts, its call to invalidateLibraryViews and locked ref.
   UsageSection:
     signature: "() => JSX.Element"
     note: A captured range per opening/period selection; no old rows during a new pending range.

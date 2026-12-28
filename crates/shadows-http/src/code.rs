@@ -13,7 +13,7 @@ use super::failure::ErrorBody;
 use super::{AppState, Failure};
 use shadows_core::{
     AddedServer, Asker, InventoryPage, InventoryQuery, ProjectId, ProjectLink, ProjectStatus,
-    ServerStatus,
+    ServerStatus, SourcePage,
 };
 
 /// How the project's index stands. Asking does not make it active.
@@ -84,6 +84,41 @@ pub(super) async fn files(
     };
     let asker = Asker::Person(&project);
     Ok(Json(s.core.codebase().inventory(asker, query).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct SourceQuery {
+    /// The file, relative to the project's folder.
+    path: String,
+    /// The first line, from 1.
+    start: usize,
+    /// 1 to 200 lines.
+    lines: usize,
+}
+
+/// Some lines of a project file as it is now, for the person who follows a `path:line`.
+/// A secret, ignored or binary file is refused, as it is to an agent.
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/code/source",
+    tag = "code",
+    params(("id" = ProjectId, Path, description = "The project"), SourceQuery),
+    responses(
+        (status = 200, body = SourcePage),
+        (status = 422, description = "INVALID_COMMAND: missing, excluded, binary or not text",
+            body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn source(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+    Query(q): Query<SourceQuery>,
+) -> Result<Json<SourcePage>, Failure> {
+    let code = s.core.codebase();
+    let page = code.read_source(&project, &q.path, q.start, q.lines);
+    Ok(Json(page.await?))
 }
 
 /// Lists the project's folder again now, and answers the first page.

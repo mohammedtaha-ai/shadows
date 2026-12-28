@@ -52,6 +52,15 @@ impl CodexProgram {
         let (_, token) = planner_server(setup)?;
         let mut spec = self.catalog_spec(cwd)?;
         spec.env.push((GRANT_ENV.into(), token.into()));
+        if !setup.directories.is_empty() {
+            let project = cwd
+                .to_str()
+                .ok_or(ConnectionError::Protocol("project path is not UTF-8"))?;
+            let plain = Self::ask_filesystem(project, &[]);
+            for arg in spec.args.iter_mut().filter(|arg| **arg == plain) {
+                *arg = Self::ask_filesystem(project, &setup.directories);
+            }
+        }
         self.apply_native(&mut spec, setup)?;
         Ok(spec)
     }
@@ -61,7 +70,8 @@ impl CodexProgram {
     /// switched on only with one inline table naming every installed plugin
     /// (an explicit entry overrides any default, and a dotted quoted key is
     /// ignored), the selected packages enabled with their servers off, and each
-    /// unselected skill of them off. Apps and hooks stay off. A setup with
+    /// unselected skill of them off. Apps and hooks stay off. A `full` setup turns on what
+    /// Codex comes with instead and leaves its own configuration in charge. A setup with
     /// Claude plugin folders or a skill list is refused.
     pub fn apply_native(
         &self,
@@ -84,6 +94,19 @@ impl CodexProgram {
             return Err(ConnectionError::Protocol(
                 "the Codex launch lost its plugin, app or hook isolation",
             ));
+        }
+        if setup.full {
+            for arg in spec.args.iter_mut() {
+                *arg = match arg.as_str() {
+                    "features.apps=false" => "features.apps=true".into(),
+                    "features.plugins=false" => "features.plugins=true".into(),
+                    "features.hooks=false" => "features.hooks=true".into(),
+                    "features.multi_agent=false" => "features.multi_agent=true".into(),
+                    "web_search=\"disabled\"" => "web_search=\"live\"".into(),
+                    _ => continue,
+                };
+            }
+            return Ok(());
         }
         if !setup.codex_plugins.iter().any(|p| p.enabled) {
             return Ok(());
@@ -123,6 +146,16 @@ impl CodexProgram {
         Ok(())
     }
 
+    /// Codex drops names holding KEY, SECRET or TOKEN from its shell's environment, which are
+    /// what a project's secrets are called. The rest of this environment is a short list
+    /// Shadows wrote, and the grant's own name stays excluded.
+    pub fn keep_project_env(spec: &mut ProcessSpec) {
+        spec.args.extend([
+            "-c".into(),
+            "shell_environment_policy.ignore_default_excludes=true".into(),
+        ]);
+    }
+
     /// Launches the app-server without the credentials of a thread grant.
     pub fn catalog_spec(&self, cwd: &Path) -> Result<ProcessSpec, ConnectionError> {
         let project = cwd
@@ -139,7 +172,7 @@ impl CodexProgram {
         );
         let shell = format!("shell_environment_policy.exclude=[\"{GRANT_ENV}\"]");
         let profile = format!("default_permissions=\"{}\"", session::ASK_PROFILE);
-        let filesystem = Self::ask_filesystem(project);
+        let filesystem = Self::ask_filesystem(project, &[]);
         for setting in [
             "features.apps=false",
             "features.plugins=false",
@@ -155,17 +188,7 @@ impl CodexProgram {
         }
         #[cfg(windows)]
         args.extend(["-c".into(), "windows.sandbox=\"mxc\"".into()]);
-        let mut env: Vec<_> = [
-            "PATH",
-            "HOME",
-            "TMPDIR",
-            "LANG",
-            "LOCALAPPDATA",
-            "PROGRAMDATA",
-        ]
-        .into_iter()
-        .filter_map(|key| std::env::var(key).ok().map(|value| (key.into(), value)))
-        .collect();
+        let mut env = crate::inherited();
         env.push(("CODEX_HOME".into(), home.into()));
         Ok(ProcessSpec {
             executable: self.executable.clone(),
@@ -181,7 +204,7 @@ impl CodexProgram {
     /// approval; `.git/hooks` and `.git/config` read-only and `.git/config.lock` denied, since a
     /// hook or a `core.hooksPath` would run outside the sandbox on the person's next git
     /// command; the temporary folder writable; everything else readable.
-    fn ask_filesystem(project: &str) -> String {
+    fn ask_filesystem(project: &str, directories: &[std::path::PathBuf]) -> String {
         let root = project.replace('\\', "/");
         let root = root.trim_end_matches('/');
         let entries = [
@@ -193,7 +216,14 @@ impl CodexProgram {
             (format!("{root}/.git/config"), "read"),
             (format!("{root}/.git/config.lock"), "deny"),
         ]
+        .into_iter()
+        .chain(
+            directories
+                .iter()
+                .map(|path| (path.to_string_lossy().replace('\\', "/"), "write")),
+        )
         .map(|(path, access)| format!("{}=\"{access}\"", json!(path)))
+        .collect::<Vec<_>>()
         .join(",");
         format!(
             "permissions.{}.filesystem={{{entries}}}",
@@ -330,7 +360,8 @@ fn planner_server(setup: &SessionSetup) -> Result<(&str, &str), ConnectionError>
             "Codex needs one Shadows HTTP MCP server",
         ));
     };
-    if !setup.codex_designer && setup.mcp.len() != 1 {
+    let own = setup.mcp.len() - setup.optional_servers.len().min(setup.mcp.len() - 1);
+    if !setup.codex_designer && !setup.full && own != 1 {
         return Err(ConnectionError::Protocol(
             "Codex needs one Shadows HTTP MCP server",
         ));

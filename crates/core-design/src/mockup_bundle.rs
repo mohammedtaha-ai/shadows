@@ -13,7 +13,103 @@ use sha2::{Digest, Sha256};
 
 use crate::{DesignError, MockupFile, MockupRevision, SaveMockup};
 
-const MAX_BYTES: usize = 512 * 1024;
+pub(super) const MAX_FILES: usize = 200;
+const MAX_BYTES: usize = 10 * 1024 * 1024;
+
+fn invalid(message: impl Into<String>) -> DesignError {
+    DesignError::InvalidCommand(message.into())
+}
+
+fn too_big() -> DesignError {
+    invalid("a mockup holds at most 10 MiB: compress its images or drop unused fonts")
+}
+
+/// An exported visual can stand alone alongside the original source.
+fn generated_page(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>, DesignError> {
+    let visuals: Vec<_> = files
+        .keys()
+        .filter(|path| !path.starts_with("source/"))
+        .filter(|path| Bundle::media(path).starts_with("image/"))
+        .collect();
+    let [image] = visuals.as_slice() else {
+        return Err(invalid(
+            "the mockup has no index.html: name its first page index.html, save the folder your \
+             build wrote (such as dist), or give one exported SVG, PNG, JPEG or WebP",
+        ));
+    };
+    Ok(format!(
+        "<style>body{{margin:0}}img{{display:block;max-width:100%;margin:auto}}\
+         </style><img src=\"{image}\" alt=\"Design\">"
+    )
+    .into_bytes())
+}
+
+/// Adds the files of `folder`, a folder inside `workspace`, under `prefix`. Dependencies,
+/// hidden files, source maps and links are left out.
+fn read_folder(
+    workspace: &Path,
+    folder: &str,
+    prefix: &str,
+    files: &mut BTreeMap<String, Vec<u8>>,
+    warnings: &mut Vec<String>,
+) -> Result<(), DesignError> {
+    let home = workspace.canonicalize().map_err(io_failure)?;
+    let root = home.join(folder).canonicalize().map_err(|_| {
+        invalid(format!(
+            "no folder {folder} in your workspace {}",
+            workspace.display()
+        ))
+    })?;
+    if !root.starts_with(&home) || !root.is_dir() {
+        return Err(invalid(format!(
+            "{folder} is not a folder of your workspace {}: build there, then save",
+            workspace.display()
+        )));
+    }
+    let mut waiting = vec![root.clone()];
+    let mut bytes_read = 0;
+    let mut found = 0;
+    while let Some(dir) = waiting.pop() {
+        for entry in fs::read_dir(&dir).map_err(io_failure)? {
+            let entry = entry.map_err(io_failure)?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let kind = entry.file_type().map_err(io_failure)?;
+            if name.starts_with('.') || name.ends_with(".map") || name == "node_modules" {
+                continue;
+            }
+            let path = entry.path();
+            if kind.is_dir() {
+                waiting.push(path);
+                continue;
+            }
+            let relative = path.strip_prefix(&root).unwrap_or(&path).to_string_lossy();
+            let relative = relative.replace('\\', "/");
+            if !kind.is_file() || !safe_path(&relative) {
+                warnings.push(format!("left out {relative}: a link or an unusual name"));
+                continue;
+            }
+            found += 1;
+            bytes_read += entry.metadata().map_err(io_failure)?.len() as usize;
+            if found > MAX_FILES {
+                return Err(invalid(format!(
+                    "{folder} holds more than {MAX_FILES} files: save the built output, not \
+                     the whole project"
+                )));
+            }
+            if bytes_read > MAX_BYTES {
+                return Err(too_big());
+            }
+            files.insert(
+                format!("{prefix}{relative}"),
+                fs::read(&path).map_err(io_failure)?,
+            );
+        }
+    }
+    if found == 0 {
+        return Err(invalid(format!("{folder} is empty")));
+    }
+    Ok(())
+}
 
 pub(super) struct Bundle {
     pub files: BTreeMap<String, Vec<u8>>,
@@ -46,102 +142,108 @@ impl StagedBundle {
 }
 
 impl Bundle {
-    pub(super) fn from_input(input: &SaveMockup) -> Result<Self, DesignError> {
-        let mut names = BTreeSet::new();
-        let mut files = BTreeMap::new();
-        let mut total = 0;
-        if input.files.is_empty() || input.files.len() > 16 {
-            return Err(DesignError::InvalidCommand(
-                "a mockup needs 1 to 16 files".into(),
-            ));
+    /// The files one save asks for: a folder of the conversation's workspace, files sent
+    /// inline, or either of them over the files of `head`. The second value names what the
+    /// designer should know and may still ignore.
+    pub(super) fn from_input(
+        input: &SaveMockup,
+        workspace: &Path,
+        head: Option<(&Path, &MockupRevision)>,
+    ) -> Result<(Self, Vec<String>), DesignError> {
+        let mut warnings = Vec::new();
+        let mut files = match head {
+            Some((root, revision)) if input.update => Self::read(root, revision)?.files,
+            _ => BTreeMap::new(),
+        };
+        for path in &input.remove {
+            let inside = format!("{}/", path.trim_end_matches('/'));
+            files.retain(|name, _| name != path && !name.starts_with(&inside));
+        }
+        if let Some(folder) = &input.folder {
+            // A new build names its files anew, so the folder replaces every page file.
+            files.retain(|name, _| name.starts_with("source/"));
+            read_folder(workspace, folder, "", &mut files, &mut warnings)?;
+        }
+        if let Some(source) = &input.source {
+            files.retain(|name, _| !name.starts_with("source/"));
+            read_folder(workspace, source, "source/", &mut files, &mut warnings)?;
         }
         for file in &input.files {
-            if !safe_path(&file.path) || !names.insert(file.path.to_ascii_lowercase()) {
-                return Err(DesignError::InvalidCommand(format!(
-                    "invalid or duplicate path {}",
-                    file.path
-                )));
+            if !safe_path(&file.path) {
+                return Err(invalid(format!("invalid path {}", file.path)));
             }
             if file.content.len() > MAX_BYTES.div_ceil(3) * 4 {
-                return Err(DesignError::InvalidCommand("mockup exceeds 512 KiB".into()));
+                return Err(too_big());
             }
-            let media = Self::media(&file.path)?;
-            let bytes = match (media, file.encoding.as_str()) {
-                (
-                    "text/html" | "text/css" | "text/javascript" | "text/plain" | "image/svg+xml",
-                    "utf8",
-                ) => file.content.as_bytes().to_vec(),
-                ("image/png" | "image/jpeg" | "image/webp", "base64") => {
-                    STANDARD.decode(&file.content).map_err(|_| {
-                        DesignError::InvalidCommand(format!("invalid base64 for {}", file.path))
-                    })?
-                }
-                _ => {
-                    return Err(DesignError::InvalidCommand(format!(
-                        "invalid encoding for {}",
+            let bytes = match file.encoding.as_deref().unwrap_or("utf8") {
+                "utf8" => file.content.as_bytes().to_vec(),
+                "base64" => STANDARD
+                    .decode(&file.content)
+                    .map_err(|_| invalid(format!("invalid base64 for {}", file.path)))?,
+                other => {
+                    return Err(invalid(format!(
+                        "unknown encoding {other} for {}: use utf8 or base64",
                         file.path
                     )));
                 }
             };
-            total += bytes.len();
-            if total > MAX_BYTES {
-                return Err(DesignError::InvalidCommand("mockup exceeds 512 KiB".into()));
-            }
             files.insert(file.path.clone(), bytes);
         }
+        if files.is_empty() {
+            return Err(invalid(
+                "a mockup needs files: give `folder` (a folder of your workspace) or `files`",
+            ));
+        }
         if !files.contains_key("index.html") {
-            // An exported visual can stand alone alongside the original source.
-            let visuals: Vec<_> = files
-                .keys()
-                .filter(|p| Self::media(p).is_ok_and(|media| media.starts_with("image/")))
-                .collect();
-            let [image] = visuals.as_slice() else {
-                return Err(DesignError::InvalidCommand(
-                    "include index.html with browser-ready content or a single SVG, PNG, JPEG or \
-                     WebP export alongside the source"
-                        .into(),
-                ));
-            };
-            let page = format!(
-                "<style>body{{margin:0}}img{{display:block;max-width:100%;margin:auto}}\
-                 </style><img src=\"{image}\" alt=\"Design\">"
-            );
-            if files.len() == 16
-                || total + page.len() > MAX_BYTES
-                || !names.insert("index.html".into())
-            {
-                return Err(DesignError::InvalidCommand(
-                    "leave room for the generated index.html within 16 files and 512 KiB".into(),
-                ));
+            files.insert("index.html".into(), generated_page(&files)?);
+        }
+        if files.len() > MAX_FILES {
+            return Err(invalid(format!(
+                "a mockup holds at most {MAX_FILES} files, this one has {}: save the built \
+                 output, not the whole project",
+                files.len()
+            )));
+        }
+        if files.values().map(Vec::len).sum::<usize>() > MAX_BYTES {
+            return Err(too_big());
+        }
+        // Two names that differ by case are one file on Windows and macOS.
+        let mut names = BTreeSet::new();
+        for name in files.keys() {
+            if !names.insert(name.to_lowercase()) {
+                return Err(invalid(format!("two files are named {name}")));
             }
-            files.insert("index.html".into(), page.into_bytes());
         }
         let bundle = Self { files };
-        let mut regions = BTreeSet::new();
-        for region in &input.regions {
+        warnings.extend(bundle.check()?);
+        Ok((bundle, warnings))
+    }
+
+    /// Every region has its own id and names a page of the mockup.
+    pub(super) fn check_regions(&self, regions: &[crate::MockupRegion]) -> Result<(), DesignError> {
+        let mut ids = BTreeSet::new();
+        for region in regions {
             if !slug(&region.id)
                 || region.label.trim().is_empty()
                 || region.label.len() > 160
-                || !regions.insert(&region.id)
-                || !bundle.files.contains_key(&region.page)
+                || !ids.insert(&region.id)
                 || !region.page.ends_with(".html")
+                || !self.files.contains_key(&region.page)
             {
-                return Err(DesignError::InvalidCommand(format!(
-                    "invalid region {}",
+                return Err(invalid(format!(
+                    "invalid region {}: give it an id of its own, a label and a page of this \
+                     mockup",
                     region.id
                 )));
             }
         }
-        bundle.validate_previews(&input.regions)?;
-        Ok(bundle)
+        Ok(())
     }
 
-    pub(super) fn validate_previews(
-        &self,
-        regions: &[crate::MockupRegion],
-    ) -> Result<(), DesignError> {
+    /// Images a browser cannot draw, and pages that cannot run, are refused with the fix.
+    fn check(&self) -> Result<Vec<String>, DesignError> {
         for (path, bytes) in &self.files {
-            let format = match Self::media(path)? {
+            let format = match Self::media(path) {
                 "image/svg+xml" => {
                     validate_svg(path, bytes)?;
                     continue;
@@ -156,45 +258,72 @@ impl Bundle {
             limits.max_alloc = Some(128 * 1024 * 1024);
             let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
             reader.limits(limits);
-            reader.decode().map_err(|_| {
-                DesignError::InvalidCommand(format!("invalid or oversized raster image {path}"))
-            })?;
+            reader
+                .decode()
+                .map_err(|_| invalid(format!("invalid or oversized raster image {path}")))?;
         }
-        for path in self.files.keys().filter(|path| path.ends_with(".html")) {
-            let expected = regions
-                .iter()
-                .filter(|r| r.page == *path)
-                .map(|r| r.id.clone())
-                .collect();
-            self.preview(path, Some(&expected))?;
+        let mut warnings = Vec::new();
+        for path in self.files.keys() {
+            match Self::media(path) {
+                "text/html" => self.check_page(path, &mut warnings)?,
+                "text/css" => self.check_css(path, self.text(path)?, &mut warnings),
+                _ => {}
+            }
         }
-        Ok(())
+        warnings.truncate(20);
+        Ok(warnings)
     }
 
-    pub(super) fn media(path: &str) -> Result<&'static str, DesignError> {
-        match path.rsplit_once('.').map(|(_, extension)| extension) {
-            Some("html") => Ok("text/html"),
-            Some("css") => Ok("text/css"),
-            Some("js" | "mjs") => Ok("text/javascript"),
-            Some("svg") => Ok("image/svg+xml"),
-            Some("png") => Ok("image/png"),
-            Some("jpg" | "jpeg") => Ok("image/jpeg"),
-            Some("webp") => Ok("image/webp"),
+    pub(super) fn text(&self, path: &str) -> Result<&str, DesignError> {
+        let bytes = self
+            .files
+            .get(path)
+            .ok_or_else(|| invalid(format!("{path}: file absent from the mockup")))?;
+        std::str::from_utf8(bytes).map_err(|_| invalid(format!("{path}: invalid UTF-8")))
+    }
+
+    pub(super) fn media(path: &str) -> &'static str {
+        let extension = path.rsplit_once('.').map(|(_, extension)| extension);
+        match extension.map(str::to_ascii_lowercase).as_deref() {
+            Some("html" | "htm") => "text/html",
+            Some("css") => "text/css",
+            Some("js" | "mjs") => "text/javascript",
+            Some("json" | "webmanifest") => "application/json",
+            Some("svg") => "image/svg+xml",
+            Some("png") => "image/png",
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("webp") => "image/webp",
+            Some("gif") => "image/gif",
+            Some("avif") => "image/avif",
+            Some("ico") => "image/x-icon",
+            Some("woff2") => "font/woff2",
+            Some("woff") => "font/woff",
+            Some("ttf") => "font/ttf",
+            Some("otf") => "font/otf",
+            Some("mp4") => "video/mp4",
+            Some("webm") => "video/webm",
+            Some("mp3") => "audio/mpeg",
             // Source attachments are opaque text, never executable entry points.
-            _ => Ok("text/plain"),
+            _ => "text/plain",
         }
     }
 
-    pub(super) fn manifest(&self) -> Result<Vec<MockupFile>, DesignError> {
+    pub(super) fn manifest(&self) -> Vec<MockupFile> {
         self.files
             .iter()
             .map(|(path, bytes)| {
-                Ok(MockupFile {
+                let media = match Self::media(path) {
+                    "text/plain" if std::str::from_utf8(bytes).is_err() => {
+                        "application/octet-stream"
+                    }
+                    media => media,
+                };
+                MockupFile {
                     path: path.clone(),
-                    media_type: Self::media(path)?.into(),
+                    media_type: media.into(),
                     bytes: bytes.len() as u32,
                     sha256: digest(bytes),
-                })
+                }
             })
             .collect()
     }
@@ -289,7 +418,6 @@ fn validate_svg(path: &str, bytes: &[u8]) -> Result<(), DesignError> {
                 }
             }
             Event::End(_) => depth = depth.checked_sub(1).ok_or_else(invalid)?,
-            Event::DocType(_) => return Err(invalid()),
             Event::Text(text)
                 if depth == 0 && !text.as_ref().iter().all(u8::is_ascii_whitespace) =>
             {
@@ -315,15 +443,14 @@ fn safe_path(path: &str) -> bool {
         && path.split('/').all(|part| {
             let stem = part.split('.').next().unwrap_or("").to_ascii_uppercase();
             !stem.is_empty()
-                && !part.ends_with('.')
-                && !part.starts_with('.')
+                && !part.ends_with(['.', ' '])
                 && !matches!(stem.as_str(), "CON" | "NUL" | "AUX" | "PRN")
                 && !(stem.len() == 4
                     && (stem.starts_with("COM") || stem.starts_with("LPT"))
                     && stem.as_bytes()[3].is_ascii_digit())
                 && part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+                    .chars()
+                    .all(|c| !c.is_control() && !"<>:\"|?*\\".contains(c))
         })
 }
 
@@ -430,8 +557,10 @@ mod tests {
             created_at: String::new(),
             approved_at: None,
             entry_file: "index.html".into(),
-            files: retry.manifest().unwrap(),
+            files: retry.manifest(),
             regions: vec![],
+            summary: Default::default(),
+            screen_name: None,
         };
         retry
             .stage(root.path(), &revision)

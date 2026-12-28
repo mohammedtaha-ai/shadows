@@ -1,10 +1,8 @@
 //! `GET /api/projects` marks AYLUL's project `assistant: true` and no other.
 
 use serde_json::Value;
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{call, test_app};
 

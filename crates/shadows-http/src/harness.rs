@@ -33,6 +33,29 @@ pub(super) async fn catalog(
     Ok(Json(s.core.harness().catalog(&kind).await?))
 }
 
+/// The account a CLI is signed in to.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(super) struct SignedInAccount {
+    /// An opaque key, null when no stable account is known.
+    #[schema(required)]
+    account: Option<shadows_core::AccountKey>,
+}
+
+/// Asks the CLI now which account it is signed in to, for at most 5 seconds. An API key,
+/// a cloud provider, a CLI that is signed out or did not answer is null.
+#[utoipa::path(
+    get, path = "/api/harnesses/{kind}/account", tag = "harnesses",
+    params(("kind" = String, Path, description = "CLI id")),
+    responses((status = 200, body = SignedInAccount))
+)]
+pub(super) async fn account(
+    State(s): State<AppState>,
+    Path(kind): Path<String>,
+) -> Json<SignedInAccount> {
+    let account = s.core.harness().current_account(&kind).await;
+    Json(SignedInAccount { account })
+}
+
 #[derive(serde::Serialize, utoipa::ToSchema)]
 pub(super) struct TaskStopped {
     stopped: bool,

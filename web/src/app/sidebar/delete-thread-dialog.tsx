@@ -1,6 +1,8 @@
+import { Rich, tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
+import { forgetUnsent, inThread } from '@/app/unsent'
 import { type PlanningThread, removeThread } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { workflowsKey } from '@/api/workflows'
@@ -26,6 +28,7 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
     mutationFn: (commandId: string) => removeThread(thread.id, commandId),
     onSuccess: async (removed) => {
       pending.current = null
+      forgetUnsent(inThread(thread.id))
       onOpenChange(false)
       if (current.current) {
         if (thread.profile != null) await navigate({ to: '/aylul/agents/$slug/new', params: { slug: thread.profile } })
@@ -50,9 +53,9 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <ConfirmPanel
-          question={<>Delete "<span dir="auto">{thread.title}</span>"?</>}
-          description="It leaves the list for good. Its plans stay in the project, and their history still names it."
-          error={remove.error} confirmLabel="Delete" pending={remove.isPending} pendingLabel="Deleting…"
+          question={<Rich text="shell.deleteNamed" values={{ title: thread.title }} parts={{ name: <span dir="auto" /> }} />}
+          description={tr('shell.itLeavesTheListForGoodIts')}
+          error={remove.error} confirmLabel={tr('shell.delete2')} pending={remove.isPending} pendingLabel={tr('shell.deleting')}
           cancelDisabledWhilePending onConfirm={confirm} presentation={{ kind: 'dialog' }}
         />
       </DialogContent>

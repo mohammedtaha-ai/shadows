@@ -58,6 +58,7 @@ const op = (
   status_kind,
   seq,
   cancel_requested_at: cancel_requested_at ?? null,
+  limit: null,
   kind: 'PlannerTurn',
   created_at: '2026-09-23T00:00:00Z',
   runtime_instance_id: 'r',

@@ -2,11 +2,13 @@ mod app;
 mod app_paths;
 mod assistant;
 pub mod auth;
+mod browser;
 mod commands;
 mod core_connection;
 mod desktop_preferences;
 pub mod native_login;
 mod navigation;
+mod open_url;
 mod presence;
 mod sidecar;
 mod windows;
@@ -17,6 +19,7 @@ pub fn run() {
             commands::hide_main,
             commands::preferences::desktop_preferences,
             commands::preferences::set_desktop_preferences,
+            commands::preferences::set_tray_texts,
             commands::desktop::companion_binding,
             commands::desktop::refresh_companion_appearance,
             commands::desktop::select_companion_agent,
@@ -28,7 +31,20 @@ pub fn run() {
             commands::desktop::desktop_connection_config,
             commands::desktop::save_desktop_connection,
             commands::desktop::retry_desktop_connection,
+            commands::desktop::restart_desktop_connection,
+            commands::desktop::found_programs,
+            commands::desktop::use_found_programs,
+            commands::desktop::install_adapter,
             commands::desktop::open_external,
+            commands::browser::browser_open,
+            commands::browser::browser_state,
+            commands::browser::browser_navigate,
+            commands::browser::browser_act,
+            commands::browser::browser_place,
+            commands::browser::browser_picture,
+            commands::browser::browser_mark,
+            commands::browser::browser_mark_change,
+            commands::browser::browser_mark_picture,
             commands::auth_action,
             commands::cancel_login,
             commands::aylul_call,

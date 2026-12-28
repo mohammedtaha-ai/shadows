@@ -4,8 +4,10 @@ mod agreement_write;
 mod agreements;
 mod anchors;
 mod decisions;
+mod element_approval;
 mod elements;
 mod hierarchy;
+mod identity;
 mod layout;
 mod map_approval;
 mod map_proposal_read;
@@ -13,7 +15,7 @@ mod map_proposal_shape;
 mod map_proposals;
 mod map_versions;
 mod mockups;
-pub use mockups::{Preparation, PreparedApproval, PreparedMockup};
+pub use mockups::{Preparation, PreparedApproval, PreparedMockups};
 mod outcome_edit;
 mod outcomes;
 mod part_edit;
@@ -50,6 +52,7 @@ pub(super) struct WaitingRows {
     pub map: Vec<MapProposal>,
     pub roadmap: Vec<RoadmapProposal>,
     pub decisions: Vec<DecisionRecord>,
+    pub exceptions: Vec<core_standards::StructureException>,
 }
 
 impl DesignStore {
@@ -60,11 +63,19 @@ impl DesignStore {
             map: Self::list_map_proposals_in(&mut tx, project).await?,
             roadmap: Self::list_roadmap_proposals_in(&mut tx, project).await?,
             decisions: Self::decisions_in(&mut tx, project).await?,
+            exceptions: core_standards::Standards::exceptions_in(&mut tx, project).await?,
         })
     }
 }
 
 impl DesignStore {
+    pub(super) async fn live_vision_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<crate::VisionContent, core_db::StorageError> {
+        proposal_read::ProposalReadRows::live_vision(conn, project).await
+    }
+
     /// The conversation ordinal of a card's entry; an external agent's card has no entry.
     pub(super) async fn card_ordinal_in(
         conn: &mut sqlx::SqliteConnection,

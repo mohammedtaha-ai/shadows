@@ -113,12 +113,4 @@ impl Threads {
     ) -> Result<Option<String>, ThreadsError> {
         Ok(self.store.harness_session_id(thread).await?)
     }
-    /// Records the session once; a racing first completion cannot replace it.
-    pub async fn record_harness_session(
-        &self,
-        thread: &ThreadId,
-        session: &str,
-    ) -> Result<bool, ThreadsError> {
-        Ok(self.store.record_harness_session(thread, session).await?)
-    }
 }

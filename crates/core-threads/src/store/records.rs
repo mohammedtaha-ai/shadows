@@ -60,8 +60,9 @@ impl Threads {
         if row.removed_at.is_some() {
             return Err(StorageError::NotFound("planning_thread"));
         }
-        let (session, fork_session): (Option<String>, Option<String>) = sqlx::query_as(
-            "SELECT harness_session_id,fork_session_id FROM planning_thread WHERE id=?",
+        type Row = (Option<String>, Option<String>, Option<String>);
+        let (session, fork_session, folder): Row = sqlx::query_as(
+            "SELECT harness_session_id,fork_session_id,folder FROM planning_thread WHERE id=?",
         )
         .bind(thread.as_str())
         .fetch_one(&mut *conn)
@@ -70,7 +71,7 @@ impl Threads {
         let project = Projects::get_in(conn, &project_id).await?;
         Ok(TurnContext {
             profile: row.profile,
-            project_directory: project.directory.map(PathBuf::from),
+            project_directory: folder.or(project.directory).map(PathBuf::from),
             harness_session_id: session,
             harness: row.harness,
             project_id,
@@ -268,12 +269,29 @@ impl Threads {
 
 impl Threads {
     /// A project's live threads prevent removal, checked in the removal transaction.
+    /// The threads the project's executors and readers run in, which no conversation lists.
+    pub async fn unattended_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<ThreadId>, StorageError> {
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM planning_thread
+              WHERE project_id = ? AND kind = 'executor' AND removed_at IS NULL ORDER BY id",
+        )
+        .bind(project.as_str())
+        .fetch_all(conn)
+        .await?;
+        Ok(rows.into_iter().map(ThreadId::from_recorded).collect())
+    }
+
+    /// Whether the project has a conversation the person has not removed.
     pub async fn has_live_project_threads_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<bool, StorageError> {
         let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM planning_thread WHERE project_id = ? AND removed_at IS NULL",
+            "SELECT COUNT(*) FROM planning_thread
+              WHERE project_id = ? AND kind = 'planning' AND removed_at IS NULL",
         )
         .bind(project.as_str())
         .fetch_one(conn)

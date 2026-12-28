@@ -108,6 +108,7 @@ impl super::ThreadsStore {
     /// Internal write, like `append_thread_entry`: no CommandRecord, and no
     /// journal event — a harness session id is the harness's continuity, not
     /// something a client renders or replays.
+    #[cfg(feature = "test-support")]
     pub(in super::super) async fn record_harness_session(
         &self,
         thread_id: &ThreadId,
@@ -337,6 +338,20 @@ impl crate::Threads {
             .execute(&mut *conn)
             .await?;
         Ok(id)
+    }
+
+    /// The folder an executor's sessions open in, in place of its project's own.
+    pub async fn set_folder_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        folder: &str,
+    ) -> Result<(), StorageError> {
+        sqlx::query("UPDATE planning_thread SET folder=? WHERE id=?")
+            .bind(folder)
+            .bind(thread.as_str())
+            .execute(conn)
+            .await?;
+        Ok(())
     }
 
     pub async fn profile_in(

@@ -76,8 +76,9 @@ impl Shadows {
 
     #[tool(
         description = "Ask the person to choose: a question with 2 to 5 options, drawn as buttons \
-                       in the conversation. End your turn and wait: their click comes back as \
-                       their next message, `Answer to \"<question>\": <label>`."
+                       just above their message box, below all you write. End your turn and \
+                       wait: their click comes back as their next message, \
+                       `Answer to \"<question>\": <label>`."
     )]
     async fn person_ask(
         &self,

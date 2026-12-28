@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { AttemptFile, DiffHunk } from '@/api/runs'
 
 type Mark = 'add' | 'remove' | null
@@ -69,7 +70,7 @@ export function FileView({ file, hunks }: { file: AttemptFile; hunks: readonly D
     <div dir="ltr" className="overflow-x-auto font-mono text-2xs">
       {file.text === null || file.text === undefined ? (
         <>
-          <p className="px-3 py-1.5 text-muted-foreground">No text to show</p>
+          <p className="px-3 py-1.5 text-muted-foreground">{tr('tasks.noTextToShow')}</p>
           {hunkRows(hunks).map((row, index) =>
             row === 'separator'
               ? <div key={index} className="min-w-max bg-muted/40 px-3 text-muted-foreground">…</div>
@@ -78,7 +79,7 @@ export function FileView({ file, hunks }: { file: AttemptFile; hunks: readonly D
       ) : (
         fileRows(file.text, hunks).map((row, index) => <LineRow key={index} row={row} />)
       )}
-      {file.cut && <p className="px-3 py-1.5 text-muted-foreground">Core shortened this file; the rest is not shown.</p>}
+      {file.cut && <p className="px-3 py-1.5 text-muted-foreground">{tr('tasks.coreShortenedThisFileTheRestIs')}</p>}
     </div>
   )
 }

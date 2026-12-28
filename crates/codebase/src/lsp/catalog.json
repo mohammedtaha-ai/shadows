@@ -182,6 +182,12 @@
       "--lsp",
       "--stdio"
     ],
+    "at_least": 7,
+    "otherwise": {
+      "command": "typescript-language-server",
+      "args": ["--stdio"],
+      "options": { "tsserver": { "useSyntaxServer": "never" } }
+    },
     "extensions": {
       ".ts": "typescript",
       ".tsx": "typescriptreact",

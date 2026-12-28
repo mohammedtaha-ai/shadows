@@ -12,12 +12,19 @@
 //! request stands alone, with its own bearer.
 
 mod agreement_tools;
+mod assistant_tools;
 mod auth;
 mod code_tools;
 mod decision_tools;
 mod design_session_tools;
 mod element_tools;
+mod environment_tools;
 mod external_tools;
+mod guide_tools;
+mod identity_tools;
+mod intake_tools;
+mod layer_tools;
+mod lenient;
 mod mockup_tools;
 mod plan_tools;
 mod record_tools;
@@ -25,6 +32,7 @@ mod refusal;
 mod run_tools;
 mod server;
 mod state_tools;
+mod structure_tools;
 mod turn_tools;
 mod workspace_tools;
 

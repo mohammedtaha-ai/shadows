@@ -1,6 +1,7 @@
 //! Native owner assembly and lifetime.
 use crate::{
-    app_paths, auth, core_connection, desktop_preferences, navigation, presence, sidecar, windows,
+    app_paths, auth, browser, core_connection, desktop_preferences, navigation, presence, sidecar,
+    windows,
 };
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -10,6 +11,7 @@ pub struct DesktopApp {
     account: Arc<auth::AuthController>,
     companion_window: windows::companion::Store,
     main_window: windows::MainWindow,
+    browser: Arc<browser::Browser>,
     companion: Arc<presence::Presence>,
     navigation: Arc<navigation::Navigation>,
     core_connection: Arc<core_connection::Connection>,
@@ -26,7 +28,9 @@ impl DesktopApp {
         );
         let auth = auth::AuthController::new(paths.auth());
         let companion = windows::companion::Store::default();
+        companion.remember_with(preferences.companion(), preferences.companion_saver());
         let connection = core_connection::Connection::new(paths.root().to_path_buf());
+        let browser = browser::Browser::new(paths.root().join("browser"), connection.clone());
         let presence = presence::Presence::new(paths.root().to_path_buf(), connection.clone());
         let editor_presence = Arc::downgrade(&presence);
         companion.set_editor_context(Arc::new(move || {
@@ -103,7 +107,11 @@ impl DesktopApp {
         }));
         let binding = std::sync::Arc::downgrade(&presence);
         let owner = app.handle().clone();
+        let pane = Arc::downgrade(&browser);
         connection.set_notifier(std::sync::Arc::new(move |view| {
+            if let Some(pane) = pane.upgrade().filter(|_| view.state == "ready") {
+                pane.core_ready(&owner);
+            }
             if let Some(presence) = binding.upgrade() {
                 presence.configuration_changed(view.configuration_id.clone());
                 presence.sync_watcher(presence.view(), presence.connection.ready());
@@ -121,16 +129,17 @@ impl DesktopApp {
             let connection = connection.clone();
             move || connection.retry()
         });
-        let sidecar = Arc::new(if acceptance {
-            sidecar::SidecarState(None)
+        let sidecar = if acceptance {
+            sidecar::SidecarState::off()
         } else {
             sidecar::start_default()
-        });
+        };
         Ok(Arc::new(Self {
             desktop_preferences: preferences,
             account: auth,
             companion_window: companion,
             main_window,
+            browser,
             companion: presence,
             navigation,
             core_connection: connection,
@@ -148,6 +157,7 @@ impl DesktopApp {
             self.paths().browser_args("companion"),
         );
         let close_owner = self.clone();
+        let quit_owner = self.clone();
         let toggle_store = self.companion();
         let attach_store = self.companion();
         let setup_store = self.companion();
@@ -171,6 +181,20 @@ impl DesktopApp {
                     let _ = windows::companion::setup_companion(app, &setup_store);
                 }),
             },
+            Arc::new(move |app| {
+                // Core may need a while to stop its agents: nothing of ours waits on the screen.
+                if let Some(main) = app.get_window("main") {
+                    let _ = main.hide();
+                }
+                windows::companion::leave(app);
+                let (app, owner) = (app.clone(), quit_owner.clone());
+                std::thread::spawn(move || {
+                    if let Err(error) = owner.connection().stop_core() {
+                        eprintln!("shadows: Core was not stopped: {error}");
+                    }
+                    app.exit(0);
+                });
+            }),
         )
     }
 
@@ -188,6 +212,10 @@ impl DesktopApp {
 
     pub fn main_window(&self) -> &windows::MainWindow {
         &self.main_window
+    }
+
+    pub fn browser(&self) -> &Arc<browser::Browser> {
+        &self.browser
     }
 
     pub fn presence(&self) -> &Arc<presence::Presence> {
@@ -211,7 +239,9 @@ impl DesktopApp {
     }
 
     pub fn stop(&self) {
+        self.browser.stop();
         self.presence().stop();
+        windows::companion::save_memory(&self.companion());
         self.sidecar().stop();
     }
 }

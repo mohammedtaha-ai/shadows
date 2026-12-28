@@ -56,6 +56,7 @@ pub async fn fixture() -> Fixture {
                     description: None,
                     instructions: None,
                     outfit: None,
+                    engine: None,
                 },
             )
             .await

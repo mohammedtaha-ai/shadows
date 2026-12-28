@@ -143,7 +143,7 @@ impl Runs {
     }
 
     /// The executor's own attempt, which must still be running.
-    async fn running_attempt(&self, grant: &Grant) -> Result<Attempt, RunsError> {
+    pub(crate) async fn running_attempt(&self, grant: &Grant) -> Result<Attempt, RunsError> {
         let (Some(thread), Some(scope), GrantKind::Executor) =
             (&grant.thread_id, &grant.scope, grant.kind)
         else {

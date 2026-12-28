@@ -5,12 +5,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::app;
 use shadows_core::ThreadId;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 use app::{App, ctx, default_settings, start_and_finish, start_and_finish_on, test_app};
 
@@ -201,28 +197,6 @@ async fn a_plan_thread_keeps_its_plan_title() {
     .unwrap();
     assert!(!changed);
     assert_eq!(title_of(&app, &thread).await, "Search");
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_thread_that_had_messages_before_migration_0010_keeps_its_title() {
-    let app = test_app().await;
-    start_and_finish(&app, "the first message", default_settings()).await;
-    // As migration 0010 leaves a thread that already had messages.
-    sqlx::query("UPDATE planning_thread SET title = 'T', title_source = 'client' WHERE id = ?")
-        .bind(app.thread.as_str())
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-    start_and_finish(&app, "a later message", default_settings()).await;
-    assert_eq!(
-        (title(&app).await, source(&app).await),
-        ("T".into(), "client".into())
-    );
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

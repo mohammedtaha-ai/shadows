@@ -1,11 +1,9 @@
 //! Writing while a turn runs — the queue and Send now.
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{call, ctx, default_settings, fresh_command, post, test_app};
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use shadows_core::testing::queue::{QueueAnswer, new_queued};
 use shadows_core::testing::turn::{new_turn, turn_command};
 
@@ -224,7 +222,7 @@ async fn send_now_steers_the_running_turn_after_its_streamed_text() {
         .map(|e| e.body)
         .collect();
     assert_eq!(&bodies[..3], ["steerable", "waiting", "turn left"]);
-    assert!(bodies[3].starts_with("steered: turn left\n\n[Shadows] Stage: idea."));
+    assert!(bodies[3].starts_with("steered: turn left\n\n[Shadows] Stage: analysis and design."));
     let (_, listed) = call(&app, "GET", &path, None).await;
     assert_eq!(listed, json!([]));
 

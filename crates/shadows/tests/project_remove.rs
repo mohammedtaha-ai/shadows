@@ -5,11 +5,9 @@
 use serde_json::{Value, json};
 use shadows_agent::policy;
 use shadows_core::testing::ProjectDirectory;
-use shadows_core::testing::acp;
 use shadows_core::{CodebaseConfig, ProjectId};
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{App, call, ctx, fresh_command, test_app};
 

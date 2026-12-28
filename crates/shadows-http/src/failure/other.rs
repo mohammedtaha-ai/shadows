@@ -169,6 +169,12 @@ impl From<shadows_core::ProvidersError> for Failure {
     }
 }
 
+impl From<shadows_core::SpeechError> for Failure {
+    fn from(error: shadows_core::SpeechError) -> Self {
+        CoreError::from(error).into()
+    }
+}
+
 impl From<shadows_core::ProjectsError> for Failure {
     fn from(error: shadows_core::ProjectsError) -> Self {
         CoreError::from(error).into()
@@ -189,6 +195,18 @@ impl From<shadows_core::PersonError> for Failure {
 
 impl From<shadows_core::InstructionsError> for Failure {
     fn from(error: shadows_core::InstructionsError) -> Self {
+        CoreError::from(error).into()
+    }
+}
+
+impl From<shadows_core::EnvironmentError> for Failure {
+    fn from(error: shadows_core::EnvironmentError) -> Self {
+        CoreError::from(error).into()
+    }
+}
+
+impl From<shadows_core::CodeRecordError> for Failure {
+    fn from(error: shadows_core::CodeRecordError) -> Self {
         CoreError::from(error).into()
     }
 }
@@ -268,5 +286,11 @@ impl From<shadows_core::ProjectLifecycleError> for Failure {
 impl From<shadows_core::EventsError> for Failure {
     fn from(error: shadows_core::EventsError) -> Self {
         CoreError::from(error).into()
+    }
+}
+
+impl From<shadows_core::ProjectIntakeError> for Failure {
+    fn from(error: shadows_core::ProjectIntakeError) -> Self {
+        shadows_core::CoreError::from(error).into()
     }
 }

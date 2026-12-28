@@ -20,6 +20,7 @@ pub(super) struct Turn<'a> {
     pub(super) settings: &'a TurnSettings,
     pub(super) focus: Option<&'a Focus>,
     pub(super) dequeue: Option<Dequeue<'a>>,
+    pub(super) begun_by: core_harness::BegunBy,
 }
 
 impl Turns {
@@ -32,14 +33,7 @@ impl Turns {
         turn: Turn<'_>,
         offered: &Offered,
     ) -> Result<StartedTurn, TurnsError> {
-        self.start(
-            thread_id,
-            context,
-            turn,
-            offered,
-            opened.aylul_usage.as_ref(),
-        )
-        .await
+        self.start(thread_id, context, turn, offered, opened).await
     }
 
     /// The offer's checks on the turn's settings, then `start_turn`.
@@ -49,7 +43,7 @@ impl Turns {
         context: &TurnContext,
         turn: Turn<'_>,
         offered: &Offered,
-        snapshot: Option<&crate::AylulUsageSnapshot>,
+        opened: &OpenSession,
     ) -> Result<StartedTurn, TurnsError> {
         let Turn {
             command,
@@ -58,6 +52,7 @@ impl Turns {
             settings,
             focus,
             dequeue,
+            begun_by,
         } = turn;
         if let Some((what, id)) = offered.refusal(&context.harness, settings) {
             return Err(TurnsError::SettingNotOffered {
@@ -66,13 +61,20 @@ impl Turns {
                 detail: None,
             });
         }
-        // An executor runs in its own mode and no other: the modes a project
+        // An executor or a reader runs in its own mode and no other: the modes a project
         // allows its planning threads never decide how an attempt runs.
         let allowed = match context.kind {
-            ThreadKind::Executor => shadows_agent::policy::executor_mode(&context.harness)
+            ThreadKind::Executor => {
+                use shadows_agent::policy::{executor_mode, reader_mode};
+                [
+                    executor_mode(&context.harness),
+                    reader_mode(&context.harness),
+                ]
                 .into_iter()
+                .flatten()
                 .map(str::to_owned)
-                .collect(),
+                .collect()
+            }
             ThreadKind::Planning => {
                 self.projects
                     .allowed_modes(&context.project_id, &context.harness)
@@ -90,13 +92,14 @@ impl Turns {
         );
         // recorded so a later turn tells the session only what changed.
         let instructions = self.instructions.current(&context.project_id).await?;
-        let additions = self.standards.current(&context.project_id).await?;
+        let standards = self.standards.standards(&context.project_id).await?;
         let started = self
             .store
             .start_turn(
                 command,
                 NewTurn {
-                    aylul_usage: snapshot,
+                    aylul_usage: opened.aylul_usage.as_ref(),
+                    account: opened.account.as_ref(),
                     thread_id,
                     runtime: self.runtime.instance_id(),
                     prompt,
@@ -114,10 +117,14 @@ impl Turns {
                     settings,
                     prompt_version: Some(core_harness::Harness::prompt_version()),
                     instructions_version: instructions.as_ref().map(|v| v.id.as_str()),
-                    standards_version: Some(core_standards::Standards::base().version),
-                    standards_additions_version: additions.as_ref().map(|v| v.id.as_str()),
+                    standards_version: Some(standards.base.version),
+                    standards_additions_version: standards
+                        .additions
+                        .as_ref()
+                        .map(|v| v.id.as_str()),
                     focus,
                     dequeue,
+                    begun_by,
                 },
             )
             .await;

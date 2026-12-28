@@ -18,7 +18,7 @@ const file = (path: string, rank: FileEntry['rank'], symbols: SymbolEntry[] = []
   kind: 'file', path, rank, live: { state: 'not_asked' }, symbols, tasks: [],
 })
 const answer = (over: Partial<WhereAnswer> = {}): WhereAnswer => ({
-  topic: 'login', asked: 2, entries: [], entries_more: 0, not_in_record: [], not_in_record_more: 0, ...over,
+  topic: 'login', asked: 2, entries: [], entries_more: 0, code: [], code_more: false, index: { state: 'ready' }, ...over,
 })
 const open = (reply: () => WhereAnswer | Response, url = '/projects/p1/state?view=where&topic=login') =>
   startApp(url, { ...answers(), [WHERE]: () => { const r = reply(); return r instanceof Response ? r : Response.json(r) } })
@@ -33,7 +33,6 @@ it('asking_reads_once_and_keeps_cores_order', async () => {
   await until(() => a.container.querySelectorAll('[data-where-file]').length === 2)
   expect([...a.container.querySelectorAll('[data-where-file]')].map(x => x.getAttribute('data-where-file'))).toEqual(['src/words.rs', 'src/exact.rs'])
   expect(reads(a)).toBe(1)
-  expect(a.text()).toContain('2 language-server questions asked')
 })
 
 it('an_answered_empty_lookup_says_no_uses', async () => {
@@ -103,15 +102,18 @@ it('a_symbol_with_no_inputs_or_return_shows_neither', async () => {
   expect(a.container.querySelector('[data-where-symbol="login"]')!.textContent).not.toContain('Returns')
 })
 
-it('no_entry_says_shadows_has_no_record_with_files_not_in_the_record', async () => {
+it('code_no_task_recorded_is_shown_with_its_part_and_symbols', async () => {
   const a = app = await open(() => answer({
-    not_in_record: [{ path: 'src/new.rs', owner, symbols: [{ name: 'make', line: 9 }] }], not_in_record_more: 4,
+    code: [{
+      path: 'src/new.rs', matched: 'name', owner, symbols_more: 4,
+      symbols: [{ name: 'Maker.make', kind: 'method', line: 9, end_line: 12, signature: 'pub fn make()' }],
+    }],
   }))
-  await until(() => a.text().includes('Shadows has no record of this.'))
-  const section = a.container.querySelector('section[aria-label="Not in the record"]')!
-  expect(section.textContent).toContain('src/new.rs')
-  expect(section.textContent).toContain('make:9')
-  expect(section.textContent).toContain('4 more files')
+  await until(() => a.container.querySelector('[data-where-code="src/new.rs"]') !== null)
+  const card = a.container.querySelector('[data-where-code="src/new.rs"]')!.textContent!
+  expect(card).toContain('Web client · ui')
+  expect(card).toContain('Maker.make:9')
+  expect(card).toContain('4 more in this file')
 })
 
 it('a_blank_topic_shows_cores_refusal', async () => {

@@ -1,3 +1,5 @@
+import { said, tr } from '@/i18n'
+import { Quotable } from '@/app/quote'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -15,7 +17,7 @@ export function DesignSessionCard({ projectId, entry }: { projectId: string; ent
   if (typeof offer?.offer_id !== 'string' || typeof offer.parent_thread_id !== 'string' || !Array.isArray(offer.screens)) return null
   if (offer.parent_thread_id !== entry.thread_id) {
     return <Link className="text-sm text-primary underline" to="/projects/$projectId/threads/$threadId"
-      params={{ projectId, threadId: offer.parent_thread_id }}>Open original Planner for this design offer</Link>
+      params={{ projectId, threadId: offer.parent_thread_id }}>{tr('conversation.openOriginalPlannerForThisDesignOffer')}</Link>
   }
   return <Offer projectId={projectId} parent={entry.thread_id} offerId={offer.offer_id} screens={offer.screens} />
 }
@@ -30,7 +32,7 @@ function Offer({ projectId, parent, offerId, screens }: {
   const harnesses = useQuery(harnessesQuery)
   const listing = useQuery(threadsQuery(projectId))
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
-  const role = roleAppearance(catalog, 'ui_ux', 'UI/UX design session')
+  const role = roleAppearance(catalog, 'ui_ux', tr('conversation.uiUxDesignSession'))
   const child = listing.data?.find(thread => thread.design_offer_id === offerId)
   const choices = (harnesses.data ?? []).filter(harness =>
     harness.kind === 'codex' || harness.kind === 'claude-code')
@@ -54,8 +56,8 @@ function Offer({ projectId, parent, offerId, screens }: {
   })
 
   return (
-    <section className="surface-panel space-y-3 rounded-xl p-4" aria-label="UI/UX design session">
-      <h3 className="flex items-center gap-2 text-sm font-medium"><RoleIcon {...role} />UI/UX design session</h3>
+    <section className="surface-panel space-y-3 rounded-xl p-4" aria-label={tr('conversation.uiUxDesignSession')}>
+      <h3 className="flex items-center gap-2 text-sm font-medium"><RoleIcon {...role} />{tr('conversation.uiUxDesignSession')}</h3>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {screens.map(value => {
           if (typeof value !== 'object' || value === null || !('id' in value) || !('revision' in value)) return null
@@ -63,20 +65,20 @@ function Offer({ projectId, parent, offerId, screens }: {
           const task = 'task' in value ? value.task : null
           return <li key={value.id}>{value.id} · r{value.revision}
             {task && typeof task === 'object' && 'task' in task && typeof task.task === 'number'
-              ? ' · T' + task.task + ('workflow_revision' in value && value.workflow_revision != null ? ' · Draft' : ' · Frozen') : null}
+              ? ' · T' + task.task + ('workflow_revision' in value && value.workflow_revision != null ? ` · ${tr('conversation.taskDraft')}` : ` · ${tr('conversation.taskFrozen')}`) : null}
           </li>
         })}
       </ul>
       {child ? (
         <Link className="text-sm text-primary underline" to="/projects/$projectId/threads/$threadId"
           params={{ projectId, threadId: child.id }}>
-          Open {child.harness === 'codex' ? 'Codex' : 'Claude'} designer
+          {child.harness === 'codex' ? tr('conversation.openCodexDesigner') : tr('conversation.openClaudeDesigner')}
         </Link>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Designer harness" className="rounded-md border border-input bg-card p-2 text-sm"
+          <select aria-label={tr('conversation.designerHarness')} className="rounded-md border border-input bg-card p-2 text-sm"
             value={harness} disabled={start.isPending} onChange={event => setSelected(event.target.value)}>
-            <option value="" disabled>Choose a designer</option>
+            <option value="" disabled>{tr('conversation.chooseADesigner')}</option>
             {choices.map(choice => (
               <option key={choice.kind} value={choice.kind} disabled={!offered(choice.kind)}>
                 {choice.kind === 'codex' ? 'Codex' : 'Claude Code'}
@@ -85,22 +87,16 @@ function Offer({ projectId, parent, offerId, screens }: {
           </select>
           <Button size="sm" disabled={!offered(harness) || start.isPending}
             onClick={() => start.mutate(harness)}>
-            Start UI/UX design session
+            {tr('conversation.startUiUxDesignSession')}
           </Button>
           <p className="basis-full text-xs text-muted-foreground">
-            Choose the designer's model and effort in its conversation, before your first message.
+            {tr('conversation.chooseTheDesignersModelAndEffortIn')}
           </p>
         </div>
       )}
       {!child && linked?.filter(h => !h.available).map(h =>
-        <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
+        <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {said(h.reason ?? '')}</p>)}
       {!child && roles.error && <ErrorLine error={roles.error} />}
-      {!child && linked?.some(h => h.recovery === 'settings') && (
-        <Link className="block text-xs text-primary underline" to="/projects/$projectId/settings"
-          params={{ projectId }} search={{ setup: 'ui-ux' }}>
-          Set up Claude designer
-        </Link>
-      )}
       {start.error && <ErrorLine error={start.error} />}
     </section>
   )
@@ -110,15 +106,15 @@ export function DesignSessionMessage({ projectId, entry }: { projectId: string; 
   const card = entry.card
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
   const isPlanner = card?.sender === 'Planner'
-  const role = isPlanner ? roleAppearance(catalog, 'planner', 'Planner') : roleAppearance(catalog, 'ui_ux', 'UI/UX Designer')
+  const role = isPlanner ? roleAppearance(catalog, 'planner', tr('conversation.planner')) : roleAppearance(catalog, 'ui_ux', tr('conversation.uiUxDesigner'))
   return (
     <div className="surface-panel space-y-1 rounded-lg p-3 text-sm">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><RoleIcon {...role} />{role.label}</p>
-      <p dir="auto" className="whitespace-pre-wrap">{entry.body}</p>
+      <Quotable who={role.label}><p dir="auto" className="whitespace-pre-wrap">{entry.body}</p></Quotable>
       {typeof card?.source_thread_id === 'string' && typeof card?.source_ordinal === 'number' && (
         <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
           params={{ projectId, threadId: card.source_thread_id }} hash={`entry-${card.source_ordinal}`}>
-          Open source message
+          {tr('conversation.openSourceMessage')}
         </Link>
       )}
     </div>

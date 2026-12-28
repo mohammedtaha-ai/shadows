@@ -32,15 +32,8 @@ afterEach(async () => {
   delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
 })
 async function render(general = true) {
-  await act(async () => root.render(<QueryClientProvider client={client}>{general ? <GeneralSection /> : <DesktopPreferencesControls />}</QueryClientProvider>))
+  await act(async () => root.render(<QueryClientProvider client={client}>{general && <GeneralSection />}<DesktopPreferencesControls /></QueryClientProvider>))
 }
-it('browser General has no native preferences', async () => {
-  delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
-  await render()
-  expect(launch()).toBeNull(); expect(tray()).toBeNull(); expect(invoke).not.toHaveBeenCalled()
-  for (const name of ['Language', 'Theme']) expect(host.querySelector(`[aria-label="${name}"]`)).not.toBeNull()
-  expect(host.querySelector('[aria-label="Active projects"]')).toBeNull()
-})
 it('desktop defaults come from native without a write', async () => {
   let finish!: (value: typeof defaults) => void
   invoke.mockImplementation(() => new Promise(resolve => { finish = resolve }))

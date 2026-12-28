@@ -1,10 +1,8 @@
 //! Non-streaming GET routes do not commit database writes.
 use super::*;
+use crate::app;
+use crate::plan;
 use serde_json::json;
-#[path = "../fixtures/app.rs"]
-mod app;
-#[path = "../fixtures/plan.rs"]
-mod plan;
 
 /// Covers successful default reads plus required code query arguments.
 /// SSE and optional-query combinations are outside this test's scope.
@@ -23,6 +21,8 @@ async fn no_get_route_changes_state() {
     let mut a = app::test_app_with(tmp.path(), config, acp::MCP_URL)
         .await
         .owning(tmp);
+    // The daemon does it as it starts, before a route is served.
+    a.core.standards().ship().await.unwrap();
     a.core
         .projects()
         .ensure_assistant("aylul", "AYLUL", &home_root)
@@ -57,6 +57,7 @@ async fn no_get_route_changes_state() {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
                 name: "AYLUL".into(),
                 provider: "test-2".into(),
                 default_model: "fake-large".into(),
@@ -120,6 +121,7 @@ async fn no_get_route_changes_state() {
             title: "Ship".into(),
             intended_result: "Delivered".into(),
             acceptance: vec!["Works".into()],
+            built_from: vec![],
         },
     });
     a.core
@@ -228,9 +230,11 @@ async fn no_get_route_changes_state() {
         let Some(get) = methods.get("get") else {
             continue;
         };
-        if get["responses"]["200"]["content"]
-            .get("text/event-stream")
-            .is_some()
+        // `call` reads JSON; neither a stream nor a file is.
+        let content = &get["responses"]["200"]["content"];
+        if ["text/event-stream", "application/yaml"]
+            .iter()
+            .any(|kind| content.get(kind).is_some())
         {
             continue;
         }
@@ -243,6 +247,7 @@ async fn no_get_route_changes_state() {
             let value = match name {
                 "id" if template.starts_with("/api/aylul/agents/") => mcp.id.clone(),
                 "id" if template.starts_with("/api/projects/") => a.project.to_string(),
+                "id" if template.starts_with("/api/structures/") => "small".into(),
                 "id" if template.starts_with("/api/threads/") => a.thread.to_string(),
                 "id" if template.starts_with("/api/workflows/") => workflow.to_string(),
                 "id" if template.starts_with("/api/plans/") => version.plan_id.to_string(),
@@ -263,7 +268,10 @@ async fn no_get_route_changes_state() {
                 "element" => "E1".into(),
                 "recheck" => "read-recheck".into(),
                 "call" => "read-call".into(),
+                "command" => "never-run".into(),
+                "terminal" => "missing-terminal".into(),
                 "mockup_id" => "missing-mockup".into(),
+                "proposal_id" => "missing-proposal".into(),
                 "entry_id" => entry.to_string(),
                 "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),
@@ -278,6 +286,11 @@ async fn no_get_route_changes_state() {
             path.push_str("?topic=users");
         } else if template == "/api/attempts/{id}/files" {
             path.push_str("?path=src/t1.rs");
+        } else if template == "/api/projects/{id}/code/source" {
+            let project = a.core.projects().get(&a.project).await.unwrap();
+            let folder = std::path::PathBuf::from(project.directory.unwrap());
+            std::fs::write(folder.join("read.txt"), "one\ntwo\n").unwrap();
+            path.push_str("?path=read.txt&start=1&lines=2");
         }
         let before = observer.version().await.unwrap();
         if template.ends_with("/revisions/{revision}/preview") {
@@ -298,6 +311,13 @@ async fn no_get_route_changes_state() {
                     .unwrap()
                     .contains("sandbox")
             );
+            assert_eq!(before, observer.version().await.unwrap());
+            continue;
+        }
+        if template.ends_with("/theme.css") {
+            let request = Request::get(&path).body(Body::empty()).unwrap();
+            let response = a.router.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
             assert_eq!(before, observer.version().await.unwrap());
             continue;
         }
@@ -323,10 +343,16 @@ async fn no_get_route_changes_state() {
         // not found. The project has had no recheck, so its batch is not found.
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
             || (template.ends_with("/items/{item}") && status == 404)
+            || (template.ends_with("/structure/proposals/{proposal_id}") && status == 404)
             || (template.ends_with("/changes/{command_id}") && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)
+            // The seeded task has one thing to do: there is no division to propose.
+            || (template.ends_with("/split") && status == 409)
             || (template.starts_with("/api/rechecks/") && status == 404)
+            // A command that never ran has no output, and this is no WebSocket request.
+            || (template.ends_with("/runs/{command}/output") && status == 422)
+            || (template.ends_with("/socket") && (status == 400 || status == 426))
             || (template.contains("/mockups/{mockup_id}/") && status == 404);
         assert!(
             (200..300).contains(&status) || not_found,

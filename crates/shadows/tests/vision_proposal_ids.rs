@@ -1,8 +1,6 @@
+use crate::app;
 use serde_json::json;
-use shadows_core::testing::acp;
 use shadows_core::{Grant, VisionProposal};
-#[path = "fixtures/app.rs"]
-mod app;
 
 async fn propose(app: &app::App, grant: &Grant, text: &str) -> VisionProposal {
     app.core

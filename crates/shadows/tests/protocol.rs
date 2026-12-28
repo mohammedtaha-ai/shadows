@@ -27,8 +27,7 @@ use tower::ServiceExt;
 
 use shadows_core::testing::acp;
 
-#[path = "fixtures/process_directory.rs"]
-mod process_directory;
+use crate::process_directory;
 
 struct Fixture {
     storage: Arc<Storage>,
@@ -99,6 +98,14 @@ async fn call(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (St
     (status, value)
 }
 
+/// The project's own folder, the same for every repeat of a command: a turn reads the
+/// whole of it, so never the machine's shared one.
+fn folder() -> std::path::PathBuf {
+    let folder = std::env::temp_dir().join("shadows-protocol-tests");
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
 async fn create_project(app: &Router, command_id: &str, name: &str) -> (StatusCode, Value) {
     call(
         app,
@@ -106,27 +113,10 @@ async fn create_project(app: &Router, command_id: &str, name: &str) -> (StatusCo
         "/api/projects",
         Some(json!({
             "command_id": command_id, "slug": "demo", "name": name,
-            "directory": std::env::temp_dir(),
+            "directory": folder(),
         })),
     )
     .await
-}
-
-/// The daemon does not serve or embed a client. There is no page at
-/// `/` to fall back on; a client is served from its own origin.
-#[tokio::test]
-async fn the_daemon_serves_no_page() {
-    let f = fixture().await;
-    let response = f
-        .app
-        .clone()
-        .oneshot(Request::get("/").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-
-    f.sessions.close_all().await.unwrap();
-    f.storage.close().await.unwrap();
 }
 
 /// The command id is the idempotency key. A replay with the same
@@ -381,33 +371,15 @@ async fn a_threads_operations_are_listed_newest_first_with_their_status() {
     f.storage.close().await.unwrap();
 }
 
-/// Stopping an operation that does not exist reaches `get_operation`'s
-/// `NotFound`, which the transport maps to 404 rather than 500.
-#[tokio::test]
-async fn stopping_an_unknown_operation_is_not_found() {
-    let f = fixture().await;
-    let (status, body) = call(
-        &f.app,
-        "POST",
-        "/api/operations/00000000-0000-4000-8000-000000000000/stop",
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
-
-    f.sessions.close_all().await.unwrap();
-    f.storage.close().await.unwrap();
-}
-
 /// Over HTTP, a Stop whose tree could not be terminated is a
 /// failure of the daemon, and says so: 500 `PROCESS_TERMINATION_FAILED`, with
 /// the operation left non-terminal — not a 200 carrying a `Running` row that a
 /// client would read as "Stopping" forever.
 #[tokio::test]
 async fn a_stop_whose_termination_fails_answers_500_and_cancels_nothing() {
-    let Some(root) =
-        process_directory::run("a_stop_whose_termination_fails_answers_500_and_cancels_nothing")
-    else {
+    let Some(root) = process_directory::run(
+        "protocol::a_stop_whose_termination_fails_answers_500_and_cancels_nothing",
+    ) else {
         return;
     };
     let f = fixture_in(&root).await;

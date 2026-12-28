@@ -41,6 +41,7 @@ fn watch(
         origin: api.origin.clone(),
         configuration_id: CONFIG.into(),
         runtime_id: RUNTIME.into(),
+        desktop_token: None,
     };
     (watcher, rx, connection)
 }

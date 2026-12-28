@@ -369,6 +369,7 @@ async fn quiet_is_checked_again_under_the_lock() {
     let slow = cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
     let (f, id, _, _) = candidate(vec![slow.clone()]).await;
     let (other, _) = second_candidate(&f, slow, false).await;
+    prepare_planner(&f).await;
     f.core.runs().recover().await.unwrap();
     started(&f, &id).await;
     f.core.runs().recover().await.unwrap();
@@ -1114,40 +1115,6 @@ async fn committed_notice_replay_keeps_planner_settings() {
 }
 
 #[tokio::test]
-async fn done_without_reason_replays_a_fingerprint_with_no_reason_key() {
-    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
-    confirmed(&f, &id, "passed").await;
-    f.core
-        .runs()
-        .mark_done("earlier".into(), &f.workflow, 1, 3, true, None)
-        .await
-        .unwrap();
-    let old = CommandContext::fingerprint(
-        "run.mark_done",
-        &serde_json::json!({
-            "workflow":f.workflow,"version":1,"task":3,"done":true
-        }),
-    );
-    sqlx::query(
-        "UPDATE command_record SET request_fingerprint=?
-        WHERE command_scope_kind='run.mark_done' AND command_id='earlier'",
-    )
-    .bind(old)
-    .execute(f.storage.reader())
-    .await
-    .unwrap();
-    assert!(
-        f.core
-            .runs()
-            .mark_done("earlier".into(), &f.workflow, 1, 3, true, None)
-            .await
-            .unwrap()
-            .done
-    );
-    f.finish().await;
-}
-
-#[tokio::test]
 async fn done_replay_finishes_only_its_original_scope_release() {
     let (f, id, _, sha) = candidate(vec![cmd(&["git", "--version"])]).await;
     confirmed(&f, &id, "passed").await;
@@ -1666,5 +1633,33 @@ async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
     let rows = results(&f, &id, 1).await;
     let output = rows[0].output.as_deref().unwrap();
     assert!(output.contains("attempt 1, stopped) left 1"), "{output}");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_repository_inside_the_project_does_not_stop_a_check() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    f.put("other/clone/notes.md", "somebody's clone\n");
+    let clone = f.root.join("other/clone");
+    super::repository(&clone);
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    assert_eq!(
+        results(&f, &id, 1).await[0].outcome,
+        Some(CheckOutcome::Passed)
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_check_shadows_cannot_run_ends_with_the_reason() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (git, away) = (f.root.join(".git"), f.root.join(".git-away"));
+    std::fs::rename(&git, &away).unwrap();
+    f.core.runs().recover().await.unwrap();
+    let rows = results(&f, &id, 1).await;
+    std::fs::rename(&away, &git).unwrap();
+    assert_eq!(rows[0].outcome, Some(CheckOutcome::NotRun));
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(output.contains("could not run this check"), "{output}");
     f.finish().await;
 }

@@ -95,18 +95,24 @@ impl EventsStore {
                                'TaskExecutorChosen',
                                'PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked',
                                'ProjectRemoved', 'AgreementChanged', 'ProjectStandardsSaved',
+                               'StructureExceptionChanged', 'IntakeChanged',
                                'VisionProposed', 'MapProposed', 'RoadmapProposed',
+                               'StructureProposed', 'StructureProposalAnswered',
+                               'ProjectStructureChanged',
                                'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
                                 'VisionProposalDeclined', 'MapProposalDeclined',
                                 'RoadmapProposalDeclined', 'DecisionDeclined',
                                 'ProposalWithdrawn',
                                'PermissionsChanged',
-                               'MessageAdded', 'DesignElementChanged', 'CodeRecordChanged',
+                               'MessageAdded', 'DesignElementChanged', 'IdentityChanged',
+                               'CodeRecordChanged',
                                'MockupSaved', 'MockupApproved',
-                               'TaskProgressChanged', 'ThreadRetitled', 'ThreadRemoved',
+                               'TaskProgressChanged', 'TaskSplitChanged', 'ThreadRetitled',
+                               'ThreadRemoved',
                                'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
-                               'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted')
+                               'RecheckStarted', 'RecheckFinished', 'PlanBranchChanged',
+                               'ProjectChangeNoted')
               ORDER BY e.seq LIMIT ?",
         )
         .bind(project.as_str())

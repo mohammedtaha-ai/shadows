@@ -1,3 +1,4 @@
+import { said, tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Flower, Layers } from 'lucide-react'
 import { type CSSProperties, useRef, useState } from 'react'
@@ -19,7 +20,7 @@ type Props = {
   cancel: () => void
   onSaved?: () => void
 }
-const labels = { planner: 'Planner', ui_ux: 'UI/UX Designer' }
+const labels = { planner: tr('extensions.planner'), ui_ux: tr('extensions.uiUxDesigner') }
 /** The roles' own marks: Planner layers in violet, designer petals in rose. */
 const marks = { planner: { Icon: Layers, tone: 'var(--accent-line)' }, ui_ux: { Icon: Flower, tone: 'var(--destructive-foreground)' } }
 function RoleMark({ role }: { role: NativeRole }) {
@@ -43,10 +44,10 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
   const lock = useRef(false)
   const data = query.data
   if (query.error || data?.profile_id !== profileId || (detail && detail.profile_id !== profileId)) {
-    if (query.isPending) return <p role="status">Loading access…</p>
+    if (query.isPending) return <p role="status">{tr('extensions.loadingAccess')}</p>
     return <div className="space-y-2 text-xs">
-      {query.error ? <ErrorLine error={query.error} /> : <p role="alert">Extension profile changed. Reopen the project to review access.</p>}
-      <Button size="sm" onClick={() => void query.refetch()}>Retry access</Button>
+      {query.error ? <ErrorLine error={query.error} /> : <p role="alert">{tr('extensions.extensionProfileChangedReopenTheProjectTo')}</p>}
+      <Button size="sm" onClick={() => void query.refetch()}>{tr('extensions.retryAccess')}</Button>
     </div>
   }
   const matches = (r: {role: NativeRole}) => !role || role === r.role
@@ -83,10 +84,10 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       ) || fresh?.rules.some(r => r.role === c.role && r.item.key === item && r.enabled)
       if (result.isError || !fresh || fresh.profile_id !== profileId || fresh.revision < ack.revision ||
           body.changes.some(c => effective(c) !== c.enabled)) {
-        setMessage('Access changed. Check the latest settings.')
+        setMessage(tr('extensions.accessChangedCheckTheLatestSettings'))
         return
       }
-      setMessage('Access saved')
+      setMessage(tr('extensions.accessSaved'))
       onSaved?.()
     } catch (error) {
       if (error instanceof ApiError && 'status' in error.problem && error.problem.status !== undefined && error.problem.status < 500) {
@@ -96,22 +97,22 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
         await query.refetch()
       } else {
         setRetry(body)
-        setMessage('Save not confirmed. Retry the same request.')
+        setMessage(tr('extensions.saveNotConfirmedRetryTheSameRequest'))
       }
     } finally { lock.current = false; setBusy(false) }
   }
-  return <section aria-label="Agent access" className="space-y-2 pt-2 text-sm">
+  return <section aria-label={tr('extensions.agentAccess')} className="space-y-2 pt-2 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 className="text-base font-semibold tracking-[-0.15px]">Agent access</h3>
+      <h3 className="text-base font-semibold tracking-[-0.15px]">{tr('extensions.agentAccess')}</h3>
       <span className="rounded-[7px] border border-border bg-card px-2 py-[3px] text-[11px] text-muted-foreground"><bdi>{projectName}</bdi> · {provider}</span>
     </div>
-    <p className="text-xs text-muted-foreground">Changes apply at the next {provider} session. Running sessions and earlier messages stay unchanged.</p>
-    {data.reason && <p className="text-xs">{data.reason}</p>}
+    <p className="text-xs text-muted-foreground">{tr('extensions.changesApplyAtTheNextSessionRunning', { provider })}</p>
+    {data.reason && <p className="text-xs">{said(data.reason)}</p>}
     {stale.map(s => <div key={s.role} className="flex flex-wrap items-center gap-3 border-b border-border py-3.5 break-all">
       <RoleMark role={s.role} />
-      <p className="min-w-0 flex-1 text-[13px] font-semibold">{labels[s.role]} · Saved revision {s.item_revision}</p>
+      <p className="min-w-0 flex-1 text-[13px] font-semibold">{tr('extensions.savedRevision', { labels: labels[s.role], item_revision: s.item_revision })}</p>
       <Button size="sm" variant="outline" disabled={busy || changed || !!retry} onClick={() => void submit([{item_key:s.item_key,item_revision:s.item_revision,role:s.role, enabled:false}])}>
-        {role ? 'Revoke access' : 'Revoke access for ' + labels[s.role]}
+        {role ? tr('extensions.revokeAccess') : tr('extensions.revokeAccessFor', { agent: labels[s.role] })}
       </Button>
     </div>)}
     {!stale.length && rules.map(r => {
@@ -124,7 +125,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
         {writable ? <label className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-[13px] font-semibold">
           <span>{labels[r.role]}</span>
           <input type="checkbox" role="switch" checked={checked} disabled={busy || changed || !!retry}
-            className="relative h-[21px] w-[35px] shrink-0 cursor-pointer appearance-none rounded-full bg-faint-foreground/45 outline-none transition-colors before:absolute before:top-[3px] before:left-[3px] before:size-[15px] before:rounded-full before:bg-white before:transition-[left] checked:bg-primary checked:before:left-[17px] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transition-none motion-reduce:before:transition-none"
+            className="relative h-[21px] w-[35px] shrink-0 cursor-pointer appearance-none rounded-full bg-faint-foreground/45 outline-none transition-colors before:absolute before:top-[3px] before:start-[3px] before:size-[15px] before:rounded-full before:bg-white before:transition-[left] checked:bg-primary checked:before:start-[17px] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transition-none motion-reduce:before:transition-none"
             onChange={() => {
               const next = edits.filter(e => e.role !== r.role)
               if (!checked !== original) next.push({role:r.role, item_key:item, item_revision:r.item.revision, enabled:!checked})
@@ -132,19 +133,19 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
               setEdits(next)
               setMessage('')
             }} />
-        </label> : <p className="text-[13px] font-semibold">{labels[r.role]} · {r.scope === 'provider' ? 'Managed by ' + provider : r.scope === 'built_in' ? 'Built-in' : 'Unavailable'}</p>}
-        <p className="text-xs text-muted-foreground">{r.reason} Effective access · {r.effective} · {r.applies.replaceAll('_',' ')}</p>
+        </label> : <p className="text-[13px] font-semibold">{labels[r.role]} · {r.scope === 'provider' ? tr('extensions.managedBy', { provider }) : r.scope === 'built_in' ? tr('extensions.builtIn') : tr('extensions.unavailable')}</p>}
+        <p className="text-xs text-muted-foreground">{said(r.reason ?? '')} {tr('extensions.effectiveAccess', { effective: word(r.effective), applies: word(r.applies) })}</p>
         </div>
       </div>
     })}
-    {!rules.length && !saved.length && <p>No access available for this item.</p>}
+    {!rules.length && !saved.length && <p>{tr('extensions.noAccessAvailableForThisItem')}</p>}
     {message && <p role="status">{message}</p>}
-    {changed && <Button size="sm" variant="outline" disabled={busy} onClick={reset}>Review changes</Button>}
+    {changed && <Button size="sm" variant="outline" disabled={busy} onClick={reset}>{tr('extensions.reviewChanges')}</Button>}
     <div className="flex flex-wrap justify-end gap-2 pt-2">
-      <Button variant="outline" disabled={busy} onClick={() => { reset(); cancel() }}>Cancel</Button>
-      {retry ? <Button className="font-semibold" disabled={busy || changed} onClick={() => void submit(retry.changes)}>Retry save</Button>
+      <Button variant="outline" disabled={busy} onClick={() => { reset(); cancel() }}>{tr('extensions.cancel')}</Button>
+      {retry ? <Button className="font-semibold" disabled={busy || changed} onClick={() => void submit(retry.changes)}>{tr('extensions.retrySave')}</Button>
         : !stale.length && current && rules.some(r=>r.scope === 'agent') &&
-          <Button className="font-semibold" disabled={busy || changed || !data.complete || !edits.length || edits.length > 100} onClick={() => void submit(edits)}>Save access</Button>}
+          <Button className="font-semibold" disabled={busy || changed || !data.complete || !edits.length || edits.length > 100} onClick={() => void submit(edits)}>{tr('extensions.saveAccess')}</Button>}
     </div>
   </section>
 }

@@ -36,7 +36,7 @@ export const waitingMap = {
   ...externalProposal, id: 'map-proposal', kind: 'map', action: 'first', parts: [], waivers: [],
 } satisfies WaitingItem
 
-export const waitingRoadmap = {
+const waitingRoadmap = {
   ...externalProposal, id: 'roadmap-proposal', kind: 'roadmap', action: 'first', outcomes: [],
 } satisfies WaitingItem
 
@@ -60,7 +60,7 @@ export function visionProposalEntry(id: string, proposal: VisionProposal): Threa
 
 /** One offered value; the label defaults to the id. */
 export function choice(id: string, label = id): Choice {
-  return { id, label, description: null, enabled: true, reason: null }
+  return { id, label, description: null, enabled: true, reason: null, provider: null }
 }
 
 export const claudeHarness: HarnessInfo = {
@@ -120,6 +120,7 @@ export const fakeChoices: SessionChoices = {
   efforts: [choice('low'), choice('high'), choice('max')],
   modes: [choice('acceptEdits', 'Accept edits'), choice('auto', 'Auto')],
   current: { model: 'fake-large', mode: 'acceptEdits', effort: 'high' },
+  started: false,
 }
 
 export function projectWithModes(modes: Record<string, string[]>): Project {
@@ -132,10 +133,14 @@ export function projectWithModes(modes: Record<string, string[]>): Project {
     allowed_modes: modes,
     assistant: false,
     planner_reads_claude_md: false,
+    agent_tools: 'full',
   }
 }
 
 export const projectFixture: Project = projectWithModes({ 'claude-code': ['acceptEdits', 'auto'] })
+
+/** A project whose person holds its agents to a list: the access list shows only there. */
+export const heldProject: Project = { ...projectFixture, agent_tools: 'focused' }
 
 export const threadFixture: PlanningThread = {
   agent_role: 'planner',
@@ -189,6 +194,7 @@ function operation(status_kind: string, invocation: InvocationView | null): Oper
     runtime_instance_id: 'r1',
     created_at: '2026-09-24T00:00:00Z',
     invocation,
+    limit: null,
   }
 }
 

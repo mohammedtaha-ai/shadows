@@ -23,7 +23,7 @@ impl VersionSnapshot {
             workflow: plan.id.clone(),
             version: plan.version,
             title: plan.title.clone(),
-            content: std::sync::Arc::new(plan.content()),
+            content: std::sync::Arc::new(plan.approved_content()),
         }
     }
     pub(super) fn endpoint(&self, task: u32, phase: &Phase) -> PhaseEndpoint {

@@ -4,10 +4,11 @@ status: current
 source: apps/desktop/src-tauri/src/sidecar
 responsibility: Start the Node sidecar, relay allowed calls over stdio, stop it on exit.
 public_api:
-  Sidecar::start: Spawn node with the script, AYLUL_HOOK_EXE set, no console window; one reader thread routes replies by id; calls hello with SIDECAR_PROTOCOL (1) first and fails start with the sidecar's code (protocol_unsupported) when refused.
+  Sidecar::spawn: Run node with the script, AYLUL_HOOK_EXE set, no console window; one reader thread routes replies by id, and wakes every waiting call when the output ends.
+  Sidecar::agree: Calls hello with SIDECAR_PROTOCOL (1); answers the sidecar's code (protocol_unsupported) when refused.
   Sidecar::call: Listed METHODS only; 10 s reply limit; the sidecar's error code is returned as the error.
   Sidecar::stop: Close stdin so the sidecar removes hook.json and exits; kill only after 3 s.
-  SidecarState: None when start failed; every call then answers sidecar_unavailable.
+  SidecarState: Starting on its own thread, Ready or Off. A call during the start waits for it; Off answers sidecar_unavailable; stop ends the program also while it starts.
   start_default: AYLUL_NODE, AYLUL_SIDECAR, AYLUL_HOOK_EXE, else node on PATH, ../sidecar/src/main.ts and the cargo target's release hook.
 obligations:
   - rule: A call round-trips; sidecar error codes come back as errors.
@@ -20,10 +21,12 @@ obligations:
     tested_by: no_sidecar_answers_unavailable
   - rule: Stopping closes stdin and the fixture sidecar exits by itself; later calls are unavailable.
     tested_by: stop_lets_the_sidecar_exit_by_itself
+  - rule: No window waits for the start, a call made during it does; an exit during it ends the program, and a sidecar that dies wakes its callers at once.
+    tested_by: a_call_made_while_the_sidecar_starts_waits_for_it, stopping_while_it_starts_ends_the_program_and_wakes_its_callers, a_sidecar_that_dies_wakes_the_call_it_did_not_answer
 gaps:
   - at: Sidecar::stop
     gap: The fixture does not verify real sidecar cleanup of hook.json on Tauri exit.
   - at: start_default
     gap: Paths are development paths; how the installer ships Node and the sidecar is OPEN.
-  - at: Sidecar::start
+  - at: SidecarState
     gap: A sidecar that dies is not restarted; calls then fail until AYLUL restarts.

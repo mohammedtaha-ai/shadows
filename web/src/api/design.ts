@@ -11,11 +11,22 @@ export type VisionItem = components['schemas']['VisionItem']
 export type VisionField = components['schemas']['VisionField']
 export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
-export type Waiting = components['schemas']['Waiting']
+export type Waiting = components['schemas']['ProjectWaiting']
+/** Work that stands still until the person acts on its page: a question, a structure, a plan, a merge or a stopped task. */
+export type WaitingWork = components['schemas']['WaitingWork']
 export type WaitingItem = components['schemas']['WaitingItem']
+/** What a card shows: an exception to the structure waits too, and is answered on its own. */
+export type WaitingProposal = Exclude<WaitingItem, { kind: 'exception' }>
 export type AnsweredItem = components['schemas']['AnsweredItem']
 export type MapProposal = components['schemas']['MapProposal']
 export type RoadmapProposal = components['schemas']['RoadmapProposal']
+export type Analysis = components['schemas']['Analysis']
+export type AreaReadiness = components['schemas']['AreaReadiness']
+export type ApprovalItem = components['schemas']['ApprovalItem']
+export type ApprovalOutcome = components['schemas']['ApprovalOutcome']
+export type Identity = components['schemas']['Identity']
+export type IdentityView = components['schemas']['IdentityView']
+export type AnalysisElement = Analysis['elements'][number]
 type DesignChange = components['schemas']['DesignChange']
 export type DesignEdit = components['schemas']['DesignEdit']
 export type Part = components['schemas']['Part']
@@ -113,8 +124,21 @@ export function declineDecision(projectId: string, decisionId: string, version: 
   }))
 }
 
+function getAnalysis(projectId: string): Promise<Analysis> {
+  return unwrap(client.GET('/api/projects/{id}/analysis', { params: { path: { id: projectId } } }))
+}
+
+/** Approves every item of the list; each is answered on its own, so one refusal stops no other. */
+export async function approveMany(projectId: string, items: ApprovalItem[], commandId: string): Promise<ApprovalOutcome[]> {
+  const { results } = await unwrap(client.POST('/api/projects/{id}/approvals', {
+    params: { path: { id: projectId } }, body: { command_id: commandId, items },
+  }))
+  return results
+}
+
 export const designKeys = {
   all: (projectId: string) => ['projects', projectId, 'design'],
+  analysis: (projectId: string) => ['projects', projectId, 'design', 'analysis'],
   standards: (projectId: string) => ['projects', projectId, 'design', 'standards'],
   stage: (projectId: string) => ['projects', projectId, 'design', 'stage'],
   vision: (projectId: string) => ['projects', projectId, 'design', 'vision'],
@@ -127,6 +151,20 @@ export const designKeys = {
   outcome: (projectId: string, outcomeId: string) => ['projects', projectId, 'design', 'outcome', outcomeId],
   collection: (projectId: string, kind: 'parts' | 'outcomes') => ['projects', projectId, 'design', kind],
   page: (projectId: string, kind: 'parts' | 'outcomes', parent?: string, after?: string) => ['projects', projectId, 'design', kind, parent ?? null, after ?? null],
+}
+
+export function analysisQuery(projectId: string) {
+  return queryOptions({ queryKey: designKeys.analysis(projectId), queryFn: () => getAnalysis(projectId) })
+}
+
+/** How many things wait; a daemon from before `work` answers only proposals. */
+export function waitingCount(waiting: Waiting | undefined): number {
+  return waiting === undefined ? 0 : waiting.items.length + (waiting.work as WaitingWork[] | undefined ?? []).length
+}
+
+/** What waits, in whichever project: for an answer given where only its conversation is known. */
+export function invalidateAllWaiting(client: QueryClient): void {
+  void client.invalidateQueries({ predicate: ({ queryKey: key }) => key[0] === 'projects' && key[2] === 'design' && key[3] === 'waiting' })
 }
 
 export function waitingQuery(projectId: string) {

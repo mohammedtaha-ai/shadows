@@ -7,10 +7,13 @@
 mod ask;
 mod catalog;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
+use self::catalog::Program;
 use crate::model::{AddedServer, ServerState, ServerStatus};
 use crate::scope::Asker;
 use crate::store::AddedRow as Added;
@@ -24,6 +27,9 @@ pub(crate) struct Wanted {
     pub(crate) id: String,
     pub(crate) command: String,
     pub(crate) args: Vec<String>,
+    pub(crate) at_least: Option<u64>,
+    pub(crate) otherwise: Option<Program>,
+    pub(crate) options: serde_json::Value,
     /// Extension, as written, to the language id the server is told.
     pub(crate) extensions: BTreeMap<String, String>,
     pub(crate) install: Option<String>,
@@ -52,6 +58,45 @@ impl Wanted {
     }
 }
 
+/// The major version each program said, by its file and when that changed, so an update
+/// of it is asked again.
+type Versions = Mutex<HashMap<(PathBuf, Option<SystemTime>), Option<u64>>>;
+
+impl Wanted {
+    /// Where this server runs from on this machine, with `command` and `args` made the ones
+    /// that run there; `None` when nothing installed can be it.
+    pub(crate) async fn find(&mut self, path: &OsStr) -> Option<PathBuf> {
+        if let Some(found) = Codebase::find_command(&self.command, path) {
+            let old = match self.at_least {
+                // A program that does not say its version is tried.
+                Some(least) => major(&found).await.is_some_and(|major| major < least),
+                None => false,
+            };
+            if !old {
+                return Some(found);
+            }
+        }
+        let other = self.otherwise.take()?;
+        let found = Codebase::find_command(&other.command, path)?;
+        (self.command, self.args, self.options) = (other.command, other.args, other.options);
+        Some(found)
+    }
+}
+
+async fn major(program: &Path) -> Option<u64> {
+    static KNOWN: LazyLock<Versions> = LazyLock::new(Versions::default);
+    let changed = std::fs::metadata(program).and_then(|m| m.modified()).ok();
+    let key = (program.to_path_buf(), changed);
+    if let Some(known) = KNOWN.lock().ok().and_then(|k| k.get(&key).copied()) {
+        return known;
+    }
+    let major = shadows_lsp::major_version(program).await;
+    if let Ok(mut known) = KNOWN.lock() {
+        known.insert(key, major);
+    }
+    major
+}
+
 impl Codebase {
     /// The extension of a path's file name, with its dot, as written.
     pub(crate) fn extension(path: &str) -> Option<&str> {
@@ -66,6 +111,9 @@ impl Codebase {
             id: e.id.clone(),
             command: e.command.clone(),
             args: e.args.clone(),
+            at_least: e.at_least,
+            otherwise: e.otherwise.clone(),
+            options: serde_json::Value::Null,
             extensions: e.extensions.clone(),
             install: e.install.here(),
             added: false,
@@ -74,6 +122,9 @@ impl Codebase {
             id: a.id.clone(),
             command: a.command.clone(),
             args: a.args.clone(),
+            at_least: None,
+            otherwise: None,
+            options: serde_json::Value::Null,
             extensions: a
                 .extensions
                 .iter()
@@ -131,11 +182,11 @@ impl Codebase {
             .collect();
         let path = std::env::var_os("PATH").unwrap_or_default();
         let mut out = Vec::new();
-        for server in Codebase::every_server(&added) {
+        for mut server in Codebase::every_server(&added) {
             let is_wanted = wanted.contains(&server.id);
             let state = if off.contains(&server.id) {
                 ServerState::Off
-            } else if Codebase::find_command(&server.command, &path).is_none() {
+            } else if server.find(&path).await.is_none() {
                 ServerState::NotInstalled
             } else if is_wanted {
                 let active = self.inner.active.lock().await;
@@ -162,31 +213,7 @@ impl Codebase {
     /// on `path` (a `PATH` value), and on Windows with each `PATHEXT` ending, so an
     /// npm `.cmd` shim is found.
     pub fn find_command(command: &str, path: &OsStr) -> Option<PathBuf> {
-        let named = Path::new(command);
-        // On Windows a bare name runs only with one of `PATHEXT`'s endings: a file with
-        // none (a Unix script beside its `.cmd`) is not a program there.
-        let endings: Vec<String> = if cfg!(windows) && named.extension().is_none() {
-            let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
-            pathext
-                .split(';')
-                .filter(|e| !e.is_empty())
-                .map(str::to_lowercase)
-                .collect()
-        } else {
-            vec![String::new()]
-        };
-        let try_in = |base: &Path| {
-            endings.iter().find_map(|ending| {
-                let mut candidate = base.as_os_str().to_owned();
-                candidate.push(ending);
-                let candidate = PathBuf::from(candidate);
-                candidate.is_file().then_some(candidate)
-            })
-        };
-        if named.components().count() > 1 || named.is_absolute() {
-            return try_in(named);
-        }
-        std::env::split_paths(path).find_map(|dir| try_in(&dir.join(command)))
+        shadows_lsp::find_command(command, path)
     }
 
     /// The project's running server `id`, through its worker, after the file changes
@@ -303,5 +330,36 @@ impl Codebase {
             .iter()
             .map(|e| (e.id.clone(), e.extensions.keys().cloned().collect()))
             .collect()
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn program(dir: &Path, name: &str, says: &str) {
+        let file = dir.join(name);
+        std::fs::write(&file, format!("#!/bin/sh\necho '{says}'\n")).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_older_tsc_gives_way_to_the_typescript_language_server() {
+        let runs = async |tsc: &str, other: bool| {
+            let dir = tempfile::tempdir().unwrap();
+            program(dir.path(), "tsc", tsc);
+            if other {
+                program(dir.path(), "typescript-language-server", "5.0.0");
+            }
+            let mut servers = Codebase::every_server(&[]).into_iter();
+            let mut server = servers.find(|s| s.id == "typescript").unwrap();
+            let found = server.find(dir.path().as_os_str()).await;
+            found.map(|_| format!("{} {}", server.command, server.args.join(" ")))
+        };
+        let (tsc, other) = ("tsc --lsp --stdio", "typescript-language-server --stdio");
+        assert_eq!(runs("Version 7.1.2", true).await.as_deref(), Some(tsc));
+        assert_eq!(runs("Version 6.0.2", true).await.as_deref(), Some(other));
+        assert_eq!(runs("Version 6.0.2", false).await, None);
     }
 }

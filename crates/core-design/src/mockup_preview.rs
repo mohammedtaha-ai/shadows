@@ -1,124 +1,107 @@
-//! Prepare a self-contained preview from verified, manifest-listed files.
+//! What a mockup's pages need to run in the preview: the checks at save, and the script each
+//! served page starts with.
 
-use std::{
-    cell::{Cell, RefCell},
-    collections::BTreeSet,
-};
+use std::cell::RefCell;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
 use cssparser::{ParseError, Parser, ParserInput, Token};
-use lol_html::{RewriteStrSettings, element, html_content::ContentType, rewrite_str, text};
+use lol_html::{RewriteStrSettings, element, rewrite_str, text};
 
 use crate::{DesignError, mockup_bundle::Bundle};
 
+/// Runs before the page's own scripts. A sandboxed page has no storage, so a design that
+/// remembers a theme would stop at its first line: it gets one that lasts as long as the
+/// page. A click on `data-screen`, and each opened page, is told to the app showing it.
+const PRELUDE: &str = include_str!("../assets/mockup-page.js");
+
+/// Where one reference of a page points.
+enum Reference {
+    Inside(String),
+    Remote,
+    Absolute,
+    Ignored,
+}
+
 impl Bundle {
-    pub(super) fn preview(
+    /// The page as the preview serves it.
+    pub(super) fn page(html: &str) -> String {
+        let script = format!("<script>{PRELUDE}</script>");
+        let lower = html.to_ascii_lowercase();
+        let after = |tag: &str| {
+            let start = lower.find(tag)?;
+            let boundary = lower.as_bytes().get(start + tag.len())?;
+            (!boundary.is_ascii_alphanumeric())
+                .then(|| lower[start..].find('>').map(|end| start + end + 1))
+                .flatten()
+        };
+        // Before the doctype, the script would put the page in quirks mode.
+        match after("<head").or_else(|| after("<!doctype")) {
+            Some(at) => format!("{}{script}{}", &html[..at], &html[at..]),
+            None => format!("<!doctype html>{script}{html}"),
+        }
+    }
+
+    pub(super) fn check_page(
         &self,
         page: &str,
-        expected_regions: Option<&BTreeSet<String>>,
-    ) -> Result<String, DesignError> {
-        if Self::media(page)? != "text/html" {
-            return Err(invalid(page, "preview requires an HTML page"));
-        }
+        warnings: &mut Vec<String>,
+    ) -> Result<(), DesignError> {
         let html = self.text(page)?;
-        let mut found = BTreeSet::new();
-        let inlined = Cell::new(0);
+        let refused = RefCell::new(None);
+        let warnings = RefCell::new(warnings);
         let style = RefCell::new(String::new());
-        let output = rewrite_str(
+        rewrite_str(
             html,
             RewriteStrSettings {
                 element_content_handlers: vec![
-                    element!(
-                        "iframe,frame,frameset,object,embed,base,video,audio,source,noscript",
-                        |el| {
-                            Err(reject(format!("unsupported element <{}>", el.tag_name())).into())
-                        }
-                    ),
-                    element!("meta[http-equiv]", |_| Err(reject(
-                        "HTTP metadata is unsupported"
-                    )
-                    .into())),
+                    element!("base", |el| {
+                        el.remove();
+                        *refused.borrow_mut() = Some(format!(
+                            "{page}: <base> would move every link of the mockup"
+                        ));
+                        Ok(())
+                    }),
                     text!("style", |chunk| {
                         let mut style = style.borrow_mut();
                         style.push_str(chunk.as_str());
                         if chunk.last_in_text_node() {
-                            let css = self.preview_css(page, &style, &inlined)?;
-                            chunk.replace(&css, ContentType::Html);
+                            self.check_css(page, &style, &mut warnings.borrow_mut());
                             style.clear();
-                        } else {
-                            chunk.remove();
                         }
                         Ok(())
                     }),
                     element!("*", |el| {
-                        for attr in [
-                            "action",
-                            "formaction",
-                            "target",
-                            "formtarget",
-                            "ping",
-                            "srcdoc",
-                            "srcset",
-                        ] {
-                            el.remove_attribute(attr);
-                        }
-                        if let Some(id) = el.get_attribute("data-mockup-region")
-                            && !found.insert(id)
-                        {
-                            return Err(reject("duplicate region marker").into());
-                        }
                         let tag = el.tag_name();
-                        if let Some(css) = el.get_attribute("style") {
-                            el.set_attribute("style", &self.preview_css(page, &css, &inlined)?)?;
-                        }
-                        if tag == "link" {
-                            if el.get_attribute("rel").as_deref() != Some("stylesheet") {
-                                return Err(
-                                    reject("only local stylesheet links are supported").into()
-                                );
-                            }
-                            let relative = el
-                                .get_attribute("href")
-                                .ok_or_else(|| reject("missing stylesheet href"))?;
-                            let key = asset_path(page, &relative)?;
-                            if Self::media(&key)? != "text/css" {
-                                return Err(reject("stylesheet must name CSS").into());
-                            }
-                            let css = self.text(&key)?;
-                            add_inline_bytes(&inlined, css.len(), page)?;
-                            let css = self.preview_css(&key, css, &inlined)?;
-                            if css.contains('<') {
-                                return Err(reject("invalid CSS markup").into());
-                            }
-                            el.replace(&format!("<style>{css}</style>"), ContentType::Html);
-                        } else {
-                            for attr in ["href", "xlink:href"] {
-                                if let Some(value) = el.get_attribute(attr) {
-                                    if tag == "image" && !value.starts_with('#') {
-                                        el.set_attribute(
-                                            attr,
-                                            &self.preview_asset(page, &value, false, &inlined)?,
-                                        )?;
-                                    } else if !value.starts_with('#') {
-                                        el.remove_attribute(attr);
-                                    }
+                        let rel = el.get_attribute("rel").unwrap_or_default();
+                        for attribute in ["src", "href", "poster"] {
+                            let Some(value) = el.get_attribute(attribute) else {
+                                continue;
+                            };
+                            let runs = tag == "script" || (tag == "link" && rel == "stylesheet");
+                            let problem = match reference(page, &value) {
+                                Reference::Inside(path) if runs && uncompiled(&path) => format!(
+                                    "{page} loads {value}: a browser runs JavaScript and CSS \
+                                     only. Build it, and save the folder the build wrote"
+                                ),
+                                Reference::Inside(path) if self.files.contains_key(&path) => {
+                                    continue;
                                 }
-                            }
-                            if let Some(relative) = el.get_attribute("src") {
-                                if !matches!(tag.as_str(), "img" | "script") {
-                                    return Err(
-                                        reject(format!("unsupported src on <{tag}>")).into()
-                                    );
+                                Reference::Inside(path) => {
+                                    format!("{page} asks for {path}, absent from the mockup")
                                 }
-                                el.set_attribute(
-                                    "src",
-                                    &self.preview_asset(
-                                        page,
-                                        &relative,
-                                        tag == "script",
-                                        &inlined,
-                                    )?,
-                                )?;
+                                Reference::Remote => format!(
+                                    "{page} asks for {value}: previews have no network. Put the \
+                                     file in the mockup"
+                                ),
+                                Reference::Absolute => format!(
+                                    "{page} asks for {value}: use a relative path (in Vite, \
+                                     base: './')"
+                                ),
+                                Reference::Ignored => continue,
+                            };
+                            if runs {
+                                refused.borrow_mut().get_or_insert(problem);
+                            } else {
+                                warnings.borrow_mut().push(problem);
                             }
                         }
                         Ok(())
@@ -127,153 +110,127 @@ impl Bundle {
                 ..RewriteStrSettings::default()
             },
         )
-        .map_err(|error| invalid(page, &error.to_string()))?;
-        if expected_regions.is_some_and(|expected| expected != &found) {
-            return Err(invalid(
-                page,
-                "region markers must match the region manifest",
-            ));
+        .map_err(|error| DesignError::InvalidCommand(format!("{page}: {error}")))?;
+        match refused.into_inner() {
+            Some(problem) => Err(DesignError::InvalidCommand(problem)),
+            None => Ok(()),
         }
-        Ok(output)
     }
 
-    fn text(&self, path: &str) -> Result<&str, DesignError> {
-        let bytes = self
-            .files
-            .get(path)
-            .ok_or_else(|| invalid(path, "file absent from the mockup"))?;
-        std::str::from_utf8(bytes).map_err(|_| invalid(path, "invalid UTF-8"))
-    }
-
-    fn preview_asset(
-        &self,
-        source: &str,
-        relative: &str,
-        script: bool,
-        inlined: &Cell<usize>,
-    ) -> Result<String, DesignError> {
-        let key = asset_path(source, relative)?;
-        let media = Self::media(&key)?;
-        if script && media != "text/javascript" {
-            return Err(invalid(&key, "supply a browser-ready .js or .mjs bundle"));
-        }
-        if !script && !media.starts_with("image/") {
-            return Err(invalid(&key, "expected a local image"));
-        }
-        let bytes = self
-            .files
-            .get(&key)
-            .ok_or_else(|| invalid(&key, "file is absent from the mockup"))?;
-        add_inline_bytes(inlined, bytes.len().div_ceil(3) * 4, source)?;
-        Ok(format!("data:{media};base64,{}", STANDARD.encode(bytes)))
-    }
-
-    fn preview_css(
-        &self,
-        source: &str,
-        css: &str,
-        inlined: &Cell<usize>,
-    ) -> Result<String, DesignError> {
+    /// Names the images, fonts and imports of a stylesheet that the preview cannot load.
+    pub(super) fn check_css(&self, source: &str, css: &str, warnings: &mut Vec<String>) {
         let mut input = ParserInput::new(css);
-        let mut output = String::with_capacity(css.len());
-        let mut cursor = 0;
-        let mut image = |range: std::ops::Range<usize>, url: &str| {
-            // Fragment references name paints, masks and filters in the same SVG.
-            if url.starts_with('#') {
-                return Ok(());
+        let mut urls = Vec::new();
+        let _ = css_urls(&mut Parser::new(&mut input), 0, &mut urls);
+        for url in urls {
+            match reference(source, &url) {
+                Reference::Inside(path) if !self.files.contains_key(&path) => {
+                    warnings.push(format!("{source} asks for {path}, absent from the mockup"));
+                }
+                Reference::Remote => warnings.push(format!(
+                    "{source} asks for {url}: previews have no network. Put the file in the \
+                     mockup"
+                )),
+                Reference::Absolute => warnings.push(format!(
+                    "{source} asks for {url}: use a relative path (in Vite, base: './')"
+                )),
+                _ => {}
             }
-            let data = self.preview_asset(source, url, false, inlined)?;
-            output.push_str(&css[cursor..range.start]);
-            output.push_str(&format!("url({data})"));
-            cursor = range.end;
-            Ok(())
-        };
-        css_urls(&mut Parser::new(&mut input), 0, &mut image).map_err(|error| {
-            match error.kind {
-                cssparser::ParseErrorKind::Custom(error) => error,
-                cssparser::ParseErrorKind::Basic(_) => invalid(source, "invalid CSS URL"),
-            }
-        })?;
-        output.push_str(&css[cursor..]);
-        Ok(output)
+        }
     }
+}
+
+fn uncompiled(path: &str) -> bool {
+    [
+        ".tsx", ".ts", ".jsx", ".vue", ".svelte", ".scss", ".sass", ".less",
+    ]
+    .iter()
+    .any(|extension| path.ends_with(extension))
+}
+
+fn reference(source: &str, value: &str) -> Reference {
+    let value = value.trim();
+    let path = value.split(['?', '#']).next().unwrap_or("");
+    let scheme = value.split(['/', '?', '#']).next().unwrap_or("");
+    if path.is_empty() {
+        return Reference::Ignored;
+    }
+    if value.starts_with("//") || scheme == "http:" || scheme == "https:" {
+        return Reference::Remote;
+    }
+    if scheme.contains(':') {
+        return Reference::Ignored;
+    }
+    if path.starts_with('/') {
+        return Reference::Absolute;
+    }
+    let mut parts = source.split('/').collect::<Vec<_>>();
+    parts.pop();
+    for part in path.split('/') {
+        match part {
+            "." | "" => (),
+            // Left as written when it climbs out of the mockup, which holds no such file.
+            ".." if parts.last().is_some_and(|last| *last != "..") => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    let joined = parts.join("/");
+    Reference::Inside(percent_decoded(&joined))
+}
+
+fn percent_decoded(path: &str) -> String {
+    let bytes = path.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = (bytes[at] == b'%')
+            .then(|| path.get(at + 1..at + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match hex {
+            Some(byte) => {
+                out.push(byte);
+                at += 3;
+            }
+            None => {
+                out.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| path.to_owned())
 }
 
 fn css_urls<'i>(
     parser: &mut Parser<'i, '_>,
     depth: usize,
-    image: &mut impl FnMut(std::ops::Range<usize>, &str) -> Result<(), DesignError>,
-) -> Result<(), ParseError<'i, DesignError>> {
+    urls: &mut Vec<String>,
+) -> Result<(), ParseError<'i, ()>> {
     if depth > 64 {
-        return Err(parser.new_custom_error(invalid("CSS", "nesting is too deep")));
+        return Ok(());
     }
-    while !parser.is_exhausted() {
-        let start = parser.position().byte_index();
-        let token = parser.next_including_whitespace_and_comments()?.clone();
-        let url = match token {
-            Token::UnquotedUrl(url) => url,
+    let mut import = false;
+    while let Ok(token) = parser.next().cloned() {
+        match &token {
+            Token::UnquotedUrl(url) => urls.push(url.to_string()),
+            Token::QuotedString(url) if import => urls.push(url.to_string()),
             Token::Function(name) if name.eq_ignore_ascii_case("url") => {
-                parser.parse_nested_block(|block| Ok(block.expect_string_cloned()?))?
-            }
-            Token::AtKeyword(name) if name.eq_ignore_ascii_case("import") => {
-                return Err(parser.new_custom_error(invalid("CSS", "@import is unsupported")));
-            }
-            Token::Function(name)
-                if ["image-set", "-webkit-image-set", "src"]
-                    .iter()
-                    .any(|unsupported| name.eq_ignore_ascii_case(unsupported)) =>
-            {
-                return Err(parser.new_custom_error(invalid("CSS", "use url() for image assets")));
+                parser.parse_nested_block(|block| {
+                    urls.push(block.expect_string()?.to_string());
+                    Ok::<_, ParseError<'i, ()>>(())
+                })?;
             }
             Token::Function(_)
             | Token::ParenthesisBlock
             | Token::SquareBracketBlock
             | Token::CurlyBracketBlock => {
-                parser.parse_nested_block(|nested| css_urls(nested, depth + 1, image))?;
-                continue;
+                parser.parse_nested_block(|nested| css_urls(nested, depth + 1, urls))?;
             }
-            Token::BadUrl(_) => return Err(parser.new_custom_error(invalid("CSS", "invalid URL"))),
-            _ => continue,
-        };
-        image(start..parser.position().byte_index(), &url)
-            .map_err(|error| parser.new_custom_error(error))?;
-    }
-    Ok(())
-}
-
-fn asset_path(source: &str, relative: &str) -> Result<String, DesignError> {
-    if relative.contains(':') || relative.starts_with('/') || relative.contains('\\') {
-        return Err(invalid(
-            source,
-            &format!("expected a relative bundle path, got {relative}"),
-        ));
-    }
-    let mut parts = source.split('/').collect::<Vec<_>>();
-    parts.pop();
-    for part in relative.split('/') {
-        match part {
-            "." => (),
-            ".." if parts.pop().is_some() => (),
-            "" | ".." => return Err(invalid(source, "asset must be inside the mockup")),
-            part => parts.push(part),
+            _ => {}
         }
+        import = matches!(&token, Token::AtKeyword(name) if name.eq_ignore_ascii_case("import"));
     }
-    Ok(parts.join("/"))
-}
-
-fn add_inline_bytes(inlined: &Cell<usize>, bytes: usize, page: &str) -> Result<(), DesignError> {
-    let total = inlined.get() + bytes;
-    if total > 2 * 1024 * 1024 {
-        return Err(invalid(page, "preview is too large after inlining assets"));
-    }
-    inlined.set(total);
     Ok(())
-}
-
-fn reject(message: impl Into<String>) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidInput, message.into())
-}
-
-fn invalid(page: &str, reason: &str) -> DesignError {
-    DesignError::InvalidCommand(format!("{page}: {reason}"))
 }

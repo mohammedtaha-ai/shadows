@@ -20,11 +20,14 @@ use crate::AppState;
 /// routes added before it.
 pub(super) fn build() -> OpenApiRouter<AppState> {
     let table = core::attachments(OpenApiRouter::with_openapi(crate::openapi::base()));
+    let table = core::speech(table);
     let table = aylul::configuration(table);
     let table = core::native(table);
     let table = aylul::agents(table);
     let table = core::design(table);
     let table = core::workspace(table);
+    let table = core::environment(table);
+    let table = core::intake(table);
     let table = core::conversation(table);
     let table = core::session(table);
     let table = core::plans(table);

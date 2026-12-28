@@ -1,6 +1,7 @@
 // One job: which NYLRA state the open conversation is in, from the facts it already
 // holds. Core's statuses are read as they come; nothing here decides a status.
 
+import { tr } from '@/i18n'
 import type { WaitingPermission } from '@/api/permissions'
 import type { ThreadEntry } from '@/api/threads'
 import type { ActivityState } from '../activity-mark'
@@ -27,12 +28,12 @@ export interface ActivityFacts {
 
 /** What the hidden live region says when the state changes, once per change. */
 export const ACTIVITY_TEXT: Record<ActivityState, string> = {
-  thinking: 'Thinking',
-  tool: 'Running a tool',
-  writing: 'Writing the reply',
-  waiting: 'Waiting for your approval',
-  completed: 'Completed',
-  error: 'Failed',
+  thinking: tr('conversation.thinking'),
+  tool: tr('conversation.runningATool'),
+  writing: tr('conversation.writingTheReply'),
+  waiting: tr('conversation.waitingForYourApproval'),
+  completed: tr('conversation.completed'),
+  error: tr('conversation.failed'),
   idle: '',
 }
 

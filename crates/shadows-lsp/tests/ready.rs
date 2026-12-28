@@ -55,6 +55,7 @@ async fn a_started_server_has_read_its_workspace() {
             args: vec!["-e".into(), READS_FIRST.into()],
             root: dir.path().to_path_buf(),
             env: std::env::vars().collect(),
+            options: serde_json::Value::Null,
         },
         Duration::from_secs(20),
     )

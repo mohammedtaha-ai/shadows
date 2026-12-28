@@ -36,6 +36,10 @@ pub enum ErrorCode {
     SecretsUnavailable,
     AylulKeyMissing,
     AylulNotConfigured,
+    /// No speech provider is set up for what was asked; 409.
+    SpeechNotConfigured,
+    /// The speech provider refused or could not be reached; 502.
+    SpeechProviderFailed,
     StageBlocked,
     /// A decision revision is not the latest, or not proposed; 409.
     DecisionStale,
@@ -48,20 +52,15 @@ pub enum ErrorCode {
     ElementStale,
     HarnessStartFailed,
     ProcessSpawnFailed,
-    ProcessTerminated,
     ProcessTerminationFailed,
     RuntimeStopping,
     StorageUnavailable,
-    StorageMigrationFailed,
     StorageConstraintViolation,
     CommandConflict,
-    IdempotencyKeyRequired,
     InvalidCommand,
     InvalidCursor,
     /// The file list changed since the cursor's page; 409.
     InventoryStale,
-    AgentAuthFailed,
-    AgentUnsupportedProfile,
     PathInvalid,
     PathNotFound,
     PathNotADirectory,
@@ -159,7 +158,7 @@ pub enum CoreError {
     SecretUnreadable(String),
     #[error("encrypted environment storage is unavailable")]
     SecretsUnavailable,
-    #[error("AYLUL key is missing: {0}")]
+    #[error("no key is saved for {0}: add it in Settings, Providers")]
     AylulKeyMissing(String),
     #[error("AYLUL is not configured")]
     AylulNotConfigured,
@@ -308,6 +307,30 @@ impl From<core_secrets::SecretsError> for CoreError {
     }
 }
 
+impl From<project_environment::EnvironmentError> for CoreError {
+    fn from(error: project_environment::EnvironmentError) -> Self {
+        use project_environment::EnvironmentError as E;
+        let code = match error {
+            E::Secrets(error) => return error.into(),
+            E::Storage(error) => return error.into(),
+            E::Grants(error) => return error.into(),
+            E::Stopping => return Self::RuntimeStopping,
+            E::NoDirectory => {
+                return Self::ProjectDirectoryUnusable(
+                    "the project's directory is missing or no longer a directory".into(),
+                );
+            }
+            E::Stale { .. } => ErrorCode::RevisionConflict,
+            E::Invalid(_) | E::NoCommand(_) => ErrorCode::InvalidCommand,
+            E::NotStarted(_) => ErrorCode::ProcessSpawnFailed,
+        };
+        Self::Refused {
+            code,
+            message: error.to_string(),
+        }
+    }
+}
+
 impl From<core_providers::ProvidersError> for CoreError {
     fn from(error: core_providers::ProvidersError) -> Self {
         use core_providers::ProvidersError;
@@ -318,6 +341,9 @@ impl From<core_providers::ProvidersError> for CoreError {
                 Self::ProfileInvalidField { field, message }
             }
             ProvidersError::KeyMissing(slug) => Self::AylulKeyMissing(slug),
+            error @ ProvidersError::Unreachable { .. } => {
+                Self::HarnessStartFailed(error.to_string())
+            }
             ProvidersError::Secrets(error) => error.into(),
             ProvidersError::Storage(error) => error.into(),
         }
@@ -372,10 +398,13 @@ impl From<core_instructions::InstructionsError> for CoreError {
 impl From<core_standards::StandardsError> for CoreError {
     fn from(error: core_standards::StandardsError) -> Self {
         match error {
-            core_standards::StandardsError::InvalidAdditions(message) => Self::Refused {
+            core_standards::StandardsError::InvalidAdditions(message)
+            | core_standards::StandardsError::Invalid(message)
+            | core_standards::StandardsError::InvalidException(message) => Self::Refused {
                 code: ErrorCode::InvalidCommand,
                 message,
             },
+            core_standards::StandardsError::Grants(error) => error.into(),
             core_standards::StandardsError::Storage(error) => Self::Storage(error),
         }
     }
@@ -432,6 +461,10 @@ impl From<core_extensions::ExtensionsError> for CoreError {
                 code: ErrorCode::InvalidCommand,
                 message,
             },
+            ExtensionsError::ListingMoved => Self::Refused {
+                code: ErrorCode::InvalidCursor,
+                message: error.to_string(),
+            },
             ExtensionsError::NativeConflict => Self::Refused {
                 code: ErrorCode::RevisionConflict,
                 message: error.to_string(),
@@ -442,6 +475,28 @@ impl From<core_extensions::ExtensionsError> for CoreError {
             ExtensionsError::Agent(error) => error.into(),
             ExtensionsError::Secrets(error) => error.into(),
             ExtensionsError::Storage(error) => error.into(),
+        }
+    }
+}
+
+impl From<core_speech::SpeechError> for CoreError {
+    fn from(error: core_speech::SpeechError) -> Self {
+        use core_speech::SpeechError;
+        let code = match &error {
+            SpeechError::Invalid(_) => ErrorCode::InvalidCommand,
+            SpeechError::NotConfigured => ErrorCode::SpeechNotConfigured,
+            SpeechError::Provider(_) => ErrorCode::SpeechProviderFailed,
+            SpeechError::Secrets(_) | SpeechError::Storage(_) => {
+                return match error {
+                    SpeechError::Secrets(error) => error.into(),
+                    SpeechError::Storage(error) => error.into(),
+                    _ => unreachable!("only owner errors are passed on"),
+                };
+            }
+        };
+        Self::Refused {
+            code,
+            message: error.to_string(),
         }
     }
 }
@@ -691,6 +746,35 @@ impl From<core_project_lifecycle::ProjectLifecycleError> for CoreError {
     }
 }
 
+impl From<project_intake::ProjectIntakeError> for CoreError {
+    fn from(error: project_intake::ProjectIntakeError) -> Self {
+        use core_intake::IntakeError;
+        use project_intake::ProjectIntakeError as E;
+        let message = error.to_string();
+        match error {
+            E::Invalid(_) | E::Record(IntakeError::Invalid(_)) => Self::Refused {
+                code: ErrorCode::InvalidCommand,
+                message,
+            },
+            E::NotOffered(_) => Self::Refused {
+                code: ErrorCode::SettingNotOffered,
+                message,
+            },
+            E::Record(IntakeError::NotYet(_)) => Self::Refused {
+                code: ErrorCode::StageBlocked,
+                message,
+            },
+            E::Record(IntakeError::Storage(error)) | E::Storage(error) => error.into(),
+            E::Projects(error) => error.into(),
+            E::Code(error) => error.into(),
+            E::CodeRecord(error) => error.into(),
+            E::Standards(error) => error.into(),
+            E::Grants(error) => error.into(),
+            E::Harness(error) => error.into(),
+        }
+    }
+}
+
 /// The state's refusal is its inner owner's; an unknown part is the request's.
 impl From<project_state::ProjectStateError> for CoreError {
     fn from(error: project_state::ProjectStateError) -> Self {
@@ -705,8 +789,11 @@ impl From<project_state::ProjectStateError> for CoreError {
                 code: ErrorCode::InvalidCommand,
                 message: ProjectStateError::ConflictingSelectors.to_string(),
             },
+            ProjectStateError::Storage(error) => error.into(),
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
+            ProjectStateError::Standards(error) => error.into(),
+            ProjectStateError::Turns(error) => error.into(),
             ProjectStateError::Runs(RunsError::Storage(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Grants(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Code(error)) => error.into(),
@@ -729,6 +816,8 @@ impl From<code_record::CodeRecordError> for CoreError {
                 message,
             },
             CodeRecordError::Design(error) => error.into(),
+            CodeRecordError::Code(error) => error.into(),
+            CodeRecordError::Standards(error) => error.into(),
             CodeRecordError::Storage(error) => error.into(),
         }
     }

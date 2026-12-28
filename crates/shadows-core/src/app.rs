@@ -37,10 +37,13 @@ use core_runs::Runs;
 use core_runtime::Runtime;
 use core_runtime::StopKind;
 use core_secrets::{KeySource, SecretKey, Secrets};
+use core_speech::SpeechService;
 use core_standards::Standards;
 use core_threads::Threads;
 use core_turns::{Bus, LiveHandles, Turns};
 use core_usage::Usage;
+use project_environment::Environment;
+use project_intake::Intake;
 use project_state::ProjectState;
 
 /// What `AppCore` is assembled from. Tests build it so the fixture keeps its
@@ -84,6 +87,10 @@ pub struct CoreParts {
          AYLUL provider configuration | \
          `crates/core-providers/src` | \
          `crates/core-providers/contract.yaml` |"]
+#[doc = " | `SpeechService` | \
+         the person's voice in and replies spoken aloud | \
+         `crates/core-speech/src` | \
+         `crates/core-speech/contract.yaml` |"]
 #[doc = " | `Agents` | \
          permanent AYLUL agent identities | \
          `crates/core-agents/src` | \
@@ -101,7 +108,7 @@ pub struct CoreParts {
          `crates/core-person/src` | \
          `crates/core-person/contract.yaml` |"]
 #[doc = " | `Standards` | \
-         project standards versions | \
+         the structure library and each project's standards | \
          `crates/core-standards/src` | \
          `crates/core-standards/contract.yaml` |"]
 #[doc = " | `Design` | \
@@ -168,6 +175,14 @@ pub struct CoreParts {
          the project's state as Shadows knows it | \
          `crates/project-state/src` | \
          `crates/project-state/contract.yaml` |"]
+#[doc = " | `Environment` | \
+         what a project needs to run and its running commands | \
+         `crates/project-environment/src` | \
+         `crates/project-environment/contract.yaml` |"]
+#[doc = " | `Intake` | \
+         taking in a project whose code Shadows did not build; its record is `core-intake` | \
+         `crates/project-intake/src` | \
+         `crates/project-intake/contract.yaml` |"]
 #[doc = " | `Runtime` | \
          runtime instance lifecycle | \
          `crates/core-runtime/src` | \
@@ -187,6 +202,7 @@ pub struct AppCore {
     storage: Arc<Storage>,
     secrets: Arc<Secrets>,
     providers: Arc<Providers>,
+    speech: Arc<SpeechService>,
     agents: Arc<Agents>,
     extensions: Arc<Extensions>,
     usage: Usage,
@@ -209,6 +225,8 @@ pub struct AppCore {
     code: Codebase,
     code_record: CodeRecord,
     project_state: ProjectState,
+    environment: Environment,
+    intake: Intake,
 }
 
 impl AppCore {
@@ -220,6 +238,7 @@ impl AppCore {
         profiles: NativeProfiles,
     ) -> AylulOwners {
         let providers = Providers::new(storage.clone(), secrets.clone());
+        let environment = Environment::new(storage.clone(), projects.clone(), secrets.clone());
         let agents = Agents::new(
             storage.clone(),
             providers.clone(),
@@ -238,6 +257,7 @@ impl AppCore {
             ),
             agents,
             person: PersonSettings::new(storage),
+            environment,
         }
     }
 }
@@ -323,12 +343,11 @@ impl AppCore {
         };
         let key = match &config.secret_key {
             KeySource::Given(key) => key.clone(),
-            KeySource::Os if config.aylul.is_some() => SecretKey::load_or_create()
+            KeySource::Os => SecretKey::load_or_create()
                 .map_err(|error| {
                     tracing::warn!(%error, "secrets.master_key_unavailable");
                 })
                 .ok(),
-            KeySource::Os => None,
         };
         let storage = Arc::new(Storage::open(&config.db_path).await?);
         let secrets = Secrets::new(storage.clone(), key);
@@ -377,6 +396,7 @@ impl AppCore {
         owners.extensions.import_bundled().await?;
         let instructions = Instructions::new(storage.clone());
         let standards = Standards::new(storage.clone());
+        standards.ship().await?;
         let sessions = Harness::with_owners(
             Arc::new(ClaudeAdapter::new(
                 config.node_path.clone(),
@@ -425,14 +445,24 @@ impl AppCore {
             standards,
             projects,
             data_dir,
+            true,
         );
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
+        // Nor does a reader: what it had not read waits for the person to go on.
+        if let Err(error) = core.intake.recover().await {
+            tracing::warn!(%error, "recovery.intake_failed");
+        }
         // The active set is chosen and the workers spawned; `serve`
         // waits for no scan. The index never stops the daemon.
         if let Err(error) = core.code.start(CodebaseConfig::default()).await {
             tracing::warn!(error = %error, "code.start_failed");
+        }
+        // A command that does not start is the person's to see on its page, never a reason
+        // for the daemon not to.
+        if let Err(error) = core.environment.start().await {
+            tracing::warn!(%error, "environment.start_failed");
         }
         if config.aylul.is_some() {
             core.start_messages();
@@ -458,6 +488,8 @@ impl AppCore {
             standards,
             projects,
             data_dir,
+            // A test that is about branches turns them on, as a person does.
+            false,
         )
     }
 
@@ -475,6 +507,7 @@ impl AppCore {
     }
 
     /// The services over parts and the owners built before assembly.
+    #[allow(clippy::too_many_arguments)]
     fn assemble_services(
         parts: CoreParts,
         owners: AylulOwners,
@@ -483,6 +516,7 @@ impl AppCore {
         standards: Standards,
         projects: Projects,
         data_dir: PathBuf,
+        branches_by_default: bool,
     ) -> Arc<AppCore> {
         let CoreParts {
             secrets,
@@ -504,8 +538,9 @@ impl AppCore {
             agents,
             extensions,
             person,
+            environment,
         } = owners;
-        let design = Design::new(storage.clone(), operations.clone(), data_dir);
+        let design = Design::new(storage.clone(), operations.clone(), data_dir.clone());
         let plans = Plans::new(
             storage.clone(),
             operations.clone(),
@@ -539,12 +574,29 @@ impl AppCore {
             threads.clone(),
             code.clone(),
             code_record.clone(),
+            environment.clone(),
+            data_dir,
+            branches_by_default,
         );
         let project_state = ProjectState::new(
+            storage.clone(),
             design.clone(),
             plans.clone(),
             runs.clone(),
             code_record.clone(),
+            standards.clone(),
+            turns.clone(),
+        );
+        let intake = Intake::new(
+            storage.clone(),
+            code.clone(),
+            code_record.clone(),
+            standards.clone(),
+            projects.clone(),
+            threads.clone(),
+            harness.clone(),
+            turns.clone(),
+            runs.clone(),
         );
         let events = Arc::new(Events::new(
             storage.clone(),
@@ -553,11 +605,17 @@ impl AppCore {
             turns.clone(),
             ui,
             runs.clone(),
+            environment.clone(),
         ));
-        let project_lifecycle =
-            ProjectLifecycle::new(storage.clone(), projects.clone(), code.clone());
+        let project_lifecycle = ProjectLifecycle::new(
+            storage.clone(),
+            projects.clone(),
+            code.clone(),
+            environment.clone(),
+        );
         let messages = Messages::new(storage.clone(), agents.clone());
         Arc::new(AppCore {
+            speech: SpeechService::new(storage.clone(), secrets.clone()),
             providers,
             agents,
             extensions,
@@ -583,6 +641,8 @@ impl AppCore {
             code,
             code_record,
             project_state,
+            environment,
+            intake,
         })
     }
 
@@ -592,6 +652,10 @@ impl AppCore {
 
     pub fn providers(&self) -> &Providers {
         &self.providers
+    }
+
+    pub fn speech(&self) -> &SpeechService {
+        &self.speech
     }
 
     pub fn agents(&self) -> &Agents {
@@ -698,8 +762,17 @@ impl AppCore {
         &self.project_state
     }
 
+    pub fn environment(&self) -> &Environment {
+        &self.environment
+    }
+
+    pub fn intake(&self) -> &Intake {
+        &self.intake
+    }
+
     /// Stops Codebase's watchers and workers after their current file, then asks
-    /// Turns to stop every running turn and close every adapter. The binary
+    /// Turns to stop every running turn and close every adapter, and Environment
+    /// to end every command. The binary
     /// owns the signals and transport. After Turns stops successfully, storage
     /// closes last, including when the binary exits through `shadows serve`.
     pub async fn shut_down(
@@ -711,7 +784,11 @@ impl AppCore {
             worker.request_stop();
         }
         self.code.shut_down().await;
-        let stopped = self.turns.shut_down(bound, second_signal).await;
+        // Together, so a slow command costs the turns none of their time.
+        let (stopped, ()) = tokio::join!(
+            self.turns.shut_down(bound, second_signal),
+            self.environment.shut_down()
+        );
         if let Some(worker) = self.messages_worker.get() {
             worker.finish().await;
         }

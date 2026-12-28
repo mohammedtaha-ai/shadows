@@ -3,7 +3,7 @@ mod subagent;
 mod tool;
 mod usage;
 
-pub use limits::{AccountLimits, LimitWindow};
+pub use limits::{AccountLimits, LimitCut, LimitWindow};
 pub use subagent::{AgentFacts, SubagentCard, ToolMeta};
 pub use tool::{
     CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, TodoItem, TodoListCard, TodoStatus,

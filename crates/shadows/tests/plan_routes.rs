@@ -5,11 +5,9 @@ use serde_json::{Value, json};
 use shadows_core::ThreadId;
 use shadows_core::{PlanEdit, PlanOp, TaskContent};
 
+use crate::app;
+use crate::plan;
 use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 use app::{call, create_thread, get_json, post, test_app};
 use plan::{add, approved_v1, draft, draft_on, edit, events_of, needs, project_events_of, task};

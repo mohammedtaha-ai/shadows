@@ -1,25 +1,35 @@
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { groupKeys, sendToGroup } from '@/api/groups'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from '@/app/conversation'
 import { ErrorLine } from '../error-line'
+import { QuoteChips, useQuotes, withQuotes } from '@/app/quote'
+import { inGroup, useUnsent } from '@/app/unsent'
+import { useDictation } from '@/app/voice'
 import { MentionMenu, type Mentionable } from './mention-menu'
 
 export function GroupComposer({ groupId, members }: { groupId: string; members: readonly Mentionable[] }) {
   const client = useQueryClient()
-  const [text, setText] = useState('')
+  const [text, setText] = useUnsent(inGroup(groupId), 'text')
   const [caret, setCaret] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const attempt = useRef<Attempt | null>(null)
   const locked = useRef(false)
+  const { quotes, remove } = useQuotes()
   const send = useMutation({
-    mutationFn: () => {
-      attempt.current = attemptFor(attempt.current, { groupId, text })
-      return sendToGroup(groupId, text, attempt.current.commandId)
+    mutationFn: async () => {
+      // A name inside quoted words is not the person calling that member.
+      const quiet = quotes.map(quote => ({ ...quote, text: quote.text.replace(/@(?=[\p{L}\p{N}_-])/gu, '@\u2060') }))
+      const body = quotes.length === 0 ? text : withQuotes(quiet, text.trim())
+      attempt.current = attemptFor(attempt.current, { groupId, text: body })
+      await sendToGroup(groupId, body, attempt.current.commandId)
+      return quotes.map(quote => quote.id)
     },
-    onSuccess: () => {
+    onSuccess: sent => {
+      remove(sent)
       attempt.current = null
       setText('')
       setCaret(0)
@@ -34,8 +44,14 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
     ? members.filter(member => member.slug.startsWith(mention[1].toLowerCase()))
     : []
 
+  // Spoken words land in the box; a group message is always sent by the person's own press.
+  const dictation = useDictation(words => {
+    setText(current => current.trim() === '' ? words : `${current.trimEnd()} ${words}`)
+    requestAnimationFrame(() => input.current?.focus())
+  }, { sends: false })
+
   function submit() {
-    if (locked.current || text.trim() === '') return
+    if (locked.current || (text.trim() === '' && quotes.length === 0)) return
     locked.current = true
     send.mutate()
   }
@@ -56,8 +72,10 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
   return (
     <form onSubmit={event => { event.preventDefault(); submit() }}>
       <ComposerFrame>
+        <QuoteChips disabled={send.isPending} />
+        {dictation.strip}
         <ComposerInput input={{
-          ref: input, 'aria-label': 'Group message', placeholder: 'Write to the group…',
+          ref: input, 'aria-label': tr('agents.groupMessage'), placeholder: tr('agents.writeToTheGroup'),
           value: text, readOnly: send.isPending,
           onChange: event => { setText(event.target.value); setCaret(event.target.selectionStart); setDismissed(false) },
           onSelect: event => setCaret(event.currentTarget.selectionStart),
@@ -70,7 +88,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
           <div className="absolute inset-x-0 bottom-full z-10 mb-3">
             <MentionMenu members={options} onPick={pick} />
           </div>
-        )} action={<ComposerSendButton type="submit" label="Send message" disabled={send.isPending || text.trim() === ''} />} />
+        )} action={<>{dictation.button}<ComposerSendButton type="submit" label={tr('agents.sendMessage')} disabled={send.isPending || (text.trim() === '' && quotes.length === 0)} /></>} />
         {send.error && <ErrorLine error={send.error} />}
       </ComposerFrame>
     </form>

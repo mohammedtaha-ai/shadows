@@ -37,6 +37,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
     assert_eq!(
         tables,
         vec![
+            "account_wait",
             "agent_invocation",
             "agreement",
             "agreement_operation_identity",
@@ -53,6 +54,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "aylul_provider",
             "aylul_usage",
             "code_file",
+            "code_import",
             "code_inventory",
             "code_inventory_scan",
             "code_record_element",
@@ -62,6 +64,12 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "code_record_verdict",
             "code_server_added",
             "code_server_off",
+            "code_symbol",
+            "code_symbol_search",
+            "code_symbol_search_config",
+            "code_symbol_search_data",
+            "code_symbol_search_docsize",
+            "code_symbol_search_idx",
             "codex_designer_extension",
             "codex_designer_instructions_version",
             "codex_designer_mcp",
@@ -70,6 +78,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_command_result",
             "design_decisions",
             "design_elements",
+            "design_identity",
             "design_map_proposal",
             "design_map_version",
             "design_outcome",
@@ -86,12 +95,15 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_vision_version",
             "design_workspace",
             "durable_event",
+            "environment_process",
             "external_connection",
             "external_connection_project",
+            "harness_account",
             "harness_limit",
             "harness_model_effort",
             "harness_preference",
             "harness_thread_mode",
+            "intake_area",
             "invocation_context",
             "mcp_grant",
             "message",
@@ -108,21 +120,32 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "operation",
             "person_question",
             "plan",
+            "plan_branching",
+            "plan_place",
+            "plan_pull_request",
             "planner_instructions_version",
             "planning_thread",
             "project",
+            "project_add_on",
             "project_agent_setup",
+            "project_branching",
+            "project_environment",
             "project_extension",
+            "project_intake",
             "project_link",
             "project_mcp",
             "project_mode",
+            "project_structure",
+            "provider_session",
             "queued_message",
+            "role_model",
             "run_agent_messages",
             "run_attempt_context",
             "run_attempt_saved",
             "run_attempts",
             "run_author_report",
             "run_checks",
+            "run_closing_checks",
             "run_executor_saves",
             "run_lessons",
             "run_recheck_results",
@@ -132,11 +155,18 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "runtime_instance",
             "secret_env",
             "secret_env_import",
+            "speech_choice",
+            "speech_provider",
             "standards_additions_version",
+            "structure",
+            "structure_exception",
+            "structure_proposal",
+            "structure_version",
             "task",
             "task_agreement_binding",
             "task_parent",
             "task_plan_parent",
+            "task_split_part",
             "thread_attachment",
             "thread_entry",
             "workflow",
@@ -162,7 +192,13 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0080 the project's Planner switches, 0090 project agent setup, \
          0091 Codex designer settings, 0092 design session offers, \
          0093 mockup revisions, 0096 design target suggestion resolutions, \
-         0104 the files an ended attempt left)"
+         0104 the files an ended attempt left, 0105 the account each CLI is on, \
+         0106 the accounts that wait for a limit, \
+         0116 the parts of a divided task, 0117 the checks a divided task kept, \
+         0118 the project's environment and its running commands, \
+         0119 the project's add-ons, \
+         0122 the structure library and each project's structure, \
+         0126 the saved provider a session ran on, 0127 the model each role starts on)"
     );
 
     storage.close().await.unwrap();

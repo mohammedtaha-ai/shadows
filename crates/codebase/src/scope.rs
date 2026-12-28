@@ -29,6 +29,20 @@ impl Asker<'_> {
 }
 
 impl Codebase {
+    /// The project a question is about: the asker's own, or one it is linked to by
+    /// its slug.
+    pub async fn reachable(
+        &self,
+        asker: Asker<'_>,
+        slug: Option<&str>,
+    ) -> Result<ProjectId, CodebaseError> {
+        let Some(slug) = slug else {
+            return Ok(asker.home().clone());
+        };
+        let mut named = self.projects(&asker, Some(slug)).await?;
+        Ok(named.remove(0).0)
+    }
+
     /// The projects a question may read: the asker's project, then its direct
     /// links, by slug. `only` narrows it to one of them. A project with no
     /// folder is in it; its status says so.

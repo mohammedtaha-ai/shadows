@@ -6,7 +6,7 @@ mod model;
 mod store;
 
 pub use error::AgentsError;
-pub use model::{Agent, AgentInput, AgentWorkspace};
+pub use model::{Agent, AgentEngine, AgentInput, AgentWorkspace};
 
 use core_db::{CommandContext, Storage};
 use core_projects::ProjectId;

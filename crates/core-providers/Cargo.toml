@@ -15,7 +15,7 @@ workspace = true
 core-db = { path = "../core-db" }
 core-secrets = { path = "../core-secrets" }
 futures-core = { workspace = true }
-reqwest = { workspace = true, features = ["rustls"] }
+reqwest = { workspace = true, features = ["rustls", "stream"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }

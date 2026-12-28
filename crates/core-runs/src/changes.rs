@@ -66,8 +66,8 @@ impl Runs {
         };
         let source;
         let mut more = 0;
-        if let Some(commit) = attempt.commit {
-            let git = Git::at(&self.folder(&attempt.project_id).await?);
+        if let Some(commit) = attempt.commit.clone() {
+            let git = Git::at(&self.attempt_folder(&attempt).await?);
             let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
             for item in git.changes(&commit).await.map_err(RunsError::Unavailable)? {
                 if let Some(path) = item.path.strip_prefix(&prefix) {
@@ -87,7 +87,7 @@ impl Runs {
                 .collect();
             let current = if pending.is_empty() {
                 None
-            } else if let Ok(folder) = self.folder(&attempt.project_id).await {
+            } else if let Ok(folder) = self.attempt_folder(&attempt).await {
                 Git::at(&folder).standing(&pending).await.ok()
             } else {
                 None
@@ -107,7 +107,7 @@ impl Runs {
                 ChangeSource::Left
             };
         } else if store.holds_scope(id).await? {
-            let git = Git::at(&self.folder(&attempt.project_id).await?);
+            let git = Git::at(&self.attempt_folder(&attempt).await?);
             let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
             let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
             let mut paths = self.dirty(&git, &prefix, &scope).await?;

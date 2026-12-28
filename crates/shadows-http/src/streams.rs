@@ -33,6 +33,7 @@ enum Key {
     Thread(shadows_core::ThreadId),
     Project(shadows_core::ProjectId),
     Recheck(String),
+    Environment(shadows_core::ProjectId),
 }
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -54,10 +55,12 @@ fn envelope(item: StreamItem) -> StreamFrame {
         StreamKey::Thread(id) => Key::Thread(id),
         StreamKey::Project(id) => Key::Project(id),
         StreamKey::Recheck(id) => Key::Recheck(id),
+        StreamKey::Environment(id) => Key::Environment(id),
     };
     let wire = match item.payload {
         StreamPayload::Event(d) => super::sse::frame(*d),
         StreamPayload::Check(c) => super::runs::check_frame(c),
+        StreamPayload::Environment(e) => super::environment::frame(e),
         StreamPayload::Failure => WireFrame::default()
             .event("subscription-error")
             .data("SUBSCRIPTION_FAILED"),
@@ -102,6 +105,7 @@ pub(super) async fn replace(
                 Key::Thread(id) => StreamKey::Thread(id),
                 Key::Project(id) => StreamKey::Project(id),
                 Key::Recheck(id) => StreamKey::Recheck(id),
+                Key::Environment(id) => StreamKey::Environment(id),
             },
             view: t.view,
             generation: t.generation,

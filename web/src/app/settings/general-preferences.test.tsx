@@ -33,14 +33,14 @@ it('General instantly saves only the picked preference', async () => {
   expect(a.bodies[1]).toEqual({ command_id: expect.any(String), language: null })
 })
 it('an unknown saved language survives a theme-only change', async () => {
-  const a = await open(answers({ person: { ...person, language: 'ar' } }))
-  expect(select('Language').value).toBe('ar')
-  expect([...select('Language').options].find(option => option.value === 'ar')?.disabled).toBe(true)
+  const a = await open(answers({ person: { ...person, language: 'fr' } }))
+  expect(select('Language').value).toBe('fr')
+  expect([...select('Language').options].find(option => option.value === 'fr')?.disabled).toBe(true)
   act(() => a.button('Light')!.click())
   await until(() => a.bodies.length === 1)
   expect(a.bodies[0]).toEqual({ command_id: expect.any(String), theme: 'light' })
   await until(() => !themeDisabled())
-  expect(select('Language').value).toBe('ar')
+  expect(select('Language').value).toBe('fr')
 })
 it('preference patches omit even newly observed names', async () => {
   const a = await open()
@@ -189,9 +189,4 @@ it.each([0, 1])('both forms save from the same snapshot with patch %s applied fi
   } finally {
     await act(async () => root.unmount()); client.clear(); host.remove()
   }
-})
-it('general_has_no_active_projects', async () => {
-  await open()
-  expect(document.querySelector('[aria-label="Active projects"]')).toBeNull()
-  expect(app?.text()).not.toContain('Active projects')
 })

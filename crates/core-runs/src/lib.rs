@@ -19,34 +19,45 @@
 
 mod amend;
 mod author;
+mod branch_page;
 mod brief;
 mod changes;
 mod checks;
+mod command;
 mod conflict;
 mod diff;
 mod error;
 mod executor_choice;
+mod finish;
 mod git;
+mod github;
 mod init;
 mod lessons;
 mod message;
 mod model;
+mod model_branch;
 mod notify;
+mod place;
 mod planner;
+mod pull;
 mod question;
 mod ready;
 mod ready_group;
 mod recheck;
 mod recheck_live;
 mod recover;
+mod repair;
 mod report;
 mod saved;
 mod scope;
+mod split;
 mod start;
 mod stop;
 mod store;
+mod structure;
 mod transcript;
 mod usage;
+mod waiting;
 mod watch;
 
 use std::path::PathBuf;
@@ -62,20 +73,27 @@ pub use model::{
     ConflictDelivery, ConflictEvidence, ConflictInput, DoneMark, FileDiff, LessonAttempt,
     LessonCommand, LiveAttempt, Need, ProjectExecution, ReadyGroup, ReadyTask, RecheckFailure,
     RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
-    TaskConflict, TaskLesson, TaskProgress, TaskRun,
+    StartedTask, TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
+pub use model::{ClosingCheck, ClosingRun};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
+pub use model_branch::{
+    Branch, BranchAct, BranchCan, BranchChange, BranchCommit, BranchFile, BranchState, Can,
+    CheckState, ChecksState, GitHubState, MergeHow, OpenBranch, PlanBranch, PlanChoices,
+    ProjectBranches, ProjectBranching, PullCheck, PullComment, PullRequestRead, PullRequestState,
+};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
+pub use waiting::WaitingMerge;
 
 use code_record::CodeRecord;
 use codebase::Codebase;
-use core_db::{CommandContext, Storage};
+use core_db::{CommandContext, Storage, StorageError};
 use core_harness::Harness;
 use core_plans::{Plans, PlansError, WorkflowId};
 use core_projects::{ProjectId, Projects, ProjectsError};
@@ -93,7 +111,7 @@ type AttemptRecord = (
 /// What every executor is first asked to do. It names only the task number:
 /// `task_brief` answers the context saved for the executor's own attempt. It
 /// says how the work ends, because the executor makes its own commit.
-const FIRST_PROMPT: &str = "Do task T{n}. Read it first: call task_brief, which answers the task \
+const FIRST_PROMPT: &str = "Do task {n}. Read it first: call task_brief, which answers the task \
     and the context saved for this attempt. When its contract names symbols, Shadows checks \
     by name that each one exists in its file after your commit: keep the names as written. \
     {commit} If nothing needs to change, commit nothing and end with a last message saying why.";
@@ -123,12 +141,18 @@ struct Inner {
     /// One lock per executor thread: a question's send, a release and a
     /// return's start never interleave on it.
     messaging: tokio::sync::Mutex<std::collections::HashMap<ThreadId, Arc<tokio::sync::Mutex<()>>>>,
+    /// The Planner's turn that asked each question not yet sent, by question id; never
+    /// stored: after a restart the question acts for no one's turn.
+    askers: Mutex<std::collections::HashMap<String, core_operations::OperationId>>,
     /// Fires after each new `run_author_report` row commits, for an external author's wait.
     author_reports: tokio::sync::Notify,
     /// One lock per project: Shadows runs one check at a time there.
     checking: tokio::sync::Mutex<std::collections::HashMap<ProjectId, Arc<tokio::sync::Mutex<()>>>>,
     /// Where each confirmation in progress stands, by attempt; never stored.
     confirming: Mutex<std::collections::HashMap<AttemptId, checks::Live>>,
+    /// The structure refusals of each attempt now reporting. An attempt ends with the
+    /// daemon, so nothing of them is stored.
+    refused: Mutex<std::collections::HashMap<AttemptId, structure::Refused>>,
     /// Who holds each project's checking lock now; never stored.
     check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
@@ -149,6 +173,20 @@ struct Inner {
     code: Codebase,
     /// Compares an attempt's code with its contract: the `contract` check.
     code_record: CodeRecord,
+    /// The variables and secrets a check runs with.
+    environment: project_environment::Environment,
+    /// Where the plans' worktrees stand.
+    data_dir: PathBuf,
+    /// Whether a project that was never asked gives each plan a branch.
+    branches_by_default: bool,
+    /// One place is chosen and opened at a time.
+    placing: tokio::sync::Mutex<()>,
+    /// Each project's repository on GitHub, or why it has none to use, for a while.
+    github: tokio::sync::Mutex<std::collections::HashMap<ProjectId, github::Known>>,
+    #[cfg(feature = "test-support")]
+    gh: Mutex<Option<PathBuf>>,
+    /// One lock per place: one step of a branch at a time.
+    stepping: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Replaces the first prompt, so a test can script the fake adapter.
     prompt: Mutex<Option<String>>,
 }
@@ -172,12 +210,17 @@ impl Runs {
         threads: Arc<Threads>,
         code: Codebase,
         code_record: CodeRecord,
+        environment: project_environment::Environment,
+        data_dir: PathBuf,
+        branches_by_default: bool,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 messaging: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+                askers: Mutex::new(std::collections::HashMap::new()),
                 checking: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 confirming: Mutex::new(std::collections::HashMap::new()),
+                refused: Mutex::new(std::collections::HashMap::new()),
                 check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),
@@ -191,6 +234,14 @@ impl Runs {
                 threads,
                 code,
                 code_record,
+                environment,
+                data_dir: std::path::absolute(&data_dir).unwrap_or(data_dir),
+                branches_by_default,
+                placing: tokio::sync::Mutex::new(()),
+                github: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+                #[cfg(feature = "test-support")]
+                gh: Mutex::new(None),
+                stepping: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 prompt: Mutex::new(None),
             }),
         }
@@ -232,6 +283,7 @@ impl Runs {
             executor: self.inner.store.executor_choice(workflow, task).await?,
             author_waiting,
             confirmation,
+            closing: self.closing_run(&plan, task).await?,
         })
     }
 
@@ -244,8 +296,20 @@ impl Runs {
         version: i64,
     ) -> Result<Vec<TaskProgress>, RunsError> {
         let plan = self.plan(workflow, version).await?;
+        let mut read = self.inner.store.snapshot().await?;
+        let numbers = plan.tasks.iter().map(|t| t.content.number);
+        Self::progress_in(&mut read, workflow, version, numbers).await
+    }
+
+    /// `progress` of the tasks numbered `tasks`, as `tx` sees their marks and attempts.
+    pub async fn progress_in(
+        tx: &mut core_db::Tx,
+        workflow: &WorkflowId,
+        version: i64,
+        tasks: impl Iterator<Item = u32>,
+    ) -> Result<Vec<TaskProgress>, RunsError> {
         let mut found = std::collections::HashMap::new();
-        for (task, done, done_at, state) in self.inner.store.progress(workflow, version).await? {
+        for (task, done, done_at, state) in RunsStore::progress_in(tx, workflow, version).await? {
             let entry: &mut (bool, Option<String>, Option<AttemptState>) =
                 found.entry(task).or_default();
             if let Some(done) = done {
@@ -256,11 +320,8 @@ impl Runs {
                 entry.2 = AttemptState::parse(&state);
             }
         }
-        Ok(plan
-            .tasks
-            .iter()
-            .map(|t| {
-                let task = t.content.number;
+        Ok(tasks
+            .map(|task| {
                 let (done, done_at, state) = found.remove(&i64::from(task)).unwrap_or_default();
                 TaskProgress {
                     task,
@@ -288,6 +349,12 @@ impl Runs {
     }
 
     /// All running attempts and the 20 most recent ended attempts in this project.
+    /// Whether work on the project has begun: a task was started. From then on its
+    /// structure is added to, never swapped for another.
+    pub async fn structure_settled(&self, project: &ProjectId) -> Result<bool, StorageError> {
+        self.inner.store.work_begun(project).await
+    }
+
     pub async fn project_executions(
         &self,
         project: &ProjectId,
@@ -397,6 +464,14 @@ impl Runs {
         if let Some((attempt, thread)) = marked.judged {
             self.release_after_mark(&attempt, &thread).await;
         }
+        if done {
+            self.part_done(workflow, version, task).await;
+        }
+        if done && marked.recheck.is_none() {
+            // Nothing runs that would ask its branch to go on.
+            let plan = self.plan(workflow, version).await?;
+            self.go_on_in(&plan.plan_id);
+        }
         if let Some(batch) = marked.recheck {
             let runs = self.clone();
             tokio::spawn(async move {
@@ -483,7 +558,7 @@ impl Runs {
             .get(workflow)
             .await
             .map_err(|error| match error {
-                PlansError::Storage(core_db::StorageError::NotFound(_)) => RunsError::NotFound,
+                PlansError::Storage(StorageError::NotFound(_)) => RunsError::NotFound,
                 other => RunsError::Unavailable(other.to_string()),
             })
     }
@@ -525,6 +600,13 @@ impl Runs {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(prompt.to_string());
     }
 
+    /// What a test put in place of a prompt that begins an executor's work.
+    pub(crate) fn scripted(&self) -> Option<String> {
+        (self.inner.prompt.lock())
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
     /// `left` are files in the task's writes that no save holds, left by attempt `left_by`;
     /// `earlier` is what became of the saved ones.
     fn first_prompt(
@@ -533,59 +615,29 @@ impl Runs {
         earlier: &saved::Earlier,
         left: &[String],
         left_by: Option<u32>,
+        place: Option<&store::places::Place>,
     ) -> String {
         let (left_by, left) = match earlier {
             saved::Earlier::Back { number, paths } => (Some(*number), [paths, left].concat()),
             _ => (left_by, left.to_vec()),
         };
-        self.inner
-            .prompt
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
-            .unwrap_or_else(|| {
-                let mut prompt = FIRST_PROMPT
-                    .replace("{n}", &task.to_string())
-                    .replace("{commit}", COMMIT);
-                if let saved::Earlier::Skipped(save) = earlier {
-                    prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
-                }
-                match left_by.filter(|_| !left.is_empty()) {
-                    Some(number) => format!(
-                        "{prompt}\nAttempt {number} of this task ended without a commit and left \
+        self.scripted().unwrap_or_else(|| {
+            let mut prompt = FIRST_PROMPT
+                .replace("{n}", &core_plans::TaskLabel(task).to_string())
+                .replace("{commit}", COMMIT);
+            prompt.push_str(&Self::told_of_place(place));
+            if let saved::Earlier::Skipped(save) = earlier {
+                prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
+            }
+            match left_by.filter(|_| !left.is_empty()) {
+                Some(number) => format!(
+                    "{prompt}\nAttempt {number} of this task ended without a commit and left \
                          these files uncommitted inside your writes: {}. Read them first; keep \
                          what is right, fix or remove the rest, then commit only this task's work.",
-                        left.join(", ")
-                    ),
-                    None => prompt,
-                }
-            })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{COMMIT, FIRST_PROMPT};
-
-    #[test]
-    fn the_first_prompt_says_how_an_attempt_ends() {
-        let prompt = FIRST_PROMPT.replace("{commit}", COMMIT);
-        for text in [
-            "leave nothing uncommitted inside the task's writes",
-            "If nothing needs to change, commit nothing",
-            "git --literal-pathspecs commit --only -m",
-            "both names of a rename and the name of a deleted file",
-            "after 1, 2 and 4 seconds",
-            "never delete the lock",
-            "permission to create a lock is denied",
-            "request the harness's configured approval for the exact failed Git command",
-            "give the failed Git step, the obstruction and the approval outcome if known",
-            "call task_report with the commit's sha",
-            "reported as not run, never as passed",
-            "call task_brief",
-            "Shadows checks by name that each one exists in its file after your commit",
-        ] {
-            assert!(prompt.contains(text), "{text}");
-        }
+                    left.join(", ")
+                ),
+                None => prompt,
+            }
+        })
     }
 }

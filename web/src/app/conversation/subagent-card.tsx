@@ -1,14 +1,15 @@
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { ArrowLeftRight, Bot, ChevronRight, CircleCheck, CircleStop, CircleX, LoaderCircle } from 'lucide-react'
 import type { SubagentCard } from '@/stream'
 import { modelName, numbers } from './subagent-text'
 
 const STATE = {
-  running: { icon: LoaderCircle, text: 'Running', tone: 'text-success' },
-  completed: { icon: CircleCheck, text: 'Done', tone: 'text-accent-line' },
-  failed: { icon: CircleX, text: 'Failed', tone: 'text-destructive' },
-  stopped: { icon: CircleStop, text: 'Stopped', tone: 'text-faint-foreground' },
+  running: { icon: LoaderCircle, text: tr('conversation.running'), tone: 'text-success' },
+  completed: { icon: CircleCheck, text: tr('conversation.done'), tone: 'text-accent-line' },
+  failed: { icon: CircleX, text: tr('conversation.failed'), tone: 'text-destructive' },
+  stopped: { icon: CircleStop, text: tr('conversation.stopped'), tone: 'text-faint-foreground' },
 } as const
 
 export function SubagentCardView({
@@ -36,7 +37,7 @@ export function SubagentCardView({
       </span>
       <span className="min-w-0 flex-1">
         <span dir="auto" className="block truncate text-sm font-semibold text-card-foreground">
-          {card.title || 'Subagent'}
+          {card.title || tr('conversation.subagent')}
         </span>
         <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           <span className={cn('inline-flex items-center gap-1 font-medium', state.tone)}>

@@ -1,11 +1,12 @@
-//! One job: answering where a topic is. The record answers first, from
-//! CodeRecord's tables and Design's elements, with no language server; then
-//! the code confirms it, within 30 asks and 20 s.
+//! One job: answering where a topic is. The symbol index says what the files
+//! hold now; the record adds what done tasks promised of them, from CodeRecord's
+//! tables and Design's elements; then the language servers confirm the record,
+//! within 30 asks and 20 s.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use codebase::{Asker, InventoryKind, InventoryQuery, LspAnswer, LspOperation, LspQuestion};
+use codebase::{Asker, LspAnswer, LspOperation, LspQuestion};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -17,8 +18,7 @@ use crate::ranking::{Matches, Ranked, Ranking};
 use crate::store::{Detail, SymbolRow};
 use crate::{
     CodeRecord, CodeRecordError, Confirmation, ElementEntry, FileEntry, FileTask, Live, Owner,
-    SymbolEntry, SymbolState, UnrecordedFile, UnrecordedSymbol, UseLine, UsesLive, WhereAnswer,
-    WhereEntry,
+    SymbolEntry, SymbolState, UseLine, UsesLive, WhereAnswer, WhereEntry,
 };
 
 /// The longest topic a question takes, in characters.
@@ -96,19 +96,22 @@ impl CodeRecord {
                 Ranked::File { rank, path } => {
                     WhereEntry::File(file_entry(rank, path, &detail, &layout)?)
                 }
-                Ranked::Element { rank, .. } => WhereEntry::Element(ElementEntry {
+                Ranked::Element { rank, .. } => WhereEntry::Element(Box::new(ElementEntry {
                     rank,
                     element: matched.next().expect("one matched element per entry"),
                     state: states.next().expect("one state per matched element"),
-                }),
+                })),
             });
         }
+        let (index, code, code_more) = self.code_hits(project, &layout, topic).await?;
         let mut answer = WhereAnswer {
             topic: topic.to_string(),
+            code,
+            code_more,
+            index_note: crate::code_index::index_note(&index),
+            index,
             entries,
             entries_more,
-            not_in_record: Vec::new(),
-            not_in_record_more: 0,
             asked: 0,
             budget: None,
         };
@@ -129,14 +132,7 @@ fn file_entry(
         .files
         .iter()
         .filter(|row| row.path == path)
-        .map(|row| FileTask {
-            workflow_id: WorkflowId::from_recorded(row.workflow_id.clone()),
-            version: row.version,
-            task: u32::try_from(row.task).unwrap_or_default(),
-            action: row.action.clone(),
-            purpose: row.purpose.clone(),
-            commit: row.commit.clone(),
-        })
+        .map(FileTask::from)
         .collect();
     let mut seen = BTreeSet::new();
     let mut symbols = Vec::new();
@@ -155,6 +151,19 @@ fn file_entry(
         live: Live::NotAsked,
         confirmed: None,
     })
+}
+
+impl From<&crate::store::FileRow> for FileTask {
+    fn from(row: &crate::store::FileRow) -> Self {
+        FileTask {
+            workflow_id: WorkflowId::from_recorded(row.workflow_id.clone()),
+            version: row.version,
+            task: u32::try_from(row.task).unwrap_or_default(),
+            action: row.action.clone(),
+            purpose: row.purpose.clone(),
+            commit: row.commit.clone(),
+        }
+    }
 }
 
 fn symbol_entry(row: &SymbolRow) -> Result<SymbolEntry, CodeRecordError> {
@@ -234,10 +243,6 @@ const MAX_ASKS: u32 = 30;
 const LIVE_FOR: Duration = Duration::from_secs(20);
 /// The most uses listed per symbol.
 const USES_MAX: usize = 10;
-/// The most files not in the record listed.
-const UNRECORDED_MAX: usize = 10;
-/// The page of the file list read for a path topic.
-const LIST_PAGE: u16 = 200;
 
 impl CodeRecord {
     /// The most language-server asks one `code_where` question spends, for a
@@ -278,8 +283,7 @@ impl Budget {
 }
 
 impl CodeRecord {
-    /// The code's half: each file and symbol confirmed now, within the budget,
-    /// and the files no contract names.
+    /// The code's half: each recorded file and symbol confirmed now, within the budget.
     async fn confirm(
         &self,
         project: &ProjectId,
@@ -327,14 +331,6 @@ impl CodeRecord {
                     return Ok(());
                 }
             }
-        }
-        let topic = answer.topic.clone();
-        if topic.contains('/') {
-            self.unrecorded_in_list(project, layout, &topic, answer)
-                .await?;
-        } else if !paths.contains(&topic) && budget.left() {
-            self.unrecorded_symbols(project, layout, &topic, answer, &mut budget)
-                .await?;
         }
         for file in files_mut(&mut answer.entries) {
             if file.live != Live::NotAsked {
@@ -468,130 +464,6 @@ impl CodeRecord {
         }
     }
 
-    /// Files under a path topic that no done task's contract names, from the file list.
-    async fn unrecorded_in_list(
-        &self,
-        project: &ProjectId,
-        layout: &ProjectLayout,
-        topic: &str,
-        answer: &mut WhereAnswer,
-    ) -> Result<(), CodeRecordError> {
-        let query = InventoryQuery {
-            prefix: topic.trim_end_matches('/').to_string(),
-            after: None,
-            limit: LIST_PAGE,
-        };
-        let page = match self.code.inventory(Asker::Person(project), query).await {
-            Ok(page) => page,
-            Err(error) => {
-                answer.budget = Some(format!("the file list could not be read: {error}"));
-                return Ok(());
-            }
-        };
-        let listed: Vec<String> = page
-            .entries
-            .into_iter()
-            .filter(|entry| entry.kind == InventoryKind::File)
-            .map(|entry| entry.path)
-            .collect();
-        let recorded = self.recorded_paths(project, &listed).await?;
-        let mut files: Vec<UnrecordedFile> = listed
-            .into_iter()
-            .filter(|path| !recorded.contains(path))
-            .map(|path| UnrecordedFile {
-                owner: CodeRecord::path_owner(layout, &path),
-                path,
-                symbols: Vec::new(),
-            })
-            .collect();
-        answer.not_in_record_more = more_than(files.len(), UNRECORDED_MAX);
-        files.truncate(UNRECORDED_MAX);
-        answer.not_in_record = files;
-        Ok(())
-    }
-
-    /// Files holding a symbol named like the topic that no done task's
-    /// contract names, from one `workspaceSymbol` ask.
-    async fn unrecorded_symbols(
-        &self,
-        project: &ProjectId,
-        layout: &ProjectLayout,
-        topic: &str,
-        answer: &mut WhereAnswer,
-        budget: &mut Budget,
-    ) -> Result<(), CodeRecordError> {
-        let question = LspQuestion {
-            operation: LspOperation::WorkspaceSymbol,
-            file: None,
-            line: None,
-            character: None,
-            query: Some(topic.to_string()),
-            project: None,
-        };
-        let key = format!("#workspace:{topic}");
-        let result = match self.ask_now(project, question, &key, budget).await {
-            Asked::Answered { result, .. } => result,
-            Asked::Late => {
-                budget.ran_out = true;
-                return Ok(());
-            }
-            Asked::NoServer(_) | Asked::Failed(_) => return Ok(()),
-        };
-        let mut by_path: BTreeMap<String, Vec<UnrecordedSymbol>> = BTreeMap::new();
-        for item in result.as_array().into_iter().flatten() {
-            let (Some(name), Some(path), Some(line)) = (
-                item.get("name").and_then(Value::as_str),
-                item.get("path").and_then(Value::as_str),
-                item.get("line")
-                    .and_then(Value::as_u64)
-                    .and_then(|n| u32::try_from(n).ok()),
-            ) else {
-                continue;
-            };
-            by_path
-                .entry(path.to_string())
-                .or_default()
-                .push(UnrecordedSymbol {
-                    name: name.to_string(),
-                    line,
-                });
-        }
-        let paths: Vec<String> = by_path.keys().cloned().collect();
-        let recorded = self.recorded_paths(project, &paths).await?;
-        let mut files: Vec<UnrecordedFile> = by_path
-            .into_iter()
-            .filter(|(path, _)| !recorded.contains(path))
-            .map(|(path, mut symbols)| {
-                symbols.sort_by(|a, b| (a.line, &a.name).cmp(&(b.line, &b.name)));
-                UnrecordedFile {
-                    owner: CodeRecord::path_owner(layout, &path),
-                    path,
-                    symbols,
-                }
-            })
-            .collect();
-        answer.not_in_record_more = more_than(files.len(), UNRECORDED_MAX);
-        files.truncate(UNRECORDED_MAX);
-        answer.not_in_record = files;
-        Ok(())
-    }
-
-    /// Which of `paths` a done task's contract names.
-    async fn recorded_paths(
-        &self,
-        project: &ProjectId,
-        paths: &[String],
-    ) -> Result<BTreeSet<String>, CodeRecordError> {
-        Ok(self
-            .store
-            .files_detail(project, paths)
-            .await?
-            .files
-            .into_iter()
-            .map(|row| row.path)
-            .collect())
-    }
-
     /// One language-server ask with no wait for a starting server, counted
     /// against the budget and bounded by its deadline. A test's recorded
     /// answer under `key` stands in for the server.
@@ -607,12 +479,10 @@ impl CodeRecord {
         if let Some(recorded) = self.recorded(key) {
             use crate::RecordedAnswer;
             return match recorded {
-                RecordedAnswer::Symbols(result) | RecordedAnswer::Workspace(result) => {
-                    Asked::Answered {
-                        result,
-                        truncated: false,
-                    }
-                }
+                RecordedAnswer::Symbols(result) => Asked::Answered {
+                    result,
+                    truncated: false,
+                },
                 RecordedAnswer::References { result, truncated } => {
                     Asked::Answered { result, truncated }
                 }
@@ -668,8 +538,4 @@ fn unchecked(file: &mut FileEntry, why: &str) {
     for symbol in &mut file.symbols {
         symbol.live = Live::Unchecked { why: why.into() };
     }
-}
-
-fn more_than(count: usize, max: usize) -> u32 {
-    u32::try_from(count.saturating_sub(max)).unwrap_or(u32::MAX)
 }

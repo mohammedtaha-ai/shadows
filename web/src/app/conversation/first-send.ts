@@ -1,9 +1,11 @@
+import { tr } from '@/i18n'
 import type { PlanningThread } from '@/api/threads'
 // Orchestrate the draft's first send.
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
+import { plainModel } from '@/api/model-groups'
 import { type TurnSettings, changeModel, openSession } from '@/api/sessions'
 import { createThread, startTurn, threadsQuery } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -28,7 +30,9 @@ const DRAFT_TITLE = 'New conversation'
  * A person who left the draft while it sent stays where they went: the
  * thread shows in the sidebar, and nothing pulls them back to it. */
 export function useFirstSend(projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor,
-  role = 'planner', targets: PlanningThread['targets'] = []) {
+  role = 'planner', targets: PlanningThread['targets'] = [],
+  /** The message went to the new thread with its error; the draft no longer holds it. */
+  moved: () => void = () => {}) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useRef<Attempt | null>(null)
@@ -77,7 +81,10 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
         anchorAttempt = null
         await saveAnchorAnswer(queryClient, thread.id, saved)
       }
-      let choices = await openSession(thread.id)
+      // A saved provider's model opens its session there at once, never the account's first.
+      let choices = plainModel(chosen.model) === chosen.model
+        ? await openSession(thread.id)
+        : await changeModel(thread.id, chosen.model)
       if (profile !== undefined && chosen.model !== choices.current.model) {
         choices = await changeModel(thread.id, chosen.model)
       }
@@ -85,7 +92,7 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
         ? { mode: chosen.mode, model: choices.current.model, effort: choices.current.effort }
         : chosen
       if (images.length > 0 && !choices.capabilities.image) {
-        throw new Error(choices.capabilities.image_reason ?? 'This session does not support images.')
+        throw new Error(choices.capabilities.image_reason ?? tr('conversation.noImages'))
       }
       const attachments = await uploadImages(thread.id, images, changed)
       const operationId = await startTurn(thread.id, commandId, text, settings, {
@@ -109,6 +116,7 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
           ? { kind: 'set', anchor: { value: anchor, attempt: anchorAttempt, refused: anchorWriteRefused(error) } }
           : undefined,
       })
+      moved()
       void open()
       throw error
     }

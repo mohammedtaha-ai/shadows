@@ -7,7 +7,12 @@ public_api:
   Connection: Revisioned unconfigured/starting/ready/failed lifecycle; changed configuration invalidates earlier startup epochs.
   LaunchConfig: Existing absolute file references plus a literal HTTP loopback origin; normalized nonsecret fields identify the configuration.
   ensure_running: Serialize starts per configuration; attach only after receipt, OS instance, actual database and HTTP readiness identity agree.
+  stop_running: End the Core this configuration started. It is asked with the desktop token (POST /api/desktop/stop), then by signal, then ended by its recorded identity.
+  Connection::restart: What the person chooses when a Core is older than its program on disk (core_updated); Connection::stop_core serves the tray's Quit and stop.
+  last_words: The last line that says something in Core's stderr, kept beside the receipt and emptied at each start; the failure view shows it as detail.
 obligations:
+  - rule: A running Core whose program was built after it started is not used until the person restarts it. A failed start says why.
+    tested_by: [a_core_older_than_its_program_waits_for_the_person_to_restart_it, a_start_that_fails_says_why]
   - rule: No fresh database fallback, shell command, provider environment inheritance or kill-on-desktop-exit.
     tested_by: [configuration_rejects_missing_relative_and_remote_paths, desktop_shutdown_does_not_stop_core]
   - rule: Concurrent starts share one receipt; timeout retains pending process identity so explicit Retry cannot launch another copy.
@@ -19,3 +24,5 @@ obligations:
 gaps:
   - at: persistent launch
     gap: Core distribution packaging is outside this local saved-path slice.
+  - at: updated_since
+    gap: An update is noticed by the program's modification time. An installer that keeps an older time than the running Core's start is not noticed.

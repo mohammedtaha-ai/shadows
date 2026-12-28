@@ -14,6 +14,19 @@ pub enum Chooser {
     Person,
     Planner,
     External,
+    /// Nobody chose for this task: the default for executors, which is never stored with it.
+    Default,
+}
+
+impl Chooser {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Planner => "planner",
+            Self::External => "external",
+            Self::Default => "default",
+        }
+    }
 }
 
 #[derive(Debug, Clone, serde::Deserialize, utoipa::ToSchema)]
@@ -382,6 +395,8 @@ pub enum RecheckBegan {
         version: i64,
         task: u32,
     },
+    /// The plan's branch took in the newest commits of the branch it came from.
+    Branch,
     /// The person asked.
     Person,
     /// A Planner asked from this thread.
@@ -486,6 +501,32 @@ pub struct TaskRun {
     /// Where Shadows' check of the latest attempt stands, while that attempt is committed.
     #[schema(required)]
     pub confirmation: Option<Confirmation>,
+    /// The checks Shadows runs itself once every part of a divided task is done; absent for
+    /// a task that was not divided, kept no check, or kept work for an executor too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub closing: Option<ClosingRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct ClosingRun {
+    /// `waiting` until the last part is done; `passed` marks the task done.
+    pub state: ConfirmationState,
+    pub checks: Vec<ClosingCheck>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct ClosingCheck {
+    pub id: String,
+    /// Null while it runs.
+    #[schema(required)]
+    pub outcome: Option<CheckOutcome>,
+    #[schema(required)]
+    pub exit_code: Option<i32>,
+    #[schema(required)]
+    pub output: Option<String>,
+    #[schema(required)]
+    pub finished_at: Option<String>,
 }
 
 /// Where Shadows' own check of a committed attempt stands.
@@ -587,6 +628,23 @@ pub struct TaskProgress {
 pub struct DoneMark {
     pub task: TaskRun,
     pub next: Vec<ReadyTask>,
+    /// The divided task this was the last part of: closed by Shadows when `done`, else what
+    /// it still needs is in its `closing` checks or left to an executor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whole: Option<TaskRun>,
+    /// With `start_next`, each task of `next` as its Start answered.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub started: Vec<StartedTask>,
+}
+
+/// One start asked with a done mark: its attempt, or why it was refused.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct StartedTask {
+    pub task: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attempt_id: Option<AttemptId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
 }
 
 /// One task of a ready group: it never ran, is not done, and Start allows it now.
@@ -606,6 +664,8 @@ pub struct ReadyGroup {
     pub workflow_id: WorkflowId,
     pub version: i64,
     pub tasks: Vec<ReadyTask>,
+    /// Where the plan's work is, or will be, and what stands in its way.
+    pub branch: String,
 }
 
 /// Whether Start may run now, by the same checks as Start, without writing.
@@ -632,8 +692,12 @@ pub struct Need {
     /// A number for a task of this version; `{ plan_id, task }` for another plan's.
     pub task: TaskParent,
     pub title: String,
-    /// Marked done by the person in the version the link reaches.
+    /// Marked done in the version the link reaches, its commits where this task can see them.
     pub done: bool,
+    /// The branch that holds its finished work, when it is done and waits only to be merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub waits_for_merge: Option<String>,
 }
 
 /// One file of an attempt's commit: its line counts, its patch cut at 2,000

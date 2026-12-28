@@ -11,9 +11,25 @@ pub(crate) struct CatalogEntry {
     pub(crate) id: String,
     pub(crate) command: String,
     pub(crate) args: Vec<String>,
+    /// The first major version of `command` that is a language server with these `args`.
+    #[serde(default)]
+    pub(crate) at_least: Option<u64>,
+    /// What runs instead where `command` is missing or older.
+    #[serde(default)]
+    pub(crate) otherwise: Option<Program>,
     /// Extension, as written (`.go`, `.C`), to the language id the server is told.
     pub(crate) extensions: BTreeMap<String, String>,
     pub(crate) install: Install,
+}
+
+/// A program and what it is started with.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub(crate) struct Program {
+    pub(crate) command: String,
+    pub(crate) args: Vec<String>,
+    /// Its `initializationOptions`.
+    #[serde(default)]
+    pub(crate) options: serde_json::Value,
 }
 
 /// The command that installs a server, per system; `None` when none is known.

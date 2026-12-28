@@ -4,6 +4,7 @@ use code_record::CodeRecord;
 use codebase::Codebase;
 use core_db::{Actor, CommandContext, JournalEntry, Storage};
 use core_grants::Grants;
+use core_operations::Operations;
 use core_plans::Plans;
 use core_projects::{Project, ProjectId, Projects};
 use core_threads::Threads;
@@ -37,6 +38,13 @@ impl ProjectLifecycleStore {
                     Projects::require_live_in(conn, &id).await?;
                     if Threads::has_live_project_threads_in(conn, &id).await? {
                         return Err(ProjectLifecycleError::ProjectHasThreads);
+                    }
+                    // Nobody can remove an executor's or a reader's thread: only one that
+                    // works now holds the project.
+                    for thread in Threads::unattended_in(conn, &id).await? {
+                        if Operations::has_open_in(conn, &thread).await? {
+                            return Err(ProjectLifecycleError::ProjectHasThreads);
+                        }
                     }
                     Projects::mark_removed_in(conn, &id, &ts).await?;
                     let actor = Actor::user(&ctx.principal_id);

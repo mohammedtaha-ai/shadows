@@ -7,6 +7,11 @@
   },
   "overrides": [
     {
+      // `Rich` stands beside the functions that read the same texts.
+      "files": ["src/i18n/index.tsx"],
+      "rules": { "react/only-export-components": "off" }
+    },
+    {
       // shadcn/ui's components export their variant functions beside the
       // component by design (`buttonVariants` is imported by other shadcn
       // components). The rule protects fast refresh, a dev-only nicety.

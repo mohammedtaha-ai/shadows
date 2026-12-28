@@ -72,18 +72,6 @@ async fn fixture() -> (Fixture, ThreadId) {
     (fx, thread.id)
 }
 
-#[test]
-fn claude_policy_is_accept_edits_and_auto_and_codex_is_read_only() {
-    assert_eq!(
-        policy::allowed_modes(policy::CLAUDE_CODE),
-        ["acceptEdits", "auto"]
-    );
-    assert_eq!(policy::default_mode(policy::CLAUDE_CODE), Some("auto"));
-    assert_eq!(policy::allowed_modes(policy::CODEX), ["ask", "read-only"]);
-    assert_eq!(policy::default_mode(policy::CODEX), Some("ask"));
-    assert!(!policy::is_known("gemini"));
-}
-
 #[tokio::test]
 async fn a_thread_defaults_to_claude_code_and_its_harness_locks_at_its_first_operation() {
     let (fx, thread) = fixture().await;

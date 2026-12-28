@@ -1,4 +1,5 @@
 // The project's state and its tables and screens, as ProjectState and Design answer them.
+import { tr } from '@/i18n'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { retryLost } from './error'
 import type { components } from './schema'
@@ -32,13 +33,13 @@ export const projectStateKeys = {
 }
 
 const ATTEMPT_LABELS = {
-  running: 'Running', committed: 'Committed', failed: 'Failed', stopped: 'Stopped', interrupted: 'Interrupted',
+  running: tr('common.running'), committed: tr('common.committed'), failed: tr('common.failed'), stopped: tr('common.stopped'), interrupted: tr('common.interrupted'),
 } as const
-const ACCESS_LABELS = { read: 'Reads', write: 'Writes', read_write: 'Reads and writes' } as const
+const ACCESS_LABELS = { read: tr('common.reads'), write: tr('common.writes'), read_write: tr('common.readsAndWrites') } as const
 
 /** A task's status as Runs reports it, the one wording every State-backed view uses. */
 export function taskStatusLabel(task: Pick<TaskLine, 'done' | 'attempt'>): string {
-  return task.done ? 'Done' : task.attempt !== null ? ATTEMPT_LABELS[task.attempt] : 'Not started'
+  return task.done ? tr('common.done') : task.attempt !== null ? ATTEMPT_LABELS[task.attempt] : tr('common.notStarted')
 }
 
 export function accessLabel(access: ScopeAccess): string {

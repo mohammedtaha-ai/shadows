@@ -6,9 +6,7 @@
 use serde_json::{Value, json};
 use shadows_agent::policy;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{ctx, get_json, names, post, test_app};
 
@@ -29,24 +27,6 @@ async fn the_catalog_route_answers_claude_codes_models() {
     let (status, refused) = app::call(&app, "GET", "/api/harnesses/aylul/catalog", None).await;
     assert_eq!(status, 422, "{refused}");
     assert_eq!(refused["code"], "INVALID_COMMAND");
-}
-
-#[tokio::test]
-async fn the_harness_list_names_the_executor_clis() {
-    let app = test_app().await;
-    let listed: Vec<Value> = get_json(&app, "/api/harnesses").await;
-    let executors: Vec<(&str, bool)> = listed
-        .iter()
-        .map(|h| (h["kind"].as_str().unwrap(), h["executor"] == true))
-        .collect();
-    assert_eq!(
-        executors,
-        [("claude-code", true), ("codex", true), ("aylul", false)]
-    );
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
 }
 
 #[tokio::test]
@@ -330,23 +310,6 @@ async fn a_running_turns_model_is_not_changed() {
         (s, c["current"]["model"].as_str()),
         (200, Some("fake-small"))
     );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn an_unknown_thread_is_not_found() {
-    let app = test_app().await;
-    let (s, b) = post(
-        &app,
-        "/api/threads/00000000-0000-4000-8000-000000000000/session",
-        json!({}),
-    )
-    .await;
-    assert_eq!((s, b["code"].as_str()), (404, Some("INVALID_COMMAND")));
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

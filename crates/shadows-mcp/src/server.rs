@@ -34,6 +34,7 @@ use shadows_core::AppCore;
 use shadows_core::GrantKind;
 
 use super::{
+    assistant_tools::{PROJECTS, assistant_schema},
     auth::Credential,
     external_tools::{PROJECT_LIST, external_schema, take_project},
     refusal::{Refusal, answer},
@@ -51,13 +52,16 @@ struct Routers {
     external: ToolRouter<Shadows>,
     executor: ToolRouter<Shadows>,
     designer: ToolRouter<Shadows>,
+    reader: ToolRouter<Shadows>,
     standalone: ToolRouter<Shadows>,
+    assistant: ToolRouter<Shadows>,
 }
 
 impl Tools {
     pub(super) fn new() -> Self {
         let every = Shadows::plan_tool_router()
             + Shadows::code_tool_router()
+            + Shadows::layer_tool_router()
             + Shadows::turn_tool_router()
             + Shadows::design_session_tool_router()
             + Shadows::mockup_tool_router()
@@ -65,10 +69,16 @@ impl Tools {
             + Shadows::workspace_tool_router()
             + Shadows::decision_tool_router()
             + Shadows::element_tool_router()
+            + Shadows::identity_tool_router()
             + Shadows::state_tool_router()
             + Shadows::record_tool_router()
             + Shadows::run_tool_router()
-            + Shadows::external_tool_router();
+            + Shadows::environment_tool_router()
+            + Shadows::guide_tool_router()
+            + Shadows::intake_tool_router()
+            + Shadows::structure_tool_router()
+            + Shadows::external_tool_router()
+            + Shadows::assistant_tool_router();
         let only = |names: &[&str]| {
             let mut router = every.clone();
             for tool in every.list_all() {
@@ -83,6 +93,8 @@ impl Tools {
             only(shadows_core::Grants::tools_for(GrantKind::Project)),
             only(shadows_core::Grants::tools_for(GrantKind::Executor)),
         );
+        let reader = only(shadows_core::Grants::tools_for(GrantKind::Reader));
+        let assistant = only(shadows_core::Grants::tools_for(GrantKind::Assistant));
         let external = project.clone() + Shadows::external_tool_router();
         let designer = only(shadows_core::Grants::designer_tools(
             shadows_core::DesignOrigin::Linked,
@@ -97,7 +109,9 @@ impl Tools {
             external,
             executor,
             designer,
+            reader,
             standalone,
+            assistant,
         }))
     }
 
@@ -114,6 +128,8 @@ impl Tools {
                 &self.0.standalone
             }
             GrantKind::Designer => &self.0.designer,
+            GrantKind::Reader => &self.0.reader,
+            GrantKind::Assistant => &self.0.assistant,
         }
     }
 }
@@ -180,6 +196,10 @@ impl ServerHandler for Shadows {
         Ok(ListToolsResult {
             result_type: Some(ResultType::COMPLETE),
             tools: match grant {
+                Credential::Scoped(grant, _) if grant.kind == GrantKind::Assistant => {
+                    let tools = self.tools.0.assistant.list_all().into_iter();
+                    tools.map(assistant_schema).collect()
+                }
                 Credential::Scoped(grant, origin) => self.tools.of(grant.kind, origin).list_all(),
                 Credential::External(_) => self
                     .tools
@@ -204,8 +224,17 @@ impl ServerHandler for Shadows {
     ) -> Result<CallToolResponse, ErrorData> {
         let grant = grant_of(&context)?;
         let router = match grant {
-            Credential::Scoped(grant, origin) => {
+            Credential::Scoped(mut grant, origin) => {
                 let kind = grant.kind;
+                // The assistant names the project it looks at in each call.
+                if kind == GrantKind::Assistant && request.name != PROJECTS {
+                    match self.named_project(&mut request).await {
+                        Ok(project) => grant.project_id = project,
+                        Err(error) => {
+                            return Ok(CallToolResponse::Complete(answer::<()>(Err(error))));
+                        }
+                    }
+                }
                 context.extensions.insert(grant);
                 self.tools.of(kind, origin)
             }
@@ -238,6 +267,11 @@ impl ServerHandler for Shadows {
                 router
             }
         };
+        if let (Some(tool), Some(arguments)) =
+            (router.get(&request.name), request.arguments.as_mut())
+        {
+            crate::lenient::read_as(&tool.input_schema, arguments);
+        }
         router
             .call(ToolCallContext::new(self, request, context))
             .await

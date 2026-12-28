@@ -510,3 +510,23 @@ fn an_ordinary_completed_tool_is_not_a_compaction() {
     ]);
     assert!(compacted(&events).is_empty());
 }
+
+#[test]
+fn a_rate_limit_error_is_a_usage_limit() {
+    let words = "Internal error: You've hit your 5-hour limit · resets 3:20am (Asia/Aden)";
+    let error = |kind: Option<&str>| {
+        let error = agent_client_protocol::Error::new(-32603, words);
+        AcpError::from_rpc(match kind {
+            Some(kind) => error.data(serde_json::json!({ "errorKind": kind })),
+            None => error,
+        })
+    };
+    assert!(matches!(error(Some("rate_limit")), AcpError::UsageLimit(said) if said == words));
+    // The words alone prove nothing, and neither does another kind.
+    for kind in [None, Some("overloaded"), Some("billing_error")] {
+        assert!(
+            matches!(error(kind), AcpError::Rpc(said) if said == words),
+            "{kind:?}"
+        );
+    }
+}

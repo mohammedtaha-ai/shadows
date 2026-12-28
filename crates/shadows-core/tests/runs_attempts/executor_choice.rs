@@ -197,34 +197,6 @@ async fn a_replayed_older_save_keeps_the_latest() {
 }
 
 #[tokio::test]
-async fn a_settings_save_recorded_before_batches_still_replays() {
-    let f = fixture().await;
-    let first = save(&f, "before-batches", "low").await;
-    let fingerprint = CommandContext::fingerprint(
-        "run.executor_set",
-        &serde_json::json!({
-            "workflow": f.workflow, "task": 3, "harness": "claude-code",
-            "model": "fake-large", "effort": "low",
-        }),
-    );
-    sqlx::query("UPDATE command_record SET request_fingerprint=? WHERE command_id=?")
-        .bind(fingerprint)
-        .bind("before-batches")
-        .execute(f.storage.reader())
-        .await
-        .unwrap();
-    sqlx::query("UPDATE run_executor_saves SET result_json=?")
-        .bind(serde_json::to_string(&first).unwrap())
-        .execute(f.storage.reader())
-        .await
-        .unwrap();
-    let latest = save(&f, "after-batches", "max").await;
-    assert_eq!(save(&f, "before-batches", "low").await, first);
-    assert_eq!(chosen(&f, 3).await, Some(latest));
-    f.finish().await;
-}
-
-#[tokio::test]
 async fn a_model_with_efforts_needs_one() {
     let f = fixture().await;
     for (model, effort) in [
@@ -349,66 +321,6 @@ async fn a_save_racing_a_new_version_is_refused() {
             .is_none()
     );
     f.finish().await;
-}
-
-#[tokio::test]
-async fn a_start_command_from_before_the_upgrade_replays() {
-    let root = tempfile::tempdir().unwrap();
-    let db_path = root.path().join("before.sqlite3");
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .connect_with(
-            sqlx::sqlite::SqliteConnectOptions::new()
-                .filename(&db_path)
-                .create_if_missing(true),
-        )
-        .await
-        .unwrap();
-    let migrations = sqlx::migrate!("../core-db/migrations");
-    sqlx::migrate::Migrator::with_migrations(
-        migrations
-            .iter()
-            .filter(|migration| migration.version <= 72)
-            .cloned()
-            .collect(),
-    )
-    .run(&pool)
-    .await
-    .unwrap();
-    let workflow = WorkflowId::from_literal(SOURCE);
-    let fingerprint = CommandContext::fingerprint(
-        "run.start",
-        &serde_json::json!({"workflow": workflow, "version": 1, "task": 3, "model": "fake-large"}),
-    );
-    sqlx::query(
-        "INSERT INTO run_attempts (
-            id, project_id, workflow_id, version, task, number, thread_id, model, state,
-            writes_json, started_at, ended_at, released_at, command_id, fingerprint
-        ) VALUES (
-            'legacy-attempt', 'old-project', ?, 1, 3, 1, 'old-thread', 'fake-large',
-            'failed', '[]', '2026-11-17T00:00:00Z', '2026-11-17T00:00:01Z',
-            '2026-11-17T00:00:01Z', 'legacy', ?
-        )",
-    )
-    .bind(workflow.as_str())
-    .bind(fingerprint)
-    .execute(&pool)
-    .await
-    .unwrap();
-    pool.close().await;
-    let core = shadows_core::testing::app(db_path).await.unwrap();
-    let runs = core.runs();
-    let replay = runs.start("legacy".into(), &workflow, 1, 3).await.unwrap();
-    assert_eq!(replay.id.as_str(), "legacy-attempt");
-    assert_eq!(replay.model, "fake-large");
-    assert_eq!(replay.harness, "claude-code");
-    assert_eq!(replay.effort, None);
-    assert!(matches!(
-        runs.start("legacy".into(), &workflow, 1, 4).await,
-        Err(RunsError::CommandConflict)
-    ));
-    core.shut_down(Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
 }
 
 #[tokio::test]

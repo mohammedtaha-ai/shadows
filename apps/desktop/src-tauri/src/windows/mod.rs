@@ -4,6 +4,7 @@ use tauri_plugin_global_shortcut::GlobalShortcutExt;
 pub mod companion;
 mod main_policy;
 mod placement;
+pub mod tray;
 
 pub struct MainWindow {
     configured_origin: Arc<dyn Fn() -> Option<String> + Send + Sync>,
@@ -36,8 +37,9 @@ impl MainWindow {
     // Foreground activation is reserved for explicit tray, shortcut and launch actions.
     // Opening reads only the live "main" window, so it needs no managed-state lookup.
     pub fn open(app: &tauri::AppHandle) -> Result<(), tauri::Error> {
+        // The window, not its webview: a browser pane is a second webview in it.
         let w = app
-            .get_webview_window("main")
+            .get_window("main")
             .expect("main exists for app lifetime");
         w.unminimize()?;
         w.show()?;
@@ -90,6 +92,7 @@ pub fn setup(
     main: &MainWindow,
     close_action: Arc<dyn Fn() -> crate::desktop_preferences::CloseAction + Send + Sync>,
     actions: CompanionActions,
+    quit_and_stop: Arc<dyn Fn(&tauri::AppHandle) + Send + Sync>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let w = main.build(app)?;
     let h = w.clone();
@@ -104,12 +107,28 @@ pub fn setup(
             }
         }
     });
-    let show = tauri::menu::MenuItem::with_id(app, "show", "Open Shadows", true, None::<&str>)?;
-    let quit = tauri::menu::MenuItem::with_id(app, "quit", "Quit Shadows", true, None::<&str>)?;
-    let toggle =
-        tauri::menu::MenuItem::with_id(app, "companion-toggle", "Show AYLUL", true, None::<&str>)?;
+    let words = tray::TrayTexts::default();
+    let show = tauri::menu::MenuItem::with_id(app, "show", &words.open, true, None::<&str>)?;
+    let quit = tauri::menu::MenuItem::with_id(app, "quit", &words.quit, true, None::<&str>)?;
+    let stop =
+        tauri::menu::MenuItem::with_id(app, "quit-stop", &words.quit_and_stop, true, None::<&str>)?;
+    let toggle = tauri::menu::MenuItem::with_id(
+        app,
+        "companion-toggle",
+        &words.show_companion,
+        true,
+        None::<&str>,
+    )?;
     (actions.attach_toggle)(toggle.clone());
-    let menu = tauri::menu::Menu::with_items(app, &[&show, &toggle, &quit])?;
+    let menu = tauri::menu::Menu::with_items(app, &[&show, &toggle, &quit, &stop])?;
+    tauri::Manager::manage(
+        app,
+        tray::TrayItems {
+            open: show.clone(),
+            quit: quit.clone(),
+            quit_and_stop: stop.clone(),
+        },
+    );
     // Neutral application icon, not substitute character artwork.
     let mut pixels = vec![0u8; 16 * 16 * 4];
     for p in pixels.as_chunks_mut::<4>().0 {
@@ -135,13 +154,17 @@ pub fn setup(
                 let _ = open_main(app);
             }
             "quit" => app.exit(0),
+            "quit-stop" => quit_and_stop(app),
             "companion-toggle" => {
                 (actions.toggle)(app);
             }
             _ => (),
         })
         .build(app)?;
-    app.global_shortcut().register("Ctrl+Alt+Shift+F12")?;
+    // Another program may own the keys; the tray and the taskbar still open the window.
+    if let Err(error) = app.global_shortcut().register("Ctrl+Alt+Shift+F12") {
+        eprintln!("shadows: the shortcut Ctrl+Alt+Shift+F12 is not available: {error}");
+    }
     open_main(app.handle())?;
     (actions.setup)(app.handle());
     Ok(())

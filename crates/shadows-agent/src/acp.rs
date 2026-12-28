@@ -27,6 +27,9 @@ pub enum AcpError {
     /// The adapter holds no session under the id this resume named.
     #[error("ACP session {0} does not exist")]
     SessionNotFound(String),
+    /// The account's usage limit refused the request, in the provider's words.
+    #[error("{0}")]
+    UsageLimit(String),
 }
 
 #[derive(Clone)]

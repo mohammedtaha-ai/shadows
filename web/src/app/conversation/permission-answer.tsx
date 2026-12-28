@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, type ReactNode } from 'react'
 import { answerPermission, invalidatePermissions, type WaitingPermission } from '@/api/permissions'
@@ -30,7 +31,7 @@ export function PermissionAnswer({ request, children }: { request?: WaitingPermi
   return (
     <>
       {waiting && <p className="inline-flex items-center gap-1.5 rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold text-warning">
-        Waiting for your approval
+        {tr('conversation.waitingForYourApproval')}
       </p>}
       {children}
       {waiting && <div className="flex flex-wrap gap-2">

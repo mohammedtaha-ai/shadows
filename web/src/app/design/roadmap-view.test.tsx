@@ -22,12 +22,11 @@ it('workspace plans show Approved for frozen versions and preserve draft and arc
       listing('w3', 'Archived plan', 'archived'),
     ],
   })
-  await until(() => a.text().includes('Archived plan'))
-  const plans = Array.from(a.container.querySelectorAll('section')).find(section => section.querySelector('h2')?.textContent === 'Project plans')
-  const row = (id: string) => plans?.querySelector(`a[href="/projects/p1/workflows/${id}"]`)?.closest('li')
-  expect(row('w1')?.querySelector(':scope > span')?.textContent).toBe('Approved v1')
-  expect(row('w2')?.querySelector(':scope > span')?.textContent).toBe('Draft v2')
-  expect(row('w3')?.querySelector(':scope > span')?.textContent).toBe('Approved v1 · Archived')
+  const row = (id: string) => a.container.querySelector(`main a[href="/projects/p1/workflows/${id}"]`)?.textContent
+  await until(() => row('w3') !== undefined)
+  expect(row('w1')).toContain('Approved v1')
+  expect(row('w2')).toContain('Draft v2')
+  expect(row('w3')).toContain('Approved v1 · Archived')
   expect(a.text()).not.toContain('Frozen')
 })
 

@@ -31,6 +31,8 @@ pub struct Dequeue<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct NewTurn<'a> {
     pub aylul_usage: Option<&'a crate::AylulUsageSnapshot>,
+    /// The account the turn runs on; `None` when it is unknown.
+    pub account: Option<&'a shadows_agent::AccountKey>,
     pub thread_id: &'a ThreadId,
     pub runtime: &'a RuntimeInstanceId,
     pub prompt: &'a str,
@@ -53,6 +55,8 @@ pub struct NewTurn<'a> {
     pub focus: Option<&'a Focus>,
     /// The waiting message this turn sends, taken in the same transaction.
     pub dequeue: Option<Dequeue<'a>>,
+    /// Who the turn acts for.
+    pub begun_by: core_harness::BegunBy,
 }
 
 /// What the command recorded; `replayed` when it had already happened.
@@ -120,6 +124,8 @@ impl super::TurnsStore {
         turn: NewTurn<'_>,
     ) -> Result<StartedTurn, crate::TurnsError> {
         let snapshot = turn.aylul_usage.cloned();
+        let account = turn.account.cloned();
+        let begun_by = turn.begun_by;
         let (ctx, ts) = (ctx.clone(), Storage::now());
         let thread = turn.thread_id.clone();
         let runtime = turn.runtime.clone();
@@ -212,19 +218,27 @@ impl super::TurnsStore {
                                 additions: versions.3,
                             },
                             snapshot: snapshot.as_ref(),
+                            account: account.as_ref(),
+                            begun_by,
                         },
                         &ts,
                     )
                     .await?;
-                    let profile = Threads::profile_in(conn, &thread).await?;
-                    Harness::remember_settings_in(
-                        conn,
-                        &invocation[1],
-                        profile.as_deref(),
-                        &settings,
-                        &ts,
-                    )
-                    .await?;
+                    // What a task runs on says nothing of what the person talks to next.
+                    if !matches!(
+                        Threads::get_in(conn, &thread).await?.kind,
+                        core_threads::ThreadKind::Executor
+                    ) {
+                        let profile = Threads::profile_in(conn, &thread).await?;
+                        Harness::remember_settings_in(
+                            conn,
+                            &invocation[1],
+                            profile.as_deref(),
+                            &settings,
+                            &ts,
+                        )
+                        .await?;
+                    }
                     let outcome = serde_json::json!({
                         "operation_id": op.as_str(),
                         "entry_id": entry.id.as_str(),

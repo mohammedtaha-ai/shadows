@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import {Fragment, useEffect, type ReactNode} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {versionQuery} from '@/api/version'
@@ -16,7 +17,8 @@ export function VersionGate({children}:{children:ReactNode}){
   if(error)return <DaemonProblem error={error} retry={()=>void refetch()} retrying={isFetching}/>
   if(!data)return <PagePending/>
   if(data.kind==='mismatch')return <p role="alert" className="p-6">
-    Shadows' service{data.core===null ? '' : ` (core ${data.core})`} {data.older ? 'is older than' : 'does not match'} this window. Update or restart Shadows.
+    {data.core===null ? data.older ? tr('common.serviceOlder') : tr('common.serviceMismatch')
+      : data.older ? tr('common.serviceOlderCore',{core:data.core}) : tr('common.serviceMismatchCore',{core:data.core})}
   </p>
   return <Fragment key={JSON.stringify(data)}>{children}</Fragment>
 }

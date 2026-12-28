@@ -28,6 +28,7 @@ fn ready(api: &Fixture) -> ReadyConnection {
         origin: api.origin.clone(),
         configuration_id: CONFIG.into(),
         runtime_id: RUNTIME.into(),
+        desktop_token: None,
     }
 }
 fn watch(
@@ -86,6 +87,7 @@ async fn appearance_check_copies_opaque_outfit_and_defaults_absent() {
                 origin,
                 configuration_id: super::watcher_fixture::CONFIG.into(),
                 runtime_id: super::watcher_fixture::RUNTIME.into(),
+                desktop_token: None,
             },
             Duration::from_secs(1),
         )
@@ -133,6 +135,7 @@ async fn panel_metadata_is_bounded_and_marks_only_the_current_agent() {
             origin,
             configuration_id: CONFIG.into(),
             runtime_id: RUNTIME.into(),
+            desktop_token: None,
         },
         Duration::from_secs(1),
     )

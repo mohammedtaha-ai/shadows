@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -9,7 +10,7 @@ type Presentation =
 
 export function ConfirmPanel({
   question, description, error, confirmLabel, pending, pendingLabel = confirmLabel,
-  cancelLabel = 'Cancel', cancelDisabledWhilePending = false, onCancel, onConfirm, presentation,
+  cancelLabel = tr('common.cancel'), cancelDisabledWhilePending = false, onCancel, onConfirm, presentation,
 }: {
   question: ReactNode
   description?: ReactNode

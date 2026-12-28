@@ -63,6 +63,21 @@ fn desktop_preferences_partial_update_survives_restart() {
     assert_eq!(*login.calls.lock().unwrap(), vec![true]);
 }
 #[test]
+fn the_characters_place_and_the_window_policy_keep_each_other() {
+    let (root, store, login) = setup();
+    store.set(None, Some(false)).unwrap();
+    let left = CompanionMemory {
+        hidden: true,
+        place: Some((-500, 300)),
+    };
+    store.companion_saver()(left.clone());
+    let reopened = DesktopPreferences::new(root.path().to_path_buf(), login);
+    assert_eq!(reopened.companion(), left);
+    assert_eq!(reopened.close_action(false), CloseAction::Exit);
+    reopened.set(None, Some(true)).unwrap();
+    assert_eq!(reopened.companion(), left);
+}
+#[test]
 fn desktop_preferences_reports_external_login_change() {
     let (_root, store, login) = setup();
     login.enabled.store(true, Ordering::SeqCst);

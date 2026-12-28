@@ -28,7 +28,6 @@ it('opens a Codex designer under its Claude Planner', async () => {
     })) })
   }
   table['GET /api/threads/t1/entries'] = [entry]
-  table['GET /api/projects/p1/agent-setup'] = { status: 'skipped', path: '.claude/agents/ui-ux.md' }
   table['GET /api/threads/d1'] = child
   table['GET /api/threads/d1/entries'] = []
   table['GET /api/threads/d1/operations'] = []
@@ -75,12 +74,10 @@ it('opens a saved revision in the conversation dock from its card', async () => 
   const exact = `${base}/m1/revisions/1`
   table[`GET ${base}`] = { items: [{ ...draft, revision: 2 }, draft], next: null }
   table[`GET ${exact}`] = draft
-  table[`GET ${exact}/preview`] = () => new Response('<p>First design</p>')
   const view = (app = await startApp('/projects/p1/threads/t1', table))
   await until(() => view.button('Open mockup v1') !== undefined)
   await act(async () => view.button('Open mockup v1')!.click())
-  await until(() => view.container.querySelector('iframe[title="Mockup E1 v1"]') !== null)
-  expect(view.calls).toContain(`GET ${exact}/preview`)
+  await until(() => view.container.querySelector('iframe[title="Mockup of Screen E1, v1"]') !== null)
 })
 
 it('names the designer in an empty design conversation', async () => {

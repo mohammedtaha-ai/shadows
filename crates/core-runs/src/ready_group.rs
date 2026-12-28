@@ -30,6 +30,7 @@ impl Runs {
             workflow_id: workflow.clone(),
             version: plan.version,
             tasks: self.ready_group(&plan).await?,
+            branch: self.branch_line(workflow).await?,
         })
     }
 
@@ -58,6 +59,7 @@ impl Runs {
                 .await?
                 .is_some_and(|m| m.0);
             if marked
+                || self.closes_itself(plan, number).await?
                 || !self
                     .attempts(&plan.id, plan.version, number)
                     .await?

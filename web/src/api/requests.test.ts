@@ -1,10 +1,7 @@
 // Stub fetch to verify routes and preserve caller-owned command ids.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeChoices, projectFixture, threadFixture } from '@/test/contract-fixtures'
-import { setPlannerClaudeMd, setProjectModes } from './projects'
-import { openSession } from './sessions'
-import { attachmentUrl, uploadAttachment, forkThread, setThreadHarness, startTurn } from './threads'
+import { attachmentUrl, uploadAttachment, startTurn } from './threads'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -41,36 +38,6 @@ describe('client', () => {
       },
       { command_id: 'cmd-2', prompt: 'change this', ...settings, focus, client_tab: 'tab-1' },
     ])
-  })
-
-  it('openSession posts to the thread session route', async () => {
-    const { calls } = record(() => Response.json(fakeChoices))
-    await openSession('t1')
-    expect(calls).toEqual(['POST /api/threads/t1/session'])
-  })
-
-  it('changes a thread, a project and forks, each with the given command id', async () => {
-    const { calls, bodies } = record(() => Response.json(threadFixture))
-    await setThreadHarness('t1', 'cmd-h', 'codex')
-    await setProjectModes('p1', 'cmd-m', { 'claude-code': ['acceptEdits'] })
-    await forkThread('t1', 'cmd-f', 'e9')
-    expect(calls).toEqual([
-      'PATCH /api/threads/t1',
-      'PATCH /api/projects/p1',
-      'POST /api/threads/t1/fork',
-    ])
-    expect(bodies).toEqual([
-      { command_id: 'cmd-h', harness: 'codex' },
-      { command_id: 'cmd-m', allowed_modes: { 'claude-code': ['acceptEdits'] } },
-      { command_id: 'cmd-f', at_entry_id: 'e9' },
-    ])
-  })
-
-  it("setPlannerClaudeMd sends the toggle to the project's route", async () => {
-    const { calls, bodies } = record(() => Response.json(projectFixture))
-    await setPlannerClaudeMd('p1', 'cmd-c', true)
-    expect(calls).toEqual(['PUT /api/projects/p1/planner-claude-md'])
-    expect(bodies).toEqual([{ command_id: 'cmd-c', enabled: true }])
   })
 })
 

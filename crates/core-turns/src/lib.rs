@@ -21,6 +21,7 @@ mod changes;
 mod design_context;
 mod design_handoff;
 pub use design_handoff::{DesignHandoff, HandoffResult};
+mod design_brief;
 mod design_publication;
 mod design_selection;
 mod design_session;
@@ -61,10 +62,11 @@ use std::time::Duration;
 use shadows_agent::TurnSettings;
 
 pub use changes::ChangeNoter;
+pub use core_harness::BegunBy;
 pub use handles::LiveHandles;
 pub use model::{
-    Asked, InvocationView, Notice, Operation, OperationId, QuestionId, QuestionOption, Queued,
-    QueuedMessage, QueuedMessageId, SentNow,
+    Asked, InvocationView, Notice, OpenQuestion, Operation, OperationId, QuestionId,
+    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SentNow,
 };
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
 pub use store::{NewQueued, QueueAnswer};
@@ -250,16 +252,29 @@ impl Turns {
         thread_id: ThreadId,
         turn: SendTurn,
     ) -> Result<OperationId, TurnsError> {
-        self.send_with(thread_id, turn, None).await
+        self.send_with(thread_id, turn, None, BegunBy::Person).await
     }
 
-    /// An automatic delivery uses the selected model's current effort.
+    /// An automatic delivery uses the selected model's current effort. `begun_by` is who
+    /// it acts for, which the caller alone knows.
     pub async fn send_with_default_effort(
         &self,
         thread_id: ThreadId,
         turn: SendTurn,
+        begun_by: BegunBy,
     ) -> Result<OperationId, TurnsError> {
-        self.send_inner(thread_id, turn, None, true).await
+        // Boxed here and in `send_with`: a turn's future is large, and callers hold it in theirs.
+        Box::pin(self.send_inner(thread_id, turn, None, true, begun_by)).await
+    }
+
+    /// Who the work asked for inside turn `asked_by` acts for: whom that turn does. With no
+    /// turn behind it, an external agent's or Shadows' own.
+    pub async fn begun_by(&self, asked_by: Option<&OperationId>) -> Result<BegunBy, StorageError> {
+        let Some(op) = asked_by else {
+            return Ok(BegunBy::Shadows);
+        };
+        let mut conn = self.storage.reader().acquire().await?;
+        Harness::begun_by_in(&mut conn, op).await
     }
 
     /// `send`, and when `dequeue` names a waiting message, the turn that takes
@@ -269,8 +284,9 @@ impl Turns {
         thread_id: ThreadId,
         turn: SendTurn,
         dequeue: Option<Dequeued>,
+        begun_by: BegunBy,
     ) -> Result<OperationId, TurnsError> {
-        self.send_inner(thread_id, turn, dequeue, false).await
+        Box::pin(self.send_inner(thread_id, turn, dequeue, false, begun_by)).await
     }
 
     async fn send_inner(
@@ -279,6 +295,7 @@ impl Turns {
         turn: SendTurn,
         dequeue: Option<Dequeued>,
         default_effort: bool,
+        begun_by: BegunBy,
     ) -> Result<OperationId, TurnsError> {
         self.reject_design_focus(&thread_id, &turn).await?;
         let notice = dequeue.as_ref().and_then(|(_, _, notice)| notice.as_ref());
@@ -347,7 +364,12 @@ impl Turns {
         let hold = self.code.hold_comparing(&context.project_id).await;
         let opened = self
             .sessions
-            .open_for_images(&thread_id, !attachments.is_empty())
+            .open_for_model(
+                &thread_id,
+                &context.harness,
+                &settings.model,
+                !attachments.is_empty(),
+            )
             .await?;
         self.sessions
             .require_images(&opened, !attachments.is_empty())?;
@@ -375,7 +397,7 @@ impl Turns {
             return Err(TurnsError::ThreadBusy);
         }
         let planning = if context.design_origin.is_some() {
-            self.designer_context(&thread_id)
+            self.designer_context(&thread_id, &opened.session_id)
                 .await
                 .map_err(|error| error.to_string())
         } else {
@@ -398,6 +420,7 @@ impl Turns {
                 id,
                 also: also.as_ref(),
             }),
+            begun_by,
         };
         let started = match self
             .record(&thread_id, &opened, &context, turn, &offered)

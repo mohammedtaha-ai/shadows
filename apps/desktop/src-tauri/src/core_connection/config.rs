@@ -19,6 +19,12 @@ pub struct LaunchConfig {
     pub harness: PathBuf,
     pub aylul_config: PathBuf,
     pub origin: String,
+    /// Codex and the home it is signed in to, both or neither. Left out of the file when absent,
+    /// so a configuration saved without them keeps its identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex_home: Option<PathBuf>,
 }
 impl LaunchConfig {
     pub fn socket(&self) -> Result<SocketAddr, Failure> {
@@ -47,6 +53,16 @@ impl LaunchConfig {
             }
             *path = fs::canonicalize(&*path).map_err(|_| "core_path_invalid")?;
         }
+        // Codex is an extra: one that went away does not stop Shadows.
+        let codex = self
+            .codex
+            .take()
+            .filter(|path| path.is_absolute() && path.is_file());
+        let home = self
+            .codex_home
+            .take()
+            .filter(|path| path.is_absolute() && path.is_dir());
+        (self.codex, self.codex_home) = codex.zip(home).unzip();
         self.origin = format!("http://{socket}");
         self.configuration_id.clear();
         let bytes = serde_json::to_vec(&self).map_err(|_| "core_config_invalid")?;

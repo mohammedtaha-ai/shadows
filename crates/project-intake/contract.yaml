@@ -1,0 +1,19 @@
+# Takes in a project whose code Shadows did not build (docs/backend/specs/
+# 2026-12-25-existing-projects-design.md). It composes and holds no table: the record is
+# core-intake's.
+# A reader is a thread of kind executor with a reader's grant: it opens only while its area is
+# being read, has no tool that writes, and secret files are denied to it (Claude Code by
+# permission rules in every mode; Codex by its read-only sandbox and its instructions).
+# Three read at once. A limit cut stops them all; a daemon restart leaves them stopped.
+name: project_intake
+version: 1
+status: current
+source: crates/project-intake/src
+
+modules:
+  lib.rs: the Intake service and its view
+  reading.rs: the readers from start to the Planner's message
+  report.rs: the report, and each candidate structure measured against the code
+  choice.rs: the person's choice put in force
+  prompt.rs: a reader's first message and the Planner's
+  error.rs: refusals

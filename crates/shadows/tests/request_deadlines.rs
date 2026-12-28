@@ -1,15 +1,13 @@
 //! A blocked upload times out inside CORS, but the started command still settles.
+use crate::app;
 use axum::{
     body::{Body, Bytes},
     http::Request,
 };
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use shadows_http::{AppState, DeadlinePool};
 use std::time::Duration;
 use tower::ServiceExt;
-#[path = "fixtures/app.rs"]
-mod app;
 
 #[tokio::test]
 async fn timeout_has_cors_and_trace_status() {

@@ -1,3 +1,5 @@
+import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useLocation } from '@tanstack/react-router'
@@ -11,11 +13,12 @@ import { DiffTab } from './diff-tab'
 import { ExecutorSettings } from './executor-settings'
 import { ReportTab } from './report-tab'
 import { RunTab } from './run-tab'
+import { SplitPanel } from './split-panel'
 import { TaskHeader } from './task-header'
 import { useTaskRun } from './use-task-run'
 
 const route = getRouteApi('/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task')
-const TABS = ['Details', 'Run', 'Diff', 'Report'] as const
+const TABS = [tr('tasks.details'), tr('tasks.run'), tr('tasks.diff'), tr('tasks.report')] as const
 type Tab = (typeof TABS)[number]
 
 /** The route's component: one task of one plan version, to run and to read. */
@@ -32,19 +35,19 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   const { run, attempts, start, stop, done, executor } = useTaskRun(workflowId, version, taskNumber)
   // A link to one attempt's report (`#attempt-<id>`) opens the Report tab.
   const hash = useLocation({ select: (l) => l.hash })
-  const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? 'Report' : 'Details')
+  const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? tr('tasks.report') : tr('tasks.details'))
 
   const [selected, setSelected] = useState<string | null>(null)
   const failure = run.error ?? plan.error
   if (run.data === undefined || plan.data === undefined) {
     return (
       <div className="p-6 text-sm text-faint-foreground">
-        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label="Reading the task…" layout="detail" />}
+        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label={tr('tasks.readingTheTask')} layout="detail" />}
       </div>
     )
   }
   const planTask = plan.data.tasks.find((t) => t.number === taskNumber)
-  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">This plan has no T{taskNumber}.</div>
+  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">{tr('tasks.thisPlanHasNo', { taskNumber: taskLabel(taskNumber) })}</div>
   const latest = run.data.latest
   const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
   const all = latest ? [latest, ...history] : history
@@ -56,20 +59,21 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <TaskHeader projectId={projectId} workflowId={workflowId} planTitle={plan.data.title} task={taskNumber}
+      <TaskHeader projectId={projectId} workflowId={workflowId} planTitle={plan.data.title} task={taskNumber} linked={plan.data.linked_tasks}
         title={planTask.title} run={run.data} error={actionError} busy={busy}
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
-      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('Run') }} />
-      <div role="tablist" className="flex gap-1 border-b border-border px-6">
+      <SplitPanel projectId={projectId} plan={plan.data} task={planTask} run={run.data} />
+      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab(tr('tasks.run')) }} />
+      <div className="border-b border-border"><div role="tablist" className="mx-auto w-full max-w-5xl px-4 sm:px-8 flex gap-1">
         {TABS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name}
             onClick={() => { setSelected(null); setTab(name) }}
-            className={`px-3 py-2 text-sm ${tab === name ? 'border-b-2 border-accent-line font-semibold' : 'text-muted-foreground'}`}>
+            className={`border-b-2 px-3 py-2 text-sm outline-none focus-visible:bg-muted ${tab === name ? 'border-accent-line font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             {name}
           </button>
         ))}
-      </div>
+      </div></div>
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'Details' && <DetailsTab task={planTask} projectId={projectId} delivery={plan.data.delivery} executor={<ExecutorSettings saved={run.data.executor}
           pending={executor.isPending} error={executor.error} save={executor.mutateAsync} />} />}

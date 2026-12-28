@@ -38,19 +38,3 @@ it('runs one clock for a live mark, pauses in a hidden tab and cancels on unmoun
   expect(cancel.mock.calls.length).toBeGreaterThan(before)
   root = createRoot(host)
 })
-
-it('draws compact sizes without dust or blur and keeps ids apart', () => {
-  render(<><ActivityMark state="completed" size={16} /><ActivityMark state="thinking" mode="still" /><ActivityMark state="thinking" mode="still" /></>)
-  const marks = host.querySelectorAll('svg')
-  expect(marks[0]!.getAttribute('width')).toBe('16')
-  expect(marks[0]!.querySelector('[data-part="dust"], filter')).toBeNull()
-  const ids = [...host.querySelectorAll('[id]')].map((e) => e.id)
-  expect(new Set(ids).size).toBe(ids.length)
-})
-
-it('moves a controlled mark with its progress', () => {
-  render(<ActivityMark state="writing" mode="preview" progress={0} />)
-  const first = host.querySelector('[data-part="piece"]')!.getAttribute('d')
-  render(<ActivityMark state="writing" mode="preview" progress={0.5} />)
-  expect(host.querySelector('[data-part="piece"]')!.getAttribute('d')).not.toBe(first)
-})

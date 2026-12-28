@@ -1,6 +1,7 @@
 // One job: a thread's transcript as the screen reads it — the cached range, and the actions
 // that move that range (older, newer, an old link, back to the head).
 
+import { tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { historyQuery, holdHistory, loadWindow, syncLoadedHead, type ThreadEntry } from '@/api/threads'
@@ -31,7 +32,7 @@ export interface EntryHistoryView {
 }
 
 function asError(value: unknown): Error {
-  return value instanceof Error ? value : new Error('The conversation could not be read.')
+  return value instanceof Error ? value : new Error(tr('conversation.conversationUnread'))
 }
 
 /** The calling component's reading of one thread's transcript. Leaving it as the last reader

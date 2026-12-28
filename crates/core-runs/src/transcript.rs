@@ -69,7 +69,11 @@ impl Runs {
             .expect("transcript semaphore stays open");
         let harness = self.inner.harness.clone();
         let kind = attempt.harness.clone();
-        let cwd = cwd.to_owned();
+        // An executor in a worktree wrote it under that folder, which may be gone since.
+        let cwd = match self.inner.store.thread_folder(&attempt.thread_id).await? {
+            Some(folder) => folder,
+            None => cwd.to_owned(),
+        };
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             harness

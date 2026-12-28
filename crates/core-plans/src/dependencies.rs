@@ -78,7 +78,7 @@ impl From<u32> for TaskParent {
 impl fmt::Display for TaskParent {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Local(number) => write!(formatter, "T{number}"),
+            Self::Local(number) => write!(formatter, "{}", crate::TaskLabel(*number)),
             Self::Plan { plan_id, task } => write!(formatter, "plan {plan_id} T{task}"),
         }
     }

@@ -13,11 +13,15 @@ workspace = true
 
 [dependencies]
 code-record = { path = "../code-record" }
+core-db = { path = "../core-db" }
 core-grants = { path = "../core-grants" }
 core-design = { path = "../core-design" }
 core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
 core-runs = { path = "../core-runs" }
+core-standards = { path = "../core-standards" }
+core-threads = { path = "../core-threads" }
+core-turns = { path = "../core-turns" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

@@ -6,11 +6,14 @@ use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
 use std::sync::Arc;
 
+mod library;
+pub(crate) mod proposals;
+
 type VersionRow = (String, i64, String, String);
 
 #[derive(Clone)]
 pub(super) struct StandardsStore {
-    storage: Arc<Storage>,
+    pub(super) storage: Arc<Storage>,
 }
 
 impl StandardsStore {
@@ -37,8 +40,8 @@ impl StandardsStore {
                     {
                         return load_version(conn, &id).await;
                     }
-                    Standards::validate(&content).map_err(StorageError::Constraint)?;
-                    Projects::require_live_in(conn, &project).await?;
+                    let base = Standards::effective_in(conn, &project).await?.base;
+                    Standards::validate(&base, &content).map_err(StorageError::Constraint)?;
                     let last: i64 = sqlx::query_scalar(
                         "SELECT COALESCE(MAX(number),0) FROM standards_additions_version
                  WHERE project_id=?",

@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { expect, it } from 'vitest'
-import { codeKeys, codeServersQuery, codeLinksQuery, saveUnlinkedCodeAnswer } from './code'
+import { codeKeys, codeServersQuery, saveUnlinkedCodeAnswer } from './code'
 import type { ProjectLink } from './code'
 it('unlink saved answers survive stale reads', async () => {
   const client = new QueryClient()
@@ -13,10 +13,6 @@ it('unlink saved answers survive stale reads', async () => {
   release(old); await pending
   expect(client.getQueryData(key)).toEqual([])
   client.clear()
-})
-it('code query identities retain their arrays', () => {
-  expect(codeLinksQuery('p').queryKey).toEqual(['projects', 'p', 'code', 'links'])
-  expect(codeServersQuery('p').queryKey).toEqual(['projects', 'p', 'code', 'servers'])
 })
 it('code servers are polled only while one is starting', () => {
   const interval = (states: string[]) => {

@@ -9,13 +9,17 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 - Status: open. Investigated on 2026-12-21, not reproduced. Its findings and task are in the [L2 plan](../backend/plans/2026-12-21-l2-waiting-for-you.md#f-196--an-assistant-line-is-drawn-once-f23-f29), which stays for it.
 
-### F-200 and F-201 · A stopped attempt's files in the web (L4)
+### F-207 through F-210 · A usage limit, the compaction size and the Planner's cost in the web (L1)
 
-[Approved plan](../backend/plans/2026-12-21-l4-save-a-stopped-attempt.md), "Web" (Mohammed, 2026-12-21).
-They start after B-321 to B-326 (`docs/backend/stages.md`), whose served types they read.
+[Approved plan](../backend/plans/2026-12-23-l1-wake-the-planner-less.md), "Web" (Mohammed, 2026-12-23). Each task's section
+there is its full text, and its **Files** are its Touch list, with their `contract.yaml` and code-map rows. They start
+after B-330 to B-337 (`docs/backend/stages.md`), whose served types they read, and are built in this order:
 
-- F-200 · Stop asks first, says what happens to the files, and a clash waits for the person. Status: done
-- F-201 · The task page shows the attempt's files. Status: done
+- F-207 · The conversation waits for the limit, and Continue. Status: blocked (backend). It first regenerates
+  `web/src/api/schema.d.ts` (`npm run gen:api`) and `transport/deadlines.generated.ts` (`node scripts/request-deadlines.mjs`).
+- F-208 · The task and the plan wait for the limit. Status: blocked (backend)
+- F-210 · Choose when to compact, in the Context panel and by `/autocompact`. Status: blocked (backend)
+- F-209 · Tell the Planner now, and what it cost. Status: blocked (backend)
 
 ### Project roles and independent design
 
@@ -35,8 +39,7 @@ project switches (F-145 to F-148). PR #76 (`e7b9332`): the project recheck on th
 screens that follow the stream instead of polling (F-139 to F-144). The project's state view, its ER diagram and screen
 flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d69977d`).
 
-Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
-`npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
+Every task's checks run from `web/`: the tests it names, then `npm run typecheck` and `npm run lint`.
 
 ### F-173 through F-175 · Linked conversations, previews and task references
 
@@ -83,6 +86,7 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #85 | Performance, the web packets: request deadlines and visible slow requests (F-183, F-184), one multiplexed connection per tab and per browser through a shared worker (F-185, F-192), the page transport and the race-safe transcript cache (F-186, F-187), measured blocks that keep the reading position (F-188), the return to live output (F-189), the baseline comparison and recovery proof (F-190), the web reads the versions (F-191); NYLRA activity motion: the static mark, seven poses, the activity projection, the Chat Mode, Agent Mode and header states, the sidebar mirror and the Studio preview (F-177 to F-182); tool calls as rows that open to their command and result (F-176). Plans: `docs/frontend/plans/2026-12-16-performance.md` and `docs/frontend/plans/2026-12-18-one-stream-per-browser.md` at `1e566ff`; the NYLRA plan stays on `main` (Known and left) | F-176 to F-192 | `1e566ff` |
 | #86 | The Nabd live run's web fixes: Decline beside Approve on the Planner's vision, map and roadmap cards and beside Accept on its decision card (F-193); the plan page's outcome blocker opens an outcome picker (F-194); an empty designer conversation names the designer (S4). Plan `docs/backend/plans/2026-12-21-live-run-fixes.md` (the full text of its §1 and §2 is in Git at `6830196`) | F-193, F-194; S4 (small fix) | `a8b8610` |
 | #87 | L2, everything waiting on the person in one place: "Waiting for you" shows who proposed each item and links to it (F-195); mockup labels say one revision (F-197); the mockup preview fills its pane (F-198; its live check is open); the designer's model is chosen in its conversation (F-199). Plan `docs/backend/plans/2026-12-21-l2-waiting-for-you.md` (kept for F-196) | F-195, F-197 to F-199 | `e94efa9` |
+| #88 | L4's web half: Stop asks first and says what happens to the files, and a clash waits for the person (F-200); the task page's Run tab lists the attempt's files (F-201). Plan `docs/backend/plans/2026-12-21-l4-save-a-stopped-attempt.md` at `7c3ad7c6` (its backend half is in `docs/backend/stages.md`) | F-200, F-201 | `7c3ad7c6` |
 
 Dropped without being built: F-99 and F-101 (covered by F-102's brief panel and F-116's server list; the rest is in [future](../core/future.md)), F-100 (with B-102), F-104 and F-105 (with the repair plan; slice 6 replanned them as F-121 to F-124). Their entries and plan are at `d997393a`.
 
@@ -93,7 +97,6 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 
 - The light palette and F-114's composer tiles are recorded in `docs/evidence/2026-11-18-visual-acceptance.md`.
   Left to Mohammed: the tiles inside a sent message and the desktop login item (start with Windows).
-- After PR #79 (`6680cfd8`), web `architecture.test.ts` runs near its 60 s limit; no task yet.
 - Native extensions (PR #83, `ec9a1dbe`): F7's live CLI acceptance and F9's live visual acceptance are with Mohammed. The fixture and layout evidence is in `docs/evidence/2026-12-14-extensions-web.md`.
 - Project roles: the preview API lacks the saved task evidence before delivery; Core exposes it on the destination card. The joint real-provider journey stays open (`docs/frontend/plans/2026-12-12-project-agent-roles.md#joint-acceptance`).
 - Resizable dock: the browser acceptance in `docs/frontend/plans/2026-12-10-resizable-conversation-side-panel.md#browser-acceptance` is not yet run.
@@ -101,8 +104,9 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 - NYLRA activity motion (F-177 to F-182, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-nylra-activity-motion.md` ("Manual acceptance and evidence") is not recorded: the seven states at 1.25×, the permission prompt's hourglass, and the long-stream profile. The plan stays until it is.
 - Jump to the latest reply (F-189, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-jump-to-latest.md` (390 px and 1030 px, RTL, the dock, a hash link) is not recorded. The plan stays until it is.
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
-- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`); L4 is built (F-200 and F-201, in Now); L1 and L3 are backend and not built. Each needs its own approved plan before it enters this file.
+- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`); L4 is built in PR #88 (`7c3ad7c6`); L1 is approved and not built (F-207 to F-210, in Now). L3 is backend and not built; it needs its own approved plan before it enters this file.
 - L2's live checks were not run (PR #87, `e94efa9`): the 1440×900 state-bar check of F-198 with B-320 (`docs/backend/stages.md`, Known and left). F-196 (an assistant line drawn twice) is open, in Now.
+- L4 on Rasid, 2026-12-23 (PR #88, `7c3ad7c6`): the Run tab names an attempt's paths twice, in "Allowed writes" and in the list below it; Start on a done task asks nothing (`docs/backend/stages.md`, Known and left). No task yet.
 
 ### Before a new task
 

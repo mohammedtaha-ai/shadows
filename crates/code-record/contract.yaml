@@ -25,6 +25,7 @@ modules:
   store/mod.rs: code record persistence
   store/elements.rs: the record's element pins
   code_where.rs: answering where a topic is
+  code_index.rs: reading the symbol index through the project's map (hits, outline, code map)
   digest.rs: the record's digest for a Planner's context
   ranking.rs: ranking a question's matches
   store/lookup.rs: reading the record for a question or whole
@@ -109,12 +110,14 @@ shapes:
   Rank:
     values: [exact, path, part, words]
   WhereAnswer:
-    # The answer to one question, record first.
+    # The answer to one question: the code now, then the record.
     topic: String
+    code: Vec<CodeFile>               # from the symbol index, best file first, at most 12
+    code_more: bool
+    index: IndexState
+    index_note: Option<String>        # what a reader must know of an index not whole
     entries: Vec<WhereEntry>          # ranked, at most 20
     entries_more: u32
-    not_in_record: Vec<UnrecordedFile>
-    not_in_record_more: u32
     asked: u32                        # language-server asks spent
     budget: Option<String>            # why the live half stopped early; omitted when none
   WhereEntry:
@@ -253,17 +256,13 @@ functions:
       # The code's half (confirm), constants MAX_ASKS 30, LIVE_FOR 20 s (public as
       # CodeRecord::WHERE_MAX_ASKS and WHERE_LIVE_SECS, which the code_where tool
       # description reads),
-      # USES_MAX 10, UNRECORDED_MAX 10; one deadline bounds every ask
-      # (timeout_at); documentSymbol, findReferences and workspaceSymbol count
-      # one each, missing_inputs and inventory none; no wait for a starting server:
+      # USES_MAX 10; one deadline bounds every ask
+      # (timeout_at); documentSymbol and findReferences count
+      # one each, missing_inputs none; no wait for a starting server:
       # 1. missing_inputs once: an absent file is gap "{path} is absent now", its
       #    symbols gap "its file is absent now", not asked; an error makes every
       #    file unchecked "the folder could not be read: {error}" and nothing follows.
-      # 2. A topic without '/' that is no entry's path: one workspaceSymbol; files
-      #    not recorded become not_in_record, by path then line, 10 then a count.
-      # 3. A topic with '/': inventory(prefix topic, limit 200); unrecorded files,
-      #    10 then a count; an error sets budget "the file list could not be read: {error}".
-      # 4. Each file entry in rank order: no symbol is confirmed file_only, no ask;
+      # 2. Each file entry in rank order: no symbol is confirmed file_only, no ask;
       #    else documentSymbol: a match is confirmed with its line; no match is
       #    gap "{name} is not in {path} now", or unchecked "the server's answer
       #    was cut short" when truncated; the file confirmed file_and_symbol.
@@ -522,7 +521,7 @@ obligations:
       record's answer whole when no server reads the file, stops at 30 asks and
       says so, and keeps who-uses as its own outcome: answered with an exact
       total, truncated without one, failed with why, skipped when the budget
-      was spent. Files no contract names come from workspaceSymbol or the file list.
+      was spent.
     tested_by: [a_found_symbol_has_its_line_and_its_uses_grouped_by_part,
       a_symbol_gone_from_its_file_is_a_live_gap, an_absent_file_is_a_gap_and_is_not_asked,
       a_file_without_symbols_is_confirmed_file_only_without_an_ask,
@@ -532,8 +531,7 @@ obligations:
       a_failed_reference_lookup_keeps_the_symbol_confirmed_and_says_why,
       a_truncated_reference_answer_keeps_its_uses_and_has_no_total,
       a_budget_spent_after_the_line_skips_the_lookup_and_says_so,
-      a_word_topic_lists_files_not_in_the_record_from_workspace_symbols,
-      a_path_topic_lists_files_not_in_the_record_from_the_file_list,
+      words_find_code_no_task_recorded_and_follow_the_file_as_it_changes,
       live_code_where_gives_a_functions_line_and_its_caller,
       live_a_file_outside_the_record_is_listed_as_not_in_the_record]
     note: The two live_ tests need pyright-langserver on PATH; run with --include-ignored.

@@ -19,6 +19,9 @@ pub struct Choice {
     pub enabled: bool,
     #[schema(required)]
     pub reason: Option<String>,
+    /// The saved provider this model runs on, by name; null for what the CLI itself offers.
+    #[schema(required)]
+    pub provider: Option<String>,
 }
 
 /// What the thread's session offers now. `efforts` are the
@@ -32,6 +35,9 @@ pub struct SessionChoices {
     pub efforts: Vec<Choice>,
     pub modes: Vec<Choice>,
     pub current: TurnSettings,
+    /// The conversation already has a session. Choosing a model of another provider, or going
+    /// back to the account's, then starts a new one that is told the latest messages.
+    pub started: bool,
 }
 
 /// The ACP `configId` of each setting, found by its category: the harness
@@ -144,6 +150,7 @@ fn select(option: &Value) -> Result<(String, Vec<Choice>, String), String> {
                 description: text(v, "description"),
                 enabled: true,
                 reason: None,
+                provider: None,
             });
         }
     }
@@ -174,6 +181,7 @@ impl Offered {
             efforts: self.efforts.clone(),
             modes,
             current: self.current.clone(),
+            started: false,
         }
     }
 }

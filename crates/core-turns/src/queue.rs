@@ -7,7 +7,9 @@ use std::sync::atomic::Ordering;
 use super::handles::SteerTarget;
 use super::spawn::OnCompleted;
 use super::steer::SteerRequest;
-use super::{NewQueued, OperationId, QueueAnswer, SendTurn, Turns, in_name_of, start_command};
+use super::{
+    BegunBy, NewQueued, OperationId, QueueAnswer, SendTurn, Turns, in_name_of, start_command,
+};
 use crate::TurnsError;
 use crate::model::{Notice, Queued, QueuedMessage, QueuedMessageId, SentNow};
 use core_db::CommandContext;
@@ -22,7 +24,7 @@ impl Turns {
     /// A waiting message on a busy thread; on an idle one, the turn
     /// it starts. A replay answers what the first call answered.
     pub async fn queue(&self, thread: ThreadId, turn: SendTurn) -> Result<Queued, TurnsError> {
-        self.queue_with(thread, turn, None).await
+        Box::pin(self.queue_with(thread, turn, None)).await
     }
 
     /// `queue` in the executor's name: the waiting row, and the turn it
@@ -35,7 +37,7 @@ impl Turns {
         turn: SendTurn,
         notice: Notice,
     ) -> Result<Queued, TurnsError> {
-        self.queue_with(thread, turn, Some(notice)).await
+        Box::pin(self.queue_with(thread, turn, Some(notice))).await
     }
 
     async fn queue_with(
@@ -249,8 +251,15 @@ impl Turns {
             plan: row.plan.clone(),
             client_tab: None,
         };
+        // Send now is the person's own act, whatever the row is; a notice sent by itself is
+        // Shadows'.
+        let begun_by = match (&also, &row.notice) {
+            (None, Some(_)) => BegunBy::Shadows,
+            _ => BegunBy::Person,
+        };
         let dequeue = Some((row.id.clone(), also, row.notice.clone()));
-        self.send_with(thread.clone(), turn, dequeue).await
+        self.send_with(thread.clone(), turn, dequeue, begun_by)
+            .await
     }
 
     /// The first waiting message, unless it carries an error and so

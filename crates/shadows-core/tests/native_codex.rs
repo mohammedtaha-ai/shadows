@@ -158,6 +158,11 @@ impl World {
         let server = tokio::spawn(async move {
             axum::serve(listener, router).await.unwrap();
         });
+        // Item-by-item access is what a person sets on a project held to a list.
+        core.projects()
+            .set_agent_tools("held".into(), &project, shadows_core::ToolAccess::Focused)
+            .await
+            .unwrap();
         Self {
             core,
             project,
@@ -285,7 +290,7 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
     for off in ["features.apps=false", "features.hooks=false"] {
         assert!(args.iter().any(|a| a == off), "{off}");
     }
-    assert!(!args.iter().any(|a| a.contains("_default")));
+    assert!(!args.iter().any(|a| a.contains("._default")), "{args:#?}");
     let table = args
         .iter()
         .find(|a| a.starts_with("plugins={"))

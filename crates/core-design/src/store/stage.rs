@@ -4,7 +4,7 @@ use super::DesignStore;
 use crate::{PartContent, StageView, VisionContent, stage};
 use core_db::StorageError;
 use core_projects::ProjectId;
-use core_standards::{EffectiveStandards, Standards};
+use core_standards::Standards;
 
 impl DesignStore {
     pub async fn project_stage(&self, project: &ProjectId) -> Result<StageView, StorageError> {
@@ -15,6 +15,20 @@ impl DesignStore {
     }
 }
 impl crate::Design {
+    /// The approved revisions of the project's map and roadmap; 0 where none was approved.
+    pub async fn approved_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<(i64, i64), StorageError> {
+        let row: Option<(i64, i64)> = sqlx::query_as(
+            "SELECT map_revision, roadmap_revision FROM design_workspace WHERE project_id=?",
+        )
+        .bind(project.as_str())
+        .fetch_optional(conn)
+        .await?;
+        Ok(row.unwrap_or_default())
+    }
+
     pub async fn stage_view_in(
         tx: &mut sqlx::SqliteConnection,
         project: &ProjectId,
@@ -44,10 +58,7 @@ impl crate::Design {
             .into_iter()
             .filter_map(|p| p.kind)
             .collect();
-        let effective = EffectiveStandards {
-            base: Standards::base().clone(),
-            additions: Standards::current_in(tx, project).await?,
-        };
+        let effective = Standards::effective_in(tx, project).await?;
         let waived = super::map_versions::MapVersionsRows::waived(tx, project).await?;
         let required: Vec<_> = effective
             .mandatory_parts()

@@ -23,6 +23,10 @@ pub enum GrantKind {
     /// client reads names only the two kinds it can see.
     Executor,
     Designer,
+    /// One area's reader while a project is taken in: it only looks, and reports.
+    Reader,
+    /// The person's assistant: it reads every project of theirs, one named in each call.
+    Assistant,
 }
 
 impl utoipa::PartialSchema for GrantKind {
@@ -47,6 +51,8 @@ impl GrantKind {
             GrantKind::Project => "project",
             GrantKind::Executor => "executor",
             GrantKind::Designer => "designer",
+            GrantKind::Reader => "reader",
+            GrantKind::Assistant => "assistant",
         }
     }
 }

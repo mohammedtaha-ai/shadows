@@ -1,5 +1,6 @@
 //! Confirming an attempt's command checks on the shared project folder.
 use crate::git::Git;
+use crate::place::Site;
 use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
 use crate::store::{Continued, checks::Finished};
@@ -48,7 +49,7 @@ impl Runs {
         if pending.is_empty() {
             return Ok(lines.join("\n"));
         }
-        for row in self.inner.store.check_scopes(&attempt.project_id).await? {
+        for row in self.inner.store.check_scopes(attempt).await? {
             if pending.is_empty() {
                 break;
             }
@@ -90,8 +91,8 @@ impl Runs {
             let verb = if row.held { "has" } else { "left" };
             let label = if found.len() == 1 { "file" } else { "files" };
             lines.push(format!(
-                "T{} ({title}, attempt {}, {}) {verb} {} uncommitted {label}: {}.",
-                row.task,
+                "{} ({title}, attempt {}, {}) {verb} {} uncommitted {label}: {}.",
+                core_plans::TaskLabel(row.task),
                 row.number,
                 row.state,
                 found.len(),
@@ -104,7 +105,10 @@ impl Runs {
                 pending.join(", ")
             ));
         }
-        lines.push(format!("T{}'s check did not run.", attempt.task));
+        lines.push(format!(
+            "{}'s check did not run.",
+            core_plans::TaskLabel(attempt.task)
+        ));
         Ok(lines.join("\n"))
     }
 
@@ -387,39 +391,108 @@ impl Runs {
         self.confirm_attempt(&attempt).await
     }
 
+    /// The lock one check or merge of the project holds at a time.
+    #[cfg(feature = "test-support")]
+    pub async fn checking_for_test(
+        &self,
+        project: &ProjectId,
+    ) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+        self.checking_lock(project).await
+    }
+
     pub(crate) async fn confirm(&self, attempt: &Attempt) {
         if let Err(error) = self.confirm_attempt(attempt).await {
             tracing::warn!(attempt=%attempt.id, %error, "runs.confirm_failed");
+            if let Err(error) = self.give_up_checks(attempt, &error).await {
+                tracing::warn!(attempt=%attempt.id, %error, "runs.checks_left_open");
+            }
         }
     }
 
-    pub(crate) async fn wait_for_quiet(&self, attempt: &Attempt) -> Result<(), RunsError> {
-        loop {
-            let mut busy = false;
-            for thread in self.inner.store.quiet_threads(&attempt.project_id).await? {
-                // The owner's one-row check, not the thread's whole history.
-                if self.inner.operations.thread_is_busy(&thread).await? {
-                    busy = true;
-                    // Named on each pass, so a read names the executor busy now.
-                    let task = self.inner.store.task_of_thread(&thread).await?;
-                    self.set_live(&attempt.id, Live::Quiet(task));
-                    break;
-                }
+    /// Checks that Shadows itself could not run still end, with the reason, and the plan's
+    /// author hears of the task. The executor cannot mend this, so nothing returns to it.
+    async fn give_up_checks(&self, attempt: &Attempt, error: &RunsError) -> Result<(), RunsError> {
+        let store = &self.inner.store;
+        if store.continued(&attempt.id).await? {
+            return Ok(());
+        }
+        let recorded = store.check_results(&attempt.id).await?;
+        let mut open = store.check_specs(&attempt.id).await?;
+        if self.due_contract(attempt).await?.is_some() {
+            open.push((attempt.task, open.len(), Self::contract_check()));
+        }
+        for (task, ordinal, check) in open {
+            let ended = recorded
+                .iter()
+                .any(|row| row.for_task == task && row.id == check.id && row.finished_at.is_some());
+            if ended {
+                continue;
             }
-            if !busy {
-                return Ok(());
-            }
+            store
+                .start_check(&attempt.id, task, &check, ordinal, None)
+                .await?;
+            let result = Finished {
+                outcome: CheckOutcome::NotRun,
+                exit_code: None,
+                head: None,
+                output: format!("Shadows could not run this check: {error}"),
+                truncated: false,
+                foreign_leftovers: false,
+            };
+            store
+                .finish_check(&attempt.id, task, &check.id, result)
+                .await?;
+        }
+        self.notify(attempt).await?;
+        store.mark_notice_sent(&attempt.id).await
+    }
+
+    fn contract_check() -> TaskCheck {
+        TaskCheck {
+            id: CONTRACT_CHECK.into(),
+            run: vec![],
+            folder: None,
+            timeout_secs: None,
+            proves: vec![],
+        }
+    }
+
+    pub(crate) async fn wait_for_quiet(
+        &self,
+        attempt: &Attempt,
+        site: &Site,
+    ) -> Result<(), RunsError> {
+        // Named on each pass, so a read names the executor busy now.
+        while let Some(task) = self.executor_busy(&attempt.project_id, site).await? {
+            self.set_live(&attempt.id, Live::Quiet(task));
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
+        Ok(())
     }
 
-    async fn overlapped(
+    /// The task, when it is known, of an executor whose turn runs in the folder now.
+    pub(crate) async fn executor_busy(
         &self,
         project: &ProjectId,
+        site: &Site,
+    ) -> Result<Option<Option<u32>>, RunsError> {
+        for thread in self.inner.store.quiet_threads(project, site).await? {
+            // The owner's one-row check, not the thread's whole history.
+            if self.inner.operations.thread_is_busy(&thread).await? {
+                return Ok(Some(self.inner.store.task_of_thread(&thread).await?));
+            }
+        }
+        Ok(None)
+    }
+
+    pub(crate) async fn overlapped(
+        &self,
+        project: &ProjectId,
+        site: &Site,
         start: &str,
         end: &str,
     ) -> Result<bool, RunsError> {
-        for thread in self.inner.store.executor_threads(project).await? {
+        for thread in self.inner.store.executor_threads(project, site).await? {
             let operations = self
                 .inner
                 .turns
@@ -467,6 +540,7 @@ impl Runs {
             runs: self,
             attempt: attempt.id.clone(),
         };
+        let site = self.site_of(attempt).await?;
         let contract = self.due_contract(attempt).await?;
         let checks = self.inner.store.check_specs(&attempt.id).await?;
         let recorded = self.inner.store.check_results(&attempt.id).await?;
@@ -483,15 +557,17 @@ impl Runs {
         {
             return self.after_checks(attempt).await;
         }
-        self.wait_for_quiet(attempt).await?;
+        self.wait_for_quiet(attempt, &site).await?;
         self.set_live(&attempt.id, Live::Lock);
         let lock = self.checking_lock(&attempt.project_id).await;
         let held = lock.lock().await;
         let holding = self.hold_checks(&attempt.project_id, Holder::Task(attempt.task));
-        self.wait_for_quiet(attempt).await?;
+        self.wait_for_quiet(attempt, &site).await?;
         self.set_live(&attempt.id, Live::Running);
         for (task, ordinal, check) in checks {
-            let result = self.run_check(attempt, task, ordinal, &check, None).await?;
+            let result = self
+                .run_check(attempt, task, ordinal, &check, None, &site)
+                .await?;
             self.inner
                 .store
                 .finish_check(&attempt.id, task, &check.id, result)
@@ -524,14 +600,9 @@ impl Runs {
         attempt: &Attempt,
         contract: &TaskContract,
     ) -> Result<(), RunsError> {
-        let check = TaskCheck {
-            id: CONTRACT_CHECK.into(),
-            run: vec![],
-            folder: None,
-            timeout_secs: None,
-            proves: vec![],
-        };
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let check = Self::contract_check();
+        let site = self.site_of(attempt).await?;
+        let git = Git::at(&site.folder);
         self.inner
             .store
             .start_check(
@@ -550,6 +621,7 @@ impl Runs {
                 &attempt.project_id,
                 attempt.task,
                 contract,
+                site.worktree(),
             )
             .await
             .map_err(|e| RunsError::Unavailable(e.to_string()))?;
@@ -575,14 +647,15 @@ impl Runs {
         ordinal: usize,
         check: &TaskCheck,
         batch: Option<&str>,
+        site: &Site,
     ) -> Result<Finished, RunsError> {
-        let folder = self.folder(&attempt.project_id).await?;
+        let folder = site.folder.clone();
         let git = Git::at(&folder);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         let scopes = self
             .inner
             .store
-            .attempt_writes(&attempt.project_id)
+            .attempt_writes(&attempt.project_id, site)
             .await?
             .iter()
             .map(|s| Scope::new(s).map_err(RunsError::BadScope))
@@ -590,7 +663,7 @@ impl Runs {
         let own = Scope::new(&self.inner.store.writes(&attempt.id).await?)
             .map_err(RunsError::BadScope)?;
         for repetition in 0..3 {
-            self.wait_for_quiet(attempt).await?;
+            self.wait_for_quiet(attempt, site).await?;
             let dirty = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let leftovers: Vec<_> = dirty
                 .iter()
@@ -638,7 +711,8 @@ impl Runs {
                 .code
                 .hold_claiming(&attempt.project_id, |_| true)
                 .await;
-            let mut result = Self::execute_check(&folder, check, live).await;
+            let values = self.check_values(&attempt.project_id).await;
+            let mut result = Self::execute_check(&folder, check, &values, live).await;
             tokio::spawn(async move {
                 tokio::time::sleep(CHECK_CLAIM_AFTER).await;
                 drop(claim);
@@ -647,7 +721,10 @@ impl Runs {
             result.head = git.head().await;
             let after = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let after_hashes = git.hash(&after).await.map_err(RunsError::Unavailable)?;
-            if self.overlapped(&attempt.project_id, &start, &end).await? {
+            if self
+                .overlapped(&attempt.project_id, site, &start, &end)
+                .await?
+            {
                 if repetition < 2 {
                     continue;
                 }
@@ -717,7 +794,27 @@ impl Runs {
     }
 
     /// Runs the check's command; `live`, for a recheck row, hears its output as it is printed.
-    async fn execute_check(root: &Path, check: &TaskCheck, mut live: Option<LiveRow>) -> Finished {
+    /// The project's saved variables and secrets for a check's command. A check still runs without
+    /// them: its own output says what it missed.
+    pub(crate) async fn check_values(
+        &self,
+        project: &ProjectId,
+    ) -> project_environment::EnvironmentValues {
+        match self.inner.environment.values(project).await {
+            Ok(values) => values,
+            Err(error) => {
+                tracing::warn!(%project, %error, "runs.check_values_unread");
+                Default::default()
+            }
+        }
+    }
+
+    pub(crate) async fn execute_check(
+        root: &Path,
+        check: &TaskCheck,
+        values: &project_environment::EnvironmentValues,
+        mut live: Option<LiveRow>,
+    ) -> Finished {
         let mut result = Finished {
             outcome: CheckOutcome::NotRun,
             exit_code: None,
@@ -762,6 +859,7 @@ impl Runs {
                         .iter()
                         .any(|s| key.starts_with(s)))
             })
+            .chain(values.for_commands())
             .collect();
         let mut handle = match shadows_process::spawn(shadows_process::ProcessSpec {
             executable: PathBuf::from(program),
@@ -783,8 +881,9 @@ impl Runs {
         };
         drop(stdin);
         let (send, mut receive) = tokio::sync::mpsc::channel(16);
-        let out = tokio::spawn(read_check_output(stdout, send.clone()));
-        let err = tokio::spawn(read_check_output(stderr, send.clone()));
+        // The output is stored, shown and given to the Planner, so no secret stays in it.
+        let out = tokio::spawn(read_check_output(stdout, send.clone(), values.redactor()));
+        let err = tokio::spawn(read_check_output(stderr, send.clone(), values.redactor()));
         drop(send);
         let collect = async {
             let mut bytes = VecDeque::new();
@@ -870,11 +969,11 @@ impl Runs {
                 .collect::<Vec<_>>()
                 .join("\n");
             let prompt = format!(
-                "Shadows ran T{}'s checks on commit {sha} once the project was free, \
+                "Shadows ran {}'s checks on commit {sha} once the project was free, \
                 and they did not all pass:\n{details}\nThe project is free now: run the checks and \
                 finish inside the task's writes, then commit and report as before. \
                 If nothing needs to change, report the same commit {sha}. {}",
-                attempt.task,
+                core_plans::TaskLabel(attempt.task),
                 crate::COMMIT
             );
             // A question's turn on this thread would make the return's turn fail to send:
@@ -896,9 +995,7 @@ impl Runs {
                     &attempt.id,
                     Continued {
                         addition: prompt.clone(),
-                        start_head: Git::at(&self.folder(&attempt.project_id).await?)
-                            .head()
-                            .await,
+                        start_head: Git::at(&self.attempt_folder(attempt).await?).head().await,
                         origin: AttemptOrigin::Checks,
                         command_id: format!("checks-{}", attempt.id),
                     },
@@ -907,7 +1004,8 @@ impl Runs {
             drop(held);
             match next {
                 Ok(next) => {
-                    self.run_turn(next, prompt).await?;
+                    self.run_turn(next, prompt, core_turns::BegunBy::Shadows)
+                        .await?;
                     return Ok(());
                 }
                 Err(error) => tracing::warn!(attempt=%attempt.id,%error,"runs.return_refused"),
@@ -929,7 +1027,7 @@ impl Runs {
         let mut line = if check.for_task == task {
             check.id.clone()
         } else {
-            format!("T{} {}", check.for_task, check.id)
+            format!("{} {}", core_plans::TaskLabel(check.for_task), check.id)
         };
         match check.outcome {
             Some(outcome) => {
@@ -955,14 +1053,17 @@ impl Runs {
 async fn read_check_output<T: AsyncRead + Unpin>(
     mut stream: T,
     send: tokio::sync::mpsc::Sender<Vec<u8>>,
+    mut redactor: project_environment::Redactor,
 ) -> std::io::Result<()> {
     let mut buf = [0; 8192];
     loop {
         let n = stream.read(&mut buf).await?;
-        if n == 0 {
-            return Ok(());
-        }
-        if send.send(buf[..n].to_vec()).await.is_err() {
+        let safe = match n {
+            0 => redactor.finish(),
+            _ => redactor.push(&buf[..n]),
+        };
+        let gone = !safe.is_empty() && send.send(safe).await.is_err();
+        if n == 0 || gone {
             return Ok(());
         }
     }

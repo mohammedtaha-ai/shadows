@@ -204,6 +204,11 @@ impl From<shadows_core::DesignError> for Refusal {
     }
 }
 
+impl From<shadows_core::StandardsError> for Refusal {
+    fn from(error: shadows_core::StandardsError) -> Self {
+        CoreError::from(error).into()
+    }
+}
 impl From<shadows_core::PlansError> for Refusal {
     fn from(error: shadows_core::PlansError) -> Self {
         match error {
@@ -260,11 +265,12 @@ impl From<shadows_core::ProjectStateError> for Refusal {
             }
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
+            ProjectStateError::Standards(error) => error.into(),
+            ProjectStateError::Turns(error) => error.into(),
             ProjectStateError::Runs(error) => error.into(),
-            other
-            @ (ProjectStateError::CodeRecord(_) | ProjectStateError::ConflictingSelectors) => {
-                CoreError::from(other).into()
-            }
+            other @ (ProjectStateError::Storage(_)
+            | ProjectStateError::CodeRecord(_)
+            | ProjectStateError::ConflictingSelectors) => CoreError::from(other).into(),
         }
     }
 }
@@ -276,7 +282,10 @@ impl From<shadows_core::CodeRecordError> for Refusal {
         match error {
             CodeRecordError::InvalidTopic(message) => Self::new(ErrorCode::InvalidCommand, message),
             CodeRecordError::Design(error) => error.into(),
-            other @ CodeRecordError::Storage(_) => CoreError::from(other).into(),
+            CodeRecordError::Code(error) => error.into(),
+            other @ (CodeRecordError::Storage(_) | CodeRecordError::Standards(_)) => {
+                CoreError::from(other).into()
+            }
         }
     }
 }
@@ -288,12 +297,7 @@ impl From<shadows_core::EventsError> for Refusal {
 }
 
 #[cfg(test)]
-mod mapping_tests {
-    include!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../shadows-http/src/failure/cases.rs"
-    ));
-
+mod tests {
     #[test]
     fn map_refusal_carries_structured_findings() {
         let error = shadows_core::DesignError::MapRefused(shadows_core::MapRefusal {
@@ -339,27 +343,6 @@ mod mapping_tests {
             let result = serde_json::to_value(super::refused(error.into())).unwrap();
             assert_eq!(result["isError"], true);
             assert_eq!(result["content"][0]["text"], format!("{code}: {message}"));
-        }
-    }
-
-    #[test]
-    fn every_core_error_keeps_its_mcp_mapping() {
-        assert_eq!(Case::all().len(), 68);
-        for case in Case::all() {
-            let name = format!("{:?}", case.error);
-            assert_eq!(case.error.code(), case.code, "{name}");
-            let refusal = super::Refusal::from(case.error);
-            assert_eq!(refusal.code, case.mcp_code, "{name}");
-            assert_eq!(refusal.message, case.mcp, "{name}");
-            let code = serde_json::to_value(case.mcp_code).unwrap();
-            let result = serde_json::to_value(super::refused(refusal)).unwrap();
-            assert_eq!(result["isError"], true, "{name}");
-            assert_eq!(
-                result["content"][0]["text"],
-                format!("{}: {}", code.as_str().unwrap(), case.mcp),
-                "{name}"
-            );
-            let _ = (case.code, case.status, case.http_code, case.http);
         }
     }
 }

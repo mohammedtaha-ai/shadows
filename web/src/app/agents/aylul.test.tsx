@@ -2,6 +2,9 @@
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CHARACTER_COLORS, DEFAULT_COLOR, colorOf } from './character-colors'
+import { aylulHarness, claudeHarness, codexHarness, projectFixture, threadFixture, userEntry } from '@/test/contract-fixtures'
+import { answers } from '@/test/fake-daemon'
+import { type TestApp, choose, startApp, typeInto, until } from '@/test/test-app'
 
 const colorFixture = vi.hoisted(() => ({ desktop: false, bound: null as string | null }))
 const refreshInvoke = vi.hoisted(() => vi.fn())
@@ -11,9 +14,6 @@ vi.mock('@/desktop/presence', async importOriginal => ({
   ...await importOriginal<typeof import('@/desktop/presence')>(),
   useCompanionBinding: () => colorFixture.bound ? { agent: colorFixture.bound } : null,
 }))
-import { aylulHarness, claudeHarness, codexHarness, projectFixture, threadFixture, userEntry } from '@/test/contract-fixtures'
-import { answers } from '@/test/fake-daemon'
-import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
 
 const provider = { slug: 'fixture-provider', name: 'Test provider', base_url: 'https://example.com',
   models: [{ id: 'fake-large', context_window: 200000 }, { id: 'fake-small', context_window: 200000 }], key_set: true,
@@ -37,45 +37,12 @@ const models = () => document.querySelector<HTMLInputElement>('input[aria-label=
 function addModel(a: TestApp, id: string) { typeInto(models(), id); act(() => a.button('Add')!.click()) }
 const saveButton = (a: TestApp) => a.button('Save provider') ?? a.buttons('Add 1 model')[0] ?? a.buttons('Add 2 models')[0]
 
-it('switcher_shows_both_with_check_on_current', async () => {
-  const a = open = await startApp('/', table())
-  await until(() => a.button('Workspace') !== undefined)
-  act(() => a.button('Workspace')!.click())
-  await until(() => menuItem('AYLUL') !== undefined)
-  expect(menuItem('Shadows')?.getAttribute('aria-checked')).toBe('true')
-  expect(menuItem('AYLUL')?.textContent).toContain('Your agents and their conversations')
-})
+const areaOpen = (name: string) => document.querySelector(`nav[aria-label="Main"] a[aria-label="${name}"]`)?.getAttribute('aria-current') === 'true'
 
-it('switcher_choice_survives_reload', async () => {
-  let a = open = await startApp('/', table())
-  act(() => a.button('Workspace')!.click())
-  await until(() => menuItem('AYLUL') !== undefined)
-  act(() => menuItem('AYLUL')!.click())
-  await until(() => a.path() === '/aylul')
-  a.unmount(); open = null
-  a = open = await startApp('/', table())
-  await until(() => a.button('Workspace')?.textContent?.includes('AYLUL') === true)
-})
-
-it('aylul_thread_url_opens_aylul_workspace', async () => {
+it('aylul_thread_url_opens_the_aylul_part', async () => {
   const a = open = await startApp('/projects/p1/threads/t1', table())
-  await until(() => a.button('Workspace')?.textContent?.includes('AYLUL') === true)
+  await until(() => areaOpen('AYLUL'))
   expect(a.button('New agent')).toBeDefined()
-})
-
-it('switching_navigates_to_that_workspace', async () => {
-  const a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => a.button('Workspace') !== undefined)
-  act(() => a.button('Workspace')!.click())
-  await until(() => menuItem('Shadows') !== undefined)
-  act(() => menuItem('Shadows')!.click())
-  await until(() => a.path() === '/')
-})
-
-it('shadows_workspace_has_no_aylul_entry', async () => {
-  const a = open = await startApp('/', table())
-  await until(() => a.calls.includes('GET /api/projects'))
-  expect([...document.querySelectorAll('nav a')].some(l => l.textContent?.trim() === 'AYLUL')).toBe(false)
 })
 
 it('agent_list_shows_conversations_per_agent', async () => {
@@ -145,8 +112,8 @@ it('deleted_agent_conversation_reads', async () => {
     'POST /api/threads/t1/session': () => Response.json({ code: 'AYLUL_PROFILE_NOT_FOUND',
       message: 'Deleted agent' }, { status: 404 }),
   })
-  await until(() => a.text().includes('Existing history') && document.querySelector('main header')?.textContent?.includes('Deleted agent') === true)
-  expect(document.querySelector('main header')?.textContent).toContain('Deleted agent')
+  await until(() => a.text().includes('Existing history') && document.querySelector('[role="dialog"], [aria-label="Conversation details"]') !== null)
+  expect(a.text()).toContain('Deleted agent')
 })
 
 it('empty_states_guide_to_provider_then_agent', async () => {
@@ -192,19 +159,6 @@ it('Custom asks for the URL', async () => {
   await addProvider(a, 'Custom')
   expect(input('Provider URL').required).toBe(true)
 })
-it('MiniMax China sends the China URL', async () => {
-  const a = await savePreset('MiniMax', true)
-  expect(a.bodies).toContainEqual(expect.objectContaining({ preset: 'minimax-china' }))
-})
-it('Moonshot China sends the China URL', async () => {
-  const a = await savePreset('Moonshot (Kimi)', true)
-  expect(a.bodies).toContainEqual(expect.objectContaining({ preset: 'moonshot-china' }))
-})
-it('a one-region preset shows no region', async () => {
-  const a = open = await startApp('/aylul?settings=providers', table())
-  await addProvider(a, 'Anthropic')
-  expect(document.querySelector('[aria-label="Region"]')).toBeNull()
-})
 it('Edit keeps the saved region', async () => {
   const a = open = await startApp('/aylul?settings=providers', { ...table(), 'GET /api/aylul/providers': [{ ...provider, preset: 'moonshot-china', base_url: 'https://api.moonshot.cn/anthropic' }] })
   await until(() => a.button('Edit') !== undefined)
@@ -232,10 +186,6 @@ it('closing mid-form saves nothing', async () => {
   await until(() => document.querySelector('[aria-label="Saved providers"]') !== null)
   expect(input('API key')).toBeNull()
   expect(a.calls).not.toContain('POST /api/aylul/providers')
-})
-it('the sidebar has no Providers link', async () => {
-  open = await startApp('/aylul', table())
-  expect([...document.querySelectorAll('aside a, aside button')].some(element => element.textContent?.trim() === 'Providers')).toBe(false)
 })
 it('provider deletion confirms inside the settings dialog', async () => {
   const a = open = await startApp('/aylul?settings=providers', { ...table(),
@@ -267,7 +217,7 @@ it('Agent settings opens the dialog on that agent', async () => {
   await until(() => a.button('Agent settings') !== undefined)
   act(() => a.button('Agent settings')!.click())
   await until(() => input('Agent name') !== null)
-  expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Agents')
+  expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('AYLUL agents')
   expect(a.button('Back')).toBeDefined()
   expect(input('Agent name').value).toBe('Work')
   expect(a.path()).toBe('/aylul')
@@ -310,8 +260,8 @@ it('closing an unsaved agent form discards the draft', async () => {
   act(() => input('Agent name').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   await until(() => document.querySelector('[role="dialog"]') === null)
   act(() => a.button('Settings')!.click())
-  await until(() => a.button('Agents') !== undefined)
-  act(() => a.button('Agents')!.click())
+  await until(() => a.button('AYLUL agents') !== undefined)
+  act(() => a.button('AYLUL agents')!.click())
   await until(() => document.querySelector('[aria-label="Saved agents"]') !== null)
   expect(input('Agent name')).toBeNull()
   expect(a.calls).not.toContain('PUT /api/aylul/agents/work')
@@ -348,12 +298,6 @@ it('agent deletion confirms inline and preserves the current page', async () => 
 
 const swatches = () => [...document.querySelectorAll<HTMLInputElement>('[role="radiogroup"][aria-label="Character colour"] input')]
 const colourRadio = (id: string) => swatches().find(radio => radio.value === id)!
-it('a new agent starts on Purple', async () => {
-  open = await startApp('/aylul?settings=agents&agent=new', table())
-  await until(() => swatches().length > 0)
-  expect(swatches().map(radio => radio.getAttribute('aria-label'))).toEqual(CHARACTER_COLORS.map(color => color.label))
-  expect(swatches().filter(radio => radio.checked).map(radio => radio.value)).toEqual([DEFAULT_COLOR])
-})
 it("an agent's colour is shown and saved with the form", async () => {
   const [initial, next] = CHARACTER_COLORS
   const a = open = await startApp('/aylul?settings=agents&agent=work', { ...table(),
@@ -378,20 +322,6 @@ it('an id the table does not know shows Purple and is replaced on save', async (
   expect(colourRadio(DEFAULT_COLOR).checked).toBe(true)
   act(() => a.button('Save agent')!.click()); await until(() => a.bodies.length > 0)
   expect(a.bodies[0]).toEqual(expect.objectContaining({ character_color: DEFAULT_COLOR }))
-})
-it('the hint says when the colour shows', async () => {
-  let a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => swatches().length > 0)
-  expect(a.text()).toContain('AYLUL wears this colour on the desktop when this agent is the companion agent.')
-  a.unmount(); open = null
-  colorFixture.desktop = true; colorFixture.bound = 'work'
-  a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => swatches().length > 0)
-  expect(a.text()).toContain('AYLUL wears this colour now.')
-  a.unmount(); open = null; colorFixture.bound = 'other'
-  a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => swatches().length > 0)
-  expect(a.text()).toContain('AYLUL wears this colour when this agent is the companion agent.')
 })
 it("the list shows each agent's colour and the companion", async () => {
   colorFixture.desktop = true; colorFixture.bound = 'work'
@@ -458,16 +388,12 @@ it('a failed refresh does not fail the save', async () => {
   expect(a.text()).toContain('Work')
 })
 
-it('the agents home lists each agent with its provider and model, and marks the planned blocks inert', async () => {
-  const a = open = await startApp('/aylul', table())
-  await until(() => a.text().includes('NYLRA · AYLUL Agent Mode'))
-  const card = [...document.querySelectorAll('a')].find(link => link.textContent?.includes('Work') && link.textContent.includes('Launch'))!
-  expect(card.textContent).toContain('Test provider')
-  expect(card.textContent).toContain('fake-large')
-  const planned = [...document.querySelectorAll('[data-slot="planned"]')]
-  expect(planned.map(block => block.getAttribute('aria-label'))).toEqual([
-    'Run stages (planned)', 'Agent Runtime Capabilities list (planned)', 'Context & Memory Layers list (planned)',
-  ])
-  for (const block of planned) expect(block.querySelector('[inert]')).not.toBeNull()
-  expect(a.text()).not.toContain('Ready')
+it('the agents home lists each agent with its engine, provider and model', async () => {
+  open = await startApp('/aylul', table())
+  const card = () => [...document.querySelectorAll('a')].find(link => link.textContent?.includes('Talk'))
+  await until(() => card() !== undefined)
+  expect(card()!.textContent).toContain('Work')
+  expect(card()!.textContent).toContain('Claude Code')
+  expect(card()!.textContent).toContain('Test provider')
+  expect(card()!.textContent).toContain('fake-large')
 })

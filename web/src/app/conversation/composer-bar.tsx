@@ -2,10 +2,12 @@
 // `+`, mode and folder; on the right model, effort and the context ring —
 // every menu built from what the harness session offers.
 
+import { tr, word } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, Folder, Plus } from 'lucide-react'
 import { type ReactNode, type RefObject, useRef } from 'react'
 import { harnessesQuery, modeDescription, policyOf } from '@/api/harnesses'
+import { modelGroups } from '@/api/model-groups'
 import type { Choice, TurnSettings } from '@/api/sessions'
 import { Button } from '@/components/ui/button'
 import {
@@ -41,7 +43,10 @@ export function ComposerBar({
   messageBox,
   onPhotos,
   imageReason,
+  elsewhere,
 }: {
+  /** What a conversation whose session does not open offers besides Retry. */
+  elsewhere?: ReactNode
   /** The thread's harness kind, whose mode policy describes each mode. */
   harness: string
   harnessLabel: string
@@ -87,7 +92,7 @@ export function ComposerBar({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Add"
+                aria-label={tr('conversation.add')}
                 className="rounded-lg border border-border/60 bg-card/60 hover:border-accent-line/40 hover:bg-accent/20"
               />
             }
@@ -101,39 +106,40 @@ export function ComposerBar({
           >
             <DropdownMenuItem
               disabled={imageReason !== null}
-              title={imageReason ?? 'Ctrl+U'}
+              title={imageReason ?? tr('conversation.ctrlU')}
               onClick={onPhotos}
             >
               <span className="flex flex-col">
-                <span>Add photos</span>
-                <span className="text-xs text-muted-foreground">{imageReason ?? 'Ctrl+U'}</span>
+                <span>{tr('conversation.addPhotos')}</span>
+                <span className="text-xs text-muted-foreground">{imageReason ?? tr('conversation.ctrlU')}</span>
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onSlashCommands}>Slash commands</DropdownMenuItem>
+            <DropdownMenuItem onClick={onSlashCommands}>{tr('conversation.slashCommands')}</DropdownMenuItem>
             {onPlugins !== undefined && (
               <DropdownMenuItem onClick={() => {
                 openingPlugins.current = true
                 onPlugins()
-              }}>Plugins</DropdownMenuItem>
+              }}>{tr('conversation.plugins')}</DropdownMenuItem>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
         {session.state === 'connecting' && (
           <span className="rounded-lg border border-border/50 bg-card/50 px-2 py-0.5 text-muted-foreground">
-            Connecting to {harnessLabel}…
+            {tr('conversation.connectingTo', { harnessLabel })}
           </span>
         )}
         {session.state === 'failed' && (
           <span className="flex min-w-0 items-center gap-2 px-1.5">
             <ErrorLine error={session.error} />
             <Button variant="outline" size="xs" onClick={session.retry}>
-              Retry
+              {tr('conversation.retry')}
             </Button>
+            {elsewhere}
           </span>
         )}
         {choices !== null && settings !== null && (
           <Setting
-            title="Mode"
+            title={tr('conversation.mode')}
             options={choices.modes}
             value={settings.mode}
             disabled={changingModel}
@@ -148,16 +154,18 @@ export function ComposerBar({
           >
             <Folder aria-hidden className="size-3.5 shrink-0 text-accent-line/80" />
             <span className="truncate font-mono text-2xs text-faint-foreground">
-              <span className="sr-only">Runs in </span>
+              <span className="sr-only">{tr('conversation.runsIn')} </span>
               {directory}
             </span>
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {choices !== null && settings !== null && (
             <>
               <Setting
-                title="Model"
+                title={tr('conversation.model')}
+                account={tr('conversation.yourAccount', { harnessLabel })}
+                moves={choices.started}
                 options={choices.models}
                 value={settings.model}
                 disabled={changingModel || (sessionless && !selectableModels)}
@@ -169,7 +177,7 @@ export function ComposerBar({
                   the effort, disabled. A model that offers none has no menu. */}
               {settings.effort !== null && (
                 <Setting
-                  title="Effort"
+                  title={tr('conversation.effort')}
                   options={choices.efforts}
                   value={settings.effort}
                   disabled={changingModel || !effortsKnown(choices, settings.model)}
@@ -185,8 +193,7 @@ export function ComposerBar({
       {note !== null && <p className="px-1 text-xs text-muted-foreground">{note}</p>}
       {noMode && (
         <p className="px-1 text-xs text-destructive-foreground">
-          This project allows no mode for {harnessLabel}: turns cannot start. Allow one in
-          Project settings.
+          {tr('conversation.thisProjectAllowsNoModeForTurns', { harnessLabel })}
         </p>
       )}
     </div>
@@ -204,8 +211,14 @@ function Setting({
   describe,
   open,
   onOpenChange,
+  account,
+  moves = false,
 }: {
   title: string
+  /** What to call the CLI's own models beside those of saved providers. */
+  account?: string
+  /** Choosing a model of another group moves the conversation there. */
+  moves?: boolean
   options: readonly Choice[]
   value: string
   onChange: (id: string) => void
@@ -215,6 +228,8 @@ function Setting({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  const groups = modelGroups(options)
+  const here = options.find((o) => o.id === value)?.provider ?? null
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
@@ -229,30 +244,37 @@ function Setting({
           />
         }
       >
-        {labelOf(options, value)}
+        {word(labelOf(options, value))}
         <ChevronDown aria-hidden className="text-accent-line" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{title}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={value} onValueChange={(v: string) => onChange(v)}>
-            {options.map((o) => (
-              <DropdownMenuRadioItem key={o.id} value={o.id} disabled={!o.enabled}>
-                <span className="flex flex-col">
-                  <span>{o.label}</span>
-                  {describe?.(o.id) != null && (
-                    <span className="max-w-64 text-xs text-muted-foreground">
-                      {describe(o.id)}
-                    </span>
-                  )}
-                  {!o.enabled && o.reason !== null && (
-                    <span className="text-xs text-muted-foreground">{o.reason}</span>
-                  )}
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
+        <DropdownMenuRadioGroup value={value} onValueChange={(v: string) => onChange(v)}>
+          {groups.map((group) => (
+            <DropdownMenuGroup key={group.provider ?? ''}>
+              <DropdownMenuLabel>{groups.length === 1 ? title : group.provider ?? account ?? title}</DropdownMenuLabel>
+              {moves && group.provider !== here && (
+                <p className="max-w-64 px-2 pb-1 text-xs text-muted-foreground">
+                  {tr('conversation.movesThisConversationANewSessionThere')}
+                </p>
+              )}
+              {group.models.map((o) => (
+                <DropdownMenuRadioItem key={o.id} value={o.id} disabled={!o.enabled}>
+                  <span className="flex flex-col">
+                    <span>{word(o.label)}</span>
+                    {describe?.(o.id) != null && (
+                      <span className="max-w-64 text-xs text-muted-foreground">
+                        {describe(o.id)}
+                      </span>
+                    )}
+                    {!o.enabled && o.reason !== null && (
+                      <span className="text-xs text-muted-foreground">{o.reason}</span>
+                    )}
+                  </span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuGroup>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )

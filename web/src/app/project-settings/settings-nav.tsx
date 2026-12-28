@@ -1,19 +1,22 @@
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
 
 export type SettingsSection = NonNullable<ProjectSettingsSearch['section']>
 
 const SECTIONS: { id: SettingsSection; label: string }[] = [
-  { id: 'agents', label: 'Agents' },
-  { id: 'general', label: 'General' },
-  { id: 'modes', label: 'Allowed modes' },
-  { id: 'code', label: 'Code access' },
+  { id: 'agents', label: tr('projectSettings.agents') },
+  { id: 'environment', label: tr('projectSettings.environment') },
+  { id: 'branches', label: tr('projectSettings.branches') },
+  { id: 'general', label: tr('projectSettings.general') },
+  { id: 'modes', label: tr('projectSettings.allowedModes') },
+  { id: 'code', label: tr('projectSettings.codeAccess') },
 ]
 
 export function SettingsNav({ section }: { section: SettingsSection }) {
   const change = useChangeProjectSettings()
   return (
-    <nav aria-label="Project settings sections" className="flex flex-wrap gap-1 border-b border-border">
+    <nav aria-label={tr('projectSettings.projectSettingsSections')} className="flex flex-wrap gap-1 border-b border-border">
       {SECTIONS.map(({ id, label }) => (
         <button
           key={id}

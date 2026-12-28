@@ -81,6 +81,14 @@ describe('turnBlocks', () => {
     expect(shape(blocks)).toEqual(['turn(1)', 'v1', 'a1'])
   })
 
+  it('a_question_stands_last_in_its_turn', () => {
+    const asked = entryOfKind('q1', 'PersonQuestion', 'Which?')
+    const t = toolEntry('t1', 'Read a.ts')
+    const answer = agentEntry('a1', 'Pick one.')
+    const blocks = turnBlocks([entryRow(asked), toolRow(t), entryRow(answer)], null, [asked, t, answer])
+    expect(shape(blocks)).toEqual(['turn(1)', 'a1', 'q1'])
+  })
+
   it('the_person_prompt_stays_above_the_box', () => {
     const u = userEntry('u1', 'do it')
     const t = toolEntry('t1', 'Read a.ts')

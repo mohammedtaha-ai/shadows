@@ -71,6 +71,11 @@ impl Transcript {
         }
     }
 
+    /// Whether the CLI wrote it.
+    pub fn exists(&self) -> bool {
+        self.path.is_file()
+    }
+
     pub fn codex(home: &Path, session: &str) -> Option<Self> {
         if !session_name(session) {
             return None;

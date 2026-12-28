@@ -1,4 +1,4 @@
-//! Stage facts supplied to both normal and steered Planner prompts.
+//! The project fact that ends both normal and steered prompts.
 use crate::Turns;
 use core_db::{Storage, StorageError};
 use core_threads::{ThreadId, Threads};
@@ -16,6 +16,29 @@ impl Turns {
         {
             return Ok(String::new());
         }
-        core_design::Design::stage_line_in(&mut conn, &context.project_id).await
+        let designer = Threads::is_designer_in(&mut conn, thread).await?;
+        let project = &context.project_id;
+        let intake = if designer {
+            None
+        } else {
+            let planned = core_plans::Plans::planned_in(&mut conn, project).await?;
+            core_intake::IntakeRecord::line_in(&mut conn, project, planned).await?
+        };
+        // A project nobody read has no stage yet: design would begin on a guess.
+        if let Some((state, line)) = &intake
+            && !state.settled()
+        {
+            return Ok(line.clone());
+        }
+        let stage = core_design::Design::stage_line_in(&mut conn, project, designer)
+            .await
+            .map_err(|error| match error {
+                core_design::DesignError::Storage(error) => error,
+                other => StorageError::Unavailable(other.to_string()),
+            })?;
+        Ok(match intake {
+            Some((_, line)) => format!("{line}\n{stage}"),
+            None => stage,
+        })
     }
 }

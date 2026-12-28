@@ -65,6 +65,17 @@ impl Storage {
             .map_err(|_| StorageError::Unavailable(format!("stored time is unreadable: {text}")))
     }
 
+    /// The folder that holds the database, and the files services keep beside it.
+    pub fn data_dir(&self) -> std::path::PathBuf {
+        self.reader()
+            .connect_options()
+            .get_filename()
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf()
+    }
+
     pub async fn open(db_path: &Path) -> Result<Self, StorageError> {
         // The path as given: a URL would percent-decode it and stop at a `?`.
         let opts = SqliteConnectOptions::new()
@@ -74,9 +85,11 @@ impl Storage {
             .journal_mode(SqliteJournalMode::Wal)
             .busy_timeout(Duration::from_millis(5000));
 
+        // A page of a grown project reads some thousand database pages again and again; 16 MB
+        // keeps them in memory (SQLite's own default is 2).
         let read = SqlitePoolOptions::new()
             .max_connections(8)
-            .connect_with(opts.clone())
+            .connect_with(opts.clone().pragma("cache_size", "-16000"))
             .await?;
 
         embedded_migrations::EmbeddedMigrations::for_database(&read)

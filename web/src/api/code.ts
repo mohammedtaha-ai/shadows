@@ -1,4 +1,4 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
 import { writeSaved } from './saved-answer'
 import type { components } from './schema'
 import { client, unwrap, unwrapEmpty } from './transport'
@@ -6,6 +6,40 @@ import { client, unwrap, unwrapEmpty } from './transport'
 export const codeKeys = {
   servers: (projectId: string) => ['projects', projectId, 'code', 'servers'],
   links: (projectId: string) => ['projects', projectId, 'code', 'links'],
+  files: (projectId: string) => ['projects', projectId, 'code', 'files'],
+}
+
+export type InventoryEntry = components['schemas']['InventoryEntry']
+
+/** The project's file list in path order, 200 entries a page. A list that moved under its reader
+ * is refused (INVENTORY_STALE) and read again from the start. */
+export function codeFilesQuery(projectId: string) {
+  return infiniteQueryOptions({
+    queryKey: codeKeys.files(projectId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(client.GET('/api/projects/{id}/code/files', {
+      params: { path: { id: projectId }, query: { limit: 200, after: pageParam } },
+    })),
+    getNextPageParam: page => page.next ?? undefined,
+  })
+}
+
+/** Some lines of one file as it is now. Under the files' key: reading the folder again reads them too. */
+export function sourceQuery(projectId: string, path: string, start: number, lines: number) {
+  return queryOptions({
+    queryKey: [...codeKeys.files(projectId), 'source', path, start, lines],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/code/source', {
+      params: { path: { id: projectId }, query: { path, start, lines } },
+    })),
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/** Lists the project's folder again now. */
+export async function refreshCodeFiles(cache: QueryClient, projectId: string): Promise<void> {
+  await unwrap(client.POST('/api/projects/{id}/code/refresh', { params: { path: { id: projectId } } }))
+  await cache.resetQueries({ queryKey: codeKeys.files(projectId) })
 }
 
 export function codeLinksQuery(projectId: string) {

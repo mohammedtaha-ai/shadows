@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { said, tr } from '@/i18n'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
-import { agentSetupQuery, projectsQuery } from '@/api/projects'
+import { projectsQuery, saveProjectAnswer, setAgentTools } from '@/api/projects'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
+import { RoleModels } from '../role-models'
 import { RoleIcon } from '../role-icon'
-import { AgentSetup } from './agent-setup'
+import { SavingSwitch } from '../saving-switch'
 import { DesignerSettings } from './designer-settings'
 import { InstructionsEditor } from './instructions-editor'
 import { PlannerSwitches } from './planner-switches'
@@ -18,13 +20,11 @@ export interface AgentSettingsProps {
   role?: Role
   cli?: Cli
   panel?: NonNullable<ProjectSettingsSearch['panel']>
-  /** The onboarding link: focus the Claude designer setup. */
-  focusSetup?: boolean
 }
 
 const ROLES: { id: Role; fallback: string }[] = [
-  { id: 'planner', fallback: 'Planner' },
-  { id: 'ui_ux', fallback: 'UI/UX Designer' },
+  { id: 'planner', fallback: tr('projectSettings.planner') },
+  { id: 'ui_ux', fallback: tr('projectSettings.uiUxDesigner2') },
 ]
 const CLIS: { id: Cli; label: string }[] = [
   { id: 'claude-code', label: 'Claude Code' },
@@ -33,7 +33,7 @@ const CLIS: { id: Cli; label: string }[] = [
 // Used only when a role names no CLI of its own: the Planner has long worked in Claude Code and the designer in Codex.
 const FALLBACK_CLI: Record<Role, Cli> = { planner: 'claude-code', ui_ux: 'codex' }
 
-export function AgentSettings({ projectId, role = 'planner', cli, panel = 'access', focusSetup = false }: AgentSettingsProps) {
+export function AgentSettings({ projectId, role = 'planner', cli, panel = 'access' }: AgentSettingsProps) {
   const catalog = useQuery(conversationRolesQuery(projectId)).data
   const project = useQuery(projectsQuery).data?.find(p => p.id === projectId)
   const change = useChangeProjectSettings()
@@ -48,15 +48,21 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
     ? cli
     : order.find(startable) ?? order.find(supported)
   const unknownRole = catalog !== undefined && listed === undefined
-  const setup = useQuery({ ...agentSetupQuery(projectId), enabled: role === 'ui_ux' && !unknownRole })
-  const showSetup = !unknownRole && role === 'ui_ux'
-    && (chosen === 'claude-code' || (setup.data !== undefined && setup.data.status !== 'installed'))
+  const client = useQueryClient()
+  const full = project?.agent_tools !== 'focused'
   const instructionsOpen = panel === 'instructions'
   const onInstructions = (open: boolean) => change({ panel: open ? 'instructions' : 'access' })
 
   return (
     <div className="space-y-6">
-      <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
+      <section className="space-y-3">
+        <div className="space-y-1">
+          <h2 className="text-sm font-medium">{tr('projectSettings.whoRunsOnWhat')}</h2>
+          <p className="text-xs text-muted-foreground">{tr('projectSettings.whatNewConversationsAndTasksOfThis')}</p>
+        </div>
+        <RoleModels projectId={projectId} />
+      </section>
+      <div role="group" aria-label={tr('projectSettings.agent')} className="flex flex-wrap gap-2">
         {ROLES.map(({ id, fallback }) => {
           const look = roleAppearance(catalog, id, fallback)
           return (
@@ -76,14 +82,14 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           )
         })}
       </div>
-      <div role="group" aria-label="Command line" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={tr('projectSettings.commandLine')} className="flex flex-wrap gap-2">
         {CLIS.map(({ id, label }) => (
           <button
             key={id}
             type="button"
             aria-pressed={chosen === id}
             disabled={!supported(id)}
-            title={startable(id) ? undefined : entries(id).find(h => h.reason)?.reason ?? undefined}
+            title={startable(id) ? undefined : said(entries(id).find(h => h.reason)?.reason ?? '') || undefined}
             onClick={() => change({ cli: id })}
             className={cn(
               'rounded-md border px-3 py-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
@@ -96,25 +102,33 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
       </div>
       {unknownRole && (
         <p role="status" className="text-sm text-muted-foreground">
-          Core does not list this agent for the project, so nothing can be changed here.
+          {tr('projectSettings.coreDoesNotListThisAgentFor')}
         </p>
       )}
-      {/* Setup comes first: until the Claude agent is installed it is the next thing to do. */}
-      {showSetup && (
-        <AgentSetup key={projectId} projectId={projectId} focused={focusSetup} />
+      {project && (
+        <SavingSwitch
+          name={tr('projectSettings.keepCliTools')}
+          description={full
+            ? tr('projectSettings.thePlannerTheDesignerAndTheExecutors')
+            : tr('projectSettings.agentsHaveOnlyShadowsToolsAndWhat')}
+          enabled={full}
+          request={{ project: project.id, setting: 'agent_tools' }}
+          send={(enabled, commandId) => setAgentTools(project.id, commandId, enabled ? 'full' : 'focused')}
+          onSaved={saved => saveProjectAnswer(client, saved, 'agent_tools')}
+        />
       )}
-      {!unknownRole && project && chosen && <AgentExtensions key={`${projectId}:${chosen}:${role}`}
+      {!unknownRole && project && chosen && !full && <AgentExtensions key={`${projectId}:${chosen}:${role}`}
         projectId={projectId} cli={chosen} role={role} />}
       {!unknownRole && role === 'planner' && (
         <>
           <InstructionsEditor key={`instructions-${projectId}`} projectId={projectId} open={instructionsOpen} onOpen={onInstructions} />
           {chosen === 'claude-code' && project !== undefined && <>
-            <h2 className="text-sm font-medium">Local library</h2>
+            <h2 className="text-sm font-medium">{tr('projectSettings.localLibrary')}</h2>
             <PlannerSwitches key={`planner-${projectId}`} project={project} />
           </>}
         </>
       )}
-      {!unknownRole && role === 'ui_ux' && chosen === 'codex' && (
+      {!unknownRole && role === 'ui_ux' && (
         <DesignerSettings key={`designer-${projectId}`} projectId={projectId} instructionsOpen={instructionsOpen} onInstructions={onInstructions} />
       )}
     </div>

@@ -12,7 +12,7 @@ function isNarrow() { return typeof window.matchMedia === 'function' && window.m
 export function useSidebarState() {
   const [narrow, setNarrow] = useState(isNarrow)
   const [shown, setShown] = useState(() => !isNarrow() && readStored())
-  const pathname = useRouterState({ select: state => state.location.pathname })
+  const pathname = useRouterState({ select: state => state.location.href })
   const [previousPath, setPreviousPath] = useState(pathname)
   if (pathname !== previousPath) {
     setPreviousPath(pathname)
@@ -34,7 +34,7 @@ export function useSidebarState() {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') { event.preventDefault(); toggle() }
-      else if (event.key === 'Escape' && narrow && shown) { hide(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('main [aria-label="Show sidebar"]')?.focus()) }
+      else if (event.key === 'Escape' && narrow && shown) { hide(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('main [data-sidebar-toggle]')?.focus()) }
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)

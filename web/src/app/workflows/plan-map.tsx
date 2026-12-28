@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // A project's latest-plan map, reusing the workflow graph's layout and edges.
 
@@ -23,14 +24,11 @@ const edgeTypes = { link: LinkEdge }
 export function PlanMapPage() {
   const { projectId } = route.useParams()
   const query = useQuery(planMapQuery(projectId))
-  return <section className="flex h-full flex-col" aria-label="Plan map">
-    <header className="border-b border-border px-6 py-4">
-      <h1 className="text-lg font-semibold">Plan map</h1>
-      <p className="mt-1 text-xs text-muted-foreground">Latest plans and their task dependencies. Select a plan to open it.</p>
-    </header>
+  return <section className="flex h-full flex-col" aria-label={tr('workflows.planMap')}>
+    <h1 className="sr-only">{tr('workflows.planMap')}</h1>
     {query.data === undefined ? <div className="p-6 text-sm text-faint-foreground">
-      {query.isError ? <ErrorLine error={query.error} /> : <SkeletonContent label="Reading the map…" layout="graph" />}
-    </div> : query.data.plans.length === 0 ? <p className="p-6 text-sm text-faint-foreground">No active plans yet.</p> :
+      {query.isError ? <ErrorLine error={query.error} /> : <SkeletonContent label={tr('workflows.readingTheMap')} layout="graph" />}
+    </div> : query.data.plans.length === 0 ? <p className="p-6 text-sm text-faint-foreground">{tr('workflows.noActivePlansYet')}</p> :
       <MapGraph map={query.data} />}
   </section>
 }
@@ -43,7 +41,7 @@ function MapGraph({ map }: { map: PlanMap }) {
     }))
     const edges: PlanEdge[] = map.links.map(link => ({
       id: `${link.plan_id}-${link.after}`, source: link.after, target: link.plan_id, type: 'link',
-      data: { kind: 'needs', label: `${link.count} task link${link.count === 1 ? '' : 's'}${link.broken ? ' · broken' : ''}`, broken: link.broken },
+      data: { kind: 'needs', label: (link.broken ? tr('workflows.taskLinksBroken', { count: link.count }) : tr('workflows.taskLinks', { count: link.count })), broken: link.broken },
     }))
     placeGraph(nodes, edges)
     return { nodes, edges }
@@ -61,19 +59,19 @@ function MapGraph({ map }: { map: PlanMap }) {
 
 function MapNodeView({ data }: NodeProps<MapNode>) {
   const { plan, foreign } = data
-  const state = plan.state && plan.version != null ? stateLabel({ state: plan.state, version: plan.version }) : 'Unavailable'
+  const state = plan.state && plan.version != null ? stateLabel({ state: plan.state, version: plan.version }) : tr('workflows.unavailable2')
   const content = <>
     {foreign && <p dir="auto" className="h-4 truncate text-[11px] text-faint-foreground">{plan.project_name}</p>}
     <p dir="auto" className="mt-1 truncate text-sm font-medium">{plan.title}</p>
     <p dir="auto" className="mt-1 line-clamp-3 h-12 text-xs text-muted-foreground">{plan.goal}</p>
-    <p className="mt-2 text-[11px] text-faint-foreground">{state} · {plan.task_count} {plan.task_count === 1 ? 'task' : 'tasks'}</p>
-    {plan.plan_state === 'Archived' && <p className="mt-1 text-xs text-faint-foreground">Archived · read only</p>}
-    {plan.removed && <p className="mt-1 text-xs text-destructive">Project removed</p>}
+    <p className="mt-2 text-[11px] text-faint-foreground">{state} · {tr('workflows.taskCount', { count: plan.task_count })}</p>
+    {plan.plan_state === 'Archived' && <p className="mt-1 text-xs text-faint-foreground">{tr('workflows.archivedReadOnly')}</p>}
+    {plan.removed && <p className="mt-1 text-xs text-destructive">{tr('workflows.projectRemoved')}</p>}
     <Handle type="target" position={Position.Left} isConnectable={false} className="opacity-0" />
     <Handle type="source" position={Position.Right} isConnectable={false} className="opacity-0" />
   </>
   const className = `box-border block h-full w-full rounded-lg border bg-card px-3 py-2.5 ${foreign ? 'border-dashed' : ''} ${plan.removed ? 'border-destructive' : 'border-border'}`
   return plan.workflow_id ? <Link to="/projects/$projectId/workflows/$workflowId"
     params={{ projectId: plan.project_id, workflowId: plan.workflow_id }}
-    aria-label={`Open plan ${plan.title}`} className={className}>{content}</Link> : <div className={className}>{content}</div>
+    aria-label={tr('workflows.openPlan', { plan: plan.title })} className={className}>{content}</Link> : <div className={className}>{content}</div>
 }

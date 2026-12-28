@@ -3,6 +3,7 @@
 // again, and a conversation started elsewhere in the meantime comes back as
 // `PROJECT_HAS_THREADS`, shown in the dialog.
 
+import { Rich, tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
@@ -33,11 +34,11 @@ export function RemoveProject({ project }: { project: Project }) {
     <section className="space-y-3 rounded-md border border-destructive-border p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-sm font-medium text-destructive-foreground">Remove project</h2>
+          <h2 className="text-sm font-medium text-destructive-foreground">{tr('projectSettings.removeProject')}</h2>
           <p className="text-xs text-muted-foreground">
             {count !== undefined && count > 0
-              ? `This project has ${count} ${count === 1 ? 'conversation' : 'conversations'}. Delete them from the sidebar first.`
-              : 'Hide this project from Shadows. Its folder on disk is not touched.'}
+              ? tr('projectSettings.thisProjectHasConversationsDeleteThemFrom', { count })
+              : tr('projectSettings.hideThisProjectFromShadowsItsFolder')}
           </p>
         </div>
         <Button
@@ -48,7 +49,7 @@ export function RemoveProject({ project }: { project: Project }) {
           disabled={count !== 0}
         >
           <Trash2 />
-          Remove
+          {tr('projectSettings.remove')}
         </Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -95,13 +96,11 @@ function ConfirmRemove({
 
   return (
     <ConfirmPanel
-      question={<>Remove <span dir="auto">{project.name}</span>?</>}
+      question={<><Rich text="projectSettings.remove2" values={{ project: project.name }} parts={{ span: <span dir="auto" /> }} /></>}
       description={<>
-        The project is hidden from Shadows, and its code index and links are dropped. Its folder
-        on disk is not touched. Its slug, <code className="font-mono">{project.slug}</code>,
-        stays taken.
+        <Rich text="projectSettings.theProjectIsHiddenFromShadowsAnd" values={{ slug: project.slug }} parts={{ code: <code className="font-mono" /> }} />
       </>}
-      error={remove.error} confirmLabel="Remove project" pending={remove.isPending} pendingLabel="Removing…"
+      error={remove.error} confirmLabel={tr('projectSettings.removeProject')} pending={remove.isPending} pendingLabel={tr('projectSettings.removing')}
       onConfirm={confirm} presentation={{ kind: 'dialog', className: 'grid gap-4' }}
     />
   )

@@ -110,10 +110,7 @@ impl PlannerTurn {
                 .heard_context_digest(&opened.session_id)
                 .await
                 .map_err(|error| error.to_string())?;
-            let planning = planning.filter(|context| {
-                context.sources.iter().any(|s| s.kind == "design_selection")
-                    || heard.as_ref() != Some(&context.digest)
-            });
+            let planning = planning.filter(|context| heard.as_ref() != Some(&context.digest));
             sessions
                 .prepare_turn(&thread_id, &opened, &settings)
                 .await?;

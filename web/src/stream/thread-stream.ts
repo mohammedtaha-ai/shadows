@@ -134,8 +134,9 @@ export class ThreadStream {
   #state: StreamState
   #source: EventSourceLike | null = null
   #timer: ReturnType<typeof setTimeout> | null = null
-  /** A notice of streamed text, waiting for the current task to end. */
+  /** A notice of what changed, waiting to be given, and when it is due. */
   #notice: ReturnType<typeof setTimeout> | null = null
+  #noticeDue = 0
   /** The end of a hidden page's grace, after which the connection is let go. */
   #grace: ReturnType<typeof setTimeout> | null = null
   #failures = 0
@@ -272,14 +273,13 @@ export class ThreadStream {
       this.#set({ connection: 'live', caughtUp: true, problem: null })
       this.#options.onCaughtUp?.(this.#state.lastSeq)
     })
-    // The browser can hand over many buffered deltas in one task, and every
-    // notice re-renders whoever subscribes. The text is kept at once (a
-    // durable listener reads it), but subscribers hear once the task is done.
+    // Every notice re-renders whoever subscribes, and drawing a long reply is not
+    // cheap. What a frame says is kept at once (a durable listener reads it), but
+    // subscribers hear of live progress only now and then.
     on('delta', (data) => {
       const { op, text } = parseDelta(data)
       const streaming = this.#state.streaming
-      this.#state = { ...this.#state, streaming: { ...streaming, [op]: (streaming[op] ?? '') + text } }
-      this.#notifySoon()
+      this.#setSoon({ streaming: { ...streaming, [op]: (streaming[op] ?? '') + text } })
     })
     on('turn-end', (data) => {
       const turnEnd = parseTurnEnd(data)
@@ -291,20 +291,20 @@ export class ThreadStream {
     })
     on('subagent', (data) => {
       const { card } = parseSubagent(data)
-      this.#set({ subagents: { ...this.#state.subagents, [card.id]: card } })
+      this.#setSoon({ subagents: { ...this.#state.subagents, [card.id]: card } })
     })
     on('tool', (data) => {
       const frame = parseTool(data)
-      this.#set({ tools: { ...this.#state.tools, [frame.id]: frame } })
+      this.#setSoon({ tools: { ...this.#state.tools, [frame.id]: frame } })
     })
     on('todos', (data) => {
       const { op, entries } = parseTodos(data)
-      this.#set({ todos: { ...this.#state.todos, [op]: entries } })
+      this.#setSoon({ todos: { ...this.#state.todos, [op]: entries } })
     })
     on('tasks', (data) => this.#set({ tasks: parseTasks(data) }))
     on('meta', (data) => {
       const { op, label } = parseMeta(data)
-      this.#set({ labels: { ...this.#state.labels, [op]: label } })
+      this.#setSoon({ labels: { ...this.#state.labels, [op]: label } })
     })
     on('usage', (data) => this.#options.onNotice?.({ type: 'usage', usage: parseUsage(data) }))
     on('options', (data) => {
@@ -339,7 +339,7 @@ export class ThreadStream {
     // A replay hands over hundreds of events, each in its own task; telling
     // subscribers of each would draw the whole conversation once per event.
     this.#state = { ...this.#state, lastSeq: event.seq }
-    this.#notifySoon()
+    this.#notifyIn(0)
     this.#options.onDurable?.(event)
   }
 
@@ -374,12 +374,24 @@ export class ThreadStream {
     this.#notify()
   }
 
-  #notifySoon(): void {
-    if (this.#notice !== null) return
-    this.#notice = setTimeout(() => this.#notify(), 0)
+  /** Live progress: the longer the reply so far, the further apart its notices. */
+  #setSoon(patch: Partial<StreamState>): void {
+    this.#state = { ...this.#state, ...patch }
+    const longest = Math.max(0, ...Object.values(this.#state.streaming).map(text => text.length))
+    this.#notifyIn(Math.min(250, Math.max(50, longest / 150)))
   }
 
-  /** Also delivers a pending delta notice: the state it announces is this one. */
+  #notifyIn(ms: number): void {
+    const due = Date.now() + ms
+    if (this.#notice !== null) {
+      if (this.#noticeDue <= due) return
+      clearTimeout(this.#notice)
+    }
+    this.#noticeDue = due
+    this.#notice = setTimeout(() => this.#notify(), ms)
+  }
+
+  /** Also delivers a pending notice: the state it announces is this one. */
   #notify(): void {
     if (this.#notice !== null) {
       clearTimeout(this.#notice)

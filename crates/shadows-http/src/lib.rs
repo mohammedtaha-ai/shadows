@@ -11,6 +11,7 @@
 //! `grants.rs` (external agents' MCP grants), `instructions.rs` (a project's
 //! Planner instructions), `code.rs` (the code index: questions, links, settings), `roadmap.rs`
 //! (roadmap proposals),
+//! `environment.rs` (what a project needs to run, and its running commands),
 //! `routes/` (the order route groups mount in, and each group's routes),
 //! `sse.rs` (the replay-then-live stream), `fs.rs` (choosing a project directory),
 //! `openapi.rs` (the document describing all of it), `failure.rs` (the
@@ -21,7 +22,9 @@
 //! of them appear in a domain or application signature; a handler is where
 //! `axum` stops.
 
+mod add_ons;
 mod agreements;
+mod analysis;
 mod attachments;
 mod aylul_agents;
 mod aylul_env;
@@ -30,6 +33,7 @@ mod aylul_person;
 mod aylul_providers;
 mod aylul_threads;
 mod aylul_usage;
+mod branches;
 mod code;
 mod code_record;
 mod conversation;
@@ -37,6 +41,7 @@ mod deadline;
 pub use deadline::DeadlinePool;
 mod design;
 mod entry_pages;
+mod environment;
 mod external_wait;
 mod failure;
 mod fs;
@@ -45,6 +50,8 @@ mod groups;
 mod guard;
 mod harness;
 mod instructions;
+mod intake;
+mod layers;
 mod mockups;
 mod native_extensions;
 mod openapi;
@@ -54,15 +61,20 @@ mod planning_context;
 mod project;
 mod project_state;
 mod queue;
+mod relay;
 mod roadmap;
+mod role_models;
 mod routes;
 mod runs;
 mod runtime;
 mod standards;
+mod structures;
 mod transport;
-pub use runtime::RuntimeIdentity;
+pub use runtime::{DesktopToken, RuntimeIdentity};
+mod speech;
 mod sse;
 mod streams;
+mod terminals;
 mod thread;
 mod tool_calls;
 mod version;
@@ -107,7 +119,9 @@ pub fn router(state: AppState, mcp: Router, pool: DeadlinePool) -> Router {
     let cors = cors(&state.allowed_origins);
     let guard = axum::middleware::from_fn_with_state(state.clone(), guard::refuse_foreign_pages);
     let (routes, _document) = routes().split_for_parts();
+    let relay = relay::router().with_state(state.clone());
     routes
+        .merge(mockups::pages())
         .with_state(state)
         // Innermost: an extractor's plain-text refusal becomes an `ErrorBody`
         // before anything outside adds its headers to it.
@@ -118,6 +132,9 @@ pub fn router(state: AppState, mcp: Router, pool: DeadlinePool) -> Router {
         // `/mcp` is MCP's own transport: its refusals are not
         // `ErrorBody`s, so it joins after that layer and before the guard.
         .merge(mcp)
+        // A provider's API as a session's CLI calls it: Anthropic's errors, and a reply that
+        // streams for as long as the model works.
+        .merge(relay)
         // Inside the CORS layer: a preflight is answered before it gets here,
         // and a refusal sent to an allowed origin still carries the header
         // that lets that client read why.
