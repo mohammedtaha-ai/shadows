@@ -31,6 +31,22 @@ export function readQuestionCard(card: ThreadEntry['card']): QuestionCard | null
   }
 }
 
+const answerText = (card: QuestionCard) => `Answer to "${card.question}": ${card.options[card.chosen ?? -1]}`
+
+/** The questions of `entries` that still wait for the person, oldest first, as Core's waiting list
+ * counts them: not chosen, asked in this conversation, and with no later message of the person's
+ * except clicks on other questions. */
+export function openQuestions(entries: readonly ThreadEntry[]): ThreadEntry[] {
+  const cards = new Map(entries.flatMap(entry => {
+    const card = entry.kind === 'PersonQuestion' ? readQuestionCard(entry.card) : null
+    return card === null ? [] : [[entry, card] as const]
+  }))
+  const clicks = new Set([...cards.values()].filter(card => card.chosen !== null).map(answerText))
+  const last = entries.findLast(entry => entry.kind === 'UserMessage' && entry.author.kind === 'User' && !clicks.has(entry.body))
+  return [...cards].filter(([entry, card]) => card.chosen === null && entry.ordinal > (last?.ordinal ?? -1) &&
+    (card.threadId === null || card.threadId === entry.thread_id)).map(([entry]) => entry)
+}
+
 /** The person's click on option `option`: their message to the Planner. A second answer is refused as a conflict. */
 export function answerQuestion(
   threadId: string,

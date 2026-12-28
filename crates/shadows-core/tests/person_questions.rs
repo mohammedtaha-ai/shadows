@@ -199,6 +199,8 @@ async fn an_answer_reaches_the_planner_as_the_persons_message() {
     let first = w.send(&w.thread, "t1", "hello").await;
     w.settled(&first).await;
     let id = w.ask(&w.thread).await;
+    // Asked with it: the click on the first leaves this one open.
+    w.ask(&w.thread).await;
     let asks = || async {
         let waiting = w.core.project_state().waiting(&w.project).await.unwrap();
         (waiting.work.into_iter())
@@ -208,7 +210,7 @@ async fn an_answer_reaches_the_planner_as_the_persons_message() {
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(asks().await, ["Which database?"]);
+    assert_eq!(asks().await.len(), 2);
     let answered = w.core.turns().answer("a1".into(), &w.thread, &id, 1).await;
     let Ok(Queued::Started { operation_id }) = answered else {
         panic!("an idle thread starts the answer: {answered:?}");
@@ -227,11 +229,8 @@ async fn an_answer_reaches_the_planner_as_the_persons_message() {
             && e.operation_id.as_deref() == Some(operation_id.as_str())
     }));
 
-    assert!(asks().await.is_empty());
-
     // Answered in the person's own words, it asks no more.
-    w.ask(&w.thread).await;
-    assert_eq!(asks().await.len(), 1);
+    assert_eq!(asks().await, ["Which database?"]);
     let typed = w.send(&w.thread, "typed", "Neither, use files").await;
     w.settled(&typed).await;
     assert!(asks().await.is_empty());

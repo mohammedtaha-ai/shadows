@@ -369,6 +369,7 @@ async fn quiet_is_checked_again_under_the_lock() {
     let slow = cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
     let (f, id, _, _) = candidate(vec![slow.clone()]).await;
     let (other, _) = second_candidate(&f, slow, false).await;
+    prepare_planner(&f).await;
     f.core.runs().recover().await.unwrap();
     started(&f, &id).await;
     f.core.runs().recover().await.unwrap();
