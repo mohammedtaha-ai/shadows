@@ -17,7 +17,7 @@ async fn the_version_route_answers_without_a_desktop_runtime() {
     assert_eq!(
         version["protocols"],
         json!({
-            "api": [4],
+            "api": [5],
             "events": [1],
             "streams": [2],
             "entry_pages": [1],

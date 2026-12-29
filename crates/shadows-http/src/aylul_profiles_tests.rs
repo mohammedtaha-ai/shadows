@@ -460,12 +460,17 @@ async fn usage_route_is_read_only() {
     let (status, r) = call(
         &w,
         "GET",
-        "/api/aylul/usage?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z",
+        "/api/aylul/usage?from=2026-12-28T21:00:00Z&to=2026-12-29T21:00:00Z&time_zone=Asia/Riyadh",
         Value::Null,
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(r, json!({"by_provider":[],"by_model":[]}));
+    let nothing = json!({"turns":0,"turns_without_tokens":0,"tokens_in":0,"cache_read":0,
+        "cache_write":0,"tokens_out":0,"cost":null});
+    assert_eq!(
+        r,
+        json!({"totals":nothing,"days":[{"date":"2026-12-29","totals":nothing}],"agents":[]})
+    );
     assert_eq!(
         serde_json::to_value(w.core.person().person().await.unwrap()).unwrap(),
         serde_json::to_value(p).unwrap()
@@ -473,6 +478,7 @@ async fn usage_route_is_read_only() {
     for path in [
         "/api/aylul/usage",
         "/api/aylul/usage?from=bad&to=bad",
+        "/api/aylul/usage?from=2000-01-01T00:00:00Z&to=2000-01-02T00:00:00Z&time_zone=Mars/Base",
         "/api/aylul/usage?from=2100-01-01T00:00:00Z&to=2000-01-01T00:00:00Z",
     ] {
         assert_eq!(call(&w, "GET", path, Value::Null).await.0, 400);

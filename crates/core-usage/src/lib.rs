@@ -1,14 +1,16 @@
 //! Measured AYLUL usage: what each finished invocation consumed, and reports over a period.
 mod model;
+mod prices;
 mod report;
 mod store;
 
 pub use model::UsageRecord;
-pub use model::{ModelUsage, ProviderUsage, UsageReport};
+pub use model::{UsageAgent, UsageAgentModel, UsageCost, UsageDay, UsageReport, UsageTotals};
 
 mod error;
 use core_db::{Storage, StorageError};
 pub use error::UsageError;
+use jiff::tz::TimeZone;
 use sqlx::SqliteConnection;
 use std::sync::Arc;
 use store::UsageStore;
@@ -25,15 +27,25 @@ impl Usage {
         }
     }
 
-    /// Aggregates the measurements recorded in the half-open period `[from, to)`.
-    pub async fn usage(&self, from: &str, to: &str) -> Result<UsageReport, UsageError> {
+    /// Aggregates the measurements recorded in the half-open period `[from, to)`, its days
+    /// by the midnights of `time_zone`, an IANA name; UTC when absent.
+    pub async fn usage(
+        &self,
+        from: &str,
+        to: &str,
+        time_zone: Option<&str>,
+    ) -> Result<UsageReport, UsageError> {
         let invalid = || UsageError::InvalidPeriod;
         let from = OffsetDateTime::parse(from, &Rfc3339).map_err(|_| invalid())?;
         let to = OffsetDateTime::parse(to, &Rfc3339).map_err(|_| invalid())?;
         if from >= to {
             return Err(invalid());
         }
-        let mut report = report::Accumulator::new(from, to);
+        let zone = match time_zone {
+            Some(name) => TimeZone::get(name).map_err(|_| UsageError::UnknownTimeZone)?,
+            None => TimeZone::UTC,
+        };
+        let mut report = report::Accumulator::new(from, to, zone)?;
         self.store
             .for_each_candidate(from, to, |row| report.push(row))
             .await?;
@@ -53,7 +65,7 @@ impl Usage {
         UsageStore::insert_in(conn, &record, ts).await
     }
 
-    /// The one pricing rule: only Anthropic's finite, non-negative USD cost is trusted.
+    /// Which reported cost is trusted: only Anthropic's finite, non-negative USD cost is trusted.
     fn trusted_cost(preset: Option<&str>, currency: Option<&str>, amount: f64) -> Option<f64> {
         (preset == Some("anthropic")
             && currency == Some("USD")

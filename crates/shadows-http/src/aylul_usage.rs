@@ -10,6 +10,8 @@ use axum::{
 pub(super) struct UsagePeriod {
     from: String,
     to: String,
+    /// The IANA name of the zone whose midnights part the days; UTC when absent.
+    time_zone: Option<String>,
 }
 
 #[utoipa::path(get, path="/api/aylul/usage", tag="aylul", params(UsagePeriod),
@@ -19,5 +21,7 @@ pub(super) async fn usage(
     State(s): State<AppState>,
     Query(q): Query<UsagePeriod>,
 ) -> Result<Json<shadows_core::UsageReport>, Failure> {
-    Ok(Json(s.core.usage().usage(&q.from, &q.to).await?))
+    let usage = s.core.usage();
+    let report = usage.usage(&q.from, &q.to, q.time_zone.as_deref());
+    Ok(Json(report.await?))
 }

@@ -145,7 +145,9 @@ pub use core_turns::{
     Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
     Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
-pub use core_usage::{ModelUsage, ProviderUsage, Usage, UsageReport};
+pub use core_usage::{
+    Usage, UsageAgent, UsageAgentModel, UsageCost, UsageDay, UsageReport, UsageTotals,
+};
 pub use error::{CoreError, ErrorCode};
 // `Harness`'s session methods answer `shadows-agent`'s `SessionChoices`, which
 // `shadows-http` serializes. Re-exported so no adapter depends on

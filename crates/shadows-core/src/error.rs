@@ -369,6 +369,9 @@ impl From<core_usage::UsageError> for CoreError {
             core_usage::UsageError::InvalidPeriod => {
                 Self::ProfileInvalid("invalid usage period".into())
             }
+            core_usage::UsageError::UnknownTimeZone => {
+                Self::ProfileInvalid("unknown time zone".into())
+            }
             core_usage::UsageError::Storage(error) => Self::Storage(error),
         }
     }

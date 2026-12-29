@@ -38,7 +38,7 @@ at `627a0e94`.
 
 ### B-343 · Usage by day and by assistant, with an estimated cost
 
-- Status: todo. Design approved by Mohammed on 2026-12-30. F-211 (`docs/frontend/stages.md`) shows it.
+- Status: done. Design approved by Mohammed on 2026-12-30. F-211 (`docs/frontend/stages.md`) shows it.
 - Goal: `GET /api/aylul/usage` answers how much was used, when, and by which assistant.
 - Where: `crates/core-usage` (owner), `crates/shadows-http/src/aylul_usage.rs`. No migration: every figure is in `aylul_usage` already.
 - Request: `from`, `to` as today, and an optional `time_zone`, an IANA name, UTC when absent. An unknown name is refused as an invalid period is. `jiff` is in the workspace already.

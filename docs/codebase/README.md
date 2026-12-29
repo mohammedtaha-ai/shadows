@@ -112,6 +112,7 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/src/store/` | extension configuration SQL | `crates/core-extensions/contract.yaml` |
 | `crates/core-usage/src/` | measured AYLUL usage | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/model.rs` | usage report shapes | `crates/core-usage/contract.yaml` |
+| `crates/core-usage/src/prices.rs` | Anthropic's list prices and the cost estimate | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/report.rs` | historical usage aggregation | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/store/` | usage row SQL | `crates/core-usage/contract.yaml` |
 | `crates/core-person/src/` | the local person record | `crates/core-person/contract.yaml` |

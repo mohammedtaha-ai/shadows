@@ -1,8 +1,10 @@
 # Database infrastructure: core-db; domain rules and private stores remain here.
 # Owns measured AYLUL usage: the one row each finished invocation records, and
-# reports over a period. It owns the one pricing rule (only Anthropic's finite,
-# non-negative USD cost is trusted), applied when a row is recorded and again when a
-# report reads historical rows; the store holds no pricing.
+# reports over a period. It owns the one cost rule. A reported cost is trusted only when
+# it is Anthropic's, finite, non-negative and in USD, checked when a row is recorded and
+# again when a report reads it. A turn of the anthropic preset without one is estimated
+# from its counters and the price list in prices.rs when a report is read; an estimate is
+# never stored, and a model that is not in the list has no price.
 # Reports group immutable snapshots, never a join on mutable provider rows.
 name: usage
 version: 1
@@ -10,9 +12,10 @@ status: current
 source: crates/core-usage/src
 
 modules:
-  lib.rs: period validation, recording and the pricing rule
+  lib.rs: period validation, recording and which reported cost is trusted
   error.rs: usage refusals
   model.rs: usage report shapes
+  prices.rs: Anthropic's list prices, with their date and source, and the estimate
   report.rs: historical usage aggregation
   store/mod.rs: usage SQL
 
@@ -24,23 +27,24 @@ shapes:
   UsageStore:
     storage: Arc<Storage> # Private to usage; shares the existing pool.
   UsageRecord:
-    cost: The reported amount and currency, before the pricing rule
+    cost: The reported amount and currency, before the cost rule
   UsageRow:
     note: One stored measurement as a report reads it
   Totals:
-    cost: Null once any included row lacks a trusted cost
+    note: The running sums of one group; served as UsageTotals
   UsageReport:
-    note: Provider and model groups from immutable snapshots
-  ProviderUsage:
-    cost: Null unless every included row has trusted cost
-  ModelUsage:
-    note: Grouped by provider slug and model
+    note: Totals, every local day of the period, and the assistants, from immutable snapshots
+  UsageAgentModel:
+    note: Grouped by provider slug and model inside one assistant
+  UsageCost:
+    note: Null when no turn in the group has a price; else says whether an estimate is in it and how many turns are not. A turn without tokens is not counted as unpriced.
 
 functions:
   new: "(storage: Arc<Storage>) -> Usage"
-  usage: Validate a half-open RFC3339 period and aggregate historical measurements.
+  usage: Validate a half-open RFC3339 period and an optional IANA zone (UTC when absent), and aggregate historical measurements.
   record_in: public owner boundary; record one finished invocation's counters in the caller's write, keeping only a trusted cost.
-  trusted_cost: private; the one pricing rule.
+  trusted_cost: private; whether a reported cost is trusted.
+  estimate: private; the list price of a turn on Anthropic's own service.
   Accumulator: private; fold rows one at a time as the store reads them, keep those exactly inside the period, then group them with stable ordering.
   for_each_candidate: private store read; hand each candidate row to the report as SQLite returns it, stopping at the first error.
 
@@ -51,9 +55,11 @@ shared_in_transaction:
   record_in: Turns records terminal counters in the same transaction as operation completion.
 
 obligations:
-  - rule: Input totals include cache reads and writes once; context counters are never summed.
+  - rule: Fresh input, cache reads and cache writes are separate totals, each counted once; context counters are never summed.
     tested_by: [usage_counts_cache_once]
-  - rule: Periods are exact half-open UTC intervals with stable group ordering and historical metadata.
-    tested_by: [usage_periods_group_and_sort, usage_snapshot_survives_provider_changes]
-  - rule: Only Anthropic trusted per-turn costs are reported; partial groups have null cost.
-    tested_by: [usage_costs_require_trusted_turn_delta]
+  - rule: Periods are exact half-open intervals with stable group ordering and historical metadata.
+    tested_by: [reports_keep_exact_endpoints_cache_counts_and_historical_metadata, assistants_and_their_models_come_with_the_most_tokens_first, usage_snapshot_survives_provider_changes]
+  - rule: Days follow the zone's own midnights, and an empty day is listed.
+    tested_by: [days_follow_local_midnights_across_a_clock_change_and_empty_ones_stay]
+  - rule: A trusted reported cost wins over an estimate; a price is never guessed, and a group says how many turns have none.
+    tested_by: [usage_costs_require_trusted_turn_delta, a_turn_without_a_reported_cost_is_estimated_from_the_price_list, a_price_is_never_guessed_and_a_turn_without_tokens_needs_none]
