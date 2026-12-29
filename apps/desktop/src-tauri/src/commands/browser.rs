@@ -1,15 +1,15 @@
 //! The browser pane's commands. Only the main page has them; a page in the pane has none.
-use crate::browser::{Act, MarkChange, Picture, Place, View};
+use crate::browser::{Act, Browser, MarkChange, Picture, Place, View};
 use std::{collections::HashMap, sync::Arc};
 use tauri::Manager;
 
 type Desktop<'a> = tauri::State<'a, Arc<crate::app::DesktopApp>>;
 
-fn main_only(webview: &tauri::Webview) -> Result<(), String> {
+fn owned(webview: &tauri::Webview, desktop: &Desktop<'_>) -> Result<Arc<Browser>, String> {
     if webview.label() != "main" {
         return Err("main_required".into());
     }
-    Ok(())
+    Ok(desktop.browser().clone())
 }
 
 #[tauri::command]
@@ -18,14 +18,12 @@ pub async fn browser_open(
     desktop: Desktop<'_>,
     url: String,
 ) -> Result<View, String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     browser.open(webview.app_handle(), &url).await
 }
 #[tauri::command]
 pub async fn browser_state(webview: tauri::Webview, desktop: Desktop<'_>) -> Result<View, String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     Ok(browser.read(webview.app_handle()).await)
 }
 #[tauri::command]
@@ -35,8 +33,7 @@ pub async fn browser_navigate(
     tab: u32,
     url: String,
 ) -> Result<(), String> {
-    main_only(&webview)?;
-    desktop.browser().navigate(webview.app_handle(), tab, &url)
+    owned(&webview, &desktop)?.navigate(webview.app_handle(), tab, &url)
 }
 #[tauri::command]
 pub async fn browser_act(
@@ -45,8 +42,7 @@ pub async fn browser_act(
     tab: u32,
     act: Act,
 ) -> Result<(), String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     browser.act(webview.app_handle(), tab, act).await
 }
 #[tauri::command]
@@ -55,8 +51,7 @@ pub async fn browser_place(
     desktop: Desktop<'_>,
     place: Option<Place>,
 ) -> Result<(), String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     browser.place(webview.app_handle(), place).await;
     Ok(())
 }
@@ -66,8 +61,7 @@ pub async fn browser_picture(
     desktop: Desktop<'_>,
     tab: u32,
 ) -> Result<Picture, String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     browser.picture(webview.app_handle(), tab).await
 }
 /// Starts marking the page. `theme` is the shell's own colours, `next` the first number.
@@ -79,8 +73,7 @@ pub async fn browser_mark(
     theme: HashMap<String, String>,
     next: u32,
 ) -> Result<(), String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     browser.mark(webview.app_handle(), tab, theme, next).await
 }
 #[tauri::command]
@@ -90,8 +83,7 @@ pub async fn browser_mark_change(
     tab: u32,
     change: MarkChange,
 ) -> Result<(), String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     let app = webview.app_handle();
     browser.change_marks(app, tab, change).await
 }
@@ -102,7 +94,6 @@ pub async fn browser_mark_picture(
     tab: u32,
     last: bool,
 ) -> Result<Picture, String> {
-    main_only(&webview)?;
-    let browser = desktop.browser().clone();
+    let browser = owned(&webview, &desktop)?;
     browser.marks_picture(webview.app_handle(), tab, last).await
 }

@@ -5,7 +5,7 @@ use crate::{AttemptId, RunsError};
 use core_db::{Actor, JournalEntry, Storage, Tx};
 use core_grants::GrantId;
 use core_plans::{Plan, PlanId, Plans, TaskCheck, TaskContext, WorkflowId};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct Batch {
@@ -47,22 +47,12 @@ pub(crate) struct ResultRow {
     pub check_id: String,
     pub run_json: String,
     pub outcome: Option<String>,
-    pub proved_nothing: Option<bool>,
     pub exit_code: Option<i32>,
     pub head: Option<String>,
     pub output: Option<String>,
     pub truncated: bool,
     pub started_at: Option<String>,
     pub finished_at: Option<String>,
-    pub basis_json: Option<String>,
-}
-
-/// What a recheck must know of the project's done tasks that other services hold.
-pub struct DoneTasks {
-    /// Every plan of the project, so the recheck can tell which versions are superseded.
-    pub plans: Vec<PlanId>,
-    /// The workspaces whose results the project's own folder does not hold.
-    pub outside: Vec<String>,
 }
 
 /// What began a recheck batch.
@@ -71,6 +61,8 @@ pub(crate) enum RecheckCause {
     Mark(u32),
     /// The person (both none), a Planner's thread or an external agent's grant asked for it.
     Asked(Option<core_threads::ThreadId>, Option<GrantId>),
+    /// The plan's branch took in its base's newest commits.
+    Branch,
 }
 
 /// Journals `kind` (RecheckStarted or RecheckFinished) for batch `id`, identifiers only.
@@ -113,9 +105,31 @@ impl RunsStore {
         &self,
         command: core_db::CommandContext,
         plan: Plan,
-        done: DoneTasks,
+        plans: Vec<PlanId>,
         asker: Option<core_threads::ThreadId>,
         asker_grant: Option<GrantId>,
+    ) -> Result<(Option<String>, bool), RunsError> {
+        let cause = RecheckCause::Asked(asker, asker_grant);
+        self.begin_recheck(command, plan, plans, cause).await
+    }
+
+    /// `ask_recheck` for a branch that took in its base.
+    pub async fn recheck_place(
+        &self,
+        command: core_db::CommandContext,
+        plan: Plan,
+        plans: Vec<PlanId>,
+    ) -> Result<(Option<String>, bool), RunsError> {
+        self.begin_recheck(command, plan, plans, RecheckCause::Branch)
+            .await
+    }
+
+    async fn begin_recheck(
+        &self,
+        command: core_db::CommandContext,
+        plan: Plan,
+        plans: Vec<PlanId>,
+        cause: RecheckCause,
     ) -> Result<(Option<String>, bool), RunsError> {
         const SCOPE: &str = "run.recheck";
         self.storage
@@ -132,14 +146,9 @@ impl RunsStore {
                     if let Some(recorded) = seen {
                         return Ok((Some(recorded).filter(|id| !id.is_empty()), false));
                     }
-                    let id = Self::begin_recheck_in(
-                        conn,
-                        &plan,
-                        &done,
-                        RecheckCause::Asked(asker, asker_grant),
-                        &command.command_id,
-                    )
-                    .await?;
+                    let id =
+                        Self::begin_recheck_in(conn, &plan, &plans, cause, &command.command_id)
+                            .await?;
                     let target = id.clone().unwrap_or_default();
                     let ts = Storage::now();
                     core_db::CommandContext::record_command(
@@ -161,18 +170,18 @@ impl RunsStore {
     pub(super) async fn begin_recheck_in(
         conn: &mut Tx,
         plan: &Plan,
-        done: &DoneTasks,
+        plans: &[PlanId],
         cause: RecheckCause,
         command: &str,
     ) -> Result<Option<String>, RunsError> {
         let (cause_task, asked, asker, asker_grant) = match cause {
             RecheckCause::Mark(task) => (Some(task), false, None, None),
             RecheckCause::Asked(asker, grant) => (None, true, asker, grant),
+            RecheckCause::Branch => (None, false, None, None),
         };
-        let superseded = Self::superseded_in(conn, &done.plans).await?;
+        let superseded = Self::superseded_in(conn, plans).await?;
         // Every done task of the project, in any plan and version: a done task is in the
         // project when one of its attempts ran there, and one with no attempt has no checks.
-        // One whose accepted result waits outside the project's folder is left out below.
         let marks: Vec<(String, i64, u32, Option<String>)> = sqlx::query_as(
             "SELECT m.workflow_id,m.version,m.task,m.judged_attempt_id FROM run_task_marks m
              WHERE m.done=1 AND EXISTS (SELECT 1 FROM run_attempts a
@@ -207,14 +216,6 @@ impl RunsStore {
             let Some(attempt) = attempt else {
                 continue;
             };
-            let apart: Option<String> =
-                sqlx::query_scalar("SELECT workspace_id FROM run_attempts WHERE id=?")
-                    .bind(&attempt)
-                    .fetch_one(&mut *conn)
-                    .await?;
-            if apart.is_some_and(|id| done.outside.contains(&id)) {
-                continue;
-            }
             let json: Option<String> = sqlx::query_scalar(
                 "SELECT context_json FROM run_attempt_context WHERE attempt_id=?",
             )
@@ -251,7 +252,10 @@ impl RunsStore {
                 if contract_row {
                     let check = TaskCheck {
                         id: CONTRACT_CHECK.into(),
-                        ..TaskCheck::default()
+                        run: vec![],
+                        folder: None,
+                        timeout_secs: None,
+                        proves: vec![],
                     };
                     pending.push((attempt.clone(), workflow.clone(), version, task, own, check));
                 }
@@ -300,6 +304,76 @@ impl RunsStore {
         Ok(Some(id))
     }
 
+    /// The plan batch `id` was begun for.
+    pub async fn recheck_plan(&self, id: &str) -> Result<PlanId, RunsError> {
+        let plan: String = sqlx::query_scalar("SELECT plan_id FROM run_rechecks WHERE id=?")
+            .bind(id)
+            .fetch_one(self.storage.reader())
+            .await?;
+        Ok(PlanId::from_recorded(plan))
+    }
+
+    /// The newest batch of the place's plan since it was opened: whether it ended, and how many
+    /// of its checks did not pass. A contract that could not be read judges nothing.
+    pub(crate) async fn plan_recheck(
+        &self,
+        place: &super::places::Place,
+    ) -> Result<Option<(bool, u32)>, RunsError> {
+        Ok(sqlx::query_as(
+            "SELECT b.finished_at IS NOT NULL,
+               (SELECT COUNT(*) FROM run_recheck_results r WHERE r.recheck_id=b.id
+                  AND COALESCE(r.outcome,'') <> 'passed'
+                  AND NOT (r.check_id='contract' AND COALESCE(r.outcome,'') = 'not_run'))
+             FROM run_rechecks b WHERE b.plan_id=? AND b.created_at>=?
+             ORDER BY b.created_at DESC, b.id DESC LIMIT 1",
+        )
+        .bind(&place.plan_id)
+        .bind(&place.created_at)
+        .fetch_optional(self.storage.reader())
+        .await?)
+    }
+
+    /// Whether the plan's newest batch ran at `head`.
+    pub(crate) async fn rechecked_at(
+        &self,
+        place: &super::places::Place,
+        head: &str,
+    ) -> Result<bool, RunsError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM run_recheck_results WHERE head=? AND recheck_id=
+               (SELECT id FROM run_rechecks WHERE plan_id=? AND finished_at IS NOT NULL
+                ORDER BY created_at DESC, id DESC LIMIT 1))",
+        )
+        .bind(head)
+        .bind(&place.plan_id)
+        .fetch_one(self.storage.reader())
+        .await?)
+    }
+
+    /// Takes the rows of `attempts` off batch `id`.
+    pub async fn drop_recheck_rows(
+        &self,
+        id: &str,
+        attempts: Vec<String>,
+    ) -> Result<(), RunsError> {
+        let (id, attempts) = (id.to_string(), serde_json::to_string(&attempts)?);
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "DELETE FROM run_recheck_results WHERE recheck_id=? AND finished_at IS NULL
+                         AND attempt_id IN (SELECT value FROM json_each(?))",
+                    )
+                    .bind(id)
+                    .bind(attempts)
+                    .execute(&mut *conn)
+                    .await?;
+                    Ok(())
+                })
+            })
+            .await
+    }
+
     pub async fn recheck_batch(&self, id: &str) -> Result<Batch, RunsError> {
         Ok(sqlx::query_as(
             "SELECT id,project_id,cause_workflow_id,cause_version,cause_task,asked,
@@ -339,20 +413,18 @@ impl RunsStore {
         else {
             return Ok(None);
         };
-        let counts: Vec<(Option<String>, bool, u32)> = sqlx::query_as(
-            "SELECT CASE WHEN finished_at IS NULL THEN NULL ELSE outcome END AS o,
-                    outcome IS 'passed' AND proved_nothing IS 1 AS idle,COUNT(*)
-             FROM run_recheck_results WHERE recheck_id=? GROUP BY o,idle ORDER BY o,idle",
+        let counts: Vec<(Option<String>, u32)> = sqlx::query_as(
+            "SELECT CASE WHEN finished_at IS NULL THEN NULL ELSE outcome END AS o,COUNT(*)
+             FROM run_recheck_results WHERE recheck_id=? GROUP BY o ORDER BY o",
         )
         .bind(&batch.id)
         .fetch_all(&mut *read)
         .await?;
         read.commit().await?;
         let mut total = crate::RecheckCounts::default();
-        for (outcome, idle, n) in counts {
+        for (outcome, n) in counts {
             let slot = match outcome.as_deref() {
                 None => &mut total.unfinished,
-                Some("passed") if idle => &mut total.proved_nothing,
                 Some("passed") => &mut total.passed,
                 Some("failed") => &mut total.failed,
                 Some("timed_out") => &mut total.timed_out,
@@ -366,9 +438,8 @@ impl RunsStore {
 
     pub async fn recheck_rows(&self, id: &str) -> Result<Vec<ResultRow>, RunsError> {
         Ok(sqlx::query_as(
-            "SELECT attempt_id,workflow_id,version,task,check_id,run_json,outcome,proved_nothing,
-             exit_code,head,output,truncated,started_at,finished_at,basis_json
-             FROM run_recheck_results
+            "SELECT attempt_id,workflow_id,version,task,check_id,run_json,outcome,exit_code,
+             head,output,truncated,started_at,finished_at FROM run_recheck_results
              WHERE recheck_id=? ORDER BY workflow_id,version,task,ordinal,attempt_id",
         )
         .bind(id)
@@ -485,7 +556,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_recheck_results SET outcome=?,exit_code=?,head=?,output=?,
-                truncated=?,foreign_leftovers=?,proved_nothing=?,basis_json=?,finished_at=?
+                truncated=?,foreign_leftovers=?,finished_at=?
                 WHERE recheck_id=? AND attempt_id=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -494,8 +565,6 @@ impl RunsStore {
                     .bind(result.output)
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
-                    .bind(result.proved_nothing)
-                    .bind(crate::Basis::written(result.basis.as_ref())?)
                     .bind(Storage::now())
                     .bind(batch)
                     .bind(attempt.as_str())
@@ -554,16 +623,6 @@ impl RunsStore {
         notice: Option<String>,
     ) -> Result<(), RunsError> {
         let at = Storage::now();
-        let tasks: Vec<(String, String, i64, u32)> = sqlx::query_as(
-            "SELECT DISTINCT b.project_id,r.workflow_id,r.version,r.task
-             FROM run_recheck_results r JOIN run_rechecks b ON b.id=r.recheck_id
-             WHERE r.recheck_id=? ORDER BY r.workflow_id,r.version,r.task",
-        )
-        .bind(id)
-        .fetch_all(&mut *conn)
-        .await?;
-        let versions: BTreeSet<&str> = tasks.iter().map(|(_, id, ..)| id.as_str()).collect();
-        let before = Self::no_longer_held_in(conn, &versions).await?;
         let moved = sqlx::query(
             "UPDATE run_rechecks SET finished_at=?,notice_json=?
              WHERE id=? AND finished_at IS NULL",
@@ -576,52 +635,8 @@ impl RunsStore {
         .rows_affected();
         if moved > 0 {
             recheck_event_in(conn, "RecheckFinished", id, &at).await?;
-            let now = Self::no_longer_held_in(conn, &versions).await?;
-            for (project, workflow, version, task) in &tasks {
-                let key = (WorkflowId::from_recorded(workflow.clone()), *task);
-                if before.contains(&key) != now.contains(&key) {
-                    let project = core_projects::ProjectId::from_recorded(project.clone());
-                    let actor = Actor::system();
-                    super::mark_progress_in(conn, &project, &key.0, *version, *task, actor, &at)
-                        .await?;
-                }
-            }
         }
         Ok(())
-    }
-
-    /// Of the tasks of `versions` marked done there, those with a check that did not pass in
-    /// their project's newest recheck that ran to its end, and that nobody marked again since.
-    /// A `contract` check that could not run says nothing against a task.
-    pub(super) async fn no_longer_held_in(
-        conn: &mut Tx,
-        versions: &BTreeSet<&str>,
-    ) -> Result<HashSet<(WorkflowId, u32)>, RunsError> {
-        if versions.is_empty() {
-            return Ok(HashSet::new());
-        }
-        let rows: Vec<(String, u32)> = sqlx::query_as(
-            "SELECT DISTINCT m.workflow_id,m.task FROM run_task_marks m
-             JOIN run_recheck_results r ON r.workflow_id=m.workflow_id AND r.version=m.version
-              AND r.task=m.task
-             JOIN run_rechecks b ON b.id=r.recheck_id
-             WHERE m.workflow_id IN (SELECT value FROM json_each(?)) AND m.done=1
-              AND m.done_at<=b.created_at
-              AND r.outcome<>'passed' AND NOT (r.check_id=? AND r.outcome='not_run')
-              AND b.id=(SELECT n.id FROM run_rechecks n
-                WHERE n.project_id=b.project_id AND n.finished_at IS NOT NULL
-                 AND NOT EXISTS (SELECT 1 FROM run_recheck_results x
-                                 WHERE x.recheck_id=n.id AND x.started_at IS NULL)
-                ORDER BY n.created_at DESC,n.id DESC LIMIT 1)
-             ORDER BY m.workflow_id,m.task",
-        )
-        .bind(serde_json::to_string(versions)?)
-        .bind(CONTRACT_CHECK)
-        .fetch_all(conn)
-        .await?;
-        Ok((rows.into_iter())
-            .map(|(workflow, task)| (WorkflowId::from_recorded(workflow), task))
-            .collect())
     }
 
     pub async fn recheck_sent(&self, id: &str) -> Result<(), RunsError> {

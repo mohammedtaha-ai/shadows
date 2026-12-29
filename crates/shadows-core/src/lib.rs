@@ -2,7 +2,6 @@ mod app;
 pub use core_extensions::{AccessChange, AccessEdit, AccessSaved, NativeAccess, SavedGrant};
 pub use core_extensions::{ChangeState, NativeChange, NativeReceipt};
 pub use core_extensions::{CodexPluginSwitch, LeftOut, NativeOpening};
-pub use core_extensions::{ItemTrial, NotRun, Trial, TrialFile, Tried, TriedState};
 pub use core_extensions::{NativeAction, NativeDetail, NativeRole};
 pub use core_extensions::{
     NativeCli, NativeFilter, NativeItem, NativeOrder, NativePage, NativeProfiles, NativeStatus,
@@ -10,6 +9,9 @@ pub use core_extensions::{
 };
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
+pub use core_runs::{
+    Branch, BranchAct, BranchChange, PlanBranch, PlanChoices, ProjectBranches, ProjectBranching,
+};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
 pub use core_runs::{LiveAttempt, ProjectExecution};
@@ -24,6 +26,7 @@ pub use core_turns::{
     DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
 };
 mod error;
+mod live;
 pub use core_project_lifecycle::ProjectLifecycle;
 #[cfg(feature = "test-support")]
 pub mod testing;
@@ -42,8 +45,7 @@ pub use codebase::{
 };
 // `StorageError`, `StartError` and `DirectoryError` are what `CoreError`
 // carries, which each adapter maps.
-pub use core_agents::{Agent, AgentInput, AgentWorkspace, Agents, AgentsError};
-pub use core_agents::{AgentMemory, NoteOutcome, ReadableProjects};
+pub use core_agents::{Agent, AgentEngine, AgentInput, AgentWorkspace, Agents, AgentsError};
 pub use core_db::Actor;
 pub use core_db::StorageError;
 #[cfg(feature = "test-support")]
@@ -51,9 +53,9 @@ pub use core_design::ElementSeed;
 pub use core_design::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
     AgreementVersion, AgreementWriter, ContractHead, Design, DesignAnchor, DesignChange,
-    DesignRevision, KindNeed, LayerNeed, MapAction, MapNeeds, MapProposal, MapPropose, Outcome,
-    OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer, PartPage,
-    PartWaiver, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent, VisionField,
+    DesignRevision, KindNeed, LayerNeed, MapAction, MapMisfit, MapNeeds, MapProposal, MapPropose,
+    Outcome, OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer,
+    PartPage, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent, VisionField,
     VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
@@ -91,24 +93,18 @@ pub use core_extensions::{
 };
 pub use core_grants::{ExternalConnection, ExternalConnectionId, IssuedExternalConnection};
 pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
-pub use core_harness::AssistantTold;
 pub use core_harness::{
     AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget,
     GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,
-    OpenSession, PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
+    OpenSession, PermissionAnswer, PermissionOption, RELAY_PATH, RememberedSettings, Role,
+    RoleModel, RoleModels, WaitingPermission, model_name, provider_model_id, split_provider_model,
 };
-pub use core_harness::{
-    PermissionAllows, PermissionScope, StandingPermission, StandingPermissions, UnreadPermissions,
-    Withdraw,
-};
-pub use core_harness::{SignIn, SignInState, SignedInAccount};
 pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
     Address, Group, GroupId, Member, Message, MessageKind, MessagesError, Speaker,
 };
 pub use core_operations::{
-    OperationId, OperationRecord, Operations, OperationsError, ReconcileReport, StopCause,
-    Transition,
+    OperationId, OperationRecord, Operations, OperationsError, ReconcileReport, Transition,
 };
 pub use core_person::{Person, PersonPatch, PersonSettings, Theme};
 pub use core_plans::UiSignal;
@@ -130,29 +126,26 @@ pub use core_projects::{
 };
 pub use core_providers::{
     ListedModel, PresetRegion, Provider, ProviderInput, ProviderModel, ProviderModelInput,
-    ProviderPreset, ProviderTest, ProviderTestOutcome, Providers, SavedProviderTest, TestRefusal,
+    ProviderPreset, ProviderTest, ProviderTestOutcome, Providers, RelayRequest, SavedProviderTest,
+    TestRefusal,
 };
 pub use core_runtime::{RuntimeInstanceId, StopKind};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};
 pub use core_speech::{
-    MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice, SpeechError, SpeechLanguage,
-    SpeechProvider, SpeechProviderId, SpeechProviderInput, SpeechService, SpeechTest,
+    LiveBriefing, LiveCall, LiveVoice, MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice,
+    SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId, SpeechProviderInput,
+    SpeechService, SpeechTest,
 };
 pub use core_threads::{
-    Attachment, AttachmentId, AttachmentRef, DesignOfferId, DesignScreenRef, DesignSessionOffer,
-    EntryRef, MAX_IMAGE_BYTES, OperationRef, PlanningThread, TaskRef, ThreadEntry, ThreadEntryId,
-    ThreadEntryKind, ThreadId, Threads, WorkflowRef,
+    Attachment, AttachmentId, AttachmentRef, CallSpeaker, DesignOfferId, DesignScreenRef,
+    DesignSessionOffer, EntryRef, MAX_IMAGE_BYTES, OperationRef, PlanningThread, TaskRef,
+    ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, Threads, WorkflowRef,
 };
 pub use core_turns::{
-    Asked, BegunBy, ChangeNoted, ChangeNoter, InvocationView, Notice, Operation, QuestionId,
-    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
+    Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
+    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
-pub use core_usage::{
-    AgentUsage, ModelUsage, ProjectSession, ProjectTurns, ProjectUsage, ProviderUsage,
-    SessionUsage, TurnTotals, Usage, UsageReport,
-};
-/// The works' own types keep their module: short names such as `Mode` mean other things elsewhere.
-pub use core_workspaces as workspaces;
+pub use core_usage::{ModelUsage, ProviderUsage, Usage, UsageReport};
 pub use error::{CoreError, ErrorCode};
 // `Harness`'s session methods answer `shadows-agent`'s `SessionChoices`, which
 // `shadows-http` serializes. Re-exported so no adapter depends on
@@ -162,23 +155,20 @@ pub use shadows_agent::events::LimitCut;
 pub use shadows_agent::events::{CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, ToolCallCard};
 pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;
-pub use shadows_agent::{AccountKey, CliAccount, SignInMethod, ToolCallDetail};
+pub use shadows_agent::{AccountKey, ToolCallDetail};
 
-pub use core_design::{Misfit, ProjectStructure, StructureOption};
 pub use core_standards::{
-    AdditionalPart, BaseStandards, EffectiveStandards, ExceptionEnd, ExceptionGrant, LayerRef,
-    LayerSpec, PartKind, Presence, StandardRule, Standards, StandardsAdditions,
-    StandardsAdditionsVersion, Structure, StructureEntry, StructureVersion,
+    AdditionalPart, BaseStandards, EffectiveStandards, Enforce, ExceptionInput, ExceptionState,
+    Held, LayerRef, LayerSpec, NewerVersion, PartKind, Presence, ProjectStructure, StandardRule,
+    Standards, StandardsAdditions, StandardsAdditionsVersion, Structure, StructureChange,
+    StructureChoice, StructureContent, StructureCreate, StructureException, StructureName,
+    StructureProposal, StructureProposalStatus, StructurePropose, StructureRef, StructureSave,
+    StructureSummary, StructureUser, StructureVersion, VersionRef,
 };
-
-/// Application error translation for the existing validation entry point.
-pub fn validate_env_name(name: &str) -> Result<(), CoreError> {
-    Secrets::validate_env_name(name).map_err(Into::into)
-}
 
 pub use core_providers::ProvidersError;
 
-pub use core_projects::{ProjectsError, RepositorySettings};
+pub use core_projects::ProjectsError;
 
 pub use core_usage::UsageError;
 
@@ -189,12 +179,12 @@ pub use core_instructions::InstructionsError;
 pub use core_standards::StandardsError;
 
 pub use codebase::{
-    AddedServer, CodebaseError, FileDifference, FileSave, FolderGit, InventoryEntry, InventoryKind,
-    InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
-    MAX_FILE_BYTES, ProjectFile, SaveOutcome, ServerState, ServerStatus,
+    AddedServer, CodebaseError, InventoryEntry, InventoryKind, InventoryPage, InventoryQuery,
+    InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus, SourcePage,
+    Survey,
 };
 
-pub use core_threads::{EntryPage, EntryWindow, Said, SaidBy, SaidHit, SaidMark, ThreadsError};
+pub use core_threads::{EntryPage, EntryWindow, ThreadsError};
 
 pub use core_design::DesignError;
 
@@ -209,27 +199,31 @@ pub use core_events::EventsError;
 pub use project_state::{
     Actor as NextActor, AgentStateView, ElementGap, ElementView, Galaxy, GalaxyLink, GalaxyNode,
     GalaxyProject, GalaxyRef, LinkRole, NextStep, NodeState, OutcomeDelivery, OutcomePlanProgress,
-    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStanding, ProjectState,
-    ProjectStateError, ProjectStateView, ScopeAccess, Standing, StandingPart, StandingPlace,
-    StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking, StateCounts,
-    StoppedCause, StoppedHow, TaskCounts, TaskLine, UnreadPart, UnsettledKind, WaitingKind,
+    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectState,
+    ProjectStateError, ProjectStateView, ProjectWaiting, ScopeAccess, StateCounts, TaskCounts,
+    TaskLine, WaitingWork,
 };
-pub use project_state::{
-    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, LinkedOutcome, OutcomeStates,
-    ProjectBoard, UnreadBoard, UnreadTask,
+
+pub use core_intake::{
+    AreaReport, ChoiceAdvice, CodeFinding, FlowRead, IntakeArea, IntakeChoice, IntakeError,
+    IntakeLeft, IntakeReport, IntakeState, IntakeView, LayerPlace, NamedAt, ReaderChoice,
+    ReadingState, StructureCandidate, StructureFit, TechnologyRead,
 };
-pub use project_state::{
-    ChangeKind, PlanCounts, ProjectRecent, Recent, RecentChange, RecentChanges, RecentPart, Since,
-    UnreadRecent,
+pub use project_intake::{
+    CandidateInput, Intake, IntakeChoose, IntakeChosen, IntakeNotice, IntakeStart, IntakeWrite,
+    ProjectIntakeError,
 };
 
 pub use code_record::{
     BuildState, CodeFile, CodeHit, CodeOutline, CodeRecord, CodeRecordError, CodeSymbols,
     Confirmation, ElementEntry, ElementState, ElementTask, FileEntry, FileTask, FolderCount, Live,
-    OutlineFile, OwnedSymbol, Owner, Rank, SymbolEntry, UseLine, UsesLive, WhereAnswer, WhereEntry,
+    OutlineFile, OwnedSymbol, Owner, Rank, SymbolEntry, UseLine, UsesLive, Violation, Violations,
+    WhereAnswer, WhereEntry,
 };
 
-pub use core_design::{LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText};
+pub use core_design::{
+    LayerName, LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText,
+};
 
 pub use core_plans::{ContextPlan, ContextStandards, TaskContext, TaskPart, TaskPath};
 
@@ -239,7 +233,6 @@ pub use core_plans::{LinkedPhase, PhaseEndpoint};
 pub use core_plans::{Phase, PhaseId, PhaseInput, PhaseRef};
 
 pub use core_plans::{SplitBy, SplitPart, SplitProposal, TaskLabel, TaskSplit};
-pub use core_plans::{TaskTier, Tier};
 pub use core_runs::AttemptChanges;
 pub use core_runs::{
     Attempt, AttemptId, AttemptState, RecoverReport, Runs, RunsError, TaskProgress, TaskRun,
@@ -248,23 +241,15 @@ pub use core_runs::{AttemptBrief, ReportedCheck, ReportedOutcome, StartAnswer};
 pub use core_runs::{AttemptFile, AttemptNotice, DoneMark, FileDiff, Need, ReadyGroup, ReadyTask};
 pub use core_runs::{ClosingCheck, ClosingRun};
 pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConflict};
-pub use core_runs::{HeldBy, HeldWhy};
 pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
 pub use core_runs::AttemptChecks;
-pub use core_runs::{Accepting, CombinedCheck, CombinedChecks, DespiteChecks};
-pub use core_runs::{Aged, AgedKind, Basis, BesideFile, JudgedTest, TestWriter};
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
-pub use core_runs::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
-pub use core_runs::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof, WorkCare};
-pub use core_runs::{Lesson, LessonWords};
-pub use core_runs::{Witness, WitnessSaid, WitnessWhy};
-pub use project_state::{DraftOpened, LessonAuthor, Memory, Note};
 
 pub use core_extensions::{AddOn, AddOnChoice, AddOnRole, ProjectAddOns};
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};
 pub use project_environment::{
     CommandKind, CommandLine, Environment, EnvironmentContent, EnvironmentError, EnvironmentEvent,
     EnvironmentSource, EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState,
-    RunView, SetupScripts, SetupWaits, TerminalFrame, TerminalView, TerminalViewer, Variable,
+    RunView, SetupScripts, TerminalFrame, TerminalView, TerminalViewer, Variable,
 };

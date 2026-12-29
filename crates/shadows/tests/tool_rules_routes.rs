@@ -81,7 +81,6 @@ async fn world() -> World {
                 "name":"Provider","base_url":"https://example.com/anthropic","models":[{"id":"m"}]
             }))
             .unwrap(),
-            None,
         )
         .await
         .unwrap();

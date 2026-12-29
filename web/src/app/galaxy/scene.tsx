@@ -2,9 +2,8 @@
 // with its camera, its picking and the placing of its HTML labels.
 
 import { CameraControls, Line } from '@react-three/drei'
-import type CameraControlsImpl from 'camera-controls'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type ComponentRef } from 'react'
 import * as THREE from 'three'
 import type { Colors } from './colors'
 import type { Body, Layout, Vec } from './layout'
@@ -27,7 +26,7 @@ export type SceneProps = {
   /** Which body the camera flies to; a new `nonce` flies again. */
   focus: { id: string | null; nonce: number }
   still: boolean
-  /** How much of the view is covered, in pixels: `side` from the right edge, or from the left when negative. */
+  /** How much of the view the side card covers, in pixels from its edge and bottom. */
   covered: { side: number; bottom: number }
   labels: RefObject<HTMLDivElement | null>
   onPicker: (pick: Pick | null) => void
@@ -39,9 +38,10 @@ export function Scene(props: SceneProps) {
       aria-hidden
       // Drawn when something changes, so a still project costs nothing.
       frameloop="demand"
-      dpr={[1, 1.75]}
+      // More pixels than this cost a laptop's processor and show nothing more here.
+      dpr={[1, 1.25]}
       flat
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: true, alpha: true }}
       camera={{ fov: FOV, near: 0.1, far: 4000, position: [0, 60, 60] }}
       style={{ position: 'absolute', inset: 0 }}
     >
@@ -290,14 +290,15 @@ function Links({ model, layout, colors, selected, faded }: SceneProps) {
     <>
       <lineSegments key={faint.length} frustumCulled={false}>
         <bufferGeometry><bufferAttribute attach="attributes-position" args={[faint, 3]} /></bufferGeometry>
-        <lineBasicMaterial color={colors.ink} transparent opacity={selected === null ? 0.13 : 0.05} depthWrite={false} />
+        <lineBasicMaterial color={colors.ink} transparent opacity={selected === null ? 0.07 : 0.035} depthWrite={false} />
       </lineSegments>
       {strong.map(link => {
         const at = link.points[30]!
         const heading = link.points[31]!.clone().sub(at).normalize()
         return (
           <group key={link.key}>
-            <Line points={link.points} color={link.color} lineWidth={2} transparent opacity={0.9} depthWrite={false} />
+            {/* Many lines from one body stay readable only when each is light. */}
+            <Line points={link.points} color={link.color} lineWidth={strong.length > 8 ? 1 : 2} transparent opacity={strong.length > 8 ? 0.4 : 0.85} depthWrite={false} />
             <mesh position={at} quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), heading)}>
               <coneGeometry args={[0.15, 0.42, 10]} />
               <meshBasicMaterial color={link.color} />
@@ -329,8 +330,22 @@ function fit(bodies: Body[], polar: number, azimuth: number, wide: number, tall:
   return { target, distance }
 }
 
+/** Camera distances, in the radius of a sun: at this one a sphere is about a third of the view tall. */
+const SUN_ROOM = 9
+
+/** The radius of the largest sun that a camera looking at `body` would have close by. */
+function sunNear(layout: Layout, body: Body): number {
+  let radius = 0
+  for (const sun of layout.bodies.values()) {
+    if (sun.kind !== 'part' && sun.kind !== 'project') continue
+    const apart = Math.hypot(...sun.position.map((v, i) => v - body.position[i]!))
+    if (apart < sun.radius * 6 + body.radius) radius = Math.max(radius, sun.radius)
+  }
+  return radius
+}
+
 function Rig({ layout, focus, still, covered }: SceneProps) {
-  const controls = useRef<CameraControlsImpl>(null)
+  const controls = useRef<ComponentRef<typeof CameraControls>>(null)
   const { size, invalidate } = useThree()
   const flown = useRef<string | null>(null)
   const { side, bottom } = covered
@@ -346,7 +361,7 @@ function Rig({ layout, focus, still, covered }: SceneProps) {
     const polar = first ? Math.PI / 2 - ELEVATION : camera.polarAngle
     const azimuth = first ? 0 : camera.azimuthAngle
     // The free part of the view, and the lens that would see only it.
-    const free = { width: Math.max(120, size.width - Math.abs(side)), height: Math.max(120, size.height - bottom) }
+    const free = { width: Math.max(120, size.width - side), height: Math.max(120, size.height - bottom) }
     const tallness = (half * free.height) / size.height
     const wideness = (half * free.width) / size.height
     let target: Vec
@@ -355,7 +370,7 @@ function Rig({ layout, focus, still, covered }: SceneProps) {
       // A moon is seen among its neighbours, not filling the view.
       const reach = Math.max(body.extent * 1.05, body.radius * 6, 4.6)
       target = body.position
-      distance = reach / Math.min(wideness, tallness * 1.25)
+      distance = Math.max(reach / Math.min(wideness, tallness * 1.25), sunNear(layout, body) * SUN_ROOM)
     } else {
       ({ target, distance } = fit([...layout.bodies.values()], polar, azimuth, wideness * 0.92, tallness * 0.82))
     }
@@ -371,7 +386,9 @@ function Rig({ layout, focus, still, covered }: SceneProps) {
     void camera.setFocalOffset((side / 2) * world, (bottom / 2) * world, 0, smooth)
     invalidate()
   }, [focus, layout, still, side, bottom, size.width, size.height, invalidate])
-  return <CameraControls ref={controls} makeDefault minDistance={2} maxDistance={layout.radius * 6 + 20} maxPolarAngle={Math.PI * 0.9} smoothTime={still ? 0 : 0.32} dollyToCursor={false} />
+  // A person who zooms by hand stops short of a sphere filling the screen too.
+  const nearest = Math.max(4, ...[...layout.bodies.values()].filter(b => b.kind === 'part' || b.kind === 'project').map(b => b.radius * 5))
+  return <CameraControls ref={controls} makeDefault minDistance={nearest} maxDistance={layout.radius * 6 + 20} maxPolarAngle={Math.PI * 0.9} smoothTime={still ? 0 : 0.32} dollyToCursor={false} />
 }
 
 function screenPosition(body: Body, camera: THREE.Camera, width: number, height: number, out: THREE.Vector3) {
@@ -447,7 +464,7 @@ function Labels({ layout, labels, faded, focus, covered }: SceneProps) {
         const top = at.y + Math.min(at.radius, 60) + 4
         const box: [number, number, number, number] = [left, top, left + width, top + height]
         // Nothing is named under the card or behind the filters.
-        const free = box[0] > Math.max(0, -covered.side) && box[2] < size.width - Math.max(0, covered.side) && box[3] < size.height - covered.bottom + 24
+        const free = box[2] < size.width - covered.side && box[3] < size.height - covered.bottom + 24
         show = forced || (free && !taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]))
         if (show) {
           taken.push(box)
@@ -460,7 +477,11 @@ function Labels({ layout, labels, faded, focus, covered }: SceneProps) {
   return null
 }
 
-/** Redraws for the running bodies' beat, only while someone can see it and has lately been here. */
+/** How often the beat of running bodies is drawn, and for how long after the person was last here. */
+const BEAT_MS = 80
+const AWAKE_MS = 20_000
+
+/** Redraws for the running bodies' beat, only while the person is looking and has lately moved. */
 function Pulse({ model, still }: SceneProps) {
   const { invalidate, gl } = useThree()
   const beating = !still && model.nodes.some(n => n.state === 'running')
@@ -475,8 +496,8 @@ function Pulse({ model, still }: SceneProps) {
     window.addEventListener('pointermove', touch)
     window.addEventListener('keydown', touch)
     const timer = window.setInterval(() => {
-      if (seen && !document.hidden && Date.now() - touched < 120_000) invalidate()
-    }, 33)
+      if (seen && !document.hidden && document.hasFocus() && Date.now() - touched < AWAKE_MS) invalidate()
+    }, BEAT_MS)
     return () => {
       window.clearInterval(timer)
       watcher?.disconnect()

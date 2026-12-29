@@ -16,6 +16,8 @@ codebase = { path = "../codebase" }
 core-db = { path = "../core-db" }
 # A service it calls: elements, layout and path owners for `code_where`.
 core-design = { path = "../core-design" }
+# The exceptions the person granted to the structure.
+core-standards = { path = "../core-standards" }
 # The task contract's types only: `CodeRecord` never calls Plans.
 core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
@@ -24,14 +26,12 @@ serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
-tracing = { workspace = true }
 utoipa = { workspace = true }
 
 [dev-dependencies]
 # Its own recorded answers and shorter start wait.
 code-record = { path = ".", features = ["test-support"] }
 core-operations = { path = "../core-operations" }
-core-secrets = { path = "../core-secrets" }
 tempfile = { workspace = true }
 # Fixtures stop the code workers they started.
 codebase = { path = "../codebase", features = ["test-support"] }

@@ -1,3 +1,4 @@
+import {text} from '../../../platform/language.ts';
 import React from 'react';
 import type {PanelAgent} from '../../../platform/companion';
 import {DEFAULT_SETTINGS,outfitOf} from '../catalog.ts';
@@ -24,6 +25,6 @@ export function AgentPreview({color,outfit,size}:{color:string;outfit:string;siz
 export function AgentTile({agent,onSelect,disabled=false}:{agent:PanelAgent;onSelect:()=>void;disabled?:boolean}){
   return <button type="button" className="aylul-agent-tile" aria-label={agent.name} aria-pressed={agent.bound} disabled={disabled} onClick={onSelect}>
     <AgentPreview color={agent.color} outfit={agent.outfit} size={72}/>
-    <span dir="auto">{agent.name}</span><small>{agent.bound?'Bound':'Select'}</small>
+    <span dir="auto">{agent.name}</span><small>{agent.bound?text('panel.isBound'):text('panel.select')}</small>
   </button>;
 }

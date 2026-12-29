@@ -41,7 +41,6 @@ modules:
   standards.rs: Standards service HTTP translation
   aylul_providers.rs: Providers service HTTP translation
   aylul_agents.rs: Agents service HTTP translation, including the agent template
-  aylul_reading.rs: the person's routes to an agent's readable projects, what it is told at each opening and the notes it keeps
   aylul_threads.rs: Threads service agent listing
   groups.rs: Messages service HTTP translation
   aylul_person.rs: PersonSettings service HTTP translation
@@ -51,15 +50,11 @@ modules:
   transport.rs: shared HTTP request execution
   streams.rs: origin-bound connection controls and SSE envelopes
   entry_pages.rs: GET projected history by cursor or entry id
-  conversation.rs: a thread's entries and turns, and GET /api/conversations/said, which calls Threads::said and answers Said
   sse.rs: Events stream framing through private handlers
   routes/mod.rs: the order route groups mount in
   routes/core.rs: Core's route groups
   routes/aylul.rs: AYLUL's route groups
   runs.rs: Runs service HTTP translation
-  lessons.rs: Runs service HTTP translation for a project's lessons
-  works.rs: Workspaces service HTTP translation for a work and its way into the person's branch
-  work_modes.rs: Workspaces service HTTP translation for modes, policy and direct permissions
   tool_calls.rs: tool call detail HTTP translation
   failure/runs.rs: run failure status mapping
 decisions: >
@@ -77,33 +72,6 @@ elements: >
   INVALID_ELEMENT is 422. Tested by design_routes::element_routes_list_states_and_revisions,
   project_state_routes::the_state_route_answers_the_method and
   project_state_routes::an_unknown_part_is_422.
-board: >
-  GET /api/projects/{id}/board calls ProjectState::board and answers ProjectBoard. A part that could
-  not be read is named in unread with 200; an unknown or removed project is 404.
-standing: >
-  GET /api/standing calls ProjectState::standing and answers Standing, every project at once. A
-  part that could not be read is named in unread with 200; only a failed list of projects is an
-  error answer. Tested by project_state_routes::the_standing_route_answers_every_project_or_an_error.
-recent: >
-  GET /api/recent?since=<project id>@<upto>,... calls ProjectState::recent and answers Recent; a
-  since that does not read so is a 400. Tested by
-  project_state_routes::the_recent_route_answers_the_changes_of_the_projects_it_is_asked_for.
-structures: >
-  GET /api/structures and /api/structures/{id}?number= call Standards::structures and structure. GET
-  /api/projects/{id}/structures calls Design::structure_options and answers each structure with what
-  of the project would not fit it. GET
-  /api/projects/{id}/structure calls Design::project_structure and answers ProjectStructure. PUT on
-  that path with { command_id, structure_id, number } calls Standards::choose_structure; POST
-  …/structure/exceptions with { command_id, path, to_layer, reason, ends? } calls
-  grant_exception; DELETE …/structure/exceptions/{exception}?command_id= calls withdraw_exception.
-  Each write answers the ProjectStructure read after it, a replay too. An unknown project, structure,
-  number or exception is 404, a grant that says too little 422 INVALID_COMMAND. No MCP tool reaches a
-  write. Tested by design_routes::structure_routes_open_the_library_and_move_a_project and
-  planner_mcp::standards::an_exception_reaches_the_planner_once_and_so_does_its_end.
-item_trials: >
-  GET /api/aylul/extensions/{kind}/{id}/trial calls Extensions::item_trial and runs nothing. POST on
-  that path with { command_id, digest } calls Extensions::try_item and answers once the check ended,
-  within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
 native_access: >
   GET /api/projects/{id}/native-access/{cli} calls Extensions::native_access and answers
   NativeAccess. PUT on that path with AccessEdit calls Extensions::set_native_access and answers
@@ -120,13 +88,6 @@ planner_switches: >
   planner_switches::the_routes_list_and_switch_a_project_s_items,
   planner_switches::the_routes_refuse_a_plugin_and_an_unknown_project and
   planner_switches::the_claude_md_route_sets_the_project.
-repository_settings: >
-  GET /api/projects/{id}/repository-settings calls Projects::repository_settings. PUT on that
-  path with { command_id, digest } calls Projects::accept_repository_settings: the digest the
-  person was shown, or null to take their answer back; with `refuse: true` it calls
-  Projects::refuse_repository_settings. Both answer RepositorySettings. A digest that no
-  longer names the files is 422 SETTING_NOT_OFFERED with the reason in `detail`. No MCP tool
-  reaches either.
 agent_setup: >
   GET /api/projects/{id}/agent-setup calls Projects::agent_setup.
   PUT on that path calls Projects::set_agent_setup with the person's command and action.
@@ -197,16 +158,8 @@ harness_catalog:
 
 harness_account:
   module: harness.rs
-  route: 'GET /api/harnesses/{kind}/account -> Harness::signed_in_account ({ account: key | null, sign_in: { state: signed_in | signed_out | unknown, stored, how, worked_at, refused_at } }); asked of the CLI now, and no turn is started'
+  route: 'GET /api/harnesses/{kind}/account -> Harness::current_account ({ account: key | null }); asked of the CLI now'
   tested_by: [the_account_route_answers_a_key_or_null]
-
-standing_permissions:
-  module: harness.rs
-  routes:
-    - 'GET /api/harnesses/permissions -> Harness::standing_permissions (StandingPermissions)'
-    - 'DELETE /api/harnesses/permissions/{id}?command_id= -> Harness::withdraw_permission; 204, PERMISSION_NOT_FOUND 404, COMMAND_CONFLICT 409, SETTING_NOT_OFFERED 422 with the reason in `detail`'
-  note: The person's page alone calls them; no MCP tool lists, grants or withdraws one.
-  tested_by: [an_answer_for_the_session_is_listed_and_ends_with_the_next_message, what_a_folder_allows_for_good_is_listed_with_its_owner_and_taken_out]
 
 background_tasks:
   stop: POST /api/threads/{id}/session/tasks/{task_id}/stop delegates to Harness.
@@ -226,11 +179,6 @@ runs:
   module: runs.rs
   routes:
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task} -> Runs::task (TaskRun with needs, start, executor)'
-    - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/proof -> Runs::proof (TaskProof: what stands behind each acceptance item now; 404 as the task read)'
-    - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/care -> Runs::care (WorkCare: how much care the task asks for with what its work changed; 404 as the task read)'
-    - 'GET /api/projects/{id}/lessons -> Runs::lessons ([Lesson]) (lessons.rs)'
-    - 'PUT /api/projects/{id}/lessons/{task} { command_id, words } -> Runs::correct_lesson (Lesson; 404 for no such lesson in this project) (lessons.rs)'
-    - 'DELETE /api/projects/{id}/lessons/{task}?command_id= -> Runs::remove_lesson (204; 404 as above) (lessons.rs)'
     - 'GET /api/workflows/{workflow}/versions/{version}/progress -> Runs::progress ([TaskProgress] in task order; 404 as the task read)'
     - 'GET /api/workflows/{workflow}/versions/{version}/usage -> Runs::plan_usage (PlanUsage; 404 as progress)'
     - 'GET /api/projects/{id}/executions -> Runs::project_executions ([ProjectExecution]; 404 for a missing project)'
@@ -239,7 +187,6 @@ runs:
     - 'POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::start, or Runs::start_without_saved for a body with without_saved true, 201, run detached'
     - 'PUT /api/workflows/{workflow}/versions/{version}/tasks/{task}/done -> Runs::mark_done'
     - 'POST /api/attempts/{id}/stop -> Runs::stop, run detached'
-    - 'POST /api/attempts/{id}/put-back -> Runs::put_back_saved, run detached (Attempt; 409 saved_clash, task_busy, overlap or nothing_aside)'
     - 'GET /api/attempts/{id}/brief -> Runs::brief (AttemptBrief with its version''s planned consumers; 409 context_not_recorded is a RunRefusal)'
     - 'GET /api/attempts/{id}/conflict -> Runs::conflict (TaskConflict, or null for an attempt with none; unknown attempt 404)'
     - 'GET /api/attempts/{id}/changes -> Runs::changes (AttemptChanges; 409 not_git is a RunRefusal)'
@@ -250,9 +197,8 @@ runs:
     - 'GET /api/rechecks/{recheck} -> Runs::recheck_rows ([RecheckRow]; unknown batch 404)'
     - 'GET /api/rechecks/{recheck}/output -> Runs::watch_recheck, SSE live only: started, chunk, finished, lagged and end frames, each one RecheckOutput; the stream ends after end or at shutdown; unknown batch 404'
   refusals: >
-    A Runs refusal is 409 RunRefusal { code, reason, held_by? } with Runs' own opaque code, the same
-    codes a task's start answer carries (missing_input, input_unavailable and saved_clash among them),
-    and with task_busy and overlap the attempt it waits for;
+    A Runs refusal is 409 RunRefusal { code, reason } with Runs' own opaque code, the same
+    codes a task's start answer carries (missing_input, input_unavailable and saved_clash among them);
     NotFound is 404, Storage and Unavailable 5xx ErrorBody; Grants and Code carry their owner's
     error and answer its own translation (failure/runs.rs). No route asks a task question.
   paths: Plan versions are global ids, as /api/workflows/{id} already is; no project segment.
@@ -261,120 +207,6 @@ runs:
     the_attempts_are_listed_newest_first, stop_answers_the_attempt_as_it_stands,
     a_done_mark_frees_the_tasks_that_need_it, the_folder_decides_start_not_git_and_dirty_scope,
     a_file_at_an_attempts_commit_is_served, live_a_task_started_over_http_commits_only_its_writes]
-
-# The shapes are fixed. `later` names what is not mounted yet; the rest answers as written.
-works:
-  module: works.rs
-  what: >
-    One work's own folder and branch, and its way into the person's branch. A task's work is
-    named by its owner: { kind: "task", workflow_id, version, task } or { kind: "thread",
-    thread_id }. Every id, commit and tree is an opaque string; every time is RFC 3339.
-  routes:
-    - 'GET /api/projects/{id}/works -> Workspaces::list ([Workspace], in the order they were made, deleted ones too; 404 for a missing project)'
-    - 'GET /api/works/{work} -> Workspaces::get (Workspace)'
-    - 'GET /api/works/{work}/changes -> Workspaces::changes (WorkspaceChanges)'
-    - 'GET /api/works/{work}/difference?path= -> Workspaces::difference (FileDifference, as the editor''s own; path as `changes` names it)'
-    - 'POST /api/projects/{id}/works/prepare { works: [id] } -> Runs::prepare_works (Preparing); moves nothing of the person''s and needs no command id'
-    - 'DELETE /api/works/prepared/{prepared} -> Workspaces::discard, 204; the person closed the dialog'
-    - 'POST /api/works/accept { command_id, prepared, despite: { run, commit, reason }|null } -> Runs::accept, or accept_despite with despite (Accepting)'
-    - 'GET /api/works/{work}/combined-checks -> Runs::combined_checks (CombinedChecks|null, the newest)'
-    - 'POST /api/works/{work}/send-back { command_id, words } -> Runs::send_back_work (Workspace, open again); the words are the next message its agent gets; 422 for a conversation''s own work'
-    - 'POST /api/works/{work}/take-over { command_id } -> Runs::take_over (Workspace); its agent is stopped, and `folder` is where the person works; a ready work is open again'
-    - 'POST /api/works/{work}/ready { command_id, words } -> Runs::ready_work (WorkReady); for a work the person took over; words is one line of at most 300 characters, or empty'
-    - 'POST /api/works/{work}/undo { command_id } -> Workspaces::undo (UndoOutcome)'
-    - 'POST /api/works/{work}/reject { command_id, include_dependents } -> Runs::reject_work, { works: [id] }, every work that was rejected; their agents are stopped'
-    - 'DELETE /api/works/{work}?command_id=&accept_not_kept= -> Runs::delete_work (Deleted); its agent is stopped first'
-  shapes:
-    Workspace: >
-      { id, project_id, number, owner, folder, prefix, branch, base, result|null,
-      result_tree|null, stands_on: [id], state, reason: Held|null, applied_commit|null,
-      accepted_over: { checks: [name], reason, at }|null, taken_over_at|null,
-      made_ready: { words, at }|null, deleted: Deleted|null, created_at,
-      updated_at }. accepted_over is the person's word over checks that did not pass, and stays
-      when the work is undone or deleted: such a work never reads as proved.
-      taken_over_at is set while the work is in the person's hands, made_ready while its result
-      is one they made themselves. state is opening | open | ready |
-      applying | applied | undone | rejected | deleted. folder is the project's folder inside
-      the workspace; number counts the project's works.
-    Held: >
-      Why a ready result waits: { kind: "conflict", files } | { kind: "checks_not_passed",
-      checks, not_run, proved_nothing } (the last two are among checks) | { kind: "checking" }
-      (its checks run now; it waits for them, not for the person) | { kind: "no_checks" } | { kind: "your_edits", files } | { kind: "files_in_use",
-      files } | { kind: "policy", rule: PolicyRule } | { kind: "failed", message }. On a work
-      that is opening, applying or being deleted, "failed" says why a start could not settle it; on an open one, why its result could not be
-      sent on when its task was marked done.
-    WorkReady: >
-      { work, not_taken: [path] }. not_taken is what Git ignores in the folder: it is not in the
-      result.
-    WorkspaceChanges: >
-      { files: [ChangedFile], commits: [{ commit, subject, at, writer }] oldest first,
-      left_out: [path] (written after the result, not in it),
-      uncommitted: [path], not_kept: [path] }. ChangedFile is { path, change: added | modified |
-      deleted, added|null, removed|null, writers: [Writer] }; a rename is two of them and null
-      counts are a binary file. Writer is { kind: "agent", name } | { kind: "person" } |
-      { kind: "unknown" }. not_kept is what a delete would lose. Paths are from the top of the
-      repository, `prefix` first.
-    Preparing: >
-      { kind: "ready", prepared } | { kind: "conflict", work, files }. prepared is { id,
-      project_id, branch, head, commit, tree, takes: [id], files: [ChangedFile] }: takes names
-      every work that comes with it, to be shown before the last press. The files of a prepared
-      result carry no writers.
-    Accepting: >
-      { kind: "applied", commit, works: [id] } | { kind: "held", reason: Held } |
-      { kind: "checking" }. checking says the combined files are not the ones that were checked:
-      their checks run now, and each work's own row then says applied, or ready with a reason.
-    CombinedChecks: >
-      { id, prepared, commit, tree, started_at, finished_at|null, checks: [{ work, workflow_id,
-      task, id, run, outcome, proved_nothing, exit_code|null, output, truncated }] }. A run that
-      did not pass is the only one `despite` may name, by id and commit, with a reason in one
-      line; prepare_again answers a run that is not the work's newest or is of another commit.
-    UndoOutcome: '{ kind: "undone", commit|null } | { kind: "held", reason: Held }'
-    Deleted: '{ files, commits, kept_ref|null }: counts of what was nowhere else, and where it is kept'
-  refusals: >
-    A work refused is 409 WorkRefusal { code, reason, works: [id], files: [path] }: code is the
-    owner's opaque id and reason the text to show. stood_on names the works to include,
-    not_kept the files a delete would lose, prepare_again asks for a new prepare, unfinished
-    and folder_in_use name files a program still holds, wrong_state says the work moved on,
-    agent_at_work names the works an agent is in a turn in, not_taken_over and empty_result
-    answer `ready`; conflict_markers, from `ready` and `prepare`, names the files that still
-    hold the person's version and the work's own, and in_the_way, from `send-back` and
-    `take-over`, those of the work's folder that keep the person's branch out of it.
-    A body or path that cannot be meant is 422 INVALID_COMMAND, an unknown work or prepared
-    result 404, a replay with another body 409 COMMAND_CONFLICT (these three as ErrorBody).
-  who: >
-    The person alone. No MCP tool accepts, rejects, undoes, deletes or sends back a work.
-work_modes:
-  module: work_modes.rs
-  what: Where a project's agents write, and the permissions to write in the person's folder.
-  routes:
-    - 'GET /api/projects/{id}/work-modes -> Workspaces::modes (WorkModes)'
-    - 'PUT /api/projects/{id}/work-modes { command_id, role|null, mode: "isolated" | "autonomous" | null } -> WorkModes; role null is the project, mode null takes the setting away'
-    - 'PUT /api/projects/{id}/work-policy { command_id, policy: Policy|null } -> WorkModes'
-    - 'PUT /api/projects/{id}/work-copies { command_id, copies: [path] } -> WorkModes; the whole list each time'
-    - 'POST /api/projects/{id}/direct-grants { command_id, owner, agent, paths, ends_at|null } -> DirectGrant'
-    - 'DELETE /api/direct-grants/{grant}?command_id= -> DirectGrant, with ended_at'
-  shapes:
-    WorkModes: >
-      { in_force: Effective, set: Mode|null, roles: [{ role, set: Mode|null, in_force:
-      Effective }], policy: SavedPolicy, copies: [path], direct: [DirectGrant] }. roles has one
-      row for every role whose setting counts, set or not: executor now, planner and designer
-      once conversations have folders of their own. direct holds the live permissions only.
-    Effective: >
-      { mode: isolated | autonomous | direct, from: default | project | role | work,
-      stricter_because: null | { kind: "unreadable_setting" } | { kind: "no_permission" } |
-      { kind: "policy", rule: PolicyRule }, grant: DirectGrant|null }.
-    SavedPolicy: '{ kind: "none" } | { kind: "set", policy: Policy } | { kind: "unreadable" }'
-    Policy: '{ max_files|null, max_lines|null, sensitive: [pattern], allow_new_dependencies }; a null limit is an incomplete policy'
-    PolicyRule: >
-      { rule: "no_policy" | "unreadable" } | { rule: "incomplete", missing } | { rule:
-      "sensitive", path, pattern } | { rule: "outside_project", path } | { rule:
-      "too_many_files", files, limit } | { rule: "too_many_lines", lines, limit } | { rule:
-      "binary", path } | { rule: "dependencies", path }.
-    DirectGrant: '{ id, project_id, owner, agent, paths: [pattern], ends_at|null, granted_at, ended_at|null }; ends_at null ends it with the work'
-  refusals: >
-    direct as a mode is 409 WorkRefusal direct_is_per_work: only a grant gives it, to one work.
-    A pattern, path or time that cannot be meant is 422 INVALID_COMMAND.
-  who: The person alone. No MCP tool sets a mode or a policy, or gives a permission.
 
 code_inventory:
   module: code.rs
@@ -386,20 +218,6 @@ code_inventory:
     200, a path outside the project or a foreign cursor is 422 INVALID_COMMAND; no such
     project is 404.
   tested_by: [the_person_and_the_planner_see_the_same_files]
-
-code_file:
-  module: code_file.rs
-  routes:
-    - 'GET /api/projects/{id}/code/file?path -> Codebase::file'
-    - 'PUT /api/projects/{id}/code/file { command_id, path, base, text } -> Codebase::save_file (Asker::Person)'
-    - 'GET /api/projects/{id}/code/difference?path -> Codebase::file_difference'
-    - 'GET /api/projects/{id}/code/git -> Codebase::folder_git'
-  refusals: >
-    What the disk or git answers is 200 with its state: missing, too_large, holds_secrets,
-    changed, not_saved, no_repository. A path outside the project, under .git or through a
-    link is 422 INVALID_COMMAND; a replay with another body is 409 COMMAND_CONFLICT. No MCP
-    tool reaches these.
-  tested_by: [the_person_opens_a_file_saves_it_and_meets_a_newer_one]
 
 code_servers:
   module: code.rs
@@ -415,10 +233,9 @@ code_servers:
 
 map_refusals: 'MAP_REFUSED is HTTP 422 with one code-prefixed line per finding in the existing message field.'
 
-layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP route writes a project's files from its map. Roadmap follows map approval.
+layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP structure-write route exists. Roadmap follows map approval.
 
 question_answer: 'POST /api/threads/{id}/questions/{question}/answer { command_id, option } calls Turns::answer and answers 202 Queued; a second answer is 409 COMMAND_CONFLICT, a question of another thread or an option out of range 422 INVALID_COMMAND.'
-passed_on: 'POST /api/threads/{id}/queue with passed_from (an AYLUL agent''s reply) calls Turns::pass_on: the words go as the person''s own, only to a Planner in a project that agent may read now (422 INVALID_COMMAND). GET /api/aylul/agents/{slug}/projects?reply= also answers drawn_on, every project the reply''s words may draw on.'
 queued_notices: 'QUEUED_NOTICE_KEPT is 409: DELETE of a waiting executor notice removes nothing. QueuedMessage.notice and the Notice and AttemptNotice schemas (the latter listed in openapi.rs, as the card a notice entry carries) describe it.'
 
 streams: >
@@ -465,6 +282,6 @@ route_table:
 check_results: >
   GET /api/attempts/{id}/checks calls Runs::attempt_checks (AttemptChecks: confirmation and
   checks). The done route accepts optional reason and calls the same Runs::mark_done rule as
-  MCP. checks_not_passed, checks_not_confirmed and checks_proved_nothing are 409 refusals;
+  MCP. checks_not_passed and checks_not_confirmed are 409 refusals;
   unknown attempts are 404. No adapter recomputes confirmation or done policy.
 # RecheckNotice and RecheckFailure are named OpenAPI schemas for the Shadows recheck card.

@@ -33,32 +33,30 @@ impl LiveBatch {
 pub(crate) struct LiveRow {
     runs: Runs,
     batch: String,
-    /// A line that has not ended yet. It waits, since a token is told by its shape, which a
-    /// piece of one does not have. The stored output has it if the check ends first.
+    /// The bytes of a character split across two reads.
     pending: Vec<u8>,
 }
 
-/// A line this long is shown although it has not ended.
-const LONGEST_LINE: usize = 16 * 1024;
-
 impl LiveRow {
     pub(crate) fn chunk(&mut self, bytes: &[u8]) {
-        let text = Self::ended_lines(&mut self.pending, bytes);
+        self.pending.extend_from_slice(bytes);
+        let text = match std::str::from_utf8(&self.pending) {
+            Ok(text) => {
+                let text = text.to_string();
+                self.pending.clear();
+                text
+            }
+            Err(error) if error.error_len().is_none() => {
+                let valid = error.valid_up_to();
+                let text = String::from_utf8_lossy(&self.pending[..valid]).into_owned();
+                self.pending.drain(..valid);
+                text
+            }
+            Err(_) => String::from_utf8_lossy(&std::mem::take(&mut self.pending)).into_owned(),
+        };
         if !text.is_empty() {
             self.runs.live_text(&self.batch, text);
         }
-    }
-
-    /// The lines that `bytes` ends, without a token; a progress line ends in a carriage return.
-    fn ended_lines(pending: &mut Vec<u8>, bytes: &[u8]) -> String {
-        pending.extend_from_slice(bytes);
-        let end = match pending.iter().rposition(|b| matches!(b, b'\n' | b'\r')) {
-            Some(last) => last + 1,
-            None if pending.len() > LONGEST_LINE => pending.len(),
-            None => return String::new(),
-        };
-        let lines: Vec<u8> = pending.drain(..end).collect();
-        core_secrets::Redactor::default().text(&String::from_utf8_lossy(&lines))
     }
 }
 
@@ -109,7 +107,6 @@ impl Runs {
                     check_id: row.check_id.clone(),
                     command: check.run.join(" "),
                     outcome: check.outcome.filter(|_| row.finished_at.is_some()),
-                    proved_nothing: check.proved_nothing.filter(|_| row.finished_at.is_some()),
                     started_at: row.started_at.clone(),
                     finished_at: row.finished_at.clone(),
                     output: row.output.clone().filter(|_| row.finished_at.is_some()),
@@ -256,22 +253,5 @@ impl Runs {
         {
             let _ = batch.sender.send(RecheckOutput::End);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::LiveRow;
-
-    #[test]
-    fn a_token_printed_in_two_pieces_is_never_shown_live() {
-        let mut pending = Vec::new();
-        let mut next = |piece: &str| LiveRow::ended_lines(&mut pending, piece.as_bytes());
-        assert_eq!(next("started\nkey ghp_0123456789abc"), "started\n");
-        assert_eq!(
-            next("defghijklmnopqrstuvwxyz\n50%\rند"),
-            "key [hidden token]\n50%\r"
-        );
-        assert_eq!(next("اء\n"), "نداء\n");
     }
 }

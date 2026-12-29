@@ -121,15 +121,7 @@ async fn opening_uses_agent_and_provider() {
         std::fs::canonicalize(&w.home).unwrap()
     );
     assert_eq!(report["has_token"], true);
-    // Its own home and the person's lasting answers in it, and no notes of the folders above.
-    assert_eq!(
-        report["options"]["settingSources"],
-        json!(["user", "local"])
-    );
-    assert_eq!(
-        report["options"]["settings"],
-        json!({ "claudeMdExcludes": ["**/CLAUDE.local.md"] })
-    );
+    assert_eq!(report["options"]["settingSources"], json!(["user"]));
     assert!(report["append"].is_null());
     assert!(report["mcp"].is_null());
     assert!(report["options"].get("tools").is_none());
@@ -276,35 +268,13 @@ async fn reserved_variable_row_fails_opening() {
         .await
         .unwrap();
     let opened = w.core.harness().open_session(&w.thread).await;
-    // Reserved names are refused before the moved value can be opened.
+    // The value is sealed to the name it was saved under, so the moved row does not even open.
     let refused = opened.map_err(CoreError::from).err();
     assert!(
-        matches!(&refused, Some(CoreError::SecretNameReserved(name)) if name == "ANTHROPIC_BASE_URL"),
+        matches!(&refused, Some(CoreError::SecretUnreadable(name)) if name == "ANTHROPIC_BASE_URL"),
         "{refused:?}"
     );
     assert_eq!(w.sessions.live_count().await, 0);
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_projects_variables_never_reach_an_aylul_session() {
-    let w = world().await;
-    let project = w.core.agents().assistant_project().await.unwrap();
-    for name in ["CLAUDE_CODE_MAX_CONTEXT_TOKENS", "CLAUDE_CODE_EXECUTABLE"] {
-        w.core
-            .environment()
-            .set_secret(format!("set-{name}"), &project, name, "synthetic")
-            .await
-            .unwrap();
-    }
-    let report = reply(&w, &w.thread, "fake-large", "high").await;
-    assert_ne!(report["context_tokens"], "synthetic");
-    assert_ne!(report["claude"], "synthetic");
-    assert_eq!(report["has_token"], true);
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -321,12 +291,7 @@ async fn provider_window(w: &World, size: u32) {
     a.default_model = "fake-small".into();
     w.core
         .agents()
-        .update_provider(
-            format!("p-{size}"),
-            "test-2",
-            input,
-            Some("synthetic-stored-two".into()),
-        )
+        .update_provider(format!("p-{size}"), "test-2", input)
         .await
         .unwrap();
     w.core
@@ -430,12 +395,7 @@ async fn a_refused_remembered_model_uses_the_fallback_models_window() {
     .unwrap();
     w.core
         .agents()
-        .update_provider(
-            "locked-window".into(),
-            "test-2",
-            input,
-            Some("synthetic-stored-two".into()),
-        )
+        .update_provider("locked-window".into(), "test-2", input)
         .await
         .unwrap();
     w.sessions

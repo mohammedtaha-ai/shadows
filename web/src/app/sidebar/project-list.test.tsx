@@ -10,9 +10,8 @@ import type { Answer } from '@/test/test-app'
 import { threadsQuery } from '@/api/threads'
 import { projectsQuery } from '@/api/projects'
 import { waitingQuery } from '@/api/design'
-import { completedOperation, conversationRolesFixture, projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
+import { conversationRolesFixture, projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
-import { at, lost, reading, stands, stopped, waits, works } from '@/test/standing-fixtures'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
 const second = { ...projectFixture, id: 'p2', slug: 'second', name: 'Second', directory: null }
@@ -29,7 +28,7 @@ function twoProjects(): Record<string, Answer> {
 
 /** The fold button of the project named `name`. */
 const toggleOf = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>('#app-sidebar button[aria-expanded]')].find((b) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) =>
     b.textContent?.includes(name),
   )
 const expanded = (name: string) => toggleOf(name)?.getAttribute('aria-expanded') === 'true'
@@ -80,83 +79,42 @@ it('same_title_distinct_roles', async () => {
   expect(new Set([shape('t1'), shape('d1'), shape('r1')]).size).toBe(3)
 })
 
-/** What the marks of `host` say to a screen reader. */
-const marksOf = (host: Element | null | undefined) =>
-  [...host?.querySelectorAll('[data-standing] [role="img"]') ?? []].map(mark => mark.getAttribute('aria-label'))
-
-it('a_folded_project_shows_its_mark_and_the_open_one_leads_to_its_proposals_first', async () => {
-  const proposal = waits('vision', 'Sell books', { at: at({ thread_id: 't2', item_id: 'v1' }) })
+it('a_folded_project_shows_the_dot_and_the_open_sidebar_link_comes_first', async () => {
   const a = app = await startApp('/', {
     ...twoProjects(),
-    'GET /api/standing': reading([stands(projectFixture), stands(second, { waiting: [proposal, waits('question', 'Which store first?', { at: at({ thread_id: 't2' }) })] })]),
+    'GET /api/projects/p2/waiting': { items: [waitingVision], answered: [] },
   })
-  await until(() => marksOf(toggleOf('Second')).length === 1)
+  const dot = () => a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')
+  await until(() => dot() !== null)
   expect(expanded('Second')).toBe(false)
-  expect(marksOf(toggleOf('Second'))).toEqual(['Needs you: 2'])
-  expect(marksOf(toggleOf('Demo'))).toEqual([])
   expect(a.container.querySelector('#app-sidebar a[href="/projects/p2/waiting"]')).toBeNull()
   act(() => toggleOf('Second')?.click())
   const section = a.container.querySelector('#project-p2-section')!
-  await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting' && section.querySelector('[data-thread-row="t2"]') !== null)
-  // The proposals' page holds one of the two; the question is on its conversation.
-  expect(marksOf(section.querySelector('a'))).toEqual(['Needs you'])
-  expect(marksOf(section.querySelector('[data-thread-row="t2"]'))).toEqual(['Needs you: 2'])
+  await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting')
+  expect(section.querySelector('a')?.textContent).toContain('1')
+  // Open, the project says it in words; the dot is for the folded one.
+  expect(dot()).toBeNull()
 })
 
-it('an open conversation whose turn ended still says that it waits for an answer', async () => {
-  app = await startApp('/projects/p1/threads/t1', {
-    ...answers(),
-    'GET /api/threads/t1/operations': [completedOperation(null)],
-    'GET /api/standing': reading([stands(projectFixture, { waiting: [waits('question', 'Which store first?')] })]),
-  })
-  const row = () => document.querySelector('[data-thread-row="t1"]')
-  // The conversation said that its turn ended, and the row heard it.
-  await until(() => marksOf(toggleOf('Demo')).length === 1 && [...document.querySelectorAll('main *')].some(one => one.textContent === 'Completed'))
-  expect(row()?.getAttribute('aria-current')).toBe('page')
-  expect(marksOf(row())).toEqual(['Needs you'])
-})
-
-it.each([
-  ['needs you', ['waiting', 'stopped', 'unread', 'quiet', 'working'], 'Needs you'],
-  ['stopped, with its cause', ['stopped', 'unread', 'quiet', 'working'], 'Stopped: signed out'],
-  ['could not be read', ['unread', 'quiet', 'working'], 'Could not be read'],
-  ['quiet', ['quiet', 'working'], 'Quiet since'],
-  ['working', ['working'], 'Working'],
-] as const)('a heading over several states says %s first', async (_, states, says) => {
-  const has = (state: string) => (states as readonly string[]).includes(state)
-  app = await startApp('/projects', {
-    ...answers(),
-    'GET /api/standing': reading([stands(projectFixture, {
-      waiting: has('waiting') ? [waits('question', 'Which store first?')] : [],
-      stopped: has('stopped') ? [stopped('no_commit', 'Paint the page'), stopped('sign_in', 'Read the docs')] : [],
-      unread: has('unread') ? [lost('proposals')] : [],
-      working: [works('Wire the form'), ...has('quiet') ? [works('Count the parts', { quiet: true })] : []],
-    })]),
-  })
-  await until(() => marksOf(toggleOf('Demo')).length === 1)
-  expect(marksOf(toggleOf('Demo'))[0]).toContain(says)
-})
-
-it('a_decline_elsewhere_removes_the_card_and_the_mark', async () => {
+it('a_decline_elsewhere_removes_the_card_and_counts_down', async () => {
   let declined = false
   const a = app = await startApp('/projects/p1/waiting', {
     ...answers(),
     'GET /api/projects/p1/waiting': () => Response.json({
       items: declined ? [] : [waitingVision], answered: [],
     }),
-    'GET /api/standing': () => Response.json(reading([stands(projectFixture, { waiting: declined ? [] : [waits('vision', 'Ship the terminal tool', { at: at({ item_id: waitingVision.id }) })] })])),
   })
-  const proposals = () => a.container.querySelector('#app-sidebar a[href="/projects/p1/waiting"]')
+  const link = () => a.container.querySelector('a[href="/projects/p1/waiting"]')
   const source = () => a.sources.find(stream => new URL(stream.url).pathname.endsWith('/p1/events'))
-  await until(() => a.text().includes('Ship the terminal tool') && source() !== undefined && marksOf(proposals()).length === 1)
-  expect(marksOf(toggleOf('Demo'))).toEqual(['Needs you'])
+  await until(() => a.text().includes('Ship the terminal tool') && source() !== undefined)
+  expect(link()?.textContent).toContain('1')
   act(() => source()?.caughtUp(0))
   await until(() => a.queryClient.isFetching({ queryKey: waitingQuery('p1').queryKey }) === 0)
   declined = true
   act(() => source()?.durable(1, 'VisionProposalDeclined', null, { project_id: 'p1', proposal_id: waitingVision.id }))
-  await until(() => a.text().includes('No proposal is waiting for you.') && marksOf(proposals()).length === 0)
-  expect(proposals()?.textContent?.trim()).toBe('Proposals')
-  expect(marksOf(toggleOf('Demo'))).toEqual([])
+  await until(() => a.text().includes('Nothing is waiting for you.'))
+  expect(link()?.textContent?.trim()).toBe('Waiting for you')
+  expect(a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')).toBeNull()
 })
 
 describe('the project tree', () => {
@@ -205,33 +163,6 @@ describe('the project tree', () => {
     expect(a.container.querySelector('[aria-label="Loading project list…"]')).toBeNull()
   })
 
-  it('folds each project on its own, keeps the conversation, and remembers across a reload', async () => {
-    const a = (app = await startApp('/projects/p1/threads/t1', twoProjects()))
-    // The URL's project opens by itself; the other stays folded.
-    await until(() => link('Conversation 1') !== undefined)
-    expect(expanded('Demo')).toBe(true)
-    expect(expanded('Second')).toBe(false)
-    const demo = toggleOf('Demo')
-    expect(document.getElementById(demo?.getAttribute('aria-controls') ?? '')).not.toBeNull()
-
-    // Folding the project that holds the conversation stays on it.
-    act(() => toggleOf('Demo')?.click())
-    expect(link('Conversation 1')).toBeUndefined()
-    expect(a.path()).toBe('/projects/p1/threads/t1')
-
-    // Two open at once.
-    act(() => toggleOf('Second')?.click())
-    act(() => toggleOf('Demo')?.click())
-    await until(() => link('Other talk') !== undefined && link('Conversation 1') !== undefined)
-    a.unmount()
-
-    // After a reload elsewhere, both are still open.
-    app = await startApp('/', twoProjects())
-    await until(() => link('Other talk') !== undefined)
-    expect(expanded('Demo')).toBe(true)
-    expect(expanded('Second')).toBe(true)
-  })
-
   it('folds each project on its own and remembers across a reload', async () => {
     const a = (app = await startApp('/', twoProjects()))
     await until(() => toggleOf('Demo') !== undefined)
@@ -260,7 +191,7 @@ describe('the project tree', () => {
     act(() => plus()?.click())
 
     await until(() => a.path() === '/projects/p2/new')
-    await until(() => a.container.querySelector('textarea') !== null)
+    await until(() => a.text().includes('The conversation starts with your first message'))
     expect(a.calls.filter((c) => c.endsWith('/threads') && c.startsWith('POST'))).toEqual([])
   })
 
@@ -283,30 +214,7 @@ describe('the project tree', () => {
     expect(toggleOf('Demo')).toBeDefined()
     expect(toggleOf('Second')).toBeUndefined()
     typeFilter('zzz')
-    // Said once every conversation list was searched, since a title may match too.
-    await until(() => document.querySelector('#app-sidebar')?.textContent?.includes('No matching projects.') === true)
-  })
-
-  it('the search finds a conversation by title inside a folded project', async () => {
-    app = await startApp('/', twoProjects())
-    await until(() => toggleOf('Second') !== undefined)
-    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Search sidebar"]')?.click())
-    await until(() => document.querySelector('input[aria-label="Filter sidebar"]') !== null)
-    typeFilter('other')
-    await until(() => link('Other talk') !== undefined)
-    expect(toggleOf('Demo')).toBeUndefined()
-    expect(document.querySelector('[aria-controls="project-p2-tools"]')).toBeNull()
-  })
-
-  it('Enter takes the words on to the search over everything', async () => {
-    app = await startApp('/', twoProjects())
-    await until(() => toggleOf('Second') !== undefined)
-    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Search sidebar"]')?.click())
-    await until(() => document.querySelector('input[aria-label="Filter sidebar"]') !== null)
-    typeFilter('other')
-    act(() => { document.querySelector('input[aria-label="Filter sidebar"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
-    await until(() => document.querySelector<HTMLInputElement>('[role="dialog"] input')?.value === 'other')
-    await until(() => document.querySelector('[cmdk-item]')?.textContent?.includes('Other talk') === true)
+    expect(document.querySelector('#app-sidebar')?.textContent).toContain('No matching projects.')
   })
 
   it('Escape closes the search and clears the filter', async () => {

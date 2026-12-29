@@ -18,18 +18,8 @@
 //! bus's `Entry` items are therefore not delivered: the same entry arrives as
 //! its durable `ThreadEntryAppended` event. Items for another thread are
 //! dropped.
-//!
-//! What a running turn said since its last entry is in neither: it is sent after
-//! `caught-up` as the first delta. Two sequences keep each word there once:
-//!
-//! - the journal's joins the words to the entries. The turn empties its words
-//!   before it writes them as an entry, and they are sent only when nothing was
-//!   committed since the journal was last read.
-//! - the turn's count of what was said joins the words to the bus. `told` is how
-//!   far this subscriber has it, in words or in entries, and a queued delta that
-//!   ends at or before it is dropped.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use shadows_agent::choices::{Offered, SessionChoices};
@@ -64,8 +54,7 @@ pub enum Delivery {
     Durable(StoredEvent),
     /// The replay is over; `seq` is the last one it delivered.
     CaughtUp { seq: i64 },
-    /// Streamed text of a running turn. Transient: after `caught-up` what the turn
-    /// said since its last entry comes first, as one.
+    /// Streamed text of a running turn. Transient.
     Delta { op: OperationId, text: String },
     /// A running turn's subagent card, whole, after a change.
     /// Transient: its entry is written when it ends.
@@ -117,29 +106,10 @@ pub enum Delivery {
 
 /// The live sources, taken before the replay is read.
 pub(super) struct Live {
-    since: i64,
-    committed: watch::Receiver<i64>,
+    pub(super) committed: watch::Receiver<i64>,
     /// A thread stream's live sources; a project stream reads the committed watch only,
     /// so it holds none and no thread sender keeps history for it.
-    thread: Option<ThreadLive>,
-}
-
-impl Live {
-    pub(super) fn capture(
-        committed: watch::Receiver<i64>,
-        subscribe: impl FnOnce() -> Option<ThreadLive>,
-    ) -> Self {
-        // A message can commit while the receivers are being installed. Its
-        // deltas may already be queued, so replay must include it in told_by.
-        // Release the watch borrow before installing any receiver.
-        let since = *committed.borrow();
-        let thread = subscribe();
-        Self {
-            since,
-            committed,
-            thread,
-        }
-    }
+    pub(super) thread: Option<ThreadLive>,
 }
 
 /// What only a thread stream reads live, taken before its replay.
@@ -175,8 +145,8 @@ pub struct Subscription {
     caught_up: bool,
     /// `caught-up` was just sent on a thread stream: the `/` list follows.
     commands_due: bool,
-    /// `caught-up` was just sent on a thread stream: the running turn's words
-    /// since its last entry, open calls and task list follow, before the `/` list.
+    /// `caught-up` was just sent on a thread stream: the running turn's open
+    /// calls and task list follow, before the `/` list.
     activity_due: bool,
     /// `caught-up` was just sent on a thread stream: the session's task list
     /// follows when it is not empty, before the running turn's activity.
@@ -185,13 +155,6 @@ pub struct Subscription {
     task_revision: u64,
     /// Activity frames read and not yet delivered.
     activity: VecDeque<Delivery>,
-    /// The newest commit known of as the live sources were taken: what was said before a later
-    /// one may still be on the bus.
-    since: i64,
-    /// How much of what a turn said this subscriber has, for each turn it has not seen end.
-    told: HashMap<OperationId, u64>,
-    /// What woke while the journal held rows that were committed before it: they go first.
-    held: Option<Woke>,
     /// Why the stream is over, once it is.
     over: Option<&'static str>,
 }
@@ -205,7 +168,6 @@ impl Subscription {
         turns: Option<Turns>,
         live: Live,
     ) -> Self {
-        let since = live.since;
         Self {
             scope,
             store,
@@ -221,9 +183,6 @@ impl Subscription {
             tasks_due: false,
             task_revision: 0,
             activity: VecDeque::new(),
-            since,
-            told: HashMap::new(),
-            held: None,
             over: None,
         }
     }
@@ -234,9 +193,7 @@ impl Subscription {
     /// The journal is drained before any live source is polled, and the live
     /// sources are polled `biased`, journal first: a publisher commits
     /// (raising the signal) before it sends the transient item that follows,
-    /// so a turn's `TurnEnd` stays behind the durable entry it ends. An item
-    /// that woke all the same as the signal was raised is held until the
-    /// journal is read.
+    /// so a turn's `TurnEnd` stays behind the durable entry it ends.
     pub async fn next(&mut self) -> Result<Delivery, &'static str> {
         loop {
             if let Some(why) = self.over {
@@ -244,9 +201,6 @@ impl Subscription {
             }
             if let Some(event) = self.read.pop_front() {
                 self.last_seq = event.seq;
-                if event.seq > self.since {
-                    self.told_by(&event).await;
-                }
                 return Ok(Delivery::Durable(event));
             }
             if self.reading {
@@ -281,13 +235,8 @@ impl Subscription {
                 }
             }
             if self.activity_due {
-                self.load_activity().await;
-                if self.committed_since_read() {
-                    // The entry that those words follow may be among the new rows.
-                    self.activity.clear();
-                    continue;
-                }
                 self.activity_due = false;
+                self.load_activity().await;
             }
             if let Some(delivery) = self.activity.pop_front() {
                 return Ok(delivery);
@@ -307,43 +256,7 @@ impl Subscription {
         }
     }
 
-    /// Whether something was committed since the signal was last seen; the journal is then read
-    /// next.
-    fn committed_since_read(&mut self) -> bool {
-        // A closed signal is not a commit: `live` ends the stream for it.
-        let moved = self.live.committed.has_changed().unwrap_or(false);
-        if moved {
-            self.live.committed.mark_unchanged();
-            self.reading = true;
-        }
-        moved
-    }
-
-    /// Moves `told` for a message that became an entry: what was said up to it is in the
-    /// journal, and the bus may still hold it as deltas.
-    async fn told_by(&mut self, event: &StoredEvent) {
-        let (Scope::Thread(thread), Some(turns), Some(op)) =
-            (&self.scope, &self.turns, &event.operation_id)
-        else {
-            return;
-        };
-        let message = event.kind == "ThreadEntryAppended"
-            && serde_json::from_str::<serde_json::Value>(&event.payload_json)
-                .is_ok_and(|entry| entry["kind"] == "AgentMessage");
-        if !message {
-            return;
-        }
-        let entered = match turns.live_activity(thread).await {
-            Some(live) if live.op == *op => live.said - live.words.len() as u64,
-            // It is over, and all that it said was written before that.
-            _ => u64::MAX,
-        };
-        let told = self.told.entry(op.clone()).or_default();
-        *told = entered.max(*told);
-    }
-
-    /// Queues what the running turn said since its last entry, then its open calls, then its
-    /// task list, if it has any.
+    /// Queues the running turn's open calls, then its task list, if it has any.
     async fn load_activity(&mut self) {
         let (Scope::Thread(thread), Some(turns)) = (&self.scope, &self.turns) else {
             return;
@@ -352,13 +265,6 @@ impl Subscription {
             return;
         };
         let op = activity.op;
-        self.told.insert(op.clone(), activity.said);
-        if !activity.words.is_empty() {
-            self.activity.push_back(Delivery::Delta {
-                op: op.clone(),
-                text: activity.words,
-            });
-        }
         for call in activity.tools {
             self.activity.push_back(Delivery::Tool {
                 op: op.clone(),
@@ -416,24 +322,14 @@ impl Subscription {
         let Some(thread) = self.live.thread.as_mut() else {
             return Some(self.end("shutdown: a thread stream without its live sources"));
         };
-        let woke = match self.held.take() {
-            Some(held) => held,
-            None => {
-                let woke = tokio::select! {
-                    biased;
-                    changed = self.live.committed.changed() => Woke::Committed(changed.is_ok()),
-                    received = thread.bus.recv() => Woke::Bus(received),
-                    offered = thread.options.recv() => Woke::Options(offered),
-                    listed = thread.commands.recv() => Woke::Commands(listed),
-                    tasks = thread.tasks.recv() => Woke::Tasks(tasks),
-                    signal = thread.signals.recv() => Woke::Signal(signal),
-                };
-                if !matches!(woke, Woke::Committed(_)) && self.committed_since_read() {
-                    self.held = Some(woke);
-                    return None;
-                }
-                woke
-            }
+        let woke = tokio::select! {
+            biased;
+            changed = self.live.committed.changed() => Woke::Committed(changed.is_ok()),
+            received = thread.bus.recv() => Woke::Bus(received),
+            offered = thread.options.recv() => Woke::Options(offered),
+            listed = thread.commands.recv() => Woke::Commands(listed),
+            tasks = thread.tasks.recv() => Woke::Tasks(tasks),
+            signal = thread.signals.recv() => Woke::Signal(signal),
         };
         match woke {
             Woke::Committed(true) => {
@@ -516,9 +412,9 @@ impl Subscription {
 
     /// A bus item of this thread as a frame, or `None` for one this stream
     /// does not deliver: entries arrive durable, options through the options
-    /// watch, and text it has been told already is not said again.
+    /// watch.
     async fn transient(
-        &mut self,
+        &self,
         thread: ThreadId,
         op: OperationId,
         item: HarnessEvent,
@@ -530,26 +426,18 @@ impl Subscription {
                 used,
                 size,
             },
-            HarnessEvent::Chunk { text, said, .. } => {
-                if (self.told.get(&op)).is_some_and(|until| said <= *until) {
-                    return None;
-                }
-                Delivery::Delta { op, text }
-            }
+            HarnessEvent::Chunk { text, .. } => Delivery::Delta { op, text },
             HarnessEvent::Subagent(card) => Delivery::Subagent { op, card },
             HarnessEvent::Tool(call) => Delivery::Tool { op, call },
             HarnessEvent::Todos(entries) => Delivery::Todos { op, entries },
             HarnessEvent::TurnEnd {
                 subtype,
                 stop_reason,
-            } => {
-                self.told.remove(&op);
-                Delivery::TurnEnd {
-                    op,
-                    subtype,
-                    stop_reason,
-                }
-            }
+            } => Delivery::TurnEnd {
+                op,
+                subtype,
+                stop_reason,
+            },
             _ => return None,
         })
     }
@@ -568,21 +456,4 @@ enum Woke {
     Commands(Result<(ThreadId, Vec<SlashCommand>), RecvError>),
     Tasks(Result<(ThreadId, u64, Vec<BackgroundTask>), RecvError>),
     Signal(Result<UiSignal, RecvError>),
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_commit_during_subscription_is_new_for_delta_deduplication() {
-        let (writer, committed) = watch::channel(10);
-        let live = Live::capture(committed, || {
-            writer.send_replace(11);
-            None
-        });
-        assert_eq!(live.since, 10);
-        assert_eq!(*live.committed.borrow(), 11);
-        assert!(live.committed.has_changed().unwrap());
-    }
 }

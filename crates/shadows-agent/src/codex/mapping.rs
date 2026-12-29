@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use serde_json::{Value, json};
 
 use crate::connection::ConnectionError;
-use crate::events::{CallKind, HarnessEvent, ToolFacts, ToolLocation, TurnUsage};
+use crate::events::{CallKind, HarnessEvent, ToolFacts, TurnUsage};
 
 #[derive(Default)]
 pub(crate) struct Counts {
@@ -39,9 +39,7 @@ impl CodexTally {
     pub(crate) fn add(&mut self, total: u64, last: Counts) {
         if self.observe(total) {
             let sum = self.sum.get_or_insert_with(Counts::default);
-            // Codex counts the cached part inside its input; here it is in `cache_read` alone.
-            let input = last.input.saturating_sub(last.cache_read);
-            sum.input = sum.input.saturating_add(input);
+            sum.input = sum.input.saturating_add(last.input);
             sum.output = sum.output.saturating_add(last.output);
             sum.cache_read = sum.cache_read.saturating_add(last.cache_read);
             sum.cache_write = sum.cache_write.saturating_add(last.cache_write);
@@ -178,7 +176,6 @@ pub(super) fn event(
             emit(HarnessEvent::Chunk {
                 message_id: Some(id.into()),
                 text: delta.into(),
-                said: 0,
             });
         }
         "item/started" | "item/completed" => {
@@ -191,7 +188,6 @@ pub(super) fn event(
                     emit(HarnessEvent::Chunk {
                         message_id: Some(id.into()),
                         text: text.into(),
-                        said: 0,
                     });
                 }
                 "mcpToolCall" | "commandExecution" | "fileChange" => {
@@ -243,17 +239,6 @@ fn tool_event(
                 .filter_map(|entry| entry["text"].as_str().map(str::to_owned))
                 .collect()
         });
-    let locations = item["changes"].as_array().map(|changes| {
-        changes
-            .iter()
-            .flat_map(|change| [&change["path"], &change["kind"]["move_path"]])
-            .filter_map(Value::as_str)
-            .map(|path| ToolLocation {
-                path: path.into(),
-                line: None,
-            })
-            .collect()
-    });
     emit(HarnessEvent::ToolCall {
         id: id.into(),
         title: Some(title.into()),
@@ -263,7 +248,6 @@ fn tool_event(
         agent: None,
         facts: ToolFacts {
             kind: Some(kind),
-            locations,
             texts,
             input: item.get("arguments").cloned(),
             ..ToolFacts::default()
@@ -276,27 +260,4 @@ pub(super) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str, Connectio
     value[key]
         .as_str()
         .ok_or(ConnectionError::Protocol("missing Codex string field"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_change_names_every_file_it_wrote() {
-        let item = json!({"type":"fileChange", "id":"f1", "status":"completed", "changes":[
-            {"path":"a.txt", "kind":{"type":"add"}, "diff":""},
-            {"path":"b.txt", "kind":{"type":"update", "move_path":"c.txt"}, "diff":""}]});
-        let named = std::sync::Mutex::new(Vec::new());
-        let hear = |event| {
-            if let HarnessEvent::ToolCall { facts, .. } = event {
-                named.lock().unwrap().extend(facts.locations.unwrap());
-            }
-        };
-        let params = json!({ "item": item });
-        event("item/completed", &params, &mut HashSet::new(), &hear).unwrap();
-        let named = named.into_inner().unwrap();
-        let paths: Vec<&str> = named.iter().map(|at| at.path.as_str()).collect();
-        assert_eq!(paths, ["a.txt", "b.txt", "c.txt"]);
-    }
 }

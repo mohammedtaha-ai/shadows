@@ -18,17 +18,15 @@ function PopoverContent({
   side = "bottom",
   align = "center",
   sideOffset = 6,
-  anchor,
   keepMounted,
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "anchor"> &
+  Pick<PopoverPrimitive.Positioner.Props, "side" | "align" | "sideOffset"> &
   Pick<PopoverPrimitive.Portal.Props, "keepMounted">) {
   return (
     <PopoverPrimitive.Portal keepMounted={keepMounted}>
       <PopoverPrimitive.Positioner
         className="isolate z-50"
-        anchor={anchor}
         side={side}
         align={align}
         sideOffset={sideOffset}

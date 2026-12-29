@@ -1,10 +1,6 @@
 // Missing harness figures stay unknown so the UI never presents an estimate as reported usage.
 
 import type { Operation } from '@/api/threads'
-import { activityMessages } from './activity-messages'
-import { inEnglish, type Say } from './say'
-
-const english = inEnglish(activityMessages)
 
 /** The session's context use as last reported; either may be missing. */
 export interface ContextFigures {
@@ -32,14 +28,14 @@ export function formatTokens(n: number): string {
 
 /** How long until `resetsAt` (Unix seconds) from `now` (Unix seconds), in
  * the two largest units: `3d21h`, `4h18m`, `7m`. */
-export function resetIn(resetsAt: number, now: number, say: Say<keyof (typeof activityMessages)['en']> = english): string {
+export function resetIn(resetsAt: number, now: number): string {
   const minutes = Math.floor((resetsAt - now) / 60)
-  if (minutes <= 0) return say('resetNow')
+  if (minutes <= 0) return 'now'
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
-  if (days > 0) return say('resetDays', { d: days, h: hours })
-  if (hours > 0) return say('resetHours', { h: hours, m: minutes % 60 })
-  return say('resetMinutes', { m: minutes })
+  if (days > 0) return `${days}d${hours}h`
+  if (hours > 0) return `${hours}h${minutes % 60}m`
+  return `${minutes}m`
 }
 
 /** The context the newest turn that reported one ended with (operations

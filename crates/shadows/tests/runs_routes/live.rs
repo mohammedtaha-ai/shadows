@@ -46,17 +46,10 @@ async fn live_a_codex_executors_usage_reads_from_its_rollout() {
         .expect("set SHADOWS_LIVE_CODEX_EXE to the installed Codex executable");
     let model = std::env::var("SHADOWS_LIVE_CODEX_MODEL")
         .expect("set SHADOWS_LIVE_CODEX_MODEL to an offered Codex model");
-    let tmp = tempfile::tempdir().unwrap();
-    let l = listening::listening_on_with(
-        tmp.path(),
-        acp::fake_adapter(),
-        shadows_core::testing::SessionsConfig {
-            codex: Some(Arc::new(CodexProgram::new(executable.into(), home.clone()))),
-            // A cold catalog refresh can outlast the default fixture timeout.
-            setup_wait: Duration::from_secs(120),
-            ..acp::test_config()
-        },
-    )
+    let l = listening::listening_with(shadows_core::testing::SessionsConfig {
+        codex: Some(Arc::new(CodexProgram::new(executable.into(), home.clone()))),
+        ..acp::test_config()
+    })
     .await;
     let (usage, thread) = live_usage(&l.app, "codex", &model).await;
     assert_eq!(
@@ -76,12 +69,10 @@ async fn live_a_codex_executors_usage_reads_from_its_rollout() {
         .into_iter()
         .map(|key| tokens[key].as_u64().unwrap())
         .sum::<u64>();
-    let (expected, calls) = tokio::task::spawn_blocking(move || rollout_usage(&home, &session))
+    let expected = tokio::task::spawn_blocking(move || last_rollout_total(&home, &session))
         .await
         .unwrap();
     assert_eq!(spent, expected);
-    assert!(calls > 0);
-    assert_eq!(usage["spent"]["tool_calls"], calls);
     l.app
         .core
         .shut_down(Duration::from_secs(5), std::future::pending())
@@ -91,7 +82,7 @@ async fn live_a_codex_executors_usage_reads_from_its_rollout() {
 
 async fn live_usage(app: &App, harness: &str, model: &str) -> (Value, ThreadId) {
     repository(&folder(app).await);
-    let workflow = approved_task(app, harness).await;
+    let workflow = approved_task(app).await;
     app.core
         .runs()
         .choose_executor_for_test(&workflow, 1, harness, model, None)
@@ -159,15 +150,11 @@ async fn live_usage(app: &App, harness: &str, model: &str) -> (Value, ThreadId) 
         })
         .count();
     assert!(tools > 0);
-    // Codex can discover tools locally without creating a visible command
-    // card, or run several commands in one exec. Check its rollout above.
-    if harness == "claude-code" {
-        assert_eq!(result["spent"]["tool_calls"], tools);
-    }
+    assert_eq!(result["spent"]["tool_calls"], tools);
     (result, thread)
 }
 
-fn rollout_usage(home: &Path, session: &str) -> (u64, usize) {
+fn last_rollout_total(home: &Path, session: &str) -> u64 {
     let dirs = |root: &Path| -> Vec<PathBuf> {
         std::fs::read_dir(root)
             .unwrap()
@@ -186,18 +173,8 @@ fn rollout_usage(home: &Path, session: &str) -> (u64, usize) {
         .find(|entry| entry.file_name().to_string_lossy().ends_with(&suffix))
         .unwrap();
     let mut last = None;
-    let mut calls = std::collections::HashSet::new();
     for line in BufReader::new(std::fs::File::open(file.path()).unwrap()).lines() {
         let value: Value = serde_json::from_str(&line.unwrap()).unwrap();
-        if value["type"] == "response_item"
-            && matches!(
-                value["payload"]["type"].as_str(),
-                Some("function_call" | "custom_tool_call" | "tool_search_call")
-            )
-        {
-            let id = value["payload"]["call_id"].as_str().expect("tool call id");
-            calls.insert(id.to_owned());
-        }
         let total = &value["payload"]["info"]["total_token_usage"];
         if let (Some(input), Some(output)) = (
             total["input_tokens"].as_u64(),
@@ -206,10 +183,7 @@ fn rollout_usage(home: &Path, session: &str) -> (u64, usize) {
             last = Some(input + output);
         }
     }
-    (
-        last.expect("the only turn has a final token count"),
-        calls.len(),
-    )
+    last.expect("the only turn has a final token count")
 }
 
 /// The real adapter on the person's signed-in Claude Code, with no provider
@@ -254,13 +228,9 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
     )
     .unwrap();
     let adapter = ClaudeAdapter::new(
-        std::env::var_os("SHADOWS_NODE_PATH")
-            .expect("set SHADOWS_NODE_PATH for live tests")
-            .into(),
+        r"C:\Program Files\nodejs\node.exe".into(),
         launcher,
-        std::env::var_os("SHADOWS_HARNESS_PATH")
-            .expect("set SHADOWS_HARNESS_PATH for live tests")
-            .into(),
+        r"C:\Users\Mohammed\.local\bin\claude.exe".into(),
         ADAPTER_VERSION.into(),
         CLAUDE_VERSION.into(),
     );
@@ -272,11 +242,10 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
 
 /// An approved v1 whose one task says what to do. Only `task_context` carries
 /// it to the executor: the first prompt is the production one, naming T1 alone.
-async fn approved_task(app: &App, harness: &str) -> WorkflowId {
+async fn approved_task(app: &App) -> WorkflowId {
     let v1 = plan::draft(app).await.workflow_id;
     let mut t1 = plan::task(1, "Add t1");
-    t1.reads.clear(); // The empty fixture contains no docs/t1.md.
-    t1.goal = "Create src/t1.rs containing `pub fn t1() {}` with an available edit tool. \
+    t1.goal = "Create src/t1.rs containing `pub fn t1() {}` with the Write tool. \
                Nothing else is part of this task."
         .into();
     plan::edit(app, &v1, 0, &[shadows_core::PlanOp::TaskAdd { task: t1 }]).await;
@@ -284,14 +253,6 @@ async fn approved_task(app: &App, harness: &str) -> WorkflowId {
         .approve_plan_for_test(&app::ctx("approve-1", "PlanApprove"), &v1, 1)
         .await
         .unwrap();
-    shadows_core::testing::allow_direct_for(
-        &app.core,
-        &app.project,
-        (&v1, 1, 1),
-        harness,
-        "src/t1.rs",
-    )
-    .await;
     v1
 }
 
@@ -310,7 +271,7 @@ async fn live_an_executor_commits_its_own_work_and_reports_it() {
     let app = &l.app;
     let root = folder(app).await;
     repository(&root);
-    let v1 = approved_task(app, "claude-code").await;
+    let v1 = approved_task(app).await;
     app.core
         .runs()
         .choose_executor_for_test(&v1, 1, "claude-code", SUBSCRIPTION_MODEL, None)
@@ -390,7 +351,6 @@ async fn live_an_executor_builds_the_function_its_contract_names() {
         .approve_plan_for_test(&app::ctx("approve-cart", "PlanApprove"), &v1, 1)
         .await
         .unwrap();
-    shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, 1)).await;
     app.core
         .runs()
         .choose_executor_for_test(&v1, 1, "claude-code", SUBSCRIPTION_MODEL, None)

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { Agent } from '@/api/aylul-profiles'
@@ -5,17 +6,13 @@ import { attemptFor, type Attempt } from '@/api/command-id'
 import { createGroup, groupKeys } from '@/api/groups'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { fieldClass } from '@/components/ui/input'
-import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { groupsMessages } from './messages'
 
 export function NewGroupDialog({ agents, onClose, onCreated }: {
   agents: readonly Agent[]
   onClose: () => void
   onCreated: (id: string) => void
 }) {
-  const t = useMessages(groupsMessages)
   const client = useQueryClient()
   const [name, setName] = useState('')
   const [members, setMembers] = useState<string[]>([])
@@ -38,21 +35,20 @@ export function NewGroupDialog({ agents, onClose, onCreated }: {
   return (
     <Dialog open onOpenChange={open => { if (!open && !locked.current) onClose() }}>
       <DialogContent>
-        <DialogTitle>{t('newGroup')}</DialogTitle>
-        <DialogDescription>{t('chooseUpToSix')}</DialogDescription>
+        <DialogTitle>{tr('agents.newGroup')}</DialogTitle>
+        <DialogDescription>{tr('agents.chooseUpToSixAgents')}</DialogDescription>
         <form className="space-y-4" onSubmit={event => {
           event.preventDefault()
           if (!valid || locked.current) return
           locked.current = true
           create.mutate()
         }}>
-          <label htmlFor="new-group-name" className="block">{t('groupName')}</label>
-          {/* An empty name has no way of its own yet, so it starts where the page does. */}
-          <input id="new-group-name" dir={name === '' ? undefined : 'auto'} value={name} maxLength={120} disabled={create.isPending}
+          <label htmlFor="new-group-name" className="block">{tr('agents.groupName')}</label>
+          <input id="new-group-name" value={name} maxLength={120} disabled={create.isPending}
             onChange={event => setName(event.target.value)}
-            className={fieldClass} />
+            className="w-full rounded-md border border-border bg-input px-3 py-2" />
           <fieldset className="max-h-56 space-y-2 overflow-y-auto" disabled={create.isPending}>
-            <legend className="mb-1">{t('members')}</legend>
+            <legend className="mb-1">{tr('agents.members')}</legend>
             {agents.map(agent => {
               const checked = members.includes(agent.slug)
               return <label key={agent.slug} className="flex items-center gap-2">
@@ -63,7 +59,7 @@ export function NewGroupDialog({ agents, onClose, onCreated }: {
             })}
           </fieldset>
           {create.error && <ErrorLine error={create.error} />}
-          <Button type="submit" disabled={!valid || create.isPending}>{t('createGroup')}</Button>
+          <Button type="submit" disabled={!valid || create.isPending}>{tr('agents.createGroup')}</Button>
         </form>
       </DialogContent>
     </Dialog>

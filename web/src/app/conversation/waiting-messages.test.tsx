@@ -49,20 +49,6 @@ it('a_waiting_agent_reply_uses_the_reply_title', async () => {
   expect(a.text()).not.toContain('attempt undefined')
 })
 
-it('says that the waiting messages could not be read, and shows them once they are', async () => {
-  let broken = true
-  const a = (app = await startApp('/projects/p1/threads/t1', {
-    ...DAEMON,
-    'GET /api/threads/t1/queue': () => broken
-      ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }) : Response.json([waiting]),
-  }))
-  await until(() => a.text().includes('Whether messages are waiting to be sent here could not be read.'))
-  broken = false
-  await act(async () => a.button('Retry')?.click())
-  await until(() => a.text().includes('And the tests too'))
-  expect(a.text()).not.toContain('could not be read')
-})
-
 it('queues on Enter while a turn runs, and offers Send now and Remove', async () => {
   const a = (app = await startApp('/projects/p1/threads/t1', DAEMON))
   await until(() => a.button('Stop') !== undefined)
@@ -112,7 +98,7 @@ it('a_waiting_notice_is_not_drawn_as_the_persons_message', async () => {
   expect(notice?.textContent).not.toContain('the model text')
   const names = (row: Element | undefined) => [...(row?.querySelectorAll('button') ?? [])].map((b) => b.textContent)
   expect(names(notice)).toEqual(['Send now'])
-  expect(names(person)).toEqual(['Send now', 'Edit', 'Remove'])
+  expect(names(person)).toEqual(['Send now', 'Remove'])
 })
 
 it('a waiting message image opens large and has no remove button on it', async () => {
@@ -123,51 +109,9 @@ it('a waiting message image opens large and has no remove button on it', async (
   await until(() => a.button('View Queued image') !== undefined)
   const row = a.container.querySelector('ul[aria-label="Waiting messages"] > li')
   const names = [...row!.querySelectorAll('button')].map(b => b.getAttribute('aria-label') ?? b.textContent)
-  expect(names).toEqual(['View Queued image', 'Send now', 'Edit', 'Remove'])
+  expect(names).toEqual(['View Queued image', 'Send now', 'Remove'])
   act(() => a.button('View Queued image')!.click())
   await until(() => document.body.querySelector('[role="dialog"] img[alt="Queued image"]') !== null)
-})
-
-it.each(['Send now', 'Remove'])('%s pressed twice at once asks once', async name => {
-  const a = app = await startApp('/projects/p1/threads/t1', DAEMON)
-  await until(() => a.button(name) !== undefined)
-  const asked = () => a.calls.filter(call => call.includes('/queue/q1'))
-  const button = a.button(name)!
-  await act(async () => { button.click(); button.click() })
-  await until(() => asked().length > 0 && a.button(name)?.disabled === false)
-  expect(asked()).toHaveLength(1)
-  // The next press is a new one.
-  await act(async () => a.button(name)!.click())
-  await until(() => asked().length === 2)
-})
-
-it('Enter pressed twice at once queues one message', async () => {
-  const a = app = await startApp('/projects/p1/threads/t1', DAEMON)
-  await until(() => a.button('fake-large') !== undefined && a.button('Stop') !== undefined)
-  const box = a.container.querySelector<HTMLTextAreaElement>('main textarea')!
-  await act(async () => typeInto(box, 'One more thing'))
-  await act(async () => {
-    for (let i = 0; i < 2; i += 1) box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-  })
-  await until(() => box.value === '')
-  expect(a.calls.filter(call => call === 'POST /api/threads/t1/queue')).toHaveLength(1)
-})
-
-it('Remove keeps its command until it is known to have worked', async () => {
-  const commands: (string | null)[] = []
-  const a = app = await startApp('/projects/p1/threads/t1', {
-    ...DAEMON,
-    'DELETE /api/threads/t1/queue/q1': (request: Request) => {
-      commands.push(new URL(request.url).searchParams.get('command_id'))
-      return Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'database is locked' }, { status: 500 })
-    },
-  })
-  await until(() => a.button('Remove') !== undefined)
-  await act(async () => a.button('Remove')!.click())
-  await until(() => commands.length === 1 && a.button('Remove')?.disabled === false)
-  await act(async () => a.button('Remove')!.click())
-  await until(() => commands.length === 2)
-  expect(commands[1]).toBe(commands[0])
 })
 
 it.each(['INVALID_COMMAND', 'COMMAND_CONFLICT'] as const)('Send now preserves queued images and retries %s with the correct command', async code => {

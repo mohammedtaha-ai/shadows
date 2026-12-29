@@ -1,3 +1,5 @@
+import { tr } from '@/i18n'
+import { LANGUAGES } from '@/i18n/language'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
@@ -5,22 +7,18 @@ import { Monitor, Moon, Sun } from 'lucide-react'
 import { personQuery, savePerson, savePersonAnswer, type PersonPatch } from '@/api/person'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { ErrorLine } from '../error-line'
-import { normalizeLocale, useLocale, useMessages } from '@/i18n'
-import { settingsMessages } from './messages'
 
 type Preferences = Pick<PersonPatch, 'language' | 'theme'>
 
 const THEMES = [
-  { id: 'system' as const, label: 'themeSystem' as const, icon: Monitor },
-  { id: 'light' as const, label: 'themeLight' as const, icon: Sun },
-  { id: 'dark' as const, label: 'themeDark' as const, icon: Moon },
+  { id: 'system' as const, label: tr('settings.system'), icon: Monitor },
+  { id: 'light' as const, label: tr('settings.light'), icon: Sun },
+  { id: 'dark' as const, label: tr('settings.dark'), icon: Moon },
 ]
 
 export function GeneralPreferences() {
   const person = useQuery(personQuery)
   const client = useQueryClient()
-  const t = useMessages(settingsMessages)
-  const { preview } = useLocale()
   const [edited, setEdited] = useState<Partial<Preferences>>({})
   const attempts = useRef<Partial<Record<keyof Preferences, Attempt>>>({})
   const [failures, setFailures] = useState<Partial<Record<keyof Preferences, Error>>>({})
@@ -55,12 +53,10 @@ export function GeneralPreferences() {
       const key = 'theme' in input ? 'theme' : 'language'
       setFailures(current => ({ ...current, [key]: error }))
     },
-    onSettled: (_answer, error, input) => {
+    onSettled: () => {
       queued.current.shift()
       const next = queued.current[0]
       if (next) save.mutate(next)
-      // The saved record now carries the language; a failed language pick keeps its draft and its preview.
-      else if (!(error && 'language' in input)) preview(null)
     },
   })
 
@@ -80,50 +76,46 @@ export function GeneralPreferences() {
   }
 
   function changeLanguage(language: string | null) {
-    preview(normalizeLocale(language))
     mutateWith({ language })
   }
 
-  const unread = person.error && <ErrorLine error={person.error} onRetry={() => void person.refetch()} />
-  if (!person.data) return unread || <SkeletonContent label={t('preferencesLoading')} layout="form" />
+  if (person.error) return <ErrorLine error={person.error} />
+  if (!person.data) return <SkeletonContent label={tr('settings.loadingPreferences')} layout="form" />
   const disabled = !person.data
 
   return (
-    <form aria-label={t('preferencesForm')} onSubmit={e => e.preventDefault()} className="space-y-4 rounded-lg border border-border p-4">
+    <form aria-label={tr('settings.generalPreferences')} onSubmit={e => e.preventDefault()} className="space-y-4 rounded-lg border border-border p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">{t('preferencesTitle')}</h2>
+        <h2 className="font-medium">{tr('settings.languageAndTheme')}</h2>
         {save.isPending && (
-          <span className="text-xs text-muted-foreground motion-safe:animate-pulse">{t('saving')}</span>
+          <span className="text-xs text-muted-foreground animate-pulse">{tr('settings.saving')}</span>
         )}
       </div>
-      {unread}
       <fieldset disabled={disabled} className="grid gap-5">
         <label className="grid gap-2 text-sm">
-          {t('language')}
+          {tr('settings.language')}
           <select
-            aria-label={t('language')}
+            aria-label={tr('settings.language')}
             disabled={disabled}
             value={value.language ?? ''}
             className="rounded border border-input bg-background p-2"
             onChange={event => {
               const next = event.target.value
-              if (next === '' || next === 'en' || next === 'ar') changeLanguage(next || null)
+              changeLanguage(next || null)
             }}
           >
-            <option value="">{t('languageDefault')}</option>
-            <option value="en">{t('languageEnglish')}</option>
-            <option value="ar">{t('languageArabic')}</option>
-            {value.language && value.language !== 'en' && value.language !== 'ar' && (
-              <option value={value.language} disabled>{t('languageSaved', { tag: value.language })}</option>
+            <option value="">{tr('settings.systemLanguage')}</option>
+            {LANGUAGES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {value.language && !LANGUAGES.some(({ id }) => id === value.language) && (
+              <option value={value.language} disabled>{tr('settings.saved', { language: value.language })}</option>
             )}
           </select>
         </label>
 
         <div className="grid gap-2">
-          <span className="text-sm font-medium">{t('theme')}</span>
-          <div role="radiogroup" aria-label={t('theme')} className="flex items-center justify-center gap-7 py-2">
-            {THEMES.map(({ id, label: labelKey, icon: Icon }) => {
-              const label = t(labelKey)
+          <span className="text-sm font-medium">{tr('settings.theme')}</span>
+          <div role="radiogroup" aria-label={tr('settings.theme')} className="flex items-center justify-center gap-7 py-2">
+            {THEMES.map(({ id, label, icon: Icon }) => {
               const active = value.theme === id
               return (
                 <div key={id} className="flex flex-col items-center gap-2">
@@ -136,8 +128,8 @@ export function GeneralPreferences() {
                     onClick={() => changeTheme(id)}
                     className={`group relative flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:pointer-events-none disabled:opacity-50 ${
                       active
-                        ? 'bg-accent-line/20 text-accent-text border border-accent-line/70 scale-105'
-                        : 'bg-foreground/5 hover:bg-foreground/10 border border-input text-muted-foreground hover:text-foreground backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.15)] motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-105'
+                        ? 'bg-primary/20 text-accent-text border border-primary/70 shadow-[0_0_20px_rgba(127,119,221,0.4)] scale-105'
+                        : 'bg-foreground/5 hover:bg-foreground/10 border border-foreground/10 hover:border-foreground/25 text-muted-foreground hover:text-foreground backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.15)] hover:-translate-y-0.5 hover:scale-105'
                     }`}
                   >
                     <Icon className="h-5 w-5 pointer-events-none" />

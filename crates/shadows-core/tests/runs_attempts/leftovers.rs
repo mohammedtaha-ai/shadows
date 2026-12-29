@@ -22,17 +22,17 @@ async fn continued(state: &str) {
     let entries = f.core.threads().entries(&next.thread_id).await.unwrap();
     assert!(
         entries.iter().any(|entry| {
-            entry.kind == ThreadEntryKind::UserMessage && entry.body.contains("backend/app/a.php")
+            entry.kind == ThreadEntryKind::UserMessage
+                && entry.body.contains("Attempt 1")
+                && entry.body.contains("backend/app/a.php")
         }),
         "{entries:?}"
     );
-    // The turn ends at once. Nothing shows who wrote the file, so it stays and is named.
+    // The turn ends at once, and the files it was given are then set aside as its own.
     super::saved_work::freed(&f, &next.id).await;
     let saved = f.state_of(&next).await.saved.unwrap();
     assert_eq!(saved.files[0].path, "backend/app/a.php");
-    assert_eq!(saved.files[0].state, core_runs::SavedState::Unproven);
-    let text = std::fs::read_to_string(f.root.join("backend/app/a.php")).unwrap();
-    assert_eq!(text, "unfinished\n");
+    assert!(!f.root.join("backend/app/a.php").exists());
     f.finish().await;
 }
 
@@ -83,33 +83,5 @@ async fn dirty_files_without_an_ended_attempt_still_refuse_start() {
         f.start("dirty-after-commit", 3).await,
         Err(RunsError::DirtyScope { .. })
     ));
-    f.finish().await;
-}
-
-#[tokio::test]
-async fn a_program_the_folders_git_settings_name_waits_for_the_person_before_a_start() {
-    let f = fixture().await;
-    let trace = f.root.join(".git/trace.txt");
-    let at = trace.display().to_string().replace('\\', "/");
-    let run = format!("sh -c 'echo ran >> \"{at}\"; cat'");
-    git(&f.root, &["config", "filter.x.clean", &run]);
-    std::fs::write(f.root.join(".git/info/attributes"), "* filter=x\n").unwrap();
-    // Git compares this one's content, through the filter.
-    std::fs::write(f.root.join("README.md"), "mine\n").unwrap();
-
-    let refused = f.start("waits", 3).await.unwrap_err();
-    assert_eq!(refused.code(), "git_programs_waiting", "{refused}");
-    let task = f.core.runs().task(&f.workflow, 1, 3).await.unwrap();
-    assert!(!task.start.allowed);
-    assert!(!trace.exists());
-
-    let projects = f.core.projects();
-    let found = projects.repository_settings(&f.project).await.unwrap();
-    let digest = found.git.digest;
-    assert!(digest.is_some());
-    let yes = projects.accept_repository_settings("yes".into(), &f.project, digest);
-    yes.await.unwrap();
-    f.start("starts", 3).await.unwrap();
-    assert!(trace.exists());
     f.finish().await;
 }

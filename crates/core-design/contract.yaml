@@ -88,13 +88,9 @@ shapes:
     outcome: OutcomeId
   ProjectLayout:
     map_revision: i64
-    structure: String # The project's structure, by id.
-    kinds: Vec<String> # Every kind of part it has. `holds(kind)` says which one an element belongs in; None where the structure has no such part, so any part may hold it.
     standards_base: i64
     standards_additions: Option<i64>
     parts: Vec<LayoutPart>
-    exceptions: Vec<LayoutException> # The person's that hold now.
-  LayoutException: "{path, to_layer, reason, ends}; `reaches(scope)` says whether a task that writes that file or glob may write under its path"
   LayoutPart:
     note: Identity, parent, title, kind, folder, grouping, joined layers and applicable rules. LayoutPart, LayoutLayer, RuleText and OwnedVia have their own API schemas, served in a task context.
   LayoutLayer:
@@ -227,7 +223,7 @@ enums:
     Outcome: OutcomeId
 
 functions:
-  new: Constructs Design over its shared foundation, Operations and Secrets.
+  new: Constructs Design over its shared foundation and Operations dependency.
   from_recorded: Reconstructs owned identities retained by other services.
   validate_roadmap_for_test: Test-support entry for pure roadmap proposal validation.
   boundary:
@@ -240,18 +236,6 @@ functions:
     layout_in:
       signature: "(conn, project: &ProjectId) -> Result<ProjectLayout, DesignError>"
       rule: The same layout in the caller snapshot; requires a live project and exposes public map/standards version numbers.
-    project_structure:
-      signature: "(&self, project: &ProjectId) -> Result<ProjectStructure, DesignError>"
-      rule: >
-        The version the project uses, a newer one with what it changes, and `does_not_fit`: each
-        thing of the live map, of the project's additions and of its exceptions that the
-        structure has no place for. It lists; no part is changed. `exceptions` holds every one
-        the person did not withdraw, the expired ones marked.
-    structure_options:
-      signature: "(&self, project: &ProjectId) -> Result<Vec<StructureOption>, DesignError>"
-      rule: >
-        Every structure at its newest version, with the `does_not_fit` that `project_structure`
-        would give after choosing it. It chooses nothing.
     owners:
       signature: "ProjectLayout::owners(&self, path: &str) -> Vec<PathOwner>"
       rule: Deepest folder first, then all matching layer places in map order; segment case folding, nonempty module markers, no absolute or traversal paths.
@@ -295,9 +279,8 @@ functions:
       signature: "(&self, project: &ProjectId) -> Result<MapNeeds, DesignError>"
       # MapNeeds { kinds: [KindNeed { kind, required, waivable, present, layers: [LayerNeed { id, role, required }] }], rules }:
       # MapRules::needs over the live map and the effective standards, read in one snapshot;
-      # each mandatory kind in declared order, waivable as the project's structure says, present
-      # by the same kind match missing_kinds uses, and the rule ids check_shape accepts. A
-      # structure with no mandatory kind offers every kind it has.
+      # each mandatory kind in declared order, waivable as the base catalog says, present by
+      # the same kind match missing_kinds uses, and the rule ids check_shape accepts.
     approve_map_proposal:
       signature: "(&self, command_id: String, project: &ProjectId, proposal: &str) -> Result<DesignChange, DesignError>"
       # Rechecks the whole candidate map against the live map; a refusal writes nothing.
@@ -342,10 +325,6 @@ functions:
       # grant only (GrantScope); status Superseded (a decision superseded, latest only) with
       # withdrawn_at, guarded like decline (InvalidCommand when not pending, DecisionStale);
       # a ProposalWithdrawn event {project_id, kind, id, version} and the command record.
-    projects_with_proposals:
-      signature: "(&self) -> Result<Vec<ProjectId>, DesignError>"
-      # Projects with a Pending proposal or a proposed decision, by id: the ones whose
-      # `waiting` may hold something.
     waiting:
       signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
       # One project snapshot classifies every proposal and decision revision, the Planner's
@@ -371,19 +350,10 @@ functions:
       # proposed, a DecisionProposal entry for a Planner's turn, and a project event.
       # The proposal stores the writer's principal id, and thread_id or grant_id (exactly one)
       # with the grant's connection_id, which the answer and decisions() return. A Planner's
-      # card entry id is stored on the revision (entry_id), read as entry_ordinal. The four
-      # texts go through Secrets::redactor, given the project's scope, before the write, so the
-      # card has no secret either; when a saved value of the project cannot be read the proposal
-      # is refused, and another project's stops nothing. The fingerprint is of the
-      # texts as they came. A revision's words never change once it is proposed: the person
-      # accepts the very words that stay.
+      # card entry id is stored on the revision (entry_id), read as entry_ordinal.
     decisions:
       signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
       # Every revision, ordered by the id's number, then version.
-    decisions_told:
-      signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
-      # decisions for an agent of the project: the four texts through the redactor, and what is
-      # stored stays.
     accept_decision:
       signature: "(&self, command_id: String, project: &ProjectId, id: &str, version: i64) -> Result<DecisionRecord, DesignError>"
       # The person, over HTTP. The store checks the approver (Grants::authorise_in) before
@@ -683,19 +653,12 @@ obligations:
     tested_by: [a_newer_first_or_a_replaces_supersedes_the_pending_card, a_part_edit_outdates_the_pending_roadmap_and_a_vision_edit_does_not, a_hand_edit_of_the_outcome_outdates_its_pending_change, tying_a_plan_to_a_part_leaves_a_pending_card_valid]
   - rule: >
       A map card is outdated by a change to a vision item it serves or that item
-      going, a change of the project's additions, structure or its version, or (for a
-      change) its part changing; a first map also by any approved map. An edit of
-      another vision item leaves it valid. A goal added after a pending first map does not outdate it: the card's unserved
+      going, a standards change, or (for a change) its part changing; a first map
+      also by any approved map. An edit of another vision item leaves it valid. A
+      goal added after a pending first map does not outdate it: the card's unserved
       list is read against the live vision, and approval refuses the goal as
       unserved (STAGE_BLOCKED) with no write.
     tested_by: [a_first_map_stays_valid_after_a_vision_change_it_does_not_serve, a_first_map_is_outdated_by_an_edit_of_an_item_it_serves, a_first_map_is_refused_for_a_goal_added_after_it, a_part_change_is_outdated_by_its_served_item_only]
-  - rule: >
-      A map is held to the structure its project uses, and each proposal and map version
-      records the structure with its version. A proposal's card names the structure it was
-      written for, whatever the project uses since. After a project changes structure, a write is
-      refused only for the parts it changes: what no longer fits elsewhere is listed by
-      project_structure and fixed one part at a time.
-    tested_by: crates/shadows-core/tests/design_parts/structures.rs
   - rule: Part writes before the first approved map refuse atomically; every later part write stores a map version.
     tested_by: a_hand_part_create_before_the_first_map_is_stage_blocked
   - rule: Folder ownership follows containment; every part has one folder.
@@ -899,14 +862,11 @@ tests:
 # Transaction-local read methods owned by Design:
 # stage_line_in(conn, project) -> String renders stage_view_in from the same snapshot.
 # Turns calls it through one shared stage method for normal and steered prompts.
-# A Planner's proposal is held to what its turn recorded: Harness::invocation_standards_in, then
-# Standards::recorded_in.
+# Map proposal standards pins are read through Harness::pinned_standards_in.
 
 modules:
   layout.rs: Accepted layout values and pure path ownership
   store/layout.rs: Snapshot reads of accepted layout
-  structure.rs: What of a project's map no longer fits its structure
-  store/structure.rs: Snapshot read of a project's structure beside its map
   anchors.rs: Planner anchor commands
   store/anchors.rs: Planner anchor persistence
   agreement.rs: Shared HTTP agreement value shapes
@@ -974,9 +934,7 @@ decisions:
     an_unlinked_project_keeps_its_connection_name, the_planner_proposes_and_the_person_accepts,
     an_external_agent_proposes_a_decision_the_person_accepts, a_new_version_supersedes_the_accepted_one,
     a_stale_or_invalid_decision_is_refused, an_executor_cannot_propose_or_accept_a_decision,
-    a_decision_replay_returns_the_original_revision, decisions_are_listed_and_accepted_over_http,
-    a_decision_is_kept_without_secrets, another_projects_secrets_are_not_told_by_what_is_hidden,
-    an_accepted_decision_stays_and_is_told_without_a_secret_saved_later]
+    a_decision_replay_returns_the_original_revision, decisions_are_listed_and_accepted_over_http]
 
 elements:
   modules: [elements.rs, store/elements.rs]

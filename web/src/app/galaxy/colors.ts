@@ -10,7 +10,7 @@ function read(): Colors {
   const style = getComputedStyle(document.documentElement)
   const value = (name: string) => style.getPropertyValue(name).trim() || '#888888'
   return {
-    states: Object.fromEntries(STATES.map(state => [state, value(`--galaxy-${state}`)])) as Record<GalaxyState, string>,
+    states: Object.fromEntries(STATES.map(s => [s.id, value(`--galaxy-${s.id}`)])) as Record<GalaxyState, string>,
     accent: value('--palette-accent-line'),
     ink: value('--palette-text'),
     sky: value('--galaxy-sky'),

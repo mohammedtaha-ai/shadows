@@ -1,4 +1,4 @@
-//! Replayable records of the person's answers to permission requests, and of taking one back.
+//! Replayable permission-answer command records.
 use super::HarnessStore;
 use crate::{HarnessError, PermissionAnswer};
 use core_db::{CommandContext, Storage};
@@ -46,47 +46,6 @@ impl HarnessStore {
                     )
                     .await?;
                     Ok((answer, true))
-                })
-            })
-            .await
-    }
-
-    /// Whether this very command already took the permission back.
-    pub(crate) async fn permission_withdrawn(
-        &self,
-        command: &CommandContext,
-    ) -> Result<bool, HarnessError> {
-        let mut conn = self.storage.reader().acquire().await?;
-        let done = CommandContext::classify(&mut conn, command, "Global", "").await?;
-        Ok(done.is_some())
-    }
-
-    pub(crate) async fn record_withdrawal(
-        &self,
-        command: CommandContext,
-        id: &str,
-    ) -> Result<(), HarnessError> {
-        let id = id.to_owned();
-        self.storage
-            .write_txn_as(move |conn| {
-                Box::pin(async move {
-                    // Two of the same at once took the same one back.
-                    if CommandContext::classify(conn, &command, "Global", "")
-                        .await?
-                        .is_none()
-                    {
-                        CommandContext::record_command(
-                            conn,
-                            &command,
-                            "Global",
-                            "",
-                            "Permission",
-                            &id,
-                            &Storage::now(),
-                        )
-                        .await?;
-                    }
-                    Ok(())
                 })
             })
             .await

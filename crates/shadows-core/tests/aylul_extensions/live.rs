@@ -25,15 +25,11 @@ fn complete_onboarding(home: &Path) {
 
 fn live_adapter() -> ClaudeAdapter {
     ClaudeAdapter::new(
-        std::env::var_os("SHADOWS_NODE_PATH")
-            .expect("set SHADOWS_NODE_PATH for live tests")
-            .into(),
+        r"C:\Program Files\nodejs\node.exe".into(),
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../harness/claude/node_modules/@agentclientprotocol")
             .join("claude-agent-acp/dist/index.js"),
-        std::env::var_os("SHADOWS_HARNESS_PATH")
-            .expect("set SHADOWS_HARNESS_PATH for live tests")
-            .into(),
+        r"C:\Users\Mohammed\.local\bin\claude.exe".into(),
         ADAPTER_VERSION.into(),
         CLAUDE_VERSION.into(),
     )

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Subscriptions } from '@/api/streams'
 import { FakeSource } from '@/test/fake-event-source'
+import { stubLocks } from '@/test/fake-locks'
 import { Hub } from './shared-connection.worker'
 import { PortClient, StreamConnection, type StreamApi } from './shared-connection'
 
@@ -12,6 +13,7 @@ const realTimeout = globalThis.setTimeout
 let sockets: FakeSource[]
 let puts: Subscriptions[]
 let hub: Hub
+let locks: ReturnType<typeof stubLocks>
 const open: MessageChannel[] = []
 
 const settle = async () => {
@@ -23,6 +25,7 @@ const settle = async () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  locks = stubLocks()
   sockets = []
   puts = []
   vi.stubGlobal('EventSource', class extends FakeSource {
@@ -128,57 +131,49 @@ it('a broken connection sends error to every key of every tab, each reconnects f
   expect(puts.at(-1)!.subscriptions.map(s => s.after).sort()).toEqual([2, 9])
 })
 
-it('a tab silent for 30 s is dropped', async () => {
-  const channel = new MessageChannel()
-  open.push(channel)
-  hub.attach(channel.port1)
-  channel.port2.postMessage({ type: 'subscribe', key: '["thread","t"]', kind: 'thread', id: 't', after: 0 })
-  await settle()
-  await ready()
-  expect(sockets[0].closed).toBe(false)
-  await vi.advanceTimersByTimeAsync(30_001)
-  expect(sockets[0].closed).toBe(true)
-})
-
-// A browser slows a hidden tab's own clock to one beat a minute, and stops it when it puts the tab to sleep.
-it("a tab whose clock is slowed keeps its views by answering Core's pings", async () => {
-  const a = tab()
-  const heard = listen(a.client.subscribe('project', 'p', 0))
-  await settle()
-  await ready()
-  // Its beat never goes out again; the messages that reach it do.
-  const send = a.port.postMessage.bind(a.port)
-  let answering = false
-  a.port.postMessage = (message: { type: string }) => { if (message.type !== 'alive' || answering) send(message) }
-  const receive = a.port.onmessage!
-  a.port.onmessage = event => { answering = true; receive.call(a.port, event); answering = false }
-  for (let i = 0; i < 4; i++) {
+const anHour = async (i = 0) => {
+  for (let passed = 0; passed < 3_600_000; passed += 15_000) {
     await vi.advanceTimersByTimeAsync(15_000)
-    sockets[0].emit('ping')
-    await settle()
+    sockets[i].emit('ping')
+    if (passed % 300_000 === 0) await settle()
   }
-  frame(0, puts.at(-1)!.subscriptions[0])
   await settle()
-  expect(heard).toEqual(['durable:{}'])
-})
+}
 
-it('a tab dropped while it slept is told, and is taken back when it speaks again', async () => {
-  const channel = new MessageChannel()
+it('a tab silent for an hour still hears its views, and a new one on the same port', async () => {
+  const other = tab(), channel = new MessageChannel()
   open.push(channel)
+  other.client.subscribe('project', 'p', 0)
   hub.attach(channel.port1)
-  const told: unknown[] = []
-  channel.port2.onmessage = event => { told.push(event.data) }
-  const ask = { type: 'subscribe', key: '["project","p"]', kind: 'project', id: 'p' }
-  channel.port2.postMessage({ ...ask, after: 0 })
+  // A page whose own timers do not run at all.
+  const heard: unknown[] = []
+  channel.port2.onmessage = event => { if (event.data.type === 'frame') heard.push(event.data.key) }
+  channel.port2.postMessage({ type: 'subscribe', key: 'one', kind: 'thread', id: 't', after: 0 })
   await settle()
   await ready()
-  await vi.advanceTimersByTimeAsync(30_001)
+  await anHour()
+  frame(0, puts.at(-1)!.subscriptions.find(s => s.id === 't')!)
   await settle()
-  expect(told).toEqual([{ type: 'error', key: ask.key }])
-  channel.port2.postMessage({ ...ask, after: 4 })
+  expect(heard).toEqual(['one'])
+  channel.port2.postMessage({ type: 'unsubscribe', key: 'one' })
+  await anHour()
+  channel.port2.postMessage({ type: 'subscribe', key: 'two', kind: 'thread', id: 't', after: 4 })
   await settle()
-  await ready(1)
-  expect(puts.at(-1)!.subscriptions.map(s => s.after)).toEqual([4])
+  frame(0, puts.at(-1)!.subscriptions.find(s => s.id === 't')!)
+  await settle()
+  expect(heard).toEqual(['one', 'two'])
+})
+
+it('a tab that is gone without a word is dropped', async () => {
+  const a = tab(), b = tab()
+  a.client.subscribe('thread', 't', 0)
+  b.client.subscribe('thread', 't', 3)
+  await settle()
+  await ready()
+  // The browser frees what a page held when it ends, a crash included.
+  locks.lose(locks.names()[0])
+  await settle()
+  expect(puts.at(-1)!.subscriptions.map(s => s.after)).toEqual([3])
 })
 
 it('frames of a stale generation or unknown view are ignored', async () => {
@@ -220,7 +215,7 @@ it('the worker imports no React, query cache or DOM module', () => {
   const root = path.resolve(import.meta.dirname, '..')
   const resolve = (from: string, specifier: string) => {
     const base = specifier.startsWith('@/') ? path.join(root, specifier.slice(2)) : path.resolve(path.dirname(from), specifier)
-    return [`${base}.ts`, path.join(base, 'index.ts')].find(existsSync)
+    return [`${base}.ts`, path.join(base, 'index.ts'), `${base}.tsx`, path.join(base, 'index.tsx'), base].find(existsSync)
   }
   const seen = new Set<string>(), problems: string[] = []
   const visit = (file: string) => {
@@ -233,7 +228,9 @@ it('the worker imports no React, query cache or DOM module', () => {
       if (/^(react|react-dom|@tanstack\/)/.test(specifier) || /^@\/(app|components)\//.test(specifier)) problems.push(`${file} imports ${specifier}`)
       else if (/^(\.|@\/)/.test(specifier)) {
         const next = resolve(file, specifier)
-        if (next && !next.endsWith('.d.ts')) visit(next)
+        // The dev server adds React's refresh code to every .tsx, and that code needs a window.
+        if (!next || next.endsWith('.tsx')) problems.push(`${file} imports ${specifier}`)
+        else if (!next.endsWith('.d.ts') && !next.endsWith('.json')) visit(next)
       }
     }
   }

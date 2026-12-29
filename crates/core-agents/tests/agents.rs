@@ -1,8 +1,8 @@
 //! Agent validation, normalized replay and stored metadata through the owner API.
-use core_agents::{AgentInput, Agents, AgentsError, NoteContent, NoteOutcome};
-use core_db::{Storage, StorageError};
-use core_projects::{ProjectId, Projects};
-use core_providers::{ProviderInput, Providers, ProvidersError};
+use core_agents::{AgentInput, Agents, AgentsError};
+use core_db::Storage;
+use core_projects::Projects;
+use core_providers::{ProviderInput, Providers};
 use core_secrets::{SecretKey, Secrets};
 use std::sync::Arc;
 
@@ -24,10 +24,7 @@ async fn seeded() -> World {
         "models":[{"id":"model-a"},{"id":"model-b"}]
     }))
     .unwrap();
-    providers
-        .create_provider("p".into(), input, None)
-        .await
-        .unwrap();
+    providers.create_provider("p".into(), input).await.unwrap();
     let agents = Agents::new(
         storage.clone(),
         providers.clone(),
@@ -50,6 +47,7 @@ fn agent(name: &str) -> AgentInput {
         description: None,
         instructions: None,
         outfit: None,
+        engine: None,
         name: name.into(),
         provider: "provider".into(),
         default_model: "model-a".into(),
@@ -173,188 +171,10 @@ async fn removing_an_agents_default_model_is_refused() {
     }];
     assert!(matches!(
         w.agents
-            .update_provider("u".into(), "provider", input, None)
+            .update_provider("u".into(), "provider", input)
             .await,
         Err(AgentsError::ProviderInUse(_))
     ));
-
-    w.storage.close().await.unwrap();
-}
-
-const ADDRESS: &str = "https://example.com/anthropic";
-const OTHER: &str = "https://other.example";
-const KEY: &str = "synthetic-provider-key";
-
-fn provider_at(base_url: &str) -> ProviderInput {
-    ProviderInput {
-        base_url: Some(base_url.into()),
-        ..provider("Provider")
-    }
-}
-
-/// A provider saved at `ADDRESS` with `KEY`.
-async fn keyed() -> World {
-    let w = seeded().await;
-    w.providers
-        .set_key("k".into(), "provider", KEY)
-        .await
-        .unwrap();
-    w
-}
-
-/// The address an opening would use holds `url`, with `key` to send there.
-async fn assert_pair(w: &World, url: &str, key: Option<&str>) {
-    let (provider, stored) = w.providers.provider_with_key("provider").await.unwrap();
-    assert_eq!(provider.base_url, url);
-    assert!(stored.as_deref() == key, "{url} holds another key");
-}
-
-async fn save(
-    w: &World,
-    id: &str,
-    input: ProviderInput,
-    key: Option<&str>,
-) -> Result<core_providers::Provider, AgentsError> {
-    w.agents
-        .update_provider(id.into(), "provider", input, key.map(Into::into))
-        .await
-}
-
-fn refuses_the_key(result: Result<core_providers::Provider, AgentsError>) -> bool {
-    matches!(result, Err(AgentsError::Provider(ProvidersError::InvalidField { field, .. }))
-        if field == "api_key")
-}
-
-#[tokio::test]
-async fn a_new_address_needs_its_own_key() {
-    let w = keyed().await;
-    // The same address keeps the key, whatever else the save changes.
-    let mut renamed = provider_at(&format!(" {ADDRESS} "));
-    renamed.name = Some("Renamed".into());
-    assert!(save(&w, "rename", renamed, None).await.unwrap().key_set);
-    assert_pair(&w, ADDRESS, Some(KEY)).await;
-
-    let region: ProviderInput = serde_json::from_value(serde_json::json!({
-        "preset":"minimax-china", "models":[{"id":"model-a"},{"id":"model-b"}]
-    }))
-    .unwrap();
-    for elsewhere in [provider_at(OTHER), region] {
-        assert!(refuses_the_key(save(&w, "move", elsewhere, None).await));
-        assert_pair(&w, ADDRESS, Some(KEY)).await;
-        let kept = w.providers.provider("provider").await.unwrap();
-        assert_eq!((kept.name.as_str(), kept.preset), ("Renamed", None));
-    }
-
-    // Only the person removes a key; then the address moves without one.
-    w.providers
-        .remove_key("remove".into(), "provider")
-        .await
-        .unwrap();
-    // The refused id was not recorded, so it still names this save.
-    let moved = save(&w, "move", provider_at(OTHER), None).await.unwrap();
-    assert!(!moved.key_set);
-    assert_pair(&w, OTHER, None).await;
-
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn one_command_saves_an_address_with_its_key() {
-    let w = keyed().await;
-    let saved = save(&w, "move", provider_at(OTHER), Some("synthetic-new-key"))
-        .await
-        .unwrap();
-    assert!(saved.key_set);
-    assert!(!serde_json::to_string(&saved).unwrap().contains("synthetic"));
-    assert_pair(&w, OTHER, Some("synthetic-new-key")).await;
-
-    // A replay answers without writing again, and the id covers the key as well as the input.
-    save(&w, "back", provider_at(ADDRESS), Some(KEY))
-        .await
-        .unwrap();
-    save(&w, "move", provider_at(OTHER), Some("synthetic-new-key"))
-        .await
-        .unwrap();
-    assert_pair(&w, ADDRESS, Some(KEY)).await;
-    for (url, key) in [
-        (OTHER, Some(KEY)),
-        (OTHER, None),
-        (ADDRESS, Some("synthetic-new-key")),
-    ] {
-        assert!(matches!(
-            save(&w, "move", provider_at(url), key).await,
-            Err(AgentsError::Storage(core_db::StorageError::CommandConflict))
-        ));
-    }
-
-    let recorded: Vec<(String, String)> =
-        sqlx::query_as("SELECT request_fingerprint, outcome_ref FROM command_record")
-            .fetch_all(w.storage.reader())
-            .await
-            .unwrap();
-    assert!(
-        !recorded.iter().any(
-            |(request, outcome)| request.contains("synthetic") || outcome.contains("synthetic")
-        )
-    );
-
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn a_refused_save_keeps_the_address_and_its_key() {
-    let w = keyed().await;
-    w.agents
-        .create_agent("a".into(), agent("Work"))
-        .await
-        .unwrap();
-    let mut without_default = provider_at(OTHER);
-    without_default.models.remove(0);
-    for (input, key) in [
-        (without_default, "synthetic-new-key"),
-        (provider_at(OTHER), " "),
-        (provider_at("http://other.example"), "synthetic-new-key"),
-    ] {
-        assert!(save(&w, "refused", input, Some(key)).await.is_err());
-        assert_pair(&w, ADDRESS, Some(KEY)).await;
-    }
-    // Nothing was recorded under the refused id either.
-    save(&w, "refused", provider_at(ADDRESS), None)
-        .await
-        .unwrap();
-
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn concurrent_saves_end_with_one_address_and_its_own_key() {
-    let w = keyed().await;
-    for turn in 0..10 {
-        let (one, two) = (format!("one-{turn}"), format!("two-{turn}"));
-        let (first, second) = tokio::join!(
-            save(
-                &w,
-                &one,
-                provider_at("https://one.example"),
-                Some("synthetic-one"),
-            ),
-            save(
-                &w,
-                &two,
-                provider_at("https://two.example"),
-                Some("synthetic-two"),
-            ),
-        );
-        first.unwrap();
-        second.unwrap();
-        let (provider, key) = w.providers.provider_with_key("provider").await.unwrap();
-        let own = match provider.base_url.as_str() {
-            "https://one.example" => "synthetic-one",
-            "https://two.example" => "synthetic-two",
-            other => panic!("an unsaved address: {other}"),
-        };
-        assert!(key.as_deref() == Some(own));
-    }
 
     w.storage.close().await.unwrap();
 }
@@ -628,107 +448,5 @@ async fn an_empty_description_writes_no_role_line() {
         text,
         format!("Your name is Work.\n\n{}", w.agents.instructions_template())
     );
-    w.storage.close().await.unwrap();
-}
-
-/// The agent Work, and the ids of a shop, a clinic and AYLUL's own project.
-async fn with_projects(w: &World) -> [ProjectId; 3] {
-    let folder = w._tmp.path().to_string_lossy().into_owned();
-    let projects = Projects::new(w.storage.clone());
-    let mut ids = Vec::new();
-    for slug in ["shop", "clinic"] {
-        let made = projects.create(slug.into(), slug, slug, &folder).await;
-        ids.push(made.unwrap().id);
-    }
-    let own = projects.ensure_assistant("aylul", "AYLUL", w._tmp.path());
-    ids.push(own.await.unwrap().id);
-    (w.agents.create_agent("work".into(), agent("Work")).await).unwrap();
-    ids.try_into().unwrap()
-}
-
-#[tokio::test]
-async fn an_agent_reads_no_project_until_the_person_names_it() {
-    let w = seeded().await;
-    let [shop, clinic, own] = with_projects(&w).await;
-    let none = w.agents.readable_projects("work").await.unwrap();
-    assert!(none.project_ids.is_empty());
-
-    let choose = |command: &'static str, over: i64, projects: &[&ProjectId]| {
-        let projects = projects.iter().copied().cloned().collect();
-        w.agents
-            .choose_readable_projects(command.into(), "work", over, projects)
-    };
-    let both = choose("a", none.revision, &[&shop, &clinic, &shop])
-        .await
-        .unwrap();
-    assert_eq!(both.project_ids.len(), 2);
-
-    // Another window still shows the first choice: its change is refused, not laid over.
-    assert!(matches!(
-        choose("b", none.revision, &[]).await,
-        Err(AgentsError::Storage(StorageError::RevisionConflict { current, .. }))
-            if current == both.revision
-    ));
-    let one = choose("c", both.revision, &[&shop]).await.unwrap();
-    assert_eq!(one.project_ids, std::slice::from_ref(&shop));
-    // The first command again changes nothing and answers what is chosen now.
-    let again = choose("a", none.revision, &[&clinic, &shop]).await.unwrap();
-    assert_eq!(again, one);
-
-    assert!(matches!(
-        choose("d", one.revision, &[&own]).await,
-        Err(AgentsError::Invalid(_))
-    ));
-    assert_eq!(w.agents.readable_projects("work").await.unwrap(), one);
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn a_removed_project_is_read_no_more() {
-    let w = seeded().await;
-    let [shop, clinic, _] = with_projects(&w).await;
-    w.agents
-        .choose_readable_projects("a".into(), "work", 0, vec![shop.clone(), clinic.clone()])
-        .await
-        .unwrap();
-    let gone = shop.clone();
-    w.storage
-        .write_txn(move |conn| {
-            Box::pin(async move { Projects::mark_removed_in(conn, &gone, "2026-12-25").await })
-        })
-        .await
-        .unwrap();
-    let left = w.agents.readable_projects("work").await.unwrap();
-    assert_eq!(left.project_ids, [clinic]);
-    w.storage.close().await.unwrap();
-}
-
-/// The same request again after she wrote the note anew: her new text stays.
-#[tokio::test]
-async fn a_change_to_a_note_is_made_once() {
-    let w = seeded().await;
-    with_projects(&w).await;
-    let folder = w.agents.home("work").unwrap().join("projects/x/memory");
-    std::fs::create_dir_all(&folder).unwrap();
-    let path = "projects/x/memory/tea.md";
-    std::fs::write(folder.join("tea.md"), "green").unwrap();
-    let memory = w.agents.memory("work").await.unwrap();
-    let NoteContent::Text { hash, .. } = &memory.notes[0].content else {
-        panic!("{memory:?}");
-    };
-    let correct = |command: &'static str, text: &'static str| {
-        let (path, hash) = (path.into(), hash.clone());
-        (w.agents).correct_note(command.into(), "work", path, hash, text.into())
-    };
-    let done = correct("a", "black").await.unwrap();
-    assert!(matches!(done, NoteOutcome::Corrected { .. }));
-    std::fs::write(folder.join("tea.md"), "none at all").unwrap();
-    assert_eq!(correct("a", "black").await.unwrap(), done);
-    let now = std::fs::read_to_string(folder.join("tea.md")).unwrap();
-    assert_eq!(now, "none at all");
-    assert!(matches!(
-        correct("a", "white").await,
-        Err(AgentsError::Storage(StorageError::CommandConflict))
-    ));
     w.storage.close().await.unwrap();
 }

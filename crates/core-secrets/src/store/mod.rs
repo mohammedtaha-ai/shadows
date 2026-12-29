@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use futures_core::future::BoxFuture;
-use sqlx::{Row, SqliteConnection};
+use sqlx::SqliteConnection;
 
 use super::crypto::Sealed;
 use super::{EnvEntry, SealedEnv};
@@ -25,18 +25,11 @@ impl SecretsStore {
     }
 
     pub(super) async fn list(&self, profile: &str) -> Result<Vec<EnvEntry>, StorageError> {
-        Self::list_in(&mut *self.storage.reader().acquire().await?, profile).await
-    }
-
-    pub(super) async fn list_in(
-        conn: &mut SqliteConnection,
-        profile: &str,
-    ) -> Result<Vec<EnvEntry>, StorageError> {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT name, updated_at FROM secret_env WHERE profile = ? ORDER BY name",
         )
         .bind(profile)
-        .fetch_all(conn)
+        .fetch_all(self.storage.reader())
         .await?;
         Ok(rows
             .into_iter()
@@ -45,19 +38,12 @@ impl SecretsStore {
     }
 
     pub(super) async fn rows(&self, profile: &str) -> Result<Vec<(String, Sealed)>, StorageError> {
-        Self::rows_in(&mut *self.storage.reader().acquire().await?, profile).await
-    }
-
-    pub(super) async fn rows_in(
-        conn: &mut SqliteConnection,
-        profile: &str,
-    ) -> Result<Vec<(String, Sealed)>, StorageError> {
         let rows: Vec<(String, i64, Vec<u8>, Vec<u8>)> = sqlx::query_as(
             "SELECT name, format, nonce, ciphertext FROM secret_env WHERE profile = ? ORDER \
                 BY name",
         )
         .bind(profile)
-        .fetch_all(conn)
+        .fetch_all(self.storage.reader())
         .await?;
         Ok(rows
             .into_iter()
@@ -74,28 +60,7 @@ impl SecretsStore {
             .collect())
     }
 
-    /// The rows of every scope, by scope.
-    pub(super) async fn all_rows(&self) -> Result<Vec<(String, String, Sealed)>, StorageError> {
-        let rows = sqlx::query(
-            "SELECT profile, name, format, nonce, ciphertext FROM secret_env
-             ORDER BY profile, name",
-        )
-        .fetch_all(self.storage.reader())
-        .await?;
-        Ok(rows
-            .into_iter()
-            .map(|row| {
-                let sealed = Sealed {
-                    format: row.get("format"),
-                    nonce: row.get("nonce"),
-                    ciphertext: row.get("ciphertext"),
-                };
-                (row.get("profile"), row.get("name"), sealed)
-            })
-            .collect())
-    }
-
-    pub(super) async fn upsert(
+    async fn upsert(
         conn: &mut SqliteConnection,
         value: &SealedEnv,
         ts: &str,

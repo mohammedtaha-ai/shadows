@@ -66,7 +66,10 @@ impl DesignStore {
                             "no map yet: propose the first map".into(),
                         ));
                     }
-                    let standards = maps::MapVersionsRows::held_to(conn, &p, turn.as_ref()).await?;
+                    let standards = match &turn {
+                        Some(turn) => shape::MapProposalShapeRows::pinned(conn, &p, turn).await?,
+                        None => maps::MapVersionsRows::effective(conn, &p).await?,
+                    };
                     let mut findings =
                         shape::MapProposalShapeRows::validate_args(&args, &standards)?;
                     let rows = maps::MapVersionsRows::rows(conn, &p).await?;
@@ -75,8 +78,8 @@ impl DesignStore {
                     let proposed_rows = shape::MapProposalShapeRows::result(&args, &rows)?;
                     match shape::MapProposalShapeRows::check(
                         &args,
-                        &rows,
                         &proposed_rows,
+                        &rows,
                         &vision,
                         &standards,
                     ) {
@@ -157,7 +160,6 @@ impl DesignStore {
                         old,
                         old_parent,
                         waivers: args.waivers,
-                        structure: Some(standards.structure.clone()),
                         status: ProposalStatus::Pending,
                         outdated: false,
                         created_at: ts.clone(),
@@ -178,9 +180,9 @@ impl DesignStore {
                         "INSERT INTO design_map_proposal
                 (id,project_id,thread_id,operation_id,entry_id,grant_id,connection_id,
                  action,part_id,payload_json,vision_revision,map_revision,
-                 expected_part_revision,expected_items_json,status,standards_structure,
-                 standards_version,standards_additions_version_id,created_at,seq)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,?,?,
+                 expected_part_revision,expected_items_json,status,standards_version,
+                 standards_additions_version_id,created_at,seq)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,?,
                  (SELECT COALESCE(MAX(seq),0)+1 FROM design_map_proposal WHERE project_id=?))",
                     )
                     .bind(&proposal.id)
@@ -197,7 +199,6 @@ impl DesignStore {
                     .bind(m)
                     .bind(expected_part)
                     .bind(serde_json::to_string(&expected)?)
-                    .bind(&standards.structure.id)
                     .bind(standards.base.version)
                     .bind(standards.additions.as_ref().map(|a| &a.id))
                     .bind(&ts)

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   projectExtensionsQuery,
@@ -11,22 +12,19 @@ import { ApiError } from '@/api/error'
 import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
-import { useMessages } from '@/i18n'
-import { projectSettingsMessages } from './messages'
 
+const FIXED_LINE =
+  tr('projectSettings.theseSwitchesApplyToThePlannerOn')
 
-const KINDS: { kind: PlannerExtensionKind; heading: 'skills' | 'mcpServers' }[] = [
-  { kind: 'skill', heading: 'skills' },
-  { kind: 'mcp', heading: 'mcpServers' },
+const KINDS: { kind: PlannerExtensionKind; heading: string }[] = [
+  { kind: 'skill', heading: tr('projectSettings.skills') },
+  { kind: 'mcp', heading: tr('projectSettings.mcpServers') },
 ]
 
 export function PlannerSwitches({ project }: { project: Project }) {
   const client = useQueryClient()
-  const t = useMessages(projectSettingsMessages)
-  const core = useCoreWords()
   const openLibrary = useOpenLibrary()
   const state = useQuery(projectExtensionsQuery(project.id))
   const viewKey = projectExtensionsQuery(project.id).queryKey
@@ -35,38 +33,38 @@ export function PlannerSwitches({ project }: { project: Project }) {
     : null
 
   return (
-    <section role="group" aria-label={t('plannerMayUse')} className="space-y-3">
-      <h2 className="text-sm font-medium">{t('plannerMayUse')}</h2>
-      <p className="text-xs text-faint-foreground">{t('plannerFixedLine')}</p>
+    <section role="group" aria-label={tr('projectSettings.whatThePlannerMayUse')} className="space-y-3">
+      <h2 className="text-sm font-medium">{tr('projectSettings.whatThePlannerMayUse')}</h2>
+      <p className="text-xs text-faint-foreground">{FIXED_LINE}</p>
       <SavingSwitch
-        name={t('readClaudeMd')}
-        description={t('readClaudeMdHint')}
+        name={tr('projectSettings.readClaudeMd')}
+        description={tr('projectSettings.addsTheClaudeMdInTheProjects')}
         enabled={project.planner_reads_claude_md}
         request={{ project: project.id, setting: 'planner_reads_claude_md' }}
         send={(enabled, commandId) => setPlannerClaudeMd(project.id, commandId, enabled)}
         onSaved={saved => saveProjectAnswer(client, saved, 'planner_reads_claude_md')}
       />
       {state.isPending ? (
-        <SkeletonContent label={t('loadingLibrary')} />
+        <SkeletonContent label={tr('projectSettings.loadingTheLibrary')} />
       ) : state.error ? (
         <div className="space-y-3">
           <ErrorLine error={state.error} />
           <Button type="button" variant="outline" disabled={state.isFetching} onClick={() => { void state.refetch() }}>
-            {t('retry')}
+            {tr('projectSettings.retry')}
           </Button>
         </div>
       ) : lists && lists.skill.length + lists.mcp.length === 0 ? (
-        <p>{t('libraryEmpty')}</p>
+        <p>{tr('projectSettings.noSkillsOrMcpServersInThe')}</p>
       ) : (
         lists &&
         KINDS.filter(({ kind }) => lists[kind].length > 0).map(({ kind, heading }) => (
           <div key={kind} className="space-y-3">
-            <h3 className="text-sm text-muted-foreground">{t(heading)}</h3>
+            <h3 className="text-sm text-muted-foreground">{heading}</h3>
             {lists[kind].map(item => (
               <SavingSwitch
                 key={`${project.id}:${kind}:${item.id}`}
                 name={item.name}
-                description={core.about(item)}
+                description={item.description}
                 enabled={item.enabled}
                 request={{ project: project.id, kind, id: item.id }}
                 send={(enabled, commandId) => setProjectExtension(project.id, kind, item.id, enabled, commandId)}
@@ -84,7 +82,7 @@ export function PlannerSwitches({ project }: { project: Project }) {
           </div>
         ))
       )}
-      <Button type="button" variant="link" onClick={() => openLibrary()}>{t('addToLibrary')}</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>{tr('projectSettings.addToLibrary')}</Button>
     </section>
   )
 }

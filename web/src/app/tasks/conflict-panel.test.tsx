@@ -2,8 +2,7 @@
 
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import type { TaskConflict } from '@/api/runs'
-import { attemptFixture } from '@/test/contract-fixtures'
+import type { Attempt, TaskConflict } from '@/api/runs'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -11,7 +10,12 @@ const PAGE = '/projects/p1/workflows/w1/versions/1/tasks/1'
 let app: TestApp | null = null
 afterEach(() => { app?.unmount(); app = null })
 
-const a1 = attemptFixture({ state: 'stopped' })
+const a1: Attempt = {
+  id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1', operation_id: null,
+  harness: 'claude-code', model: 'fake-large', effort: null,
+  state: 'stopped', started_at: '2026-11-08T10:00:00Z', ended_at: null, commit: null,
+  reason: null, report: null, addition: null, origin: 'start',
+}
 
 const conflict = (extra: Partial<TaskConflict> = {}): TaskConflict => ({
   attempt_id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1,

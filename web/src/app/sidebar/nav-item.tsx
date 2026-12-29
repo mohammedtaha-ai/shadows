@@ -1,14 +1,19 @@
-// One job: the sidebar's rows that open to more rows.
+// One job: the sidebar's section headings and the rows that open to more rows.
 import { cn } from 'cn'
 import { ChevronRight, type LucideIcon } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
-import { listRow } from './row-style'
+import { useState, type ReactNode } from 'react'
+import { navIcon, navRow } from './nav-row'
+
+export function NavHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return <div className="flex h-7 items-center justify-between ps-2 pe-0.5">
+    <h2 className="text-xs font-medium text-faint-foreground">{children}</h2>{action}
+  </div>
+}
 
 /** A row that opens to more rows. Opened and closed by the person; until then, `open` says. */
-export function NavFold({ label, icon: Icon, open: suggested, count, children }: {
-  label: string; icon?: LucideIcon; open: boolean; count?: number; children: ReactNode
+export function NavFold({ label, icon: Icon, open: suggested, quiet, count, children }: {
+  label: string; icon?: LucideIcon; open: boolean; quiet?: boolean; count?: number; children: ReactNode
 }) {
-  const id = useId()
   const [chosen, setChosen] = useState<boolean | null>(null)
   const [wasSuggested, setWasSuggested] = useState(suggested)
   if (wasSuggested !== suggested) {
@@ -17,16 +22,13 @@ export function NavFold({ label, icon: Icon, open: suggested, count, children }:
     if (suggested) setChosen(null)
   }
   const open = chosen ?? suggested
-  return (
-    <div>
-      <button type="button" aria-label={count === undefined ? undefined : `${label} (${count})`} aria-expanded={open} aria-controls={id} onClick={() => setChosen(!open)}
-        className={cn(listRow(false), Icon === undefined && 'text-xs text-muted-foreground')}>
-        {Icon && <Icon aria-hidden className="size-4 text-muted-foreground" />}
-        <span className="min-w-0 truncate">{label}</span>
-        {count !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
-        <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open ? 'rotate-90' : 'rtl:-scale-x-100')} />
-      </button>
-      <div id={id} role="group" aria-label={label} className={cn(Icon && 'ps-4')}>{open && children}</div>
-    </div>
-  )
+  return <div>
+    <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className={cn(navRow(), quiet && 'text-xs text-faint-foreground')}>
+      {Icon && <Icon aria-hidden className={navIcon} />}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count !== undefined && <span className="text-xs text-faint-foreground tabular-nums">{count}</span>}
+      <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-faint-foreground transition-transform', open && 'rotate-90')} />
+    </button>
+    {open && <div className={cn(Icon && 'ms-[15px] border-s border-sidebar-border/80 ps-1.5', 'my-0.5')}>{children}</div>}
+  </div>
 }

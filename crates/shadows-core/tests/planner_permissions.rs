@@ -29,7 +29,7 @@ impl World {
     /// Core with Claude Code (`SHADOWS_NODE_PATH`, `SHADOWS_ADAPTER_PATH`,
     /// `SHADOWS_HARNESS_PATH`) and, when `codex`, Codex (`SHADOWS_CODEX_PATH`,
     /// `SHADOWS_CODEX_HOME`), with a thread on `harness` in an empty project.
-    async fn start(harness: &str, codex: bool, test_file: Option<&str>) -> Self {
+    async fn start(harness: &str, codex: bool) -> Self {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("project");
         std::fs::create_dir_all(&directory).unwrap();
@@ -73,23 +73,6 @@ impl World {
             .await
             .unwrap()
             .id;
-        // This fixture tests the program's Bash approval, separately from
-        // the workspace decision. Permit only the marker in this temp project.
-        if let Some(marker) = test_file {
-            let request = shadows_core::workspaces::DirectRequest {
-                project_id: project,
-                owner: shadows_core::workspaces::WorkOwner::Thread {
-                    thread_id: thread.as_str().into(),
-                },
-                agent: "Planner".into(),
-                paths: vec![marker.into()],
-                ends_at: None,
-            };
-            core.workspaces()
-                .grant_direct("marker".into(), request)
-                .await
-                .unwrap();
-        }
         let router = shadows_mcp::service(core.clone());
         let server = tokio::spawn(async move {
             axum::serve(listener, router).await.unwrap();
@@ -187,7 +170,7 @@ impl World {
 #[ignore = "live: needs the signed-in Claude Code (SHADOWS_NODE_PATH, SHADOWS_ADAPTER_PATH, \
             SHADOWS_HARNESS_PATH)"]
 async fn a_planner_permission_request_waits_for_the_person() {
-    let w = World::start(shadows_agent::policy::CLAUDE_CODE, false, Some("asked.txt")).await;
+    let w = World::start(shadows_agent::policy::CLAUDE_CODE, false).await;
     let op = w
         .send(
             "Run exactly this with your Bash tool, once, and then say done: \
@@ -215,7 +198,7 @@ async fn a_planner_permission_request_waits_for_the_person() {
 #[tokio::test]
 #[ignore = "live: needs the signed-in Claude Code"]
 async fn a_planner_in_its_default_auto_runs_the_command_itself() {
-    let w = World::start(shadows_agent::policy::CLAUDE_CODE, false, Some("auto.txt")).await;
+    let w = World::start(shadows_agent::policy::CLAUDE_CODE, false).await;
     let mode = shadows_agent::policy::default_mode(shadows_agent::policy::CLAUDE_CODE).unwrap();
     assert_eq!(mode, "auto");
     // In auto Claude Code decides each command itself, so no card waits for
@@ -244,7 +227,7 @@ async fn a_planner_in_its_default_auto_runs_the_command_itself() {
 #[ignore = "live: needs codex (SHADOWS_CODEX_PATH) signed in to a dedicated home \
             (SHADOWS_CODEX_HOME)"]
 async fn codex_reviewer_approves_for_the_person() {
-    let w = World::start(shadows_agent::policy::CODEX, true, None).await;
+    let w = World::start(shadows_agent::policy::CODEX, true).await;
     // Approve for me opens with approvalsReviewer auto_review (the opening is
     // refused unless Codex answers it): Codex's reviewer, not the person,
     // answers the escalation, so no card is ever held for this thread.

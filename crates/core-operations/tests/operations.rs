@@ -66,7 +66,7 @@ async fn operations_tracks_thread_busy_and_recovery() {
     let runtime_b = Runtime::register_runtime_instance_for_test(&storage, "runtime-b")
         .await
         .unwrap();
-    let report = operations.recover_for_test(&runtime_b).await.unwrap();
+    let report = operations.recover(&runtime_b).await.unwrap();
     assert_eq!(report.interrupted, vec![op_id]);
     assert!(!operations.thread_is_busy(&thread.id).await.unwrap());
 
@@ -279,7 +279,7 @@ async fn every_lifecycle_event_payload_carries_status_and_cancel_flag() {
     let next = Runtime::register_runtime_instance_for_test(&f.storage, "runtime-b")
         .await
         .unwrap();
-    f.operations.recover_for_test(&next).await.unwrap();
+    f.operations.recover(&next).await.unwrap();
     let events = f.events(&lost).await;
     assert_eq!(
         flags(&events[3]),

@@ -15,10 +15,6 @@ const ESTIMATE_TOOL = 56
 const ESTIMATE_ROW = 112
 /** How long the return to the live end takes, and the ease it follows. */
 const JUMP_MS = 260
-/** How many ranges are read looking for a linked request. A live one is at the head or just behind it. */
-const REQUEST_READS = 4
-/** How often a landing starts over when it ended before its row was drawn. */
-const LAND_TRIES = 5
 const easeOut = (p: number) => 1 - (1 - p) ** 3
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
@@ -141,74 +137,22 @@ export function useMessageFollow(
   // A link to an entry: open what holds it, read its window if it is not loaded, then land on it.
   const pathname = location.pathname
   const hash = location.hash.replace(/^#/, '')
-  const linked = /^entry-(\d+)$/.exec(hash)?.[1]
-  // A link to a permission request names the request; the entry that asks it gives the place.
-  const asked = /^permission-(.+)$/.exec(hash)?.[1]
-  const entries = history?.data
-  const ordinal = asked !== undefined
-    ? entries?.find((entry) => entry.kind === 'PermissionAsked' && entry.card?.request_id === asked)?.ordinal
-    : linked === undefined ? undefined : Number(linked)
+  const ordinal = /^entry-(\d+)$/.exec(hash)?.[1]
   const seek = history?.seek
   const loaded = history === undefined || history.data !== undefined
-  const searched = useRef({ key: '', reads: 0 })
-  const { hasOlder = false, hasNewer = false, loadingOlder = false, loadOlder, returnToHead } = history ?? {}
-  useEffect(() => {
-    const key = `${pathname}#${hash}`
-    if (asked === undefined || ordinal !== undefined || entries === undefined || loadingOlder || landed.current === key) return
-    if (searched.current.key !== key) searched.current = { key, reads: 0 }
-    // Counted whether it answers or fails, so a daemon that is away is not asked for ever.
-    const more = searched.current.reads < REQUEST_READS ? hasNewer ? returnToHead : hasOlder ? loadOlder : undefined : undefined
-    if (more === undefined) { setMissing(true); return }
-    searched.current.reads += 1
-    void more()
-  }, [asked, ordinal, entries, hasOlder, hasNewer, loadingOlder, loadOlder, returnToHead, pathname, hash])
-  /** The landing in flight: it is this page's while `generation` is the current one. */
-  const landing = useRef({ key: '', at: -1, generation: -1 })
-  // From the person's first act after following the link, the view and the keyboard are theirs.
-  const touched = useRef(false)
-  useLayoutEffect(() => {
-    touched.current = false
-    const touch = () => {
-      if (touched.current) return
-      touched.current = true
-      if (landed.current !== `${pathname}#${hash}` && landing.current.generation === jumpGeneration.current) virtualizer.cancelScroll()
-    }
-    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
-    for (const name of events) window.addEventListener(name, touch, { capture: true, passive: true })
-    return () => { for (const name of events) window.removeEventListener(name, touch, { capture: true }) }
-  }, [pathname, hash, virtualizer])
-  /** Puts the keyboard on the linked request, one Tab from its options, while nothing else holds it. */
-  const holdRequest = useCallback(() => {
-    if (asked === undefined || touched.current) return
-    if (document.activeElement !== null && document.activeElement !== document.body) return
-    scroller.current?.querySelector<HTMLElement>(`#entry-${ordinal} [data-permission-request]`)?.focus({ preventScroll: true })
-  }, [asked, ordinal])
-  // As soon as the row is drawn, not when the scroll has settled: a list that fits its view never
-  // scrolls, and its command ends seconds later. And again when the row is drawn anew, which takes
-  // the focus away with it and says so in no event.
-  useEffect(() => {
-    const key = `${pathname}#${hash}`
-    if (landed.current === key || (landing.current.key === key && landing.current.generation === jumpGeneration.current)) holdRequest()
-  })
-
   useLayoutEffect(() => {
     const key = `${pathname}#${hash}`
-    if (ordinal === undefined) {
-      if (asked === undefined) { landed.current = null; sought.current = null; setMissing(false) }
-      return
-    }
+    if (ordinal === undefined) { landed.current = null; sought.current = null; setMissing(false); return }
     if (landed.current === key || !loaded) return
-    const index = itemCovering(items, ordinal)
-    const under = landing.current
-    if (under.key === key && under.at === index && under.generation === jumpGeneration.current) return
     cancelJump()
+    const index = itemCovering(items, Number(ordinal))
     const item = items[index]
     if (item === undefined) {
       if (seek === undefined || sought.current === key) { if (sought.current === key) setMissing(true); return }
       sought.current = key
       setSeeking(true)
       setDetached(true)
-      void seek(ordinal).finally(() => setSeeking(false))
+      void seek(Number(ordinal)).finally(() => setSeeking(false))
       return
     }
     setMissing(false)
@@ -222,29 +166,15 @@ export function useMessageFollow(
     landOn(index)
 
     function landOn(at: number) {
-      // The plain list is about to turn virtual, which draws its rows anew: land on those.
-      if (!measurable && (scroller.current?.clientHeight ?? 0) > 0) return
-      const reach = () => {
-        landed.current = key
-        if (touched.current) return
-        scroller.current?.querySelector(`#entry-${ordinal}`)?.scrollIntoView({ block: 'center' })
-        holdRequest()
-      }
-      if (!measurable) { reach(); return }
-      const generation = jumpGeneration.current
-      landing.current = { key, at, generation }
-      const go = (tries: number) => virtualizer.scrollToIndex(at, { align: 'center', behavior: 'instant', onSettled: () => {
-        // Another link, a return to the end or another page has taken over.
-        if (generation !== jumpGeneration.current) return
-        // Ended before its row was drawn, which reached nothing.
-        const drawn = scroller.current?.querySelector(`[data-index="${at}"]`) != null
-        if (!drawn && tries > 1 && !touched.current) { requestAnimationFrame(() => { if (generation === jumpGeneration.current) go(tries - 1) }); return }
+      landed.current = key
+      const element = document.getElementById(hash)
+      if (!measurable) { element?.scrollIntoView({ block: 'center' }); return }
+      virtualizer.scrollToIndex(at, { align: 'center', behavior: 'instant', onSettled: () => {
         // Measuring moved the row once the neighbours were drawn: land again on the real element.
-        reach()
+        document.getElementById(hash)?.scrollIntoView({ block: 'center' })
       } })
-      go(LAND_TRIES)
     }
-  }, [items, loaded, pathname, hash, asked, ordinal, seek, state, measurable, virtualizer, cancelJump, holdRequest])
+  }, [items, loaded, pathname, hash, ordinal, seek, state, measurable, virtualizer, cancelJump])
 
   const jump = useCallback(async () => {
     const generation = ++jumpGeneration.current

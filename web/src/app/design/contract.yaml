@@ -97,46 +97,25 @@ vision:
   VISION_FIELDS: "['purpose','users','goals','boundaries','technical_direction']"
 
 parts:
-  PartsView:
-    signature: "({ projectId, selected? }) -> JSX.Element"
+  PartDrawer:
+    signature: "({ projectId, partId?, inside, places, onClose }) -> JSX.Element"
     note: >
-      The tree on the left; the editor on the right. Create part shows only once
-      Core reports an approved map revision, or an Approved first map proposal
-      is loaded. Expand loads one child branch and never the whole tree. Both columns
-      and the editor's fieldset may shrink to zero, so long text or a long option in a
-      select wraps instead of widening the page.
-  MapCanvas:
-    signature: '({ parts, projectId, selected?, allowed? }) -> JSX.Element'
-    note: >
-      Pure React Flow presentation of the caller's visible ownership scope, set up as
-      PlanGraph is (workflows' THEME, controls, minimap). Cards sit two to a row, each
-      row below the tallest measured card above it, and the measured sizes go back on
-      the nodes so the minimap draws them; the view fits again once every card is
-      measured. One node per part shows its kind,
-      folder, served ids and layer ids. It says "Dependencies not recorded" and draws
-      no actual dependency edges. `allowed` is the standards part
-      catalog when the caller shows the overlay: dashed edges for the cross-part
-      may_use between the shown parts' used layers, a legend that names them
-      permissions, and the same pairs as a text list. A parts list beside the canvas
-      serves keyboard use, and is the only view below the sm width.
-      PartsView's MapScope loads root pages or the selected part's children through
-      usePartPages, and reads the standards only while the overlay is shown.
-      Canvas/list toggles retain URL selection; browser Back restores the selection.
-    tested_by: [the_canvas_draws_one_node_per_part, multiple_frontends_keep_distinct_part_ids,
-      permissions_do_not_render_as_actual_dependencies, served_items_show_only_the_parts_own,
-      map_and_list_preserve_selection_and_browser_back]
+      The part form in a drawer; the galaxy opens it. Without partId it creates a
+      part under `inside`. MapNotices and useMapApproved give the galaxy what waits
+      about the map, and whether a part may be added (an approved map revision, or
+      an Approved first map proposal).
   grouping_reads:
     note: >
       Core sends no grouping fact, so the editor reads it the way Core's map rules
       do: a part with a kind groups its children of the same kind; an untyped part
       groups nothing. For a typed part the editor exposes child-list pagination,
       loading and errors before deciding whether layer controls apply. Grouped
-      children link through MapPartDetails with router links. Incomplete or failed
+      children are named in the form. Incomplete or failed
       reads never claim there is no group.
     tested_by: [a_grouping_part_links_its_children_instead_of_layers, grouping_children_on_later_pages_are_reachable,
       a_failed_child_read_does_not_claim_the_part_has_no_group, an_untyped_parent_does_not_group_untyped_children]
   PartEditor:
-    signature: "({ projectId, saved?, destination, onCreated? }) -> JSX.Element"
+    signature: "({ projectId, saved?, places, inside, onCreated? }) -> JSX.Element"
     note: >
       Its EDITOR config is internal: contentOp trims the one folder, drops blank
       rule lines, and turns an empty kind into null. A served item shows its id apart
@@ -155,19 +134,13 @@ roadmap:
       Create outcome is always offered. The empty-state text says plan approval or
       archive does not complete an outcome.
   OutcomeEditor:
-    signature: "({ projectId, saved?, destination, onCreated? }) -> JSX.Element"
+    signature: "({ projectId, saved?, places, inside, onCreated? }) -> JSX.Element"
     note: "Acceptance is one item per line; the input is not trimmed or filtered."
 
 standards:
   StandardsView: "({ projectId }) -> JSX.Element"
   # The Editor inside it (not exported) saves via saveStandardsAdditions with a
   # command id from attemptFor; a new rule id is the first free P<n>.
-
-lessons:
-  LessonsView: "({ projectId }) -> JSX.Element"
-  note: >
-    Below the decisions, at view=decisions. A corrected lesson shows the person's words as theirs,
-    the Planner's behind a fold. Files Git did not speak of are said to be unknown, never unchanged.
 
 workspace:
   WorkspacePage: "() -> JSX.Element"
@@ -263,7 +236,7 @@ obligations:
       Before the first map is approved, the Create part control is hidden, and the view
       says the Planner writes the first map. Pending map proposals are listed by
       conversation.
-    tested_by: hides creation before the first map and shows drift with actionable proposals
+    tested_by: before the first map there is no way to add a part, and the waiting proposal is named
 
   - rule: >
       Drift items are listed. Mandatory parts missing from a previously approved map are named.
@@ -511,13 +484,13 @@ open_questions:
 # ── tests ────────────────────────────────────────────────────────────────────
 
 tests:
-  # parts-view.test.tsx
+  # ../galaxy/part-form.test.tsx
   - name: shows mandatory kinds added after map approval
     checks: >
       The 'Missing mandatory parts: billing' status shows on a previously approved map.
-  - name: hides creation before the first map and shows drift with actionable proposals
+  - name: before the first map there is no way to add a part, and the waiting proposal is named
     checks: >
-      Before a first map, the Planner text shows and Create part does not. Drift text
+      Before a first map, the Planner text shows and Add part does not. Drift text
       shows, and the pending proposal count and its conversation link show.
   - name: edits served goals and normalised folder input
     checks: >
@@ -668,7 +641,7 @@ tests:
 
 design_cache_identity: "api/design.ts owns design query/page identities and saved standards answers"
 
-feature_entry: "index.ts exposes MapPartDetails, VISION_FIELDS, the three proposal cards and ApprovedBy."
+feature_entry: "index.ts exposes the three proposal cards and ApprovedBy."
 
 pagination_owner: "api/design.ts owns useDesignPages and usePartPages; design views import part pagination directly from that owner."
 
@@ -687,11 +660,10 @@ map_layers: 'Map cards show each part folder and layer places, not-used reasons 
 proposal_approval:
   owner: "useProposalApproval in use-proposal-approval.ts owns the live proposal read, command attempt, approval mutation and status text for all three cards"
   signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, declineProposal?, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
-  result: "projectId, proposalId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, approving, read, approvalError, submit, submitDecline"
-  decline: "Each card passes its decline call (vision, map, roadmap), so a Planner's pending card offers Decline beside Approve in the conversation; Decline shows for a readable live Pending, outdated or not, keeps its own command id across an unchanged retry, and refreshes the design cache."
-  reason: "app/decline.tsx, here, on the decision card and in the queue. Core's refusal carries no reason, so the words follow it as the person's next message to the conversation that proposed it (queueMessage, so it waits behind a running turn), naming the proposal; the button says so. Nothing is sent unless Core declined. Words that did not arrive stay on the card, also after a reload, and go again as the same message. A proposal from outside has no conversation and is declined without a reason."
+  result: "projectId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, queryError, approvalError, submit, submitDecline"
+  decline: "Each card passes its decline call (vision, map, roadmap), so a Planner's pending card offers Decline beside Approve in the conversation; Decline shows for a readable live Pending, outdated or not, keeps its own command id across an unchanged retry, and refreshes the design cache. Why (Nabd live run, 2026-12-21): a Planner card had only Approve and the queue lists external proposals only."
   attribution: "An external approval names the record's connection through connectionsQuery, with an external agent as the fallback."
-  rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve and Decline side by side, a failed read with Retry, and approval error"
+  rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve and Decline side by side, query error and approval error"
   content: "Each card owns its snapshot parser, title and domain content; vision supplies its live approved item suffix, map supplies its waiver button label"
   replay: "Unchanged approval retries reuse the command id; success clears it. Both success and refusal refresh the design cache."
   status: "Approved with the supplied suffix, Declined, Superseded, Outdated — ask the Planner to propose again, Pending, Loading status…, Status unavailable, in that order; approval requires readable live Pending without outdated"
@@ -702,9 +674,9 @@ waiting_link:
   tested_by: [counts_the_kinds_waiting_items_and_links_to_the_queue, the_pending_aside_links_only_proposals_with_a_conversation]
 
 waiting_queue:
-  page: "waiting-page.tsx holds the project stream and draws a single item from Core's waiting snapshot: first the one whose id the address names after #, while it waits. The page speaks of proposals only, since questions, permissions and stops wait elsewhere."
-  actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write. A declined item stays until its reason has reached its conversation or is dropped."
+  page: "waiting-page.tsx holds the project stream and draws a single item from Core's waiting snapshot."
+  actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write."
   answered: "No longer waiting is folded initially. It draws Core's answered rows, order and outcomes directly and names the connection that approved an item."
   source: "proposed-by.tsx names who proposed each current and answered item: 'From the Planner · <conversation title>', linked to its card at #entry-<entry_ordinal> (the conversation alone when the ordinal is null), or 'From <connection name>' for an external agent. A Planner item is one with thread_id."
   outcomes: "Withdrawn reads 'Withdrawn by the Planner' or 'Withdrawn by <connection>'; Outdated says to ask the Planner for a Planner item and its agent otherwise. A card in the conversation reads Withdrawn when its record has withdrawn_at (use-proposal-approval.ts, decision-proposal-card.tsx), and ProposalWithdrawn refreshes the design queries (stream/refresh.ts)."
-  tested_by: [opens_the_proposal_the_address_names_and_goes_on_from_it, lists_a_planner_card_with_its_conversation_link_and_accepts_it, names_the_planner_and_its_withdrawn_and_outdated_cards, says a withdrawn card is withdrawn, a_withdrawn_decision_says_so, "a_declined_or_withdrawn_proposal_refreshes_design: %s"]
+  tested_by: [lists_a_planner_card_with_its_conversation_link_and_accepts_it, names_the_planner_and_its_withdrawn_and_outdated_cards, says a withdrawn card is withdrawn, a_withdrawn_decision_says_so, "a_declined_or_withdrawn_proposal_refreshes_design: %s"]

@@ -13,26 +13,16 @@ workspace = true
 
 [dependencies]
 code-record = { path = "../code-record" }
-codebase = { path = "../codebase" }
-core-agents = { path = "../core-agents" }
 core-db = { path = "../core-db" }
 core-grants = { path = "../core-grants" }
 core-design = { path = "../core-design" }
-core-events = { path = "../core-events" }
-core-harness = { path = "../core-harness" }
-core-messages = { path = "../core-messages" }
-core-operations = { path = "../core-operations" }
 core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
 core-runs = { path = "../core-runs" }
-core-secrets = { path = "../core-secrets" }
+core-standards = { path = "../core-standards" }
 core-threads = { path = "../core-threads" }
 core-turns = { path = "../core-turns" }
-core-workspaces = { path = "../core-workspaces" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-time = { workspace = true }
-tokio = { workspace = true }
-tracing = { workspace = true }
 utoipa = { workspace = true }

@@ -38,6 +38,10 @@ mockup_queries: >
   revision as Core serves it. The browser shows it in a sandboxed frame inside an outer document
   whose policy allows that revision's pages only. A design's data-screen links arrive as messages
   from that inner frame and open the target Screen's approved design, or its newest draft.
+  Where a browser drops what a frame without an origin asks of the daemon (framesDroppedQuery asks
+  once from a frame of its own), app/mockup-inline.ts reads the page's files and writes them into
+  the frame, under a policy that names no address at all. File names a script builds while it runs,
+  location.search and pages framed inside a page are not found there.
 mockup_labels: >
   Screens are named, with the id in the title. Versions are one menu. The preview frame takes the
   pane's remaining height, at least 28rem. Tested by mockups-view.test.tsx.
@@ -75,43 +79,13 @@ groups:
   createGroup: Create a group using the caller's command id.
   sendToGroup: Append a person message using the caller's command id.
 project_state:
-  projectStateQuery: GET /api/projects/{id}/state, with at most one selector, part_id or outcome_id; key projectStateKeys.state(projectId, partId, outcomeId) holds both slots (null when unasked) under the one reads invalidation prefix. A task's status is worded by app/task-state.ts, not here (the_state_read_names_one_selector_and_keeps_each_selection_under_its_own_key).
+  projectStateQuery: GET /api/projects/{id}/state, with at most one selector, part_id or outcome_id; key projectStateKeys.state(projectId, partId, outcomeId) holds both slots (null when unasked) under the one reads invalidation prefix. taskStatusLabel and accessLabel word a task's Runs status (done and latest attempt) and ScopeAccess once for every State-backed view and the plan graph's linked cards (the_state_read_names_one_selector_and_keeps_each_selection_under_its_own_key).
   elementsQuery: GET /api/projects/{id}/elements; key projectStateKeys.elements(projectId).
   elementRevisionsQuery: GET /api/projects/{id}/elements/{element}/revisions; key projectStateKeys.revisions(projectId, elementId), outside `reads` because revisions change only with DesignElementChanged.
   invalidateProjectState: Invalidates projectStateKeys.reads, which holds the state with and without a part and the elements.
   invalidateElementRevisions: Invalidates one element's revisions.
   retry: retryLost permits one transient GET retry after at least 2 s. A 429 needs Retry-After within 30 s. Session opens and mutations never retry automatically.
   aliases: PlanProgress is the generated name of a plan's progress line; PlanState is Active/Archived.
-project_board:
-  projectBoardQuery: "(projectId) -> queryOptions<ProjectBoard>; GET /api/projects/{id}/board: what stands between one project and its goal, the worst first. Each visit asks, since it compares files and an edited file sends no event."
-  invalidateProjectBoard: "Asks again, joined as the standing's is (ask-again.ts)."
-standing:
-  standingQuery: "GET /api/standing: how every project stands at one moment, what waits, works, stopped and is not settled, with the parts that could not be read. The only reading the marks, Today and Start draw from. Asked again by the project streams (stream/refresh.ts) and once a minute while the page is visible. A lost read has its second try only while the page is visible: hidden, it is said at once, so the next event reads again."
-  invalidateStanding: "Asks again. While one reading runs, whatever else is announced is answered by one more after it, never by one each."
-  tested_by: ["answers a burst of events with one more reading, begun after the one they interrupted", "reads at the next event after one lost reading, though the page is hidden"]
-recent:
-  recentQuery: "(since) -> queryOptions<Recent>; GET /api/recent?since=<project id>@<upto>,...: how far each project has come and, for each one `since` names, what came after that look. An empty `since` asks for no changes. Asked again beside the standing."
-  invalidateRecent: "Asks again, joined as the standing's is (ask-again.ts)."
-works:
-  worksQuery: "(projectId) -> queryOptions<Work[]>; GET /api/projects/{id}/works, every work of the project in the order made; WorkspaceChanged reads it again"
-  workQuery: "(id) -> queryOptions<Work>; GET /api/works/{work}"
-  workChangesQuery: "(id, open) -> queryOptions<WorkChanges>; GET /api/works/{work}/changes; read every ten seconds while `open` and the page is visible, because typing into a work's files sends no event"
-  workDifferenceQuery: "(id, path) -> queryOptions<FileDifference>; GET /api/works/{work}/difference?path=, asked for only when the person opens the file"
-  prepareWorks: "(projectId, works) -> Promise<Preparing>; nothing of the person's moves, so it carries no command id"
-  discardPrepared: "(prepared) -> Promise<void>; what was prepared for a dialog the person closed"
-  combinedChecksQuery: "(id) -> queryOptions<CombinedChecks | null>; GET /api/works/{work}/combined-checks, the newest run on its files together with the person's; null when there was none"
-  acceptPrepared, undoWork, rejectWork, deleteWork, sendBackWork, takeOverWork: "each takes the caller's command id; an outcome of kind held is an answer, not an error"
-  askWorksAgain: "(client) -> Promise<void>; every reading of a work once more for all that is announced while one runs, through askAgain"
-  makeWorkReady: "(id, commandId, words) -> Promise<{ work, not_taken }>; what the person made in a work they took over is its result, with one line of theirs or none; it marks no task done"
-  Despite: "what acceptPrepared sends over checks that did not pass: the run, its commit and the person's reason, with the prepared result that run was on; null leaves the result to its checks"
-  workRefusal: "(error) -> WorkRefusal | null; the { code, reason, works, files } inside a 409, null for any other failure"
-lessons:
-  lessonsQuery: "(projectId) -> queryOptions<Lesson[]>; GET /api/projects/{id}/lessons; LessonsChanged reads it again"
-  correctLesson, removeLesson: "the person's words over a lesson, and its removal for good; each takes the caller's command id"
-work_modes:
-  workModesQuery: "(projectId) -> queryOptions<WorkModes>; GET /api/projects/{id}/work-modes; WorkSettingsChanged reads it again"
-  setWorkMode, setWorkPolicy, setWorkCopies: "each answers the whole WorkModes, which saveModesAnswer writes over the read"
-  grantDirect, withdrawDirect: "leave to write in the person's own folder, for one work; WorkMode has no such value, so it can never be sent as a setting"
 code_record:
   codeWhereQuery: GET /api/projects/{id}/code-where with query topic exactly as typed (never trimmed); key codeRecordKeys.where(projectId, topic); retry with retryLost; staleTime Infinity, so it is asked again only by the person's Ask again, never by the stream.
   aliases: WhereAnswer, WhereEntry, FileEntry, ElementEntry, SymbolEntry, UsesLive, Live, UseLine, UnrecordedFile, Owner, FileTask and Rank come from the generated schemas.
@@ -119,8 +93,7 @@ runs:
   stoppedOnAdditionCap: True when the latest attempt is committed, carries a non-null addition, the task is not done and Core allows Start; the only place the web reads the cap, without counting additions.
   awaitingJudgment: True when the task's latest attempt is committed, the task is not done and Core refuses Start with task_busy (a task stopped on the cap may be started, so it does not wait); the only place the web reads it.
   attemptFinishing: True when the latest attempt ended without a commit and Core still refuses Start with task_busy; the only place the web reads it.
-  refusedByClash: True when Core refused a Start, or putting files back, with saved_clash.
-  putBackSaved: "(attemptId) -> Promise<Attempt>; POST /api/attempts/{id}/put-back: the files set aside from the attempt return to the project's folder, all or none. No command id: a repeat changes nothing."
+  refusedByClash: True when Core refused a Start with saved_clash.
   taskRunQuery: Read a task's run state; no interval of its own (the task page adds one while Core answers saved_clash), TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   projectExecutionsQuery: Reads one project's executions from GET /api/projects/{id}/executions. TaskProgressChanged and the project catch-up invalidate the exact project-executions key. The query has no interval.
@@ -190,27 +163,10 @@ permissions:
   answer: "answerPermission(threadId, requestId, optionId, commandId) forwards one button choice to the generated POST route"
   refresh: "invalidatePermissions reconciles the live list after answers, settled/not-found errors and project PermissionsChanged events"
 
-standing_permissions:
-  owner: standing-permissions.ts
-  query: "standingPermissionsQuery; GET /api/harnesses/permissions; ['standing-permissions']; asked again every 5 s only while a withdrawn one still ends"
-  withdraw: "withdrawPermission(id, commandId) -> Promise<void>; DELETE /api/harnesses/permissions/{id}"
-
-repository_settings:
-  owner: repository-settings.ts
-  query: "repositorySettingsQuery(projectId); GET /api/projects/{id}/repository-settings"
-  answer: "answerRepositorySettings(projectId, commandId, digest, refuse); `digest` is the one shown, and Core answers SETTING_NOT_OFFERED when the files are others by now. saveRepositorySettingsAnswer writes the answer and asks the standing permissions again"
-  waits: "settingsWait(settings) -> boolean; true while they are neither accepted nor refused"
-
 questions:
   owner: questions.ts
   read: "readQuestionCard(card) -> QuestionCard | null; a PersonQuestion entry's card { question_id, thread_id, question, options[].label, chosen }, null when unreadable"
   answer: "answerQuestion(threadId, questionId, option, commandId) -> Promise<Queued>; POST /api/threads/{id}/questions/{question}/answer"
-
-project_changes:
-  owner: project-changes.ts
-  change: "readProjectChange(card) -> ProjectChange; a ProjectChange entry's card { paths, more, reason, by, written, tier, reasons[], gone[], by_name, own, permission_over }; weight is null on a card that has no tier, own on a change in the project's folder"
-  asked: "readAskedChange(card) -> { reasons, more } | null; the `change` of a PersonQuestion entry's card, which only Shadows' own question carries"
-  asked_permission: "readAskedPermission(card) -> { paths, why, files } | null; the `permission` of Shadows' own question whether an agent may write in the person's files this once"
   saved_answer: "saveAnsweredQuestion(queryClient, threadId, questionId, option) writes the choice into the cached entry's card through writeSaved, then invalidates the entries: a card rewrite has no live frame"
   tested_by: web/src/api/questions.test.ts
 
@@ -223,7 +179,6 @@ mcp_library:
 
 agent_instructions_template:
   owner: aylul-profiles.ts
-  query: "agentTemplateQuery; GET /api/aylul/agent-template; profileKeys.template() = ['aylul-agent-template']; immutable bundled template"
   save: "saveAgent forwards optional description, outfit and instructions; absent instructions preserve the stored value"
 
 event_urls:
@@ -282,13 +237,6 @@ projects_and_code:
   setServerOff: "(serverId: string, off: boolean, commandId: string) -> Promise<void>"
   addServer: "(server: AddedServer, commandId: string) -> Promise<ServerStatus>"
   removeServer: "(serverId: string, commandId: string) -> Promise<void>"
-  codeFilesQuery: "(projectId: string) -> infiniteQueryOptions<CodeFiles>; asked again by itself only while Core says it is still listing the folder"
-  projectFileQuery: "(projectId: string, path: string) -> queryOptions<ProjectFile>; what stands at the path, a state for every kind of thing; an error only when Core itself did not answer"
-  saveProjectFile: "(projectId: string, save: { path, base: string | null, text }, commandId: string) -> Promise<SaveOutcome>; writes over the text whose hash is base and nothing else, null for a file that is not there"
-  keepProjectFile: "Puts the file a save answered with in place of the one read before it"
-  fileDifferenceQuery: "(projectId: string, path: string) -> queryOptions<FileDifference>; the file against the last commit"
-  folderGitQuery: "(projectId: string) -> queryOptions<FolderGit>; the branch and the uncommitted files"
-  invalidateFolder: "Asks again for the open files, their differences and the branch; a turn ended or a save landed"
 
 plans:
   listPlans: "(projectId: string, archived?: boolean) -> Promise<PlanListing[]>"
@@ -299,7 +247,6 @@ plans:
   getPlanMap: "(projectId: string) -> Promise<PlanMap>"
   approvePlan: "(workflowId: string, commandId: string, expectedRevision: number) ->
       Promise<Approved>"
-  chooseTaskTier: "(workflowId: string, task: number, commandId: string, tier: Tier | null) -> Promise<TaskTier>; null gives the task back to what its files say; saveTaskTier lays the answer over the plan read"
   editBindings: "(id: string, command_id: string, expected_revision: number, ops: PlanOp[]) ->
       Promise<EditOutcome>"
 
@@ -390,8 +337,6 @@ query_keys:
   harnessesQuery: "const; ['harnesses']"
   threadsQuery: "(projectId: string) -> queryOptions; ['projects', id, 'threads']; not polled, the project stream refreshes it"
   threadQuery: "(threadId: string) -> queryOptions; ['threads', id, 'detail']"
-  threadEntriesKey: "(threadId: string) -> ['threads', id, 'entries']"
-  entriesQuery: "(threadId: string) -> queryOptions"
   queuedQuery: "(threadId: string) -> queryOptions; ['threads', id, 'queue']"
   threadOperationsKey: "(threadId: string) -> ['threads', id, 'operations']"
   operationsQuery: "(threadId: string) -> queryOptions"
@@ -555,11 +500,11 @@ obligations:
 
   - rule: >
       Query keys are arrays whose prefixes match the invalidations in src/stream and src/app.
-    tested_by: "integration: refetches entries at each caught-up, per live entry and live operation
-        event, never per replayed one"
+    tested_by: "integration: refetches operations at each caught-up and live operation event, never
+        per replayed event"
     note: >
-      That test in web/src/stream/use-thread-stream.test.tsx uses threadEntriesKey and
-      threadOperationsKey to find the invalidations it counts. Only those two keys are checked.
+      That test in web/src/stream/use-thread-stream.test.tsx uses threadOperationsKey to find the
+      invalidations it counts. Only that key is checked.
 
   - rule: >
       The project list is not polled until it has answered once, so a daemon that is down
@@ -617,7 +562,7 @@ gaps:
       problem (`HTTP 204: a success with no body`). Nothing checks the choice against
       the OpenAPI document, and no test covers that branch.
 
-deadlines: Generated from x-shadows-timeout-ms; an operation the table does not name gets the common one and is named in the console. Only fetch TypeErrors become unreachable. Preserve caller cancellation. Fail closed for retries when the request method is unknown.
+deadlines: Generated from x-shadows-timeout-ms. Only fetch TypeErrors become unreachable. Preserve caller cancellation. Fail closed for retries when the request method is unknown.
 
 
 # ── open_questions ───────────────────────────────────────────────────────────
@@ -739,22 +684,13 @@ aylul_configuration:
   agentsQuery: "['aylul-agents']; hidden project id with live agents"
   agentThreadsQuery: "['aylul-agent', slug, 'threads']; newest conversations; not polled, the AYLUL project stream refreshes it"
   agentEnvQuery: "['aylul-agent', slug, 'env']; names and timestamps only"
-  saveProvider: Create or update metadata, with a write-only key when given, in one request with a caller-owned command id.
+  saveProvider: Create or update metadata with a caller-owned command id.
+  setProviderKey: Send a write-only value; receive metadata only.
   removeProviderKey: Remove a key with a caller-owned command id.
   saveAgent: Create or update agent configuration with a caller-owned command id.
   deleteAgent: Soft deletion; history stays readable.
   setAgentEnv: Write a variable in one agent scope.
   removeAgentEnv: Remove one agent variable.
-
-agent_reading:
-  source: agent-reading.ts
-  readableProjectsQuery: "['aylul-agent', slug, 'projects']; the projects the agent may read and the revision the next choice names"
-  replyReachQuery: "['aylul-agent', slug, 'projects', replyId]; the same, with the projects the reply's words may draw on"
-  assistantToldQuery: "['aylul-agent', slug, 'told']; what Shadows tells the agent at each opening"
-  agentMemoryQuery: "['aylul-agent', slug, 'memory']; the notes in the agent's folder, and what was not read there"
-  chooseReadableProjects: Replaces the whole choice, over a revision; REVISION_CONFLICT when another window chose since.
-  correctNote: Puts a text in a note's place over the hash it was read at; `changed` carries what is there instead, and nothing was written.
-  forgetNote: Removes a note and the index lines that lead to it, over its hash.
 
 # Binary metadata; not an AppCore business operation or a feature API caller.
 runtime_readiness:
@@ -767,7 +703,7 @@ profile_schema: Provider models have per-model context windows; generated schema
 provider_setup:
   providerPresetsQuery: "GET /api/aylul/provider-presets; ['aylul-provider-presets']; staleTime Infinity"
   testProvider: "POST /api/aylul/providers/test with typed key and preset or Custom URL; no command id, no persistence"
-  testSavedProvider: "POST /api/aylul/providers/{slug}/test; names the address to test; omit key to test the stored secret, which Core allows for the saved address only; no secret in query keys"
+  testSavedProvider: "POST /api/aylul/providers/{slug}/test; omit key to test the stored secret; no secret in query keys"
 person:
   personQuery: "GET /api/me; ['person']"
   savePerson: "PATCH /api/me; PersonPatch aliases the generated PersonPatch; only supplied fields plus caller command id are sent; omitted fields stay stored, null clears a name or language, theme cannot be null; Core returns the whole person"
@@ -777,8 +713,6 @@ extensions:
   extensionsQuery: "GET /api/aylul/extensions; ['aylul-extensions']; generated ExtensionLibrary"
   addExtension: "POST /api/aylul/extensions with caller command_id, kind, daemon folder path; resolves Item"
   removeExtension: "DELETE /api/aylul/extensions/{kind}/{id} with command_id query; unwrapEmpty handles 204"
-  itemTrialQuery: "item-trials.ts; GET /api/aylul/extensions/{kind}/{id}/trial; ['item-trial', kind, id]; read again every 1.5 s while Core says the check runs"
-  tryItem: "item-trials.ts; POST on that path with command_id and the digest shown; resolves the whole ItemTrial once the check ended"
   agentExtensionsQuery: "GET /api/aylul/agents/{slug}/extensions; ['aylul-agent-extensions', slug]"
   setAgentExtension: "PUT /api/aylul/agents/{slug}/extensions/{kind}/{id} with caller command_id and enabled; resolves AgentItem; no automatic mutation retry"
   projectExtensionsQuery: "GET /api/projects/{id}/planner-extensions; ['aylul-project-extensions', projectId]; the library with this project's switches"
@@ -818,7 +752,7 @@ session_cache:
   owner: sessions.ts
   keys: "sessionKeys choices and commands preserve ['threads', threadId, 'session'/'commands']"
   reads: "sessionQuery opens once with no retry or focus refetch; commandsQuery is disabled and never stale"
-  frames: "replaceChoices ignores intermediate opening frames; after an answer that moved the model, a frame naming another model is not trusted until the stream shows the move: the session is read again, never set, and its answer stands; replaceCommands stores the supplied stream list; reopenSession clears commands then resets the session"
+  frames: "replaceChoices ignores intermediate opening frames; replaceCommands stores the supplied stream list; reopenSession clears commands then resets the session"
   saveSessionAnswer: "writeSaved cancels the exact in-flight session read before storing model, effort or mode mutation answers"
 
 profile_cache:
@@ -904,14 +838,14 @@ projects_operations:
 
 code_operations:
   owner: code.ts
-  operations: "listCodeLinks putCodeLink removeCodeLink listServers setServerOff addServer removeServer saveProjectFile refreshCodeFiles"
-  types: "ProjectLink ServerStatus AddedServer InventoryEntry ProjectFile SaveOutcome NotSaved AccessTrouble FileDifference FolderGit GitChange GitTrouble; generated schema aliases"
+  operations: "listCodeLinks putCodeLink removeCodeLink listServers setServerOff addServer removeServer"
+  types: "ProjectLink ServerStatus AddedServer; generated schema aliases"
   transport: "transport/index.ts owns the shared generated client and error mapping"
 
 workflows_operations:
   owner: workflows.ts
-  operations: "listPlans getPlanVersions archivePlan unarchivePlan getPlan getPlanProgress getPlanMap approvePlan chooseTaskTier editBindings"
-  types: "PlanOp Plan PlanTask TaskTier PlanLink LinkedTask PlanMap MapPlan PlanListing PlanVersions TaskProgress WrittenBy Approved; generated schema aliases"
+  operations: "listPlans getPlanVersions archivePlan unarchivePlan getPlan getPlanProgress getPlanMap approvePlan editBindings"
+  types: "PlanOp Plan PlanTask PlanLink LinkedTask PlanMap MapPlan PlanListing PlanVersions TaskProgress WrittenBy Approved; generated schema aliases"
   transport: "transport/index.ts owns the shared generated client and error mapping"
 
 agreements_operations:

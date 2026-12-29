@@ -1,31 +1,45 @@
 // Distinguish entries by kind rather than text so tool output cannot masquerade as a card.
 
-import { readProjectChange } from '@/api/project-changes'
+import { tr } from '@/i18n'
+import type { BranchNotice } from '@/api/branches'
+import type { IntakeNotice } from '@/api/intake'
 import type { AgentNotice, RecheckNotice } from '@/api/runs'
 import type { ThreadEntry } from '@/api/threads'
-import { type SubagentCard, readAgentNotice, readRecheckNotice, readSubagentCard } from '@/stream'
-import { activityMessages } from './activity-messages'
-import { inEnglish, type Say } from './say'
+import { type SubagentCard, readAgentNotice, readBranchNotice, readIntakeNotice, readRecheckNotice, readSubagentCard } from '@/stream'
 
-type Key = keyof (typeof activityMessages)['en']
-const english = inEnglish(activityMessages)
-
-/** Shadows' tools that read as a sentence; `plan_show` adds no line, its plan card shows the result. */
-const SENTENCES: ReadonlySet<string> = new Set([
-  'workflow_list', 'workflow_get', 'task_get', 'draft_start', 'plan_edit', 'agreement_edit',
-  'agreement_get', 'agreement_list', 'agreement_review', 'agreement_start', 'map_approve',
-  'map_propose', 'outline', 'plan_approve', 'roadmap_approve', 'roadmap_propose', 'vision_approve',
-  'vision_propose', 'where_is', 'who_uses', 'workspace_get',
-])
+/** Suppress plan_show's tool line because its plan card already represents the result. */
+const SENTENCES: Readonly<Record<string, string | null>> = {
+  workflow_list: tr('conversation.listedThePlans'),
+  workflow_get: tr('conversation.readThePlan'),
+  task_get: tr('conversation.readATask'),
+  draft_start: tr('conversation.planStarted'),
+  plan_edit: tr('conversation.planEdited'),
+  plan_show: null,
+  agreement_edit: tr('conversation.editedTheAgreement'),
+  agreement_get: tr('conversation.readTheAgreement'),
+  agreement_list: tr('conversation.listedTheAgreements'),
+  agreement_review: tr('conversation.reviewedTheAgreement'),
+  agreement_start: tr('conversation.agreementStarted'),
+  map_approve: tr('conversation.approvedTheMap'),
+  map_propose: tr('conversation.proposedAMap'),
+  outline: tr('conversation.readTheOutline'),
+  plan_approve: tr('conversation.approvedThePlan'),
+  roadmap_approve: tr('conversation.approvedTheRoadmap'),
+  roadmap_propose: tr('conversation.proposedARoadmap'),
+  vision_approve: tr('conversation.approvedTheVision'),
+  vision_propose: tr('conversation.proposedAVision'),
+  where_is: tr('conversation.foundWhereItIs'),
+  who_uses: tr('conversation.foundWhoUsesIt'),
+  workspace_get: tr('conversation.readTheWorkspace'),
+}
 
 /** How a tool titled `title` reads: a sentence for Shadows' tools, its title
  * for any other, `null` when it adds no line of its own. */
-export function toolText(title: string, say: Say<Key> = english): string | null {
+export function toolText(title: string): string | null {
   const name = /^mcp__shadows__(\w+)/.exec(title)?.[1]
   if (name === undefined) return title
-  if (name === 'plan_show') return null
-  if (!SENTENCES.has(name)) return say('toolOther', { name })
-  return say(`tool_${name}` as Key)
+  if (!Object.hasOwn(SENTENCES, name)) return tr('conversation.usedShadows', { name })
+  return SENTENCES[name] ?? null
 }
 
 export function subagentOf(entry: ThreadEntry): SubagentCard | null {
@@ -40,17 +54,20 @@ export function subagentOf(entry: ThreadEntry): SubagentCard | null {
 /** A notice: a message whose author is an Executor or Shadows, never decided from its text.
  * `card` is null when the entry has none or it cannot be read (Shadows' notices carry none an attempt reads). */
 export function noticeOf(entry: ThreadEntry):
-  { card: AgentNotice | null; recheck: RecheckNotice | null; sender: 'Executor' | 'Shadows' } | null {
+  { card: AgentNotice | null; recheck: RecheckNotice | null; intake?: IntakeNotice; merged?: BranchNotice; sender: 'Executor' | 'Shadows' } | null {
   if (entry.kind !== 'UserMessage') return null
-  if (entry.author.kind === 'Shadows') return { card: null, recheck: readRecheckNotice(entry.card), sender: 'Shadows' }
+  if (entry.author.kind === 'Shadows') {
+    const intake = readIntakeNotice(entry.card)
+    const merged = readBranchNotice(entry.card)
+    return { card: null, recheck: readRecheckNotice(entry.card), ...(intake ? { intake } : {}), ...(merged ? { merged } : {}), sender: 'Shadows' }
+  }
   if (entry.author.kind !== 'Executor') return null
   return { card: readAgentNotice(entry.card), recheck: null, sender: 'Executor' }
 }
 
-/** An entry that adds no line: a tool call whose result is another entry, and a note of a change that a later card tells. */
+/** An entry that adds no line: a tool call whose result is another entry. */
 export function silent(entry: ThreadEntry): boolean {
-  return (entry.kind === 'ToolCall' && toolText(entry.body) === null)
-    || (entry.kind === 'ProjectChange' && readProjectChange(entry.card).own?.told === true)
+  return entry.kind === 'ToolCall' && toolText(entry.body) === null
 }
 
 /** What an entry's Copy puts on the clipboard: the text as it reads, not its wrapping. A tool

@@ -16,67 +16,30 @@ source: crates/project-state/src
 modules:
   lib.rs: the ProjectState service
   galaxy.rs: the whole project as nodes and links
-  memory.rs: what a new draft is told of its project's earlier work
   error.rs: project state refusals
   model.rs: the project's state as its readers receive it
   next.rs: the agent's available project steps
-  board/mod.rs: what keeps one project from its goal, as its readers receive it
-  board/read.rs: asking each owner for its part of one project's board within a bound
-  board/rank.rs: the rule of the board, which fault is the worse and when an outcome is proven
   state.rs: composing the project's state from its owners' reads
-  recent/mod.rs: how far each project has come and what came since a look, as its readers receive it
-  recent/read.rs: asking each owner for its part of the recent reading within a bound
-  recent/changes.rs: keeping, of what was recorded since a look, what is still so
-  standing/mod.rs: how every project stands, as its readers receive it
-  standing/read.rs: asking each owner for its part of the standing within a bound
-  standing/place.rs: giving each fact of the standing its project, its list and its order
-  standing/assistant.rs: the standing as an AYLUL agent reads it
-  standing/told.rs: which projects an AYLUL agent was told of
 
 dependencies:
-  events: "crates/core-events/contract.yaml # recent: newest, last_of, recorded; drawn_on: recorded_in"
-  design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions; memory: decisions; standing: projects_with_proposals, waiting"
-  plans: "crates/core-plans/contract.yaml # live_versions; next and standing: draft_readiness; standing: latest_drafts; memory: start_draft"
-  code: "crates/codebase/contract.yaml # memory: changed_since"
-  runs: "crates/core-runs/contract.yaml # progress; board: proofs; memory: lessons; next: task, result_phase, hears; standing: standing_tasks, standing_results"
+  design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists, decisions"
+  plans: "crates/core-plans/contract.yaml # live_versions; next: draft_readiness"
+  runs: "crates/core-runs/contract.yaml # progress; next: task, result_phase, hears"
   code_record: "crates/code-record/contract.yaml # element_states"
-  projects: "crates/core-projects/contract.yaml # ProjectId; standing: list"
+  projects: "crates/core-projects/contract.yaml # ProjectId only"
   grants: "crates/core-grants/contract.yaml # agent grant identity"
-  threads: "crates/core-threads/contract.yaml # standing: briefs"
-  operations: "crates/core-operations/contract.yaml # standing: latest_of_threads, records"
-  turns: "crates/core-turns/contract.yaml # standing: open_questions, queued_counts, signs"
-  harness: "crates/core-harness/contract.yaml # standing: waiting_permissions_within"
-  messages: "crates/core-messages/contract.yaml # standing: member_threads, calls; drawn_on: member_threads"
-  secrets: "crates/core-secrets/contract.yaml # standing_for_assistant: Redactor"
-  agents: "crates/core-agents/contract.yaml # standing_for_assistant: readable_projects"
-  workspaces: "crates/core-workspaces/contract.yaml # standing: waiting"
 
 shapes:
   ProjectState:
-    # Cheap to clone; built once in AppCore's assemble_services after Runs and Events.
-    events: Arc<Events>
+    # Cheap to clone; built once in AppCore's assemble_services after Runs.
     design: Design
     plans: Plans
     runs: Runs
-    code: Codebase
     code_record: CodeRecord
-    projects: Projects
-    threads: Arc<Threads>
-    operations: Operations
-    turns: Turns
-    harness: Arc<Harness>
-    messages: Arc<Messages>
-    agents: Arc<Agents>
-    workspaces: Workspaces
-    secrets: Arc<Secrets>
-  ProjectBoard: "{ read_at, unread: [UnreadBoard], tasks_unread, unread_tasks: [UnreadTask] (at most 20), worst: BoardBlocker|null, others, no_longer_holds: [BoardTask] (at most 20), no_longer_holds_more, never_proved: [BoardTask] (at most 20), never_proved_more, outcomes: OutcomeStates|null, linked_outcomes?: [LinkedOutcome] (first 20 exact matches backed by current checks in dedicated plans) }; its shapes are in board/mod.rs"
-  AssistantStanding: "The standing cut to the projects one agent may read. Each row carries `link`, its place in the page; what was written in a project stands under `data`, without the secrets Secrets::redactor knows of, given the row's own project (hidden before the cut; a project whose own secrets cannot be read is told as not read, all of it), cut to 200 characters (400 for a reason); 50 rows a list, `more` counts the rest; `not_read` names the missing parts without their reasons, which may name another project"
-  Recent: "{ read_at, upto (the newest recorded event it knows of: what `since` names next time), projects: [ProjectRecent] (the project list's order), unread: [UnreadRecent] }; its shapes are in recent/mod.rs; all times are Unix seconds"
-  Standing: "{ read_at, projects: [ProjectStanding] (the project list's order, AYLUL's own included and marked assistant), unread: [UnreadPart] }; its shapes and what each list means are in standing/mod.rs; all times are Unix seconds"
   ProjectStateView: "{ project_id, stage, missing, map_revision, parts: [PartState] (map order, at most 200), parts_more, unassigned: [PlanProgress] (at most 20), unassigned_more, gaps: [ElementGap] (at most 100), gaps_more, part?: PartDetail (only when asked), outcomes: [OutcomeProgress] (by outcome id, at most 100), outcomes_more, task_totals: TaskCounts (each live task once), outcome?: OutcomeDelivery (only when asked) }"
   AgentStateView: "ProjectStateView (flattened) plus next: [NextStep]; the MCP project_state answer only, never the HTTP state view"
   NextStep: "{ tool: string|null, by: agent|person, what, page: string|null, needs: JSON }: a step with no tool and by agent is a note (who hears, why a start is blocked)"
-  OutcomeProgress: "{ outcome_id, title, plans: [PlanId], tasks: TaskCounts }: the live tasks of the Active plans serving it; a plan serving two outcomes counts in each"
+  OutcomeProgress: "{ outcome_id, title, tasks: TaskCounts }: the live tasks of the Active plans serving it; a plan serving two outcomes counts in each"
   OutcomeDelivery: "{ outcome_id, title, plans: [OutcomePlanProgress] (at most 50, in the plans' list order), plans_more, tasks: TaskCounts }"
   OutcomePlanProgress: "{ plan: PlanProgress, tasks: [TaskLine] }: a Draft-only plan has an empty task list"
   ScopeAccess: "read | write | read_write"
@@ -86,116 +49,22 @@ shapes:
   StateCounts: "{ planned, built, gap, unchecked }: removed elements are not counted"
   ElementGap: "{ element_id, kind, name, part_id, state: gap|unchecked, why }"
   PartDetail: "{ part_id, plans: [PlanTasks] (live versions only, at most 50), plans_more, elements: [ElementView] (the part's elements, removed included) }"
-  PlanTasks: "{ plan_id, title, workflow_id, version, counts: TaskCounts of the whole version, tasks: [TaskLine] }"
+  PlanTasks: "{ plan_id, title, workflow_id, version, tasks: [TaskLine] }"
   TaskLine: "{ number, title, done, attempt: AttemptState|null, access?: ScopeAccess }: attempt is the latest attempt's state; access only in a part's detail"
   ElementView: "{ element: DesignElement, state: ElementState }"
   ProjectStateError:
     UnknownPart: "part {id} is not a part of this project; INVALID_COMMAND"
     ConflictingSelectors: "a part and an outcome asked together; INVALID_COMMAND"
-    Projects: "ProjectsError; only standing's list of projects"
     Design: DesignError
     Plans: PlansError
     Runs: RunsError
     CodeRecord: CodeRecordError
-    Messages: "MessagesError; only drawn_on's list of group members"
 
 functions:
   service:
     new:
-      signature: "(storage: Arc<Storage>, events: Arc<Events>, design: Design, plans: Plans, runs: Runs, code: Codebase, code_record: CodeRecord, projects: Projects, threads: Arc<Threads>, operations: Operations, turns: Turns, harness: Arc<Harness>, messages: Arc<Messages>, agents: Arc<Agents>, workspaces: Workspaces, secrets: Arc<Secrets>) -> ProjectState"
-  drafts:
-    start_draft:
-      signature: "(&self, grant: &Grant, args: DraftStart) -> Result<DraftOpened, PlansError>"
-      rule: >
-        Plans::start_draft, then beside its answer a memory of the grant's own project: at most 5
-        of Runs' lessons and 10 of Design's accepted decisions, the newest first, in 8,000
-        characters together, of which the lessons leave 3,000 to the decisions. The person's words
-        over a lesson are told whole, an agent's cut at 400 characters; saved secrets are taken
-        out of both (Runs::lessons_told, Design::decisions_told). The page of the lessons says the
-        5. Each note says where it came from, its day and age, in whose words a
-        lesson is told, and which of its files a commit changed after it (Codebase::changed_since;
-        a decision's files are the paths its texts name). It calls itself notes to check, never
-        rules; not_shown counts what was left out, unread names what could not be read. A project
-        with nothing to tell has no memory, and a reading that fails never refuses the draft. The
-        draft_start MCP tool answers it; no other turn, route or project is told it.
+      signature: "(storage: Arc<Storage>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord) -> ProjectState"
   reads:
-    board:
-      signature: "(&self, project: &ProjectId) -> Result<ProjectBoard, ProjectStateError>"
-      rule: >
-        One project: facts, then at once its row of the standing, Design's outcomes and
-        Runs::proofs of every done task of its live versions together. What is in the way, the
-        worst first: (1) known to be wrong: a done task whose latest recheck did not pass, a
-        done task over a check that did not pass, a finished result with one, an element a done
-        task built and the code does not hold; (2) called finished and nothing proves it: a task
-        marked done by anybody but the person, or a finished result; (3) work that cannot go on:
-        conflict, handed back, permission, question, message, stopped; (4) what waits for a yes:
-        a result, a plan, a proposal, a decision; (5) a done task that was proved and something
-        its check stands on changed since. Within a kind the owner's order stays, and a task is in
-        the way once, by the worst said of it. How many went well never moves a fault: nothing is
-        weighed, averaged or turned into a percentage. The person's own mark over nothing is a
-        decision: it is in never_proved with done_by person, and not in the way unless a check
-        failed. An outcome is proven when every live task of every Active plan that serves it is
-        done and each acceptance line of each has a check that passed and still holds; a plan
-        that is only a Draft leaves it at work, or not begun. One that only holds others and no
-        plan serves is counted through them. Each part may take 2 seconds, and of the
-        proofs only the reading of the files: one that fails or passes that is named in unread, a task whose proof did not come is counted in
-        tasks_unread, an outcome it leaves open is counted unread, and none of them is a good
-        answer. There is no level of 0 to 8: an outcome's own acceptance lines are plain text in
-        Design and no check names one, so no step above "done" has a source.
-    standing_for_assistant:
-      signature: "(&self, grant: &Grant) -> Result<AssistantStanding, ProjectStateError>"
-      rule: >
-        Only an assistant's grant; the agent is its conversation's. The person's choice is read
-        before the standing and again after it, so a project taken back is not told even by a
-        reading under way. With nothing chosen the answer says so and names nothing else. A link
-        is the page `web/src/app/home/place.ts` opens for the same row. Each time stands with how
-        many minutes before the reading it was. The projects told are journaled (StandingTold,
-        with the conversation and its running turn) before the answer goes; if that fails, so does
-        the reading.
-    drawn_on:
-      signature: "(&self, reply: &ThreadEntryId) -> Result<Vec<ProjectId>, ProjectStateError>"
-      rule: >
-        Every project told in the reply's conversation in a turn that has an entry up to the
-        reply, whether it may still be read or not: what the person is shown before the words go
-        to another project. A fork's copied turns keep their ids, so theirs count too. A
-        group hands each member's words to the others, so for a member's reply every project told
-        to any member of its group by then counts, whether that member spoke of it or not. What
-        the person pasted, or the agent read with a command, is not known.
-    standing:
-      signature: "(&self) -> Result<Standing, ProjectStateError>"
-      rule: >
-        Every project at once, in a fixed number of reads besides one for each project with
-        open proposals, each draft and each group. Only a failed project list fails it. Each part
-        (permissions, questions, proposals, plans, turns, runs, works, messages) may take 2
-        seconds; one that fails or passes that is named in unread, on the project when it is one
-        project's (messages are AYLUL's alone), and the rest is answered. A group is one message
-        row, its first call to the person that they have written nothing after. An executor's thread is never a row: its task's attempt is. A
-        conversation works while its newest turn is open and it holds no permission and no open
-        question, and is stopped when that turn failed or was interrupted, never by the person's
-        own Stop. It is quiet when nothing was heard for 5 minutes and no tool call begun in the
-        last 15 is open. A draft waits when approval would accept it and its author has no open
-        turn. A finished work waits as a result: one with a folder of its own from the moment its
-        task is marked done (its result is ready) until it is accepted or refused, one that
-        Shadows stopped half way, and a task that reported and that no Planner of ours hears of;
-        held says what keeps it back, and such a work speaks for its task. It blocks an agent
-        only when another task needs one that is not done.
-        A task handed back or in conflict waits for the person; one committed and not
-        judged, or done and failing its latest recheck, is unsettled. What stopped more than 14
-        days ago is only counted. Waiting lists what blocks an agent first; every list is then
-        by time, then by id.
-    recent:
-      signature: "(&self, since: &[Since]) -> Result<Recent, ProjectStateError>"
-      rule: >
-        Every project at once: when somebody last worked there, its Active plans, the tasks of
-        their live versions counted, and, for a project `since` names, what was recorded after
-        that event sequence and is still so. A done task is told by its mark, a stopped one by
-        its latest attempt, an approved plan while that version is the live one, an accepted
-        decision while it stands, a question while it is open; what was undone, taken up again
-        or answered is left out. The newest 30 are listed and `more` says how many more at
-        least; one project's newest 5000 events are read. Only a failed project list fails it.
-        Each part (activity, turns, plans, tasks, questions, decisions) may take 2 seconds; one
-        that fails is named in unread and its fields are null, never zero. A named project that
-        is gone is left out. Working now is `standing`'s to say.
     agent_state_for:
       signature: "(&self, grant: &Grant, part: Option<&PartId>, outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>"
       rule: >
@@ -270,12 +139,6 @@ agreements:
     tested_by: a_parts_plans_in_the_state_are_its_design_part_plans
 
 obligations:
-  - rule: A new draft is told its own project's lessons and accepted decisions in a bounded block, each with its source, its age and its files that changed since, and no other project's.
-    tested_by: [a_lesson_opens_the_next_draft_until_the_person_removes_it, a_new_draft_is_told_no_more_than_it_can_read, a_draft_is_told_the_persons_words_whole, a_lesson_never_reaches_another_project]
-    note: The tests live in crates/shadows-core/tests/runs_attempts/memory.rs.
-  - rule: What came since a look is told once, with its place, while it is still so; what could not be read is named.
-    tested_by: [a_project_tells_what_came_since_the_last_look, what_is_no_longer_so_is_not_told, a_mark_carried_to_the_next_version_is_told_there, past_thirty_changes_only_their_number_is_said, only_somebodys_work_counts_as_the_last_time, a_part_that_is_not_read_is_named_and_the_rest_is_told]
-    note: The tests live in crates/shadows-core/tests/runs_attempts/recent.rs.
   - rule: A part counts its built and planned elements, with confirmed file_only for a pin with no symbol, and its plans count done and not started tasks.
     tested_by: project_state_counts_each_parts_plans_tasks_and_elements
   - rule: A Draft adds nothing; a Draft-only plan is listed with workflow_id none and its draft, and its pins plan no element.
@@ -284,9 +147,6 @@ obligations:
     tested_by: [an_absent_file_is_a_gap_in_the_state, a_newer_revision_is_behind]
   - rule: A part asked in full lists its plans' tasks and its elements; an unknown part is refused.
     tested_by: [a_part_asked_in_full_lists_its_plans_tasks_and_elements, an_unknown_part_is_refused]
-  - rule: One failed check stands above any number of proven outcomes; what held once is told apart from what was never proved; what could not be read is named and is never a good answer.
-    tested_by: [nine_proven_outcomes_leave_one_failed_check_on_top, what_is_wrong_comes_before_what_nothing_proves_and_that_before_what_waits, what_was_not_read_is_named_and_never_taken_for_good, a_judgment_names_the_run_it_rests_on_and_when_that_ended, a_roadmap_that_was_not_read_has_no_counts, what_held_once_is_told_apart_from_what_was_never_proved, the_persons_own_mark_is_listed_and_is_in_the_way_only_over_a_failed_check, a_task_is_in_the_way_once_by_the_worst_that_is_said_of_it, an_outcome_stands_where_all_the_plans_that_serve_it_leave_it, a_done_task_whose_recheck_fails_is_the_worst_of_its_project, a_done_task_is_held_against_the_files_that_stand_now, a_board_whose_questions_cannot_be_read_says_so]
-    note: The tests live in board/rank.rs and crates/shadows-core/tests/runs_attempts/board.rs.
   - rule: Outcome counts use the highest Frozen version; a shared plan's tasks count once in task_totals and once in each outcome; part detail lists only the tasks that read or write it with their access; a Draft-only plan has no work; an unknown outcome and both selectors are refused.
     tested_by: outcome_progress_counts_each_live_task_once
   - rule: The state is bounded; past a bound the rest is counted.
@@ -301,9 +161,6 @@ obligations:
   - rule: next leads each stage to its step, a draft to its approval, a task from its first start through its report to done, keeps the task that unblocks the others, and differs between grants only in who hears an attempt; the HTTP state view has no next.
     tested_by: [project_state_next, an_external_agent_is_told_to_ask_then_approve_its_own_proposal, a_first_map_with_a_waiver_is_left_to_the_person, next_leads_a_draft_to_approval, next_leads_from_a_report_to_done, next_waits_while_checks_run, next_does_not_review_an_attempt_without_a_commit, next_reviews_an_attempt_past_its_additions, next_keeps_the_task_that_unblocks, next_leads_from_an_approved_plan_to_a_start, next_names_who_hears_an_attempt, the_executor_step_names_task_numbers]
     note: The tests live in crates/shadows-core/tests/project_state_next.rs.
-  - rule: What waits, works, stopped or is unsettled is listed in its own project with the place it is answered at; what could not be read is named, never shown as empty.
-    tested_by: [what_waits_and_what_works_is_listed_in_its_own_project, a_conversation_is_stopped_by_its_latest_turn_and_never_by_the_person, a_part_that_cannot_be_read_is_named_and_the_rest_is_served, an_executor_is_one_row_and_its_task_speaks_for_it, a_task_waits_for_the_person_once_its_additions_are_spent, a_done_task_whose_recheck_fails_no_longer_holds, a_draft_waits_once_nobody_is_writing_it, a_part_past_its_bound_is_unread, a_work_with_its_own_folder_waits_for_the_person_until_it_is_refused, a_result_no_planner_of_ours_hears_is_the_persons, a_result_its_planner_hears_adds_no_row, a_reply_to_the_person_only_wakes_no_one_and_marks_needs_you]
-    note: The tests live in crates/shadows-core/tests/standing.rs, crates/shadows-core/tests/runs_attempts/standing.rs, standing/read.rs and, for a group's message, crates/shadows/tests/group_routes.rs.
 
 not_the_caller's:
   - Count a part's tasks or elements, or judge an element's state, outside this service.

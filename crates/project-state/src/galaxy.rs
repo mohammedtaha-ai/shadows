@@ -240,6 +240,15 @@ impl ProjectState {
             sky.element_links(element);
         }
 
+        // What worked before Shadows planned here is done in its part.
+        for (outcome, parts) in &outcomes {
+            if let Some(home) = parts.first().filter(|part| known.contains(part))
+                && !outcome.content.built_from.is_empty()
+            {
+                (under.entry(home.clone()).or_default()).add(NodeState::Done, None);
+            }
+        }
+
         // A part sums what orbits it and the parts under it.
         let parents: HashMap<&PartId, Option<&PartId>> = (layout.parts.iter())
             .map(|part| (&part.id, part.parent.as_ref()))
@@ -282,7 +291,13 @@ impl ProjectState {
                 id,
                 kind: "outcome".into(),
                 title: outcome.content.title.clone(),
-                state: own.and_then(Under::state).unwrap_or(NodeState::Idea),
+                state: own.and_then(Under::state).unwrap_or(
+                    if outcome.content.built_from.is_empty() {
+                        NodeState::Idea
+                    } else {
+                        NodeState::Done
+                    },
+                ),
                 progress: own.and_then(|own| own.progress),
                 reference: GalaxyRef {
                     outcome_id: Some(outcome.id.clone()),

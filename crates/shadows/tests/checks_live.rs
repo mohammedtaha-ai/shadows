@@ -131,7 +131,6 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
         .choose_executor_for_test(&workflow, 1, "claude-code", live::SUBSCRIPTION_MODEL, None)
         .await
         .unwrap();
-    shadows_core::testing::allow_direct(&app.core, &app.project, (&workflow, 1, 1)).await;
     let started = app
         .core
         .runs()
@@ -160,22 +159,13 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
         let latest = &attempts[0];
         let checks = app.core.runs().check_results(&latest.id).await.unwrap();
         if attempts.len() == 3
-            && checks.len() == 3
+            && checks.len() == 2
             && checks.iter().all(|c| c.finished_at.is_some())
         {
             assert_eq!(latest.origin, AttemptOrigin::Checks);
-            assert_eq!(checks[0].id, "count");
-            assert_eq!(checks[1].id, "external");
-            assert_eq!(checks[2].id, "contract");
             assert_eq!(checks[0].outcome, Some(CheckOutcome::Passed));
             assert_eq!(checks[1].outcome, Some(CheckOutcome::Failed));
-            assert_eq!(checks[2].outcome, Some(CheckOutcome::Passed));
-            assert!(
-                checks[..2]
-                    .iter()
-                    .all(|c| !c.by_shadows && c.reported.is_some())
-            );
-            assert!(checks[2].by_shadows && checks[2].reported.is_none());
+            assert!(checks.iter().all(|c| c.reported.is_some()));
             break latest.clone();
         }
         assert!(
@@ -191,13 +181,12 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
                 card["attempt_id"] == latest.id.as_str()
                     && card["checks"]
                         .as_array()
-                        .is_some_and(|checks| checks.len() == 3)
+                        .is_some_and(|checks| checks.len() == 2)
             })
         });
         if let Some(card) = notice {
             assert_eq!(card["checks"][0]["outcome"], "passed");
             assert_eq!(card["checks"][1]["outcome"], "failed");
-            assert_eq!(card["checks"][2]["outcome"], "passed");
             assert!(card["checks"][0]["matches"].is_boolean());
             break;
         }
@@ -207,7 +196,7 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
         );
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
-    println!("Two commands and the built-in contract check reached the Planner");
+    println!("Two checks confirmed on three attempts; the final notice retained both results");
     let checked = listening::ok(
         &client,
         "task_checks",
@@ -216,11 +205,7 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
         }),
     )
     .await;
-    let rows = checked["checks"].as_array().unwrap();
-    assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0]["id"], "count");
-    assert_eq!(rows[1]["id"], "external");
-    assert_eq!(rows[2]["id"], "contract");
+    assert_eq!(checked.as_array().unwrap().len(), 2);
     let error = listening::refused(
         &client,
         "task_done",
@@ -261,7 +246,7 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
     );
     assert!(root.join("src/count.js").is_file());
     println!(
-        "subscription acceptance: 3 attempts, 3 results, done reason and 2 replies; {}",
+        "subscription acceptance: 3 attempts, 2 results, done reason and 2 replies; {}",
         latest.id
     );
     app.core

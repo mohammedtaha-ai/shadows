@@ -1,29 +1,30 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
-import { VoiceError } from './voice-error'
+import { isDesktop } from '@/desktop'
+import { tr } from '@/i18n'
 import { toWav } from './wav'
 
-interface Recording {
-  readonly recorder: MediaRecorder
-  readonly chunks: Blob[]
-  /** Also when the recorder stops by itself, as it does with its microphone. */
-  readonly stopped: Promise<void>
+/** Why the microphone did not open, in words that say what to do. `next` is what the person
+ * does then. */
+export function microphoneError(error: unknown, next: 'press' | 'call'): Error {
+  const name = error instanceof DOMException ? error.name : ''
+  const windowsApp = isDesktop() && navigator.userAgent.includes('Windows')
+  return new Error(name === 'NotFoundError' ? tr('voice.noMicrophone')
+    : name === 'NotReadableError' ? tr('voice.microphoneBusy')
+    : name === 'NotAllowedError' && windowsApp
+      ? next === 'press' ? tr('voice.windowsBlockedThenPress') : tr('voice.windowsBlockedThenCall')
+      : next === 'press' ? tr('voice.blockedThenPress') : tr('voice.blockedThenCall'), { cause: error })
 }
 
 export class Microphone {
-  /** Told when the microphone goes away while it is open. What it recorded can still be finished. */
-  onLost: () => void
   private readonly stream: MediaStream
   private readonly context: AudioContext
   private readonly analyser: AnalyserNode
   private readonly samples: Float32Array<ArrayBuffer>
-  private recording: Recording | null = null
-  private closed = false
+  private recorder: MediaRecorder | null = null
+  private chunks: Blob[] = []
 
-  private constructor(stream: MediaStream, onLost: () => void) {
+  private constructor(stream: MediaStream) {
     this.stream = stream
-    this.onLost = onLost
-    // Our own `stop` never fires it: the device was unplugged, or its permission taken back.
-    for (const track of stream.getTracks()) track.onended = () => this.onLost()
     this.context = new AudioContext()
     this.analyser = this.context.createAnalyser()
     this.analyser.fftSize = 1024
@@ -31,18 +32,16 @@ export class Microphone {
     this.context.createMediaStreamSource(stream).connect(this.analyser)
   }
 
-  static async open(onLost: () => void = () => {}): Promise<Microphone> {
+  static async open(): Promise<Microphone> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      throw new VoiceError('cannotRecord')
+      throw new Error(tr('voice.cannotRecord'))
     }
     try {
       return new Microphone(await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
-      }), onLost)
+      }))
     } catch (error) {
-      const name = error instanceof DOMException ? error.name : ''
-      throw new VoiceError(name === 'NotFoundError' ? 'noMicrophone'
-        : name === 'NotReadableError' || name === 'AbortError' ? 'microphoneBusy' : 'microphoneBlocked', { cause: error })
+      throw microphoneError(error, 'press')
     }
   }
 
@@ -57,38 +56,38 @@ export class Microphone {
   /** Starts a recording; one already running is thrown away. */
   record() {
     this.discard()
+    this.chunks = []
     const recorder = new MediaRecorder(this.stream)
-    const chunks: Blob[] = []
-    recorder.ondataavailable = event => { if (event.data.size > 0) chunks.push(event.data) }
-    const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve() })
+    recorder.ondataavailable = event => { if (event.data.size > 0) this.chunks.push(event.data) }
     recorder.start()
-    this.recording = { recorder, chunks, stopped }
+    this.recorder = recorder
   }
 
   /** The recording, in the browser's own format, or as WAV for a provider that takes no other. */
   async finish(wav = false): Promise<Blob> {
-    const recording = this.recording
-    this.recording = null
-    if (recording === null) return new Blob()
-    const { recorder, chunks, stopped } = recording
-    if (recorder.state !== 'inactive') recorder.stop()
-    await stopped
-    const sound = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
-    if (!wav || sound.size === 0) return sound
-    return toWav(sound).catch((cause: unknown) => { throw new VoiceError('notWrittenDown', { cause }) })
+    const recording = await this.stop()
+    return wav && recording.size > 0 ? toWav(recording) : recording
+  }
+
+  private stop(): Promise<Blob> {
+    const recorder = this.recorder
+    this.recorder = null
+    if (recorder === null || recorder.state === 'inactive') return Promise.resolve(new Blob())
+    return new Promise(resolve => {
+      recorder.onstop = () => resolve(new Blob(this.chunks, { type: recorder.mimeType || 'audio/webm' }))
+      recorder.stop()
+    })
   }
 
   discard() {
-    if (this.recording !== null && this.recording.recorder.state !== 'inactive') {
-      this.recording.recorder.ondataavailable = null
-      this.recording.recorder.stop()
+    if (this.recorder !== null && this.recorder.state !== 'inactive') {
+      this.recorder.ondataavailable = null
+      this.recorder.stop()
     }
-    this.recording = null
+    this.recorder = null
   }
 
   close() {
-    if (this.closed) return
-    this.closed = true
     this.discard()
     for (const track of this.stream.getTracks()) track.stop()
     void this.context.close()

@@ -554,7 +554,6 @@ fn delta(thread_id: &ThreadId, text: &str) -> (ThreadId, OperationId, HarnessEve
         HarnessEvent::Chunk {
             message_id: None,
             text: text.into(),
-            said: 0,
         },
     )
 }

@@ -1,15 +1,10 @@
-//! Measured usage: what each ended turn consumed, and reports over a period. AYLUL's turns and
-//! the project turns are kept apart, so none is ever in the other's total.
+//! Measured AYLUL usage: what each finished invocation consumed, and reports over a period.
 mod model;
-mod projects;
 mod report;
 mod store;
 
-pub use model::{
-    AgentUsage, ModelUsage, ProjectSession, ProjectTurns, ProjectUsage, ProviderUsage,
-    SessionUsage, TurnTotals, UsageReport,
-};
-pub use model::{ProjectTurnRecord, TokenCounts, UsageRecord};
+pub use model::UsageRecord;
+pub use model::{ModelUsage, ProviderUsage, UsageReport};
 
 mod error;
 use core_db::{Storage, StorageError};
@@ -38,25 +33,15 @@ impl Usage {
         if from >= to {
             return Err(invalid());
         }
-        let period = report::Period { from, to };
-        let mut aylul = report::Accumulator::new(period);
+        let mut report = report::Accumulator::new(from, to);
         self.store
-            .for_each_candidate(period, |row| aylul.push(row))
+            .for_each_candidate(from, to, |row| report.push(row))
             .await?;
-        let mut projects = projects::ProjectAccumulator::new(period);
-        self.store
-            .for_each_project_turn(period, |row| projects.push(row))
-            .await?;
-        let (by_provider, by_model) = aylul.finish();
-        Ok(UsageReport {
-            by_provider,
-            by_model,
-            project_turns: projects.finish(self.store.project_turns_since().await?),
-        })
+        Ok(report.finish())
     }
 
-    /// Records one finished AYLUL invocation inside the caller's write. Its cost is kept only
-    /// when trusted.
+    /// Records one finished invocation's counters inside the caller's write. Its cost is
+    /// kept only when trusted.
     pub async fn record_in(
         conn: &mut SqliteConnection,
         mut record: UsageRecord,
@@ -66,15 +51,6 @@ impl Usage {
             Self::trusted_cost(record.preset.as_deref(), Some(currency), *amount).is_some()
         });
         UsageStore::insert_in(conn, &record, ts).await
-    }
-
-    /// Records one ended project turn inside the caller's write.
-    pub async fn record_project_turn_in(
-        conn: &mut SqliteConnection,
-        record: ProjectTurnRecord,
-        ts: &str,
-    ) -> Result<(), StorageError> {
-        UsageStore::insert_project_turn_in(conn, &record, ts).await
     }
 
     /// The one pricing rule: only Anthropic's finite, non-negative USD cost is trusted.

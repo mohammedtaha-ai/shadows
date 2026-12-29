@@ -81,7 +81,7 @@ impl Codebase {
             let extension = Codebase::extension(&rel).unwrap_or("").to_string();
             return self.no_server(&project, &rel, extension).await;
         };
-        let Some((wanted, running)) = self.wait_running(&project, &server).await? else {
+        let Some((wanted, running)) = self.wait_running(&project, &server.id).await else {
             let extension = Codebase::extension(&rel).unwrap_or("").to_string();
             return self.no_server(&project, &rel, extension).await;
         };
@@ -191,10 +191,26 @@ impl Codebase {
             let Some((wanted, running)) = self.running_server(project, &wanted.id).await else {
                 continue;
             };
-            let answer = running
-                .request("workspace/symbol", json!({ "query": query }), ANSWER_WAIT)
-                .await
-                .map_err(|e| Codebase::unavailable(&wanted.id, e))?;
+            let params = json!({ "query": query });
+            let mut answer = running
+                .request("workspace/symbol", params.clone(), ANSWER_WAIT)
+                .await;
+            // typescript-language-server knows no project before a file of it is open.
+            if matches!(answer, Err(shadows_lsp::LspError::Server { .. }))
+                && let Some((path, language, text)) = self.any_file_of(project, &wanted).await?
+            {
+                answer = running
+                    .ask(
+                        &path,
+                        &language,
+                        text,
+                        "workspace/symbol",
+                        params,
+                        ANSWER_WAIT,
+                    )
+                    .await;
+            }
+            let answer = answer.map_err(|e| Codebase::unavailable(&wanted.id, e))?;
             merged.extend(answer.as_array().cloned().unwrap_or_default());
             servers.push(wanted.id);
         }
@@ -213,6 +229,22 @@ impl Codebase {
             result,
             truncated,
         })
+    }
+
+    /// A file of the project that `server` reads: its path, language and text.
+    async fn any_file_of(
+        &self,
+        project: &ProjectId,
+        server: &Wanted,
+    ) -> Result<Option<(PathBuf, String, String)>, CodebaseError> {
+        let files = self.inner.store.known_files(project).await?;
+        let found = (files.keys()).find_map(|path| Some((path, server.language(path)?)));
+        let (Some((path, language)), Some(dir)) = (found, self.folder(project).await) else {
+            return Ok(None);
+        };
+        let full = dir.join(path);
+        let text = tokio::fs::read_to_string(&full).await.ok();
+        Ok(text.map(|text| (full, language.to_string(), text)))
     }
 
     /// The server that reads `rel`, whether or not it runs or is switched off.
@@ -282,48 +314,25 @@ impl Codebase {
         CodebaseError::LanguageServer(format!("the language server {id} {state}"))
     }
 
-    /// `server` running, waiting up to `START_WAIT` while it starts. The worker says
-    /// nothing of a server it never starts, as it says nothing of one it has not
-    /// reached yet: only the second is worth waiting for.
+    /// The running server `id`, waiting up to `START_WAIT` while it starts.
     async fn wait_running(
         &self,
         project: &ProjectId,
-        server: &Wanted,
-    ) -> Result<Option<(Wanted, Arc<shadows_lsp::Server>)>, CodebaseError> {
-        let off = self.inner.store.servers_off().await?;
-        let never = server.never_starts(&off).is_some();
-        let id = server.id.as_str();
-        let running = Codebase::once_running(
-            move || self.running_server(project, id),
-            move || async move {
-                let active = self.inner.active.lock().await;
-                let said = active.worker(project)?.server_state(id);
-                (said.is_some() || !never).then_some(said)
-            },
-        );
-        Ok(running.await)
-    }
-
-    /// What `lookup` finds, waiting up to `START_WAIT` while the server starts. `state`
-    /// is `None` when nothing will start it, and holds `None` while its worker has not
-    /// said yet.
-    async fn once_running<T, L, S>(lookup: impl Fn() -> L, state: impl Fn() -> S) -> Option<T>
-    where
-        L: Future<Output = Option<T>>,
-        S: Future<Output = Option<Option<ServerState>>>,
-    {
+        id: &str,
+    ) -> Option<(Wanted, Arc<shadows_lsp::Server>)> {
         let started = Instant::now();
         loop {
-            if let Some(running) = lookup().await {
+            if let Some(running) = self.running_server(project, id).await {
                 return Some(running);
             }
-            match state().await {
-                // The server came up between the lookup and this reading. The worker holds
-                // a server before it says `Running`, so one more lookup finds it, unless
-                // it has stopped since.
-                Some(Some(ServerState::Running)) => return lookup().await,
-                Some(Some(ServerState::Starting) | None) if started.elapsed() < START_WAIT => {}
-                _ => return None,
+            let starting = {
+                let active = self.inner.active.lock().await;
+                active
+                    .worker(project)
+                    .is_some_and(|worker| worker.server_coming(id))
+            };
+            if !starting || started.elapsed() >= START_WAIT {
+                return None;
             }
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
@@ -539,50 +548,7 @@ impl Codebase {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-
     use super::Codebase;
-    use crate::model::ServerState;
-
-    /// What `once_running` finds when `state` is read after each empty lookup and the
-    /// server is there from lookup `up_at` on, with how many lookups it made.
-    async fn looked_up(
-        up_at: usize,
-        state: Option<Option<ServerState>>,
-    ) -> (Option<&'static str>, usize) {
-        let lookups = Cell::new(0_usize);
-        let found = Codebase::once_running(
-            || {
-                lookups.set(lookups.get() + 1);
-                std::future::ready((lookups.get() >= up_at).then_some("server"))
-            },
-            || std::future::ready(state.clone()),
-        )
-        .await;
-        (found, lookups.get())
-    }
-
-    /// The worker answers a lookup, takes in the server's start, and says `Running`
-    /// before its state is read: the question must reach that server.
-    #[tokio::test]
-    async fn a_server_up_right_after_the_lookup_is_found() {
-        let running = Some(Some(ServerState::Running));
-        assert_eq!(looked_up(2, running.clone()).await, (Some("server"), 2));
-        // Stopped again meanwhile: one more lookup, not a loop.
-        assert_eq!(looked_up(usize::MAX, running).await, (None, 2));
-    }
-
-    #[tokio::test]
-    async fn a_server_that_is_not_coming_up_is_not_waited_for() {
-        let failed = ServerState::Failed { error: None };
-        for state in [None, Some(Some(failed)), Some(Some(ServerState::Idle))] {
-            assert_eq!(looked_up(2, state).await, (None, 1));
-        }
-        // Starting, or not decided yet, is waited for.
-        for state in [Some(Some(ServerState::Starting)), Some(None)] {
-            assert_eq!(looked_up(3, state).await, (Some("server"), 3));
-        }
-    }
 
     #[test]
     fn a_percent_encoded_drive_is_decoded() {

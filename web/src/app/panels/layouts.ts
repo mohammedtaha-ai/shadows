@@ -12,7 +12,7 @@ type Layouts = Readonly<Record<string, PanelLayout>>
 
 const KEY = 'shadows.panels'
 const KEPT = 80
-const CLOSED: PanelLayout = { open: false, tabs: [], active: null, state: {} }
+export const CLOSED: PanelLayout = { open: false, tabs: [], active: null, state: {} }
 
 function readLayout(value: unknown): PanelLayout | null {
   if (typeof value !== 'object' || value === null) return null
@@ -43,9 +43,6 @@ function lasting(layout: PanelLayout): PanelLayout {
     open: layout.open && tabs.length > 0 }
 }
 
-/** A session that was never given a layout stands as its project's pages do. */
-export const layoutOf = (layouts: Layouts, key: string, project: string): PanelLayout => layouts[key] ?? layouts[project] ?? CLOSED
-
 export function useLayouts() {
   const [layouts, setLayouts] = useState(read)
   useEffect(() => {
@@ -54,9 +51,9 @@ export function useLayouts() {
       localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(newest)))
     } catch { /* Without storage the layouts last until the reload. */ }
   }, [layouts])
-  const change = useCallback((key: string, project: string, next: (layout: PanelLayout) => PanelLayout) => {
+  const change = useCallback((key: string, next: (layout: PanelLayout) => PanelLayout) => {
     setLayouts(current => {
-      const before = layoutOf(current, key, project)
+      const before = current[key] ?? CLOSED
       const after = next(before)
       if (after === before) return current
       // The session used last is written last, so the oldest is the one forgotten.

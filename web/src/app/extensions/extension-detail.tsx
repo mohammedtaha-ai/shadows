@@ -1,18 +1,16 @@
+import { said, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CircleCheck, LockKeyhole, Package } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { type NativeCli, type NativeItem, nativeDetailQuery } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ComponentList } from './component-list'
 import { ItemPicture } from './marketplace'
 import { ChangeReview } from './change-review'
 import { NativeAccessEditor } from './native-access-editor'
 import type { NativeRole } from '@/api/native-access'
-import { useMessages } from '@/i18n'
-import { extensionMessages, type ExtensionKey } from './messages'
 
 export type DetailProps = {
   returnToAgent?: () => void
@@ -28,15 +26,14 @@ export type DetailProps = {
   chooser?: ReactNode
 }
 
-const KIND: Record<NativeItem['kind'], ExtensionKey> = { plugin: 'kindPluginTitle', skill: 'kindSkillTitle', mcp: 'kindMcpTitle' }
-const SCOPE: Record<NativeItem['scope'], ExtensionKey> = { user: 'scopeUser', project: 'scopeProject', local: 'scopeLocal', profile: 'scopeProfile', unknown: 'scopeUnknown' }
-const STATUS: Record<NativeItem['availability'], ExtensionKey> = { ready: 'statusReady', setup_required: 'statusNeedsSetup', unknown: 'statusUnknown' }
+const KIND: Record<NativeItem['kind'], string> = { plugin: tr('extensions.plugin'), skill: tr('extensions.skill'), mcp: tr('extensions.mcpServer') }
+const SCOPE: Record<NativeItem['scope'], string> = { user: tr('extensions.user'), project: tr('extensions.project'), local: tr('extensions.local'), profile: tr('extensions.profile'), unknown: tr('extensions.unknown') }
+const STATUS: Record<NativeItem['availability'], string> = { ready: tr('extensions.ready'), setup_required: tr('extensions.needsSetup'), unknown: tr('extensions.unknown') }
 
 function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
-  const t = useMessages(extensionMessages)
   return (
-    <Button type="button" variant="ghost" size="sm" aria-label={t('backTo', { label })} onClick={onBack} className="mt-5 mb-3.5 -ms-2 text-xs text-muted-foreground">
-      <ArrowLeft aria-hidden className="size-3.5 rtl:-scale-x-100" />
+    <Button type="button" variant="ghost" size="sm" aria-label={tr('extensions.backTo', { label })} onClick={onBack} className="mt-5 mb-3.5 -ms-2 text-xs text-muted-foreground">
+      <ArrowLeft aria-hidden className="size-3.5" />
       {label}
     </Button>
   )
@@ -44,8 +41,6 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
 
 /** The provider owns installation. The person reviews each change here. */
 export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, returnToAgent, chooser }: DetailProps) {
-  const t = useMessages(extensionMessages)
-  const core = useCoreWords()
   const detail = useQuery(nativeDetailQuery(cli, item))
   const verified = !detail.isError && detail.data?.item.key === item ? detail.data : undefined
   const profileId = target?.profile ?? verified?.profile_id
@@ -59,15 +54,15 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         <BackButton label={backLabel} onBack={onBack} />
         {chooser}
         {editor}
-        <section role="alert" aria-label={t('extensionUnavailable')} className="space-y-3">
-          <h2 className="text-sm font-medium">{t('extensionUnavailable')}</h2>
+        <section role="alert" aria-label={tr('extensions.extensionUnavailable')} className="space-y-3">
+          <h2 className="text-sm font-medium">{tr('extensions.extensionUnavailable')}</h2>
           <p className="text-xs text-muted-foreground">
-            {t('couldNotRead')}
+            {tr('extensions.coreCouldNotReadThisExtensionBack')}
           </p>
           <ErrorLine error={detail.error} />
           <ChangeReview cli={cli} item={item} />
           <Button type="button" variant="outline" size="sm" disabled={detail.isFetching} onClick={() => { void detail.refetch() }}>
-            {t('retry')}
+            {tr('extensions.retry')}
           </Button>
         </section>
       </div>
@@ -77,7 +72,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
     return (
       <div className="space-y-4">
         <BackButton label={backLabel} onBack={onBack} />
-        <SkeletonContent label={t('loadingExtension')} layout="rows" />
+        <SkeletonContent label={tr('extensions.loadingExtension')} layout="rows" />
       </div>
     )
   }
@@ -88,13 +83,13 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
   const servers = components.filter(component => component.kind === 'mcp')
   const others = components.filter(component => component.kind === 'plugin')
   const facts: [string, string][] = [
-    [t('factCli'), provider],
-    [t('factSource'), shown.marketplace],
-    ...(shown.version != null ? [[t('factVersion'), shown.version] as [string, string]] : []),
-    [t('factScope'), t(SCOPE[shown.scope])],
-    [t('factStatus'), shown.installed ? t('installed') : t('notInstalled')],
-    [t('factAvailability'), t(STATUS[shown.availability])],
-    [t('factProfile'), profile_label],
+    [tr('extensions.commandLine'), provider],
+    [tr('extensions.source'), shown.marketplace],
+    ...(shown.version != null ? [[tr('extensions.version'), shown.version] as [string, string]] : []),
+    [tr('extensions.scope'), SCOPE[shown.scope]],
+    [tr('extensions.status'), shown.installed ? tr('extensions.installed2') : tr('extensions.notInstalled')],
+    [tr('extensions.availability'), STATUS[shown.availability]],
+    [tr('extensions.profile'), profile_label],
   ]
 
   return (
@@ -109,7 +104,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         {shown.installed && (
           <span className="inline-flex items-center gap-[5px] text-xs text-success">
             <CircleCheck aria-hidden className="size-4" />
-            {t('installed')}
+            {tr('extensions.installed2')}
           </span>
         )}
       </header>
@@ -117,13 +112,13 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
       <section className="flex gap-3 rounded-xl border border-border bg-card px-4 py-[15px]">
         <Package aria-hidden className="mt-[3px] size-4 shrink-0 text-accent-line" />
         <div className="min-w-0 space-y-1">
-          <p className="text-[13px] font-semibold">{provider} · {t(KIND[shown.kind])}</p>
+          <p className="text-[13px] font-semibold">{provider} · {KIND[shown.kind]}</p>
           <p className="text-xs text-muted-foreground">
-            {shown.parent_key != null ? t('includedWithPackage') : t('stayInProvider', { provider })}
+            {shown.parent_key != null ? tr('extensions.includedWithAPackageUpdatesFollowIt') : tr('extensions.installationAndUpdatesStayIn', { provider })}
           </p>
           {shown.parent_key != null && (
             <Button type="button" variant="outline" size="sm" onClick={() => onOpen(shown.parent_key!)}>
-              {t('openPackage')}
+              {tr('extensions.openThePackage')}
             </Button>
           )}
         </div>
@@ -137,13 +132,13 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
       <section className="flex gap-3 rounded-xl border border-border bg-card px-4 py-[15px]">
         <LockKeyhole aria-hidden className="mt-[3px] size-4 shrink-0 text-accent-line" />
         <div className="min-w-0 space-y-1">
-          <p className="text-[13px] font-semibold">{t('managedBy', { provider })}</p>
+          <p className="text-[13px] font-semibold">{tr('extensions.managedBy', { provider })}</p>
           <p dir="auto" className="text-xs text-muted-foreground">{impact}</p>
         </div>
       </section>
 
       {/* Core's detail reason is the item's own, or else the access rule's, which the access controls show beside the rule. */}
-      {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{core.why(shown.reason)}</p>}
+      {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{said(shown.reason)}</p>}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-xs">
         {facts.map(([label, value]) => (
@@ -156,20 +151,20 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
 
       {shown.kind === 'plugin' && (inventory === 'unknown'
         ? (
-          <section role="status" aria-label={t('inventoryUnavailable')} className="space-y-1">
-            <h2 className="text-sm font-medium">{t('inventoryUnavailable')}</h2>
+          <section role="status" aria-label={tr('extensions.inventoryUnavailable')} className="space-y-1">
+            <h2 className="text-sm font-medium">{tr('extensions.inventoryUnavailable')}</h2>
             <p className="text-xs text-muted-foreground">
-              {t('inventoryUnavailableLine', { provider })}
+              {tr('extensions.didNotListWhatThisPackageIncludes', { provider })}
             </p>
           </section>
         )
         : components.length === 0
-          ? <p className="text-xs text-muted-foreground">{t('noComponents')}</p>
+          ? <p className="text-xs text-muted-foreground">{tr('extensions.thisPackageIncludesNoSkillsOrMcp')}</p>
           : (
             <div className="space-y-5">
-              <ComponentList title={t('includedSkills')} items={skills} onOpen={onOpen} />
-              <ComponentList title={t('includedMcp')} items={servers} onOpen={onOpen} />
-              <ComponentList title={t('includedPackages')} items={others} onOpen={onOpen} />
+              <ComponentList title={tr('extensions.includedSkills')} items={skills} onOpen={onOpen} />
+              <ComponentList title={tr('extensions.includedMcpServers')} items={servers} onOpen={onOpen} />
+              <ComponentList title={tr('extensions.includedPackages')} items={others} onOpen={onOpen} />
             </div>
           ))}
     </div>

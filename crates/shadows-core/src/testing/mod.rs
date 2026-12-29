@@ -55,47 +55,6 @@ pub async fn set_project_modes(
         .await
 }
 
-/// Lets a task's agent write in the project's own folder, as the person can allow for one work.
-/// Without it an attempt works in a folder of its own.
-pub async fn allow_direct(
-    core: &AppCore,
-    project: &crate::ProjectId,
-    (workflow, version, task): (&crate::WorkflowId, i64, u32),
-) {
-    allow_direct_for(
-        core,
-        project,
-        (workflow, version, task),
-        "claude-code",
-        "**",
-    )
-    .await;
-}
-
-/// A grant for the selected test executor, limited to a single task and path.
-pub async fn allow_direct_for(
-    core: &AppCore,
-    project: &crate::ProjectId,
-    (workflow, version, task): (&crate::WorkflowId, i64, u32),
-    agent: &str,
-    path: &str,
-) {
-    let command = format!("direct-{}", crate::PlanId::generate());
-    let request = core_workspaces::DirectRequest {
-        project_id: project.clone(),
-        owner: core_workspaces::WorkOwner::Task {
-            workflow_id: workflow.to_string(),
-            version,
-            task,
-        },
-        agent: agent.into(),
-        paths: vec![path.into()],
-        ends_at: None,
-    };
-    let allowed = core.workspaces().grant_direct(command, request).await;
-    allowed.expect("the permission is kept");
-}
-
 /// The restricted fixture: `AppCore` over a database at `db_path`, built by
 /// `AppCore::start` with no secret key, no AYLUL and executables that do not
 /// exist (their versions are recorded as unknown). A test reaches services

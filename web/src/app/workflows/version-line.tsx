@@ -1,10 +1,10 @@
+import { Rich, tr } from '@/i18n'
+import { plainModel } from '@/api/model-groups'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { HarnessInfo } from '@/api/harnesses'
 import type { WrittenBy } from '@/api/workflows'
 import { harnessesQuery } from '@/api/harnesses'
-import { useMessages } from '@/i18n'
-import { workflowsMessages } from './messages'
 
 function cliLabel(harness: string | null | undefined, harnesses?: HarnessInfo[]): string | null {
   if (!harness) return null
@@ -15,10 +15,11 @@ function cliLabel(harness: string | null | undefined, harnesses?: HarnessInfo[])
   return harness
 }
 
-function formatReason(version: number, changeReason: string | null | undefined, missing: string): string | null {
+
+function formatReason(version: number, changeReason: string | null | undefined): string | null {
   if (version <= 1) return null
   if (changeReason && changeReason.trim() !== '') return changeReason
-  return missing
+  return tr('workflows.reasonNotRecorded')
 }
 
 export function VersionLine({
@@ -33,13 +34,12 @@ export function VersionLine({
   projectId?: string
 }) {
   const { data: harnesses } = useQuery(harnessesQuery)
-  const t = useMessages(workflowsMessages)
-  const reason = formatReason(version, changeReason, t('reasonNotRecorded'))
+  const reason = formatReason(version, changeReason)
 
   if (writtenBy.kind === 'external') {
     return (
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">{t('versionExternal', { version })}</p>
+        <p className="text-xs text-muted-foreground">{tr('workflows.vExternalAgent', { version })}</p>
         {reason !== null && (
           <p className="inline-block rounded-md border border-border/40 bg-accent-softer/60 px-2 py-0.5 text-xs text-faint-foreground">
             {reason}
@@ -50,7 +50,7 @@ export function VersionLine({
   }
 
   const conversationTitle = writtenBy.thread_removed
-    ? t('threadDeleted', { title: writtenBy.thread_title })
+    ? `${writtenBy.thread_title} (deleted)`
     : writtenBy.thread_title
 
   const conversationNode = projectId ? (
@@ -70,8 +70,8 @@ export function VersionLine({
   return (
     <div className="space-y-1">
       <p className="text-xs text-muted-foreground">
-        {t('versionFrom', { version })} {conversationNode}
-        {writtenBy.model ? ` · ${writtenBy.model}` : ''}
+        <Rich text="workflows.versionFrom" values={{ version }} parts={{ conversation: <>{conversationNode}</> }} />
+        {writtenBy.model ? ` · ${plainModel(writtenBy.model)}` : ''}
         {cli ? ` · ${cli}` : ''}
       </p>
       {reason !== null && (

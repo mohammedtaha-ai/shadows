@@ -1,11 +1,13 @@
 // One job: the New project dialog — a name, a folder, and the create call.
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { tr } from '@/i18n'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useReducer, useRef, useState } from 'react'
 import { createProject } from '@/api/projects'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { projectsQuery } from '@/api/projects'
+import { setProjectStructure, structuresQuery } from '@/api/structures'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -17,12 +19,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { newProjectMessages } from './messages'
 import { FolderBrowser } from './folder-browser'
 import { chosenFolder, folderReducer, initialFolderState } from './folder-state'
 import { slugify } from './slug'
+import { StructureChoice } from './structure-choice'
 
 export function NewProjectDialog({
   open,
@@ -42,7 +43,6 @@ export function NewProjectDialog({
 }
 
 function NewProjectForm({ onCreated }: { onCreated: () => void }) {
-  const t = useMessages(newProjectMessages)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [name, setName] = useState('')
@@ -51,8 +51,24 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
   // retry and reuses its command id (see `attemptFor`).
   const attempt = useRef<Attempt | null>(null)
 
+  const structures = useQuery(structuresQuery)
+  const standard = structures.data?.find(item => item.shipped && item.name === 'Full')
+  const [picked, setStructure] = useState<string>()
+  const structure = structures.data?.find(item => item.id === (picked ?? standard?.id))
+  const chosenAttempt = useRef<Attempt | null>(null)
+
   const create = useMutation({
-    mutationFn: createProject,
+    mutationFn: async (request: Parameters<typeof createProject>[0]) => {
+      const project = await createProject(request)
+      // A new project starts on Full, so only another choice is sent. Pressing Create again after a
+      // failure here repeats both commands, which is safe.
+      if (structure !== undefined && structure.id !== standard?.id) {
+        const body = { structure_id: structure.id, number: structure.latest, enforce: 'refuse' as const }
+        chosenAttempt.current = attemptFor(chosenAttempt.current, { project: project.id, ...body })
+        await setProjectStructure(project.id, { command_id: chosenAttempt.current.commandId, ...body })
+      }
+      return project
+    },
     onSuccess: (project) => {
       attempt.current = null
       void queryClient.invalidateQueries({ queryKey: projectsQuery.queryKey })
@@ -79,28 +95,28 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
   return (
     <form onSubmit={submit} className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>{t('title')}</DialogTitle>
+        <DialogTitle>{tr('newProject.newProject')}</DialogTitle>
         <DialogDescription>
-          {t('description')}
+          {tr('newProject.aProjectOwnsOneFolderOnThis')}
         </DialogDescription>
       </DialogHeader>
 
       <label className="grid gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">{t('name')}</span>
+        <span className="text-xs font-medium text-muted-foreground">{tr('newProject.name')}</span>
         <Input
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t('namePlaceholder')}
+          placeholder={tr('newProject.myProject')}
         />
         <span className="font-mono text-[11px] text-faint-foreground">
-          {slug === '' ? t('slugEmpty') : <>{t('slug')} <Ltr>{slug}</Ltr></>}
+          {slug === '' ? tr('newProject.theSlugComesFromTheName') : tr('newProject.slug', { slug })}
         </span>
       </label>
 
       <div className="grid gap-1.5">
         <label htmlFor="new-project-folder" className="text-xs font-medium text-muted-foreground">
-          {t('folder')}
+          {tr('newProject.folder')}
         </label>
         <Input
           id="new-project-folder"
@@ -113,20 +129,21 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
               dispatch({ type: 'go' })
             }
           }}
-          placeholder={t('folderPlaceholder')}
-          dir="ltr"
+          placeholder={tr('newProject.typeOrPasteAPathOrChoose')}
           className="font-mono text-xs"
           spellCheck={false}
         />
         <FolderBrowser state={folder} dispatch={dispatch} />
       </div>
 
+      {structures.data !== undefined && <StructureChoice structures={structures.data} value={structure?.id} onChange={setStructure} />}
+
       {create.isError && <ErrorLine error={create.error} />}
 
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>{t('cancel')}</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{tr('newProject.cancel')}</DialogClose>
         <Button type="submit" disabled={!ready}>
-          {create.isPending ? t('creating') : t('create')}
+          {create.isPending ? tr('newProject.creating') : tr('newProject.createProject')}
         </Button>
       </DialogFooter>
     </form>

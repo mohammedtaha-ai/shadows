@@ -85,22 +85,6 @@ async fn external_connection_replays_without_a_token_and_can_be_revoked() {
 }
 
 #[tokio::test]
-async fn an_assistants_grant_keeps_its_kind_and_ends_with_the_thread_grants() {
-    let app = world().await;
-    let (project, thread) = (app.project.clone(), app.thread.clone());
-    let issued = app.storage.write_txn(move |conn| {
-        Box::pin(async move { Grants::issue_assistant_grant_in(conn, &project, &thread).await })
-    });
-    let (_, token) = issued.await.unwrap();
-    let grants = Grants::new(app.storage.clone(), "http://127.0.0.1:4318/mcp".into());
-    let held = grants.authorize(token.as_str()).await.unwrap().unwrap();
-    assert_eq!(held.kind, GrantKind::Assistant);
-    assert_eq!(held.thread_id.as_ref(), Some(&app.thread));
-    grants.revoke_thread_grants().await.unwrap();
-    assert!(grants.authorize(token.as_str()).await.unwrap().is_none());
-}
-
-#[tokio::test]
 async fn upgrading_revokes_old_external_bearers_and_keeps_their_grant_id() {
     use sqlx::migrate::Migrator;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};

@@ -1,110 +1,125 @@
-// One job: the structure a project follows, what of it does not fit, and the person's exceptions to it.
-import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { designKeys, type MapProposal } from './design'
-import { retryLost } from './error'
-import { writeSaved } from './saved-answer'
+// The structure library and a project's use of it, from HTTP call to cache.
+import { queryOptions } from '@tanstack/react-query'
+import type { components } from './schema'
 import { client, unwrap } from './transport'
+import { getParts } from './design'
 
-export interface StructureName { id: string; name: string }
+type Schemas = components['schemas']
+export type PartKind = Schemas['PartKind']
+export type LayerSpec = Schemas['LayerSpec']
+export type LayerRef = Schemas['LayerRef']
+export type StructureContent = Schemas['StructureContent']
+export type StructureSummary = Schemas['StructureSummary']
+export type Structure = Schemas['Structure']
+export type Enforce = Schemas['Enforce']
+export type ProjectStructure = Schemas['ProjectStructureView']
+export type Violation = Schemas['Violation']
+export type StructureException = Schemas['StructureException']
+export type StructureProposal = Schemas['StructureProposal']
 
-/** One thing the project has that a structure does not, or the reverse. */
-export type Misfit =
-  | { what: 'missing_kind'; kind: string }
-  | { what: 'unknown_kind'; part_id: string; title: string; kind: string }
-  | { what: 'unknown_layer' | 'missing_layer'; part_id: string; title: string; layer: string }
-  | { what: 'unknown_rule'; part_id: string; title: string; rule: string }
-  | { what: 'repeated_addition'; kind: string }
-  | { what: 'added_rule'; rule: string; kind: string }
-  | { what: 'unknown_exception'; exception_id: string; path: string; to_layer: string }
+const at = (id: string) => ({ params: { path: { id } } })
+const exceptionAt = (id: string, x: string) => ({ params: { path: { id, x } } })
 
-/** The last day it holds, or the words of what has to happen first. */
-export type ExceptionEnd = { on: string } | { when: string }
-
-export interface StructureException {
-  id: string
-  path: string
-  /** `part.layer`. */
-  to_layer: string
-  reason: string
-  granted_by: string
-  ends: ExceptionEnd | null
-  state: 'granted' | 'expired'
-  created_at: string
+export const structureKeys = {
+  all: ['structures'],
+  list: ['structures', 'list'],
+  one: (id: string, number?: number) => ['structures', 'one', id, number ?? 'latest'],
+  // Under the design keys, so the project's events refetch these too.
+  project: (projectId: string) => ['projects', projectId, 'design', 'structure'],
 }
 
-export interface ProjectStructure {
-  structure: StructureName
-  number: number
-  latest: number
-  /** Null: the project is on the newest version. */
-  newer: { number: number; changes: string[] } | null
-  does_not_fit: Misfit[]
-  exceptions: StructureException[]
+export const structuresQuery = queryOptions({
+  queryKey: structureKeys.list,
+  queryFn: () => unwrap(client.GET('/api/structures')),
+})
+export function structureQuery(id: string, number?: number) {
+  return queryOptions({
+    queryKey: structureKeys.one(id, number),
+    queryFn: () => unwrap(client.GET('/api/structures/{id}', { params: { path: { id }, query: { number } } })),
+  })
 }
-
-/** A structure before it is chosen, held against this project. */
-export interface StructureOption extends StructureName {
-  about: string
-  /** The version choosing it takes. */
-  number: number
-  parts: string[]
-  does_not_fit: Misfit[]
+export function createStructure(body: {
+  command_id: string; name: string; about: string; content: StructureContent; from?: { id: string; number: number }
+}) {
+  return unwrap(client.POST('/api/structures', { body }))
 }
-
-// Until the document names the routes, their answers are typed here.
-interface Init { params: { path: Record<string, string>; query?: Record<string, string> }; body?: unknown }
-type Call = <T>(path: string, init: Init) => Promise<{ data?: T; error?: unknown; response: Response }>
-const get = client.GET as unknown as Call
-const put = client.PUT as unknown as Call
-const post = client.POST as unknown as Call
-const remove = client.DELETE as unknown as Call
-
-// Under the design's key, so the event that refreshes a project's design refreshes these.
-const structureKey = (projectId: string) => [...designKeys.all(projectId), 'structure']
-const project = (id: string) => ({ path: { id } })
+export function saveStructureVersion(id: string, body: {
+  command_id: string; expected_latest: number; note: string; content: StructureContent
+}) {
+  return unwrap(client.POST('/api/structures/{id}/versions', { ...at(id), body }))
+}
+export function changeStructure(id: string, body: { command_id: string; name?: string; about?: string; archived?: boolean }) {
+  return unwrap(client.PUT('/api/structures/{id}', { ...at(id), body }))
+}
+export function importStructure(body: { command_id: string; yaml: string }) {
+  return unwrap(client.POST('/api/structures/import', { body }))
+}
+export function exportStructure(id: string, number?: number) {
+  return unwrap(client.GET('/api/structures/{id}/export', { params: { path: { id }, query: { number } }, parseAs: 'text' }))
+}
 
 export function projectStructureQuery(projectId: string) {
   return queryOptions({
-    queryKey: structureKey(projectId), retry: retryLost,
-    queryFn: () => unwrap(get<ProjectStructure>('/api/projects/{id}/structure', { params: project(projectId) })),
+    queryKey: structureKeys.project(projectId),
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/structure', at(projectId))),
   })
 }
-
-export function structureOptionsQuery(projectId: string) {
+export function setProjectStructure(projectId: string, body: {
+  command_id: string; structure_id: string; number: number; enforce: Enforce
+}) {
+  return unwrap(client.PUT('/api/projects/{id}/structure', { ...at(projectId), body }))
+}
+export function violationsQuery(projectId: string) {
   return queryOptions({
-    queryKey: [...designKeys.all(projectId), 'structure-options'], retry: retryLost,
-    queryFn: () => unwrap(get<StructureOption[]>('/api/projects/{id}/structures', { params: project(projectId) })),
+    queryKey: [...structureKeys.project(projectId), 'violations'],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/structure/violations', at(projectId))),
   })
 }
-
-export function chooseStructure(projectId: string, commandId: string, id: string, number: number): Promise<ProjectStructure> {
-  return unwrap(put<ProjectStructure>('/api/projects/{id}/structure', {
-    params: project(projectId), body: { command_id: commandId, structure_id: id, number },
-  }))
+export function exceptionsQuery(projectId: string) {
+  return queryOptions({
+    queryKey: [...structureKeys.project(projectId), 'exceptions'],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/structure/exceptions', at(projectId))),
+  })
+}
+export function allowException(projectId: string, body: { command_id: string; path: string; to_layer: string; reason: string }) {
+  return unwrap(client.POST('/api/projects/{id}/structure/exceptions', { ...at(projectId), body }))
+}
+export function answerException(projectId: string, x: string, body: { command_id: string; grant: boolean }) {
+  return unwrap(client.POST('/api/projects/{id}/structure/exceptions/{x}/answer', { ...exceptionAt(projectId, x), body }))
+}
+export function withdrawException(projectId: string, x: string) {
+  return unwrap(client.DELETE('/api/projects/{id}/structure/exceptions/{x}', exceptionAt(projectId, x)))
 }
 
-export interface ExceptionAsk { path: string; to_layer: string; reason: string; ends: ExceptionEnd | null }
-
-export function grantException(projectId: string, commandId: string, ask: ExceptionAsk): Promise<ProjectStructure> {
-  return unwrap(post<ProjectStructure>('/api/projects/{id}/structure/exceptions', {
-    params: project(projectId), body: { command_id: commandId, ...ask },
-  }))
+export function structureProposalQuery(projectId: string, proposalId: string) {
+  return queryOptions({
+    queryKey: [...structureKeys.project(projectId), 'proposal', proposalId],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/structure/proposals/{proposal_id}', { params: { path: { id: projectId, proposal_id: proposalId } } })),
+  })
+}
+export function answerStructureProposal(projectId: string, proposalId: string, answer: 'approve' | 'decline', command_id: string) {
+  const init = { params: { path: { id: projectId, proposal_id: proposalId } }, body: { command_id } }
+  return unwrap(answer === 'approve'
+    ? client.POST('/api/projects/{id}/structure/proposals/{proposal_id}/approve', init)
+    : client.POST('/api/projects/{id}/structure/proposals/{proposal_id}/decline', init))
 }
 
-export function withdrawException(projectId: string, commandId: string, exception: string): Promise<ProjectStructure> {
-  return unwrap(remove<ProjectStructure>('/api/projects/{id}/structure/exceptions/{exception}', {
-    params: { path: { id: projectId, exception }, query: { command_id: commandId } },
-  }))
-}
-
-/** Shows Core's answer, then reads again what else of the design it changes: the standards, the
- * waiting maps and what each structure would not fit. */
-export async function saveStructureAnswer(client: QueryClient, projectId: string, answer: ProjectStructure): Promise<void> {
-  await writeSaved<ProjectStructure>(client, structureKey(projectId), answer)
-  void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
-}
-
-/** The structure a map was written for; null on a card from before Shadows said it. */
-export function structureOf(proposal: MapProposal): StructureName | null {
-  return (proposal as MapProposal & { structure?: StructureName | null }).structure ?? null
+/** The project's own folders on each layer, keyed `part kind/layer`, read from its map. */
+export function placesQuery(projectId: string) {
+  return queryOptions({
+    queryKey: [...structureKeys.project(projectId), 'places'],
+    queryFn: async () => {
+      const places: Record<string, string[]> = {}
+      const top = (await getParts(projectId)).items
+      const below = await Promise.all(top.map(part => getParts(projectId, part.id)))
+      for (const part of [...top, ...below.flatMap(page => page.items)]) {
+        for (const layer of part.content.layers ?? []) {
+          if (layer.not_used != null || !part.content.kind) continue
+          const list = places[`${part.content.kind}/${layer.layer}`] ??= []
+          if (!list.includes(layer.place)) list.push(layer.place)
+        }
+      }
+      return places
+    },
+  })
 }

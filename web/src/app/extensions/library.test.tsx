@@ -12,11 +12,10 @@ afterEach(() => { app?.unmount(); app = null; window.localStorage.clear() })
 const pathInput = () => document.querySelector<HTMLInputElement>('input[aria-label="Folder path"]')!
 async function open(overrides: Record<string, Answer> = {}) {
   const a = app = await startApp('/?settings=plugins', { ...answers(), 'GET /api/aylul/extensions': { plugins: [plugin], skills: [skill], mcp: [] }, ...overrides })
-  await until(() => addButton() !== undefined)
+  await until(() => a.button('Add') !== undefined)
   return a
 }
-const addButton = () => app?.button('Add')
-async function add() { act(() => addButton()!.click()); await until(() => pathInput() !== null) }
+async function add(a: TestApp) { act(() => a.button('Add')!.click()); await until(() => pathInput() !== null) }
 function confirm(a: TestApp) { act(() => a.buttons('Remove').at(-1)!.click()) }
 it('the library has tabs and no switches', async () => {
   const a = await open()
@@ -63,32 +62,30 @@ it('Add imports a folder on the daemon', async () => {
   const a = await open({ 'GET /api/aylul/extensions': () => Response.json({ plugins: [], skills: items, mcp: [] }),
     'POST /api/aylul/extensions': () => { items = [skill]; return Response.json(skill, { status: 201 }) },
   })
-  act(() => a.button('Skills')!.click()); await add()
-  typeInto(pathInput(), '   '); act(() => addButton()!.click())
+  act(() => a.button('Skills')!.click()); await add(a)
+  typeInto(pathInput(), '   '); act(() => a.button('Add')!.click())
   expect(a.calls).not.toContain('POST /api/aylul/extensions')
-  typeInto(pathInput(), 'C:/skills/review'); act(() => addButton()!.click())
+  typeInto(pathInput(), 'C:/skills/review'); act(() => a.button('Add')!.click())
   await until(() => a.text().includes('Review changes.') && pathInput() === null)
   expect(a.bodies[0]).toEqual({ command_id: expect.any(String), kind: 'skill', path: 'C:/skills/review' })
   expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Skills')
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
-  expect(a.path()).toBe('/extensions/library')
-  expect(document.querySelector('main input[type="file"]')).toBeNull()
+  expect(document.querySelector('input[type="file"]')).toBeNull()
 })
 it('import retry preserves command identity', async () => {
   let count = 0
   const a = await open({ 'POST /api/aylul/extensions': () => ++count <= 2 ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Import failed.' }, { status: 500 }) : Response.json(plugin, { status: 201 }) })
-  await add(); typeInto(pathInput(), 'C:/plugins/git'); act(() => addButton()!.click())
-  await until(() => a.text().includes('Import failed.') && addButton()?.disabled === false)
+  await add(a); typeInto(pathInput(), 'C:/plugins/git'); act(() => a.button('Add')!.click())
+  await until(() => a.text().includes('Import failed.') && a.button('Add')?.disabled === false)
   expect(pathInput().value).toBe('C:/plugins/git'); expect(count).toBe(1)
-  act(() => addButton()!.click()); await until(() => count === 2 && addButton()?.disabled === false)
+  act(() => a.button('Add')!.click()); await until(() => count === 2 && a.button('Add')?.disabled === false)
   expect(a.bodies[1]).toEqual(a.bodies[0])
-  typeInto(pathInput(), 'C:/plugins/other'); act(() => addButton()!.click())
+  typeInto(pathInput(), 'C:/plugins/other'); act(() => a.button('Add')!.click())
   await until(() => count === 3)
   expect((a.bodies[2] as { command_id: string }).command_id).not.toBe((a.bodies[0] as { command_id: string }).command_id)
 })
 it('Back discards an unsubmitted import', async () => {
-  const a = await open(); await add(); typeInto(pathInput(), 'C:/unsaved')
-  act(() => a.button('Back')!.click()); await add()
+  const a = await open(); await add(a); typeInto(pathInput(), 'C:/unsaved')
+  act(() => a.button('Back')!.click()); await add(a)
   expect(pathInput().value).toBe(''); expect(a.calls).not.toContain('POST /api/aylul/extensions')
 })
 it('Remove confirms its library-wide effect', async () => {
@@ -126,3 +123,4 @@ it('library load failure is not empty', async () => {
   expect(a.text()).not.toContain('No plugins yet.')
   fail = false; act(() => a.button('Retry')!.click()); await until(() => a.text().includes('No plugins yet.'))
 })
+

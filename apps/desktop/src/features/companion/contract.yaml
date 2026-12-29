@@ -28,28 +28,10 @@ exports:
     file: apps/desktop/src/features/companion/native-presentation.ts
   - name: DesktopCompanion
     file: apps/desktop/src/features/companion/DesktopCompanion.tsx
-  - name: Companion
-    file: apps/desktop/src/features/companion/Companion.tsx
   - name: renderCharacter
     file: apps/desktop/src/features/companion/renderer/character.ts
   - name: renderScene
     file: apps/desktop/src/features/companion/renderer/scene.ts
-  - name: drawLaughing
-    file: apps/desktop/src/features/companion/renderer/laughing.ts
-  - name: drawFuming
-    file: apps/desktop/src/features/companion/renderer/fuming.ts
-  - name: readPersona
-    file: apps/desktop/src/features/companion/persona.ts
-  - name: readSuccessFace
-    file: apps/desktop/src/features/companion/persona.ts
-  - name: watchPersona
-    file: apps/desktop/src/features/companion/persona.ts
-  - name: useLaughSticker
-    file: apps/desktop/src/features/companion/LaughSticker.tsx
-  - name: LaughSticker
-    file: apps/desktop/src/features/companion/LaughSticker.tsx
-  - name: useAutomaticFace
-    file: apps/desktop/src/features/companion/automatic.ts
   - name: createMotion
     file: apps/desktop/src/features/companion/animation/model.ts
   - name: readFrame
@@ -72,9 +54,12 @@ obligations:
   - rule: Top-bar Settings and New agent, and the card's Settings and Open, call open_main_from_companion with settings, newAgent, agentSettings and bound; native resolves each target.
     tested_by: apps/desktop/tests/companion/panel.spec.ts
     test: Settings New agent and Open request their closed native destinations
-  - rule: Talk and Chat open the existing composer; Sound turns the existing interaction tones on or off for the session only, and the tone controller is disposed with the desktop companion.
+  - rule: Call asks the main page for a live call; while it reports one, the character shows the caller's face with the voice's loudness on its mouth, its latest words, and mute and end where the status stands. It holds no socket, sound or key. Silence from the main page ends the picture.
     tested_by: apps/desktop/tests/companion/panel.spec.ts
-    test: Talk and Chat open the composer and Sound toggles tones
+    test: Call asks for a live call and the character shows it with mute and end
+  - rule: Write and Chat open the existing composer; Sound turns the existing interaction tones on or off for the session only, and the tone controller is disposed with the desktop companion.
+    tested_by: apps/desktop/tests/companion/panel.spec.ts
+    test: Write and Chat open the composer and Sound toggles tones
   - rule: The status pill reads Ready at zero waiting items and uses the native count otherwise. A click asks native to open oldestWaiting. The companion plays the existing tone when native advances its alert revision.
     tested_by: apps/desktop/tests/companion/panel.spec.ts
     test: the pill reads Ready at zero and the count otherwise, and a click asks for the oldest waiting
@@ -87,48 +72,6 @@ obligations:
   - rule: The bound agent's opaque outfit resolves through catalog.outfitOf; unknown ids draw default in the desktop and reusable Companion.
     tested_by: apps/desktop/tests/companion/desktop-window.spec.ts
     test: the companion window draws the state's outfit
-  - rule: The desktop companion is drawn as the stored character (aylul, laughing, fuming, automatic or sticker under shadows.companion.persona). A missing or unknown value draws AYLUL, whose drawing does not change.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: the stored character survives a reload and an unknown one draws AYLUL
-  - rule: The laugh sticker is laugh-sticker.gif itself in an img, whole and square, with no frame, crop, shadow, ring or dust. It plays on its own and rests on its first frame only while the person has paused motion or the system asks for reduced motion. It lies over the character canvas, which stays mounted and empty and keeps the gestures and the accessible name.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: the laugh sticker is the whole square file, unframed and alone, and rests only for pause or reduced motion
-  - rule: The drawn Laughing stands in for the sticker until its file has loaded, and for good when it cannot load.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: a sticker that cannot load leaves Laughing in its place
-  - rule: Automatic celebrates with Laughing or the sticker, as stored under shadows.companion.success; missing or unknown is Laughing. The choice does not touch a character picked by hand.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: Automatic celebrates with the chosen face, which another window can change meanwhile
-  - rule: Automatic draws its success face while native presence says success and Fuming while it says a turn failed or was interrupted or something is unavailable; everything else, including blocked for connecting, reconnecting, a waiting question or a missing key, and any unlisted status, is AYLUL. It reads only the presence native already sends and calls nothing.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: Automatic laughs at a finished reply, fumes at a failure and is AYLUL otherwise
-  - rule: Native says "Core unavailable" while Core is still starting too, so Automatic fumes at that status only once it has lasted longer than a start may take (35 s; native gives a start 30 s). Hearing it again does not start the wait over.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: Automatic waits for a starting Core before it fumes
-  - rule: Automatic survives a reload and, paused, shows its new face as one still frame. A character picked by hand does not change with the outcome.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: Automatic survives a reload and stays still while paused; a character picked by hand ignores the outcome
-  - rule: The failure statuses are matched by native's own text, which native still sends.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: every failure Automatic knows is a text native still sends
-  - rule: Refused storage draws AYLUL without an error.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: refused storage still draws AYLUL
-  - rule: A choice stored by another window of the same origin repaints the open companion without a reload.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: a choice made in another window repaints the open companion
-  - rule: Paused, the new character shows as one still frame; resuming moves that character.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: a paused companion shows the new character once without moving
-  - rule: Every character keeps the same drag, panel and chat gestures.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: keeps the drag, panel and chat gestures
-  - rule: A face is drawn from the frame alone and stays inside the 240 px window with its tears or steam.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: each face moves, repeats exactly and is never cut by the window
-  - rule: The settings page in web/ and this window share both storage keys and their ids.
-    tested_by: apps/desktop/tests/companion/persona.spec.ts
-    test: the settings page offers the characters this window can draw, under the same key
   - rule: Modules reachable from the production companion entry import no studio module, co-located unit test or test fixture, including animation/fixtures/test-fakes.ts.
     tested_by: apps/desktop/tests/companion/boundaries.test.ts
     test: companion import boundaries match the exact shrinking baseline
@@ -234,9 +177,3 @@ obligations:
 gaps:
   - at: CompanionCanvas
     gap: Simulated document visibility and Chromium tests do not establish Windows tray-hide suspension, DPI or native rendering cost.
-  - at: automatic.ts
-    gap: This window cannot see that a Core start failed or was retried, only that Core is unavailable. A failed start therefore shows its anger up to 35 s late, and a Retry pressed during that time does not start the wait over.
-  - at: LaughSticker.tsx
-    gap: The sticker does not follow renderAllowed. An img plays without our frame loop, and the browser engine is trusted to stop it in a window nobody can see; its cost behind a Windows tray-hide is not measured.
-  - at: persona.ts
-    gap: Two browser pages stand in for the two WebView2 windows. A debug run with --acceptance-root gives each window its own storage folder, so a choice does not reach the companion there.

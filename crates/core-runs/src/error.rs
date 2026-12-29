@@ -2,7 +2,7 @@
 use core_db::StorageError;
 use core_plans::{TaskLabel, TaskParent};
 
-use crate::model::{ClashReason, HeldBy, HeldWhy, SavedClash};
+use crate::model::{ClashReason, SavedClash};
 
 #[derive(Debug, thiserror::Error)]
 pub enum RunsError {
@@ -14,7 +14,10 @@ pub enum RunsError {
     CatalogUnavailable(String),
     #[error("a message says something; it cannot be empty")]
     EmptyMessage,
-    #[error("{}'s agent is answering a message; send the addition after its reply", TaskLabel(*task))]
+    #[error(
+        "{}'s agent is answering a message; send the addition after its reply",
+        TaskLabel(*task)
+    )]
     AgentAnswering { task: u32 },
     #[error(
         "checks did not pass {head}: {}; mark it done only with a reason",
@@ -27,24 +30,8 @@ pub enum RunsError {
         checks.join(", ")
     )]
     ChecksNotConfirmed { checks: Vec<String> },
-    #[error(
-        "nothing shows that this work does what it should: {} ended well and proved nothing; mark \
-         it done only with a reason",
-        checks.join(", ")
-    )]
-    ChecksProvedNothing { checks: Vec<String> },
-    #[error(
-        "{} has no commit an attempt reported; mark it done only with a reason",
-        TaskLabel(*task)
-    )]
-    NothingCommitted { task: u32 },
     #[error("the report's checks do not match the task's: {0}")]
     ReportedChecks(String),
-    #[error(
-        "say what you did not verify: call again with not_verified, one short line for each \
-         thing you did not check, or an empty list when you checked everything"
-    )]
-    NotVerifiedMissing,
     #[error("only an approved plan version can be run")]
     NotFrozen,
     #[error("a newer version of this plan exists")]
@@ -53,36 +40,41 @@ pub enum RunsError {
     Archived,
     #[error("the task waits for {}", RunsError::named(tasks))]
     Waiting { tasks: Vec<TaskParent> },
-    #[error("{}", RunsError::busy(by))]
-    TaskBusy { by: HeldBy },
-    #[error("{}", RunsError::met(by, *other_plan))]
-    Overlap { by: HeldBy, other_plan: bool },
+    #[error("the task waits for a merge: {}", RunsError::unmerged(tasks))]
+    /// Each task's title and the branch that holds its work.
+    WaitsForMerge { tasks: Vec<(String, String)> },
+    #[error(
+        "the project's folder is on {branch}, another plan's branch, until that one is merged or \
+         set aside"
+    )]
+    FolderTaken { branch: String },
+    #[error(
+        "the project's folder is on {now}, not on this plan's branch {branch}, and holds \
+         uncommitted work: commit it or put it away, then start again"
+    )]
+    OffBranch { branch: String, now: String },
+    #[error("the plan's branch could not be opened: {why}")]
+    PlaceNotOpened { why: String },
+    #[error("{0}")]
+    BranchRefused(String),
+    #[error("the merge is not finished: {why}; put it right and report again")]
+    MergeNotFinished { why: String },
+    #[error("the task already has an attempt that can still write")]
+    TaskBusy,
+    #[error("{} is running and may write the same files", TaskLabel(*task))]
+    Overlap { task: u32 },
     #[error("the project folder is not a git repository")]
     NotGit,
     #[error("uncommitted changes inside the task's writes: {}", paths.join(", "))]
     DirtyScope { paths: Vec<String> },
     #[error(
-        "files an earlier attempt of this task left cannot be put back: {}; clear them and try \
+        "files an earlier attempt of this task left cannot be put back: {}; clear them and start \
          again, or the person starts without them on the task page",
         RunsError::clashing(files)
     )]
     SavedClash { files: Vec<SavedClash> },
-    #[error("no file of this attempt lies aside: it left none, or a later attempt has them")]
-    NothingAside,
     #[error("the task's required files do not exist: {}", paths.join(", "))]
     MissingInput { paths: Vec<String> },
-    #[error(
-        "the task requires files that are in the project's folder only as uncommitted work, so \
-         an agent in a folder of its own would not have them: {}; commit them, then start again",
-        paths.join(", ")
-    )]
-    UncommittedInput { paths: Vec<String> },
-    #[error(
-        "this task would work in the person's folder, where the results of {} are not yet; \
-         accept them first, or let it work in a folder of its own",
-        tasks.iter().map(|task| TaskLabel(*task).to_string()).collect::<Vec<_>>().join(", ")
-    )]
-    ResultsWaiting { tasks: Vec<u32> },
     #[error("the task's required files cannot be checked: {0}")]
     InputUnavailable(String),
     #[error("this attempt already reported its commit")]
@@ -114,49 +106,18 @@ pub enum RunsError {
     )]
     OutsideWrites { paths: Vec<String> },
     #[error(
-        "commit {commit} changes paths outside the task's writes: {}; take it out of the \
-         branch and report again",
-        paths.join(", ")
-    )]
-    CommitOutsideWrites { commit: String, paths: Vec<String> },
-    #[error(
         "the commit adds or changes binary files: {}; take them out of the commit and \
          report again",
         paths.join(", ")
     )]
     BinaryFiles { paths: Vec<String> },
-    #[error(
-        "commit {commit} is not the last one on this work's branch, which is at {tip}; its \
-         checks run on the last one, so report that, with nothing after it"
-    )]
-    NotTip { commit: String, tip: String },
-    #[error(
-        "this work's folder is not on its own branch `{branch}`; switch it back with \
-         `git switch {branch}`, bring your commits to it, and report again"
-    )]
-    OffBranch { branch: String },
-    #[error(
-        "files outside the task's writes are changed and not committed: {}; put back what was \
-         there as it was, delete what you made, and report again",
-        paths.join(", ")
-    )]
-    LeftOutside { paths: Vec<String> },
-    #[error(
-        "the person let you write in their folder only at the paths they named, and the commit \
-         changes others: {}; take them out of the commit and report again",
-        paths.join(", ")
-    )]
-    OutsidePermission { paths: Vec<String> },
-    #[error(
-        "the person's permission to write in their folder has ended; change nothing more and \
-         end with what is left to do"
-    )]
-    PermissionEnded,
-    #[error(
-        "you work in a folder of your own, and this tool answers for the project's, which does \
-         not hold your changes; in your folder use your own file and search tools and your shell"
-    )]
-    OwnFolder,
+    #[error("{}", RunsError::structure(imports, asked))]
+    BreaksStructure {
+        /// Each import with both layers and what is allowed.
+        imports: Vec<String>,
+        /// The `file:line` of those the person was just asked about.
+        asked: Vec<String>,
+    },
     #[error("the project folder is already inside a git repository")]
     AlreadyGit,
     #[error("the project has no folder")]
@@ -174,18 +135,10 @@ pub enum RunsError {
         TaskLabel(*task)
     )]
     AdditionsSpent { task: u32 },
-    #[error(
-        "{} has no record of a stop on the cap, or the person removed it",
-        TaskLabel(*task)
-    )]
+    #[error("{} has no record of a stop on the cap", TaskLabel(*task))]
     NoLesson { task: u32 },
     #[error("stopped_by and plan_should_have_said must both say something")]
     EmptyLesson,
-    #[error("the words over a lesson say something, in at most {0} characters")]
-    LessonWords(usize),
-    /// Nothing was stored, since the text may hold the value that cannot be read.
-    #[error("nothing was stored, since the text may hold a saved secret Shadows cannot read: {0}")]
-    SecretsUnread(core_secrets::SecretsError),
     #[error("the command id was used for another request")]
     CommandConflict,
     #[error(
@@ -200,6 +153,8 @@ pub enum RunsError {
          smaller page of consumers"
     )]
     QuestionTooLarge,
+    #[error("the exception is not valid: {0}")]
+    InvalidException(String),
     #[error("the conflict is not valid: {0}")]
     InvalidConflict(String),
     #[error(
@@ -222,20 +177,8 @@ pub enum RunsError {
     /// reach), which adapters translate as Codebase's error.
     #[error(transparent)]
     Code(#[from] codebase::CodebaseError),
-    /// Why the work's own folder cannot be made or used, with that service's code.
-    #[error(transparent)]
-    Workspace(core_workspaces::WorkspacesError),
     #[error(transparent)]
     Storage(#[from] StorageError),
-}
-
-impl From<core_workspaces::WorkspacesError> for RunsError {
-    fn from(error: core_workspaces::WorkspacesError) -> Self {
-        match error {
-            core_workspaces::WorkspacesError::Storage(error) => Self::Storage(error),
-            other => Self::Workspace(other),
-        }
-    }
 }
 
 impl RunsError {
@@ -246,38 +189,32 @@ impl RunsError {
             Self::AgentAnswering { .. } => "agent_answering",
             Self::ChecksNotPassed { .. } => "checks_not_passed",
             Self::ChecksNotConfirmed { .. } => "checks_not_confirmed",
-            Self::ChecksProvedNothing { .. } => "checks_proved_nothing",
-            Self::NothingCommitted { .. } => "nothing_committed",
             Self::ReportedChecks(_) => "reported_checks",
-            Self::NotVerifiedMissing => "not_verified_missing",
             Self::NotFrozen => "not_frozen",
             Self::Superseded => "superseded",
             Self::Archived => "archived",
             Self::Waiting { .. } => "waiting",
-            Self::TaskBusy { .. } => "task_busy",
+            Self::WaitsForMerge { .. } => "waits_for_merge",
+            Self::FolderTaken { .. } => "folder_taken",
+            Self::OffBranch { .. } => "off_branch",
+            Self::PlaceNotOpened { .. } => "place_not_opened",
+            Self::BranchRefused(_) => "branch_refused",
+            Self::MergeNotFinished { .. } => "merge_not_finished",
+            Self::TaskBusy => "task_busy",
             Self::Overlap { .. } => "overlap",
             Self::NotGit => "not_git",
             Self::DirtyScope { .. } => "dirty_scope",
             Self::SavedClash { .. } => "saved_clash",
-            Self::NothingAside => "nothing_aside",
             Self::MissingInput { .. } => "missing_input",
-            Self::UncommittedInput { .. } => "uncommitted_input",
-            Self::ResultsWaiting { .. } => "results_waiting",
             Self::InputUnavailable(_) => "input_unavailable",
-            Self::NotTip { .. } => "not_tip",
-            Self::OffBranch { .. } => "off_branch",
-            Self::LeftOutside { .. } => "left_outside",
-            Self::OutsidePermission { .. } => "outside_permission",
-            Self::PermissionEnded => "permission_ended",
-            Self::OwnFolder => "own_folder",
-            Self::Workspace(error) => error.code(),
             Self::AlreadyCommitted => "already_committed",
             Self::UnknownCommit { .. } => "unknown_commit",
             Self::NotOnBranch { .. } => "not_on_branch",
             Self::NotNew { .. } => "not_new",
             Self::EmptyCommit { .. } => "empty_commit",
-            Self::OutsideWrites { .. } | Self::CommitOutsideWrites { .. } => "outside_writes",
+            Self::OutsideWrites { .. } => "outside_writes",
             Self::BinaryFiles { .. } => "binary_files",
+            Self::BreaksStructure { .. } => "breaks_structure",
             Self::AlreadyGit => "already_git",
             Self::NoFolder => "no_folder",
             Self::NotListed => "not_listed",
@@ -289,12 +226,11 @@ impl RunsError {
             Self::AdditionsSpent { .. } => "additions_spent",
             Self::NoLesson { .. } => "no_lesson",
             Self::EmptyLesson => "empty_lesson",
-            Self::LessonWords(_) => "lesson_words",
-            Self::SecretsUnread(_) => "secrets_unread",
             Self::CommandConflict => "command_conflict",
             Self::ContextNotRecorded => "context_not_recorded",
             Self::InvalidQuestion(_) => "invalid_question",
             Self::QuestionTooLarge => "question_too_large",
+            Self::InvalidException(_) => "invalid_exception",
             Self::InvalidConflict(_) => "invalid_conflict",
             Self::ContractConflict => "contract_conflict",
             Self::SplitRefused(_) => "split_refused",
@@ -317,16 +253,16 @@ impl RunsError {
                 | Self::Superseded
                 | Self::Archived
                 | Self::Waiting { .. }
-                | Self::TaskBusy { .. }
+                | Self::WaitsForMerge { .. }
+                | Self::FolderTaken { .. }
+                | Self::OffBranch { .. }
+                | Self::TaskBusy
                 | Self::Overlap { .. }
                 | Self::NotGit
                 | Self::DirtyScope { .. }
                 | Self::SavedClash { .. }
                 | Self::MissingInput { .. }
-                | Self::UncommittedInput { .. }
-                | Self::ResultsWaiting { .. }
                 | Self::InputUnavailable(_)
-                | Self::Workspace(_)
                 | Self::BadScope(_)
         )
     }
@@ -356,6 +292,26 @@ impl RunsError {
         }
     }
 
+    /// The imports that break the structure and the two ways on, as an executor acts
+    /// on them.
+    fn structure(imports: &[String], asked: &[String]) -> String {
+        let mut said = format!(
+            "the commit breaks the project's structure: {}. Reach what you need through a \
+             layer that may, inside your writes; commit the fix and report that commit. If \
+             the task cannot be built otherwise, call structure_exception_ask with the path, \
+             the layer and why, then report again: the person decides",
+            imports.join("; ")
+        );
+        if !asked.is_empty() {
+            said.push_str(&format!(
+                ". Shadows has now asked the person about {}: report this commit again and it \
+                 is accepted while they decide",
+                asked.join(", ")
+            ));
+        }
+        said
+    }
+
     /// Each path with what stops its return, as a person reads them.
     fn clashing(files: &[SavedClash]) -> String {
         files
@@ -372,39 +328,14 @@ impl RunsError {
             .join(", ")
     }
 
+    fn unmerged(tasks: &[(String, String)]) -> String {
+        (tasks.iter())
+            .map(|(task, branch)| format!("“{task}” is done on the branch {branch}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
     /// `T1, plan … T2`: the tasks a refusal names, as a person reads them.
-    /// The attempt a refused Start waits for, where another task's or its own holds the files.
-    pub fn held_by(&self) -> Option<&HeldBy> {
-        match self {
-            Self::TaskBusy { by } | Self::Overlap { by, .. } => Some(by),
-            _ => None,
-        }
-    }
-
-    fn busy(by: &HeldBy) -> &'static str {
-        match by.why {
-            HeldWhy::Working => "the task already has an attempt at work",
-            HeldWhy::Ending => {
-                "the task's last attempt is ending; its files are being put in order"
-            }
-            HeldWhy::Unjudged => {
-                "the task's last attempt is finished and its result waits to be judged; another \
-                 can start after that"
-            }
-        }
-    }
-
-    fn met(by: &HeldBy, other_plan: bool) -> String {
-        let of = if other_plan { " of another plan" } else { "" };
-        let does = match by.why {
-            HeldWhy::Working => "is at work",
-            HeldWhy::Ending => "is ending",
-            HeldWhy::Unjudged => "is finished and its result waits to be judged",
-        };
-        let task = TaskLabel(by.task);
-        format!("{task}{of} {does}; until that is over it keeps files this task may write")
-    }
-
     fn named(tasks: &[TaskParent]) -> String {
         tasks
             .iter()
@@ -420,15 +351,6 @@ impl From<core_plans::ExecutionRefusal> for RunsError {
             core_plans::ExecutionRefusal::Archived => Self::Archived,
             core_plans::ExecutionRefusal::NotFrozen => Self::NotFrozen,
             core_plans::ExecutionRefusal::Superseded => Self::Superseded,
-        }
-    }
-}
-
-impl From<core_secrets::SecretsError> for RunsError {
-    fn from(error: core_secrets::SecretsError) -> Self {
-        match error {
-            core_secrets::SecretsError::Storage(error) => Self::Storage(error),
-            other => Self::SecretsUnread(other),
         }
     }
 }

@@ -203,8 +203,6 @@ impl Fixture {
             )
             .await;
         seed.unwrap();
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         let attempt = self
             .core
             .runs()
@@ -365,9 +363,7 @@ async fn conflict_and_report_admit_one_outcome() {
     // The commit is valid; only the accepted conflict refuses it, in the
     // report's own write after every preflight check passed.
     let sha = f.commit("lib/one.rs");
-    let late = runs
-        .report(&grant, &sha, "Built it.".into(), vec![], Some(vec![]))
-        .await;
+    let late = runs.report(&grant, &sha, "Built it.".into(), vec![]).await;
     assert!(matches!(late, Err(RunsError::ContractConflict)), "{late:?}");
     assert_eq!(late.unwrap_err().code(), "contract_conflict");
     let now = runs.attempt(&first.id).await.unwrap();
@@ -396,7 +392,7 @@ async fn conflict_and_report_admit_one_outcome() {
     let grant = f.executor(&second).await;
     let sha = f.commit("web/two.rs");
     let reported = runs
-        .report(&grant, &sha, "Built it.".into(), vec![], Some(vec![]))
+        .report(&grant, &sha, "Built it.".into(), vec![])
         .await
         .unwrap();
     assert_eq!(reported.state, AttemptState::Committed);
@@ -505,35 +501,6 @@ async fn a_stopped_conflict_keeps_its_one_notice() {
             .is_some()
     );
     f.finish().await;
-}
-
-/// Whoever stops what works does not ask for the next thing to begin, also when the notice of the
-/// conflict before it could not be delivered then, or not before Shadows starts again.
-#[tokio::test]
-async fn an_undelivered_conflict_notice_starts_no_turn_after_the_persons_stop() {
-    for restart in [false, true] {
-        let f = fixture().await;
-        let attempt = f.start("s1", 1, "hang").await;
-        let grant = f.executor(&attempt).await;
-        // The Planner has no turn yet to take settings from.
-        let acked = (f.core.runs().conflict_for(&grant, input("c1")).await).unwrap();
-        assert_eq!(acked.delivery, ConflictDelivery::Pending);
-        if restart {
-            f.core.runs().stop(&attempt.id).await.unwrap();
-            assert_eq!(f.conflict(&attempt).await.delivery, acked.delivery);
-            f.planner_turn("p1", "fake-large").await;
-            f.core.runs().recover().await.unwrap();
-        } else {
-            f.planner_turn("p1", "fake-large").await;
-            f.core.runs().stop(&attempt.id).await.unwrap();
-        }
-        f.conflict_until(&attempt, |c| c.delivery == ConflictDelivery::Delivered)
-            .await;
-        assert_eq!(f.notices().await.len(), 1);
-        let turns = f.core.turns().operations(&f.planner).await.unwrap();
-        assert_eq!(turns.len(), 1, "restart: {restart}");
-        f.finish().await;
-    }
 }
 
 /// The watcher settles the conflicted attempt once its turn ended: Stopped,
@@ -745,20 +712,6 @@ async fn conflict_keeps_uncommitted_files() {
     let f = fixture().await;
     let attempt = f.start("s1", 1, "wait-for-release").await;
     std::fs::write(f.root.join("lib/wip.rs"), "half done\n").unwrap();
-    shadows_core::Threads::append_thread_entry_for_test(
-        &f.storage,
-        &attempt.thread_id,
-        shadows_core::testing::NewThreadEntry {
-            kind: shadows_core::ThreadEntryKind::ToolCall,
-            author: shadows_core::Actor::system(),
-            body: "",
-            refs: &[],
-            card: Some(&serde_json::json!({ "wrote": ["lib/wip.rs"] })),
-            operation_id: None,
-        },
-    )
-    .await
-    .unwrap();
     let grant = f.executor(&attempt).await;
     f.core
         .runs()

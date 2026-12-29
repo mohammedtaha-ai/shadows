@@ -40,7 +40,6 @@ impl Fixture {
         let design = Design::new(
             storage.clone(),
             Operations::new(storage.clone()),
-            core_secrets::Secrets::new(storage.clone(), None),
             dir.path().into(),
         );
         let part = design.seed_roadmap_for_tests(&project.id).await.unwrap();

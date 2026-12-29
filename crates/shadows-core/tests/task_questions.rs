@@ -95,7 +95,13 @@ fn producer(behavior: Vec<String>) -> TaskContract {
             },
         ],
         uses: vec![existing_use()],
-        ..Default::default()
+        steps: vec![],
+        invariants: vec![],
+        forbidden: vec![],
+        checks: Vec::new(),
+        decisions: vec![],
+        elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 
@@ -123,8 +129,16 @@ fn uses_o1() -> ContractUse {
 fn consumer(dir: &str, uses: Vec<ContractUse>) -> TaskContract {
     TaskContract {
         files: vec![file(&format!("{dir}/use.md"), FileAction::Create)],
+        symbols: vec![],
+        produces: vec![],
         uses,
-        ..Default::default()
+        steps: vec![],
+        invariants: vec![],
+        forbidden: vec![],
+        checks: Vec::new(),
+        decisions: vec![],
+        elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 
@@ -343,8 +357,6 @@ impl Fixture {
             )
             .await;
         seed.unwrap();
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         self.core
             .runs()
             .start(command.into(), &self.workflow, 1, task)
@@ -402,7 +414,7 @@ impl Fixture {
         let reported = self
             .core
             .runs()
-            .report(&grant, &sha, "Built Find.".into(), vec![], Some(vec![]))
+            .report(&grant, &sha, "Built Find.".into(), vec![])
             .await
             .unwrap();
         assert_eq!(reported.state, AttemptState::Committed);

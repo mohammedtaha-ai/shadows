@@ -99,7 +99,6 @@ shapes:
     Project: unit
     Executor: unit
     Designer: "Internal thread grant derived from the stored role with origin-specific communication and Screen-scoped mockup tools."
-    Assistant: "Internal, an AYLUL conversation's: stored as `thread` with `mcp_grant.assistant` set, so it is revoked with the thread grants. Its one tool is `standing`, and it is no writer. Which projects that tool answers is not in the grant: ProjectState asks Agents at each call."
     executor_mockup_read: task_mockup_file reads files by the saved attempt's own approved pins.
   Token:
     # `shd_` and two simple v4 UUIDs: 68 characters, 244 random bits.
@@ -138,15 +137,15 @@ functions:
   reads:
     tools_for:
       signature: "(kind: GrantKind) -> &'static [&'static str]"
-      # The Planner's (Thread) list holds 68 tools, including task_executor_set,
-      # executor_catalog and proposal_withdraw. The external (Project) list holds 62: the Planner's less plan_approve,
+      # The Planner's (Thread) list holds 55 tools, including task_executor_set,
+      # executor_catalog and proposal_withdraw. The external (Project) list holds 49: the Planner's less plan_approve,
       # plan_show, person_ask, design_session_offer, design_session_follow_up,
       # design_session_transcript (they reach the Planner's linked design conversation),
       # mockup_list and mockup_file, plus decision_accept and task_wait (only an external author
       # waits for its attempts; project_list is the MCP adapter's own). An external agent
       # approves its own vision, map and roadmap proposals and accepts its own decisions after
       # asking the person in its conversation. Only the Planner's holds plan_approve, plan_show
-      # and person_ask; only the external list holds decision_accept (the Planner never accepts). Only the executor's holds task_conflict. The executor's 12 include environment_get, environment_run, environment_stop and environment_output, never environment_save: it runs the project's commands and changes none. code_lsp, code_where and code_outline are in every list;
+      # and person_ask; only the external list holds decision_accept (the Planner never accepts). Only the executor's holds task_conflict. code_lsp, code_where and code_outline are in every list;
       # plan_usage is in Thread and Project only.
       # proposal_withdraw is in Thread and Project only: an agent withdraws its own cards.
     read_in:

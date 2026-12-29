@@ -6,6 +6,11 @@ export function uncertain(error:unknown):boolean {
     (error.problem.status!==undefined && [502,504].includes(error.problem.status)))
 }
 
+/** The code Core refused with, when the daemon answered one. */
+export function daemonCode(error: unknown): string | null {
+  return error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
+}
+
 export function retryLost(failures: number, error: Error): boolean {
   if (failures !== 0 || !(error instanceof ApiError) || error.method !== 'GET') return false
   const p = error.problem

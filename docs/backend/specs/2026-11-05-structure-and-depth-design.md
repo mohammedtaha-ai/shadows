@@ -194,16 +194,8 @@ read:
   every internal call. A rule lives in one service, and there is no second
   way in.
 
-Since 2026-12-24 this catalog is the structure `full`, one of several, and each
-project keeps the version it uses:
-[project structures](2026-12-24-project-structures-design.md).
-
-Base v4 adds rules and changes no part or layer. S11 to S15 hold for the
-frontend and say what a person must be able to see and do; S16 and S17 hold
-for the backend and the api. Their text is in `structures/rules.yaml`. They
-reach an executor through the part its task writes. A map proposal still waiting
-when the project's structure changes is outdated, as after any change of the
-standards.
+The base standards are compiled in. Base v3 replaces v2 for every project,
+and needs no migration, because no stored row holds `elements`.
 
 ### 5.3 Layers in a project
 

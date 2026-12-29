@@ -1,11 +1,10 @@
 /* eslint-disable react/only-export-components -- Section metadata stays beside its content so settings consumes one desktop-owned definition. */
+import { tr } from '@/i18n'
 import type { ComponentType } from 'react'
 import { capabilities } from '@/desktop'
 import { CompanionControls } from './companion-controls'
 import { CompanionSettings } from './companion-settings'
 import { ConnectionSettings } from './connection-settings'
-import { useMessages } from '@/i18n'
-import { desktopMessages } from './messages'
 
 export type DesktopSectionId = 'character' | 'core'
 
@@ -14,8 +13,7 @@ export function CharacterSection() {
 }
 
 export function CoreSection() {
-  const t = useMessages(desktopMessages)
-  return <ConnectionSettings text={t} />
+  return <ConnectionSettings />
 }
 
 export const desktopSettingsSections: {
@@ -25,8 +23,8 @@ export const desktopSettingsSections: {
   capability: 'companion' | 'localCore'
   content: ComponentType
 }[] = [
-  { id: 'character', label: 'AYLUL character', group: 'Desktop', capability: 'companion', content: CharacterSection },
-  { id: 'core', label: 'Local Core', group: 'Desktop', capability: 'localCore', content: CoreSection },
+  { id: 'character', label: tr('desktop.aylulCharacter'), group: 'Desktop', capability: 'companion', content: CharacterSection },
+  { id: 'core', label: tr('desktop.localCore'), group: 'Desktop', capability: 'localCore', content: CoreSection },
 ]
 
 export function visibleDesktopSettingsSections() {

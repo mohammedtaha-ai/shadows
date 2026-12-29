@@ -87,9 +87,6 @@ modules:
   store/remove.rs: atomic thread removal
   store/title.rs: title replacement persistence
   store/records.rs: transaction-local thread reads
-  store/standing.rs: thread facts read over every project at once
-  said.rs: matching remembered words against messages
-  store/said.rs: the conversations and messages a word search reads
 
 dependencies:
   projects: crates/core-projects/contract.yaml
@@ -140,8 +137,7 @@ shapes:
   TurnContext:
     profile: Option<String>
     # What a turn inherits from durable state, never from its caller.
-    folder: "Option<PathBuf>; the thread's own (planning_thread.folder), else the project's: where its session runs"
-    apart: "bool; the folder is the thread's own"
+    project_directory: Option<PathBuf>
     harness_session_id: Option<String>
     harness: String
     project_id: ProjectId
@@ -173,7 +169,7 @@ shapes:
   ThreadEntryKind:
     # Each stored as its name, which is also the wire name.
     UserMessage: unit
-    AgentMessage: unit # A card only when a sudden stop cut it, { cut_at }; Turns writes it at a start.
+    AgentMessage: unit
     ToolCall: unit # The title is in body and the tool card is structured.
     TodoList: unit # The body is Markdown tasks and the card is structured.
     Subagent: unit # Structured subagent card.
@@ -186,8 +182,9 @@ shapes:
     MapProposal: unit # Immutable map snapshot; current status belongs to Design.
     RoadmapProposal: unit # Immutable roadmap snapshot; current status belongs to Design.
     DecisionProposal: unit # The DecisionRecord as proposed; its live state belongs to Design.
-    PersonQuestion: "{ question_id, thread_id, question, options, chosen } card, asked by an agent (author Agent) or by Shadows (author Shadows/shadows), whose own carries what it is about: change { files, more, marks } for guarded files an agent changed, or permission { paths, why, given } for files an agent wants to write in the person's own folder; thread_id is the thread asked, kept by a fork's copy; chosen is rewritten once, by Turns"
-    ProjectChange: "{ paths, reason, noted } card with tier, reasons, gone and by_name (how much could go wrong); Turns writes it for a note (noted, author Agent/Planner; written, permission_over) or for unnoted files at a turn's end (reason null, author Shadows/shadows), with by agent | unknown, more (files beyond paths) and asked, which Turns sets once a later turn has asked; own { work, result, unsettled, told, heard } for a change in the conversation's own work"
+    Spoken: unit # Words of a live call, by the person or by author kind Voice; no operation.
+    PersonQuestion: "{ question_id, thread_id, question, options, chosen } card; thread_id is the thread asked, kept by a fork's copy; chosen is rewritten once, by Turns"
+    ProjectChange: "{ paths, reason, noted } card; Turns writes it for a note (noted, author Agent/Planner) or an unnoted change at a turn's end (reason null, author Shadows/shadows)"
   CreatedTitle:
     # Private: who named a thread at create, its first `title_source`.
     # `Client` (create_thread) is replaced by the first message and the
@@ -236,21 +233,6 @@ functions:
     get:
       signature: "(&self, thread: &ThreadId) -> Result<PlanningThread, ThreadsError>"
       # Also reads a removed conversation for its plan history.
-    briefs:
-      signature: "(&self) -> Result<Vec<ThreadBrief>, ThreadsError>"
-      # Every live thread of every project by id, hidden and executor threads
-      # included: ProjectState's standing read places each fact with it.
-    said:
-      signature: "(&self, words: &str, from: Option<&str>) -> Result<Said, ThreadsError>"
-      # What the person or an agent wrote (UserMessage by a User, AgentMessage) that holds every
-      # word. The conversation last written in first, its newest message first; 20 messages, 3 of
-      # one conversation. Nothing is indexed: the messages are read 200 at a time through the
-      # reader pool, and no conversation is begun after 400 ms: `next` is where to go on, null at
-      # the end. Dropping the call ends it. Fewer than two letters is InvalidCommand.
-      # Never read: a removed conversation or project, hidden threads, executors' threads, any
-      # other entry kind, and what a fork copied from a source that still stands.
-      # Arabic vowel marks, hamzas and endings do not count; the excerpt is as it was written and
-      # its marks count UTF-16 units.
   model:
     as_str:
       signature: "(self) -> &'static str"
@@ -259,9 +241,7 @@ functions:
       signature: "(s: &str) -> Option<ThreadEntryKind>"
       # The inverse of `as_str`; `None` for text no variant names.
   store:
-    entry_in: "(conn, id: &ThreadEntryId) -> Result<(ThreadId, i64), StorageError>; NotFound for one that is not there"
-    operations_until_in: "(conn, thread: &ThreadId, ordinal: i64) -> Result<Vec<String>, StorageError>; the turns told up to an entry, each once; a turn a fork copied keeps its id"
-    operations_when_in: "(conn, thread: &ThreadId, entry: &ThreadEntryId) -> Result<Vec<String>, StorageError>; the turns of a conversation that had an entry when an entry of another conversation was written, by their recorded times"
+    entry_in: "(conn, id: &ThreadEntryId) -> Result<(ThreadId, i64), StorageError>"
     request_entry_in: "(conn, thread: &ThreadId, turn: &str) -> Result<Option<ThreadEntryId>, StorageError>"
     harness_in: "(conn, thread: &ThreadId, project: &ProjectId) -> Result<String, StorageError>"
     create_planning_thread:
@@ -348,7 +328,6 @@ functions:
     is_live_in: "(conn, thread) -> Result<bool, StorageError>"
     require_live_in: "(conn, thread) -> Result<(), StorageError>; NotFound(planning_thread)"
     turn_context_in: "(conn, thread) -> Result<TurnContext, StorageError>; same snapshot as Projects::get_in"
-    set_folder_in: "(conn, thread, folder: &Path) -> Result<(), StorageError>; planning_thread.folder, in the write that creates the thread: absolute, once (the same again is nothing), Constraint for another or once the thread has an entry or a session; the disk is not looked at"
     list_for_profile_in: "(conn, slug) -> Result<Vec<PlanningThread>, StorageError>; live threads newest first"
     card_in: "(conn, entry) -> Result<String, StorageError>; immutable proposal replay payload"
     set_card_in: "(conn, thread, entry, card) -> Result<(), StorageError>; NotFound(thread_entry) when the entry is not the thread's"
@@ -413,7 +392,6 @@ shared_in_transaction:
   record_harness_session_in: Turns records the first completed session without replacing it.
   replace_harness_session_in: Harness records the session an opening started in place of one the harness no longer holds, in the forget write that journals it.
   title_from_harness_in: Harness writes generated titles in dispatch order in its own transaction.
-  person_wrote_after_in: Turns drops a question from the open ones once the person has written after it.
   profile_in: Turns reads the immutable profile to remember agent-scoped settings.
   append_entry_in: "Design's vision proposal write (design/store/proposals.rs propose_vision_in), Turns' start (turns/store/turn.rs start_turn), Plans' approval (plans/store/edit.rs approve_plan) and plan_show (plans/store/view.rs show_plan): each writes its entry in the write that records its command, so the entry and the command commit together"
   title_from_first_message_in: "Turns' start (turns/store/turn.rs start_turn): the thread is titled after its first message in the write that appends that message, so a refused or replayed start titles nothing"
@@ -430,8 +408,6 @@ called_by_other_services:
 
 
 obligations:
-  - rule: A thread runs in one folder for its whole life, its own when it was given one before it began, else the project's; its session is resumed there, its transcript read from there, its tools' paths told relative to it, and a fork keeps its source's. What it changes there is never a change of the project's folder.
-    tested_by: [a_thread_with_its_own_folder_works_there_and_goes_back_to_it, work_in_a_folder_of_its_own_changes_nothing_of_the_project, the_forks_first_opening_forks_the_source_session]
   - rule: Hidden member threads are omitted from project and profile lists but remain accessible by id and to agent cleanup.
     tested_by: [a_hidden_thread_is_left_out_of_the_agent_list, a_hidden_thread_is_still_closed_with_its_agent, a_hidden_thread_requires_the_assistant_project]
   - rule: >

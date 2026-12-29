@@ -1,29 +1,13 @@
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { invalidateLibraryViews, removeExtension, type ExtensionKind, type Item, type McpItem } from '@/api/extensions'
 import { attemptFor, type Attempt } from '@/api/command-id'
-import type { Tried } from '@/api/item-trials'
 import { Button } from '@/components/ui/button'
 import { ConfirmPanel } from '../confirm-panel'
-import { useCoreWords } from '../core-words'
-import { useMessages } from '@/i18n'
-import { pluginsMessages } from './plugins-messages'
-import { trialMessages } from './trial-messages'
-import { TriedLine } from './tried-line'
 
-export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
-  kind: ExtensionKind
-  items: (Item | McpItem)[]
-  /** What trying an item here gave, by its id. */
-  tried?: Record<string, Tried>
-  onEdit?: (item: McpItem) => void
-  /** Opens an item's page; an MCP server has none. */
-  onOpen?: (id: string) => void
-}) {
+export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; items: (Item | McpItem)[]; onEdit?: (item: McpItem) => void }) {
   const client = useQueryClient()
-  const t = useMessages(pluginsMessages)
-  const core = useCoreWords()
-  const words = useMessages(trialMessages)
   const [confirming, setConfirming] = useState<{ kind: ExtensionKind; id: string } | null>(null)
   const attempts = useRef(new Map<string, Attempt>())
   const locked = useRef(false)
@@ -41,29 +25,19 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
     },
     onSettled: () => { locked.current = false },
   })
-  if (!items.length) return <p>{kind === 'plugin' ? t('noPlugins') : kind === 'skill' ? t('noSkills') : t('noMcp')}</p>
+  if (!items.length) return <p>{kind === 'plugin' ? tr('extensions.noPluginsYet') : kind === 'skill' ? tr('extensions.noSkillsYet') : tr('extensions.noMcpToolsYet')}</p>
   return (
     <ul className="space-y-3">
       {items.map(item => (
         <li key={item.id} className="surface-panel space-y-3 rounded-xl p-3">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <h3 className="font-medium">{onOpen === undefined ? item.name : (
-                <button
-                  type="button"
-                  aria-label={words('openItem', { name: item.name })}
-                  onClick={() => onOpen(item.id)}
-                  className="rounded underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  {item.name}
-                </button>
-              )}</h3>
-              <p className="truncate text-sm text-muted-foreground" title={core.about(item)}>
-                <bdi>{core.about(item)}</bdi>
+              <h3 className="font-medium">{item.name}</h3>
+              <p className="truncate text-sm text-muted-foreground" title={item.description}>
+                {item.description}
               </p>
-              <TriedLine tried={tried?.[item.id]} />
               {'bundled' in item && item.bundled && (
-                <p className="text-xs text-muted-foreground">{t('bundled')}</p>
+                <p className="text-xs text-muted-foreground">{tr('extensions.includedWithAylul')}</p>
               )}
             </div>
             {kind === 'mcp' && 'transport' in item && (
@@ -73,7 +47,7 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
                 disabled={remove.isPending}
                 onClick={() => onEdit?.(item)}
               >
-                {t('edit')}
+                {tr('extensions.edit')}
               </Button>
             )}
             <Button
@@ -82,14 +56,14 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
               disabled={remove.isPending || confirming?.kind === kind && confirming.id === item.id}
               onClick={() => { remove.reset(); setConfirming({ kind, id: item.id }) }}
             >
-              {t('remove')}
+              {tr('extensions.remove')}
             </Button>
           </div>
           {confirming?.kind === kind && confirming.id === item.id && (
             <ConfirmPanel
-              question={<>{t('removeBefore')}<bdi>{item.name}</bdi>{t('removeAfter')}</>}
+              question={<>{tr('extensions.removeFromTheLibraryAndFromEvery', { item: item.name })}</>}
               error={remove.error}
-              confirmLabel={t('remove')}
+              confirmLabel={tr('extensions.remove')}
               pending={remove.isPending}
               cancelDisabledWhilePending
               onCancel={() => setConfirming(null)}
@@ -99,7 +73,7 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
               }}
               presentation={{
                 kind: 'inline',
-                ariaLabel: t('removeNamed', { name: item.name }),
+                ariaLabel: tr('extensions.remove2', { item: item.name }),
                 className: 'space-y-3 rounded-lg border border-destructive-border p-3',
               }}
             />

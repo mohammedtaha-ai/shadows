@@ -1,0 +1,135 @@
+version: 1
+parts:
+  - name: app
+    owns: "The Laravel application: what a request does, from its route to its answer."
+    presence: required
+    layers:
+      - id: routes
+        role: >-
+          routes/: a URL, a command or a schedule and the controller it reaches, with its
+          middleware and name. No logic
+        required: true
+        may_use: [controllers, middleware, console, jobs]
+      - id: controllers
+        role: >-
+          app/Http/Controllers: takes a validated request, calls one action and answers with a
+          page, a resource or a redirect
+        required: true
+        may_use: [requests, actions, models, resources, policies]
+      - id: middleware
+        role: "app/Http/Middleware: what is checked or shared before a request reaches a controller"
+        required: false
+        may_use: [models, resources]
+      - id: requests
+        role: "app/Http/Requests: Form Requests that validate the input and authorise it"
+        required: true
+        may_use: [models, policies]
+      - id: actions
+        role: >-
+          app/Actions or app/Services: one business operation each, with its transaction.
+          Controllers, commands and jobs all call it
+        required: true
+        may_use: [models, jobs]
+      - id: models
+        role: "app/Models: Eloquent models, with their relations, casts, scopes and enums"
+        required: true
+        may_use: [jobs, policies, database.factories]
+      - id: resources
+        role: "app/Http/Resources: what a model looks like to the client"
+        required: false
+        may_use: [models]
+      - id: policies
+        role: "app/Policies: who may do what to a model"
+        required: false
+        may_use: [models]
+      - id: jobs
+        role: >-
+          app/Jobs, app/Events, app/Listeners, app/Mail and app/Notifications: work that
+          happens later or tells somebody
+        required: false
+        may_use: [actions, models]
+      - id: console
+        role: "app/Console/Commands: Artisan commands, each calling an action"
+        required: false
+        may_use: [actions, jobs, models]
+      - id: providers
+        role: "app/Providers: bindings, gates and what starts with the application"
+        required: false
+        may_use: [actions, models, policies, jobs, middleware]
+  - name: database
+    owns: "The database's shape: migrations, and the data that seeds it."
+    presence: required
+    holds: [table]
+    layers:
+      - id: migrations
+        role: "database/migrations: append-only changes that produce the schema"
+        required: true
+        may_use: []
+      - id: factories
+        role: "database/factories: a model made up for a test or a seed"
+        required: false
+        may_use: [app.models]
+      - id: seeders
+        role: "database/seeders: the data a fresh installation starts with"
+        required: false
+        may_use: [factories, app.models, app.actions]
+  - name: interface
+    owns: >-
+      What the person sees, in resources/: React pages through Inertia in resources/js, or
+      Blade views in resources/views.
+    presence: waivable
+    holds: [screen]
+    layers:
+      - id: pages
+        role: "resources/js/pages, or resources/views: one page a route renders"
+        required: true
+        may_use: [layouts, components, lib]
+      - id: layouts
+        role: "The frame around pages: navigation, header, footer"
+        required: false
+        may_use: [components, lib]
+      - id: components
+        role: >-
+          resources/js/components, or Blade components: pieces used by more than one page,
+          with the design system in ui/
+        required: true
+        may_use: [lib]
+      - id: lib
+        role: >-
+          resources/js/hooks, lib and types: hooks, helpers and types, and the route helpers
+          Laravel generates
+        required: false
+        may_use: []
+rules:
+  - id: L1
+    text: >-
+      A controller stays thin: it takes a Form Request, calls one action and answers. A
+      business rule is in an action or a model, never in a controller, a view or a page.
+    parts: [app]
+  - id: L2
+    text: >-
+      Follow the framework: its folder names, its generators (php artisan make:...), Eloquent
+      for the database. No repository or interface around Eloquent without a second
+      implementation.
+    parts: [app]
+  - id: L3
+    text: >-
+      Input reaches an action only after a Form Request validated it, and every write is
+      authorised by the request or a policy.
+    parts: [app]
+  - id: L4
+    text: "A migration that ran is never edited; a change is a new migration."
+    parts: [database]
+  - id: L5
+    text: >-
+      A page gets what it shows from its controller. It does not decide who may see it, and
+      a rule it repeats for comfort is still checked on the server.
+    parts: [interface]
+  - id: L6
+    text: >-
+      Queries are written in models and actions: load relations before a loop, page long
+      lists, and order by an explicit column.
+    parts: [app]
+  - id: L7
+    text: "Anything slow, or that calls an outside service, runs in a queued job."
+    parts: [app]

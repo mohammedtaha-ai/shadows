@@ -34,7 +34,6 @@ mod roadmap_proposals;
 mod roadmap_seed;
 mod roadmap_shape;
 mod stage;
-mod structure;
 mod vision;
 mod vision_versions;
 
@@ -53,25 +52,10 @@ pub(super) struct WaitingRows {
     pub map: Vec<MapProposal>,
     pub roadmap: Vec<RoadmapProposal>,
     pub decisions: Vec<DecisionRecord>,
+    pub exceptions: Vec<core_standards::StructureException>,
 }
 
 impl DesignStore {
-    /// Projects with an unanswered row of any of the four kinds, by id. Whether it still
-    /// waits, or is outdated or superseded, is `Design::waiting`'s to say.
-    pub(super) async fn projects_with_open_rows(&self) -> Result<Vec<ProjectId>, DesignError> {
-        let ids: Vec<String> = sqlx::query_scalar(
-            "SELECT project_id FROM design_vision_proposal WHERE status = 'Pending'
-             UNION SELECT project_id FROM design_map_proposal WHERE status = 'Pending'
-             UNION SELECT project_id FROM design_roadmap_proposal WHERE status = 'Pending'
-             UNION SELECT project_id FROM design_decisions
-                    WHERE state = 'proposed' AND withdrawn_at IS NULL
-             ORDER BY 1",
-        )
-        .fetch_all(self.storage.reader())
-        .await?;
-        Ok(ids.into_iter().map(ProjectId::from_recorded).collect())
-    }
-
     pub(super) async fn waiting(&self, project: &ProjectId) -> Result<WaitingRows, DesignError> {
         let mut tx = self.storage.reader().begin().await?;
         Ok(WaitingRows {
@@ -79,6 +63,7 @@ impl DesignStore {
             map: Self::list_map_proposals_in(&mut tx, project).await?,
             roadmap: Self::list_roadmap_proposals_in(&mut tx, project).await?,
             decisions: Self::decisions_in(&mut tx, project).await?,
+            exceptions: core_standards::Standards::exceptions_in(&mut tx, project).await?,
         })
     }
 }

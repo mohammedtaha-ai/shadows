@@ -38,12 +38,10 @@ refresh_pinning:
 
 TaskData:
   task: PlanTask
-  # Set when the last edit changed this task (`last_edit.changed_tasks`) in a version made from an earlier one.
+  # Set when the last edit changed this task (`last_edit.changed_tasks`).
   changed: bool
-  # Set by markTasks for the task the graph centres; never by the layout.
+  # Set by PlanGraph for the task it centres; never by the layout.
   focused: "bool | undefined"
-  # Set by markTasks where the page knows how the task stands; never by the layout.
-  state: "TaskState | undefined"
   writes: "string[] (at most 3)"
   moreWrites: int
   needs: "string | null"
@@ -177,12 +175,6 @@ enums:
 
 obligations:
   - rule: >
-      Below 640 px the plan header's actions wrap onto more lines, so none is cut off; a
-      wider header keeps them on one.
-    tested_by: none
-    note: Checked in a browser at 390 px in Arabic; happy-dom lays nothing out.
-
-  - rule: >
       When a task's contract pins elements, the inspect panel lists each pin by id, revision,
       name, action and file, reading the project's elements once; a pin whose element is not
       in that read shows its id alone.
@@ -235,18 +227,6 @@ obligations:
     tested_by: opens a wide plan at its start column at a readable zoom
 
   - rule: >
-      A plan taller than the canvas at the readable zoom opens at its top, its first card whole and
-      clear of the legend that floats there.
-    tested_by: opens a plan taller than the canvas with its first card whole, clear of the legend
-
-  - rule: >
-      Tasks of one column stand in the plan's order, the first on top: when dagre stacked most neighbours
-      the other way the whole drawing is turned over (firstTaskOnTop), so no gap or crossing changes.
-    tested_by:
-      - stacks tasks that wait for nothing in the plan's order, the first on top (layout.test.ts)
-      - stacks the frames of independent tasks in the plan's order, the first on top (phase-layout.test.ts)
-
-  - rule: >
       Resizing the canvas without a selected task keeps the person's pan and zoom.
     tested_by: keeps the current view when the canvas changes size without a selected task
 
@@ -265,13 +245,6 @@ obligations:
       A REVISION_CONFLICT on Approve reads the plan again, shows what changed before
       the next press, and the next press is a new command at the new revision.
     tested_by: a revision conflict on Approve refetches and says the plan changed
-
-  - rule: >
-      The approval is one: usePlanApproval, ApprovalNeeds and ApproveButton, on this page
-      and on the plan's card in the conversation. A revision that arrives after the person
-      came to the button (pointer or keyboard) is shown with its summary and not approved;
-      the next press approves it.
-    tested_by: refuses a press when a newer revision arrived under it, and shows the newer
 
   - rule: >
       A WORKFLOW_VALIDATION_FAILED refusal lists the daemon's problems inside the
@@ -294,31 +267,8 @@ obligations:
     tested_by: an approved plan whose next version exists says so, not that editing creates it
 
   - rule: >
-      In a version made from an earlier one, a task changed by the last edit carries a 'changed' mark; unchanged
-      tasks do not. A first version marks none, since all of it is new.
-    tested_by:
-      - changed tasks are marked
-      - a first version marks nothing as changed, since all of it is new
-    note: >
-      Core names the tasks of the last edit only. A task changed by an earlier edit of the same draft carries no mark.
-
-  - rule: >
-      On an approved version each task's card, its frame when phases show and its own phase graph say how the task
-      stands, by app/task-state.ts (useTaskStates). A draft's cards do not: its tasks cannot begin.
-      The conversation's plan card and the side panel draw the same graph without it, as PlanGraph's `states` is
-      given by the plan page alone.
-    tested_by:
-      - says on each card of the diagram how its task stands, and nothing on a draft, where nothing can begin
-      - keeps the number and an Arabic title apart, and says how an approved task stands (task-view.test.tsx)
-
-  - rule: >
-      Under an approved plan's title one line counts its tasks by how they stand, the worst first (PlanStanding): one
-      task opens at once, several open a list of them. It says nothing until some task's progress is known. The
-      progress bar is green only as far as the done marks hold and were proved; the rest of the done ones are grey.
-    tested_by:
-      - tells a done task that no longer holds, one that nothing proved and a proved one apart, the last alone green
-      - says under the title how many tasks stand how, the worst first, each opening its task
-      - tells no standing it did not read
+      A task changed by the last edit carries a 'changed' mark; unchanged tasks do not.
+    tested_by: changed tasks are marked
 
   - rule: >
       A needs edge is solid and a completes_after edge is dashed and labelled. The task
@@ -380,14 +330,14 @@ obligations:
 
   - rule: >
       A linked task card shows what Runs holds for the task in the exact version on the
-      card, read with planProgressQuery, which cards of one version share, and told by
-      app/task-state.ts, the one owner of a task state's word, icon and tone. The plan's task preview
+      card: Done, Committed, Running, Stopped, Interrupted, Failed or Not started, read
+      with planProgressQuery, which cards of one version share, and worded by taskStatusLabel. The plan's task preview
       state is never shown. A Draft version shows Draft; a broken or unresolved card
       shows Unavailable beside its reason; a failed read or a task missing from the
-      answer shows Could not be read.
+      answer shows Status unavailable.
     tested_by:
       - shows a linked task card the status Runs holds for its exact version, not its plan preview
-      - says a linked task status could not be read when its progress read fails
+      - says a linked task status is unavailable when its progress read fails
 
   - rule: >
       One ThreadStream is shared by every watcher of a thread, and it closes when the
@@ -409,7 +359,7 @@ obligations:
       same command id.
     tested_by: none
     note: >
-      use-plan-approval.ts keeps its Attempt in a ref. The tests use a new revision or a
+      approve-bar.tsx keeps its Attempt in a ref. The tests use a new revision or a
       single press, never a repeated press at the same revision.
 
   - rule: >
@@ -437,40 +387,32 @@ obligations:
 
   - rule: >
       The plan's progress block shows Core's read (planProgressQuery): "N tasks · M done"
-      with M the tasks marked done, a bar at M / N and one read-only mark per task, linking to that
-      task's page, whose icon and accessible name say where it stands (app/task-state.ts). Only a task
-      with no attempt reads Not started; a commit nobody judged reads Waits for review, never as a success.
-      Without an answer it shows "— done", no mark says how its task stands and the bar holds no value; a line
-      says whether the progress is still being read or could not be. After a failed refresh the last answer
-      stays, with the moment it was read (app/read-line.tsx).
+      with M the tasks marked done, a bar at M / N and one read-only mark per task
+      (done, running or not started) linking to that task's page. While the read is
+      pending or fails it shows "— done" and the error line, never a client-side guess.
       The inspect panel's acceptance bar stays inside Planned: acceptance ticks are not saved.
-    tested_by: draws the progress Core gives, shows "— done" and the error while the progress read fails, says where each begun task stands, says the same in Arabic, tells progress still being read, progress that could not be read and progress read earlier apart (plan-page.test.tsx)
-    note: >
-      The progress answer carries no check result, so a task whose check did not pass reads Waits for review here
-      and A check did not pass on its own page.
+    tested_by: draws the progress Core gives (plan-page.test.tsx) and shows "— done" while the progress read fails
 
 
   - rule: >
       The plan header's Recheck project button (after Continue this plan, before Archive) asks Core to recheck
-      the project with one command id per click. The line Last project recheck, with its date and time, sits beside
-      the progress block and counts every way a check ended (RecheckCounts: passed always; ran no test, failed, timed out,
-      inconclusive, not run and left when a check had it). It is absent only when Core answers that the project had
-      no recheck: a read still pending or failed says so. While the newest batch counts rows unfinished the button reads Rechecking…
+      the project with one command id per click. The line Last project recheck HH:MM with Core's passed, failed
+      and not-run counts (failed in the danger colour only above 0) sits beside the progress block, and is absent
+      when the project had no recheck. While the newest batch counts rows unfinished the button reads Rechecking…
       in its place, as Rechecking… N of M rows finished, and the project stream's RecheckStarted and RecheckFinished refresh it; the page does not poll.
-    tested_by: the_terminal_icon_toggles_the_panel_beside_the_last_result, a_started_recheck_tells_the_page_to_open_the_panel, idle_with_a_last_result_shows_the_counts_and_the_button, no_failures_leaves_the_failed_count_out, checks_that_proved_nothing_are_told_beside_the_passed_ones, a_last_result_still_being_read_or_unreadable_says_so, no_result_shows_the_button_and_no_line, running_replaces_the_button_and_is_not_polled, a_check_that_ran_no_test_counts_among_the_finished_ones, a_click_posts_once_with_a_command_id (recheck-control.test.tsx)
+    tested_by: the_terminal_icon_toggles_the_panel_beside_the_last_result, a_started_recheck_tells_the_page_to_open_the_panel, idle_with_a_last_result_shows_the_counts_and_the_button, no_failures_leaves_the_failed_count_out, no_result_shows_the_button_and_no_line, running_replaces_the_button_and_is_not_polled, a_click_posts_once_with_a_command_id (recheck-control.test.tsx)
 
   - rule: >
       The recheck panel sits under the plan graph, which gets shorter, and shows the project's newest batch: Project
-      recheck, who began it with its date and time, the same counts as the line, and a chevron that closes it. Its
-      left column lists every check (task and command) with an icon and word of its own for each way it ended, so
-      the rows and the counts agree; checks still being read or unreadable say so. The right side shows the selected check's output
+      recheck, who began it and when, Core's passed, failed and left counts, and a chevron that closes it. Its left
+      column lists every check (task and command) with a state icon; the right side shows the selected check's output
       in the mono font, Core's stored output once the row finished and the streamed text while it runs, kept scrolled
       to the end. The running check is selected until the person picks another. Recheck project opens the panel; the
       terminal icon beside Last project recheck opens and closes it at any time. The panel never makes the page
       taller than the window: it is 18rem tall at most; in a short window the plan graph shrinks to zero first,
       then the panel shrinks with the space left, down to nothing, clipping what does not fit; and everything in
       its check list, hidden state labels included, stays inside the list.
-    tested_by: shows_who_began_it_and_the_counts_and_one_line_per_check, the_counts_and_the_rows_tell_a_check_that_proved_nothing_alike, checks_that_could_not_be_read_do_not_look_like_no_checks, live_chunks_append_to_the_running_check_which_is_selected_first, selecting_a_finished_check_shows_its_stored_output, the_checks_list_contains_its_hidden_state_labels, the_panel_gives_way_to_a_short_window, the_chevron_closes_the_panel (recheck-panel.test.tsx)
+    tested_by: shows_who_began_it_and_the_counts_and_one_line_per_check, live_chunks_append_to_the_running_check_which_is_selected_first, selecting_a_finished_check_shows_its_stored_output, the_checks_list_contains_its_hidden_state_labels, the_panel_gives_way_to_a_short_window, the_chevron_closes_the_panel (recheck-panel.test.tsx)
 
 
 # ── agreements ───────────────────────────────────────────────────────────────
@@ -634,12 +576,12 @@ tests:
   - name: shows a linked task card the status Runs holds for its exact version, not its plan preview
     checks: >
       Six cards whose previews say Pending: v2 tasks done, committed, not started and
-      running read 'Done · v2', 'Waits for review · v2', 'Not started · v2' and 'Working · v2';
+      running read 'Done · v2', 'Committed · v2', 'Not started · v2' and 'Running · v2';
       a Draft card reads 'Draft · v1'; a broken card keeps its reason. 'Pending' never
       shows, and the four v2 cards make one progress read.
-  - name: says a linked task status could not be read when its progress read fails
+  - name: says a linked task status is unavailable when its progress read fails
     checks: >
-      A 500 from the version's progress read shows 'Could not be read · v2'.
+      A 500 from the version's progress read shows 'Status unavailable · v2'.
   - name: keeps another open projects sidebar current without duplicating the active project stream
     checks: >
       Opening another project's section yields one stream for p1 and one for p2. A
@@ -677,7 +619,7 @@ tests:
       'Approved v1 · v2 is its next version' shows and 'editing creates' does not.
   - name: changed tasks are marked
     checks: >
-      In a version made from an earlier one, node 2 carries 'changed' and node 1 does not.
+      Node 2 carries 'changed' and node 1 does not.
   - name: a completes_after edge is dashed and labelled
     checks: >
       The completes_after path has a dash array and the needs path does not. Its label
@@ -706,7 +648,7 @@ feature_entry: "index.ts exposes PlanGraph and usePlan. plan-state.ts is a secon
 feature_imports: "Cross-feature production imports use declared public entries."
 
 route_entries: "plan-page.tsx, plan-map.tsx remain separate public lazy route modules declared by index.ts."
-plan_usage: "The frozen plan header shows the measured total from the same plan-version read used by the task report. It displays Core's partial flag and count of attempts with unknown usage. The numbers stand behind one press, Usage; a read that failed shows its error without one (keeps the usage numbers behind one press, but says at once when they could not be read)."
+plan_usage: "The frozen plan header shows the measured total from the same plan-version read used by the task report. It displays Core's partial flag and count of attempts with unknown usage."
 
 # TaskView opens from positive task search state; selected retains the graph
 # selection. The main canvas stays mounted/inert behind the task view, so
@@ -729,9 +671,9 @@ plan_usage: "The frozen plan header shows the measured total from the same plan-
 # delivery outcomes (view=roadmap&outcome=) and parts (view=map&part=); the
 # links come from Core's read and refresh with the workflows family
 # (tested by: a draft missing an outcome is not called unblocked, links to Roadmap,
-# and the saved link replaces it after a refresh). A missing outcome or part also offers a
-# picker of the project's top-level ones with Link, which sends one design edit
-# (PlanLinkPut anchored to what was picked, at the revision of the list it was read from, a replayable
+# and the saved link replaces it after a refresh). A missing outcome also offers a
+# picker of the project's top-level outcomes with Link, which sends one design edit
+# (PlanLinkPut anchored to the outcome, at the outcome page's revision, a replayable
 # command id) and refreshes the design and workflows families, so a plan an external
 # agent wrote is made approvable on its own page (Nabd live run, 2026-12-21; tested by:
 # links a draft missing an outcome to one picked on the plan page).

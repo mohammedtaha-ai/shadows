@@ -86,6 +86,9 @@ struct Shared {
     stopping: Notify,
     /// Each wanted server's state: `Starting`, `Running` or `Failed`.
     servers: Mutex<HashMap<String, ServerState>>,
+    /// Whether the servers were matched to the project's files once: from then on, one with no
+    /// state is not going to start by itself.
+    servers_known: std::sync::atomic::AtomicBool,
 }
 
 /// One active project's worker, as `Codebase` holds it.
@@ -165,6 +168,14 @@ impl Worker {
                 done: s.progress.done.load(Ordering::Relaxed),
                 found: s.progress.found.load(Ordering::Relaxed),
             }
+        }
+    }
+
+    /// Whether server `id` may still come up by itself.
+    pub(super) fn server_coming(&self, id: &str) -> bool {
+        match self.server_state(id) {
+            Some(state) => matches!(state, ServerState::Starting),
+            None => !(self.shared.servers_known).load(std::sync::atomic::Ordering::Acquire),
         }
     }
 
@@ -412,7 +423,7 @@ impl Run {
             }
         }
         let path = std::env::var_os("PATH").unwrap_or_default();
-        for server in wanted {
+        for mut server in wanted {
             if self.servers.contains_key(&server.id) {
                 continue;
             }
@@ -427,7 +438,7 @@ impl Run {
                 }
                 _ => {}
             }
-            let Some(executable) = Codebase::find_command(&server.command, &path) else {
+            let Some(executable) = server.find(&path).await else {
                 states.remove(&server.id);
                 continue;
             };
@@ -442,6 +453,7 @@ impl Run {
                 args: server.args.clone(),
                 root: self.dir.clone(),
                 env: std::env::vars().collect(),
+                options: server.options.clone(),
             };
             let started = self.started.clone();
             tokio::spawn(async move {
@@ -453,6 +465,7 @@ impl Run {
         if let Ok(mut shared) = self.shared.servers.lock() {
             *shared = states;
         }
+        (self.shared.servers_known).store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// A start task's report: the server runs, or reads `Failed` with its error line.

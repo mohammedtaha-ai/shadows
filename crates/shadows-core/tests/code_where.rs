@@ -744,7 +744,8 @@ async fn words_find_code_no_task_recorded_and_follow_the_file_as_it_changes() {
     let f = Fixture::new().await;
     f.write(
         "db/mail/service.py",
-        "class ReportMailer:\n    \"\"\"Mails reports.\"\"\"\n    def send_report(self, id):\n        pass\n",
+        "class ReportMailer:\n    \"\"\"Mails reports.\"\"\"\n    def send_report(self, \
+         id):\n        pass\n",
     );
     f.write(
         "web/app.ts",
@@ -800,16 +801,17 @@ async fn an_outline_lists_a_file_in_full_and_a_folder_by_what_it_shares() {
     let f = Fixture::new().await;
     f.write(
         "web/report.ts",
-        "export class Report {\n  private hide() {}\n  send(id: string) {}\n}\nfunction helper() {}\n",
+        "export class Report {\n  private hide() {}\n  send(id: string) {}\n}\nfunction helper() \
+         {}\n",
     );
     f.core.codebase().scan_for_test(&f.project).await.unwrap();
     let names = |o: &shadows_core::CodeOutline| -> Vec<String> {
         o.files[0].symbols.iter().map(|s| s.name.clone()).collect()
     };
     let record = f.core.code_record();
-    let file = record.code_outline(&f.project, "web/report.ts").await;
+    let file = record.code_outline(&f.project, "web/report.ts", None).await;
     assert_eq!(names(&file.unwrap()), ["Report", "hide", "send", "helper"]);
-    let folder = record.code_outline(&f.project, "web").await.unwrap();
+    let folder = record.code_outline(&f.project, "web", None).await.unwrap();
     assert_eq!(names(&folder), ["Report", "send"]);
     assert_eq!(folder.files[0].symbols_more, 2);
     f.close().await;

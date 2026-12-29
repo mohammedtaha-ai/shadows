@@ -3,13 +3,13 @@ import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
 import { agentEntry, threadFixture } from '@/test/contract-fixtures'
-import { startApp, until, type Answer, type TestApp } from '@/test/test-app'
+import { startApp, until, type TestApp } from '@/test/test-app'
 
 let app: TestApp | undefined
 afterEach(() => { app?.unmount(); app = undefined })
 const candidate = { screen: { id: 'E14', revision: 1 } }
 const target = { screen: { id: 'E15', revision: 2 } }
-async function open(status = 'pending', scope = 1, screens: Answer = { items: [{ ...candidate, name: 'Router', eligible: true }] }) {
+async function open(status = 'pending', scope = 1) {
   const thread = { ...threadFixture, agent_role: 'ui_ux', design_origin: 'standalone', scope_revision: scope, targets: [target] }
   const entry = { ...agentEntry('s1', 'مراجعة الانتقال'), kind: 'DesignTargetSuggestion',
     card: { candidates: [candidate], status, base_scope_revision: 1, source_thread_id: 't1' } }
@@ -18,7 +18,7 @@ async function open(status = 'pending', scope = 1, screens: Answer = { items: [{
     'GET /api/projects/p1/threads': [thread],
     'GET /api/threads/t1/entries': [entry],
     'GET /api/threads/t1/queue': [],
-    'GET /api/projects/p1/design-targets': screens,
+    'GET /api/projects/p1/design-targets': { items: [{ ...candidate, name: 'Router', eligible: true }] },
     'POST /api/threads/t1/design-target-suggestions/s1/dismiss': { status: 'dismissed' },
     'PUT /api/threads/t1/design-targets': { ...thread, scope_revision: 2, targets: [target, candidate] },
   })
@@ -50,11 +50,6 @@ it('dismisses a suggestion without a scope write', async () => {
 it('keeps stale cards inert', async () => {
   const a = await open('pending', 2)
   expect(a.text()).toContain('Selection changed')
-})
-it('a screen that could not be read says so and can be read again', async () => {
-  const a = await open('pending', 1, () => Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }))
-  await until(() => a.text().includes('This screen could not be read, so it cannot be chosen yet.'))
-  expect(a.text()).not.toContain('Review the current screen')
 })
 it('shows the durable decision on reload', async () => {
   const a = await open('confirmed', 2)

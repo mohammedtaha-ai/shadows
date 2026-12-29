@@ -12,19 +12,11 @@ import type { Project } from '@/api/projects'
 import type { Choice, SessionChoices } from '@/api/sessions'
 import type { InvocationView, Operation, PlanningThread, ThreadEntry, ToolCallCard } from '@/api/threads'
 import type { AnsweredItem, VisionProposal, WaitingItem } from '@/api/design'
-import type { Attempt, AttemptChecks, CheckResult, Confirmation, PlanUsage } from '@/api/runs'
-
-/** An executor's first try at T1, running in the project's folder. A test names only what it turns on. */
-export const attemptFixture = (extra: Partial<Attempt> = {}): Attempt => ({
-  id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1', operation_id: null,
-  harness: 'claude-code', model: 'fake-large', effort: null, mode: 'direct', mode_from: null, workspace_id: null, unseen: [],
-  state: 'running', started_at: '2026-11-08T10:00:00Z', ended_at: null, commit: null, reason: null, report: null,
-  not_verified: null, range: null, wrote_outside: [], saved: null, addition: null, origin: extra.addition == null ? 'start' : 'planner', ...extra,
-})
+import type { AttemptChecks, CheckResult, Confirmation, PlanUsage } from '@/api/runs'
 
 export function attemptChecksFixture(state: Confirmation['state'] = 'none', checks: CheckResult[] = [],
   extra: Partial<Confirmation> = {}): AttemptChecks {
-  return { confirmation: { state, head: null, waiting_for: null, checked_commit: null, ...extra }, checks }
+  return { confirmation: { state, head: null, waiting_for: null, ...extra }, checks }
 }
 
 export const planUsageFixture = (extra: Partial<PlanUsage> = {}): PlanUsage => ({
@@ -44,7 +36,7 @@ export const waitingMap = {
   ...externalProposal, id: 'map-proposal', kind: 'map', action: 'first', parts: [], waivers: [],
 } satisfies WaitingItem
 
-export const waitingRoadmap = {
+const waitingRoadmap = {
   ...externalProposal, id: 'roadmap-proposal', kind: 'roadmap', action: 'first', outcomes: [],
 } satisfies WaitingItem
 
@@ -68,7 +60,7 @@ export function visionProposalEntry(id: string, proposal: VisionProposal): Threa
 
 /** One offered value; the label defaults to the id. */
 export function choice(id: string, label = id): Choice {
-  return { id, label, description: null, enabled: true, reason: null }
+  return { id, label, description: null, enabled: true, reason: null, provider: null }
 }
 
 export const claudeHarness: HarnessInfo = {
@@ -128,6 +120,7 @@ export const fakeChoices: SessionChoices = {
   efforts: [choice('low'), choice('high'), choice('max')],
   modes: [choice('acceptEdits', 'Accept edits'), choice('auto', 'Auto')],
   current: { model: 'fake-large', mode: 'acceptEdits', effort: 'high' },
+  started: false,
 }
 
 export function projectWithModes(modes: Record<string, string[]>): Project {
@@ -202,7 +195,6 @@ function operation(status_kind: string, invocation: InvocationView | null): Oper
     created_at: '2026-09-24T00:00:00Z',
     invocation,
     limit: null,
-    stop_cause: null,
   }
 }
 
@@ -321,7 +313,7 @@ export function planFixture(extra: Partial<Plan> = {}): Plan {
 
 /** One task's progress: not done and no attempt unless `extra` says otherwise. */
 export function taskProgress(task: number, extra: Partial<TaskProgress> = {}): TaskProgress {
-  return { task, done: false, done_at: null, done_by: null, stands_over: null, no_longer_holds: false, state: null, ...extra }
+  return { task, done: false, done_at: null, state: null, ...extra }
 }
 
 export function planListing(plan: Plan): PlanListing {

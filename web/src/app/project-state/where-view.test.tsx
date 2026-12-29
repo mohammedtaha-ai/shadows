@@ -33,7 +33,6 @@ it('asking_reads_once_and_keeps_cores_order', async () => {
   await until(() => a.container.querySelectorAll('[data-where-file]').length === 2)
   expect([...a.container.querySelectorAll('[data-where-file]')].map(x => x.getAttribute('data-where-file'))).toEqual(['src/words.rs', 'src/exact.rs'])
   expect(reads(a)).toBe(1)
-  expect(a.text()).toContain('2 language-server questions asked')
 })
 
 it('an_answered_empty_lookup_says_no_uses', async () => {
@@ -128,7 +127,7 @@ it('a_blank_topic_shows_cores_refusal', async () => {
 
 it('the_budget_line_is_shown_when_core_gives_one', async () => {
   const a = app = await open(() => answer({ budget: 'stopped after 20 asks' }))
-  await until(() => a.container.querySelector('main [role="status"]')?.textContent === 'stopped after 20 asks')
+  await until(() => a.container.querySelector('[role="status"]')?.textContent === 'stopped after 20 asks')
 })
 
 it('ask_again_reads_the_answer_again', async () => {

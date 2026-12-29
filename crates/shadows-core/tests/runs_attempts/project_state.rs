@@ -459,7 +459,6 @@ async fn a_running_attempt_shows_started_with_its_state() {
         .await
         .unwrap();
     f.hold();
-    shadows_core::testing::allow_direct(&f.core, &f.project, (&workflow, 1, 1)).await;
     let attempt = runs.start("start-1".into(), &workflow, 1, 1).await.unwrap();
     let state = f.core.project_state();
     let line = |view: &shadows_core::ProjectStateView| {
@@ -584,7 +583,6 @@ async fn outcome_progress_counts_each_live_task_once() {
         .await
         .unwrap();
     f.hold();
-    shadows_core::testing::allow_direct(&f.core, &f.project, (&workflow, 1, 2)).await;
     let attempt = runs
         .start("shared-start".into(), &workflow, 1, 2)
         .await
@@ -616,12 +614,6 @@ async fn outcome_progress_counts_each_live_task_once() {
     };
     assert_eq!(counts(&seed.outcome), (2, 1, 1), "{view:?}");
     assert_eq!(counts(&fixture), (2, 1, 1), "{view:?}");
-    // Each of the two names the plan that serves both, once.
-    for id in [&seed.outcome, &fixture] {
-        let outcome = view.outcomes.iter().find(|o| &o.outcome_id == id).unwrap();
-        let named = outcome.plans.iter().filter(|plan| **plan == shared);
-        assert_eq!(named.count(), 1, "{outcome:?}");
-    }
     let ids: Vec<_> = view
         .outcomes
         .iter()

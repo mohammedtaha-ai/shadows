@@ -9,8 +9,8 @@
 # stream folded into screen state (`useConversation`), the turn and reply state
 # machines that decide what runs and what the reply text is, the composer's send,
 # queue and stop path, and the draft-to-thread handoff (`useFirstSend`, `carrySend`).
-# The tasks Run tab reads the thread via the public `useConversation` and `Messages`
-# exports and supplies its own empty text. Its read-only entry view displays permission,
+# The tasks Run tab (`executor-run.tsx`) reads the thread with `useConversation` and `Messages`
+# and supplies its own empty text. Its read-only entry view displays permission,
 # question and proposal text without mounting the action cards.
 #
 # Trap: a turn's status never comes from one source alone. The operations snapshot
@@ -62,7 +62,7 @@ design_session_cards: >
   turn (chooses the designer model before its first message). A model chosen
   at start, and a designer default, wait for a Core setting.
 mockups_dock: >
-  The side panel lists mockup revisions and retains the person's selection.
+  The existing dock lists mockup revisions and retains the person's selection.
   A design child filters the list to revisions saved in that conversation.
 version: 1
 status: current
@@ -72,41 +72,6 @@ composer_surface: Conversations and groups render the same frame, input and send
 turn_state: Groups read whether a member thread runs through the same running-turn rule as a conversation.
 source: web/src/app/conversation
 draft_catalog: "Before the first message, use the available CLI catalog and offered remembered settings. Model picks show that model's efforts. If the remembered model or catalog is unavailable, Set on send uses the opened session's settings. An explicit choice goes in the first turn. AYLUL uses its provider choices."
-start_screen:
-  owner: draft.tsx, over the shared start-screen.tsx
-  frame: "A draft stands in the start screen: New session in the bar, the greeting a fixed share down the page, the message box under it. What loads or fails is told under the box, so the box never moves."
-  row: "The project, the CLI and the role sit at the start of the row under the box, the model and effort at its end. ProjectPicker opens the picked project's own draft and offers New project."
-  side_panel: "A draft has the project's own side panel, as every project page does. A plan opens on its own page, since no conversation is there to point its tasks at."
-  tested_by: ["greets inside the same frame while the projects are read, then holds the draft", "opens the side panel beside a session that has not started", "the project menu offers a new project"]
-focus_return:
-  owner: web/src/app/focus-return.ts
-  rule: "After the first message of a new conversation, Send, Stop, and an answered permission or question, the keyboard is in the message box; when the request failed it is on the pressed control again. Focus the person has put elsewhere is never taken, and a turn that ends by itself or a link that opens a conversation moves nothing."
-  tested_by: focus-return.test.tsx
-kept_words:
-  owner: web/src/app/kept-words.ts
-  rule: "Unsent words are written to this browser's storage, one record a place, because sent messages already lie on this machine in plain text and words lost to a reload cost the person more. A record goes the moment its words are sent or cleared, or 30 days after they last changed. What is written on a card for its conversation (cardPlace) is a record of that conversation too."
-  deleted: "A deleted conversation takes its words with it, and a removed project its drafts': at once where the person deletes it, and for a conversation deleted from another place when its page shows that, or when a message box first shows after a page load (forget-deleted.ts asks Core about each kept conversation). Archiving keeps them, and so does a Core that did not answer."
-  bounds: "All records together stay under a million characters. A browser that is full, blocked or given more still holds the words in the page, and the box says that a reload would lose them."
-  windows: "Two windows on one place are one box: each shows what the other wrote last. A window that writes before it was told of the other's words keeps both texts."
-  not_kept: "Pictures and the pointed task. A box whose pictures were lost by leaving or a reload says so until one is added again or the message is sent."
-kept_drafts:
-  owner: kept-drafts.ts
-  rule: "An unsent draft's words, with its CLI, role and screens, wait in this browser for their own place: the project with its plan, anchor or design scope, or the AYLUL agent. No other place shows them."
-  send: "A send takes the words as it starts, so leaving while it runs never brings them back; a send that made no thread puts them back, also at a draft the person has since reopened, and never over newer words. A reload that cuts the send brings them back with the commands of its conversation and its turn, so sent again they are the same message in the same conversation."
-  offer: "A page can put a first message for the Planner in the empty box of a project's new conversation (offerDraft). It is never sent for the person, takes the place of an earlier offer nobody changed, and is refused where the person's own words stand or are on their way."
-  move: "Taking the plan or anchor off a draft carries its words to the plain draft, above any already waiting there."
-  tested_by: ["switching the project and coming back keeps each project its own words", "a draft about a plan or a part shares its words with neither the plain draft nor each other", "puts an offered first message in an empty box only, for the Planner, and never over a person’s words", "does not offer over words that are on their way", "taking the plan off a draft carries the words along", "comes back addressed to the CLI it was written for", "what was sent does not come back", "leaving while it sends does not bring it back, unless no conversation was made", "a reload brings the words back to the CLI they were written for", "a reload that cuts the first send brings the words back, and sent again they make one conversation", "a first message whose turn never started waits in its conversation, also after a reload", "another window of the same draft shows its words, and lets go of them once they are sent there"]
-unsent_message:
-  owner: unsent-message.ts
-  rule: "What an open conversation's box holds unsent (typed, taken down or put back after a failed send) waits in this browser for that conversation alone, until it is sent or cleared. No sound is kept."
-  one_message: "The box is locked on return while its text is still on its way. A send that ends after the person left takes the words away, or leaves them. The command of a send that has not ended well is kept with its words, so sending them again unchanged is the same message, also after a reload."
-  tested_by: ["waits for its own conversation and is the same command when sent there again", "does not come back once the person clears it", "survives a reload as the same message, and leaves nothing once it is sent", "comes back when a reload cut the send, and is the same message sent again", "waits thirty days and no longer", "says so when the browser cannot keep it, and still sends it", "is one box: each shows what the other holds, and lets go of what the other sent", "keeps both texts when it was not told of the other yet", "are said to be gone after a reload, until one is added again", "is a new command once its words change, also after leaving", "is locked on return, and gone once taken", "is gone on return when it was taken meanwhile", "keeps words whose sending fails only after the person left", "keeps words the box had not taken yet, and never sends them by itself"]
-voice:
-  owner: speech.ts; the controls and their rules are app/voice's
-  box: "The message box has one dictation and one Talk control, in a new conversation as in an open one. Send never leaves its place for them."
-  talk: "Words said in a talk are their own message: what is typed stays in the box. In a new conversation they are its first message, the talk goes on in the conversation they make, and what was typed goes along unsent."
-  reading: "With reading on in the voice settings, each reply that lands while its conversation is open is read once its turn has ended, by a voice installed on this device alone. The message's own button stops it and says what is missing. Off by default. During a talk this reader is silent. A reply that was cut is said to be, here and in a talk."
-  tested_by: ["is said by the one control for each before it is used: %s", "makes it with its first words, goes on there and reads the reply; what is typed comes along unsent", "whose first turn fails goes on in the conversation, with the words in its box once", "reads what lands with this device’s voice, and the reply’s own button stops it", "says of a reply that was cut that it was, to a person who does not see the mark","never gives a reply to a voice that is not on this device, and says what is missing"]
 loading_details: Conversation history and planning-anchor lists use labelled content skeletons. The history skeleton remains until the stream catches up, while already-read durable messages stay visible.
 loading: Initial content reads use labelled SkeletonContent regions; placeholder shapes are decorative, motion respects reduced-motion preferences, and cached content stays visible during background reads. Errors and mutation progress keep their own presentation.
 planning_context_record:
@@ -137,62 +102,30 @@ activity_visual:
   surfaces: "conversation.tsx calls useActivityVisual once and passes the result to Messages (one stable live tail, 33 px, replacing the Thinking pill; a hidden polite status names each change), to the header badge and to AgentBoard's badge (a 16 px still mark in place of the generic spinner or dot). Callers without an activity (executor Run tab, deleted conversation) keep the earlier Thinking pill and badge."
   presence: "conversation.tsx publishes the state (primitive values, keyed by project and thread) to the shell-level bridge; its entry is removed when the conversation closes, and a cleanup from an earlier publisher cannot clear a newer one."
   ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
-  asked: "While the state is waiting, `asked` holds the titles of the requests waited for. The tool rows, the turn box's header and AgentBoard's steps draw the calls they name as waiting for the person: no spinner and no counted time, for nothing of them has begun (withAsked, StepWaits). The executor Run tab reads `asked` from its own entries (askedIn), for nobody answers there."
-  tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot", "the step the person is asked about waits and counts nothing, while the one beside it still runs"]
-
-turn_progress:
-  owner: turn-progress.tsx
-  rule: "Beside the live tail's mark, a running turn shows how long it has worked, from the time Core gives for its start, with the newest tool call that has not ended. No figure is estimated, and no screen reader is told as it counts."
-  tested_by: turn-progress.test.tsx
-one_press:
-  rule: "Two presses before the page is drawn again are one: of Send and Enter (composer.tsx), Send again, and Send now and Remove on a waiting message. Pressed again after an uncertain answer, each keeps its command."
-  tested_by: ["goes once when Send is pressed twice at once", "Enter pressed twice at once queues one message", "%s pressed twice at once asks once", "Remove keeps its command until it is known to have worked"]
-turn_stop:
-  owner: turn-stop.tsx; withTurnNotes in transcript-items.ts places it. Its words are stop-note.tsx's, which the task page shares for an attempt that did not finish; there the way on is another try, not another message
-  cause: "After the last thing a failed or interrupted turn left, the transcript says why it stopped, by Core's stop_cause and never by reading the error's text. A turn the person stopped says nothing more. The original text stays folded under it, in its own direction."
-  next: "What to do is said for the newest turn while nothing runs; an older one keeps its reason alone. The command that signs a CLI in is shown, never run. A limit's time is shown only when the provider gave it for this cut."
-  send_again: "Sends what the person wrote in that turn, with its pictures and the settings the box holds now, as a new turn through the box's own send. The box's own words stay. One press is one message, and pressed again after an uncertain send it is the same command. It is not offered for a notice, a message about a task (its revision is not in the entry), or one whose start is not loaded."
-  tested_by: turn-stop.test.tsx
+  tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot"]
 
 permission_cards:
   presentation: "A glow surface and a text-labelled warning pill distinguish a live request; palette and surfaces remain in index.css."
   owner: permission-card.tsx
   authority: "Only a matching thread/request in the live waiting list offers option buttons; malformed and historical cards offer no actions. The project stream refreshes the list without polling."
-  asker: "A live request names who asks, as the page's header does, and since when. The group page names its member itself, so PermissionAnswer adds the time alone there."
-  choices: "The options the adapters are known to send (permission-words.ts) are said in the page's language with their command, path or host as it is, and the name they came with is the button's title. Other words stay as they came, beside what their kind does; a kind it does not know shows them alone and promises nothing. The options stand in groups, each under what it covers: this request, the session, a new way of working, the project. One-time answers come first in every order (page, keyboard, screen reader) whatever order the provider sent, and the lasting ones last, never emphasised."
   answers: "A button sends its offered option id; one answer stays in flight. Equal retries reuse the command id; a settled/not-found error refetches and keeps Core's message."
-  details: "Before the answers stands what the program told of the action beside its title (permission-details.tsx): its own words, why it asks, the kind and tool, the server behind it, the files and hosts it names. A reason the programs are known to send is said in the page's words; any other is marked as the agent's own. What it did not send is not shown, and nothing there is Shadows' own judgement. Tested by `shows what the action is really about before the answers`."
   entries: "entry.tsx renders PermissionAsked through PermissionCard, PermissionAnswered with its body and by you, and held PermissionRefused with its reason; Planner's legacy mode hint remains for unstructured refusals."
-  tested_by: ["a lasting grant comes after the one-time answers, naming what it covers, under what it means", "says a known choice in its own words, and leaves an unknown one as it came beside what its kind does", "says how long each kind of lasting answer holds, by what the agent really does with it", "says which agent asks and since when", "only a live matching request offers option buttons and a click answers it", "an uncertain failed answer retries with the same command id", "the project event removes a request settled by another surface", "one answer stays in flight and every option is disabled until it settles", a_planner_permission_request_shows_its_card]
-
-waits_for_you:
-  owner: waits-for-you.tsx
-  rule: "Where work goes on without something that waits for the person, one line says it with the way to it: a conversation whose session answered `repository_settings: withheld`, and a task whose project carries unanswered settings or a setup script an agent wrote. Nothing stands there once the person refused them. A read that failed says so."
-  tested_by: waits-for-you.test.tsx
+  tested_by: ["only a live matching request offers option buttons and a click answers it", "an uncertain failed answer retries with the same command id", "the project event removes a request settled by another surface", "one answer stays in flight and every option is disabled until it settles", a_planner_permission_request_shows_its_card]
 
 question_cards:
-  owner: person-question-card.tsx
-  card: "PersonQuestionCard draws a PersonQuestion entry's question with one button per option, read through api/questions readQuestionCard; an unreadable card shows the entry's body."
-  answers: "A click posts answerQuestion with a retry-stable command id, one answer in flight; on success saveAnsweredQuestion writes the choice and the card shows 'You chose: <label>' with no buttons."
-  authority: "Buttons show only while the card has no choice; Core's COMMAND_CONFLICT (answered) or INVALID_COMMAND (another conversation's) closes them, and a card whose thread_id is not the entry's thread (a fork's copy) never offers them."
-  shadows: "A question whose card names a change is Shadows' own, about files where a mistake could do harm: Core stores it in English, and the card asks it in the page's language, with each file and why and its two answers in Core's order (keep it, make a plan for it). One whose card names a permission asks whether the agent may write in the person's own files this once: which files, why no copy will do, and when it ends."
-  tested_by: [renders_the_planners_options, a_click_answers_once, an_answered_question_has_no_buttons, a_forked_question_has_no_buttons, shadows_own_question_is_asked_in_the_language_of_the_page, a_permission_for_this_once_names_its_files_and_why_no_copy_will_do]
-
-project_changes:
-  owner: project-change.tsx
-  line: "ProjectChangeLine draws a ProjectChange entry's paths (and how many more there are) and its reason, or 'no reason given'; one whose card says by unknown says that nobody knows who changed them, never the agent. A note with written false is headed as what the agent said it would change, and is not said to be in the folder."
-  weight: "What Core weighed: one line for the tier, for a shared or guarded change each file with why, the deleted files marked, and how many files were weighed by their name only. A light change is told that nothing dangerous was found, never that it is safe. A card with no weight says none of it."
-  ask: "Only a shared change has a button, 'Make a plan for it', which puts the words in the message box and sends nothing; about a guarded one in the project's folder Shadows asks its own question."
-  apart: "A change left in the conversation's own work is said to be in a copy, with why where the person had chosen their own files. Under it OwnChangeActions (own-change.tsx) reads the work: its state, the rule that keeps it waiting, and 'Take it into my files', 'Open the review' and 'Not this'. A guarded one goes in from its review alone. Only the card of the result that waits, in the conversation the work belongs to, offers anything. A note that the turn's card tells is not drawn."
-  tested_by: [web/src/app/conversation/own-change.test.tsx, a_project_change_shows_its_reason, a_change_by_nobody_known_is_not_the_agents, a_light_change_asks_nothing_and_says_that_it_is_in_the_folder, a_change_the_agent_only_spoke_of_is_not_said_to_be_in_the_folder, a_dangerous_change_names_the_file_and_why, says_when_names_were_all_there_was_to_weigh, a_change_others_depend_on_offers_a_plan_and_sends_nothing]
+  owner: question-dock.tsx, person-question-card.tsx
+  open: "api/questions openQuestions says which questions wait, by the rule of Core's waiting list. The oldest stands above the message box (QuestionDock) and leaves the transcript until it is answered, so what the Planner says after it never pushes it away."
+  answers: "A click posts answerQuestion with a retry-stable command id, one answer in flight; saveAnsweredQuestion then writes the choice. Words typed in the box answer it too. Core's COMMAND_CONFLICT or INVALID_COMMAND takes the question out of the dock."
+  told: "PersonQuestionCard is the answered question's line, last in its turn: 'You chose: <label>', or the options it offered. An unreadable card shows the entry's body."
 
 shadows_notices:
   owner: notice-item.tsx
   notices: "noticeOf reads the author: Executor notices keep their attempt card; Shadows' notices carry none and are drawn under the sender name Shadows."
-  conflicts: "A notice card's optional conflict is drawn by ConflictNotice as a history copy (expected, observed, evidence, plain text) that says the Planner decides and nothing is needed, with one button, where the page has the message box, that names the conflict there and sends nothing; it has a link to the attempt's Report (#attempt-<id>); current stop and delivery are ConflictPanel's."
-  recheck: "noticeOf gives a Shadows notice its recheck card when readRecheckNotice reads one (recheck is null otherwise); NoticeItem draws it as RecheckNoticeItem: header Shadows · recheck after T{cause_task} (version {cause_version}), each failing task under its plan's title and version (planQuery of its workflow_id; the version alone until the plan is read, since a recheck covers every plan of the project) and linked to its own workflow_id and version, with its checks drawn by the task page's CheckRow with reported false (a recheck has no executor report, so no Reported line, note or Mismatch), ending Their done marks stand. A recheck whose failed list is empty is titled Project recheck: no check failed, never passed and never in the colour of success: the card does not say whether a check proved nothing, only Core's sentence does, the entry body drawn under it, in the page's language (core-words.ts)."
+  changes: "ProjectChangeLine draws a ProjectChange entry's paths and its reason, or 'no reason given'."
+  conflicts: "A notice card's optional conflict is drawn by ConflictNotice as a history copy (expected, observed, evidence, plain text, no controls) with a link to the attempt's Report (#attempt-<id>); current stop and delivery are ConflictPanel's."
+  recheck: "noticeOf gives a Shadows notice its recheck card when readRecheckNotice reads one (recheck is null otherwise); NoticeItem draws it as RecheckNoticeItem: header Shadows · recheck after T{cause_task} (version {cause_version}), each failing task under its plan's title and version (planQuery of its workflow_id; the version alone until the plan is read, since a recheck covers every plan of the project) and linked to its own workflow_id and version, with its checks drawn by the task page's CheckRow with reported false (a recheck has no executor report, so no Reported line, note or Mismatch), ending Their done marks stand. A recheck whose failed list is empty is drawn as a success card titled Project recheck passed, with the entry body under it when RecheckNoticeItem is given one."
   left_files: "An interrupted or stopped attempt's notice heads as attempt N interrupted or stopped by you (warning and muted tone), lists left_files in mono under Uncommitted files, says No uncommitted files for [] and Uncommitted files: unknown for null, then A new Start continues from these files; the Planner-facing body is never shown."
-  tested_by: [a_recheck_lists_each_failing_task_with_its_checks, a_recheck_row_has_no_reported_line, a_failing_task_names_its_plan_and_version, a_plan_not_yet_read_shows_its_version, a_failing_task_links_to_its_own_version, an_interrupted_notice_lists_the_files_it_left, a_stopped_notice_with_no_files_says_so, unknown_left_files_say_unknown, a_shadows_notice_names_shadows, conflict_notice_keeps_executor_attribution, ordinary_notices_still_render, a_recheck_in_which_nothing_failed_is_never_called_passed]
+  tested_by: [a_recheck_lists_each_failing_task_with_its_checks, a_recheck_row_has_no_reported_line, a_failing_task_names_its_plan_and_version, a_plan_not_yet_read_shows_its_version, a_failing_task_links_to_its_own_version, an_interrupted_notice_lists_the_files_it_left, a_stopped_notice_with_no_files_says_so, unknown_left_files_say_unknown, a_shadows_notice_names_shadows, a_project_change_shows_its_reason, conflict_notice_keeps_executor_attribution, ordinary_notices_still_render, an_all_passed_recheck_is_a_success_card_with_its_body]
 
 # ── shapes ───────────────────────────────────────────────────────────────────
 
@@ -284,9 +217,9 @@ shapes:
       message: string }"
   SendTo:
     # Where Send goes: an open thread's next turn, or a draft that makes the thread first.
-    values: "{ threadId: string } | { place: string; draft: (commandId, text, settings, images, changed) => Promise<string>;
+    values: "{ threadId: string } | { draft: (commandId, text, settings, images, changed) => Promise<string>;
       planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }"
-    # place names the draft its unsent words wait at. selectableModels enables catalog or provider models before a session exists.
+    # selectableModels enables catalog or provider models before a session exists.
   Shown:
     # What a harness operational label means to a person (`describeLabel`).
     icon: LucideIcon
@@ -388,31 +321,26 @@ components:
       JSX.Element"
     # Composes useSend, useStop, useImages and useSessionSettings with the prompt
     # and slash menu. Send waits for known and the session to hold the chosen model.
-    # While the box's own text is in flight the message box is read-only, never disabled,
-    # so it keeps focus and the person types again as soon as it settles. A message said in
-    # Talk leaves the box to the person: they type and add images while it is on its way, its
-    # success takes nothing they typed, and its words join the box only when it failed.
+    # While a send or queue is in flight the message box is read-only, never disabled,
+    # so it keeps focus and the person types again as soon as it settles.
   ComposerBar:
-    signature: "(props: { harnessLabel: string; session: SessionView; settings:
+    signature: "(props: { harness: string; harnessLabel: string; session: SessionView; settings:
       TurnSettings | null; onSettings: (next: TurnSettings) => void; changingModel: boolean;
       sessionless?: boolean; selectableModels?: boolean; directory: string | null | undefined;
-      note: string | null; lead?: ReactNode; ring?: ReactNode; opened?: 'model' | 'effort' | null;
-      onOpened?: (opened: 'model' | 'effort' | null) => void }) => JSX.Element"
-    # The row under the box: what the caller leads with (a draft's pickers), the folder, Model,
-    # Effort and the ring. Every setting menu is built from the session's choices. The effort
-    # menu is disabled until the session holds the chosen model.
-  ComposerTools:
-    signature: "(props: { harness: string; harnessLabel: string; session: SessionView; settings:
-      TurnSettings | null; onSettings: (next: TurnSettings) => void; changing: boolean;
-      onSlashCommands: () => void; onPlugins?: () => void; onPhotos: () => void; imageReason:
-      string | null; messageBox: RefObject<HTMLTextAreaElement | null> }) => JSX.Element"
-    # Inside the box: the Add menu and the Mode menu.
-  SettingMenu:
+      note: string | null; ring?:
+      ReactNode; opened?: 'model' | 'effort' | null; onOpened?: (opened: 'model' | 'effort' | null)
+      => void; onSlashCommands: () => void; onPlugins?: () => void;
+      onPhotos: () => void; imageReason: string | null;
+      messageBox: RefObject<HTMLTextAreaElement | null> }) => JSX.Element"
+    # The row under the box: Add, Mode, folder, Model, Effort and the ring. Every setting menu is
+    # built from the session's choices. The effort menu is disabled until the session
+    # holds the chosen model.
+  Setting:
     signature: "(props: { title: string; options: readonly Choice[]; value: string; onChange: (id:
-      string) => void; disabled?: boolean; describe?: (id: string) => string | null; quiet?: boolean;
-      joined?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) => JSX.Element"
+      string) => void; disabled?: boolean; describe?: (id: string) => string | null; open?: boolean;
+      onOpenChange?: (open: boolean) => void }) => JSX.Element"
     private: true
-    # Used by ComposerBar and ComposerTools. Disabled choices render with the session's reason; `describe` adds the mode line.
+    # Disabled choices render with the session's reason; `describe` adds the mode line.
   CliPicker:
     signature: "(props: { projectId: string; threadId: string; harness: string; label: string;
       locked: boolean }) => JSX.Element"
@@ -460,18 +388,15 @@ components:
     # a note when either was cut, "no text output" when the output is null, "Details are no
     # longer available" when `available` is false, a skeleton while it loads. A running call has
     # no detail. A step that ended well shows a check where a running one shows a spinner.
-    # A reading or editing step with a target offers to open the file beside the conversation, at
-    # the first line it changed or read; a place named in a command's output opens the same way.
     # The detail is held by tool-group.test.tsx, "a tool row's detail" and
     # a_row_with_no_source_to_read_from_does_not_open_and_reads_nothing.
     # `Messages` takes `toolSource` from its caller: the conversation its thread, the Run tab
     # of an executor its attempt, the deleted conversation none.
   ToolDiff:
-    signature: "(props: { diff: readonly DiffHunk[] | null; row?: (line: DrawnLine) => ReactNode }) => JSX.Element"
+    signature: "(props: { diff: readonly DiffHunk[] | null }) => JSX.Element"
     # Lines with old and new numbers (none when a hunk has no start), added on green and removed on
     # red; a gap row between hunks of one file, the path as a heading where it changes. `null`
-    # reads 'Diff too long to show'. `row` draws a line around its cells, for a page that puts
-    # something on it or beneath it.
+    # reads 'Diff too long to show'.
   TodoCard:
     signature: "(props: { items: readonly TodoItem[] }) => JSX.Element"
     # Heading 'Tasks · D of N done'; a check for completed (text muted and struck through), a spinner
@@ -501,11 +426,9 @@ components:
     # with a target) and Logs (failed or stopped steps with their error). Copy is `CopyButton`.
   ReplyText:
     signature: "(props: { text: string; live?: boolean }) => JSX.Element"
-    # Declared in entry.tsx as a lazy wrapper around reply-text.tsx's renderer. An inline code word
-    # that names a file of the project opens it at its line (reply-code.tsx), and a link to one of
-    # the app's pages opens in the app (page-links.ts, reply-link.tsx); every other link is Streamdown's.
+    # Declared in entry.tsx as a lazy wrapper around reply-text.tsx's renderer.
   PlanCard:
-    signature: "(props: { entry: ThreadEntry; projectId: string; decides: boolean; onPointAt: (plan: Plan, task:
+    signature: "(props: { entry: ThreadEntry; projectId: string; onPointAt: (plan: Plan, task:
       PlanTask) => void }) => JSX.Element"
     # A `PlanView` as a live graph of its version (pinned to it, never the next one).
   PlanHeading:
@@ -523,23 +446,10 @@ components:
     signature: "(props: { card: SubagentCard; onClose: () => void }) => JSX.Element"
   WaitingMessages:
     signature: "(props: { threadId: string; running: boolean }) => JSX.Element | null"
-    # Renders nothing when nothing waits. A notice of the person (notice.person) is their own
-    # message: edited, removed and sent as any other, with the way back under it.
+    # Renders nothing when nothing waits.
   MessageActions:
     signature: "(props: { text: string; forkPoint?: ForkPoint }) => JSX.Element"
     # Shown on hover and focus. Fork exists only where `forkPoint` was given.
-  PassOn:
-    signature: "(props: { reply: ThreadEntry; newest: boolean }) => JSX.Element | null"
-    # Under an AYLUL agent's reply, while the person lets that agent read a project
-    # (PassingAgent, set by conversation.tsx). Opens PassOnForm: the reply's words, which the
-    # person may change, a project out of the readable ones, and a conversation with its Planner
-    # or a new one. Before Send it names every other project that was read by the time the reply
-    # was written (drawn_on), and nothing can be sent while that is not known. The words are kept
-    # in this browser until they are sent; the same send again is one message.
-  PassedFrom:
-    signature: "(props: { card: ThreadEntry['card'] | undefined }) => JSX.Element | null"
-    # The way back, under a message of the person whose card is `passed_on`: a link for them, to
-    # the reply in the AYLUL conversation.
   ContextRing:
     signature: "(props: { usage: ContextFigures | null; limits: Limits | null }) => JSX.Element"
     # Opens at once from the figures held and makes no daemon request; the context line gets a usage bar only when Core gave figures; one muted line points to the /context slash command.
@@ -555,7 +465,6 @@ components:
     # Keys are the composer's. Pick uses mouse-down so the textarea keeps focus.
   StageChip:
     signature: "(props: { projectId: string }) => JSX.Element | null"
-    # Silent at `idea`: nothing of the vision is written, so there is no stage to go on from.
   StatusBadge:
     signature: "(props: { running: Turn | null; latest: Turn | null }) => JSX.Element | null"
     # Running (or Starting, or Stopping) while a turn runs; else how the latest ended.
@@ -566,12 +475,9 @@ components:
 
 hooks:
   useSend:
-    signature: "({ to: SendTo; threadId: string | null; running: Turn | null; unsent: UnsentMessage; keep: (words: string, attempt: Attempt | null) => void; imagesChanged: () => void; dropImages: (sent: PendingImage[]) => void; clearPrompt: (sent: { words: string; spoken: boolean }) => void; clearContinuedPlan: () => void; onStarted: (operationId: string) => void }) => { deliver: ({ text, settings, pointed, planId, images, words, spoken }: Message, withoutAnchor?: boolean) => Promise<'delivered' | 'failed'>; clearAttempt: () => void; sending: boolean; inFlight: boolean; boxInFlight: boolean; error: Error | null; anchorRecovery: 'set' | 'clear' | null }"
+    signature: "({ to: SendTo; threadId: string | null; running: Turn | null; initialAttempt?: Attempt | null; imagesChanged: () => void; dropImages: (sent: PendingImage[]) => void; clearPrompt: () => void; clearContinuedPlan: () => void; onStarted: (operationId: string) => void }) => { deliver: ({ text, settings, pointed, planId, images }: Omit<Send, 'commandId'>, withoutAnchor?: boolean) => void; clearAttempt: () => void; sending: boolean; inFlight: boolean; error: Error | null; anchorRecovery: 'set' | 'clear' | null }"
     # Owns the pending attempt, send/queue mutations and their choice. deliver takes
     # the message values; it reads neither prompt state nor the slash menu.
-    # Its promise settles once Core has the message or it is known not to, and never rejects.
-    # The box and words said aloud keep separate attempts. Spoken words reuse theirs only while
-    # they wait in the box (`unsent.waiting`), said again or sent from there unchanged.
     # clearAttempt is stable so the composer, images and settings share one reset.
     # Thread delivery awaits uploads, then companion targeting, then start/queue.
     # Draft delivery calls to.draft. Unchanged retries reuse the command; conflict
@@ -579,11 +485,10 @@ hooks:
     # Send success drops sent images, resets the attempt, clears continued plan and
     # prompt, then calls onStarted. Queue success drops images, clears prompt and
     # attempt, then refreshes the queue. The pointed task remains until dismissed or replaced.
-    # inFlight is computed once for the composer controls, boxInFlight for the box and image intake;
+    # inFlight is computed once for image intake and the composer controls;
     # sending preserves the settings hook's busy input independently of queuing.
     # A thread send first settles a carried anchor recovery (see planning_anchor.recovery);
-    # inFlight also holds while any anchor write for the thread is pending, or a send or queue
-    # started here before the person left and came back.
+    # inFlight also holds while any anchor write for the thread is pending.
   useStop:
     signature: "(running: Turn | null) => { stop: (operationId: string) => void; isPending: boolean; error: Error | null; label: 'Stop' | 'Stopping…' | 'Stop again' }"
     # Owns the stop mutation. Stopping persists until running clears; a failed stop
@@ -595,8 +500,6 @@ hooks:
     # switching holds Send and the menus while any settings mutation is pending.
     # changed drops the pending send identity; resetError clears only the effort error
     # when submitting, preserving mode-error precedence. Busy defers model/effort writes.
-    # One choice of a model is one PUT; a failed one is asked again when picked again. A move
-    # made elsewhere while nothing runs is followed, so two pages never undo each other.
   useConversation:
     signature: "(threadId: string, onShowHere?: (show: PlanShowFrame) => void, projectId?: string) => ConversationView"
     # Mount once per thread. Folds the stream into the turn and reply reducers, the
@@ -625,11 +528,7 @@ hooks:
     # Alone chooses scroll targets: pinned within 47 px of the end, detached from 48; follows an appended
     # row only while pinned; holds the first visible row across a prepend; loads older or newer within
     # 160 px of an edge (never from a layout with no size); lands a #entry-N link on its row, opening
-    # the folded box that holds it and reading the window around it when it is not loaded. A
-    # #permission-<request id> link lands on the PermissionAsked entry that carries the request, looking
-    # behind the head for at most four ranges, and puts the keyboard on its card as soon as the row is
-    # drawn (a list that fits its view never settles a scroll). It does so only while nothing else holds
-    # the focus and the person has not pressed, typed, touched or wheeled since the link. `jump`
+    # the folded box that holds it and reading the window around it when it is not loaded. `jump`
     # returns to the head (reading it first from an old window) and animates 260 ms with
     # 1-(1-p)^3 toward the end as it is on each frame; wheel, touch, pointer on the scroller or a key
     # in it, a new link, another jump or leaving end it, and the reader's position then stays.
@@ -731,10 +630,6 @@ pure:
   liveSteps:
     signature: "(frames: readonly ToolFrame[], entries: readonly ThreadEntry[], op: string, ended?: boolean) => ToolStep[]"
     # A frame whose call an entry already holds is dropped: the entry is final.
-  withAsked:
-    signature: "(live: readonly ToolStep[], asked: readonly string[]) => readonly ToolStep[]"
-    # Core's waiting list names no call id, only the title the call was asked under. An unnamed
-    # request is the only open call's; with several open, none is marked.
   groupSummary:
     signature: "(steps: readonly ToolStep[]) => string"
     # 'Read 3 files, ran 2 commands, edited a file +36': kinds in order of first appearance.
@@ -803,12 +698,12 @@ obligations:
       own notice as "Shadows", never as an executor. The
       Planner's own text is never inside a box: it is drawn in its place in the turn's order, and
       each piece of it ends the run of notices and tools before it, so a turn with text between
-      tool calls draws one box per run. The prompt stays above; a card the person acts on, and a notice
-      that reports a contract conflict, stays visible, under the box of the run it came in. Only the last box of a running turn is open
+      tool calls draws one box per run. The prompt stays above; a card the person acts on stays
+      visible, under the box of the run it came in. Only the last box of a running turn is open
       by itself; the person's click overrides. A message the person steers in mid-turn stays
       where it was sent: the activity before it has ended, and the turn goes on below it. AYLUL
       conversations draw no box.
-    tested_by: [a_finished_turn_folds_its_notice_and_tools_and_keeps_its_final_answer, the_planner_text_between_tools_stays_outside_and_splits_the_box, only_the_last_box_of_a_running_turn_is_live, a_turn_with_no_activity_has_no_box, a_proposal_card_stays_outside_the_box, a_reported_conflict_is_never_folded_away, the_person_prompt_stays_above_the_box, a_message_steered_in_mid_turn_stays_where_it_was_sent, a_finished_turn_shows_one_summary_line_and_opens_on_click, a_shadows_notice_is_named_shadows_in_the_summary, a_running_turn_is_open_and_folds_when_it_ends]
+    tested_by: [a_finished_turn_folds_its_notice_and_tools_and_keeps_its_final_answer, the_planner_text_between_tools_stays_outside_and_splits_the_box, only_the_last_box_of_a_running_turn_is_live, a_turn_with_no_activity_has_no_box, a_proposal_card_stays_outside_the_box, the_person_prompt_stays_above_the_box, a_message_steered_in_mid_turn_stays_where_it_was_sent, a_finished_turn_shows_one_summary_line_and_opens_on_click, a_shadows_notice_is_named_shadows_in_the_summary, a_running_turn_is_open_and_folds_when_it_ends]
 
   - rule: >
       An entry whose author is an Executor draws as a notice item of the turn's activity, never
@@ -1127,12 +1022,10 @@ obligations:
     tested_by: "shows the project stage in the conversation header"
 
   - rule: >
-      Enter, or the button in Send's place, queues a message while a turn runs, and a line under the
-      box says so. Stop stands apart, never where Send was. A waiting message offers Send now, Edit
-      and Remove, and each reaches the daemon. Edit reads its pictures, takes it out of the queue,
-      then puts it in the message box under what is there; it stays waiting when either failed. An executor's notice waits as a notice line (its title from
+      Enter queues a message while a turn runs. A waiting message offers Send now and Remove,
+      and each reaches the daemon. An executor's notice waits as a notice line (its title from
       the card and "Waiting for the Planner", never its prompt), with Send now and no Remove.
-    tested_by: ["queues on Enter while a turn runs, and offers Send now and Remove", a_waiting_notice_is_not_drawn_as_the_persons_message, "a visible button adds the words for the next step, once, and names its key", "Stop stands apart, never in the last place, where Send was", "comes back into the box to be edited, under what is there, and waits no more", "stays where it is when Core did not give it back", "brings its pictures back too, and stays when one cannot be read"]
+    tested_by: ["queues on Enter while a turn runs, and offers Send now and Remove", a_waiting_notice_is_not_drawn_as_the_persons_message]
 
   - rule: >
       Stop is shown while a turn runs and reads Stopping once a stop is asked for. A stop the
@@ -1143,20 +1036,12 @@ obligations:
 
   - rule: >
       The status badge reads Running while a turn runs, then Completed, Failed, Stopped or
-      Interrupted for the latest turn. When Core says the turn stopped because the agent is signed
-      out, at a usage limit or cut by a restart, the badge names that instead.
+      Interrupted for the latest turn.
     tested_by:
       - "shows Running and a Stop that reaches the daemon, until the turn ends"
-      - "signed out: says so and how to sign in, with the original text folded beside it"
-      - "a restart that cut the turn is not called a failure"
     note: >
       Only Running and Stopped are asserted, through the body text. Starting, Stopping and
       Failed, Completed and Interrupted badge text is not tested.
-
-  - rule: >
-      A reply that a sudden stop of Shadows cut (its card has cut_at) says so under its words, for
-      as long as it stands in the conversation.
-    tested_by: ["a reply that a sudden stop cut says so where its words end, also once others followed"]
 
   - rule: >
       Fork is offered only on the last shown message of an idle thread, never while a turn
@@ -1298,7 +1183,7 @@ obligations:
     tested_by: "gives every block its own direction, and code left to right"
 
   - rule: >
-      A stage chip shows nothing while the stage is pending, failed or `idea`.
+      A stage chip shows nothing while the stage is pending or failed.
     tested_by: none
 
   - rule: >
@@ -1341,7 +1226,7 @@ agreements:
     holds: true
     why: >
       The draft's catch builds its attempt from the same text, settings, plan and stable image keys; the thread
-      page's composer puts `carried.attempt` in its unsent message, which useSend reads.
+      page's composer passes `carried.attempt` to useSend as `initialAttempt`.
     tested_by: "carries the selected plan and command into a failed first-send retry"
 
   - between: [useFirstSend, useSession]
@@ -1407,11 +1292,6 @@ gaps:
       The regex takes the first digits after the family as the major version. A dated model id
       such as "claude-opus-4-20250514" reads "Opus 4.20250514". "claude-3-5-sonnet" reads
       "Claude 3.5", which drops the family.
-
-  - at: WaitingMessages
-    gap: >
-      Edit puts the words in the box only once Core answered. When that answer is lost after Core
-      took the message out of the queue, the words are in neither place.
 
   - at: WaitingMessages
     gap: >
@@ -1714,7 +1594,7 @@ tests:
   - name: "a replayed PlanView entry does not open the side panel"
     checks: "A replayed PlanShown (side) opens no panel."
   - name: "plan tool lines read as sentences"
-    checks: "Shadows tool names become sentences; plan_show adds no line; PlanApproved line shows, drawn from the plan it names and who approved it (plan-approved-line.tsx)."
+    checks: "Shadows tool names become sentences; plan_show adds no line; PlanApproved line shows."
   - name: "a turn that ends with a plan card can still be forked, from its real last entry"
     checks: "Fork sits on the card and forks from the plan_show tool entry a1."
   - name: "a conversation with a plan card holds one stream for its thread"
@@ -1747,8 +1627,6 @@ tests:
       A draft in the assistant project lists AYLUL alone; a draft in an ordinary project
       lists Claude Code and not AYLUL.
   # stage-chip.test.tsx
-  - name: "says nothing of a project where nothing was begun"
-    checks: A project at `idea` shows no stage line.
   - name: "stage_chip_hidden_in_the_assistant_project"
     checks: >
       A normal project's header shows its stage; the assistant project's shows no stage
@@ -1831,10 +1709,9 @@ codex_in_conversation:
   no_hint: "The refusal row names an unattended mode only when the harness policy has one; Codex lists none."
   tested_by: ["says why Codex cannot be picked in the words Core gave", "keeps the pick through the first send: the thread is created on Codex with Core’s only mode", "shows the session Core opened: its models, its mode and its images refused", "takes the efforts of the model it switched to from the refreshed session", "locks the CLI once a turn has run", "offers no Auto hint on a refused call: Codex has no unattended mode", "shows the last request Core reported, not a running total", "a Codex conversation shows no background tasks it never reported", "draws a streamed reply and its tool call once when the durable entries arrive"]
 
-agent_reply_cards: Executor-authored question replies render as Reply from task agent or No reply from task agent, with the original question and plain reply or failure reason; one that the person's own Stop left without a reply says so in the page's words. Waiting messages use the same title; copy uses the reply or reason. Malformed cards keep the body fallback.
+agent_reply_cards: Executor-authored question replies render as Reply from task agent or No reply from task agent, with the original question and plain reply or failure reason. Waiting messages use the same title; copy uses the reply or reason. Malformed cards keep the body fallback.
 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
-plan_decision: "plan-decision.tsx, on the last PlanView card of an Active Draft version (decidingCards), never in a read-only or a cut-off window. It names what each task writes and how many checks it has, and the tasks that name none; Core does not say before approval which acceptance items no check proves. Approve and what must be settled first are app/workflows' own (usePlanApproval, ApprovalNeeds). Send back is a message: Core has no route for it, the plan stays a draft, and the words go as the person's next message naming the plan, its version and revision, kept on the card until they arrive."
-decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action. Its reason: proposal_approval.reason in app/design/contract.yaml."
+decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action."
 
-executor_stop: The side panel's Executors confirm Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.
+executor_stop: The dock confirms Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.

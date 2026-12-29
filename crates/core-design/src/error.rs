@@ -21,9 +21,6 @@ pub enum DesignError {
     InvalidElement(String),
     #[error("{0}")]
     ElementStale(String),
-    /// Nothing was stored, since the text may hold the saved value that cannot be read.
-    #[error(transparent)]
-    Secrets(#[from] core_secrets::SecretsError),
     #[error(transparent)]
     Grants(#[from] core_grants::GrantsError),
     #[error(transparent)]

@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { entryOfKind } from '@/test/contract-fixtures'
+import { agentEntry, entryOfKind, userEntry } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp, type Answer } from '@/test/test-app'
 
 const card = (chosen: number | null, threadId?: string) => ({
@@ -29,7 +29,11 @@ it('renders_the_planners_options', async () => {
 })
 
 it('a_click_answers_once', async () => {
-  const a = await open(asked(), { [answerRoute]: () => Response.json({ id: 'm1' }, { status: 202 }) })
+  let chosen: number | null = null
+  const a = await open(asked(), {
+    'GET /api/threads/t1/entries': () => Response.json([asked(chosen)]),
+    [answerRoute]: () => { chosen = 1; return Response.json({ id: 'm1' }, { status: 202 }) },
+  })
   act(() => { a.button('Postgres')!.click(); a.button('Postgres')!.click() })
   await until(() => a.button('Postgres') === undefined && a.text().includes('You chose: Postgres'))
   expect(a.calls.filter(call => call === answerRoute)).toHaveLength(1)
@@ -47,43 +51,6 @@ it('an_answered_question_has_no_buttons', async () => {
   await until(() => conflicted.calls.includes(answerRoute) && conflicted.button('Postgres') === undefined)
 })
 
-it('shadows_own_question_is_asked_in_the_language_of_the_page', async () => {
-  const change = { files: [{ path: 'src/login.ts', rules: ['access'] }], more: 0 }
-  const entry = { ...asked(), card: {
-    ...card(null, 't1'), question: 'A mistake in this change could do harm: src/login.ts. Keep it?',
-    options: [{ label: 'Keep it' }, { label: 'Make a plan for it' }], change,
-  } }
-  const person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null } as const
-  app = await startApp('/projects/p1/threads/t1', { ...answers({ person }), 'GET /api/threads/t1/entries': [entry],
-    [answerRoute]: () => Response.json({ id: 'm1' }, { status: 202 }) }, person)
-  const a = app
-  await until(() => a.button('أبقِه') !== undefined)
-  expect(a.text()).toContain('src/login.ts')
-  expect(a.text()).toContain('يحدّد من يدخل')
-  expect(a.text()).not.toContain('Keep it')
-  act(() => a.button('أبقِه')!.click())
-  await until(() => a.bodies.some(body => (body as { option?: number } | null)?.option === 0))
-  await until(() => a.button('أبقِه') === undefined)
-})
-
-it('a_permission_for_this_once_names_its_files_and_why_no_copy_will_do', async () => {
-  const permission = { paths: ['src/orders.ts'], why: { kind: 'unsaved', files: ['src/orders.ts'] } }
-  const entry = { ...asked(), card: {
-    ...card(null, 't1'), question: 'May the agent write in your own files this once?',
-    options: [{ label: 'Write in my files this once' }, { label: 'I committed them' }], permission,
-  } }
-  const person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null } as const
-  const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ person }), 'GET /api/threads/t1/entries': [entry],
-    [answerRoute]: () => Response.json({ id: 'm1' }, { status: 202 }) }, person)
-  await until(() => a.button('ثبّتُّها في Git') !== undefined)
-  expect(a.text()).toContain('src/orders.ts')
-  expect(a.text()).toContain('تغييراتك التي لم تُثبَّت')
-  expect(a.text()).not.toContain('Write in my files')
-  act(() => a.button('ثبّتُّها في Git')!.click())
-  await until(() => a.bodies.some(body => (body as { option?: number } | null)?.option === 1))
-  await until(() => a.button('اكتب في ملفاتي هذه المرة') === undefined)
-})
-
 it('a_forked_question_has_no_buttons', async () => {
   const a = await open(asked(null, 't0'))
   expect(a.button('SQLite')).toBeUndefined()
@@ -96,4 +63,21 @@ it('a_forked_question_has_no_buttons', async () => {
   act(() => unnamed.button('SQLite')!.click())
   await until(() => unnamed.calls.includes(answerRoute) && unnamed.button('SQLite') === undefined)
   expect(unnamed.text()).toContain('Postgres')
+})
+
+it('a_question_stays_beside_the_message_box_until_the_person_answers', async () => {
+  const dock = (a: TestApp) => a.button('SQLite')
+  const long = { ...agentEntry('a1', 'A long explanation'), ordinal: 2 }
+  const a = await open(asked(), { 'GET /api/threads/t1/entries': [{ ...asked(), ordinal: 1 }, long] })
+  await until(() => a.text().includes('A long explanation'))
+  expect(a.text().indexOf('Which database?')).toBeGreaterThan(a.text().indexOf('A long explanation'))
+  expect(a.text().split('Which database?')).toHaveLength(2)
+  // Answered in the person's own words, it is only a line of the conversation.
+  const typed = await open(asked(), { 'GET /api/threads/t1/entries': [{ ...asked(), ordinal: 1 }, long, { ...userEntry('u1', 'Use files'), ordinal: 3 }] })
+  await until(() => typed.text().includes('Use files'))
+  expect(dock(typed)).toBeUndefined()
+  // A click on one question leaves the next one asking.
+  const first = { ...asked(1), id: 'q0', ordinal: 1, card: { ...card(1, 't1'), question_id: 'q0', question: 'Which cache?' } }
+  const next = await open(asked(), { 'GET /api/threads/t1/entries': [first, { ...asked(), ordinal: 2 }, { ...userEntry('u1', 'Answer to "Which cache?": Postgres'), ordinal: 3 }] })
+  await until(() => dock(next) !== undefined)
 })

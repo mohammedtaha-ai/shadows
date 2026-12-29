@@ -14,7 +14,6 @@ mod attachment;
 mod error;
 mod model;
 mod page;
-mod said;
 pub use model::{EntryPage, EntryWindow};
 mod store;
 #[cfg(feature = "test-support")]
@@ -27,10 +26,9 @@ use shadows_agent::policy;
 
 pub use attachment::{Attachment, AttachmentId, AttachmentRef, MAX_IMAGE_BYTES};
 pub use model::{
-    DesignOfferId, DesignOrigin, DesignScreenRef, DesignSessionOffer, DesignTaskRef, EntryRef,
-    NewThreadEntry, OfferedScreen, OperationRef, PlanningThread, Said, SaidBy, SaidHit, SaidMark,
-    ScreenScope, TaskRef, ThreadBrief, ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId,
-    ThreadKind, TurnContext, WorkflowRef,
+    CallSpeaker, DesignOfferId, DesignOrigin, DesignScreenRef, DesignSessionOffer, DesignTaskRef,
+    EntryRef, NewThreadEntry, OfferedScreen, OperationRef, PlanningThread, ScreenScope, TaskRef,
+    ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, TurnContext, WorkflowRef,
 };
 
 use core_db::{CommandContext, Storage};
@@ -114,13 +112,5 @@ impl Threads {
         thread: &ThreadId,
     ) -> Result<Option<String>, ThreadsError> {
         Ok(self.store.harness_session_id(thread).await?)
-    }
-    /// Records the session once; a racing first completion cannot replace it.
-    pub async fn record_harness_session(
-        &self,
-        thread: &ThreadId,
-        session: &str,
-    ) -> Result<bool, ThreadsError> {
-        Ok(self.store.record_harness_session(thread, session).await?)
     }
 }

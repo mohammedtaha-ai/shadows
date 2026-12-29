@@ -267,8 +267,6 @@ impl Fixture {
             )
             .await;
         seed.unwrap();
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         self.core
             .runs()
             .start(command.into(), &self.workflow, 1, task)
@@ -364,7 +362,6 @@ impl Fixture {
                 &sha,
                 "Changed lib/a.rs.".into(),
                 vec![],
-                Some(vec![]),
             )
             .await
             .unwrap();

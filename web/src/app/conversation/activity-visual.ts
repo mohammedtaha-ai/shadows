@@ -1,6 +1,7 @@
 // One job: which NYLRA state the open conversation is in, from the facts it already
 // holds. Core's statuses are read as they come; nothing here decides a status.
 
+import { tr } from '@/i18n'
 import type { WaitingPermission } from '@/api/permissions'
 import type { ThreadEntry } from '@/api/threads'
 import type { ActivityState } from '../activity-mark'
@@ -27,12 +28,12 @@ export interface ActivityFacts {
 
 /** What the hidden live region says when the state changes, once per change. */
 export const ACTIVITY_TEXT: Record<ActivityState, string> = {
-  thinking: 'Thinking',
-  tool: 'Running a tool',
-  writing: 'Writing the reply',
-  waiting: 'Waiting for your approval',
-  completed: 'Completed',
-  error: 'Failed',
+  thinking: tr('conversation.thinking'),
+  tool: tr('conversation.runningATool'),
+  writing: tr('conversation.writingTheReply'),
+  waiting: tr('conversation.waitingForYourApproval'),
+  completed: tr('conversation.completed'),
+  error: tr('conversation.failed'),
   idle: '',
 }
 
@@ -42,8 +43,6 @@ export interface ActivityVisual {
   operationId: string | null
   /** The transcript shows the mark: while a turn works, and once for its ending. */
   showTail: boolean
-  /** What the running turn asked the person to allow and still waits for, by title. */
-  asked?: readonly string[]
 }
 
 /** The request a permission card stands for, when it is still waiting in this thread. */
@@ -57,13 +56,6 @@ export function matchingPermission(entry: ThreadEntry, waiting: readonly Waiting
 export function asksForTurn(entry: ThreadEntry, running: Turn | null): boolean {
   return entry.kind === 'PermissionAsked' && running !== null
     && (entry.operation_id === null || entry.operation_id === running.id)
-}
-
-/** What the running turn asked for and no entry has settled yet, by title, in a thread nobody answers from here. */
-export function askedIn(entries: readonly ThreadEntry[], running: Turn | null): readonly string[] {
-  const settled = new Set(entries.flatMap(entry =>
-    entry.kind === 'PermissionAnswered' || entry.kind === 'PermissionRefused' ? [entry.card?.request_id] : []))
-  return entries.filter(entry => asksForTurn(entry, running) && !settled.has(entry.card?.request_id)).map(entry => entry.body)
 }
 
 export function activityOf(facts: ActivityFacts): ActivityState {

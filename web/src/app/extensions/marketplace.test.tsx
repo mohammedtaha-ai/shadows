@@ -19,8 +19,6 @@ const row = (name: string, over: Partial<NativeItem> = {}): NativeItem => ({
 const page = (cli: 'codex' | 'claude-code', items: NativeItem[], over: Partial<NativePage> = {}): NativePage => ({
   cli, profile_id: `${cli}-profile`, profile_label: `${cli} profile`, snapshot: 's1', items, marketplaces: [], stale: false, status: 'ready', ...over,
 })
-const labels = () => [...document.querySelectorAll('#app-sidebar a, #app-sidebar button')]
-  .map(el => el.textContent?.trim() ?? '').filter(text => text !== '')
 
 it('late_codex_page_cannot_replace_claude', async () => {
   let releaseCodex!: (response: Response) => void
@@ -47,8 +45,6 @@ it('late_codex_page_cannot_replace_claude', async () => {
   await until(() => view.text().includes('Claude result'))
   await act(async () => releaseCodex(Response.json(page('codex', [row('Late Codex row')]))))
 
-  expect(labels()).toContain('Plugins')
-  expect(view.button('Account menu')).toBeDefined()
   expect(view.text()).toContain('Claude result')
   expect(view.text()).toContain('Installed')
   expect(view.text()).not.toContain('Late Codex row')
@@ -65,16 +61,6 @@ it('a timed out provider explains itself and leaves the other usable', async () 
   expect(view.button('Retry')).toBeDefined()
   act(() => view.button('Claude Code')!.click())
   await until(() => view.text().includes('Works'))
-})
-
-it('explains how to restore a missing CLI in Arabic', async () => {
-  const person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null } as const
-  const table = answers({ person })
-  const reason = 'Check the configured CLI and refresh.'
-  table['GET /api/extensions/native/codex'] = page('codex', [], { status: 'unavailable', reason })
-  const view = app = await startApp('/extensions?cli=codex', table, person)
-  await until(() => view.text().includes('تحقّق من إعداد برنامج سطر الأوامر ثم حدّث القائمة.'))
-  expect(view.text()).not.toContain(reason)
 })
 
 it('a retry or a refresh in flight shows that Core is reading', async () => {
@@ -228,11 +214,7 @@ it('a search result shows what Core says of its reach, and two rows of one name 
   expect(view.text()).toContain('1.2K installs · github · acme')
   act(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(tab => tab.textContent?.startsWith('Installed'))!.click())
   await until(() => view.text().includes('solo'))
-  const labels = [...document.querySelectorAll('[data-row-key]')].map(rowEl => rowEl.textContent ?? '')
-  expect(labels.find(text => text.includes('typescript-lsp') && text.includes('User'))).toBeDefined()
-  expect(labels.find(text => text.includes('typescript-lsp') && text.includes('Project'))).toBeDefined()
-  expect(labels.find(text => text.includes('solo'))).not.toContain('User')
-})
+  })
 
 it('search rows of one name from different marketplaces show their source, never a scope', async () => {
   const table = answers()

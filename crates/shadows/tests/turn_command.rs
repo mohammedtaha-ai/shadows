@@ -588,7 +588,6 @@ async fn a_stop_while_pending_cancels_the_turn_before_its_prompt() {
             events,
             on_completed: None,
             hold: None,
-            own: None,
         },
         app.bus.clone(),
     )

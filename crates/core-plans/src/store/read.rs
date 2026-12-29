@@ -7,6 +7,7 @@ use super::PlansStore;
 use sqlx::SqliteConnection;
 
 use super::task::TaskRows;
+use crate::layers::Layers;
 use crate::model::{
     EditOutcome, LastEdit, Plan, PlanId, PlanListing, PlanState, WorkflowId, WorkflowState,
     WrittenBy,
@@ -287,15 +288,7 @@ impl ReadRows {
                 .fetch_optional(&mut *conn)
                 .await?;
         let project_id = ProjectId::from_recorded(project);
-        let last_edit = ReadRows::edits_of(conn, &project_id, id)
-            .await?
-            .into_iter()
-            .max_by_key(|e| e.revision)
-            .map(|e| LastEdit {
-                revision: e.revision,
-                summary: e.summary,
-                changed_tasks: e.changed_tasks,
-            });
+        let last_edit = ReadRows::last_edit(conn, &project_id, id).await?;
         let mut plan = Plan {
             delivery: None,
             splits: Vec::new(),
@@ -328,8 +321,6 @@ impl ReadRows {
             tasks: TaskRows::tasks_of(conn, id).await?,
             links: TaskRows::links_of(conn, id).await?,
             blockers: Vec::new(),
-            unproven: Vec::new(),
-            tiers: Vec::new(),
             linked_tasks: Vec::new(),
             bindings: super::bindings::BindingsRows::load(conn, id).await?,
             last_edit,
@@ -337,13 +328,14 @@ impl ReadRows {
             created_at,
         };
         ReadRows::lay_splits(conn, &mut plan).await?;
-        ReadRows::lay_tiers(conn, &mut plan).await?;
         if plan.state == WorkflowState::Draft {
-            let content = plan.content();
-            plan.blockers = Rules::approval_problems(&content);
-            plan.unproven = Rules::unproven(&content, &plan.tiers);
+            plan.blockers = Rules::approval_problems(&plan.content());
             plan.blockers
                 .extend(super::graph::GraphRows::blockers(conn, &plan, origin, external).await?);
+            let content = plan.content();
+            if let Some(layers) = Layers::read(conn, &plan.project_id, &content).await? {
+                plan.blockers.extend(layers.blockers(&content));
+            }
         }
         Ok(plan)
     }
@@ -395,19 +387,43 @@ impl ReadRows {
     ) -> Result<Vec<EditOutcome>, StorageError> {
         let payloads: Vec<String> = sqlx::query_scalar(
             "SELECT payload_json FROM durable_event
-          WHERE project_id = ? AND kind = 'WorkflowEdited' ORDER BY seq",
+          WHERE project_id = ? AND kind = 'WorkflowEdited'
+            AND json_extract(payload_json, '$.workflow_id') = ? ORDER BY seq",
         )
         .bind(project.as_str())
+        .bind(workflow.as_str())
         .fetch_all(&mut *conn)
         .await?;
-        let mut edits = Vec::new();
-        for payload in payloads {
-            let edit: EditOutcome = serde_json::from_str(&payload)?;
-            if &edit.workflow_id == workflow {
-                edits.push(edit);
-            }
-        }
-        Ok(edits)
+        (payloads.iter())
+            .map(|payload| Ok(serde_json::from_str(payload)?))
+            .collect()
+    }
+
+    /// The edit that made the newest revision of `workflow`.
+    async fn last_edit(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        workflow: &WorkflowId,
+    ) -> Result<Option<LastEdit>, StorageError> {
+        let payload: Option<String> = sqlx::query_scalar(
+            "SELECT payload_json FROM durable_event
+          WHERE project_id = ? AND kind = 'WorkflowEdited'
+            AND json_extract(payload_json, '$.workflow_id') = ?
+          ORDER BY json_extract(payload_json, '$.revision') DESC, seq DESC LIMIT 1",
+        )
+        .bind(project.as_str())
+        .bind(workflow.as_str())
+        .fetch_optional(&mut *conn)
+        .await?;
+        let Some(payload) = payload else {
+            return Ok(None);
+        };
+        let edit: EditOutcome = serde_json::from_str(&payload)?;
+        Ok(Some(LastEdit {
+            revision: edit.revision,
+            summary: edit.summary,
+            changed_tasks: edit.changed_tasks,
+        }))
     }
 }
 
@@ -440,6 +456,22 @@ impl crate::Plans {
         let mut plan = ReadRows::load_plan(conn, workflow, None).await?;
         plan.linked_tasks = super::linked::LinkedRows::read(conn, &plan, None).await?;
         Ok(plan)
+    }
+
+    /// The project a plan version is of.
+    pub async fn project_of_in(
+        conn: &mut SqliteConnection,
+        workflow: &WorkflowId,
+    ) -> Result<ProjectId, StorageError> {
+        let project: Option<String> = sqlx::query_scalar(
+            "SELECT p.project_id FROM workflow w JOIN plan p ON p.id=w.plan_id WHERE w.id=?",
+        )
+        .bind(workflow.as_str())
+        .fetch_optional(conn)
+        .await?;
+        project
+            .map(ProjectId::from_recorded)
+            .ok_or(StorageError::NotFound("workflow"))
     }
 
     /// Membership of a workflow in the project, inside the caller's snapshot.

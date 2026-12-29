@@ -98,6 +98,14 @@ async fn call(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (St
     (status, value)
 }
 
+/// The project's own folder, the same for every repeat of a command: a turn reads the
+/// whole of it, so never the machine's shared one.
+fn folder() -> std::path::PathBuf {
+    let folder = std::env::temp_dir().join("shadows-protocol-tests");
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
 async fn create_project(app: &Router, command_id: &str, name: &str) -> (StatusCode, Value) {
     call(
         app,
@@ -105,7 +113,7 @@ async fn create_project(app: &Router, command_id: &str, name: &str) -> (StatusCo
         "/api/projects",
         Some(json!({
             "command_id": command_id, "slug": "demo", "name": name,
-            "directory": std::env::temp_dir(),
+            "directory": folder(),
         })),
     )
     .await

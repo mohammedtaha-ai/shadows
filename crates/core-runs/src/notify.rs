@@ -5,10 +5,9 @@
 //! through `Turns::queue_notice` in the executor's name, with its card (an
 //! `AttemptNotice`) and the settings of that conversation's last turn:
 //! a busy Planner hears it when its turn ends, an idle one at once, and a
-//! restart does not lose it. That the person stopped an attempt starts no
-//! turn: the Planner hears it in the next one it has. Its command id names the
-//! attempt, so a repeat is a replay. A notice that cannot be sent never fails
-//! the attempt; the caller logs it.
+//! restart does not lose it. Its command id names the attempt, so a repeat is
+//! a replay. A notice that cannot be sent never fails the attempt; the caller
+//! logs it.
 //!
 //! Every notice is resolved once, saved before its first enqueue, and every
 //! retry sends that same payload: changed Planner settings or a later attempt
@@ -19,7 +18,6 @@
 //! A version an external agent wrote gets no thread notice: its report is kept for that
 //! author (`author.rs`), with the body built here.
 use crate::amend::ADDITIONS;
-use crate::checks::CONTRACT_CHECK;
 use crate::model::{Attempt, AttemptNotice, AttemptState, ConflictDelivery, TaskConflict};
 use crate::{CheckResult, Runs, RunsError};
 use core_plans::{Plan, WrittenBy};
@@ -42,9 +40,6 @@ pub(crate) struct NoticeIntent {
     pub(crate) mode: String,
     pub(crate) effort: Option<String>,
     pub(crate) card: serde_json::Value,
-    /// It starts no turn: the Planner's next one tells it.
-    #[serde(default)]
-    pub(crate) waits: bool,
 }
 
 impl NoticeIntent {
@@ -72,8 +67,6 @@ impl NoticeIntent {
         let notice = Notice {
             executor,
             card: self.card,
-            waits: self.waits,
-            person: false,
         };
         (self.planner, turn, notice)
     }
@@ -86,35 +79,22 @@ impl Runs {
     /// An attempt of a version an external agent wrote keeps its report for that author
     /// instead.
     pub(crate) async fn notify(&self, attempt: &Attempt) -> Result<(), RunsError> {
-        self.notify_as(attempt, false).await
-    }
-
-    /// `notify`, where a conflict's notice `waits` for the Planner's next turn when the person
-    /// stopped the task before it could be delivered.
-    async fn notify_as(&self, attempt: &Attempt, waits: bool) -> Result<(), RunsError> {
         let intent = self.inner.store.notice_intent(&attempt.id).await?;
         if let Some((plan, grant)) = self.external_author(attempt).await? {
             return (self.keep_for_author(attempt, &plan, &grant, intent.is_some())).await;
         }
         match intent {
             None => self.notify_ended(attempt).await,
-            Some((ConflictDelivery::Pending, saved)) => {
-                self.notify_conflict(attempt, saved, waits).await
-            }
+            Some((ConflictDelivery::Pending, saved)) => self.notify_conflict(attempt, saved).await,
             Some(_) => Ok(()),
         }
     }
 
     /// `notify` for an attempt whose conflict notice is still pending, and
     /// nothing for any other: an explicit Stop and recovery retry only that.
-    /// `waits` for the person's Stop: it starts nothing.
-    pub(crate) async fn retry_conflict_notice(
-        &self,
-        attempt: &Attempt,
-        waits: bool,
-    ) -> Result<(), RunsError> {
+    pub(crate) async fn retry_conflict_notice(&self, attempt: &Attempt) -> Result<(), RunsError> {
         match self.inner.store.notice_intent(&attempt.id).await? {
-            Some((ConflictDelivery::Pending, _)) => self.notify_as(attempt, waits).await,
+            Some((ConflictDelivery::Pending, _)) => self.notify(attempt).await,
             _ => Ok(()),
         }
     }
@@ -159,7 +139,6 @@ impl Runs {
         &self,
         attempt: &Attempt,
         saved: Option<String>,
-        waits: bool,
     ) -> Result<(), RunsError> {
         let saved = match saved {
             Some(saved) => saved,
@@ -176,8 +155,7 @@ impl Runs {
                     .await?
             }
         };
-        let mut intent: NoticeIntent = serde_json::from_str(&saved)?;
-        intent.waits |= waits;
+        let intent: NoticeIntent = serde_json::from_str(&saved)?;
         let (planner, turn, notice) = intent.rebuild(attempt, format!("notify-{}", attempt.id));
         match self.inner.turns.queue_notice(planner, turn, notice).await {
             Ok(_) => {
@@ -210,7 +188,6 @@ impl Runs {
         let card = AttemptNotice {
             saved_files: Vec::new(),
             left_files: None,
-            kept_files: None,
             checks: vec![],
             workflow_id: attempt.workflow_id.clone(),
             version: attempt.version,
@@ -222,8 +199,6 @@ impl Runs {
             outcome: conflict.attempt_state,
             commit: None,
             report: None,
-            not_verified: None,
-            range: None,
             reason: attempt.reason.clone(),
             last_addition: false,
             conflict: Some(conflict.clone()),
@@ -235,7 +210,6 @@ impl Runs {
             mode: recipient.invocation.requested_mode,
             effort: recipient.invocation.requested_effort,
             card: serde_json::to_value(&card)?,
-            waits: false,
         })
     }
 
@@ -286,75 +260,6 @@ impl Runs {
         check
     }
 
-    /// What the judge of `attempt` must know that its commit does not show: what its executor
-    /// did not verify, the tests it changed and what else was committed since it began. A line
-    /// for each, none when there is nothing to say.
-    fn beside(attempt: &Attempt) -> String {
-        let task = core_plans::TaskLabel(attempt.task);
-        let mut lines = Vec::new();
-        if let Some(left) = attempt
-            .not_verified
-            .as_ref()
-            .filter(|left| !left.is_empty())
-        {
-            lines.push("The executor says it did not verify:".to_string());
-            lines.extend(left.iter().map(|line| format!("- {line}")));
-        }
-        let Some(range) = &attempt.range else {
-            return Self::ended_lines(lines);
-        };
-        if !range.changed_tests.is_empty() {
-            let named: Vec<String> = (range.changed_tests.iter())
-                .map(|test| match test.change {
-                    crate::FileChange::Deleted => format!("{} (deleted)", test.path),
-                    _ => test.path.clone(),
-                })
-                .collect();
-            lines.push(format!(
-                "Tests that stood before and this work changed: {}",
-                named.join(", ")
-            ));
-        }
-        if !range.whole {
-            lines.push(
-                "The commit this attempt began at is gone from the repository: Shadows read only \
-                 the reported commit."
-                    .into(),
-            );
-        }
-        if !range.commits.is_empty() {
-            lines.push(match Self::shares(attempt) {
-                true => "Committed since it began, reported by no other task and not in task_diff:"
-                    .into(),
-                false => "Also committed on its branch, and in task_diff:".into(),
-            });
-        }
-        for commit in &range.commits {
-            let sha = &commit.commit;
-            if commit.outside.is_empty() {
-                lines.push(format!("- {sha}, inside {task}'s writes"));
-                continue;
-            }
-            let more = match commit.more_outside {
-                0 => String::new(),
-                more => format!(" and {more} more"),
-            };
-            lines.push(format!(
-                "- {sha} changes paths outside what {task} may write, which may be the person's \
-                 own: {}{more}",
-                commit.outside.join(", ")
-            ));
-        }
-        if range.more_commits > 0 {
-            lines.push(format!("- and {} more commits", range.more_commits));
-        }
-        Self::ended_lines(lines)
-    }
-
-    fn ended_lines(lines: Vec<String>) -> String {
-        lines.into_iter().map(|line| format!("{line}\n")).collect()
-    }
-
     /// The notice that `attempt`, without a conflict, committed or failed:
     /// resolved once and saved, so a retry after a restart replays it.
     async fn notify_ended(&self, attempt: &Attempt) -> Result<(), RunsError> {
@@ -402,14 +307,7 @@ impl Runs {
             mode: invocation.requested_mode,
             effort: invocation.requested_effort,
             card: serde_json::to_value(&card)?,
-            // Whoever stops what works does not ask for the next thing to begin.
-            waits: Self::stopped_by_person(attempt),
         }))
-    }
-
-    /// A Stop by anybody else, or on a conflict, has its reason.
-    fn stopped_by_person(attempt: &Attempt) -> bool {
-        attempt.state == AttemptState::Stopped && attempt.reason.is_none()
     }
 
     /// The ended notice's body and card from the attempt as it stands now, for the Planner
@@ -423,7 +321,6 @@ impl Runs {
         let mut card = AttemptNotice {
             saved_files: Vec::new(),
             left_files: None,
-            kept_files: None,
             checks: vec![],
             workflow_id: attempt.workflow_id.clone(),
             version: attempt.version,
@@ -435,8 +332,6 @@ impl Runs {
             outcome: attempt.state,
             commit: attempt.commit.clone(),
             report: None,
-            not_verified: None,
-            range: None,
             reason: attempt.reason.clone(),
             last_addition: false,
             conflict: None,
@@ -453,15 +348,7 @@ impl Runs {
         ) {
             // Resolve after release, even if the caller still holds the pre-save attempt.
             let ended = self.inner.store.get(&attempt.id).await?;
-            if let Some(work) = &ended.workspace_id {
-                card.kept_files = match self.kept_files(work).await {
-                    Ok(files) => Some(files),
-                    Err(error) => {
-                        tracing::warn!(attempt = %attempt.id, %error, "runs.notify_kept_unread");
-                        None
-                    }
-                };
-            } else if let Some(saved) = ended.saved {
+            if let Some(saved) = ended.saved {
                 let mut left = Vec::new();
                 for file in saved.files {
                     if file.state == crate::SavedState::Cleaned {
@@ -473,8 +360,8 @@ impl Runs {
                 card.left_files = Some(left);
             } else {
                 let files = async {
-                    let folder = self.folder(&attempt.project_id).await?;
-                    let git = self.git_on(&attempt.project_id, &folder).await?;
+                    let folder = self.attempt_folder(attempt).await?;
+                    let git = crate::git::Git::at(&folder);
                     let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
                     let task = plan
                         .tasks
@@ -503,12 +390,9 @@ impl Runs {
                     .iter()
                     .map(|c| {
                         let line = Self::check_line(c, attempt.task, "the executor");
-                        // The contract check's output is Shadows' own verdict, so the
-                        // notice says it: what is missing, or why nothing could be checked.
+                        // What a check that did not pass said, so the Planner reads it here.
                         match c.output.as_deref().filter(|output| {
-                            c.id == CONTRACT_CHECK
-                                && c.outcome != Some(crate::CheckOutcome::Passed)
-                                && !output.is_empty()
+                            c.outcome != Some(crate::CheckOutcome::Passed) && !output.is_empty()
                         }) {
                             Some(output) => {
                                 format!("{line}\n{}\n", Self::output_excerpt(&c.id, output))
@@ -517,39 +401,46 @@ impl Runs {
                         }
                     })
                     .collect::<String>();
-                if results.iter().any(|c| {
-                    c.outcome != Some(crate::CheckOutcome::Passed) || c.proved_nothing == Some(true)
-                }) {
+                if results
+                    .iter()
+                    .any(|c| c.outcome != Some(crate::CheckOutcome::Passed))
+                {
                     let returns = self.inner.store.returns_since(&attempt.id).await?;
-                    checks.push_str(if returns >= 2 {
-                        "Shadows returned it to the executor twice; read task_checks for the \
-                         output.\n"
-                    } else {
-                        "Read task_checks for the output.\n"
-                    });
+                    if returns >= 2 {
+                        checks.push_str("Shadows returned it to the executor twice.\n");
+                    }
                 }
-                let sha = attempt.commit.as_deref().unwrap_or_default();
-                let checks = match Self::ran_elsewhere(&results, sha) {
-                    _ if checks.is_empty() => checks,
-                    Some(at) => format!("Checks, run {at}:\n{checks}"),
-                    None => format!("Checks:\n{checks}"),
+                let checks = if checks.is_empty() {
+                    checks
+                } else {
+                    format!("Checks:\n{checks}")
                 };
-                // Read again: another attempt may have reported a commit of the range since.
-                let kept = self.inner.store.get(&attempt.id).await?;
-                let beside = Self::beside(&kept) + &self.raised_line(&kept).await;
-                card.not_verified = kept.not_verified;
-                card.range = kept.range;
-                let files = match self.diff(&attempt.id).await {
-                    Ok(files) if !files.is_empty() => files
-                        .iter()
-                        .map(|f| format!("{} (+{} -{})", f.path, f.added, f.removed))
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                    Ok(_) => "none".to_string(),
+                let (files, change) = match self.diff(&attempt.id).await {
+                    Ok(files) if !files.is_empty() => (
+                        files
+                            .iter()
+                            .map(|f| format!("{} (+{} -{})", f.path, f.added, f.removed))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        Self::told_change(&files),
+                    ),
+                    Ok(_) => ("none".to_string(), None),
                     Err(error) => {
                         tracing::warn!(attempt = %attempt.id, %error, "runs.notify_diff_unread");
-                        "none".to_string()
+                        ("none".to_string(), None)
                     }
+                };
+                let change = match change {
+                    Some(patch) => format!(
+                        "The whole change:\n{patch}\nJudge it against {}'s acceptance items; \
+                         task_file shows a file the change does not explain.",
+                        core_plans::TaskLabel(attempt.task)
+                    ),
+                    None => format!(
+                        "Read its change with task_diff, and with task_file what the diff does \
+                         not explain, then judge it against {}'s acceptance items.",
+                        core_plans::TaskLabel(attempt.task)
+                    ),
                 };
                 card.report = attempt.report.clone().filter(|r| !r.trim().is_empty());
                 let report = card.report.clone().unwrap_or_else(|| "(none)".to_string());
@@ -570,25 +461,17 @@ impl Runs {
                     String::new()
                 };
                 format!(
-                    "{head} committed {sha}.\nFiles: {files}\n\
-                     The executor's report:\n{report}\n{beside}\
-                     {last}{checks}Read its change with task_diff and task_file, then judge \
-                     it against {}'s acceptance items before you mark it done.",
-                    core_plans::TaskLabel(attempt.task)
+                    "{head} committed {}.\nFiles: {files}\nThe executor's report:\n{report}\n\
+                     {last}{checks}{change}",
+                    attempt.commit.as_deref().unwrap_or_default(),
                 )
             }
             AttemptState::Interrupted | AttemptState::Stopped => {
-                if attempt.state == AttemptState::Interrupted {
-                    card.reason = None;
-                }
-                let (files, left) = match Self::shares(attempt) {
-                    true => (&card.left_files, "Uncommitted files in its writes"),
-                    false => (&card.kept_files, "What it wrote, kept on its own branch"),
-                };
-                let left = match files {
-                    Some(files) if files.is_empty() => format!("{left}: none"),
-                    Some(files) => format!("{left}: {}", files.join(", ")),
-                    None => format!("{left}: unknown"),
+                card.reason = None;
+                let dirty = match &card.left_files {
+                    Some(files) if files.is_empty() => "none".into(),
+                    Some(files) => files.join(", "),
+                    None => "unknown".into(),
                 };
                 let last = match &attempt.operation_id {
                     Some(operation) => self.last_message(&attempt.thread_id, operation).await,
@@ -599,18 +482,16 @@ impl Runs {
                 if attempt.state == AttemptState::Interrupted {
                     format!(
                         "{head} was interrupted: Shadows stopped while it ran, and nothing \
-                        was reported.\n{left}\n{last}Tell the person; start it again only if they \
-                        ask. A new Start continues from these files."
-                    )
-                } else if let Some(why) = &attempt.reason {
-                    format!(
-                        "{head} was stopped by Shadows: {why}.\n{left}\n{last}Tell the person; \
-                        start it again only if they ask. A new Start continues from these files."
+                        was committed.\nUncommitted files in its writes: {dirty}\n{last}Tell the \
+                        person; start it again only if they ask. A new Start continues from \
+                        these files."
                     )
                 } else {
                     format!(
-                        "{head} was stopped by the person.\n{left}\n{last}Do not start it again \
-                        unless they ask. A new Start continues from these files."
+                        "{head} was stopped by the person.\nUncommitted files in its writes: \
+                        {dirty}\n{last}Do not start it again unless they ask. A new Start \
+                        continues \
+                        from these files."
                     )
                 }
             }
@@ -639,15 +520,6 @@ impl Runs {
                 left.join(", ")
             ));
         }
-        if attempt.state == AttemptState::Failed
-            && let Some(kept) = &card.kept_files
-            && !kept.is_empty()
-        {
-            prompt.push_str(&format!(
-                "\nWhat it wrote, kept on its own branch, where a new Start continues: {}",
-                kept.join(", ")
-            ));
-        }
         if !card.saved_files.is_empty() {
             prompt.push_str(&format!(
                 "\nIts uncommitted files ({}) were set aside and will be put back when {} \
@@ -656,21 +528,18 @@ impl Runs {
                 core_plans::TaskLabel(attempt.task)
             ));
         }
-        if card
-            .left_files
-            .as_ref()
-            .is_some_and(|left| !left.is_empty())
-        {
-            prompt.push_str(
-                "\nThe files still in the folder may be the person's own work: neither remove \
-                 nor undo them.",
-            );
-        }
-        self.note_outside(&attempt.id).await;
-        if let Some(told) = Self::outside_told(&self.inner.store.get(&attempt.id).await?) {
-            prompt.push_str(&format!("\n{told}"));
-        }
         Ok((prompt, card))
+    }
+
+    /// A small commit's patches, for the notice itself: reading them apart costs the Planner a
+    /// pass over its whole conversation. `None` when they are too long to ride along.
+    fn told_change(files: &[crate::FileDiff]) -> Option<String> {
+        const LINES: usize = 400;
+        const BYTES: usize = 24_000;
+        let patches: Vec<&str> = files.iter().map(|file| file.patch.trim_end()).collect();
+        let lines: usize = patches.iter().map(|patch| patch.lines().count()).sum();
+        let bytes: usize = patches.iter().map(|patch| patch.len()).sum();
+        (lines > 0 && lines <= LINES && bytes <= BYTES).then(|| patches.join("\n"))
     }
 
     /// Keeps the executor's answer, cut at 4,000 chars, when no commit
@@ -690,7 +559,6 @@ impl Runs {
         if chars.next().is_some() {
             text.push_str("[cut]");
         }
-        text.push_str(entry.cut_note().unwrap_or_default());
         Some(text)
     }
 
@@ -701,12 +569,6 @@ impl Runs {
         message: &crate::store::messages::MessageRecord,
     ) -> String {
         match &message.reason {
-            Some(reason) if message.stopped_by_person() => format!(
-                "[Shadows] No reply from task agent · {} \"{title}\": {reason}. You had asked:\n{}\n\
-                 Ask it again only when the person wants the task to go on.",
-                core_plans::TaskLabel(attempt.task),
-                message.message
-            ),
             Some(reason) => format!(
                 "[Shadows] No reply from task agent · {}: {reason}",
                 core_plans::TaskLabel(attempt.task)
@@ -756,7 +618,6 @@ impl Runs {
                     message: message.message.clone(),
                     reply: message.reply.clone(),
                     reason: message.reason.clone(),
-                    stopped: message.stopped_by_person(),
                 };
                 let prompt = Self::reply_body(&attempt, &title, message);
 
@@ -767,7 +628,6 @@ impl Runs {
                     mode: invocation.requested_mode,
                     effort: invocation.requested_effort,
                     card: serde_json::to_value(card)?,
-                    waits: message.stopped_by_person(),
                 };
                 self.inner
                     .store

@@ -15,10 +15,6 @@ pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub phase_dependencies: Vec<PhaseDependency>,
     pub plan: ContextPlan,
-    /// What the executor does before anything else; only a repair has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(required = false)]
-    pub first_step: Option<String>,
     pub task: TaskContent,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contracts: Vec<crate::ResolvedContract>,
@@ -111,22 +107,8 @@ pub struct ContextPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ContextStandards {
-    /// The structure the parts and layers come from; a brief saved before Shadows kept it is
-    /// of the default one.
-    #[serde(default = "default_structure")]
-    pub structure: String,
-    /// The structure's version.
     pub base: i64,
     pub additions: Option<i64>,
-    /// The exceptions the person granted for what the task writes: files there may use one
-    /// layer more than `may_use` says, and no other file may.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schema(required = false)]
-    pub exceptions: Vec<core_design::LayoutException>,
-}
-
-fn default_structure() -> String {
-    ProjectLayout::DEFAULT_STRUCTURE.into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -245,6 +227,7 @@ mod tests {
             kind: None,
             folder: folder.into(),
             grouping: false,
+            holds: vec![],
             layers,
             rules: Vec::new(),
         }
@@ -259,14 +242,13 @@ mod tests {
             place: Some("water/internal/store".into()),
             not_used: None,
             may_use: Vec::new(),
+            foreign: false,
         };
         let layout = ProjectLayout {
             map_revision: 1,
-            structure: "full".into(),
             standards_base: 1,
             standards_additions: None,
-            kinds: Vec::new(),
-            exceptions: Vec::new(),
+            held: vec![],
             parts: vec![
                 part(&water, "water", Vec::new()),
                 part(&store, "water/internal/store", Vec::new()),

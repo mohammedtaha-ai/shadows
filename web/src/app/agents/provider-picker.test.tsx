@@ -17,16 +17,6 @@ it('presets are grouped by name', () => {
   expect(groups[0].presets.map(preset => preset.id)).toEqual(['minimax', 'minimax-china'])
 
 })
-it('never says that no provider matches while the list is unread', async () => {
-  const host = document.createElement('div'); document.body.append(host); const root = createRoot(host)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const read = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }))
-  try {
-    await act(async () => root.render(<QueryClientProvider client={client}><ProviderPicker onChoose={vi.fn()} /></QueryClientProvider>))
-    await until(() => host.textContent?.includes('could not be read') === true)
-    expect(host.textContent).not.toContain('No provider matches.')
-  } finally { read.mockRestore(); await act(async () => root.unmount()); host.remove(); client.clear() }
-})
 it('search filters the presets and keeps Custom', async () => {
   const host = document.createElement('div'); document.body.append(host); const root = createRoot(host)
   const client = new QueryClient()

@@ -40,12 +40,6 @@ it('adding_clears_the_input', async () => {
   expect(!app.text().includes('synthetic-ui-fixture')).toBe(true)
   expect(field('Environment value')?.value === '').toBe(true)
 })
-
-it('general_settings_has_no_agent_environment', async () => {
-  const app = (open = await startApp('/settings', base()))
-  await until(() => app.text().includes('Language and theme'))
-  expect(app.calls).not.toContain('GET /api/aylul/agents/aylul/env')
-})
 it('shows_unavailable_error', async () => {
   const app = (open = await startApp('/aylul?settings=agents&agent=aylul', { ...base(),
     'GET /api/aylul/agents/aylul/env': () => Response.json({ code: 'SECRETS_UNAVAILABLE',

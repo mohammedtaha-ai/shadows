@@ -48,22 +48,6 @@ async fn the_state_route_answers_the_method() {
     app::shut_down_app(app).await;
 }
 
-/// A list of projects that cannot be read is an error answer, never an empty standing.
-#[tokio::test]
-async fn the_standing_route_answers_every_project_or_an_error() {
-    let app = app::test_app().await;
-    let (status, standing) = app::call(&app, "GET", "/api/standing", None).await;
-    assert_eq!(status, 200, "{standing}");
-    assert_eq!(standing["projects"][0]["project_id"], app.project.as_str());
-    assert_eq!(standing["unread"], serde_json::json!([]));
-    sqlx::query("ALTER TABLE project RENAME TO lost")
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-    let (status, refusal) = app::call(&app, "GET", "/api/standing", None).await;
-    assert_eq!(status, 500, "{refusal}");
-}
-
 /// The one read the galaxy is drawn from: what orbits what, how far it is, and no link to
 /// a node that is not there.
 #[tokio::test]
@@ -93,25 +77,5 @@ async fn the_galaxy_route_draws_the_whole_project() {
         }
     }
     assert_eq!(galaxy["truncated"], false);
-    app::shut_down_app(app).await;
-}
-
-/// `since` is the route's own reading: a project and a number, more with commas between them.
-#[tokio::test]
-async fn the_recent_route_answers_the_changes_of_the_projects_it_is_asked_for() {
-    let app = app::test_app().await;
-    let (status, recent) = app::call(&app, "GET", "/api/recent", None).await;
-    assert_eq!(status, 200, "{recent}");
-    assert_eq!(recent["projects"][0]["changes"], serde_json::Value::Null);
-    let asked = format!("/api/recent?since=gone@4,{}@0", app.project);
-    let (status, recent) = app::call(&app, "GET", &asked, None).await;
-    assert_eq!(status, 200, "{recent}");
-    assert_eq!(recent["projects"][0]["changes"]["more"], 0);
-    for wrong in ["", "gone", "gone@", "gone@-1", "gone@4,"] {
-        let asked = format!("/api/recent?since={wrong}");
-        let (status, refusal) = app::call(&app, "GET", &asked, None).await;
-        assert_eq!(status, 400, "{wrong}: {refusal}");
-        assert_eq!(refusal["code"], "INVALID_COMMAND");
-    }
     app::shut_down_app(app).await;
 }

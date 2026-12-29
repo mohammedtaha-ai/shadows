@@ -241,17 +241,6 @@ impl Design {
         Ok(found.map(|v| v.content).unwrap_or_default().css())
     }
 
-    /// The current identity in a few lines, for an agent that builds or plans an interface.
-    pub async fn identity_text_in(
-        conn: &mut SqliteConnection,
-        project: &ProjectId,
-    ) -> Result<Option<String>, DesignError> {
-        Ok(DesignStore::identity_in(conn, project)
-            .await?
-            .current
-            .map(|v| v.text()))
-    }
-
     /// The identity's text and theme for the brief of a task that builds an interface.
     pub async fn identity_brief_in(
         conn: &mut SqliteConnection,

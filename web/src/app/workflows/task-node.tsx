@@ -3,13 +3,11 @@
 // `dir="auto"`, so an Arabic title, goal or path reads right to left inside
 // its row.
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Handle, type NodeProps, Position } from '@xyflow/react'
 import type { StartNode, TaskNode as TaskNodeType } from './layout'
-import { TaskStateMark } from '../task-state-mark'
-import { useMessages } from '@/i18n'
-import { workflowsMessages } from './messages'
 
 /** Edges attach here; nobody drags a new link out of a plan. */
 function Handles() {
@@ -22,14 +20,13 @@ function Handles() {
 }
 
 export function StartNodeView({ data }: NodeProps<StartNode>) {
-  const t = useMessages(workflowsMessages)
   return (
     <div className="box-border flex h-full w-full flex-col overflow-hidden rounded-xl surface-glow px-3 py-2.5">
       <span
         dir="auto"
         className="h-4 text-2xs leading-4 font-semibold tracking-wider text-accent-line uppercase"
       >
-        {t('nodePlan')}
+        {tr('workflows.plan')}
       </span>
       <p dir="auto" className="mt-1 h-5 truncate text-sm leading-5 font-semibold text-foreground">
         {data.title}
@@ -43,8 +40,7 @@ export function StartNodeView({ data }: NodeProps<StartNode>) {
 }
 
 export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
-  const t = useMessages(workflowsMessages)
-  const { task, changed, focused, state } = data
+  const { task, changed, focused } = data
   const outline = focused
     ? 'border-accent-line ring-2 ring-accent-line/60 shadow-lg'
     : changed
@@ -62,30 +58,21 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
         outline,
       )}
     >
-      {/* When the row is short, what the task is part of gives way first; how it stands never does. */}
-      <div className="flex h-4 items-center gap-2 text-2xs leading-4">
+      <div className="flex h-4 items-center justify-between text-2xs leading-4">
         <span
           dir="auto"
-          className="shrink-0 rounded bg-accent-line/15 px-1.5 font-mono font-semibold text-accent-line"
+          className="rounded bg-accent-line/15 px-1.5 font-mono font-semibold text-accent-line"
         >
           {taskLabel(task.number)}
         </span>
         {task.part_of != null && (
-          <span dir="auto" className="min-w-0 truncate text-faint-foreground">{t('partOf', { task: taskLabel(task.part_of) })}</span>
+          <span dir="auto" className="text-faint-foreground">{tr('workflows.partOf', { part_of: taskLabel(task.part_of) })}</span>
         )}
-        {/* The margin follows the row's direction, not that of the words in it. */}
-        <div className="ms-auto flex shrink-0 items-center gap-2 empty:hidden">
-          {changed && (
-            <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
-              {t('nodeChanged')}
-            </span>
-          )}
-          {state !== undefined && (
-            <span dir="auto" className="flex">
-              <TaskStateMark state={state} className="leading-4 font-medium" />
-            </span>
-          )}
-        </div>
+        {changed && (
+          <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
+            {tr('workflows.changed')}
+          </span>
+        )}
       </div>
       <p
         dir="auto"
@@ -102,7 +89,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           {data.writes.map((path) => (
             <p
               key={path}
-              dir="ltr"
+              dir="auto"
               title={path}
               className="h-4 truncate font-mono text-faint-foreground"
             >
@@ -111,17 +98,17 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           ))}
           {data.moreWrites > 0 && (
             <p dir="auto" className="h-4 text-faint-foreground">
-              {t('nodeMoreWrites', { n: data.moreWrites })}
+              {tr('workflows.more', { moreWrites: data.moreWrites })}
             </p>
           )}
           {data.needs !== null && (
             <p dir="auto" className="h-4 truncate text-success">
-              {t('nodeNeeds', { names: data.needNames.join(', ') })}
+              {data.needs}
             </p>
           )}
-          {data.waitList.map((wait) => (
-            <p key={`${wait.count}:${wait.name}`} dir="auto" className="h-4 truncate text-warning italic">
-              {t(wait.count === 1 ? 'nodeWaitsOne' : 'nodeWaitsMany', { count: wait.count, name: wait.name })}
+          {data.waits.map((wait) => (
+            <p key={wait} dir="auto" className="h-4 truncate text-warning italic">
+              {wait}
             </p>
           ))}
         </div>

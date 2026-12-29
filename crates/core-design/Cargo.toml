@@ -15,7 +15,6 @@ workspace = true
 schemars = { workspace = true }
 core-db = { path = "../core-db" }
 core-projects = { path = "../core-projects" }
-core-secrets = { path = "../core-secrets" }
 core-standards = { path = "../core-standards" }
 core-threads = { path = "../core-threads" }
 core-grants = { path = "../core-grants" }

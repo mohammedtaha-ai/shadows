@@ -19,6 +19,9 @@ pub struct Choice {
     pub enabled: bool,
     #[schema(required)]
     pub reason: Option<String>,
+    /// The saved provider this model runs on, by name; null for what the CLI itself offers.
+    #[schema(required)]
+    pub provider: Option<String>,
 }
 
 /// What the thread's session offers now. `efforts` are the
@@ -32,21 +35,9 @@ pub struct SessionChoices {
     pub efforts: Vec<Choice>,
     pub modes: Vec<Choice>,
     pub current: TurnSettings,
-    /// Absent when the project's folder has no Claude Code settings that would start or allow
-    /// anything, and for a session that never reads them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub repository_settings: Option<RepositorySettingsUse>,
-}
-
-/// What this session did with the Claude Code settings its folder carries: the hooks, servers
-/// and helpers a repository can start by itself, and what it lets the agent do unasked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum RepositorySettingsUse {
-    /// The person accepted them, and the session has them.
-    Loaded,
-    /// Found and left out: the person has not accepted what they hold now.
-    Withheld,
+    /// The conversation already has a session. Choosing a model of another provider, or going
+    /// back to the account's, then starts a new one that is told the latest messages.
+    pub started: bool,
 }
 
 /// The ACP `configId` of each setting, found by its category: the harness
@@ -159,6 +150,7 @@ fn select(option: &Value) -> Result<(String, Vec<Choice>, String), String> {
                 description: text(v, "description"),
                 enabled: true,
                 reason: None,
+                provider: None,
             });
         }
     }
@@ -189,7 +181,7 @@ impl Offered {
             efforts: self.efforts.clone(),
             modes,
             current: self.current.clone(),
-            repository_settings: None,
+            started: false,
         }
     }
 }

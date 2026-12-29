@@ -2,7 +2,6 @@
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { type Attempt, type TaskRun, invalidateAttemptReads } from '@/api/runs'
-import { attemptFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { startApp, type TestApp, until } from '@/test/test-app'
 
@@ -21,10 +20,15 @@ const sample = {
 }
 
 async function open(state: Attempt['state'], data: object, saved: Attempt['saved'] = null) {
-  const latest = attemptFixture({ saved, state, commit: state === 'committed' ? 'deadbeef' : null })
+  const latest: Attempt = {
+    id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
+    operation_id: null, harness: 'claude-code', model: 'fake-large', effort: null, saved,
+    state, started_at: 'now', ended_at: null, commit: state === 'committed' ? 'deadbeef' : null,
+    reason: null, report: null, addition: null, origin: 'start',
+  }
   const taskRun: TaskRun = { task: 1, author_waiting: false, confirmation: null, done: false,
-    done_at: null, done_by: null, stands_over: null, no_longer_holds: false, done_reason: null, latest, needs: [], executor: null,
-    set_aside: null, start: { allowed: false, code: 'task_busy', reason: 'Running', clash: [] } }
+    done_at: null, done_reason: null, latest, needs: [], executor: null,
+    start: { allowed: false, code: 'task_busy', reason: 'Running', clash: [] } }
   const routes = answers({ taskRun, attempts: [latest] })
   routes[route] = data
   const view = (app = await startApp('/projects/p1/workflows/w1/versions/1/tasks/1', routes))

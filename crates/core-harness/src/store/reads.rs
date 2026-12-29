@@ -2,17 +2,9 @@
 use super::HarnessStore;
 use crate::{InvocationUsage, InvocationVersions, InvocationView, PlanningContextState};
 use core_db::StorageError;
-use core_standards::{StandardsPin, StructureVersion};
 use sqlx::SqliteConnection;
 use std::collections::HashMap;
-type VersionsRow = (
-    Option<String>,
-    Option<String>,
-    String,
-    Option<i64>,
-    Option<String>,
-    Option<String>,
-);
+type VersionsRow = (Option<String>, Option<String>, Option<i64>, Option<String>);
 
 type InvocationRow = (
     String,
@@ -97,29 +89,20 @@ impl HarnessStore {
     ) -> Result<Option<InvocationVersions>, StorageError> {
         let row: Option<VersionsRow> = sqlx::query_as(
             "SELECT prompt_version AS prompt, planner_instructions_version_id AS instructions,
-                standards_structure, standards_version, standards_additions_version_id,
-                standards_exceptions
+                standards_version AS standards, standards_additions_version_id AS additions
              FROM agent_invocation WHERE operation_id=?",
         )
         .bind(op)
         .fetch_optional(conn)
         .await?;
-        let Some((prompt, instructions, id, number, additions, exceptions)) = row else {
-            return Ok(None);
-        };
-        let exceptions = match exceptions {
-            Some(ids) => serde_json::from_str(&ids)?,
-            None => Vec::new(),
-        };
-        Ok(Some(InvocationVersions {
-            prompt,
-            instructions,
-            standards: StandardsPin {
-                version: number.map(|number| StructureVersion { id, number }),
+        Ok(row.map(
+            |(prompt, instructions, standards, additions)| InvocationVersions {
+                prompt,
+                instructions,
+                standards,
                 additions,
-                exceptions,
             },
-        }))
+        ))
     }
     pub(crate) async fn invocation_model_in(
         conn: &mut SqliteConnection,
@@ -136,11 +119,15 @@ impl HarnessStore {
     pub(crate) async fn invocation_standards_in(
         conn: &mut SqliteConnection,
         op: &str,
-    ) -> Result<StandardsPin, StorageError> {
-        Self::invocation_versions_in(conn, op)
-            .await?
-            .map(|versions| versions.standards)
-            .ok_or(StorageError::NotFound("invocation"))
+    ) -> Result<(Option<i64>, Option<String>), StorageError> {
+        sqlx::query_as(
+            "SELECT standards_version, standards_additions_version_id
+             FROM agent_invocation WHERE operation_id=?",
+        )
+        .bind(op)
+        .fetch_optional(conn)
+        .await?
+        .ok_or(StorageError::NotFound("invocation"))
     }
     pub(crate) async fn invocation_usage_in(
         conn: &mut SqliteConnection,
@@ -158,8 +145,7 @@ impl HarnessStore {
             "SELECT usage_agent_slug AS agent_slug, usage_provider_slug AS provider_slug,
                 usage_provider_name AS provider_name, usage_label AS label,
                 usage_preset AS preset, requested_model AS model
-             FROM agent_invocation WHERE operation_id=? AND harness_kind='aylul'
-                AND usage_provider_slug IS NOT NULL",
+             FROM agent_invocation WHERE operation_id=? AND usage_provider_slug IS NOT NULL",
         )
         .bind(op)
         .fetch_optional(conn)
@@ -171,8 +157,25 @@ impl HarnessStore {
                 provider_name,
                 label,
                 preset,
-                model,
+                model: crate::model_name(&model).to_owned(),
             },
         ))
+    }
+}
+
+impl HarnessStore {
+    pub(crate) async fn pinned_standards_in(
+        conn: &mut SqliteConnection,
+        op: &str,
+    ) -> Result<(i64, Option<String>), StorageError> {
+        let row = sqlx::query_as(
+            "SELECT standards_version,standards_additions_version_id FROM agent_invocation
+         WHERE operation_id=?",
+        )
+        .bind(op)
+        .fetch_one(&mut *conn)
+        .await?;
+
+        Ok(row)
     }
 }

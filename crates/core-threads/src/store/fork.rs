@@ -69,10 +69,9 @@ impl crate::Threads {
             "INSERT INTO planning_thread
                        (id, project_id, title, title_source, status, next_entry_ordinal,
                         harness_kind, forked_from_thread, forked_from_entry, fork_session_id,
-                        created_at, profile, folder)
+                        created_at, profile)
                      VALUES (?,?,?, (SELECT title_source FROM planning_thread WHERE id = ?),
-                             'Open', ?, ?, ?, ?, ?, ?, ?,
-                             (SELECT folder FROM planning_thread WHERE id = ?))",
+                             'Open', ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(id.as_str())
         .bind(original.project_id.as_str())
@@ -85,7 +84,6 @@ impl crate::Threads {
         .bind(&session)
         .bind(ts)
         .bind(&original.profile)
-        .bind(source.as_str())
         .execute(&mut *conn)
         .await?;
         JournalEntry::append_event(

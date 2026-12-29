@@ -1,65 +1,52 @@
 //! One job: a project's code on disk — the `Codebase` service. It walks
-//! a project's folder into SQLite, with what each file defines, keeps it current while the project is
-//! active, runs the language servers its files want, and answers its
+//! a project's folder into SQLite, with what each file defines, keeps it current while the
+//! project is active, runs the language servers its files want, and answers its
 //! questions through them.
 //!
 //! `model` holds the types, `store` the queries, `scan` the walk and the
 //! indexing of one file, `scope` who may read what, `watch` one active
 //! project's worker, `active` which projects have one, `links` the links as
-//! commands, `inventory` the paged file list, `place` what stands at a path by
-//! its real path, `inputs` the refusals built on it, `symbols` the questions
-//! the symbol index answers, `definitions` what one file defines right now,
-//! `lsp` the language servers, `hold` what changed while a piece of work ran
-//! and who wrote it, `content` the digests it compares, `changed` which files
-//! the branch changed after a moment.
-//!
-//! For the person's own editor: `text_file` opens one file, `save` saves it
-//! (`endings` keeps its line endings, `replace` puts it in place whole), and
-//! `folder_git` and `difference` ask `git` where the folder and a file stand.
+//! commands, `inventory` the paged file list, `inputs` the real-path check
+//! of a project path, `symbols` the questions the symbol index answers, `imports`
+//! which file uses which, by its imports (`resolve` finds the file a name stands
+//! for, with the project's own `settings`), `size` how much there is and its areas, `lsp`
+//! the language servers.
 
 mod active;
-mod changed;
+mod branch;
 mod content;
-mod definitions;
-mod difference;
-mod endings;
-mod folder_git;
-mod git;
-mod hold;
+mod imports;
 mod inputs;
 mod inventory;
 mod links;
 mod lsp;
 mod model;
-mod place;
-mod replace;
-mod save;
+mod resolve;
 mod scan;
 mod scope;
+mod settings;
+mod size;
 mod source;
 mod store;
 mod symbols;
-mod text_file;
+
 mod watch;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use difference::{FileDifference, FileHunk, HunkLine, HunkOp};
-pub use endings::LineEndings;
-pub use folder_git::{FolderGit, GitChange, GitChangeKind, UnderWay, Upstream};
-pub use git::GitTrouble;
-pub use hold::{ActiveHold, Changes};
+pub use active::ActiveHold;
+pub use branch::Worktree;
 pub use model::{
-    AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind,
-    InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
-    ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped, SymbolHits, SymbolMatch,
-    SymbolQuery,
+    AddedServer, CodeSymbol, CodebaseConfig, FileUse, FolderUse, Imports, IndexState,
+    InventoryEntry, InventoryKind, InventoryPage, InventoryQuery, InventoryState, LspAnswer,
+    LspOperation, LspQuestion, ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped,
+    Survey, SurveyFolder, SymbolHits, SymbolMatch, SymbolQuery, TextImports,
 };
-pub use save::{FileSave, NotSaved, SaveOutcome};
 pub use scope::Asker;
-pub use text_file::{AccessTrouble, FileContent, MAX_FILE_BYTES, ProjectFile};
+pub use size::{CodeArea, CodeSize, LanguageCount};
+pub use source::SourcePage;
 
 mod error;
 pub use error::CodebaseError;
@@ -84,9 +71,7 @@ struct Inner {
     extensions:
         std::sync::Mutex<std::collections::HashMap<String, std::collections::HashSet<String>>>,
     /// Per project, its last content snapshot, which the next one reuses.
-    snapshots: std::sync::Mutex<std::collections::HashMap<String, Arc<content::Snapshot>>>,
-    /// Held by the one save that runs: two projects may share a folder.
-    saves: Arc<tokio::sync::Mutex<()>>,
+    snapshots: std::sync::Mutex<std::collections::HashMap<String, content::Snapshot>>,
 }
 
 /// A project's code on disk. Cheap to clone: `ProjectLifecycle`, `Turns` and `Runs`
@@ -108,7 +93,6 @@ impl Codebase {
                 listings: Default::default(),
                 extensions: Default::default(),
                 snapshots: Default::default(),
-                saves: Default::default(),
             }),
         }
     }

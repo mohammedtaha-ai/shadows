@@ -35,7 +35,6 @@ Mobile and semantic project-context integration remain future paths.
 | `apps/desktop/src/studio.tsx` | Separate development character studio | Character studio contract; absent from production inputs |
 | `apps/desktop/scripts/` | Shared desktop asset assembly | `apps/desktop/tests/desktop-build.test.mjs` |
 | `apps/desktop/src-tauri/src/assistant/` | Retained native assistant service primitives without main IPC registration | Colocated `contract.yaml` |
-| `apps/desktop/src/api/generated/` | Backend-generated wire artifacts and input hash | Backend TypeBox owner; `provenance.json` |
 | `apps/desktop/src/app/` | Independent companion entry | Colocated `contract.yaml` |
 | `apps/desktop/src/platform/` | Typed companion-only invocation wrappers | Colocated `contract.yaml`; bounded panel projections and closed navigation targets |
 | `apps/desktop/src/platform/companion-state.test.ts` | Companion projection validation regressions | Platform contract; co-located unit test |
@@ -61,17 +60,8 @@ Mobile and semantic project-context integration remain future paths.
 | `apps/desktop/tests/companion/panel.spec.ts` | Companion panel browser acceptance | Companion contract; synthetic native IPC |
 | `apps/desktop/src/features/companion/composer-model.ts` | Draft and retry identity rules | Companion contract |
 | `apps/desktop/src/features/companion/native-presentation.ts` | Absolute-expiry native reply presentation | Companion contract |
-| `apps/desktop/src/features/companion/persona.ts` | The stored companion character and Automatic's success face | Companion contract; written by `web/src/app/desktop/companion-controls.tsx` |
-| `apps/desktop/src/features/companion/automatic.ts` | The face native presence calls for | Companion contract; matches the status texts of `src-tauri/src/presence/` |
-| `apps/desktop/src/features/companion/LaughSticker.tsx` | Plays `laugh-sticker.gif` and shows its first frame at rest | Companion contract. Uses the uploaded GIF unchanged |
-| `apps/desktop/src/features/companion/renderer/ball.ts` | The glossy ball both faces are drawn on | Companion contract; reached through `renderer/scene.ts` |
-| `apps/desktop/src/features/companion/renderer/laughing.ts` | The laughing character | Companion contract; reached through `renderer/scene.ts` |
-| `apps/desktop/src/features/companion/renderer/fuming.ts` | The fuming character | Companion contract; reached through `renderer/scene.ts` |
-| `apps/desktop/tests/companion/persona.spec.ts` | Companion character browser acceptance | Companion contract; two pages stand in for the two native windows |
 | `apps/desktop/src/features/companion/` | Compact desktop character/gestures plus reusable presence, procedural Canvas renderer and explicit drawing permission | Colocated `contract.yaml`; excludes separately owned studio |
 | `apps/desktop/src/features/companion/studio/` | Development-only scenes, controlled simulations and PNG export | Colocated `contract.yaml`; excluded from parent scope |
-| `apps/desktop/src-tauri/src/open_url.rs` | Hand a validated external URL to the operating system | Composition contract |
-| `apps/desktop/src-tauri/src/browser/` | Manage isolated browser tabs beside the chat | Colocated `contract.yaml` |
 | `apps/desktop/src-tauri/src/lib.rs` | Register native lifetime adapters | Composition contract |
 | `apps/desktop/src-tauri/src/app.rs` | Assemble the nine native owners with explicit window handles and live close/tray callbacks | `src-tauri/src/contract.yaml` |
 | `apps/desktop/src-tauri/build.rs` | Generate native command permissions | Composition contract; Windows tests declare Common Controls v6 |

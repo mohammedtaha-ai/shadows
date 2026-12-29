@@ -37,16 +37,14 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         ))
         .routes(routes!(crate::speech::test_speech_provider))
         .routes(routes!(crate::speech::choose_speech))
-}
-
-/// The person's editor. A save carries a whole file, whose text JSON may write at twice its size.
-fn editor() -> OpenApiRouter<AppState> {
-    let room = 2 * shadows_core::MAX_FILE_BYTES as usize + 65536;
-    OpenApiRouter::new()
-        .routes(routes!(crate::code_file::file, crate::code_file::save_file))
-        .routes(routes!(crate::code_file::difference))
-        .routes(routes!(crate::code_file::folder_git))
-        .layer(axum::extract::DefaultBodyLimit::max(room))
+        .routes(routes!(crate::speech::choose_live_voice))
+        .routes(routes!(
+            crate::speech::set_live_key,
+            crate::speech::remove_live_key
+        ))
+        .routes(routes!(crate::speech::test_live))
+        .routes(routes!(crate::speech::open_live_call))
+        .routes(routes!(crate::speech::keep_spoken))
 }
 
 #[inline(never)]
@@ -88,11 +86,8 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::design::accept_decision))
         .routes(routes!(crate::design::decline_decision))
         .routes(routes!(crate::project_state::state))
-        .routes(routes!(crate::project_state::board))
         .routes(routes!(crate::project_state::elements))
         .routes(routes!(crate::project_state::galaxy))
-        .routes(routes!(crate::project_state::standing))
-        .routes(routes!(crate::project_state::recent))
         .routes(routes!(crate::code_record::code_where))
         .routes(routes!(crate::code_record::symbols))
         .routes(routes!(crate::code_record::outline))
@@ -106,17 +101,32 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
 #[inline(never)]
 pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
-        .routes(routes!(crate::standards::list_structures))
-        .routes(routes!(crate::standards::get_structure))
-        .routes(routes!(
-            crate::standards::project_structure,
-            crate::standards::choose_structure
-        ))
-        .routes(routes!(crate::standards::structure_options))
-        .routes(routes!(crate::standards::grant_exception))
-        .routes(routes!(crate::standards::withdraw_exception))
         .routes(routes!(crate::standards::get_standards))
         .routes(routes!(crate::standards::save_standards_additions))
+        .routes(routes!(
+            crate::structures::structures,
+            crate::structures::create_structure
+        ))
+        .routes(routes!(crate::structures::import_structure))
+        .routes(routes!(
+            crate::structures::structure,
+            crate::structures::change_structure
+        ))
+        .routes(routes!(crate::structures::save_structure_version))
+        .routes(routes!(crate::structures::export_structure))
+        .routes(routes!(
+            crate::structures::project_structure,
+            crate::structures::choose_project_structure
+        ))
+        .routes(routes!(crate::structures::structure_proposals))
+        .routes(routes!(crate::structures::structure_proposal))
+        .routes(routes!(crate::structures::approve_structure_proposal))
+        .routes(routes!(crate::structures::decline_structure_proposal))
+        .routes(routes!(crate::layers::violations))
+        .routes(routes!(crate::layers::survey))
+        .routes(routes!(crate::layers::exceptions, crate::layers::allow))
+        .routes(routes!(crate::layers::answer))
+        .routes(routes!(crate::layers::withdraw))
         .routes(routes!(crate::design::get_stage))
         .routes(routes!(crate::design::parts))
         .routes(routes!(crate::design::outcomes))
@@ -128,6 +138,16 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
         .routes(routes!(crate::agreements::review))
         .routes(routes!(crate::agreements::agree))
         .routes(routes!(crate::agreements::bindings))
+}
+
+#[inline(never)]
+pub(super) fn intake(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::intake::get))
+        .routes(routes!(crate::intake::start))
+        .routes(routes!(crate::intake::stop))
+        .routes(routes!(crate::intake::skip))
+        .routes(routes!(crate::intake::choose))
 }
 
 #[inline(never)]
@@ -168,14 +188,9 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
         .routes(routes!(crate::planner_switches::set_extension))
         .routes(routes!(crate::planner_switches::set_claude_md))
         .routes(routes!(crate::planner_switches::set_agent_tools))
-        .routes(routes!(
-            crate::planner_switches::repository_settings,
-            crate::planner_switches::accept_repository_settings
-        ))
         .routes(routes!(crate::planner_switches::designer_extensions))
         .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))
-        .routes(routes!(crate::conversation::said))
         .routes(routes!(crate::entry_pages::entry_page))
         .routes(routes!(crate::entry_pages::projected_entry))
         .routes(routes!(crate::conversation::list_operations))
@@ -192,8 +207,8 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(routes!(crate::harness::list_harnesses))
         .routes(routes!(crate::harness::catalog))
         .routes(routes!(crate::harness::account))
-        .routes(routes!(crate::harness::standing_permissions))
-        .routes(routes!(crate::harness::withdraw_permission))
+        .routes(routes!(crate::role_models::role_models))
+        .routes(routes!(crate::role_models::set_role_model))
         .routes(routes!(
             crate::harness::waiting_permissions,
             crate::harness::answer_permission
@@ -228,7 +243,6 @@ pub(super) fn plans(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::workflow::plan_map))
         .routes(routes!(crate::workflow::get_plan))
         .routes(routes!(crate::workflow::approve_plan))
-        .routes(routes!(crate::workflow::set_tier))
         .routes(routes!(crate::workflow::get_plan_versions))
         .routes(routes!(crate::workflow::archive_plan))
         .routes(routes!(crate::workflow::unarchive_plan))
@@ -238,14 +252,7 @@ pub(super) fn plans(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::runs::project_executions))
-        .routes(routes!(crate::lessons::lessons))
-        .routes(routes!(
-            crate::lessons::correct_lesson,
-            crate::lessons::remove_lesson
-        ))
         .routes(routes!(crate::runs::task))
-        .routes(routes!(crate::runs::proof))
-        .routes(routes!(crate::runs::care))
         .routes(routes!(crate::runs::progress))
         .routes(routes!(crate::runs::plan_usage))
         .routes(routes!(crate::runs::set_executor))
@@ -256,9 +263,17 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::mark_done))
         .routes(routes!(crate::runs::recheck, crate::runs::last_recheck))
         .routes(routes!(crate::runs::recheck_rows))
+        .routes(routes!(
+            crate::branches::plan_branch,
+            crate::branches::choose
+        ))
+        .routes(routes!(crate::branches::act))
+        .routes(routes!(
+            crate::branches::project_branches,
+            crate::branches::set_project
+        ))
         .routes(routes!(crate::runs::recheck_output))
         .routes(routes!(crate::runs::stop))
-        .routes(routes!(crate::runs::put_back))
         .routes(routes!(crate::runs::changes))
         .routes(routes!(crate::runs::diff))
         .routes(routes!(crate::runs::brief))
@@ -286,38 +301,12 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 }
 
 #[inline(never)]
-pub(super) fn works(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(crate::works::list))
-        .routes(routes!(crate::works::get, crate::works::delete))
-        .routes(routes!(crate::works::changes))
-        .routes(routes!(crate::works::difference))
-        .routes(routes!(crate::works::prepare))
-        .routes(routes!(crate::works::discard))
-        .routes(routes!(crate::works::accept))
-        .routes(routes!(crate::works::combined_checks))
-        .routes(routes!(crate::works::send_back))
-        .routes(routes!(crate::works::take_over))
-        .routes(routes!(crate::works::ready))
-        .routes(routes!(crate::works::undo))
-        .routes(routes!(crate::works::reject))
-        .routes(routes!(
-            crate::work_modes::modes,
-            crate::work_modes::set_mode
-        ))
-        .routes(routes!(crate::work_modes::set_policy))
-        .routes(routes!(crate::work_modes::set_copies))
-        .routes(routes!(crate::work_modes::grant_direct))
-        .routes(routes!(crate::work_modes::withdraw))
-}
-
-#[inline(never)]
 pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::code::status))
         .routes(routes!(crate::code::files))
+        .routes(routes!(crate::code::source))
         .routes(routes!(crate::code::refresh))
-        .merge(editor())
         .routes(routes!(crate::code::links))
         .routes(routes!(crate::code::put_link, crate::code::remove_link))
         .routes(routes!(crate::code::servers))

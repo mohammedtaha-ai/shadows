@@ -1,10 +1,8 @@
 // Opens from the figures already held, with no daemon request; the full breakdown is the /context slash command.
 
+import { formatDate, tr } from '@/i18n'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useMessages } from '@/i18n'
-import { activityMessages } from './activity-messages'
-import { conversationMessages } from './conversation-messages'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { LimitWindow, Limits } from '@/stream'
 import { type ContextFigures, contextShown, formatTokens, resetIn } from './usage'
@@ -16,7 +14,6 @@ export function ContextRing({
   usage: ContextFigures | null
   limits: Limits | null
 }) {
-  const t = useMessages(conversationMessages)
   const shown = usage === null ? null : contextShown(usage.contextUsed, usage.contextWindow)
   // Reset times count from the moment the ring opened (Unix seconds).
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
@@ -30,7 +27,7 @@ export function ContextRing({
       <PopoverTrigger
         openOnHover
         delay={300}
-        render={<Button variant="ghost" size="icon-xs" aria-label={t('contextLimits')} className="hover:bg-accent/25" />}
+        render={<Button variant="ghost" size="icon-xs" aria-label={tr('conversation.contextAndLimits')} className="hover:bg-accent/25" />}
       >
         <Ring percent={shown?.percent ?? null} />
       </PopoverTrigger>
@@ -47,21 +44,20 @@ export function ContextRing({
 
 /** The figures themselves: how full the context is, and the account's limits as last reported. */
 export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigures | null; limits: Limits | null; now: number }) {
-  const t = useMessages(conversationMessages)
   const shown = usage === null ? null : contextShown(usage.contextUsed, usage.contextWindow)
   return (
     <div className="space-y-3.5 text-xs">
         <section className="space-y-1.5">
-          <h2 className="text-xs font-semibold tracking-wide text-foreground">{t('context')}</h2>
+          <h2 className="text-xs font-semibold tracking-wide text-foreground">{tr('conversation.context')}</h2>
           <p className="font-mono text-muted-foreground tabular-nums">
             {shown === null
-              ? t('noFigures')
+              ? tr('conversation.noFiguresYet')
               : `${formatTokens(shown.used)} / ${formatTokens(shown.window)} (${shown.percent}%)`}
           </p>
           {shown !== null && (
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-accent-line"
+                className="h-full rounded-full bg-gradient-to-r from-accent to-accent-line"
                 style={{ width: `${Math.min(shown.percent, 100)}%` }}
               />
             </div>
@@ -69,11 +65,11 @@ export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigur
         </section>
         {limits === null ? (
           <p className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-1.5 text-muted-foreground">
-            {t('limitsNoFigures')}
+            {tr('conversation.limitsNoFiguresYet')}
           </p>
         ) : <LimitBars limits={limits} now={now} />}
         <p className="border-t border-border/70 pt-2.5 text-2xs text-muted-foreground">
-          {t('contextHint')}
+          {tr('conversation.typeContextInTheConversationForThe')}
         </p>
     </div>
   )
@@ -81,22 +77,19 @@ export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigur
 
 /** The account's limit windows as bars, and when they were last reported. */
 export function LimitBars({ limits, now }: { limits: Limits; now: number }) {
-  const t = useMessages(conversationMessages)
   return (
-    <section aria-label={t('limits')} className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs">
-      <Bar name={t('fiveHour')} window={limits.fiveHour} now={now} />
-      <Bar name={t('weekly')} window={limits.sevenDay} now={now} />
-      <p className="text-faint-foreground">{t('updatedAt', { time: clock(limits.observedAt) })}</p>
+    <section aria-label={tr('conversation.limits')} className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs">
+      <Bar name={tr('conversation.fiveHourLimit')} window={limits.fiveHour} now={now} />
+      <Bar name={tr('conversation.weeklyLimit')} window={limits.sevenDay} now={now} />
+      <p className="text-faint-foreground">{tr('conversation.updated', { observedAt: clock(limits.observedAt) })}</p>
     </section>
   )
 }
 
 /** One limit window: its use as a bar, and when it resets. */
 function Bar({ name, window, now }: { name: string; window: LimitWindow | null; now: number }) {
-  const t = useMessages(conversationMessages)
-  const say = useMessages(activityMessages)
   if (window === null) {
-    return <p className="text-muted-foreground">{t('notReported', { name })}</p>
+    return <p className="text-muted-foreground">{tr('conversation.notReported', { name })}</p>
   }
   const percent = Math.round(window.utilization * 100)
   return (
@@ -117,13 +110,13 @@ function Bar({ name, window, now }: { name: string; window: LimitWindow | null; 
           className={
             percent >= 90
               ? 'h-full bg-destructive'
-              : 'h-full bg-accent-line'
+              : 'h-full bg-gradient-to-r from-accent to-accent-line'
           }
           style={{ width: `${Math.min(percent, 100)}%` }}
         />
       </div>
       <p className="text-faint-foreground">
-        {t('resetsIn', { time: resetIn(window.resetsAt, now, say) })}
+        {tr('conversation.resetsIn', { resetsAt: resetIn(window.resetsAt, now) })}
       </p>
     </div>
   )
@@ -163,5 +156,5 @@ function clock(iso: string): string {
   const at = new Date(iso)
   return Number.isNaN(at.getTime())
     ? iso
-    : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : formatDate(at, { hour: '2-digit', minute: '2-digit' })
 }

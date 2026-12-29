@@ -3,14 +3,8 @@
 //! runs on `fake_acp`; `wait-for-release` holds its turn until a `release`
 //! file appears in the project folder. `live` runs the real adapter.
 
-#[path = "runs_attempts/accepting.rs"]
-mod accepting;
-#[path = "runs_attempts/apart.rs"]
-mod apart;
-#[path = "runs_attempts/board.rs"]
-mod board;
-#[path = "runs_attempts/care.rs"]
-mod care;
+#[path = "runs_attempts/branches.rs"]
+mod branches;
 #[path = "runs_attempts/carried_marks.rs"]
 mod carried_marks;
 #[path = "runs_attempts/changes.rs"]
@@ -20,8 +14,6 @@ mod checks;
 #[path = "runs_attempts/contract_check.rs"]
 mod contract_check;
 use crate::cross_plan;
-#[path = "runs_attempts/evidence.rs"]
-mod evidence;
 #[path = "runs_attempts/executor_choice.rs"]
 mod executor_choice;
 #[path = "runs_attempts/init.rs"]
@@ -32,10 +24,6 @@ mod leftovers;
 mod lessons;
 #[path = "runs_attempts/live.rs"]
 mod live;
-#[path = "runs_attempts/marks.rs"]
-mod marks;
-#[path = "runs_attempts/memory.rs"]
-mod memory;
 #[path = "runs_attempts/messages.rs"]
 mod messages;
 #[path = "runs_attempts/planner.rs"]
@@ -44,12 +32,6 @@ mod planner;
 mod progress_events;
 #[path = "runs_attempts/project_state.rs"]
 mod project_state;
-#[path = "runs_attempts/proof.rs"]
-mod proof;
-#[path = "runs_attempts/ranges.rs"]
-mod ranges;
-#[path = "runs_attempts/recent.rs"]
-mod recent;
 #[path = "runs_attempts/rechecks.rs"]
 mod rechecks;
 #[path = "runs_attempts/report.rs"]
@@ -58,10 +40,10 @@ mod report;
 mod saved_work;
 #[path = "runs_attempts/split.rs"]
 mod split;
-#[path = "runs_attempts/standing.rs"]
-mod standing;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
+#[path = "runs_attempts/structure.rs"]
+mod structure;
 #[path = "runs_attempts/usage.rs"]
 mod usage;
 
@@ -69,7 +51,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use core_runs::{Attempt, AttemptState, HeldWhy, RunsError};
+use core_runs::{Attempt, AttemptState, RunsError};
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command};
 use serde_json::Value;
 use shadows_agent::claude::ClaudeAdapter;
@@ -199,39 +181,11 @@ async fn fixture_full(approve: bool, adapter: Option<Arc<ClaudeAdapter>>, title:
     fixture_with_codex(approve, adapter, title, None).await
 }
 
-/// The person allowed every task of both plans to write in the project's own folder, so its
-/// attempts work there.
 async fn fixture_with_codex(
     approve: bool,
     adapter: Option<Arc<ClaudeAdapter>>,
     title: &str,
     codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
-) -> Fixture {
-    let f = fixture_unasked(approve, adapter, title, codex).await;
-    let target = WorkflowId::from_literal(TARGET);
-    let tasks = (1..=8).map(|task| (&f.workflow, 1, task));
-    for work in tasks.chain([(&target, 1, 2)]) {
-        shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
-    }
-    f
-}
-
-/// Nobody chose where agents work, so each attempt gets a folder of its own.
-async fn fixture_unasked(
-    approve: bool,
-    adapter: Option<Arc<ClaudeAdapter>>,
-    title: &str,
-    codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
-) -> Fixture {
-    fixture_on(approve, adapter, title, codex, None).await
-}
-
-async fn fixture_on(
-    approve: bool,
-    adapter: Option<Arc<ClaudeAdapter>>,
-    title: &str,
-    codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
-    mcp: Option<String>,
 ) -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let storage = Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
@@ -344,29 +298,27 @@ async fn fixture_on(
     }
     let (runtime, _report) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
     let runtime = Arc::new(runtime);
-    let key = Some(shadows_core::SecretKey::from_bytes([7; 32]));
-    let secrets = shadows_core::testing::secrets(storage.clone(), key);
-    let sessions = AppCore::harness_for_tests(
-        adapter.unwrap_or_else(acp::fake_adapter),
-        storage.clone(),
-        shadows_core::testing::SessionsConfig {
-            mcp_url: mcp.clone(),
-            codex,
-            secrets: Some(secrets.clone()),
-            claude_home: Some(tmp.path().join("claude")),
-            ..acp::test_config()
-        },
-    );
+    let sessions = match adapter {
+        Some(adapter) => AppCore::harness_for_tests(
+            adapter,
+            storage.clone(),
+            shadows_core::testing::SessionsConfig {
+                codex,
+                ..acp::test_config()
+            },
+        ),
+        None => acp::fake_sessions(storage.clone()),
+    };
     let core = AppCore::assemble(CoreParts {
         operations: AppCore::operations_for_tests(storage.clone()),
-        secrets,
+        secrets: shadows_core::testing::secrets(storage.clone(), None),
         sessions: sessions.clone(),
         storage: storage.clone(),
         runtime: runtime.clone(),
         handles: Arc::new(LiveHandles::default()),
         bus: tokio::sync::broadcast::channel(64).0,
         ui: tokio::sync::broadcast::channel(16).0,
-        mcp_url: mcp.unwrap_or_else(|| acp::MCP_URL.to_string()),
+        mcp_url: acp::MCP_URL.to_string(),
     });
     Fixture {
         core,
@@ -391,15 +343,7 @@ impl Fixture {
         std::fs::write(self.root.join("release"), b"").unwrap();
     }
 
-    /// Starts `task` in the project's own folder, which the person allowed for it.
     async fn start(&self, command: &str, task: u32) -> Result<Attempt, RunsError> {
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
-        self.start_apart(command, task).await
-    }
-
-    /// Starts `task` in a folder of its own.
-    async fn start_apart(&self, command: &str, task: u32) -> Result<Attempt, RunsError> {
         let seed = self
             .core
             .runs()
@@ -551,10 +495,7 @@ async fn a_second_start_while_running_is_busy() {
     f.hold();
     f.start("s1", 3).await.unwrap();
     let again = f.start("s2", 3).await;
-    assert!(
-        matches!(again, Err(RunsError::TaskBusy { .. })),
-        "{again:?}"
-    );
+    assert!(matches!(again, Err(RunsError::TaskBusy)), "{again:?}");
     f.finish().await;
 }
 
@@ -773,16 +714,11 @@ async fn overlapping_tasks_cannot_start_together() {
     f.hold();
     f.start("s1", 3).await.unwrap();
     let overlap = f.start("s2", 4).await;
-    assert_eq!(kept_by(overlap), (3, HeldWhy::Working));
+    assert!(
+        matches!(overlap, Err(RunsError::Overlap { task: 3 })),
+        "{overlap:?}"
+    );
     f.finish().await;
-}
-
-/// The other task a refused Start waits for, and why that one keeps the files.
-fn kept_by(refused: Result<Attempt, RunsError>) -> (u32, HeldWhy) {
-    match refused {
-        Err(RunsError::Overlap { by, .. }) => (by.task, by.why),
-        other => panic!("{other:?}"),
-    }
 }
 
 #[tokio::test]
@@ -807,11 +743,9 @@ async fn a_committed_attempt_holds_its_scope_until_it_is_marked_done() {
         .await
         .unwrap();
     let held = f.start("s2", 4).await;
-    assert_eq!(kept_by(held), (3, HeldWhy::Unjudged));
-    let own = f.start("s2b", 3).await;
     assert!(
-        matches!(&own, Err(RunsError::TaskBusy { by }) if by.why == HeldWhy::Unjudged),
-        "{own:?}"
+        matches!(held, Err(RunsError::Overlap { task: 3 })),
+        "{held:?}"
     );
     f.release();
     let operation = attempt.operation_id.clone().unwrap();
@@ -831,13 +765,10 @@ async fn a_committed_attempt_holds_its_scope_until_it_is_marked_done() {
     // Twenty of the watcher's 25 ms polls: a release it made would show now.
     tokio::time::sleep(Duration::from_millis(500)).await;
     let held = f.start("s3", 4).await;
-    assert_eq!(kept_by(held), (3, HeldWhy::Unjudged));
-    // Its page reads the same before anyone presses Start.
-    let waits = f.core.runs().task(&f.workflow, 1, 4).await.unwrap().start;
-    assert_eq!(waits.code.as_deref(), Some("overlap"));
-    let by = waits.held_by.expect("the attempt it waits for");
-    assert_eq!((by.workflow_id, by.version), (f.workflow.clone(), 1));
-    assert_eq!((by.task, by.why), (3, HeldWhy::Unjudged));
+    assert!(
+        matches!(held, Err(RunsError::Overlap { task: 3 })),
+        "{held:?}"
+    );
     f.core
         .runs()
         .mark_done("m1".into(), &f.workflow, 1, 3, true, None)
@@ -938,7 +869,7 @@ async fn an_executors_first_turn_hears_no_planner_instructions() {
 use core_runs::AttemptId;
 use shadows_core::Grant;
 use shadows_core::testing::TaskScope;
-const WRITES: [(u32, &str); 3] = [(3, "backend/app/**"), (5, "web/**"), (6, "docs/**")];
+const WRITES: [(u32, &str); 2] = [(3, "backend/app/**"), (5, "web/**")];
 impl Fixture {
     /// An attempt at `task` as Start leaves it once its session is open:
     /// `Running`, on an executor thread, holding its task's grant, with the
@@ -1002,31 +933,6 @@ impl Fixture {
         std::fs::write(at, text).unwrap();
     }
 
-    /// The attempt's conversation holds a finished edit call that names each of `paths`.
-    async fn wrote(&self, attempt: &AttemptId, paths: &[&str]) {
-        self.edited(attempt, serde_json::json!({ "wrote": paths }))
-            .await;
-    }
-
-    /// The attempt's conversation holds a finished edit call with `card`.
-    async fn edited(&self, attempt: &AttemptId, card: serde_json::Value) {
-        let attempt = self.core.runs().attempt(attempt).await.unwrap();
-        shadows_core::Threads::append_thread_entry_for_test(
-            &self.storage,
-            &attempt.thread_id,
-            shadows_core::testing::NewThreadEntry {
-                kind: ThreadEntryKind::ToolCall,
-                author: shadows_core::Actor::system(),
-                body: "",
-                refs: &[],
-                card: Some(&card),
-                operation_id: None,
-            },
-        )
-        .await
-        .unwrap();
-    }
-
     fn git(&self, args: &[&str]) -> String {
         git(&self.root, args)
     }
@@ -1052,7 +958,6 @@ impl Fixture {
                 commit,
                 "Did it; ran the tests, all passed.".into(),
                 vec![],
-                Some(vec![]),
             )
             .await
     }

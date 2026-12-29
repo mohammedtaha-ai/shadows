@@ -38,7 +38,6 @@ async fn world() -> (App, ThreadId) {
             serde_json::from_value(json!({"name":"Local","base_url":"https://example.com/api",
             "models":[{"id":"fake-large","context_window":1000000}]}))
             .unwrap(),
-            None,
         )
         .await
         .unwrap();

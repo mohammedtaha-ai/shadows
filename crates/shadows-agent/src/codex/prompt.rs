@@ -7,131 +7,11 @@ use tokio::sync::{oneshot, watch};
 
 use super::{Connection, mapping};
 use crate::connection::{
-    ConnectionError, PromptBlock, PromptCapabilities, Prompted, Steer, TurnEnd,
+    ConnectionError, PromptBlock, PromptCapabilities, PromptResult, Steer, TurnEnd,
 };
 use crate::events::HarnessEvent;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-
-    #[tokio::test]
-    async fn two_turns_with_a_repeat_at_their_edge_agree() {
-        live_and_transcript_agree(&[&[19, 19], &[19, 38]], &[1, 1]).await;
-    }
-
-    #[tokio::test]
-    async fn the_live_mapping_and_the_reader_agree() {
-        live_and_transcript_agree(&[&[19, 19, 38]], &[2]).await;
-    }
-
-    #[tokio::test]
-    async fn a_usage_limit_failure_is_a_usage_limit() {
-        let ended = async |info: Value| {
-            let prompts = Prompts::new(|_| {});
-            let (_lease, end) = prompts.begin("session", "model").unwrap();
-            prompts.bind("turn-1".into());
-            prompts.notification(
-                "turn/completed",
-                json!({"threadId":"session", "turn":{"id":"turn-1", "status":"failed",
-                    "error":{"message":"You've hit your usage limit.", "codexErrorInfo":info}}}),
-            );
-            end.await.unwrap().end
-        };
-        let said = "You've hit your usage limit.";
-        assert!(matches!(
-            ended(json!("usageLimitExceeded")).await,
-            Err(ConnectionError::UsageLimit(words)) if words == said
-        ));
-        for info in [json!("rateLimitExceeded"), Value::Null] {
-            let end = ended(info).await.unwrap();
-            assert_eq!(end, TurnEnd::Refused(said.into()));
-            assert!(!crate::SignedOut::is_told_in(said));
-        }
-        // Codex's words for a lost sign-in vary; its code marks the reason.
-        let TurnEnd::Refused(reason) = ended(json!("unauthorized")).await.unwrap() else {
-            panic!("an unauthorized turn is refused");
-        };
-        assert!(crate::SignedOut::is_told_in(&reason) && reason.ends_with(said));
-    }
-
-    async fn live_and_transcript_agree(totals: &[&[u64]], counts: &[u64]) {
-        const EPOCH: i128 = 1_767_225_600_000_000_000;
-        const SECOND: i128 = 1_000_000_000;
-        let home =
-            std::env::temp_dir().join(format!("shadows-codex-tally-{}", uuid::Uuid::new_v4()));
-        let folder = home.join("sessions/2026/01/01");
-        fs::create_dir_all(&folder).unwrap();
-        let mut lines = Vec::new();
-        let prompts = Prompts::new(|_| {});
-        let mut live = Vec::new();
-        for (index, totals) in totals.iter().enumerate() {
-            let (lease, end) = prompts.begin("session", "model").unwrap();
-            let turn = format!("turn-{index}");
-            prompts.bind(turn.clone());
-            for (offset, total) in totals.iter().enumerate() {
-                let second = index * 10 + offset + 1;
-                lines.push(
-                    json!({
-                        "timestamp": format!("2026-01-01T00:00:{second:02}Z"), "type":"event_msg",
-                        "payload":{"type":"token_count","rate_limits":second,"info":{
-                            "total_token_usage":{"total_tokens":total},
-                            "last_token_usage":{
-                                "input_tokens":15,"output_tokens":4,"cached_input_tokens":9
-                            }
-                        }}
-                    })
-                    .to_string(),
-                );
-                prompts.notification(
-                    "thread/tokenUsage/updated",
-                    json!({
-                        "threadId":"session","turnId":turn,"tokenUsage":{
-                            "last":{"inputTokens":15,"outputTokens":4,
-                                    "cachedInputTokens":9,"totalTokens":19},
-                            "total":{"totalTokens":total}
-                        }
-                    }),
-                );
-            }
-            prompts.notification(
-                "turn/completed",
-                json!({
-                    "threadId":"session", "turn":{"id":turn,"status":"completed"}
-                }),
-            );
-            live.push(end.await.unwrap().usage.unwrap());
-            drop(lease);
-        }
-        fs::write(folder.join("rollout-session.jsonl"), lines.join("\n")).unwrap();
-        let file = crate::Transcript::codex(&home, "session").unwrap();
-        let comparisons: Vec<_> = live
-            .into_iter()
-            .zip(counts)
-            .enumerate()
-            .map(|(index, (native, requests))| {
-                let from = EPOCH + index as i128 * 10 * SECOND;
-                (
-                    native,
-                    requests,
-                    file.spent(from, Some(from + 10 * SECOND)).tokens,
-                )
-            })
-            .collect();
-        fs::remove_dir_all(&home).unwrap();
-        for (native, requests, read) in comparisons {
-            let read = read.unwrap();
-            assert_eq!(native.input_tokens, 6 * requests);
-            assert_eq!(native.output_tokens, 4 * requests);
-            assert_eq!(native.total_tokens, 19 * requests);
-            assert_eq!(native.input_tokens, read.input);
-            assert_eq!(native.output_tokens, read.output);
-            assert_eq!(native.cached_read_tokens, read.cache_read);
-            assert_eq!(native.cached_write_tokens, read.cache_write);
-        }
-    }
-}
+type Ending = Result<PromptResult, ConnectionError>;
 
 #[derive(Clone)]
 enum Phase {
@@ -148,15 +28,15 @@ struct Active {
     streamed: HashSet<String>,
     tokens: mapping::TurnTokens,
     phase: watch::Sender<Phase>,
-    end: Option<oneshot::Sender<Prompted>>,
+    end: Option<oneshot::Sender<Ending>>,
 }
 
 impl Active {
-    fn finish(&mut self, end: Result<TurnEnd, ConnectionError>) {
+    fn finish(&mut self, ending: Ending) {
         self.phase.send_replace(Phase::Ended);
         let usage = self.tokens.take();
         if let Some(reply) = self.end.take() {
-            let _ = reply.send(Prompted { end, usage });
+            let _ = reply.send(ending.map(|result| PromptResult { usage, ..result }));
         }
     }
 
@@ -189,17 +69,15 @@ impl Active {
                             .filter(|reason| !reason.is_empty())
                             .unwrap_or_else(|| "Codex turn failed".into());
                         let info = params.pointer("/turn/error/codexErrorInfo");
-                        match info.and_then(Value::as_str) {
-                            Some("usageLimitExceeded") => Err(ConnectionError::UsageLimit(reason)),
-                            Some("unauthorized") => {
-                                Ok(TurnEnd::Refused(crate::SignedOut::reason(&reason)))
-                            }
-                            _ => Ok(TurnEnd::Refused(reason)),
+                        if info.and_then(Value::as_str) == Some("usageLimitExceeded") {
+                            Err(ConnectionError::UsageLimit(reason))
+                        } else {
+                            Ok(TurnEnd::Refused(reason))
                         }
                     }
                     _ => Err(ConnectionError::Protocol("invalid Codex terminal status")),
                 };
-                self.finish(end);
+                self.finish(end.map(|end| PromptResult { end, usage: None }));
                 return;
             }
             "thread/tokenUsage/updated" => self.tokens.update(params).map(|()| {
@@ -253,7 +131,7 @@ impl Prompts {
         &self,
         thread: &str,
         model: &str,
-    ) -> Result<(Lease<'_>, oneshot::Receiver<Prompted>), ConnectionError> {
+    ) -> Result<(Lease<'_>, oneshot::Receiver<Ending>), ConnectionError> {
         let mut state = self.state.lock().unwrap();
         if let Some(error) = &state.closed {
             return Err(error.clone());
@@ -415,17 +293,11 @@ impl Connection {
             .collect()
     }
 
-    pub async fn prompt_blocks(&self, thread: &str, blocks: &[PromptBlock]) -> Prompted {
-        let prompted = self.run_prompt(thread, blocks).await;
-        prompted.unwrap_or_else(Prompted::from)
-    }
-
-    /// An error of its own is a prompt that never started, or was never answered for.
-    async fn run_prompt(
+    pub async fn prompt_blocks(
         &self,
         thread: &str,
         blocks: &[PromptBlock],
-    ) -> Result<Prompted, ConnectionError> {
+    ) -> Result<PromptResult, ConnectionError> {
         let settings = self.settings(thread)?;
         let input = Self::input(blocks)?;
         let (_lease, end) = self.prompts.begin(thread, &settings.model)?;
@@ -446,14 +318,10 @@ impl Connection {
         // A request still held belongs to the turn that ended: it is refused, not left.
         {
             let _guard = self.permissions.settlement.lock().await;
-            let reason = if answer.end.is_err() {
-                "closed"
-            } else {
-                "ended"
-            };
+            let reason = if answer.is_err() { "closed" } else { "ended" };
             self.permissions.refuse_session(thread, reason);
         }
-        Ok(answer)
+        answer
     }
 
     /// Adds the person's message to the running turn, which then answers for
@@ -499,5 +367,121 @@ impl Connection {
                 )
                 .await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[tokio::test]
+    async fn two_turns_with_a_repeat_at_their_edge_agree() {
+        live_and_transcript_agree(&[&[19, 19], &[19, 38]], &[1, 1]).await;
+    }
+
+    #[tokio::test]
+    async fn the_live_mapping_and_the_reader_agree() {
+        live_and_transcript_agree(&[&[19, 19, 38]], &[2]).await;
+    }
+
+    #[tokio::test]
+    async fn a_usage_limit_failure_is_a_usage_limit() {
+        let ended = async |info: Value| {
+            let prompts = Prompts::new(|_| {});
+            let (_lease, end) = prompts.begin("session", "model").unwrap();
+            prompts.bind("turn-1".into());
+            prompts.notification(
+                "turn/completed",
+                json!({"threadId":"session", "turn":{"id":"turn-1", "status":"failed",
+                    "error":{"message":"You've hit your usage limit.", "codexErrorInfo":info}}}),
+            );
+            end.await.unwrap()
+        };
+        let said = "You've hit your usage limit.";
+        assert!(matches!(
+            ended(json!("usageLimitExceeded")).await,
+            Err(ConnectionError::UsageLimit(words)) if words == said
+        ));
+        for info in [json!("rateLimitExceeded"), Value::Null] {
+            let end = ended(info).await.unwrap().end;
+            assert_eq!(end, TurnEnd::Refused(said.into()));
+        }
+    }
+
+    async fn live_and_transcript_agree(totals: &[&[u64]], counts: &[u64]) {
+        const EPOCH: i128 = 1_767_225_600_000_000_000;
+        const SECOND: i128 = 1_000_000_000;
+        let home =
+            std::env::temp_dir().join(format!("shadows-codex-tally-{}", uuid::Uuid::new_v4()));
+        let folder = home.join("sessions/2026/01/01");
+        fs::create_dir_all(&folder).unwrap();
+        let mut lines = Vec::new();
+        let prompts = Prompts::new(|_| {});
+        let mut live = Vec::new();
+        for (index, totals) in totals.iter().enumerate() {
+            let (lease, end) = prompts.begin("session", "model").unwrap();
+            let turn = format!("turn-{index}");
+            prompts.bind(turn.clone());
+            for (offset, total) in totals.iter().enumerate() {
+                let second = index * 10 + offset + 1;
+                lines.push(
+                    json!({
+                        "timestamp": format!("2026-01-01T00:00:{second:02}Z"), "type":"event_msg",
+                        "payload":{"type":"token_count","rate_limits":second,"info":{
+                            "total_token_usage":{"total_tokens":total},
+                            "last_token_usage":{
+                                "input_tokens":15,"output_tokens":4,"cached_input_tokens":9
+                            }
+                        }}
+                    })
+                    .to_string(),
+                );
+                prompts.notification(
+                    "thread/tokenUsage/updated",
+                    json!({
+                        "threadId":"session","turnId":turn,"tokenUsage":{
+                            "last":{"inputTokens":15,"outputTokens":4,
+                                    "cachedInputTokens":9,"totalTokens":19},
+                            "total":{"totalTokens":total}
+                        }
+                    }),
+                );
+            }
+            prompts.notification(
+                "turn/completed",
+                json!({
+                    "threadId":"session", "turn":{"id":turn,"status":"completed"}
+                }),
+            );
+            live.push(end.await.unwrap().unwrap().usage.unwrap());
+            drop(lease);
+        }
+        fs::write(folder.join("rollout-session.jsonl"), lines.join("\n")).unwrap();
+        let file = crate::Transcript::codex(&home, "session").unwrap();
+        let comparisons: Vec<_> = live
+            .into_iter()
+            .zip(counts)
+            .enumerate()
+            .map(|(index, (native, requests))| {
+                let from = EPOCH + index as i128 * 10 * SECOND;
+                (
+                    native,
+                    requests,
+                    file.spent(from, Some(from + 10 * SECOND)).tokens,
+                )
+            })
+            .collect();
+        fs::remove_dir_all(&home).unwrap();
+        for (native, requests, read) in comparisons {
+            let read = read.unwrap();
+            assert_eq!(native.input_tokens, 15 * requests);
+            assert_eq!(native.output_tokens, 4 * requests);
+            assert_eq!(native.total_tokens, 19 * requests);
+            assert_eq!(native.input_tokens, read.input + read.cache_read);
+            assert_eq!(native.output_tokens, read.output);
+            assert_eq!(native.cached_read_tokens, read.cache_read);
+            assert_eq!(native.cached_write_tokens, read.cache_write);
+        }
     }
 }

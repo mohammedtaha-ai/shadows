@@ -32,16 +32,6 @@ async fn world(dir: &Path) -> app::App {
         .ensure_assistant("aylul", "AYLUL", &root)
         .await
         .unwrap();
-    // The name the person gave is what members read and call.
-    let named = shadows_core::PersonPatch {
-        name: Some(Some("Mohammed".into())),
-        ..Default::default()
-    };
-    app.core
-        .person()
-        .update_person("person".into(), named)
-        .await
-        .unwrap();
     app.core
         .providers()
         .create_provider(
@@ -52,7 +42,6 @@ async fn world(dir: &Path) -> app::App {
                           {"id":"fake-small","context_window":200000}],
             }))
             .unwrap(),
-            None,
         )
         .await
         .unwrap();
@@ -785,17 +774,8 @@ async fn shutdown_is_bounded_while_group_settings_are_unanswered() {
     .unwrap();
 }
 
-/// What the reading of every project holds for the person in AYLUL's own.
-async fn waiting_in_aylul(app: &app::App) -> Value {
-    let (status, standing) = app::call(app, "GET", "/api/standing", None).await;
-    assert_eq!(status, 200, "{standing}");
-    let mut projects = standing["projects"].as_array().unwrap().iter();
-    let aylul = projects.find(|p| p["assistant"] == true).unwrap();
-    aylul["waiting"].clone()
-}
-
 #[tokio::test]
-async fn a_reply_to_the_person_only_wakes_no_one_and_marks_needs_you() {
+async fn a_reply_to_mohammed_only_wakes_no_one_and_marks_needs_you() {
     let tmp = tempfile::tempdir().unwrap();
     let app = world(tmp.path()).await;
     let group = create(&app, "create", "Fixture attention", &["alpha", "beta"]).await;
@@ -812,16 +792,6 @@ async fn a_reply_to_the_person_only_wakes_no_one_and_marks_needs_you() {
     let (status, group) = app::call(&app, "GET", &path, None).await;
     assert_eq!(status, 200);
     assert_eq!(group["needs_you"], true);
-    // It is one of the things that wait for the person anywhere, until they write in the group.
-    let waits = waiting_in_aylul(&app).await;
-    assert_eq!(waits.as_array().unwrap().len(), 1, "{waits}");
-    assert_eq!(waits[0]["kind"], "message");
-    assert_eq!(waits[0]["title"], answer["body"]);
-    assert_eq!(waits[0]["agent"], "Alpha");
-    assert_eq!(waits[0]["at"]["group_id"], id);
-    assert_eq!(waits[0]["at"]["item_id"], answer["id"]);
-    say(&app, &messages, "answer", "@mohammed noted").await;
-    assert_eq!(waiting_in_aylul(&app).await, json!([]));
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM message_delivery WHERE group_id=?")
         .bind(id)
         .fetch_one(app.storage.reader())

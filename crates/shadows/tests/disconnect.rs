@@ -50,12 +50,14 @@ async fn a_client_that_disconnects_mid_request_strands_nothing() {
         shutdown,
     });
 
+    // Its own empty folder: a turn reads the whole of its project's.
+    let folder = tempfile::tempdir().unwrap();
     let project = post(
         &app,
         "/api/projects",
         json!({
             "command_id": "c1", "slug": "demo", "name": "Demo",
-            "directory": std::env::temp_dir(),
+            "directory": folder.path(),
         }),
     )
     .await;

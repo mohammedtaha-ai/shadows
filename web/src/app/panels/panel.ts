@@ -3,7 +3,6 @@ import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { Project } from '@/api/projects'
 import type { PlanningThread } from '@/api/threads'
-import type { panelsMessages } from './messages'
 
 /** What the open page is about. A panel decides from this alone whether it has something to show. */
 export interface PanelContext {
@@ -23,8 +22,7 @@ export interface PanelProps<State = unknown> {
 
 export interface PanelEntry {
   readonly id: string
-  /** Its name, in the words of `messages.ts`. */
-  readonly title: keyof typeof panelsMessages.en
+  readonly title: string
   readonly icon: LucideIcon
   /** Whether the panel is offered here. A tab whose panel is not offered is not shown. */
   available(context: PanelContext): boolean

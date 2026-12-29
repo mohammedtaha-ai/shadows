@@ -1,12 +1,13 @@
-//! One job: refusing a path that is not the project's own file.
+//! One job: the real-path check of a project path, whether it exists or not.
 //!
-//! `lsp`'s file, a report's paths and a task's required inputs all pass
-//! `checked_path`, which turns what `place` found into an answer or a refusal.
+//! The containment check is the one `lsp`'s file, a report's paths and a
+//! task's required inputs all pass. An absent path is checked through its
+//! nearest existing folder, so a missing file under a link out of the project
+//! is refused, never answered as absent.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::place::Place;
 use crate::scope::Asker;
 use crate::{Codebase, CodebaseError};
 
@@ -25,11 +26,11 @@ impl Codebase {
             .folder(asker.home())
             .await
             .ok_or_else(|| CodebaseError::InvalidCommand("the project has no folder".into()))?;
-        self.missing_in(&dir, paths).await
+        self.missing_inputs_in(&dir, paths).await
     }
 
-    /// `missing_inputs` in the folder `dir` that a work has of its own.
-    pub async fn missing_in(
+    /// `missing_inputs` of the folder `dir`: the project's own, or a worktree of it.
+    pub async fn missing_inputs_in(
         &self,
         dir: &Path,
         paths: &[String],
@@ -37,7 +38,7 @@ impl Codebase {
         let mut checked = Vec::with_capacity(paths.len());
         for path in paths {
             let rel = Codebase::inside(path)?;
-            if Codebase::secret_path(&rel) {
+            if rel.split('/').any(Codebase::secret_name) {
                 return Err(CodebaseError::InvalidCommand(format!(
                     "{rel} holds a secret; a task cannot require it"
                 )));
@@ -74,20 +75,46 @@ impl Codebase {
         if rel.is_empty() {
             return Err(outside());
         }
+        let canonical_dir = tokio::fs::canonicalize(dir).await.map_err(|_| refuse())?;
         let full = dir.join(&rel);
-        let place = {
-            let dir = dir.to_path_buf();
-            tokio::task::spawn_blocking(move || Codebase::standing_at(&dir, &rel))
+        let parts: Vec<&str> = rel.split('/').collect();
+        for depth in (0..=parts.len()).rev() {
+            let prefix = parts[..depth].join("/");
+            let here = dir.join(&prefix);
+            match tokio::fs::symlink_metadata(&here).await {
+                Ok(_) => {}
+                Err(error) if error.kind() == ErrorKind::NotFound => {
+                    if !allow_missing {
+                        return Err(refuse());
+                    }
+                    continue;
+                }
+                Err(error) => return Err(Codebase::unreadable(&prefix, &error)),
+            }
+            let real = tokio::fs::canonicalize(&here)
                 .await
-                .map_err(|_| refuse())?
-        };
-        match place {
-            Place::File { .. } => Ok(full),
-            Place::Missing { .. } if allow_missing => Ok(full),
-            Place::Elsewhere => Err(outside()),
-            Place::Unreadable { path, error } => Err(Codebase::unreadable(&path, &error)),
-            _ => Err(refuse()),
+                .map_err(|error| Codebase::unreadable(&prefix, &error))?;
+            let inside = if prefix.is_empty() {
+                real == canonical_dir
+            } else {
+                Codebase::real_path_is(&real, &canonical_dir, &prefix)
+            };
+            if !inside {
+                return Err(outside());
+            }
+            if depth == parts.len() {
+                let meta = tokio::fs::metadata(&real)
+                    .await
+                    .map_err(|error| Codebase::unreadable(&rel, &error))?;
+                if !meta.is_file() {
+                    return Err(refuse());
+                }
+            } else if !tokio::fs::metadata(&real).await.is_ok_and(|m| m.is_dir()) {
+                return Err(refuse());
+            }
+            return Ok(full);
         }
+        Err(refuse())
     }
 
     fn unreadable(path: &str, error: &std::io::Error) -> CodebaseError {

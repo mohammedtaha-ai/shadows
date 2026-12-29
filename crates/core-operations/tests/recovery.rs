@@ -58,7 +58,7 @@ async fn a_lost_runtimes_operations_become_interrupted() {
         .await
         .unwrap();
     let report = Operations::new(storage.clone())
-        .recover_for_test(&new)
+        .recover(&new)
         .await
         .unwrap();
 
@@ -103,7 +103,7 @@ async fn an_escalated_shutdowns_operations_are_not_stranded() {
         .await
         .unwrap();
     let report = Operations::new(storage.clone())
-        .recover_for_test(&new)
+        .recover(&new)
         .await
         .unwrap();
 
@@ -156,7 +156,7 @@ async fn a_graceful_runtime_owning_unfinished_work_is_reported_as_an_anomaly() {
         .await
         .unwrap();
     let report = Operations::new(storage.clone())
-        .recover_for_test(&new)
+        .recover(&new)
         .await
         .unwrap();
 
@@ -225,8 +225,7 @@ async fn the_current_runtimes_own_operations_are_left_alone() {
         .unwrap();
     seed_operation(&storage, "op-mine", &me, "Running").await;
 
-    let operations = Operations::new(storage.clone());
-    let report = operations.recover_for_test(&me).await.unwrap();
+    let report = Operations::new(storage.clone()).recover(&me).await.unwrap();
     assert!(report.interrupted.is_empty());
     let status: String = sqlx::query_scalar("SELECT status_kind FROM operation WHERE id='op-mine'")
         .fetch_one(storage.reader())

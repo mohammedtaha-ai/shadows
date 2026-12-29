@@ -38,8 +38,6 @@ shapes:
     # The usage limit that cut it, beside its Failed; no status of its own.
     limit: Option<LimitCut>
     cancel_requested_at: Option<String>
-    # The kind of who asked it to stop: User, or System when Shadows closes.
-    cancel_requested_by: Option<String>
     created_at: String
     started_at: Option<String>
     finished_at: Option<String>
@@ -54,16 +52,9 @@ dependencies:
 functions:
   new: "(storage: Arc<Storage>) -> Operations; AppCore constructs the service"
   from_recorded: Retained OperationId reconstruction for cross-owner database references.
-  stop_cause: >
-    (&self) -> Option<StopCause> on OperationRecord, the one place that says why a turn stopped:
-    limit (Failed with a limit), sign_in (Failed with a reason marked by shadows_agent::SignedOut),
-    restart (Interrupted by a lost runtime, or stopped by Shadows itself as it closed), other. None
-    while it has not stopped and when the person asked it to stop, however it then ended.
-    StopCause::told_by(reason) reads a reason kept without its operation: sign_in or other.
   service:
-    latest_of_threads: "(&self) -> Result<Vec<OperationRecord>, StorageError>; the newest turn of every thread, by its first journal event, for ProjectState's standing read"
-    records: "(&self, ids) -> Result<Vec<OperationRecord>, StorageError>; an unknown id is left out"
     recover_for_test: Test-support entry for explicitly testing recovery against a chosen runtime.
+    recover: "(&self, current: &RuntimeInstanceId) -> Result<ReconcileReport, StorageError>"
     fork_eligible_in: "(conn, source, at) -> Result<bool, OperationsError>"
     thread_is_busy: "(&self, thread) -> Result<bool, StorageError>"
     running_for: "(&self, thread) -> Result<Option<OperationId>, StorageError>"
@@ -75,12 +66,10 @@ functions:
     completed_in: Compares Running and records Completed with the caller-composed invocation payload.
     failed_in: Compares Pending or Running and records the supplied stage, reason and, when a usage limit cut the turn, that limit (limit_json).
     cancelled_in: Compares Pending or Running; caller must confirm execution ended first.
-    recover_in: "(conn, current: &RuntimeInstanceId, ts) -> Result<Recovered, StorageError>; interrupts what another runtime left open. The caller logs what it answers after the commit. Turns::recover is the caller at startup"
     request_cancellation_in: Records a request without ending the operation; repeated requests are idempotent.
   transaction_reads:
     pending_or_running_in: "(conn, thread) -> Result<Option<OperationId>, StorageError>; newest Pending or Running turn in event order."
     has_open_in: Any thread operation outside Completed, Failed, Cancelled or Interrupted.
-    threads_in_a_turn_in: Threads with a Pending or Running turn, by id.
     require_running_in: Exact Running operation plus Threads liveness in the caller's snapshot.
     require_status_in: Exact status or TransitionConflict.
     require_unfinished_in: Pending or Running or TransitionConflict.
@@ -95,8 +84,6 @@ obligations:
     tested_by: every_lifecycle_event_payload_carries_status_and_cancel_flag
   - rule: A listed operation's seq equals its latest lifecycle event's journal sequence after each transition.
     tested_by: a_listed_operation_seq_is_its_latest_event_sequence
-  - rule: A stopped turn answers its cause from its row alone; the person's Stop is no cause.
-    tested_by: a_turn_that_stopped_says_why
   - rule: Lifecycle writes and events commit atomically; a terminal operation cannot transition again.
     tested_by: every_transition_appends_its_event_atomically
   - rule: Recovery interrupts other runtime owners including Escalated owners and reports Graceful anomalies.
@@ -140,7 +127,7 @@ shared_in_transaction:
   insert_pending_in: Turns commits Pending with the user entry and command record.
   list_operations_for_thread_in: Turns composes the invocation-enriched listing from durable rows.
   read_before: Internal transition snapshot under the write lock.
-  record: Internal operation event journaling in the same transaction; a turn's beginning and its end also carry its thread's project (Threads::project_in), so the project stream sees them.
+  record: Internal operation event journaling in the same transaction; a turn's end also carries its thread's project (Threads::project_in), so the project stream sees it.
   request_cancellation_in: Turns records the request before checking the live handle.
   require_running_in: Design and Plans check authority before provenance in their write.
   require_status_in: Turns checks Running before writing observations.
@@ -149,7 +136,6 @@ shared_in_transaction:
   started_for_thread_in: Turns composes delivered invocation versions in one read snapshot.
   started_in: Turns records Running after registering its live handle.
   started_thread_in: Turns composes usage with durable started-thread facts.
-  threads_in_a_turn_in: Runs finds the executors at work in its standing snapshot.
   with_detail: Internal transition log detail.
 
 # Transaction-local read: has_any_in(conn, thread) answers whether any retained operation locks its harness.

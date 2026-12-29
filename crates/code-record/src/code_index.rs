@@ -122,18 +122,29 @@ impl CodeRecord {
 
     /// What one file or folder holds, without a body: every symbol of a file; of
     /// a folder, what other files may use of each file, or, when it is big, of the
-    /// files directly in it, with a count for each folder under it.
+    /// files directly in it, with a count for each folder under it. With a `worktree`, as
+    /// it holds them.
     pub async fn code_outline(
         &self,
         project: &ProjectId,
         path: &str,
+        worktree: Option<&codebase::Worktree>,
     ) -> Result<CodeOutline, CodeRecordError> {
         let layout = self.design.layout(project).await?;
         let path = path.trim().trim_matches('/').trim_start_matches("./");
         let path = if path == "." { "" } else { path };
-        let (index, rows) = (self.code)
-            .symbols_under(project, path, false, ROWS_MAX)
-            .await?;
+        let (index, rows) = match worktree {
+            Some(worktree) => {
+                (self.code)
+                    .symbols_under_in(project, worktree, path, ROWS_MAX)
+                    .await?
+            }
+            None => {
+                (self.code)
+                    .symbols_under(project, path, false, ROWS_MAX)
+                    .await?
+            }
+        };
         let mut files: Vec<OutlineFile> = Vec::new();
         for row in rows {
             if files.last().is_none_or(|f| f.path != row.path) {

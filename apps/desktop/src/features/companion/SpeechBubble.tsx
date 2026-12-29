@@ -1,3 +1,4 @@
+import {text} from '../../platform/language.ts';
 import React from "react";
 import type { CompanionMessage } from "./types.ts";
 export function SpeechBubble({
@@ -11,7 +12,7 @@ export function SpeechBubble({
     <div
       className={compact?"aylul-bubble aylul-bubble-compact":"aylul-bubble"}
       role="status"
-      aria-label="AYLUL message"
+      aria-label={text('bubble.label')}
       aria-live="polite"
       dir="auto"
     >

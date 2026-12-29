@@ -5,14 +5,13 @@
 // It imports no React, query cache or DOM module. The daemon's origin travels in the
 // worker's name, because a worker cannot read what the page set at startup.
 import { setDaemonOrigin } from '@/api/daemon-origin'
-import { MAX_VIEWS, StreamConnection, TAB_SILENCE_MS, streamApi, type FromWorker, type Kind, type ToWorker } from './shared-connection'
+import { MAX_VIEWS, StreamConnection, streamApi, type FromWorker, type Kind, type ToWorker } from './shared-connection'
 
 const KINDS: readonly string[] = ['thread', 'project', 'recheck', 'environment']
 
 interface Tab {
   port: MessagePort
   views: Map<string, () => void>
-  timer?: ReturnType<typeof setTimeout>
 }
 
 export class Hub {
@@ -27,35 +26,19 @@ export class Hub {
     this.connect = connect
   }
 
+  /** A tab's silence says nothing: a hidden page has nothing to say, and slow timers. It is
+   * dropped when it says bye, or when the browser frees its lock because it is gone. */
   attach(port: MessagePort): void {
     const tab: Tab = { port, views: new Map() }
     this.tabs.add(tab)
-    this.watch(tab)
     port.onmessage = (event: MessageEvent<ToWorker>) => this.receive(tab, event.data)
   }
 
-  private watch(tab: Tab) {
-    clearTimeout(tab.timer)
-    tab.timer = setTimeout(() => this.rest(tab), TAB_SILENCE_MS)
-  }
-
-  /** A silent tab may only sleep: its views go, it hears that when it wakes, and its next word brings it back. */
-  private rest(tab: Tab) {
-    const keys = [...tab.views.keys()]
-    this.release(tab)
-    for (const key of keys) this.post(tab, { type: 'error', key })
-  }
-
-  private release(tab: Tab) {
-    clearTimeout(tab.timer)
+  private drop(tab: Tab) {
     this.tabs.delete(tab)
+    tab.port.onmessage = null
     for (const remove of tab.views.values()) remove()
     tab.views.clear()
-  }
-
-  private drop(tab: Tab) {
-    tab.port.onmessage = null
-    this.release(tab)
   }
 
   private post(tab: Tab, message: FromWorker) {
@@ -63,10 +46,9 @@ export class Hub {
   }
 
   private receive(tab: Tab, message: ToWorker) {
-    if (!message) return
-    this.tabs.add(tab)
-    this.watch(tab)
+    if (!this.tabs.has(tab) || !message) return
     if (message.type === 'bye') return this.drop(tab)
+    if (message.type === 'held') return void navigator.locks.request(message.lock, () => this.drop(tab))
     if (message.type === 'unsubscribe') {
       tab.views.get(message.key)?.()
       tab.views.delete(message.key)
@@ -88,10 +70,21 @@ export class Hub {
   }
 }
 
+/** Attaches each tab once the hub is ready, or tells it that the worker did not start: a
+ * rejection inside a worker reaches no page by itself. */
+export function welcome(start: () => Promise<Hub>): (port: MessagePort) => void {
+  let hub: Promise<Hub> | undefined
+  return port => {
+    void (hub ??= start()).then(ready => ready.attach(port), (error: unknown) => {
+      console.error('The event worker did not start.', error)
+      port.postMessage({ type: 'failed' } satisfies FromWorker)
+    })
+  }
+}
+
 // A SharedWorkerGlobalScope has this name; a page or a test importing the module does not.
 declare const SharedWorkerGlobalScope: (new () => object) | undefined
 if (typeof SharedWorkerGlobalScope !== 'undefined' && self instanceof SharedWorkerGlobalScope) {
-  let hub: Promise<Hub> | undefined
   const start = async () => {
     const origin = self.name.split('|')[1]
     try { if (origin) setDaemonOrigin(origin) } catch { /* the build's own origin stays */ }
@@ -99,8 +92,8 @@ if (typeof SharedWorkerGlobalScope !== 'undefined' && self instanceof SharedWork
     const api = streamApi(streams, errors)
     return new Hub(onPing => new StreamConnection(api, onPing))
   }
+  const greet = welcome(start)
   ;(self as unknown as { onconnect: (event: MessageEvent) => void }).onconnect = (event) => {
-    const port = event.ports[0]
-    void (hub ??= start()).then(ready => ready.attach(port))
+    greet(event.ports[0])
   }
 }

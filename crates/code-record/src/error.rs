@@ -14,6 +14,8 @@ pub enum CodeRecordError {
     /// The symbol index could not answer.
     #[error(transparent)]
     Code(#[from] codebase::CodebaseError),
+    #[error(transparent)]
+    Standards(#[from] core_standards::StandardsError),
 }
 
 impl From<sqlx::Error> for CodeRecordError {

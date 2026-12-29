@@ -151,56 +151,6 @@ async fn each_attempt_counts_only_its_own_turn() {
     f.finish().await;
 }
 
-/// The plan's usage reads the same turn from its transcript, which must never reach a total.
-#[tokio::test]
-async fn an_executors_turn_is_in_the_usage_report_once() {
-    use shadows_agent::events::{TurnObservation, TurnUsage};
-
-    let (f, _home, id) = recorded_fixture(true).await;
-    let thread = f.core.runs().attempt(&id).await.unwrap().thread_id;
-    let running = f.core.turns().operations(&thread).await.unwrap();
-    let running = running.iter().find(|op| op.finished_at.is_none()).unwrap();
-    let reported = TurnObservation {
-        token_usage: Some(TurnUsage {
-            input_tokens: 100,
-            output_tokens: 7,
-            cached_read_tokens: 20,
-            cached_write_tokens: 3,
-            total_tokens: 130,
-            cost: None,
-        }),
-        ..TurnObservation::default()
-    };
-    let done = json!({"stop_reason":"end_turn"});
-    shadows_core::Turns::mark_operation_completed_for_test(
-        &f.storage,
-        &running.id,
-        done,
-        &reported,
-    )
-    .await
-    .unwrap();
-    let counted = async || {
-        let report = f
-            .core
-            .usage()
-            .usage("2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z")
-            .await
-            .unwrap();
-        let [executors] = &report.project_turns.by_session[..] else {
-            panic!("the executor's session alone");
-        };
-        assert_eq!(executors.session, shadows_core::ProjectSession::Executor);
-        let totals = &executors.totals;
-        (totals.turns, totals.tokens_in, totals.tokens_out)
-    };
-    assert_eq!(counted().await, (1, 123, 7));
-    let plan = f.core.runs().plan_usage(&f.workflow, 1).await.unwrap();
-    assert!(plan.total.tokens.is_some(), "the transcript has its own");
-    assert_eq!(counted().await, (1, 123, 7));
-    f.finish().await;
-}
-
 #[tokio::test]
 async fn a_running_attempt_is_partial_and_counts_so_far() {
     use std::io::Write;

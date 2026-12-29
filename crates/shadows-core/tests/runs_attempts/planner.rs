@@ -279,9 +279,8 @@ async fn the_planner_marks_a_task_done_and_not_done() {
     let f = fixture().await;
     let grant = planner_grant(&f).await;
     let runs = f.core.runs();
-    let why = Some("No attempt was needed".into());
     let marked = runs
-        .mark_done_for(&grant, &f.workflow, 1, true, why)
+        .mark_done_for(&grant, &f.workflow, 1, true, None)
         .await
         .unwrap();
     assert!(marked.task.done);
@@ -309,9 +308,8 @@ async fn the_next_task_is_one_that_never_ran() {
     let grant = planner_grant(&f).await;
     f.failed_attempt(3).await;
     let runs = f.core.runs();
-    let why = Some("No attempt was needed".to_string());
     let marked = runs
-        .mark_done_for(&grant, &f.workflow, 1, true, why.clone())
+        .mark_done_for(&grant, &f.workflow, 1, true, None)
         .await
         .unwrap();
     assert_eq!(next(&marked), [4, 5, 6], "T3 failed: it goes to the person");
@@ -319,7 +317,7 @@ async fn the_next_task_is_one_that_never_ran() {
         .await
         .unwrap();
     let marked = runs
-        .mark_done_for(&grant, &f.workflow, 1, true, why)
+        .mark_done_for(&grant, &f.workflow, 1, true, None)
         .await
         .unwrap();
     assert_eq!(next(&marked), [5, 6], "T4 is done: it never starts twice");
@@ -495,8 +493,6 @@ async fn a_notice_waits_on_a_busy_planner_in_the_executors_name() {
     let notice = shadows_core::Notice {
         executor: Some(executor.clone()),
         card: serde_json::json!({ "task": 3, "attempt": 1, "outcome": "committed" }),
-        waits: false,
-        person: false,
     };
     let turns = f.core.turns();
     let waiting = |queued| match queued {

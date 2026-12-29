@@ -1,7 +1,6 @@
 use crate::{Group, GroupId, Member, Message, MessageId, MessageKind, MessagesError};
 use core_db::Tx;
 use core_threads::ThreadId;
-use std::collections::HashMap;
 
 mod deliveries;
 mod write;
@@ -72,21 +71,8 @@ impl Store {
                 thread_id: ThreadId::from_recorded(thread),
             })
             .collect();
-        let call = Self::first_call(conn, id).await?;
-        Ok(Group {
-            id: id.clone(),
-            name,
-            members,
-            needs_you: call.is_some(),
-            needs_you_since: call.map(|call| call.created_at),
-            created_at,
-        })
-    }
-
-    /// The first message that calls the person and that they have written nothing after.
-    async fn first_call(conn: &mut Tx, group: &GroupId) -> Result<Option<Message>, MessagesError> {
-        let seq: Option<i64> = sqlx::query_scalar(
-            "SELECT m.seq FROM message m
+        let needs_you_since: Option<String> = sqlx::query_scalar(
+            "SELECT m.created_at FROM message m
              WHERE m.group_id = ?1
                AND m.seq > COALESCE((
                  SELECT MAX(seq) FROM message
@@ -98,23 +84,17 @@ impl Store {
                )
              ORDER BY m.seq LIMIT 1",
         )
-        .bind(group.as_str())
-        .fetch_optional(&mut *conn)
+        .bind(id.as_str())
+        .fetch_optional(conn)
         .await?;
-        let Some(seq) = seq else { return Ok(None) };
-        let mut found = Self::messages_between(conn, group, seq - 1, seq, 1).await?;
-        Ok(found.pop())
-    }
-
-    pub(super) async fn calls(conn: &mut Tx) -> Result<Vec<Message>, MessagesError> {
-        let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM message_group ORDER BY id")
-            .fetch_all(&mut *conn)
-            .await?;
-        let mut calls = Vec::new();
-        for id in ids {
-            calls.extend(Self::first_call(conn, &GroupId::from_stored(id)).await?);
-        }
-        Ok(calls)
+        Ok(Group {
+            id: id.clone(),
+            name,
+            members,
+            needs_you: needs_you_since.is_some(),
+            needs_you_since,
+            created_at,
+        })
     }
 
     pub(super) async fn groups(conn: &mut Tx) -> Result<Vec<Group>, MessagesError> {
@@ -126,20 +106,6 @@ impl Store {
             groups.push(Self::group(conn, &GroupId::from_stored(id)).await?);
         }
         Ok(groups)
-    }
-
-    pub(super) async fn member_threads(
-        conn: &mut Tx,
-    ) -> Result<HashMap<ThreadId, GroupId>, MessagesError> {
-        let rows: Vec<(String, String)> = sqlx::query_as(
-            "SELECT thread_id, group_id FROM message_group_member ORDER BY thread_id",
-        )
-        .fetch_all(conn)
-        .await?;
-        Ok(rows
-            .into_iter()
-            .map(|(thread, group)| (ThreadId::from_recorded(thread), GroupId::from_stored(group)))
-            .collect())
     }
 
     pub(super) async fn messages(

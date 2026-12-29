@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolFrame } from '@/stream'
 import { agentEntry, toolCardEntry, toolCardFixture, toolEntry } from '@/test/contract-fixtures'
-import { activityRows, currentTodos, liveSteps, stepsOf, withAsked, withLiveSteps } from './activity-rows'
+import { activityRows, currentTodos, liveSteps, stepsOf, withLiveSteps } from './activity-rows'
 
 const call = (id: string, op = 'op1') =>
   toolCardEntry(`e-${id}`, `Read ${id}`, toolCardFixture({ id, target: id }), op)
@@ -20,13 +20,6 @@ const frame = (id: string, extra: Partial<ToolFrame> = {}): ToolFrame => ({
 })
 
 describe('activity rows', () => {
-  it('a permission that names no open call is about the only one open, and about none it cannot tell apart', () => {
-    const waiting = (...ids: string[]) =>
-      withAsked(liveSteps(ids.map((id) => frame(id)), [], 'op1'), ['Allow this?']).filter((step) => step.waits).map((step) => step.callId)
-    expect(waiting('a')).toEqual(['a'])
-    expect(waiting('a', 'b')).toEqual([])
-  })
-
   it('puts streamed text before the entry it was cut at, splitting the group there', () => {
     const a = call('a')
     const b = call('b')

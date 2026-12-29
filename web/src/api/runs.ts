@@ -19,17 +19,12 @@ export type AgentReplyNotice = components['schemas']['AgentReplyNotice']
 export type RecheckNotice = components['schemas']['RecheckNotice']
 export type RecheckFailure = components['schemas']['RecheckFailure']
 export type RecheckRow = components['schemas']['RecheckRow']
-export type WorkCare = components['schemas']['WorkCare']
 export type CheckOutcome = components['schemas']['CheckOutcome']
 export type LastRecheck = components['schemas']['LastRecheck']
 export type AgentNotice = AttemptNotice | AgentReplyNotice
 export type CheckResult = components['schemas']['CheckResult']
-export type CheckWitness = components['schemas']['CheckWitness']
 export type AttemptChecks = components['schemas']['AttemptChecks']
 export type Confirmation = components['schemas']['AttemptConfirmation']
-export type AttemptRange = components['schemas']['AttemptRange']
-export type DoneBy = components['schemas']['DoneBy']
-export type StandsOver = components['schemas']['StandsOver']
 export type AttemptUsage = components['schemas']['AttemptUsage']
 export type PlanUsage = components['schemas']['PlanUsage']
 export type Spent = components['schemas']['Spent']
@@ -43,52 +38,12 @@ export type TaskConflict = components['schemas']['TaskConflict']
 export type ConflictEvidence = components['schemas']['ConflictEvidence']
 export type ConsumerRef = components['schemas']['ConsumerRef']
 type RunRefusal = components['schemas']['RunRefusal']
-/** The attempt a refused Start waits for: its agent works, it is ending, or its result waits to be judged. */
-export interface HeldBy { workflow_id: string; version: number; task: number; why: 'working' | 'ending' | 'unjudged' }
-
-/** The attempt Core names where a refusal, or a task's own `start` answer, waits for one. */
-export function heldBy(answer: object): HeldBy | null {
-  return (answer as { held_by?: HeldBy | null }).held_by ?? null
-}
-
-/** Whole paths an agent's own edits changed outside the folder it worked in: on an attempt, and on a row of the standing.
- * What a command it ran wrote is not known. */
-export function wroteOutside(row: { wrote_outside?: readonly string[] }): readonly string[] {
-  return row.wrote_outside ?? []
-}
-
-/** Files of a task that lie outside the project's folder: what an attempt changed there and never committed. */
-export interface SetAside {
-  attempt_id: string
-  number: number
-  files: string[]
-  saved_at: string
-  /** Those that cannot go back as things stand; while there is one, none does. */
-  clash: components['schemas']['SavedClash'][]
-}
-
-/** What of the task lies aside now, on a done task too. */
-export function setAsideOf(run: TaskRun): SetAside | null {
-  return (run as { set_aside?: SetAside | null }).set_aside ?? null
-}
-
-/** Whether a question to a task's agent has no reply because the person stopped the agent. */
-export function stoppedByPerson(card: AgentReplyNotice): boolean {
-  return (card as { stopped?: boolean }).stopped === true
-}
-
-/** Its tests are the work's own and pass without the work too, so it ran them and still proves nothing. */
-export function hollow({ witness }: CheckResult): boolean {
-  return witness?.said === 'passes_without' && witness.tests.length > 0
-}
 
 const runKeys = {
   all: () => ['runs'] as const,
   tasks: () => ['runs', 'task'] as const,
   split: (workflowId: string, version: number, task: number, count: number | null) => ['runs', 'split', workflowId, version, task, count],
   task: (workflowId: string, version: number, task: number) => ['runs', 'task', workflowId, version, task],
-  /** Under the task's own key: what says that the task moved asks for this again too. */
-  care: (workflowId: string, version: number, task: number) => ['runs', 'task', workflowId, version, task, 'care'] as const,
   usage: (workflowId: string, version: number) => ['runs', 'usage', workflowId, version] as const,
   attempts: (workflowId: string, version: number, task: number) => ['runs', 'attempts', workflowId, version, task],
   projectExecutions: (projectId: string) => ['runs', 'project-executions', projectId] as const,
@@ -109,19 +64,6 @@ export function taskRunQuery(workflowId: string, version: number, task: number) 
     queryKey: runKeys.task(workflowId, version, task),
     queryFn: () => getTaskRun(workflowId, version, task),
     retry: retryLost,
-  })
-}
-
-/** How much care the task asks for with what its work really changed. Core compares the files each time, so it is asked
- * on opening the page and when the task moves, never on a clock. */
-export function workCareQuery(workflowId: string, version: number, task: number) {
-  return queryOptions({
-    queryKey: runKeys.care(workflowId, version, task),
-    queryFn: () => unwrap(client.GET('/api/workflows/{workflow}/versions/{version}/tasks/{task}/care', {
-      params: { path: { workflow: workflowId, version, task } },
-    })),
-    retry: retryLost,
-    refetchOnMount: 'always',
   })
 }
 
@@ -270,7 +212,7 @@ export function contextNotRecorded(error: unknown): boolean {
   return refusedAs(error, 'context_not_recorded')
 }
 
-/** Whether Core refused a Start, or putting files back, because the saved files clash with the folder; the task's own answer lists them. */
+/** Whether Core refused a Start because the saved files clash with the folder; the task's own `start` answer lists them. */
 export function refusedByClash(error: unknown): boolean {
   return refusedAs(error, 'saved_clash')
 }
@@ -366,15 +308,6 @@ export async function setTaskExecutor(
 
 export function stopAttempt(attemptId: string): Promise<Attempt> {
   return unwrap(client.POST('/api/attempts/{id}/stop', { params: { path: { id: attemptId } } }))
-}
-
-/** Puts the files set aside from the attempt back in the project's folder, all or none. Safe to send again. */
-export async function putBackSaved(attemptId: string): Promise<Attempt> {
-  // The generated paths do not hold this one yet; its request and answer are a stop's.
-  const route = '/api/attempts/{id}/put-back' as '/api/attempts/{id}/stop'
-  try {
-    return await unwrap(client.POST(route, { params: { path: { id: attemptId } } }))
-  } catch (error) { throw withRefusalReason(error) }
 }
 
 /** Marks the task done or not done. */

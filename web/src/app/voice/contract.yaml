@@ -1,27 +1,7 @@
-name: voice
-version: 2
-source: web/src/app/voice
-owns: The microphone, dictation, the talk mode, reading replies aloud, and what the person chose about their voice.
+module: web/src/app/voice
+owns: The microphone, speaking replies aloud, dictation and the talk mode.
 rules:
-  - One control for dictation and one for talk. Each names the place the voice goes to, "this device" or the provider, before it is pressed, and nothing is recorded while that place is not known.
-  - A place outside this device is agreed to once, on a card that opens no microphone. Being heard and being read by the same provider are two agreements, and another address of a local server is another place. A local server counts as this device only at localhost, 127.0.0.1 or [::1].
-  - Dictation has one path. A `Source` (this device's own recognition, or the chosen provider) opens a `Take`; the hook knows neither. Where both can, this device writes until the person chooses the provider in the voice settings.
-  - This device's recognition is offered only when the browser says it is ready now for the interface's language, and is always asked to run locally. Nothing is downloaded.
-  - Dictated words go into the box for review unless the person pressed Stop and send.
-  - Talk needs a provider. This device's recognition holds the microphone and tells no loudness, which is how talk hears a pause.
-  - A sentence in a talk ends after the pause the person chose (2, 3, 5 or 8 seconds, or only by their press). Three seconds is a guess on the careful side, to be tried by a person. From 0.6 seconds of quiet the strip says the words are about to go and shows how much of the pause is left; Hold puts the end off until a press, Send now ends it at once. After five minutes the words go to the box instead of to the agent.
-  - Talking over the reply, or Stop the voice, silences the rest of that turn and not the agent. While its turn runs the strip says so, with Stop the agent beside it.
-  - A talk begun in a new conversation goes on in the conversation its first words made, with the same microphone (`passTalk`, `takeTalk`). When that page does not open within ten seconds the microphone is closed. What was typed goes along unsent.
   - One voice at a time: a new reading, a recording or a press on stop ends the one playing.
-  - Code blocks, markup and addresses are not read out. A fence of three or more backticks or tildes hides its lines as they stream, until it is closed by its own mark; without a closing one, to the end.
-  - Mixed text is read in parts by language, each by a voice installed on this device for that language. Digits and marks go with the words before them. A language without a voice is told once, and the rest is read. A provider that reads gets the text whole, as its own voice follows the language.
-  - Only voices installed on this device count as this device's; a browser's online voices are not used.
-  - Talk waits for a reply only to words that were delivered. `send` answers refused (still talk's), handled (no reply will come) or accepted with a promise of delivered or failed. Any other end goes back to listening, says why, and leaves the words once in the message box.
-  - A recording that a passing failure stopped is written down again from memory, at most three more times. After that, and after a definite refusal, it is held until the person asks again or lets it go. Words refused for a passing reason are offered again for about five seconds.
-  - A microphone that goes away while the person speaks ends the sentence into the message box. Offline, a provider outside this device is not recorded for at all.
-  - Ending the talk, Escape or leaving the page aborts the request and every wait. Nothing is sent after it; words already written down but not taken go to the message box, which keeps them for its conversation also when the page is gone. Sound not yet written down is dropped.
-  - A voice failure is a `VoiceError` whose code is its message, shown in the reader's language. What a provider did is Core's sentence, said in the page's language with the original folded under it (problem-text.tsx); Core's other errors are shown as everywhere else.
-  - The choices are kept in this browser, since its microphone and voices are this device's.
-gaps:
-  - Talk is not offered with this device's own recognition.
-  - A reply that streamed partly before the page of a new conversation opened may miss its beginning.
+  - Dictated words go into the box for review unless the person asked to send them.
+  - Code blocks, markup and addresses are not read out.
+  - Without a spoken-answer provider the system's own voice (speechSynthesis) is used.

@@ -10,7 +10,7 @@ async fn extension_routes_round_trip() {
         serde_json::from_value(json!({"preset":"minimax","models":[{"id":"m"}]})).unwrap();
     w.core
         .providers()
-        .create_provider("p".into(), provider, None)
+        .create_provider("p".into(), provider)
         .await
         .unwrap();
     w.core
@@ -25,6 +25,7 @@ async fn extension_routes_round_trip() {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
             },
         )
         .await

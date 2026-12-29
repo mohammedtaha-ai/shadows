@@ -3,10 +3,10 @@
 //! answer without writing.
 use crate::model::{Need, StartAnswer};
 use crate::scope::Scope;
-use crate::store::RunsStore;
+use crate::store::{NewAttempt, RunsStore};
 use crate::{Runs, RunsError};
 use core_db::Tx;
-use core_plans::{Link, LinkKind, Plan, Plans, TaskContent, TaskLabel, TaskParent, WorkflowId};
+use core_plans::{LinkKind, Plan, Plans, TaskContent, TaskParent, WorkflowId};
 
 impl Runs {
     /// Whether Start may run now, by the same checks in the same order as
@@ -21,8 +21,25 @@ impl Runs {
             Ok(crate::start::Checked {
                 plan: admitted,
                 content,
+                place,
                 ..
-            }) => self.inner.store.check_held(&admitted, &content).await,
+            }) => {
+                self.inner
+                    .store
+                    .check_held(&NewAttempt {
+                        command_id: String::new(),
+                        fingerprint: String::new(),
+                        project: admitted.project_id,
+                        workflow: plan.id.clone(),
+                        version: plan.version,
+                        task,
+                        writes: content.writes,
+                        start_head: None,
+                        place,
+                        folder: None,
+                    })
+                    .await
+            }
             Err(error) => Err(error),
         };
         let checked = match checked {
@@ -44,13 +61,11 @@ impl Runs {
                 code: None,
                 reason: None,
                 clash: Vec::new(),
-                held_by: None,
             }),
             Err(error) if error.refuses_start() => Ok(StartAnswer {
                 allowed: false,
                 code: Some(error.code().to_string()),
                 reason: Some(error.to_string()),
-                held_by: error.held_by().cloned(),
                 clash: match error {
                     RunsError::SavedClash { files } => files,
                     _ => Vec::new(),
@@ -85,14 +100,22 @@ impl Runs {
             .content
             .clone();
         Scope::new(&content.writes).map_err(RunsError::BadScope)?;
-        let waiting: Vec<TaskParent> = Self::needs_in(tx, &plan, task)
+        let (unmerged, waiting): (Vec<Need>, Vec<Need>) = Self::needs_in(tx, &plan, task)
             .await?
             .into_iter()
             .filter(|need| !need.done)
-            .map(|need| need.task)
-            .collect();
+            .partition(|need| need.waits_for_merge.is_some());
         if !waiting.is_empty() {
-            return Err(RunsError::Waiting { tasks: waiting });
+            return Err(RunsError::Waiting {
+                tasks: waiting.into_iter().map(|need| need.task).collect(),
+            });
+        }
+        if !unmerged.is_empty() {
+            return Err(RunsError::WaitsForMerge {
+                tasks: (unmerged.into_iter())
+                    .map(|need| (need.title, need.waits_for_merge.unwrap_or_default()))
+                    .collect(),
+            });
         }
         Ok((plan, content))
     }
@@ -103,48 +126,22 @@ impl Runs {
         self.inner.store.needs(plan, task).await
     }
 
-    /// The links by which `task` waits for another, in their order.
-    fn needs_links(plan: &Plan, task: u32) -> impl Iterator<Item = &Link> {
-        (plan.links.iter()).filter(move |link| link.task == task && link.kind == LinkKind::Needs)
-    }
-
-    /// The tasks of the plan's own project that `task` needs, by version and number: a divided
-    /// one with its parts, which did what it no longer does itself.
-    pub(crate) fn needed_tasks(plan: &Plan, task: u32) -> Vec<(WorkflowId, u32)> {
-        let mut needed = Vec::new();
-        for link in Self::needs_links(plan, task) {
-            match &link.after {
-                TaskParent::Local(number) => {
-                    let parts = (plan.tasks.iter().map(|t| t.content.number))
-                        .filter(|n| TaskLabel(*n).part_of().is_some_and(|(of, _)| of == *number));
-                    let all = std::iter::once(*number).chain(parts);
-                    needed.extend(all.map(|number| (plan.id.clone(), number)));
-                }
-                TaskParent::Plan { .. } => {
-                    let reached = (plan.linked_tasks.iter())
-                        .find(|linked| !linked.incoming && linked.link == *link)
-                        .filter(|linked| linked.project_id.as_ref() == Some(&plan.project_id));
-                    if let Some(linked) = reached
-                        && let (Some(workflow), Some(preview)) = (&linked.workflow_id, &linked.task)
-                    {
-                        needed.push((workflow.clone(), preview.number));
-                    }
-                }
-            }
-        }
-        needed
-    }
-
     /// `needs`, as `tx` sees the marks. A link to another plan reads the mark
     /// of the version the link reaches, that plan's latest; one that reaches no
-    /// task is never done.
+    /// task is never done. A task whose commits stand on a branch this one does not work on is
+    /// done for it once that branch is merged.
     pub(crate) async fn needs_in(
         tx: &mut Tx,
         plan: &Plan,
         task: u32,
     ) -> Result<Vec<Need>, RunsError> {
+        let here = RunsStore::place_key_in(tx, &plan.plan_id, task).await?;
         let mut needs = Vec::new();
-        for link in Self::needs_links(plan, task) {
+        for link in plan
+            .links
+            .iter()
+            .filter(|link| link.task == task && link.kind == LinkKind::Needs)
+        {
             let need = match &link.after {
                 TaskParent::Local(number) => Need {
                     task: link.after.clone(),
@@ -155,6 +152,7 @@ impl Runs {
                         .map(|t| t.content.title.clone())
                         .unwrap_or_default(),
                     done: RunsStore::done_in(tx, &plan.id, plan.version, *number).await?,
+                    waits_for_merge: RunsStore::unmerged_in(tx, &plan.id, *number, &here).await?,
                 },
                 TaskParent::Plan { .. } => {
                     let reached = plan
@@ -176,6 +174,13 @@ impl Runs {
                             task: link.after.clone(),
                             title: preview.title.clone(),
                             done: RunsStore::done_in(tx, workflow, version, preview.number).await?,
+                            waits_for_merge: RunsStore::unmerged_in(
+                                tx,
+                                workflow,
+                                preview.number,
+                                &here,
+                            )
+                            .await?,
                         },
                         None => Need {
                             task: link.after.clone(),
@@ -183,9 +188,21 @@ impl Runs {
                                 .and_then(|linked| linked.broken.clone())
                                 .unwrap_or_else(|| format!("{} is unavailable", link.after)),
                             done: false,
+                            waits_for_merge: None,
                         },
                     }
                 }
+            };
+            // Not merged matters only to work that is done.
+            let need = match need {
+                Need { done: false, .. } => Need {
+                    waits_for_merge: None,
+                    ..need
+                },
+                need => Need {
+                    done: need.waits_for_merge.is_none(),
+                    ..need
+                },
             };
             if !needs.iter().any(|seen: &Need| seen.task == need.task) {
                 needs.push(need);

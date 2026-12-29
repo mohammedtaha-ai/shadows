@@ -3,11 +3,11 @@
 // box drawn, so nothing overlaps, and the edges can be drawn before (or, in a
 // test, without) the browser measures anything.
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import dagre from '@dagrejs/dagre'
 import { type Edge, type Node, type NodeHandle, Position } from '@xyflow/react'
 import type { Plan, PlanLink, PlanTask } from '@/api/workflows'
-import type { TaskState } from '../task-state'
 import { type LinkedNode, type MissingNode, linkedLayout, parentName } from './linked-layout'
 
 type LinkKind = PlanLink['kind']
@@ -20,13 +20,10 @@ export interface StartData extends Record<string, unknown> {
 /** What a task node shows, decided here so its height is known. */
 export interface TaskData extends Record<string, unknown> {
   task: PlanTask
-  /** Marks tasks named in `last_edit.changed_tasks` so the latest changes are visible. Only a version made
-   * from an earlier one has changes: in a first version everything is new. */
+  /** Marks tasks named in `last_edit.changed_tasks` so the latest changes are visible. */
   changed: boolean
-  /** Set by `markTasks` for the task the graph centres; never by the layout. */
+  /** Set by `PlanGraph` for the task it centres; never by the layout. */
   focused?: boolean
-  /** Set by `markTasks` where the page knows how the task stands; never by the layout. */
-  state?: TaskState
   /** The paths it writes, at most `MAX_WRITES` of them. */
   writes: string[]
   /** How many more paths it writes than `writes` shows. */
@@ -35,10 +32,6 @@ export interface TaskData extends Record<string, unknown> {
   needs: string | null
   /** One "N part(s) wait for T8" per `completes_after` link. */
   waits: string[]
-  /** The names behind `needs`, so a screen words the line in its own language. */
-  needNames: string[]
-  /** The count and name behind each of `waits`. */
-  waitList: { count: number; name: string }[]
 }
 
 export type StartNode = Node<StartData, 'start'>
@@ -83,13 +76,15 @@ function linkId(link: Pick<PlanLink, 'kind' | 'after' | 'task'>): string {
 /** "1 part waits for T8", "2 parts wait for T8". */
 function waitsFor(count: number, after: number | string): string {
   const name = typeof after === 'number' ? taskLabel(after) : after
-  return count === 1 ? `1 part waits for ${name}` : `${count} parts wait for ${name}`
+  return tr('workflows.partsWaitFor', { count, name })
 }
 
 /** The plan's nodes and edges, placed left to right: a task is always right
  * of every task it waits for. Deterministic: the same plan lays out the same. */
 export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] } {
-  const changed = new Set(plan.previous == null ? [] : plan.last_edit?.changed_tasks ?? [])
+  // An edit that wrote every task is the plan's first writing: marking them all would say nothing.
+  const edited = plan.last_edit?.changed_tasks ?? []
+  const changed = new Set(edited.length < plan.tasks.length || plan.tasks.length === 1 ? edited : [])
   const start: StartNode = {
     id: 'start',
     type: 'start',
@@ -126,10 +121,9 @@ export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] }
 function taskNode(task: PlanTask, plan: Plan, changed: boolean): TaskNode {
   const own = plan.links.filter((l) => l.task === task.number)
   const needs = own.filter((l) => l.kind === 'needs').map((l) => parentName(l.after, plan.linked_tasks))
-  const waitList = own
+  const waits = own
     .filter((l) => l.kind === 'completes_after')
-    .map((l) => ({ count: Math.max(l.waiting_items?.length ?? 0, 1), name: parentName(l.after, plan.linked_tasks) }))
-  const waits = waitList.map((w) => waitsFor(w.count, w.name))
+    .map((l) => waitsFor(Math.max(l.waiting_items?.length ?? 0, 1), parentName(l.after, plan.linked_tasks)))
   const writes = task.writes.slice(0, MAX_WRITES)
   const moreWrites = task.writes.length - writes.length
   const data: TaskData = {
@@ -137,10 +131,8 @@ function taskNode(task: PlanTask, plan: Plan, changed: boolean): TaskNode {
     changed,
     writes,
     moreWrites,
-    needs: needs.length === 0 ? null : `needs ${needs.join(', ')}`,
+    needs: needs.length === 0 ? null : tr('workflows.needs', { needs: needs.join(', ') }),
     waits,
-    needNames: needs,
-    waitList,
   }
   const lines = writes.length + (moreWrites > 0 ? 1 : 0) + (data.needs === null ? 0 : 1) + waits.length
   return {
@@ -167,9 +159,7 @@ export function placeGraph(nodes: Node[], edges: PlanEdge[]): void {
   for (const node of nodes) graph.setNode(node.id, { width: node.width, height: node.height })
   for (const e of edges) graph.setEdge(e.source, e.target)
   dagre.layout(graph)
-  const centre = (id: string) => graph.node(id) as { x: number; y: number }
-  firstTaskOnTop(nodes, centre)
-  stagger(nodes, centre)
+  stagger(nodes, (id) => graph.node(id) as { x: number; y: number })
 
   const nodeMap = new Map<string, { x: number; y: number; width: number; height: number }>()
   for (const node of nodes) {
@@ -258,29 +248,6 @@ export function placeGraph(nodes: Node[], edges: PlanEdge[]): void {
       }
     })
   }
-}
-
-/** Dagre may stack a column from its last task up, and a person reads a plan from its first task down.
- * When most neighbours in the columns stand against the plan's order the whole drawing is turned over,
- * which keeps every gap and every crossing as dagre chose them. */
-export function firstTaskOnTop(nodes: Node[], centre: (id: string) => { x: number; y: number }): void {
-  const columns = new Map<number, { number: number; y: number }[]>()
-  for (const node of nodes) {
-    const number = /^t(\d+)$/.exec(node.id)?.[1]
-    if (number === undefined) continue
-    const { x, y } = centre(node.id)
-    const key = Math.round(x)
-    columns.set(key, [...(columns.get(key) ?? []), { number: Number(number), y }])
-  }
-  let turned = 0
-  for (const column of columns.values()) {
-    column.sort((a, b) => a.y - b.y)
-    column.slice(1).forEach((below, i) => { turned += column[i]!.number > below.number ? 1 : -1 })
-  }
-  if (turned <= 0) return
-  const middles = nodes.map((node) => centre(node.id))
-  const sum = Math.min(...middles.map((m) => m.y)) + Math.max(...middles.map((m) => m.y))
-  for (const middle of middles) middle.y = sum - middle.y
 }
 
 /** A column holding one task alternates above and below the line, so a long

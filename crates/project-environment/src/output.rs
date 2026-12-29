@@ -139,7 +139,11 @@ mod tests {
     #[test]
     fn a_server_line_is_plain_text_and_gives_its_address() {
         let mut lines = Lines::default();
-        let out = lines.push(b"10%\r50%\r100%\r\n  \x1b[32m\xe2\x9e\x9c\x1b[39m  \x1b[1mLocal\x1b[22m:   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m\n");
+        let out = lines.push(
+            b"10%\r50%\r100%\r\n  \x1b[32m\xe2\x9e\x9c\x1b[39m  \
+            \x1b[1mLocal\x1b[22m:   \
+            \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m\n",
+        );
         assert_eq!(out[0], "100%");
         assert_eq!(
             printed_url(&out[1]).as_deref(),

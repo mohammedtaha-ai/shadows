@@ -1,3 +1,4 @@
+import { Rich, tr } from '@/i18n'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -5,10 +6,7 @@ import { outcomeQuery, partQuery } from '@/api/design'
 import { ApiError } from '@/api/error'
 import { anchorQuery, resendContext, saveAnchorAnswer, setAnchor, type ThreadPlanningAnchor } from '@/api/planning-context'
 import { Button } from '@/components/ui/button'
-import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { ReadLine } from '../read-line'
-import { conversationMessages } from './conversation-messages'
 import { AnchorPicker } from './anchor-picker'
 import { anchorWriteKey, anchorWriteRefused, readAnchorRecovery, useAnchorRecovery } from './carried-send'
 
@@ -17,7 +15,6 @@ const pendingChanges = new Map<string, {
 }>()
 
 export function AnchorChip({ projectId, threadId }: { projectId: string; threadId: string }) {
-  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const selected = useQuery(anchorQuery(threadId))
   const anchor = selected.data?.anchor
@@ -36,7 +33,7 @@ export function AnchorChip({ projectId, threadId }: { projectId: string; threadI
     mutationKey: anchorWriteKey(threadId),
     scope: { id: threadId },
     mutationFn: async (value: ThreadPlanningAnchor | null) => {
-      if (readAnchorRecovery(threadId) !== null) throw new Error(t('resolveAnchor'))
+      if (readAnchorRecovery(threadId) !== null) throw new Error(tr('conversation.resolveAnchor'))
       const previous = pendingChanges.get(threadId)
       const attempt = attemptFor(previous?.attempt ?? null, { threadId, anchor: value })
       if (previous !== undefined && previous.attempt !== attempt && !previous.refused) {
@@ -70,24 +67,23 @@ export function AnchorChip({ projectId, threadId }: { projectId: string; threadI
   })
   const busy = writing || resend.isPending
   const anchorBusy = busy || recovering
-  const error = resend.error ?? (picking ? null : change.error)
+  const error = selected.error ?? (removed ? null : detailError) ?? resend.error ?? (picking ? null : change.error)
   const openPicker = () => { change.reset(); setPicking(true) }
 
   return <div className="space-y-1">
     <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      {anchor === null && <span>{t('notAnchored')}</span>}
+      {anchor === null && <span>{tr('conversation.notAnchored')}</span>}
       {anchor != null && <span>
-        {removed ? t(kind === 'part' ? 'anchorPartRemoved' : 'anchorOutcomeRemoved') : name === undefined ? t('planningAnchor') : <>{t('anchoredAt')} <bdi>{name}</bdi></>}
+        {removed ? tr('conversation.anchoredWasRemoved', { kind }) : name === undefined ? tr('conversation.planningAnchor') : <><Rich text="conversation.anchoredAt" values={{ name }} parts={{ bdi: <bdi /> }} /></>}
       </span>}
-      {anchor === null && <Button variant="ghost" size="xs" disabled={anchorBusy} onClick={openPicker}>{t('anchorEllipsis')}</Button>}
+      {anchor === null && <Button variant="ghost" size="xs" disabled={anchorBusy} onClick={openPicker}>{tr('conversation.anchor')}</Button>}
       {anchor != null && <>
-        {!removed && <Button variant="ghost" size="xs" disabled={anchorBusy} onClick={openPicker}>{t('change')}</Button>}
-        <Button variant="ghost" size="xs" disabled={anchorBusy} onClick={() => change.mutate(null)}>{t('clear')}</Button>
+        {!removed && <Button variant="ghost" size="xs" disabled={anchorBusy} onClick={openPicker}>{tr('conversation.change')}</Button>}
+        <Button variant="ghost" size="xs" disabled={anchorBusy} onClick={() => change.mutate(null)}>{tr('conversation.clear')}</Button>
       </>}
-      <Button variant="ghost" size="xs" disabled={busy} onClick={() => resend.mutate()}>{t('sendContextAgain')}</Button>
+      <Button variant="ghost" size="xs" disabled={busy} onClick={() => resend.mutate()}>{tr('conversation.sendContextAgain')}</Button>
     </div>
-    {resend.isSuccess && <p role="status" className="text-xs text-muted-foreground">{t('carriesAgain')}</p>}
-    <ReadLine read={removed ? selected : [selected, kind === 'part' ? part : outcome]} />
+    {resend.isSuccess && <p role="status" className="text-xs text-muted-foreground">{tr('conversation.yourNextMessageCarriesItAgain')}</p>}
     {error && <ErrorLine error={error} />}
     {picking && <AnchorPicker projectId={projectId} pending={anchorBusy} error={change.error}
       onChoose={value => change.mutate(value)} onClose={() => setPicking(false)} />}

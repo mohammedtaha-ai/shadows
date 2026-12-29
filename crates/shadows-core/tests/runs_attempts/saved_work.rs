@@ -17,20 +17,7 @@ async fn seeded(f: &Fixture) -> AttemptId {
         f.put(&format!("web/{name}.txt"), "start\n");
     }
     f.commit(&["web/a.txt", "web/b.txt", "web/c.txt"], "seed");
-    let (id, _) = f.begin(5).await;
-    // Every file these tests have it write.
-    let numbered: Vec<String> = (0..9).map(|n| format!("web/f{n}.txt")).collect();
-    let mut wrote = vec!["web/a.txt", "web/b.txt", "web/c.txt", "web/new.txt"];
-    wrote.extend([
-        "web/deep/new.txt",
-        "web/one.txt",
-        "web/run.log",
-        "web/two.txt",
-        "web/z.txt",
-    ]);
-    wrote.extend(numbered.iter().map(String::as_str));
-    f.wrote(&id, &wrote).await;
-    id
+    f.begin(5).await.0
 }
 
 fn status(f: &Fixture) -> Vec<String> {
@@ -131,55 +118,23 @@ async fn a_stopped_attempt_saves_only_its_own_files() {
     f.finish().await;
 }
 
-/// A repository names programs for git in three ways: a hook file, a hook in its configuration
-/// and a file watcher. The commit Shadows makes of an attempt's files starts none of them.
-#[tokio::test]
-async fn a_save_runs_no_hook_the_repository_holds() {
-    let (f, id) = at_work().await;
-    let ran = f.root.join(".git").join("ran.txt");
-    let plant = |name: &str| format!("echo {name} >> \"{}\"", ran.to_string_lossy());
-    for event in ["reference-transaction", "post-index-change"] {
-        let hook = f.root.join(".git").join("hooks").join(event);
-        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-        std::fs::write(&hook, format!("#!/bin/sh\n{}\n", plant(event))).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-    }
-    f.git(&["config", "hook.planted.event", "reference-transaction"]);
-    f.git(&["config", "hook.planted.command", &plant("configured")]);
-    f.git(&["config", "core.fsmonitor", &plant("watcher")]);
-    let _ = std::fs::remove_file(&ran);
-    f.put("web/a.txt", "changed\n");
-
-    f.core.runs().stop(&id).await.unwrap();
-
-    assert_eq!(std::fs::read_to_string(&ran).ok(), None);
-    // The person's own git still runs them, so they were there to run.
-    assert_eq!(saved_text(&f, &id, "", "web/a.txt"), "changed\n");
-    f.git(&["update-ref", "refs/heads/other", "HEAD"]);
-    f.git(&["status"]);
-    let theirs = std::fs::read_to_string(&ran).unwrap();
-    assert!(theirs.contains("reference-transaction"), "{theirs}");
-    assert!(theirs.contains("watcher"), "{theirs}");
-    f.finish().await;
-}
-
 #[tokio::test]
 async fn a_failed_turn_saves_its_files_too() {
     let f = fixture().await;
-    std::fs::create_dir_all(f.root.join("web")).unwrap();
-    // The turn's own edit call writes the file, and the turn ends with no commit.
-    let prompt = "edits web/half.txt";
-    f.core.runs().set_first_prompt_for_tests(prompt);
-    let id = f.start("s1", 5).await.unwrap().id;
+    f.core.runs().set_first_prompt_for_tests("exit");
+    // The file appears after Start's own look at the folder, before the turn fails.
+    let (reached, go) = f.core.runs().gate_admission_for_tests();
+    let (start, ()) = tokio::join!(f.start("s1", 5), async {
+        reached.await.unwrap();
+        f.put("web/half.txt", "half\n");
+        go.send(()).unwrap();
+    });
+    let id = start.unwrap().id;
     freed(&f, &id).await;
     let now = f.core.runs().attempt(&id).await.unwrap();
     assert_eq!(now.state, AttemptState::Failed);
     assert_eq!(status(&f), Vec::<String>::new());
-    assert_eq!(saved_text(&f, &id, "", "web/half.txt"), "the agent's\n");
+    assert_eq!(saved_text(&f, &id, "", "web/half.txt"), "half\n");
     f.finish().await;
 }
 
@@ -188,7 +143,6 @@ async fn another_tasks_check_is_judged_on_a_clean_folder() {
     let (f, checked, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
     let (other, _) = f.begin(5).await;
     f.put("web/unfinished.go", "package unfinished\n");
-    f.wrote(&other, &["web/unfinished.go"]).await;
     f.core.runs().stop(&other).await.unwrap();
     let _ = f.core.runs().confirm_for_test(&checked).await;
     let rows = f.core.runs().check_results(&checked).await.unwrap();
@@ -222,17 +176,13 @@ async fn stop_answers_while_a_check_holds_the_lock() {
     });
     started(&f, &checked).await;
     f.put("web/half.txt", "half\n");
-    f.wrote(&id, &["web/half.txt"]).await;
     let stopped = f.core.runs().stop(&id).await.unwrap();
     assert_eq!(stopped.state, AttemptState::Stopped);
     let rows = f.core.runs().check_results(&checked).await.unwrap();
     assert!(rows[0].finished_at.is_none(), "Stop waited for the check");
     assert!(held(&f, &id).await);
     let again = f.start("again", 5).await;
-    assert!(
-        matches!(again, Err(RunsError::TaskBusy { .. })),
-        "{again:?}"
-    );
+    assert!(matches!(again, Err(RunsError::TaskBusy)), "{again:?}");
     let events = progress_events(&f, &id).await;
     freed(&f, &id).await;
     check.await.unwrap();
@@ -258,7 +208,6 @@ async fn a_second_release_saves_nothing() {
     f.hold();
     let first = f.start("s1", 5).await.unwrap();
     f.put("web/one.txt", "one\n");
-    f.wrote(&first.id, &["web/one.txt"]).await;
     f.core.runs().stop(&first.id).await.unwrap();
     let next = f.start("s2", 5).await.unwrap();
     f.put("web/two.txt", "two\n");
@@ -433,7 +382,6 @@ async fn a_question_to_a_stopped_attempt_saves_when_it_closes() {
         .unwrap();
     // The question is on its way while the attempt's scope waits to be freed.
     f.put("web/half.txt", "half\n");
-    f.wrote(&attempt.id, &["web/half.txt"]).await;
     sqlx::query("UPDATE run_attempts SET released_at=NULL WHERE id=?")
         .bind(attempt.id.as_str())
         .execute(f.storage.reader())
@@ -569,10 +517,6 @@ async fn next_version(f: &Fixture, edit: &[PlanOp], renumber: Option<(u32, u32)>
         .approve_plan_for_test(&command("approve-next"), &next, revision)
         .await
         .unwrap();
-    for task in plans.get(&next).await.unwrap().tasks {
-        let work = (&next, 2, task.content.number);
-        shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
-    }
     next
 }
 
@@ -592,7 +536,16 @@ async fn changed_five(f: &Fixture, writes: &str, needs: Option<&str>) -> PlanOp 
             action: shadows_core::FileAction::Read,
             purpose: "the work".into(),
         }],
-        ..Default::default()
+        symbols: vec![],
+        produces: vec![],
+        uses: vec![],
+        steps: vec![],
+        invariants: vec![],
+        forbidden: vec![],
+        checks: Vec::new(),
+        decisions: vec![],
+        elements: Vec::new(),
+        mockups: Vec::new(),
     });
     PlanOp::TaskUpdate { task: five }
 }
@@ -656,7 +609,7 @@ async fn a_file_staged_then_edited_keeps_both_contents() {
 }
 
 #[tokio::test]
-async fn files_come_back_byte_for_byte_whatever_git_does_to_line_endings() {
+async fn files_come_back_through_the_repositorys_line_endings() {
     let (f, id) = at_work().await;
     f.git(&["config", "core.autocrlf", "true"]);
     f.put("web/a.txt", "one\ntwo\n");
@@ -664,14 +617,14 @@ async fn files_come_back_byte_for_byte_whatever_git_does_to_line_endings() {
     f.core.runs().stop(&id).await.unwrap();
     std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
     f.put("web/z.txt/x.ignored", "somebody's\n");
-    // Half back, it is still the saved content, so the undo knows it.
+    // Written back with CRLF, it is still the saved content, so the undo knows it.
     let failed = f.start("s2", 5).await.unwrap();
     assert_eq!(failed.state, AttemptState::Failed);
     assert_eq!(status(&f), Vec::<String>::new());
     std::fs::remove_dir_all(f.root.join("web/z.txt")).unwrap();
     f.hold();
     f.start("s3", 5).await.unwrap();
-    assert_eq!(read(&f, "web/a.txt"), "one\ntwo\n");
+    assert_eq!(read(&f, "web/a.txt"), "one\r\ntwo\r\n");
     f.finish().await;
 }
 
@@ -834,8 +787,6 @@ async fn an_undo_that_fails_keeps_the_scope() {
     let (id, _) = f.begin(3).await;
     f.put("backend/app/a.txt", "attempt\n");
     f.put("backend/app/new.txt", "attempt\n");
-    f.wrote(&id, &["backend/app/a.txt", "backend/app/new.txt"])
-        .await;
     f.core.runs().stop(&id).await.unwrap();
     std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
     f.put("backend/app/new.txt/x.ignored", "somebody's\n");
@@ -850,7 +801,10 @@ async fn an_undo_that_fails_keeps_the_scope() {
     assert_eq!(read(&f, "backend/app/a.txt"), "attempt\n");
     assert!(held(&f, &failed.id).await);
     let other = f.start("other", 4).await;
-    assert_eq!(kept_by(other), (3, HeldWhy::Ending));
+    assert!(
+        matches!(other, Err(RunsError::Overlap { task: 3 })),
+        "{other:?}"
+    );
     assert!(f.core.runs().stop(&failed.id).await.is_err());
     assert!(held(&f, &failed.id).await);
 
@@ -973,115 +927,6 @@ async fn a_file_the_cleaning_could_not_move_is_no_clash() {
     f.start("s2", 5).await.unwrap();
     assert_eq!(status(&f), [" M web/a.txt", " D web/b.txt"]);
     assert_eq!(read(&f, "web/b.txt/kept.ignored"), "somebody's\n");
-    f.finish().await;
-}
-
-/// What the task's page says lies aside.
-async fn aside(f: &Fixture) -> Option<core_runs::SetAside> {
-    let task = f.core.runs().task(&f.workflow, 1, 5).await.unwrap();
-    task.set_aside
-}
-
-#[tokio::test]
-async fn the_person_gets_the_files_back_with_no_other_start() {
-    let (f, id) = stopped_with(&[("web/a.txt", "both\n"), ("web/new.txt", "new\n")]).await;
-    let runs = f.core.runs();
-    let why = Some("Not needed after all.".into());
-    let done = runs.mark_done("done".into(), &f.workflow, 1, 5, true, why);
-    assert!(done.await.unwrap().done);
-    let lies = aside(&f).await.expect("a done task says it too");
-    assert_eq!(lies.files, ["web/a.txt", "web/new.txt"]);
-    assert_eq!((&lies.attempt_id, lies.clash.len()), (&id, 0));
-    let saved = runs.attempt(&id).await.unwrap().saved.unwrap();
-    assert_eq!(lies.saved_at, saved.saved_at);
-
-    // Not under an agent that works on the task in the same folder.
-    let thread = f.executor_thread(5).await;
-    let other = f.chain_attempt(&thread, 5, 2, "running", None, false).await;
-    let refused = runs.put_back_saved(&id).await;
-    assert!(
-        matches!(refused, Err(RunsError::TaskBusy { .. })),
-        "{refused:?}"
-    );
-    assert_eq!(status(&f), Vec::<String>::new());
-    let ends = "UPDATE run_attempts SET state='stopped', ended_at=started_at,
-        released_at=started_at WHERE id=?";
-    interrupted_write(&f, &other, ends).await;
-
-    // A repeated press finds them there, and changes nothing the person did since.
-    for text in ["both\n", "the person's\n"] {
-        let back = runs.put_back_saved(&id).await.unwrap();
-        assert!(back.saved.unwrap().restored_at.is_some());
-        assert_eq!(read(&f, "web/a.txt"), text);
-        f.put("web/a.txt", "the person's\n");
-    }
-    assert_eq!(read(&f, "web/new.txt"), "new\n");
-    assert_eq!(aside(&f).await, None);
-    assert!(!has_ref(&f, &id));
-    let none = runs.put_back_saved(&other).await;
-    assert!(matches!(none, Err(RunsError::NothingAside)), "{none:?}");
-    f.finish().await;
-}
-
-/// An editor's own line endings, also mixed ones, are the person's bytes.
-#[tokio::test]
-async fn the_person_gets_every_byte_back() {
-    let (f, id) = at_work().await;
-    f.git(&["config", "core.autocrlf", "input"]);
-    let texts = [
-        ("web/a.txt", "one\r\nand mine\r\n"),
-        ("web/b.txt", "crlf\r\nlf\nno end"),
-    ];
-    for (path, text) in texts {
-        f.put(path, text);
-    }
-    f.core.runs().stop(&id).await.unwrap();
-    assert_eq!(status(&f), Vec::<String>::new());
-    f.core.runs().put_back_saved(&id).await.unwrap();
-    for (path, text) in texts {
-        assert_eq!(read(&f, path), text);
-    }
-    f.finish().await;
-}
-
-#[tokio::test]
-async fn files_that_changed_since_do_not_go_back_and_are_named() {
-    let (f, id) = stopped_with(&[("web/a.txt", "both\n"), ("web/new.txt", "new\n")]).await;
-    f.put("web/a.txt", "the person's\n");
-    let changed = clash("web/a.txt", ClashReason::Changed);
-    assert_eq!(aside(&f).await.unwrap().clash, changed);
-    match f.core.runs().put_back_saved(&id).await {
-        Err(RunsError::SavedClash { files }) => assert_eq!(files, changed),
-        other => panic!("{other:?}"),
-    }
-    assert_eq!(status(&f), [" M web/a.txt"]);
-    assert_eq!(read(&f, "web/a.txt"), "the person's\n");
-    assert!(!restored(&f, &id).await && has_ref(&f, &id));
-    f.finish().await;
-}
-
-#[tokio::test]
-async fn a_return_the_person_asked_for_is_undone_when_cut_short() {
-    let (f, id) = stopped_with(&[("web/a.txt", "a\n"), ("web/b.txt", "b\n")]).await;
-    let begun = "UPDATE run_attempt_saved SET restoring_by=attempt_id WHERE attempt_id=?";
-    interrupted_write(&f, &id, begun).await;
-    f.put("web/a.txt", "a\n");
-    let runs = f.core.runs();
-    runs.recover().await.unwrap();
-    let half = "SELECT count(*) FROM run_attempt_saved WHERE restoring_by IS NOT NULL";
-    for _ in 0..600 {
-        let half = sqlx::query_scalar::<_, i64>(half);
-        if half.fetch_one(f.storage.reader()).await.unwrap() == 0 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    assert_eq!(status(&f), Vec::<String>::new());
-    // Pressed again it goes through, over half a return as well.
-    interrupted_write(&f, &id, begun).await;
-    f.put("web/a.txt", "a\n");
-    runs.put_back_saved(&id).await.unwrap();
-    assert_eq!(status(&f), [" M web/a.txt", " M web/b.txt"]);
     f.finish().await;
 }
 
@@ -1279,8 +1124,7 @@ async fn a_start_during_recovery_waits_for_the_save() {
         .await
         .expect("recovery never reached the cleaning gate")
         .unwrap();
-    let busy = f.start("busy", 5).await;
-    assert!(matches!(busy, Err(RunsError::TaskBusy { .. })), "{busy:?}");
+    assert!(matches!(f.start("busy", 5).await, Err(RunsError::TaskBusy)));
     go.send(()).unwrap();
     freed(&f, &id).await;
     f.hold();

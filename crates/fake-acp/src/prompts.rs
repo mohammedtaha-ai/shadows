@@ -1,20 +1,14 @@
 //! The scripted answers to a prompt.
 //!
 //! Prompts: ordinary (two chunks), `two-messages` (tool updates),
-//! `report` (session state), `/context` (delayed first report), `hang` (cancel; also as one
-//! line of a longer prompt),
-//! `half-answer` (a call, then an answer that never ends),
-//! `long-answer` (four messages of thirty chunks each, over some half second),
+//! `report` (session state), `/context` (delayed first report), `hang` (cancel),
 //! `steerable` (waits for a `_session/steering`, then answers with its text),
 //! `ignore-cancel` (never), `exit` (code 3), `ask-permission` (reject),
-//! `ask-for-session` (twice, with an answer that holds for the session),
 //! `usage` (two context updates), `refuse` (max_tokens), `title <text>` (names
 //! the session `<text>` in a `session_info_update` after answering), and
 //! `mcp <tool> <json>` (calls the session's MCP server), and `perf-burst-100`
 //! / `perf-spaced-100` (100 completed tool calls, back to back or 100 ms
-//! apart, for the performance measurement). `edits <path>` writes a file of the
-//! project with an edit call that names it, `runs <path>` with a command that
-//! does not; either then stays while the project holds a file `stay`. `report` also
+//! apart, for the performance measurement). `report` also
 //! shows what the session opened with, the client capabilities' `_meta` that
 //! `initialize` carried, and the prompt's blocks. Models:
 //! `fake-large` (efforts, `auto`), `fake-small` (efforts, no `auto`),
@@ -145,11 +139,6 @@ pub(crate) async fn answer(
         resumes,
         client_meta,
     } = turn;
-    // Shadows puts words of its own around a question to a task's agent.
-    let prompt = match prompt.lines().any(|line| line == "hang") {
-        true => "hang",
-        false => prompt,
-    };
     match prompt {
         "async-tasks" => {
             for update in [
@@ -271,7 +260,7 @@ pub(crate) async fn answer(
         "report-mcp" => {
             chunk(cx, id, "m1", &s.setup.mcp_servers.to_string())?;
         }
-        "report" | "افحص المشروع" => {
+        "report" => {
             let bearer_hash = s
                 .setup
                 .bearer
@@ -288,6 +277,10 @@ pub(crate) async fn answer(
                 "context_tokens": std::env::var("CLAUDE_CODE_MAX_CONTEXT_TOKENS").ok(),
                 "compact_window": std::env::var("CLAUDE_CODE_AUTO_COMPACT_WINDOW").ok(),
                 "has_token": std::env::var("ANTHROPIC_AUTH_TOKEN").is_ok_and(|v| !v.is_empty()),
+                "base_url": std::env::var("ANTHROPIC_BASE_URL").ok(),
+                "small_model": std::env::var("ANTHROPIC_DEFAULT_HAIKU_MODEL").ok(),
+                "pass": std::env::var("ANTHROPIC_AUTH_TOKEN")
+                    .ok().filter(|token| token.starts_with("shadows-")),
                 "claude": std::env::var("CLAUDE_CODE_EXECUTABLE")
                     .unwrap_or_default(),
                 "mcp": s.setup.mcp,
@@ -295,7 +288,6 @@ pub(crate) async fn answer(
                 "append": s.setup.append,
                 "allowed": s.setup.allowed,
                 "options": s.setup.options,
-                "directories": s.setup.directories,
                 "blocks": blocks,
                 "resumes": resumes,
                 "client_meta": client_meta,
@@ -339,19 +331,8 @@ pub(crate) async fn answer(
             }
             return Ok((StopReason::Cancelled, None));
         }
-        "hang" | "half-answer" => {
-            if prompt == "hang" {
-                chunk(cx, id, "m1", "waiting")?;
-            } else {
-                chunk(cx, id, "m1", "Read first.")?;
-                let read: ToolCall = serde_json::from_value(json!({
-                    "toolCallId":"read", "title":"Read a.rs", "kind":"read", "status":"completed"
-                }))
-                .unwrap();
-                update(cx, id, SessionUpdate::ToolCall(read))?;
-                chunk(cx, id, "m2", "Half of ")?;
-                chunk(cx, id, "m2", "an answer")?;
-            }
+        "hang" => {
+            chunk(cx, id, "m1", "waiting")?;
             let mut cancelled = s.cancel.subscribe();
             while !*cancelled.borrow() {
                 if cancelled.changed().await.is_err() {
@@ -359,17 +340,6 @@ pub(crate) async fn answer(
                 }
             }
             return Ok((StopReason::Cancelled, None));
-        }
-        "long-answer" => {
-            for message in 1..=4 {
-                for word in 1..=30 {
-                    let words = format!("message {message} word {word} ");
-                    chunk(cx, id, &format!("m{message}"), &words)?;
-                    if word % 3 == 0 {
-                        tokio::time::sleep(Duration::from_millis(1)).await;
-                    }
-                }
-            }
         }
         "steerable" => {
             chunk(cx, id, "m1", "waiting")?;
@@ -411,29 +381,29 @@ pub(crate) async fn answer(
             }
             chunk(cx, id, "m1", "turn ended with a pending request")?;
         }
-        "ask-permission" | "two-permissions" | "ask-for-session" => {
-            for index in 1..=if prompt == "ask-permission" { 1 } else { 2 } {
+        "ask-permission" | "two-permissions" => {
+            for index in 1..=if prompt == "two-permissions" { 2 } else { 1 } {
                 let call: ToolCallUpdate = serde_json::from_value(json!({
                     "toolCallId": format!("p{index}"),
                     "title": "Run echo probe",
                 }))
                 .unwrap();
-                let mut options = vec![
-                    PermissionOption::new("allow_once", "Allow", PermissionOptionKind::AllowOnce),
-                    PermissionOption::new(
-                        "reject_once",
-                        "Reject",
-                        PermissionOptionKind::RejectOnce,
-                    ),
-                ];
-                if prompt == "ask-for-session" {
-                    options.push(PermissionOption::new(
-                        "allow-with-updates",
-                        "Yes, during this session",
-                        PermissionOptionKind::AllowAlways,
-                    ));
-                }
-                let req = RequestPermissionRequest::new(id.to_owned(), call, options);
+                let req = RequestPermissionRequest::new(
+                    id.to_owned(),
+                    call,
+                    vec![
+                        PermissionOption::new(
+                            "allow_once",
+                            "Allow",
+                            PermissionOptionKind::AllowOnce,
+                        ),
+                        PermissionOption::new(
+                            "reject_once",
+                            "Reject",
+                            PermissionOptionKind::RejectOnce,
+                        ),
+                    ],
+                );
                 let answer = cx.send_request(req).block_task().await?;
                 let chosen = match answer.outcome {
                     agent_client_protocol::v1::schema::RequestPermissionOutcome::Selected(x) => {
@@ -503,29 +473,6 @@ pub(crate) async fn answer(
         }
         "refuse" => {
             return Ok((StopReason::MaxTokens, None));
-        }
-        line if line.starts_with("edits ") || line.starts_with("runs ") => {
-            let (how, path) = line.split_once(' ').unwrap_or_default();
-            let file = s.cwd.join(path);
-            let call = if how == "edits" {
-                json!({"toolCallId":"w1", "title":format!("Edit {path}"), "kind":"edit",
-                    "status":"pending", "locations":[{"path":file}]})
-            } else {
-                json!({"toolCallId":"w1", "title":"make it", "kind":"execute",
-                    "status":"pending", "rawInput":{"command":"make it"}})
-            };
-            let call: ToolCall = serde_json::from_value(call).unwrap();
-            update(cx, id, SessionUpdate::ToolCall(call))?;
-            std::fs::write(&file, "the agent's\n").unwrap();
-            let done: ToolCallUpdate =
-                serde_json::from_value(json!({"toolCallId":"w1", "status":"completed"})).unwrap();
-            update(cx, id, SessionUpdate::ToolCallUpdate(done))?;
-            chunk(cx, id, "m1", "written")?;
-            // The folder's watcher tells of a write a moment after it.
-            tokio::time::sleep(Duration::from_millis(700)).await;
-            while s.cwd.join("stay").exists() {
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
         }
         line if line.starts_with("mcp ") => {
             let text = call_mcp(&s.setup, line).await;

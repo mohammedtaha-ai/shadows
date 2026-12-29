@@ -53,7 +53,6 @@ pattern to follow, not merely an example.
 | Module | Its one job | Reference file |
 |---|---|---|
 | `crates/core-threads/src/store/design_session.rs` | linked design conversation persistence | `crates/core-threads/contract.yaml` |
-| `crates/core-turns/src/audit.rs` | bounded read-only project review leads for personal Planner requests | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/design_session.rs` | linked design conversation commands | `crates/core-turns/contract.yaml` |
 | `crates/shadows-mcp/src/design_session_tools.rs` | design conversation MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-design/src/mockups.rs` | mockup revision boundary | `crates/core-design/contract.yaml` |
@@ -69,10 +68,10 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/signal.rs` | live plan-show vocabulary | `crates/core-plans/contract.yaml` |
 | `crates/core-harness/src/owners.rs` | harness configuration dependencies | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/live.rs` | live adapter opening | `crates/core-harness/contract.yaml` |
-| `crates/core-harness/src/repository_settings.rs` | keeping a repository's own settings out of a session until the person accepts them | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/route.rs` | whether a session runs on the CLI's account or a saved provider | `crates/core-harness/contract.yaml` |
+| `crates/shadows-http/src/relay.rs` | `/provider`, where a session on a provider finds its API | `crates/shadows-http/src/relay.rs` |
 | `crates/core-harness/src/tasks.rs` | session background task state | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/permissions.rs` | live permission commands | `crates/core-harness/contract.yaml` |
-| `crates/core-harness/src/standing_permissions.rs` | every permission that is not asked about again, listed and taken back | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/store/permission.rs` | permission command persistence | `crates/core-harness/contract.yaml` |
 | `crates/core-providers/src/lib.rs` | provider configuration boundary | `crates/core-providers/contract.yaml` |
 | `crates/core-providers/src/` | AYLUL provider configuration | `crates/core-providers/contract.yaml` |
@@ -88,9 +87,6 @@ pattern to follow, not merely an example.
 | `crates/core-agents/src/` | permanent AYLUL agent identities | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/model.rs` | public agent metadata | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/home.rs` | agent home seeding | `crates/core-agents/contract.yaml` |
-| `crates/core-agents/src/readable.rs` | the projects the person lets an agent read | `crates/core-agents/contract.yaml` |
-| `crates/core-agents/src/memory.rs` | an agent's notes, as the person controls them | `crates/core-agents/contract.yaml` |
-| `crates/core-agents/src/notes.rs` | the note files in an agent's home | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/error.rs` | agent refusals | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/store/` | agent identity SQL | `crates/core-agents/contract.yaml` |
 | `crates/core-extensions/src/` | the shared extension library | `crates/core-extensions/contract.yaml` |
@@ -110,14 +106,11 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/src/mcp.rs` | MCP configuration commands | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/add_ons.rs` | the ready add-ons and each project's switches over them | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/bundled.rs` | embedded library import | `crates/core-extensions/contract.yaml` |
-| `crates/core-extensions/src/trial.rs` | the trial an item carries beside its files | `crates/core-extensions/contract.yaml` |
-| `crates/core-extensions/src/trial_run.rs` | running one item's own check on this computer | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/build.rs` | embedded library file index | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/assets/library/` | bundled library source items | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/error.rs` | extension library refusals | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/store/` | extension configuration SQL | `crates/core-extensions/contract.yaml` |
-| `crates/core-usage/src/` | measured usage | `crates/core-usage/contract.yaml` |
-| `crates/core-usage/src/projects.rs` | grouping of the project turns | `crates/core-usage/contract.yaml` |
+| `crates/core-usage/src/` | measured AYLUL usage | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/model.rs` | usage report shapes | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/report.rs` | historical usage aggregation | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/store/` | usage row SQL | `crates/core-usage/contract.yaml` |
@@ -141,31 +134,16 @@ pattern to follow, not merely an example.
 | `crates/core-secrets/src/error.rs` | secret operation failures | `crates/core-secrets/contract.yaml` |
 | `crates/core-secrets/src/` | encrypted profile environment operations | `crates/core-secrets/contract.yaml` |
 | `crates/core-secrets/src/model.rs` | secret environment metadata | `crates/core-secrets/src/model.rs` |
-| `crates/core-secrets/src/redact.rs` | keeping secret values out of a text | `crates/core-secrets/contract.yaml` |
-| `crates/core-secrets/src/token_shape.rs` | telling an unsaved secret by its shape | `crates/core-secrets/contract.yaml` |
 | `crates/core-secrets/src/store/` | encrypted environment SQL | `crates/core-secrets/src/store/` |
 | `crates/core-speech/src/lib.rs` | speech provider use | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/` | speech in and out | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/model.rs` | speech types with their preset rules | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/remote.rs` | bounded requests to a speech provider | `crates/core-speech/contract.yaml` |
+| `crates/core-speech/src/live.rs` | opening a live call: its key, voice, instructions and pass | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/error.rs` | speech refusals | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/store/` | speech settings SQL | `crates/core-speech/contract.yaml` |
-| `crates/core-workspaces/src/` | each work's own folder and branch | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/git.rs` | the Git calls of workspaces | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/changes.rs` | what a work changed since its base | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/apply.rs` | moving the person's branch whole or not at all | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/checkout.rs` | the files of the person's folder while their branch moves | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/bring_in.rs` | the person's branch in a work that conflicts with it | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/marks.rs` | telling the marks of one conflict from text like them | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/recover.rs` | settling steps that stopped half way | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/line_ends.rs` | how the lines of a file end, before Git writes it and after | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/without.rs` | taking a work's changes out of its folder for one run | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/settings.rs` | work modes with their permissions | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/policy.rs` | what may apply without the person | `crates/core-workspaces/contract.yaml` |
-| `crates/core-workspaces/src/store/` | workspace SQL | `crates/core-workspaces/contract.yaml` |
 | `crates/core-secrets/src/crypto.rs` | authenticated environment encryption | `crates/core-secrets/src/crypto.rs` |
 | `crates/core-grants/src/approval.rs` | transaction-local approval provenance | `docs/core/specs/2026-10-08-approval-authority-design.md` |
-| `crates/core-db/src/template.rs` | test-only migrated database, made once a program and copied | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/write_observer.rs` | test-only committed-write observation | `crates/shadows/tests/openapi/read_only.rs` |
 | `crates/core-design/src/decisions.rs` | project decision entry points | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/waiting.rs` | waiting proposal classification | `crates/core-design/contract.yaml` |
@@ -215,12 +193,10 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/tool_calls.rs` | the routes that read one tool call from its CLI transcript | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/workflow.rs` | the routes over plan versions | `crates/shadows-http/src/workflow.rs` |
 | `crates/shadows-http/src/runs.rs` | routes over executor runs | `crates/shadows-http/src/contract.yaml` |
-| `crates/shadows-http/src/works.rs` | the person's routes over a work with a folder of its own | `crates/shadows-http/src/contract.yaml` |
-| `crates/shadows-http/src/work_modes.rs` | the person's routes over where agents write | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
 | `crates/shadows-http/src/external_wait.rs` | an external connection's wait for its reports over HTTP | `crates/shadows-http/src/external_wait.rs` |
 | `crates/shadows-http/src/instructions.rs` | the routes over a project's Planner instructions | `crates/shadows-http/src/instructions.rs` |
-| `crates/shadows-http/src/lessons.rs` | the routes over a project's lessons | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/intake.rs` | the routes of taking in a project whose code Shadows did not build | `crates/shadows-http/src/intake.rs` |
 | `crates/shadows-http/src/design.rs` | the routes over a project's design workspace | `crates/shadows-http/src/design.rs` |
 | `crates/shadows-http/src/project_state.rs` | ProjectState service HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/code_record.rs` | CodeRecord service HTTP translation | `crates/shadows-http/src/contract.yaml` |
@@ -228,7 +204,6 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/add_ons.rs` | project add-on routes | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/agreements.rs` | the routes over shared API agreements | `crates/shadows-http/src/agreements.rs` |
 | `crates/shadows-http/src/code.rs` | the routes over the code index | `crates/shadows-http/src/code.rs` |
-| `crates/shadows-http/src/code_file.rs` | the routes of the person's own editor | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/streams.rs` | Multiplexed SSE transport | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/sse.rs` | the replay-then-live stream's SSE framing | `crates/shadows-http/src/sse.rs` |
 | `crates/shadows-http/src/routes/` | the route table | `crates/shadows-http/src/routes/mod.rs` |
@@ -256,7 +231,6 @@ pattern to follow, not merely an example.
 | `crates/shadows-mcp/src/element_tools.rs` | Design elements MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/environment_tools.rs` | project environment MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/state_tools.rs` | ProjectState service MCP translation | `crates/shadows-mcp/src/contract.yaml` |
-| `crates/shadows-mcp/src/standing_tools.rs` | an AYLUL agent's one tool | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/record_tools.rs` | CodeRecord service MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/refusal.rs` | what an MCP tool call answers | `crates/shadows-mcp/src/refusal.rs` |
 | `crates/shadows-core/src/lib.rs` | the application behind `AppCore` | `crates/shadows-core/src/app.rs` |
@@ -267,7 +241,6 @@ pattern to follow, not merely an example.
 | `crates/core-db/src/journal.rs` | durable journal publication | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/id.rs` | the UUID id newtype pattern | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/embedded_migrations.rs` | Historical Windows profiles migration source selection | `docs/core/specs/2026-09-21-persistence-api-and-migrations-design.md` |
-| `crates/core-db/src/before_upgrade.rs` | the copy of the database kept before an upgrade | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/lib.rs` | shared SQLite lifetime | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/error.rs` | database failure vocabulary | `crates/core-db/contract.yaml` |
 | `crates/core-runs/src/` | the attempts at plan tasks | `crates/core-runs/src/lib.rs` |
@@ -276,16 +249,21 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/error.rs` | run refusals | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/scope.rs` | enforcing task write scopes | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready.rs` | whether a task may start now | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/place.rs` | the branch and folder a plan's work stands in | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/finish.rs` | a branch from its last task to the merge | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/repair.rs` | an executor that mends a finished branch | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/pull.rs` | a plan's pull request and its checks | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/github.rs` | asking GitHub through the person's `gh` | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/branch_page.rs` | a plan's branch as its page reads it | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/model_branch.rs` | branch values | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/command.rs` | one program run to its end | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/places.rs` | places and branch choices SQL | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/pulls.rs` | pull requests SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready_group.rs` | the tasks the Planner may start together | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/start.rs` | starting an attempt | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/place.rs` | the folder an attempt works in | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/accept.rs` | taking finished works into the person's branch | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/by_policy.rs` | letting a finished work enter by the person's policy | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/works.rs` | the person's word on a work whose agent may still be at it | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/combined.rs` | the runs of works' checks on their files together, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/amend.rs` | carrying an attempt on with the Planner's addition | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/lessons.rs` | the lesson a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/lessons.rs` | persistence of lessons with the person's word on them | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/lessons.rs` | the record a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/lessons.rs` | lessons records SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/brief.rs` | reading the context an attempt was given | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/question.rs` | answering an executor's question about its own attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/brief.rs` | saved attempt context SQL | `crates/core-runs/contract.yaml` |
@@ -294,30 +272,15 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/store/author.rs` | external author reports SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/split.rs` | dividing a task and closing it after its parts | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/split.rs` | the writes that divide a task, and its closing checks SQL | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/standing.rs` | where the tasks of every project's live plans stand | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/standing.rs` | reading where every project's tasks stand, in one snapshot | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/stop.rs` | stopping an attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/saved.rs` | the uncommitted files an ended attempt left, from their copy to their return | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/saved.rs` | saved work SQL | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/outside.rs` | the files an attempt's agent changed outside the folder it worked in | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/outside.rs` | SQL of the files changed outside an attempt's folder | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/git.rs` | git calls in a project folder | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/init.rs` | giving a project folder its repository | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/planner.rs` | the Planner's calls on its project's tasks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/report.rs` | accepting an attempt's reported commit | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/range.rs` | reading every commit since an attempt's start | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/test_file.rs` | which paths are tests | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/no_test.rs` | telling a check that ran no test | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/shown.rs` | whether the tests a check names were run | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/basis.rs` | what a check's result stood on | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/proof.rs` | what proves each acceptance item now | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/witness.rs` | trying a passed check without the work it judges | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/stand_in.rs` | what stands in for a new module during such a run | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/proof.rs` | the finished results of a task's own checks, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/changes.rs` | an attempt's file list by source | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/diff.rs` | reading an attempt's commit | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/changed_lines.rs` | every file that differs from a commit, with the lines that differ | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/care.rs` | how much care a task asks for with what its work really changed | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/watch.rs` | settling an attempt when its turn ends | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/notify.rs` | telling a plan's Planner how an attempt ended | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/author.rs` | keeping an attempt's report for its external author | `crates/core-runs/contract.yaml` |
@@ -341,10 +304,6 @@ pattern to follow, not merely an example.
 | `crates/core-projects/src/store/` | a project's rows | `crates/core-projects/src/store/` |
 | `crates/core-projects/src/harness_policy.rs` | which harness a thread or a project's modes may name | `crates/core-projects/src/harness_policy.rs` |
 | `crates/core-projects/src/browse.rs` | showing a person the directories they can choose from | `crates/core-projects/src/browse.rs` |
-| `crates/core-projects/src/repository_settings.rs` | what the Claude Code settings a repository carries would start | `crates/core-projects/contract.yaml` |
-| `crates/core-projects/src/git_programs.rs` | which programs a folder's own Git settings name | `crates/core-projects/contract.yaml` |
-| `crates/core-projects/src/git_answer.rs` | the person's answer to those programs | `crates/core-projects/contract.yaml` |
-| `crates/core-projects/src/lasting.rs` | what the person allowed Claude Code for good in a folder | `crates/core-projects/contract.yaml` |
 | `crates/core-threads/src/` | the planning threads, what they recorded included | `crates/core-threads/src/lib.rs` |
 | `crates/core-threads/src/error.rs` | stable thread refusals | `crates/core-threads/contract.yaml` |
 | `crates/core-threads/src/testing.rs` | test-only thread command contexts | `crates/core-threads/contract.yaml` |
@@ -357,9 +316,6 @@ pattern to follow, not merely an example.
 | `crates/core-threads/src/title.rs` | the text a title taken from a conversation may read | `crates/core-threads/src/title.rs` |
 | `crates/core-threads/src/store/` | private ThreadsStore persistence | `crates/core-threads/src/store/thread.rs` |
 | `crates/core-threads/src/store/remove.rs` | atomic removal of a planning thread | `crates/core-threads/src/store/remove.rs` |
-| `crates/core-threads/src/store/standing.rs` | the thread facts a read of every project at once needs | `crates/core-threads/contract.yaml` |
-| `crates/core-threads/src/said.rs` | the messages that hold the words a person remembers | `crates/core-threads/contract.yaml` |
-| `crates/core-threads/src/store/said.rs` | the conversations a word search reads | `crates/core-threads/contract.yaml` |
 | `crates/core-operations/src/` | durable operation lifecycle | `crates/core-operations/contract.yaml` |
 | `crates/core-operations/src/model.rs` | durable operation values | `crates/core-operations/contract.yaml` |
 | `crates/core-operations/src/store/` | private operation persistence | `crates/core-operations/contract.yaml` |
@@ -370,21 +326,15 @@ pattern to follow, not merely an example.
 | `crates/core-turns/src/model.rs` | the operation types callers meet | `crates/core-turns/src/model.rs` |
 | `crates/core-turns/src/store/` | turn command persistence | `crates/core-turns/src/store/turn.rs` |
 | `crates/core-turns/src/store/queue.rs` | the queue's SQLite queries | `crates/core-turns/src/store/queue.rs` |
-| `crates/core-turns/src/store/news.rs` | news that waits for a thread's next turn | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/store/words.rs` | the words of an answer that no entry holds yet | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/standing.rs` | what a read of every project at once needs of the turns | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/store/standing.rs` | the open questions and the queue sizes of every project | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/store/questions.rs` | the person_question SQLite queries | `crates/core-turns/src/store/questions.rs` |
 | `crates/core-turns/src/store/changes.rs` | the stored Planner project changes | `crates/core-turns/src/store/changes.rs` |
 | `crates/core-turns/src/store/steer.rs` | recording a steered message | `crates/core-turns/src/store/steer.rs` |
 | `crates/core-turns/src/queue.rs` | the waiting messages of a conversation | `crates/core-turns/src/queue.rs` |
-| `crates/core-turns/src/pass_on.rs` | an AYLUL agent's words, passed to a Planner by the person | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/record.rs` | the checks that commit a turn's start | `crates/core-turns/src/record.rs` |
 | `crates/core-turns/src/steer.rs` | a Send now inside the turn's watcher | `crates/core-turns/src/steer.rs` |
 | `crates/core-turns/src/turn.rs` | the recorded ending of a live Planner turn | `crates/core-turns/src/turn.rs` |
 | `crates/core-turns/src/entries.rs` | turning harness events into durable entries | `crates/core-turns/src/entries.rs` |
 | `crates/core-turns/src/tools.rs` | tool card collection | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/writes.rs` | the project files a turn's own calls wrote | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/hunks.rs` | edit hunk placement | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/subagents.rs` | gathering a subagent's tool calls into its card (§22) | `crates/core-turns/src/subagents.rs` |
 | `crates/core-harness/src/` | the harnesses, each thread's open session included | `crates/core-harness/src/lib.rs` |
@@ -428,7 +378,6 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/split.rs` | what a divided task and its parts read as | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/split_proposal.rs` | dividing a task by rule | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/split.rs` | the parts of a divided task SQL | `crates/core-plans/contract.yaml` |
-| `crates/core-plans/src/store/tier.rs` | the care a person chose for a task SQL | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/map.rs` | captured latest-plan map reads | `crates/core-plans/src/store/map.rs` |
 | `crates/core-plans/src/store/outline.rs` | the Active plans in outline | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/notifications.rs` | transactional dependency invalidations | `crates/core-plans/src/store/notifications.rs` |
@@ -466,16 +415,12 @@ pattern to follow, not merely an example.
 | `crates/core-design/src/workspace.rs` | a grant's read-only view of its project workspace | `crates/core-design/src/workspace.rs` |
 | `crates/core-design/src/outcomes.rs` | outcome service entry points | `crates/core-design/src/outcomes.rs` |
 | `crates/core-design/src/ops.rs` | normalization of workspace edits | `crates/core-design/src/ops.rs` |
-| `crates/core-standards/src/` | project standards versions | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/` | the structure library and each project's standards | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/model.rs` | public standards values | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/shipped.rs` | parsing the bundled structures | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/changes.rs` | what a newer version of a structure changes, in sentences | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/library.rs` | structures, their versions and the one a project uses | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/validation.rs` | project additions validation | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/exceptions.rs` | granting or withdrawing an exception to a project's structure | `crates/core-standards/contract.yaml` |
 | `crates/core-design/src/stage.rs` | a project's stage from its workspace | `crates/core-design/src/stage.rs` |
-| `crates/core-standards/src/store/` | immutable additions persistence | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/store/structures.rs` | the library's versions with each project's choice | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/store/exceptions.rs` | persistence of a project's exceptions | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/store/` | the library's, the projects' and the proposals' rows | `crates/core-standards/contract.yaml` |
 | `crates/core-turns/src/store/standards.rs` | invocation standards selection | `crates/core-turns/contract.yaml` |
 | `crates/core-design/src/store/stage.rs` | reading a project's stage inputs | `crates/core-design/src/store/stage.rs` |
 | `crates/core-design/src/store/outcomes.rs` | snapshot reads of outcomes | `crates/core-design/src/store/outcomes.rs` |
@@ -496,10 +441,10 @@ pattern to follow, not merely an example.
 | `crates/codebase/src/store/reach.rs` | live one-way project reach in a snapshot | `crates/codebase/src/store/reach.rs` |
 | `crates/codebase/src/scan.rs` | walking a project's folder into the index | `crates/codebase/src/scan.rs` |
 | `crates/codebase/src/scope.rs` | what a code question may read | `crates/codebase/src/scope.rs` |
+| `crates/codebase/src/size.rs` | how much code a project holds and its areas of a like size | `crates/codebase/src/size.rs` |
 | `crates/codebase/src/watch.rs` | one active project's worker | `crates/codebase/src/watch.rs` |
 | `crates/codebase/src/active.rs` | which projects are active | `crates/codebase/src/active.rs` |
 | `crates/codebase/src/content.rs` | file content digests a turn's hold compares | `crates/codebase/src/content.rs` |
-| `crates/codebase/src/hold.rs` | what became of the files while a piece of work ran | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/links.rs` | reading a project's links | `crates/codebase/src/links.rs` |
 | `crates/code-record/src/` | whether the code holds what a task's contract promised | `crates/code-record/contract.yaml` |
 | `crates/code-record/src/error.rs` | code record refusals | `crates/code-record/contract.yaml` |
@@ -518,29 +463,24 @@ pattern to follow, not merely an example.
 | `crates/project-environment/src/file.rs` | the form of an environment a repository carries | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/model.rs` | environment values | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/output.rs` | the last lines each command printed | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/redact.rs` | keeping secret values out of printed text | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/run.rs` | the running commands of each project | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/suggest.rs` | reading a project's files for its commands | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/terminal.rs` | the terminals a person has open in a project | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/values.rs` | a project's values on their way to a process | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/store/` | the environment's persistence | `crates/project-environment/contract.yaml` |
+| `crates/project-intake/src/` | taking in a project whose code Shadows did not build | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/choice.rs` | the person's choice of a structure put in force | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/error.rs` | refusals of an intake | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/prompt.rs` | a reader's first message and the Planner's | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/reading.rs` | the readers from start to the Planner's message | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/report.rs` | the report, each candidate structure measured against the code | `crates/project-intake/contract.yaml` |
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/board/mod.rs` | what keeps one project from its goal, as its readers receive it | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/board/read.rs` | asking each owner for its part of one project's board within a bound | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/board/rank.rs` | the rule that orders what is in the way | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/galaxy.rs` | the whole project as nodes and links | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/memory.rs` | what a new draft is told of its project's earlier work | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/recent/mod.rs` | how far each project has come, as its readers receive it | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/recent/read.rs` | asking each owner for its part of the recent reading within a bound | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/recent/changes.rs` | keeping, of what was recorded since a look, what is still so | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/standing/mod.rs` | how every project stands, as its readers receive it | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/standing/read.rs` | asking each owner for its part of the standing within a bound | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/standing/place.rs` | giving each fact of the standing its project, its list and its order | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/standing/assistant.rs` | the standing as an AYLUL agent reads it | `crates/project-state/contract.yaml` |
-| `crates/project-state/src/standing/told.rs` | which projects an AYLUL agent was told of | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
 | `crates/core-events/src/multiplex.rs` | Connection subscription lifecycle | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/multiplex_tests.rs` | Fair subscription delivery checks | `crates/core-events/contract.yaml` |
@@ -561,7 +501,6 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/acp/permissions.rs` | held ACP permission requests | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/acp/mapping.rs` | ordered ACP event translation | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/tool.rs` | tool activity reports | `crates/shadows-agent/src/events.rs` |
-| `crates/shadows-agent/src/events/permission.rs` | what a permission request tells beside its title | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/subagent.rs` | subagent metadata | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/limits.rs` | reported account limits | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/usage.rs` | reported turn usage | `crates/shadows-agent/src/events.rs` |
@@ -581,7 +520,6 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/profile.rs` | the child environment of an isolated Claude Code profile | `crates/shadows-agent/src/profile.rs` |
 | `crates/shadows-agent/src/choices.rs` | reading the harness's offered choices | `crates/shadows-agent/src/choices.rs` |
 | `crates/shadows-agent/src/account.rs` | the key of the account a CLI is signed in to | `crates/shadows-agent/contract.yaml` |
-| `crates/shadows-agent/src/signed_out.rs` | the words a failure carries when its account is signed out | `crates/shadows-agent/contract.yaml` |
 | `crates/shadows-agent/src/claude.rs` | the launch spec of the pinned Claude ACP adapter | `crates/shadows-agent/src/claude.rs` |
 | `crates/shadows-process/src/lib.rs` | OS process ownership with whole-tree containment | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/launch.rs` | child launch configuration | `crates/shadows-process/src/lib.rs` |
@@ -595,6 +533,15 @@ pattern to follow, not merely an example.
 | `crates/shadows-process/src/bin/` | test apparatus that no product code links | `crates/shadows-process/src/bin/tree_probe.rs` |
 | `crates/shadows-lsp/src/lib.rs` | one language server, spoken to over stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/shadows-lsp/src/client.rs` | the JSON-RPC client loop over a server's stdio | `crates/shadows-lsp/src/lib.rs` |
+| `crates/shadows-assistant/src/lib.rs` | Shadows' own assistant engine, an ACP agent | `docs/aylul/specs/2026-12-25-assistant-engine-design.md` |
+| `crates/shadows-assistant/src/agent.rs` | the engine's ACP side | `crates/shadows-assistant/src/agent.rs` |
+| `crates/shadows-assistant/src/turn.rs` | one turn between the model and its tools | `crates/shadows-assistant/src/turn.rs` |
+| `crates/shadows-assistant/src/model.rs` | one request to the model | `crates/shadows-assistant/src/model.rs` |
+| `crates/shadows-assistant/src/tools.rs` | a session's tools, asking before one runs | `crates/shadows-assistant/src/tools.rs` |
+| `crates/shadows-assistant/src/session.rs` | a conversation on disk | `crates/shadows-assistant/src/session.rs` |
+| `crates/shadows-assistant/src/prompt.rs` | what the model is told first | `crates/shadows-assistant/src/prompt.rs` |
+| `crates/shadows-agent/src/assistant.rs` | how the daemon starts the engine | `crates/shadows-agent/src/assistant.rs` |
+| `crates/shadows-mcp/src/assistant_tools.rs` | the assistant's view of all projects | `crates/shadows-mcp/src/assistant_tools.rs` |
 | `crates/fake-acp/src/main.rs` | test apparatus that no product code links | `crates/fake-acp/contract.yaml` |
 | `crates/fake-acp/src/native_plugins.rs` | synthetic CLI marketplace | `crates/fake-acp/contract.yaml` |
 | `crates/fake-acp/src/handlers.rs` | fake protocol handler registration | `crates/fake-acp/src/main.rs` |
@@ -643,9 +590,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-harness/src/wait.rs` | the wait a usage limit puts on an account | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/add_ons.rs` | joining switched-on add-ons to a session | `crates/core-harness/contract.yaml` |
-| `crates/core-harness/src/reading.rs` | what an AYLUL agent may read, told at its opening | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/account.rs` | the account each CLI is signed in to | `crates/core-harness/contract.yaml` |
-| `crates/core-harness/src/sign_in.rs` | whether a CLI's sign-in works | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/access.rs` | live session owner operations | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/tool_rules_home.rs` | recoverable MCP rule projection | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/store/invocation.rs` | invocation transaction entry points | `crates/core-harness/contract.yaml` |
@@ -667,13 +612,8 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/plan_show.rs` | plan show boundary | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/questions.rs` | the Planner's questions to the person | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/changes.rs` | the Planner's project file changes | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/apart.rs` | a conversation's own work, where its Planner writes | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/store/own.rs` | the cards of a conversation's own work | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/store/permission.rs` | the question whether an agent may write in the person's own files this once | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/weight.rs` | how much could go wrong with the files an agent changed itself | `crates/core-turns/contract.yaml` |
 
 | `crates/core-turns/src/remove.rs` | thread removal orchestration | `crates/core-turns/contract.yaml` |
-| `crates/core-turns/src/recover.rs` | ending the turns an earlier runtime left open | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/error.rs` | turn refusal mapping | `crates/core-turns/contract.yaml` |
 
 | `crates/core-threads/src/attachment.rs` | bounded image validation through every animation frame | `crates/core-threads/contract.yaml` |
@@ -688,8 +628,12 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-plans/src/store/event_projection.rs` | identifier-only plan event projection | `crates/core-plans/contract.yaml` |
 | `crates/core-events/src/store.rs` | private journal replay persistence | `crates/core-events/contract.yaml` |
-| `crates/core-events/src/store/recorded.rs` | what the journal holds of a project or of a conversation's turns, read back later | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/store_tests.rs` | terminal turn replay tests | `crates/core-events/contract.yaml` |
+| `crates/core-intake/src/` | what is known of a project Shadows did not build | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/error.rs` | refusals of the intake record | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/model.rs` | the values readers, Planner and person meet | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/standing.rs` | the intake's state, the Planner's line, and whether new work may be planned | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/store.rs` | the intake's rows, one guarded write per step | `crates/core-intake/contract.yaml` |
 | `crates/core-messages/src/lib.rs` | group messaging boundary | `crates/core-messages/contract.yaml` |
 | `crates/core-messages/src/model.rs` | group messaging values | `crates/core-messages/contract.yaml` |
 | `crates/core-messages/src/error.rs` | group messaging refusals | `crates/core-messages/contract.yaml` |
@@ -706,7 +650,6 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-messages/src/replies.rs` | durable reply processing | `crates/core-messages/contract.yaml` |
 | `crates/shadows-http/src/groups.rs` | group HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_agents.rs` | agent HTTP translation | `crates/shadows-http/src/contract.yaml` |
-| `crates/shadows-http/src/aylul_reading.rs` | an agent's readable projects and notes over HTTP | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_person.rs` | person settings HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_usage.rs` | usage HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_threads.rs` | agent conversation listing | `crates/shadows-http/src/contract.yaml` |
@@ -741,24 +684,13 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-standards/src/lib.rs` | project standards boundary | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/error.rs` | standards refusals | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/structures/` | the bundled structures, with the text of every rule once | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/shipped/` | the structures that come with Shadows, a file a version | `crates/core-standards/contract.yaml` |
 
 | `crates/codebase/src/lib.rs` | the Codebase service boundary | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/error.rs` | index refusals | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/testing.rs` | gated index inspection | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/inventory.rs` | the paged file inventory of a project's folder | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/place.rs` | what stands on disk at a path, by its real path | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/inputs.rs` | refusing a path that is not the project's own file | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/text_file.rs` | opening one file for the person to edit | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/definitions.rs` | what one file defines as it stands now | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/save.rs` | saving the file the person edited, never over a newer one | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/endings.rs` | a text file's line endings | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/replace.rs` | putting a whole file in another's place | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/git.rs` | asking git about a project's folder | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/folder_git.rs` | where a project's folder stands in git | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/difference.rs` | how one file differs from the last commit | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/changed.rs` | which of a note's files the project's branch changed after it | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/store/saves.rs` | the record of the files a person saved | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/inputs.rs` | the real-path check of a project path | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/store/inventory.rs` | file inventory persistence | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/lsp/` | the language servers a project's files want | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/lsp/catalog.rs` | the language-server catalog | `crates/codebase/contract.yaml` |
@@ -782,6 +714,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-harness/src/error.rs` | harness failure vocabulary | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/prompt.txt` | Planner opening instructions | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/executor.md` | executor instructions with their tool list | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/reader.md` | what a reader of an existing project is told | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/executor_tools_claude.md` | Claude Code executor tool instructions | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/executor_tools_codex.md` | Codex executor tool instructions | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/schema_descriptions/` | harness wire description metadata | `crates/core-harness/contract.yaml` |
@@ -800,6 +733,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-turns/src/shutdown.rs` | live shutdown orchestration | `crates/core-turns/contract.yaml` |
 
+| `crates/core-turns/src/call.rs` | a call's talk as background for the next turn | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/spawn.rs` | live registration | `crates/core-turns/contract.yaml` |
 
 | `crates/core-events/src/error.rs` | event subscription failures | `crates/core-events/contract.yaml` |
@@ -816,19 +750,14 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/planning/` | Planning context assembly | `crates/core-turns/contract.yaml` |
 | `crates/core-design/src/layout.rs` | project layout ownership | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/layout.rs` | snapshot layout projection | `crates/core-design/contract.yaml` |
-| `crates/core-design/src/structure.rs` | what of a project's map no longer fits its structure | `crates/core-design/contract.yaml` |
-| `crates/core-design/src/store/structure.rs` | reading a project's structure beside its map | `crates/core-design/contract.yaml` |
 | `crates/core-plans/src/task_context.rs` | approved task context boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/execution.rs` | whether a plan version may start work now | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/live_versions.rs` | the Active plans' live versions | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/task_contract.rs` | task contract types with their one-task rules | `crates/core-plans/contract.yaml` |
-| `crates/core-plans/src/tier.rs` | how much could go wrong with a task, read from its paths | `crates/core-plans/contract.yaml` |
-| `crates/core-plans/src/changed_line.rs` | what one changed line touches | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/contract_uses.rs` | resolving the uses of one plan version, from either end | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/contract_questions.rs` | what one task's contract promises within its Frozen version | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/task_context.rs` | snapshot task context assembly | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/live_versions.rs` | reading live versions in one snapshot | `crates/core-plans/contract.yaml` |
-| `crates/core-plans/src/store/standing.rs` | drafts, live versions and task titles read over every project at once | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/phases.rs` | ordered phase contracts | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_refs.rs` | exact phase target resolution | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_projection.rs` | pinned foreign-phase previews | `crates/core-plans/contract.yaml` |

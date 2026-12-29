@@ -48,8 +48,9 @@ pub struct NewTurn<'a> {
     pub prompt_version: Option<&'a str>,
     /// The project's current `planner_instructions_version` id, if it has one.
     pub instructions_version: Option<&'a str>,
-    /// What the project is held to as this turn starts.
-    pub standards: &'a core_standards::StandardsPin,
+    /// The base version and additions id selected for this turn.
+    pub standards_version: Option<i64>,
+    pub standards_additions_version: Option<&'a str>,
     /// The task the person points at, kept with their message.
     pub focus: Option<&'a Focus>,
     /// The waiting message this turn sends, taken in the same transaction.
@@ -136,7 +137,8 @@ impl super::TurnsStore {
         let versions = (
             turn.prompt_version.map(str::to_owned),
             turn.instructions_version.map(str::to_owned),
-            turn.standards.clone(),
+            turn.standards_version,
+            turn.standards_additions_version.map(str::to_owned),
         );
         let invocation = [
             turn.role,
@@ -213,6 +215,7 @@ impl super::TurnsStore {
                                 prompt: versions.0,
                                 instructions: versions.1,
                                 standards: versions.2,
+                                additions: versions.3,
                             },
                             snapshot: snapshot.as_ref(),
                             account: account.as_ref(),
@@ -221,15 +224,21 @@ impl super::TurnsStore {
                         &ts,
                     )
                     .await?;
-                    let profile = Threads::profile_in(conn, &thread).await?;
-                    Harness::remember_settings_in(
-                        conn,
-                        &invocation[1],
-                        profile.as_deref(),
-                        &settings,
-                        &ts,
-                    )
-                    .await?;
+                    // What a task runs on says nothing of what the person talks to next.
+                    if !matches!(
+                        Threads::get_in(conn, &thread).await?.kind,
+                        core_threads::ThreadKind::Executor
+                    ) {
+                        let profile = Threads::profile_in(conn, &thread).await?;
+                        Harness::remember_settings_in(
+                            conn,
+                            &invocation[1],
+                            profile.as_deref(),
+                            &settings,
+                            &ts,
+                        )
+                        .await?;
+                    }
                     let outcome = serde_json::json!({
                         "operation_id": op.as_str(),
                         "entry_id": entry.id.as_str(),

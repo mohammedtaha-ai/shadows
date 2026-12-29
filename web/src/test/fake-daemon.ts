@@ -10,9 +10,7 @@ import type { Operation, ThreadEntry } from '@/api/threads'
 import type { Person, PersonPatch } from '@/api/person'
 import type { Answer } from '@/test/test-app'
 import type { ProviderInput } from '@/api/aylul-profiles'
-import type { EnvironmentView } from '@/api/environment'
-import type { HarnessInfo, SignIn } from '@/api/harnesses'
-import type { ProjectTurns } from '@/api/usage'
+import type { HarnessInfo } from '@/api/harnesses'
 import {
   agentEntry,
   attemptChecksFixture,
@@ -55,24 +53,6 @@ async function saveFakeProvider(request: Request): Promise<Response> {
     if (model.context_window != null && (model.context_window < 1000 || model.context_window > 10000000)) return refuse(`models[${index}].context_window`, 'Context window must be from 1000 to 10000000.')
   }
   return Response.json({ slug: 'fixture-provider', name: input.name ?? input.preset, preset: input.preset, label: input.label, base_url: input.base_url ?? 'https://example.com', models: input.models.map(model => ({ ...model, context_window: model.context_window ?? 200000 })), key_set: false, created_at: 'now', updated_at: 'now' })
-}
-
-/** A usage report's part about the projects when none of them ran a turn. */
-export const noProjectTurns: ProjectTurns = {
-  since: '2026-10-01T08:00:00.000Z',
-  total: { turns: 0, unreported: 0, on_subscription: 0, tokens_in: 0, tokens_out: 0 },
-  by_project: [], by_agent: [], by_session: [],
-}
-
-/** A program that holds a sign-in, with no turn yet that shows whether it works. */
-const signedInBefore: { account: null; sign_in: SignIn } = {
-  account: null, sign_in: { state: 'unknown', stored: true, how: null, worked_at: null, refused_at: null },
-}
-
-/** A project that saved nothing of what it needs to run. */
-export const noEnvironment: EnvironmentView = {
-  revision: 0, source: 'empty', platform: 'windows', secrets_available: true, secrets: [], missing_secrets: [], unreadable_secrets: [], kept_from_agents: [], runs: [],
-  content: { commands: [], dev_url: null, secret_names: [], variables: [], setup: { linux: null, macos: null, windows: null } },
 }
 
 /** Codex as Core lists it when configured: `read-only` is its only mode. */
@@ -134,17 +114,16 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     : { name: null, aylul_calls_me: null, language: null, theme: 'system', updated_at: null }
   let instructions = o.instructions ?? null
   let standards: EffectiveStandards = {
-    structure: { id: 'full', name: 'Full' },
-    base: { version: 3,
+    base: { version: 3, structure: { id: 'full', name: 'Full', number: 3 },
       parts: [
-        { name: 'backend', owns: 'All logic.', presence: 'required', layers: [
+        { name: 'backend', owns: 'All logic.', presence: 'required', holds: [], layerless: false, layers: [
           { id: 'domain', role: 'Business rules', required: true, may_use: [] },
           { id: 'application', role: 'Use cases', required: true, may_use: [{ part_kind: null, layer: 'domain' }] },
         ] },
-        { name: 'database', owns: 'Schema and storage.', presence: 'required', layers: [] },
-        { name: 'api', owns: 'Versioned API.', presence: 'waivable', layers: [] },
-        { name: 'frontend', owns: 'The interface only.', presence: 'waivable', layers: [] },
-        { name: 'integration', owns: 'Outside services.', presence: 'optional', layers: [] },
+        { name: 'database', owns: 'Schema and storage.', presence: 'required', holds: ['table'], layerless: false, layers: [] },
+        { name: 'api', owns: 'Versioned API.', presence: 'waivable', holds: [], layerless: false, layers: [] },
+        { name: 'frontend', owns: 'The interface only.', presence: 'waivable', holds: ['screen'], layerless: false, layers: [] },
+        { name: 'integration', owns: 'Outside services.', presence: 'optional', holds: [], layerless: false, layers: [] },
       ],
       rules: [
         { id: 'S1', text: 'Each service owns its tables.', parts: ['backend', 'database'] },
@@ -156,7 +135,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/aylul/agent-template': { instructions: 'Synthetic bundled agent instructions.' },
     'GET /api/aylul/extensions': { plugins: [], skills: [], mcp: [] },
     ...Object.fromEntries(['work', 'aylul', 'agent-a'].map(slug => [`GET /api/aylul/agents/${slug}/extensions`, { plugins: [], skills: [], mcp: [] }])),
-    'GET /api/aylul/usage': o.usage ?? { by_provider: [], by_model: [], project_turns: noProjectTurns },
+    'GET /api/aylul/usage': o.usage ?? { by_provider: [], by_model: [] },
     // The AYLUL sidebar lists groups on every AYLUL page.
     'GET /api/groups': [],
     'GET /api/me': typeof o.person === 'function' ? o.person : () => Response.json(person),
@@ -186,6 +165,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'PUT /api/aylul/providers/p': saveFakeProvider,
     'POST /api/aylul/providers/fixture-provider/test': { ok: true, listed: false, models: [] },
     'GET /api/harnesses': o.harnesses ?? [claudeHarness, codexHarness],
+    'GET /api/role-models': { general: { planner: null, designer: null, executor: null }, project: null },
     'GET /api/harnesses/claude-code/catalog': {
       harness: 'claude-code',
       models: [
@@ -194,17 +174,14 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
         { id: 'fake-tiny', label: 'Fake tiny', description: null, efforts: [] },
       ],
     },
-    'GET /api/harnesses/claude-code/account': signedInBefore,
-    'GET /api/harnesses/codex/account': signedInBefore,
-    'GET /api/harnesses/permissions': { permissions: [], unread: [] },
-    'GET /api/projects/p1/repository-settings': { digest: null, accepted: false, refused: false, files: [], git: { digest: null, accepted: false, refused: false, files: [] } },
-    'GET /api/projects/p1/environment': noEnvironment,
     'GET /api/projects': () => Response.json([project]),
     'GET /api/projects/p1/threads': [threadFixture],
     'GET /api/projects/p1/conversation-roles': conversationRolesFixture,
     'GET /api/threads/t1/anchor': { anchor: null },
     'GET /api/projects/p1/agreements': [],
     'GET /api/projects/p1/standards': () => Response.json(standards),
+    'GET /api/projects/p1/intake': () => Response.json({ state: 'known', why: null, size: { files: 0, code_files: 0, bytes: 0, languages: [] },
+      area_count: 0, estimated_tokens: 0, reader: null, areas: [], thread_id: null, report: null, choice: null, left: null }),
     'GET /api/projects/p1/stage': () => Response.json({
       stage: 'idea', missing: [], drift: [], map_revision: 1,
     }),
@@ -217,7 +194,6 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/threads/t1': threadFixture,
     'GET /api/threads/t1/entries': o.entries ?? [userEntry('u1', 'hi'), agentEntry('a1', 'hello')],
     'GET /api/threads/t1/operations': o.operations ?? [],
-    'GET /api/threads/t1/queue': [],
     'POST /api/threads/t1/session': o.session ?? fakeChoices,
     'PUT /api/threads/t1/session/model':
       o.model ??
@@ -286,7 +262,6 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
       confirmation: null,
     },
-    'GET /api/workflows/w1/versions/1/tasks/1/care': { tier: 'ordinary', raised_from: null, reasons: [] },
     'GET /api/workflows/w1/versions/1/tasks/1/attempts': o.attempts ?? [],
     'POST /api/workflows/w1/versions/1/tasks/1/attempts': o.startAttempt ??
       (() => Response.json({ code: 'task_busy', reason: 'Another attempt is running.' }, { status: 409 })),
@@ -309,8 +284,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       purpose: [], users: [], goals: [], boundaries: [], technical_direction: [],
     } },
     'GET /api/projects/p1/vision-proposals': [],
-    'GET /api/projects/p1/waiting': { items: [], answered: [] },
-    'GET /api/projects/p1/executions': [],
+    'GET /api/projects/p1/waiting': { items: [], answered: [], work: [] },
     'GET /api/projects/p1/map-proposals': [],
     'GET /api/projects/p1/roadmap-proposals': [],
     'GET /api/external-connections': [],

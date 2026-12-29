@@ -21,9 +21,6 @@ struct TaskReportArgs {
     /// One entry per contract check: id, passed, failed or not_run, and a short note.
     #[serde(default)]
     checks: Vec<shadows_core::ReportedCheck>,
-    /// Required: what you did not verify, one short line each; [] when nothing.
-    #[serde(default)]
-    not_verified: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -60,10 +57,12 @@ struct TaskDoneArgs {
     task_number: u32,
     /// true to mark the task done, false to take the mark back.
     done: bool,
-    /// Why this task is done despite a check that did not pass or proved nothing, or with no
-    /// commit an attempt reported.
+    /// Why this task is done despite a check that did not pass.
     #[serde(default)]
     reason: Option<String>,
+    /// With done true: also start every task this frees, each with its saved executor.
+    #[serde(default)]
+    start_next: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -113,6 +112,25 @@ struct TaskSplitArgs {
     /// true puts a divided task back together, while none of its parts has begun.
     #[serde(default)]
     undo: bool,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PlanBranchArgs {
+    /// The approved plan version.
+    #[schemars(with = "String")]
+    workflow_id: WorkflowId,
+    /// The pull request's title.
+    #[serde(default)]
+    title: Option<String>,
+    /// The pull request's text, in Markdown.
+    #[serde(default)]
+    body: Option<String>,
+    /// The numbers of every task with a branch of its own; [] for none.
+    #[serde(default)]
+    own_tasks: Option<Vec<u32>>,
+    /// true: always beside the project's own folder, such as for a plan that moves many files.
+    #[serde(default)]
+    separate_folder: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -244,6 +262,55 @@ impl Shadows {
             })
             .map_err(Refusal::from),
         )
+    }
+
+    #[tool(
+        description = "Read the branch a plan works on: its state, folder, size, pull request and \
+                       checks, and what stops it. Shadows opens the branch with the first task, \
+                       opens the pull request when every task is done, and mends failed checks \
+                       itself; the person merges. title and body are the pull request's words, \
+                       set before the last task is done; leave them out and Shadows writes them \
+                       from the plan and the reports. own_tasks (every task with a branch and a \
+                       pull request of its own) and separate_folder only as the person asked, \
+                       before those tasks start."
+    )]
+    async fn plan_branch(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<PlanBranchArgs>,
+    ) -> CallToolResult {
+        let change = shadows_core::BranchChange {
+            title: args.title,
+            body: args.body,
+            own_tasks: args.own_tasks,
+            separate_folder: args.separate_folder,
+        };
+        let read = self.core.runs();
+        let read = read
+            .plan_branch_for(&grant, &args.workflow_id, change)
+            .await;
+        answer(read.map_err(Refusal::from).map(|read| {
+            // Files and commits are the person's page to read; comments are strangers' words.
+            let brief = |branch: &shadows_core::Branch| {
+                json!({
+                    "task": branch.task, "state": branch.state, "says": branch.says,
+                    "note": branch.note, "branch": branch.branch, "base": branch.base,
+                    "folder": branch.folder, "commits": branch.commit_count,
+                    "files": branch.file_count, "added": branch.added,
+                    "removed": branch.removed,
+                    "pull_request": branch.pull_request.as_ref().map(|pull| json!({
+                        "number": pull.number, "url": pull.url, "state": pull.state,
+                        "conflicts": pull.conflicts, "checks_state": pull.checks_state,
+                        "checks": pull.checks, "comments": pull.comments.len(),
+                    })),
+                })
+            };
+            json!({
+                "plan": brief(&read.branch),
+                "tasks": read.task_branches.iter().map(brief).collect::<Vec<_>>(),
+                "choices": read.choices, "project": read.project,
+            })
+        }))
     }
 
     #[tool(description = "List attempts still holding a scope in this plan, across all versions.")]
@@ -385,13 +452,7 @@ impl Shadows {
         answer(
             self.core
                 .runs()
-                .report(
-                    &grant,
-                    &args.commit,
-                    args.report,
-                    args.checks,
-                    args.not_verified,
-                )
+                .report(&grant, &args.commit, args.report, args.checks)
                 .await
                 .map(|a| json!({ "attempt": a.id, "state": a.state, "commit": a.commit }))
                 .map_err(Refusal::from),
@@ -474,8 +535,7 @@ impl Shadows {
                        with its code. On saved_clash tell the person which files stop it: starting \
                        without them is their choice on the task page, not yours. The executor \
                        works on its own; Shadows tells you in \
-                       this conversation when its attempt ends. Then read `project_state`: its \
-                       `next` says the step after this one."
+                       this conversation when its attempt ends."
     )]
     async fn task_start(
         &self,
@@ -519,27 +579,24 @@ impl Shadows {
                        back. A done task frees the tasks whose needs links wait for it. With \
                        done true it answers next: the group task_ready would answer, as a \
                        list (empty when nothing can start, or when this version has a newer \
-                       one); start each with task_start. Marking it done also closes the \
-                       executor's session."
+                       one). start_next true starts them at once and answers started, each \
+                       with its attempt or why it was refused; else start each with task_start. \
+                       Marking it done also closes the executor's session."
     )]
     async fn task_done(
         &self,
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<TaskDoneArgs>,
     ) -> CallToolResult {
-        answer(
-            self.core
-                .runs()
-                .mark_done_for(
-                    &grant,
-                    &args.workflow_id,
-                    args.task_number,
-                    args.done,
-                    args.reason,
-                )
+        let (runs, plan, task) = (self.core.runs(), &args.workflow_id, args.task_number);
+        let marked = if args.done && args.start_next {
+            runs.mark_done_and_go_on(&grant, plan, task, args.reason)
                 .await
-                .map_err(Refusal::from),
-        )
+        } else {
+            runs.mark_done_for(&grant, plan, task, args.done, args.reason)
+                .await
+        };
+        answer(marked.map_err(Refusal::from))
     }
 
     #[tool(
@@ -566,11 +623,10 @@ impl Shadows {
 
     #[tool(
         description = "Read the latest committed attempt's checks: confirmation says whether \
-        Shadows has checked it (none, waiting and for whom, running, passed, partly_proved or \
-        proved_nothing when no check failed but some or all judged nothing, not_passed, the HEAD \
-        they ran at and whether it is the reported commit); checks holds each row's executor \
-        report, outcome, proved_nothing, exit code, HEAD and output. Read these before judging \
-        the commit; while confirmation waits, wait with task_wait."
+        Shadows has checked it (none, waiting and for whom, running, passed, not_passed, and the \
+        HEAD they ran at); checks holds each row's executor report, outcome, exit code, HEAD and \
+        the output of one that did not pass. The notice of a finished task already says this: \
+        read it when you need it again."
     )]
     async fn task_checks(
         &self,
@@ -668,8 +724,6 @@ impl Shadows {
                     args.plan_should_have_said,
                 )
                 .await
-                // Not the words, as with a decision: see `Told`.
-                .map(|lesson| json!({ "task": lesson.task, "recorded_at": lesson.recorded_at }))
                 .map_err(Refusal::from),
         )
     }

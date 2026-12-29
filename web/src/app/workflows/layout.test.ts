@@ -49,13 +49,6 @@ describe('layoutPlan', () => {
     expect(edges.filter((e) => e.data?.kind === 'needs')).toHaveLength(3)
   })
 
-  it('stacks tasks that wait for nothing in the plan\'s order, the first on top', () => {
-    const plan = planFixture({ tasks: [1, 2, 3, 4, 5].map((n) => planTask(n, `Step ${n}`)), links: [] })
-    const at = boxes(layoutPlan(plan).nodes)
-    const downwards = [...at.values()].filter((b) => b.id !== 'start').sort((a, b) => a.y - b.y).map((b) => b.id)
-    expect(downwards).toEqual(['t1', 't2', 't3', 't4', 't5'])
-  })
-
   it('lays out 60 tasks without overlapping nodes', () => {
     const tasks = Array.from({ length: 60 }, (_, i) =>
       planTask(i + 1, `Task ${i + 1}`, { writes: i % 3 === 0 ? ['src/a.rs', 'src/b.rs'] : [] }),

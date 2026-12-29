@@ -34,3 +34,4 @@ export function namedNodes(model: Model, selected: string | null, hovered: strin
     .slice(0, 400)
     .map(r => r.node)
 }
+

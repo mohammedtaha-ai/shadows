@@ -79,6 +79,10 @@ pub(super) async fn outline(
     Query(q): Query<OutlineQuery>,
 ) -> Result<Json<CodeOutline>, Failure> {
     let path = q.path.unwrap_or_default();
-    let answer = s.core.code_record().code_outline(&project, &path).await;
+    let answer = s
+        .core
+        .code_record()
+        .code_outline(&project, &path, None)
+        .await;
     Ok(Json(answer.map_err(CoreError::from)?))
 }

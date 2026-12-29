@@ -33,8 +33,6 @@ mod model;
 mod store;
 mod tool_list;
 mod tool_rules;
-mod trial;
-mod trial_run;
 
 pub use error::ExtensionsError;
 pub use mcp::McpServerConfig;
@@ -43,8 +41,6 @@ pub use model::{
     ExtensionLibrary, Item, McpInput, McpItem, McpTool, McpTransport, McpTransportInput, McpValue,
     McpValueInput, ToolRule, ToolRuleEntry, UnsupportedDesignerExtension,
 };
-pub use trial::{Trial, TrialFile};
-pub use trial_run::{ItemTrial, NotRun, Tried, TriedState};
 
 use core_db::{CommandContext, Storage};
 use core_projects::ProjectId;
@@ -71,7 +67,6 @@ pub struct Extensions {
     home_root: Option<PathBuf>,
     /// Names the agent's home, the folder its sessions start MCP servers in.
     agents: Arc<core_agents::Agents>,
-    trials: trial_run::Trials,
 }
 
 /// A holder's library and resolved servers, pinned until home projection finishes.
@@ -111,14 +106,11 @@ impl Extensions {
             lock: Arc::default(),
             home_root,
             agents,
-            trials: trial_run::Trials::default(),
         })
     }
 
     pub async fn extensions(&self) -> Result<ExtensionLibrary, ExtensionsError> {
-        let mut library = self.store.library().await?;
-        library.tried = self.library_tried(&library).await?;
-        Ok(library)
+        self.store.library().await
     }
 
     pub async fn agent_extensions(&self, slug: &str) -> Result<AgentExtensions, ExtensionsError> {

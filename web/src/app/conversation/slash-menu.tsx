@@ -1,8 +1,7 @@
 
+import { tr } from '@/i18n'
 import { useEffect, useRef } from 'react'
-import { useMessages } from '@/i18n'
 import type { SlashCommand } from '@/stream'
-import { conversationMessages } from './conversation-messages'
 
 export function SlashMenu({
   items,
@@ -15,7 +14,6 @@ export function SlashMenu({
   onPick: (command: SlashCommand) => void
   onHighlight: (index: number) => void
 }) {
-  const t = useMessages(conversationMessages)
   const active = useRef<HTMLLIElement | null>(null)
   // Braces keep scrollIntoView's Promise out of the effect's cleanup return value.
   useEffect(() => {
@@ -23,10 +21,10 @@ export function SlashMenu({
   }, [highlighted])
   const current = items[highlighted]
   return (
-    <div className="absolute inset-x-0 bottom-full pointer-events-none mb-2 flex items-start gap-2 *:pointer-events-auto">
+    <div className="absolute end-0 bottom-full start-0 pointer-events-none mb-2 flex items-start gap-2 *:pointer-events-auto">
       <ul
         role="listbox"
-        aria-label={t('commands')}
+        aria-label={tr('conversation.commands')}
         dir="ltr"
         className="max-h-80 w-72 max-w-[60%] shrink-0 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-sm shadow-md"
       >

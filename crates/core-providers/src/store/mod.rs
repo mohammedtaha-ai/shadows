@@ -51,45 +51,36 @@ impl ProvidersStore {
     }
 
     pub(super) async fn get(&self, slug: &str) -> Result<Provider, ProvidersError> {
-        Self::get_in(&mut *self.storage.reader().acquire().await?, slug).await
-    }
-
-    pub(super) async fn get_in(
-        conn: &mut SqliteConnection,
-        slug: &str,
-    ) -> Result<Provider, ProvidersError> {
         let row = sqlx::query("SELECT p.* FROM aylul_provider p WHERE p.slug = ?")
             .bind(slug)
-            .fetch_optional(conn)
+            .fetch_optional(self.storage.reader())
             .await?
             .ok_or_else(|| ProvidersError::NotFound(slug.into()))?;
         provider_row(row)
     }
 
-    /// One read transaction: every read on it sees the same saved version.
-    pub(super) async fn snapshot(
+    pub(super) async fn create(
         &self,
-    ) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>, ProvidersError> {
-        Ok(self.storage.reader().begin().await?)
-    }
-
-    /// The slug a replayed creation answered.
-    pub(super) async fn replayed_in(
-        conn: &mut SqliteConnection,
-        command: &CommandContext,
-    ) -> Result<Option<String>, StorageError> {
-        CommandContext::classify(conn, command, COMMAND_SCOPE.0, COMMAND_SCOPE.1).await
-    }
-
-    /// Inserts a provider under the first free slug of its name, which it returns.
-    pub(super) async fn insert_in(
-        conn: &mut SqliteConnection,
-        input: &ProviderInput,
+        command: CommandContext,
+        input: ProviderInput,
     ) -> Result<String, ProvidersError> {
-        let base = SlugBase::new(input.name.as_deref().unwrap_or(""), "provider");
-        let slug = Self::free_slug_in(conn, &base).await?;
-        Self::upsert_in(conn, &slug, input).await?;
-        Ok(slug)
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    if let Some(id) =
+                        CommandContext::classify(conn, &command, COMMAND_SCOPE.0, COMMAND_SCOPE.1)
+                            .await?
+                    {
+                        return Ok(id);
+                    }
+                    let base = SlugBase::new(input.name.as_deref().unwrap_or(""), "provider");
+                    let id = Self::free_slug_in(conn, &base).await?;
+                    Self::upsert_in(conn, &id, &input).await?;
+                    Self::record_in(conn, &command, &id).await?;
+                    Ok(id)
+                })
+            })
+            .await
     }
 
     /// The first candidate no provider holds; `test` is reserved for creation.
@@ -166,7 +157,7 @@ impl ProvidersStore {
         Ok(())
     }
 
-    pub(super) async fn record_in(
+    async fn record_in(
         conn: &mut SqliteConnection,
         command: &CommandContext,
         id: &str,

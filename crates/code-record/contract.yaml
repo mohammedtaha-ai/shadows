@@ -10,9 +10,7 @@
 # What is compared is the folder as it stands when `verify` runs. The language
 # servers are asked through Codebase (`missing_inputs`, then `lsp`'s
 # documentSymbol) as Asker::Person of the project: a system call made for the
-# project, not a person's question. A file no server can be asked about is read
-# by the symbol index (`Codebase::definitions`), which finds a promised symbol
-# but never calls one missing.
+# project, not a person's question.
 name: code_record
 version: 1
 status: current
@@ -50,8 +48,8 @@ shapes:
     recorded: Arc<Mutex<HashMap<String, RecordedAnswer>>>
   RecordedAnswer:
     # test-support only, recorded under a key. Symbols: a documentSymbol result,
-    # not truncated, under the path; NoServer: "no language server reads it", so
-    # `ask` turns to the index; Absent: the file is absent; References: a findReferences result
+    # not truncated, under the path; NoServer: unchecked, "no language server
+    # reads it"; Absent: the file is absent; References: a findReferences result
     # under "{path}#references@{line}", truncated standing for Codebase's bound;
     # Failed: under any key, the ask fails with the text; Workspace: a
     # workspaceSymbol result under "#workspace:{query}".
@@ -95,23 +93,17 @@ shapes:
   UncheckedFile:
     path: String
     why: String
-  IndexedFile:
-    path: String
-    why: String             # why no language server read it
   Verdict:
     # Ordered by path, then symbol id (symbols) or name (unpromised).
     task: u32
     symbols: Vec<PromisedSymbol>
     unpromised: Vec<Unpromised>
     unchecked_files: Vec<UncheckedFile>
-    # Who found a symbol: the index in one of these files, else a language server.
-    # Empty in a verdict stored before the index was asked.
-    indexed_files: Vec<IndexedFile>
   VerdictOutcome:
     values: [passed, failed, not_run]
   Found:
-    # One counted symbol of a server's answer or the index's: its name, its type
-    # or the symbol it is in, top level.
+    # One counted documentSymbol: its name, its type or the counted symbol it is
+    # in, top level.
     name: String
     parent: Option<String>
     top: bool
@@ -218,7 +210,6 @@ shapes:
   FileAnswer:
     Absent: unit
     Symbols: "{ found: Vec<Found>, truncated: bool }"
-    Indexed: "{ found: Vec<Found>, why: String }"
     Unchecked: String
 
 functions:
@@ -231,9 +222,6 @@ functions:
       # once (`ask`); `compare` makes the verdict, stored under `key` (an
       # attempt id, or `recheck:{attempt_id}`), replacing one
       # stored before. Only storage fails it.
-    verify_in:
-      signature: "(&self, key: &str, project: &ProjectId, folder: &Path, task: u32, contract: &TaskContract) -> Result<Verdict, CodeRecordError>"
-      # `verify` in the folder a work has of its own, by the symbol index alone.
     verdict:
       signature: "(&self, key: &str) -> Result<Option<Verdict>, CodeRecordError>"
     record_answer_for_tests:
@@ -250,9 +238,7 @@ functions:
       # One line each, missing first: "T3 promises refresh_token in
       # backend/auth/service.py; the code does not have it.", "<path> is
       # promised and does not exist." (once per file), then "unchecked: <path>
-      # (<why>)." ("unchecked: <names> in <path> (…)." for what the index does not
-      # find), then "read by the symbol index: <path> (<why no server>).", then
-      # "unpromised: <name> in <path>.".
+      # (<why>).", then "unpromised: <name> in <path>.".
   question:
     code_where:
       signature: "(&self, project: &ProjectId, topic: &str) -> Result<WhereAnswer, CodeRecordError>"
@@ -372,29 +358,14 @@ functions:
     ask:
       signature: "(&self, project: &ProjectId, path: &str, started: Instant) -> FileAnswer"
       private: true
-      # `ask_server`; when no server could be asked, `Codebase::definitions` as
-      # Indexed with the reason, or Unchecked with it when the index cannot read
-      # the file.
-    ask_server:
-      signature: "(&self, project: &ProjectId, path: &str, started: Instant) -> Result<FileAnswer, String>"
-      private: true
       # `missing_inputs` first: an absent file is Absent (its symbols missing,
       # never unchecked). Then documentSymbol through `Codebase::lsp`. A NoServer
       # whose server is Some and state Idle, Starting or None is asked again
       # every 5 s until 2 minutes after `started`, the verification's one start
-      # (its files share the wait; past it the server "did not start in time");
-      # any other NoServer, or a server's failure, is Err with why at once, so a
-      # missing server never holds the project. A path that cannot be read is
-      # Unchecked. Tests may shorten the wait (shorten_start_wait_for_tests) or
-      # record a file as Starting.
-    indexed:
-      signature: "(symbols: Vec<CodeSymbol>) -> Vec<Found>"
-      private: true
-      # Kinds class, method, enum, interface, trait, function and struct only; the
-      # parent is the innermost definition it is inside. The index gives a constant
-      # that holds a function as `function`, and in JavaScript and TypeScript also
-      # one that holds a call around a function at the top of a file (`memo(() => …)`,
-      # and so also `rows.map((r) => …)`).
+      # (its files share the wait; past it a starting server's file is Unchecked
+      # at once); any other NoServer, or an error, is Unchecked at once, so a
+      # missing server never holds the project. Tests may shorten the wait
+      # (shorten_start_wait_for_tests) or record a file as Starting.
     document_symbols:
       signature: "(result: &Value) -> Vec<Found>"
       private: true
@@ -422,8 +393,8 @@ functions:
       signature: "(task: u32, contract: &TaskContract, answers: &BTreeMap<String, FileAnswer>) -> Verdict"
       private: true
       # Found when matched; missing when not matched in a complete answer or
-      # its file is absent; unchecked when the answer was truncated or the
-      # index's and the name not in it, or the file was unchecked. Unpromised: a counted
+      # its file is absent; unchecked when the answer was truncated and the
+      # name not in it, or the file was unchecked. Unpromised: a counted
       # top-level symbol of a created file that no contract symbol of that
       # file names (a `Class.method` names `Class`).
   store_rows:
@@ -493,31 +464,17 @@ obligations:
       A truncated answer never makes a symbol missing: a name not in it is unchecked.
     tested_by: a_truncated_answer_never_makes_a_symbol_missing
   - rule: >
-      A file whose language server does not exist, is not installed, is switched
-      off, failed or did not start in time is read by the symbol index as it
-      stands: what it finds is found, what it does not is unchecked, never
-      missing (a grammar cannot see what is generated), and the verdict names
-      the file and why no server read it.
-    tested_by: [a_file_no_server_can_be_asked_about_is_read_by_the_index,
-      the_index_gives_a_rust_method_its_type_and_lists_what_is_not_promised,
-      files_of_a_starting_server_share_one_start_wait]
-  - rule: >
-      A work with a folder of its own is compared there. The project's language servers read
-      the project's folder, so none is asked: an absent file makes its symbols missing, and
-      what the index does not find is unchecked.
-    tested_by: a_work_with_a_folder_of_its_own_is_compared_there
-  - rule: A file neither a server nor the index reads is unchecked (not_run).
-    tested_by: a_file_nothing_reads_is_unchecked
-  - rule: >
       A dotted name `Class.method` matches only a method of that name inside that class.
     tested_by: a_dotted_name_matches_a_method_in_its_class
   - rule: >
       Against a real language server, a promised function is found, a forgotten
-      one missing, an absent promised file makes its symbols missing, and an
-      unpromised top-level function of a created file is listed without failing.
+      one missing, an absent promised file makes its symbols missing, an
+      unpromised top-level function of a created file is listed without failing,
+      and a file no server reads is unchecked (not_run).
     tested_by: [live_a_promised_function_is_found_and_a_forgotten_one_missing,
       live_an_absent_promised_file_makes_its_symbols_missing,
-      live_an_unpromised_function_in_a_created_file_is_listed]
+      live_an_unpromised_function_in_a_created_file_is_listed,
+      live_a_file_no_server_reads_is_unchecked]
     note: >
       Ignored in CI (needs pyright-langserver, and rust-analyzer for
       live_a_rust_struct_and_its_impl_methods_are_found, on PATH); run with

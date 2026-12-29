@@ -32,20 +32,18 @@ mod permissions;
 mod planner_skills;
 pub use owners::AylulOwners;
 mod profile_home;
-mod reading;
-pub use reading::AssistantTold;
-mod repository_settings;
+mod provider_home;
+mod provider_model;
+pub use provider_model::{model_name, provider_model_id, split_provider_model};
+mod relay;
+pub use relay::RELAY_PATH;
+mod role_model;
+pub use role_model::{Role, RoleModel, RoleModels};
+mod route;
 mod sessions;
 mod settings;
 mod setup;
-mod sign_in;
-pub use sign_in::{SignIn, SignInState, SignedInAccount};
 mod standards;
-mod standing_permissions;
-pub use standing_permissions::{
-    PermissionAllows, PermissionScope, StandingPermission, StandingPermissions, UnreadPermissions,
-    Withdraw,
-};
 mod store;
 mod tasks;
 mod titles;
@@ -71,8 +69,8 @@ use sessions::Sessions;
 pub use sessions::{LeaseError, OpenError, OpenSession, SessionsConfig};
 pub use setup::{ContextFacts, InvocationContext};
 
+pub use model::InvocationUsage;
 pub use model::NewInvocation;
-pub use model::{InvocationRan, InvocationUsage};
 pub use model::{PermissionAnswer, WaitingPermission};
 use settings::SettingRefused;
 pub use shadows_agent::events::PermissionOption;
@@ -262,7 +260,13 @@ impl Harness {
         )
         .await?;
         self.check_available(&context).await?;
-        self.sessions.open(thread).await?;
+        let opened = self.sessions.open(thread).await?;
+        // A session on a provider does not list the account's models.
+        if opened.provider.is_some()
+            && let Err(error) = self.catalog(policy::CLAUDE_CODE).await
+        {
+            tracing::debug!(%error, "harness.account_models_unread");
+        }
         self.apply_idle_mode(thread).await?;
         let offered = self.sessions.offered(thread).await.ok_or_else(|| {
             HarnessError::HarnessStartFailed("the session closed as it opened".into())
@@ -283,8 +287,14 @@ impl Harness {
         thread: &ThreadId,
         model: &str,
     ) -> Result<SessionChoices, HarnessError> {
-        let (harness, opened) = self.open_idle(thread).await?;
+        let context = self.idle_context(thread).await?;
+        let harness = preference_key(&context.harness, context.profile.as_deref());
         let effort = self.store.remembered(&harness).await?.efforts.remove(model);
+        let usual = self.sessions.open(thread);
+        let opened = self
+            .sessions
+            .reach(thread, &context.harness, model, false, usual)
+            .await?;
         let changed = self
             .sessions
             .change_model(thread, &opened, model, effort.as_deref());
@@ -301,16 +311,19 @@ impl Harness {
         thread: &ThreadId,
         effort: &str,
     ) -> Result<SessionChoices, HarnessError> {
-        let (_, opened) = self.open_idle(thread).await?;
+        self.idle_context(thread).await?;
+        let opened = self.sessions.open(thread).await?;
         let changed = self.sessions.change_effort(thread, &opened, effort);
         let offered = changed.await.map_err(|r| refusal("effort", effort, r))?;
         self.choices(thread, &offered).await
     }
 
     /// The order before a person's change: the thread's harness is
-    /// available, then no operation is open on it, then its session is opened.
-    /// Answers the harness kind and the open session.
-    async fn open_idle(&self, thread: &ThreadId) -> Result<(String, OpenSession), HarnessError> {
+    /// available, then no operation is open on it; its session is opened next.
+    async fn idle_context(
+        &self,
+        thread: &ThreadId,
+    ) -> Result<core_threads::TurnContext, HarnessError> {
         let context = core_threads::Threads::turn_context_in(
             &mut *self
                 .store
@@ -323,11 +336,7 @@ impl Harness {
         )
         .await?;
         self.check_idle(thread, &context).await?;
-        let opened = self.sessions.open(thread).await?;
-        Ok((
-            preference_key(&context.harness, context.profile.as_deref()),
-            opened,
-        ))
+        Ok(context)
     }
 
     async fn check_available(
@@ -380,6 +389,11 @@ impl Harness {
     /// turn's watcher recorded before it published the usage that asks. `None`
     /// when unknown, or when the thread or the limits cannot be read.
     pub async fn limits_of(&self, thread: &ThreadId) -> Option<AccountLimits> {
+        // A provider's session spends nothing of the account's.
+        let opened = self.sessions.live_opened(thread).await;
+        if opened.is_some_and(|opened| opened.provider.is_some()) {
+            return None;
+        }
         let context = core_threads::Threads::turn_context_in(
             &mut *self.store.storage.reader().begin().await.ok()?,
             thread,
@@ -417,11 +431,14 @@ impl Harness {
             .allowed_modes(&context.project_id, &context.harness)
             .await?;
         let mut choices = offered.for_client(&context.harness, &allowed);
+        choices.started = context.harness_session_id.is_some() || context.fork_session_id.is_some();
+        if context.harness == policy::CLAUDE_CODE {
+            self.offer_every_service(&mut choices).await?;
+        }
         let slot = self.sessions.slot(thread).await;
         let live = slot.lock().await;
         if let Some(item) = live.as_ref() {
             choices.capabilities = item.opened.connection().prompt_capabilities();
-            choices.repository_settings = item.opened.repository_settings;
         }
         // A busy session has not applied a deferred pick. An idle session's
         // reported mode can differ because its model moved it.
@@ -456,5 +473,33 @@ fn preference_key(harness: &str, profile: Option<&str>) -> String {
         format!("aylul:{}", profile.unwrap_or("aylul"))
     } else {
         harness.into()
+    }
+}
+
+impl Harness {
+    /// The account's models, then each saved provider's, whichever the session runs on now. A
+    /// session lists only its own service's.
+    async fn offer_every_service(&self, choices: &mut SessionChoices) -> Result<(), HarnessError> {
+        if split_provider_model(&choices.current.model).is_some() {
+            choices.models = match self.catalogs.account(policy::CLAUDE_CODE).await {
+                Some(catalog) => catalog.models.into_iter().map(Into::into).collect(),
+                None => Vec::new(),
+            };
+        }
+        choices
+            .models
+            .extend(self.sessions.provider_choices().await?);
+        // The model it holds stays listed when its provider no longer lists it.
+        if !choices.models.iter().any(|m| m.id == choices.current.model) {
+            choices.models.push(shadows_agent::choices::Choice {
+                id: choices.current.model.clone(),
+                label: model_name(&choices.current.model).to_owned(),
+                description: None,
+                enabled: true,
+                reason: None,
+                provider: None,
+            });
+        }
+        Ok(())
     }
 }

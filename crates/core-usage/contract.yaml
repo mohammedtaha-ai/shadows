@@ -1,17 +1,11 @@
 # Database infrastructure: core-db; domain rules and private stores remain here.
-# Owns measured usage: the one row each ended turn leaves, and reports over a period. It owns the
-# one pricing rule (only Anthropic's finite, non-negative USD cost is trusted), applied when a row
-# is recorded and again when a report reads historical rows; the store holds no pricing.
+# Owns measured AYLUL usage: the one row each finished invocation records, and
+# reports over a period. It owns the one pricing rule (only Anthropic's finite,
+# non-negative USD cost is trusted), applied when a row is recorded and again when a
+# report reads historical rows; the store holds no pricing.
 # Reports group immutable snapshots, never a join on mutable provider rows.
-#
-# AYLUL's turns and the project turns have a table each and are never in one total: AYLUL's run on
-# a provider's key and may have a cost, a project's have no price column at all.
-# A project turn is counted from what its program answered when the turn ended, and from nothing
-# else. Plan usage (core-runs, usage.rs) reads transcripts for a plan's page and writes nothing here.
-# A turn that gave no numbers, or zero for everything, is counted as unreported and never as zero.
-# project_usage_since keeps when migration 0134 began to count them; nothing is filled in from before.
 name: usage
-version: 2
+version: 1
 status: current
 source: crates/core-usage/src
 
@@ -20,7 +14,6 @@ modules:
   error.rs: usage refusals
   model.rs: usage report shapes
   report.rs: historical usage aggregation
-  projects.rs: grouping of the project turns
   store/mod.rs: usage SQL
 
 dependencies: {}
@@ -32,49 +25,35 @@ shapes:
     storage: Arc<Storage> # Private to usage; shares the existing pool.
   UsageRecord:
     cost: The reported amount and currency, before the pricing rule
-  ProjectTurnRecord:
-    note: One ended turn of a project's session, with its project, kind of session, agent program and model
-    on_subscription: True only when the account is known to be a subscription; false says unknown, not a key
-  TokenCounts:
-    input: Leaves out what came from the cache, which has its own counters
+  UsageRow:
+    note: One stored measurement as a report reads it
+  Totals:
+    cost: Null once any included row lacks a trusted cost
   UsageReport:
-    note: Provider and model groups for AYLUL, and project_turns beside them
+    note: Provider and model groups from immutable snapshots
   ProviderUsage:
     cost: Null unless every included row has trusted cost
-    unreported: The requests that gave no numbers; the tokens leave them out
   ModelUsage:
     note: Grouped by provider slug and model
-  ProjectTurns:
-    since: When this database began to count project turns
-    note: One total, and groups by project, by agent program and model, and by kind of session
-  TurnTotals:
-    note: Turns, those that gave no numbers, those known to be on a subscription, tokens in and out
 
 functions:
   new: "(storage: Arc<Storage>) -> Usage"
   usage: Validate a half-open RFC3339 period and aggregate historical measurements.
-  record_in: public owner boundary; record one finished AYLUL invocation's counters in the caller's write, keeping only a trusted cost.
-  record_project_turn_in: public owner boundary; record one ended project turn in the caller's write.
+  record_in: public owner boundary; record one finished invocation's counters in the caller's write, keeping only a trusted cost.
   trusted_cost: private; the one pricing rule.
-  Accumulator: private; fold AYLUL's rows one at a time as the store reads them, keep those exactly inside the period, then group them with stable ordering.
-  ProjectAccumulator: private; the same for the project turns.
+  Accumulator: private; fold rows one at a time as the store reads them, keep those exactly inside the period, then group them with stable ordering.
+  for_each_candidate: private store read; hand each candidate row to the report as SQLite returns it, stopping at the first error.
 
 called_by_other_services:
-  record_in: Turns records an ended AYLUL turn's usage in the write that ends it.
-  record_project_turn_in: Turns records any other ended turn in the write that ends it, one lost with its runtime included.
+  record_in: Turns records a terminal AYLUL operation's usage in the write that ends it.
 
 shared_in_transaction:
-  record_in: Turns records terminal counters in the same transaction as the operation's ending.
-  record_project_turn_in: The same transaction, for the project turns.
+  record_in: Turns records terminal counters in the same transaction as operation completion.
 
 obligations:
   - rule: Input totals include cache reads and writes once; context counters are never summed.
-    tested_by: [usage_counts_cache_once, codex_turns_are_counted_with_cached_tokens_once_and_when_a_limit_cuts_them]
+    tested_by: [usage_counts_cache_once]
   - rule: Periods are exact half-open UTC intervals with stable group ordering and historical metadata.
-    tested_by: [usage_periods_group_and_sort, usage_snapshot_survives_provider_changes, project_turns_group_by_project_agent_and_session_with_the_largest_first]
+    tested_by: [usage_periods_group_and_sort, usage_snapshot_survives_provider_changes]
   - rule: Only Anthropic trusted per-turn costs are reported; partial groups have null cost.
     tested_by: [usage_costs_require_trusted_turn_delta]
-  - rule: Every ended project turn is counted once, however it ended.
-    tested_by: [every_ending_of_a_planners_turn_is_counted_with_its_tokens, a_stopped_turn_is_counted_on_the_subscription_it_ran_on, a_turn_lost_with_its_runtime_is_counted_as_giving_no_numbers, an_executors_turn_is_in_the_usage_report_once]
-  - rule: A turn that gave no numbers is said, and an account nobody could name is never guessed.
-    tested_by: [a_turn_that_gave_no_numbers_is_said_and_its_account_is_never_guessed]

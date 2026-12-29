@@ -1,3 +1,5 @@
+import { Rich, tr } from '@/i18n'
+import { plainModel } from '@/api/model-groups'
 import { taskLabel } from '@/api/task-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -15,11 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { tabId } from '@/stream'
 import { ErrorLine } from './error-line'
-import { ReadLine } from './read-line'
 import { RoleIcon } from './role-icon'
-import { useMessages } from '@/i18n'
-import { designMessages } from './design-messages'
-import { useSettingNames } from '@/app/setting-names'
 
 function useQuestion() {
   const cache = useQueryClient()
@@ -36,22 +34,19 @@ function useQuestion() {
 }
 
 function QuestionReceipt({ thread, ask, send }: { thread: string; ask: HandoffAsk; send: ReturnType<typeof useQuestion> }) {
-  const t = useMessages(designMessages)
-  const names = useSettingNames()
-  if (send.isPending) return <span role="status">{t('sendingQuestion')}</span>
-  if (send.data) return <strong role="status">{send.data.status === 'started' ? t('questionStarted') : t('questionQueued')}</strong>
+  if (send.isPending) return <span role="status">{tr('common.sendingQuestion')}</span>
+  if (send.data) return <strong role="status">{send.data.status === 'started' ? tr('common.questionStarted') : tr('common.questionQueued')}</strong>
   const contextStart = ask.prompt.lastIndexOf('\n\n[Shadows] Approved design reference:')
   return <div className="space-y-1">
-    <p>{t('deliveryUnconfirmed', { model: ask.model, mode: names.name('mode', ask.mode), effort: ask.effort === null ? t('defaultEffort') : names.name('effort', ask.effort) })}</p>
+    <p>{tr('common.deliveryUnconfirmed', { model: plainModel(ask.model), mode: ask.mode, effort: ask.effort ?? tr('common.defaultEffort') })}</p>
     <p dir="auto" className="whitespace-pre-wrap">{contextStart < 0 ? ask.prompt : ask.prompt.slice(0, contextStart)}</p>
     {send.error && <ErrorLine error={send.error} />}
-    <Button size="sm" variant="outline" onClick={() => send.mutate({ thread, ask })}>{t('retryMessage')}</Button>
+    <Button size="sm" variant="outline" onClick={() => send.mutate({ thread, ask })}>{tr('common.retryMessage')}</Button>
   </div>
 }
 
 const field = 'min-w-0 max-w-full rounded-lg border border-input bg-input-background p-2 text-xs'
 export function SendDesign({ projectId, revision }: { projectId: string; revision: MockupRevision }) {
-  const t = useMessages(designMessages)
   const [open, setOpen] = useState(false)
   const attempt = useRef<Attempt | null>(null)
   const commandIdFor = (input: unknown) => {
@@ -60,14 +55,12 @@ export function SendDesign({ projectId, revision }: { projectId: string; revisio
   }
   return open ? <HandoffForm projectId={projectId} revision={revision} commandIdFor={commandIdFor}
     clearAttempt={() => { attempt.current = null }} close={() => setOpen(false)} /> :
-    <Button size="lg" variant="outline" onClick={() => setOpen(true)}>{t('sendToPlanner')}</Button>
+    <Button size="lg" variant="outline" onClick={() => setOpen(true)}>{tr('common.sendToPlanner')}</Button>
 }
 
 function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }: {
   projectId: string; revision: MockupRevision; commandIdFor: (input: unknown) => string; clearAttempt: () => void; close: () => void
 }) {
-  const t = useMessages(designMessages)
-  const names = useSettingNames()
   const cache = useQueryClient()
   const [pick, choose] = useState<string>()
   const [note, setNote] = useState('')
@@ -135,66 +128,67 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
   }
   const receipt = delivery.data
   const lost = delivery.error instanceof ApiError && delivery.error.problem.kind === 'unreachable'
-  return <section className="basis-full space-y-2 rounded-lg border border-accent-line/40 bg-muted/40 p-3 text-xs" aria-label={t('plannerHandoff')}>
-    <strong>{t('handoffHeading', { id: revision.screen_id, n: revision.screen_revision, version: revision.revision })}</strong>
+  return <section className="basis-full space-y-2 rounded-lg border border-accent-line/40 bg-muted/40 p-3 text-xs" aria-label={tr('common.plannerHandoff')}>
+    <strong>{tr('common.screenRDesignV', { screen_id: revision.screen_id, screen_revision: revision.screen_revision, revision: revision.revision })}</strong>
     {revision.regions?.map(region => <p key={region.id}>{region.page} · <bdi>{region.label}</bdi></p>)}
     <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: revision.design_thread_id }}
-      className="block text-primary underline">{t('originalDesigner')}</Link>
+      className="block text-primary underline">{tr('common.originalDesignerConversation')}</Link>
     {receipt ? <>
-      <p role="status">{t('referenceDelivered')}</p>
+      <p role="status">{tr('common.referenceDelivered')}</p>
       {receipt.ask && <QuestionReceipt thread={receipt.thread_id} ask={receipt.ask} send={send} />}
       <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: receipt.thread_id }}
-        className="text-primary underline">{t('openPlanner')}</Link>
+        className="text-primary underline">{tr('common.openPlanner')}</Link>
     </> : <fieldset disabled={delivery.isPending} onChange={() => setReviewed(undefined)} className="flex flex-col gap-2">
-      <label>{t('destinationLabel')}
+      <label>{tr('common.destination')}
         <select className={field + ' block w-full'} value={destination ? selected : ''} onChange={e => {
           choose(e.target.value); setModel(''); setMode(''); setEffort('')
         }}>
-          <option value="" disabled>{t('choosePlanner')}</option>
-          {planners.map(p => <option key={p.id} value={p.id}>{p.title} · {p.harness} · {p.id.slice(0, 7)}</option>)}
-          {clis.map(h => <option key={h.kind} value={'new:' + h.kind}>{t('newPlannerWith', { label: h.label })}</option>)}
+          <option value="" disabled>{tr('common.chooseAPlanner')}</option>
+          {planners.map(t => <option key={t.id} value={t.id}>{t.title} · {t.harness} · {t.id.slice(0, 7)}</option>)}
+          {clis.map(h => <option key={h.kind} value={'new:' + h.kind}>{tr('common.newPlanner', { h: h.label })}</option>)}
         </select>
       </label>
-      <ReadLine read={[listing, harnesses]} />
-      {pick && !destination && <p role="status">{t('plannerUnavailable')}</p>}
-      <textarea dir="auto" aria-label={t('note')} placeholder={t('optionalNote')} className={field} value={note} onChange={e => setNote(e.target.value)} />
-      <label><input type="checkbox" checked={ask} onChange={e => setAsk(e.target.checked)} /> {t('sendAndAsk')}</label>
+      {listing.error && <ErrorLine error={listing.error} />}
+      {harnesses.error && <ErrorLine error={harnesses.error} />}
+      {pick && !destination && <p role="status">{tr('common.thisPlannerIsNoLongerAvailableChoose')}</p>}
+      <textarea dir="auto" aria-label={tr('common.note')} placeholder={tr('common.optionalNote')} className={field} value={note} onChange={e => setNote(e.target.value)} />
+      <label><Rich text="common.sendAndAskPlanner" parts={{ input: <input type="checkbox" checked={ask} onChange={e => setAsk(e.target.checked)} /> }} /></label>
       {ask && <>
-        <textarea dir="auto" aria-label={t('plannerQuestion')} placeholder={t('plannerQuestionPlaceholder')} className={field}
+        <textarea dir="auto" aria-label={tr('common.plannerQuestion')} placeholder={tr('common.whatShouldThePlannerReview')} className={field}
           value={text} onChange={e => setText(e.target.value)} />
-        <select className={field} aria-label={t('plannerModel')} value={active?.id ?? ''} onChange={e => { setModel(e.target.value); setEffort('') }}>
+        <select className={field} aria-label={tr('common.plannerModel')} value={active?.id ?? ''} onChange={e => { setModel(e.target.value); setEffort('') }}>
           {models.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-        <select className={field} aria-label={t('plannerMode')} value={currentMode?.id ?? ''} onChange={e => setMode(e.target.value)}>
-          {names.named('mode', modes).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+        <select className={field} aria-label={tr('common.plannerMode')} value={currentMode?.id ?? ''} onChange={e => setMode(e.target.value)}>
+          {modes.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-        {efforts.length > 0 && <select className={field} aria-label={t('plannerEffort')} value={currentEffort?.id ?? ''} onChange={e => setEffort(e.target.value)}>
-          {names.named('effort', efforts).map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+        {efforts.length > 0 && <select className={field} aria-label={tr('common.plannerEffort')} value={currentEffort?.id ?? ''} onChange={e => setEffort(e.target.value)}>
+          {efforts.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
         </select>}
-        {!cli && <p>{t('chooseCli')}</p>}
-        {session.isFetching && <p role="status">{t('loadingPlannerSettings')}</p>}
+        {!cli && <p>{tr('common.chooseAnAvailablePlannerCliToAsk')}</p>}
+        {session.isFetching && <p role="status">{tr('common.loadingThePlannersSettings')}</p>}
         {session.error && <div className="space-y-1">
           <ErrorLine error={session.error} />
-          <Button size="sm" variant="outline" onClick={() => void session.refetch()}>{t('refreshPlannerSettings')}</Button>
+          <Button size="sm" variant="outline" onClick={() => void session.refetch()}>{tr('common.refreshPlannerSettings')}</Button>
         </div>}
-        <ReadLine read={catalog} />
-        {confirmed && <div role="group" aria-label={t('reviewPlannerQuestion')} className="space-y-1 rounded-md border border-border p-2">
-          <p>{t('reviewDestination', { planner: planner === undefined ? t('newPlannerWith', { label: cli?.label ?? '' }) : `\u2068${planner.title}\u2069`, n: revision.revision })}</p>
-          <p>{active?.label} · {currentMode?.label} · {currentEffort?.label ?? t('defaultEffort')}</p>
+        {catalog.error && <ErrorLine error={catalog.error} />}
+        {confirmed && <div role="group" aria-label={tr('common.reviewPlannerQuestion')} className="space-y-1 rounded-md border border-border p-2">
+          <p dir="auto">{tr('common.designVersion', { planner: planner?.title ?? tr('common.newPlannerOn', { cli: cli?.label }), version: revision.revision })}</p>
+          <p>{active?.label} · {currentMode?.label} · {currentEffort?.label ?? tr('common.defaultEffort')}</p>
           <p dir="auto" className="whitespace-pre-wrap">{question.text}</p>
-          <p>{t('busyPlannerQueues')}</p>
+          <p>{tr('common.aBusyPlannerWillQueueYourQuestion')}</p>
         </div>}
       </>}
-      {lost && <p role="status">{t('referenceUnconfirmed')}</p>}
+      {lost && <p role="status">{tr('common.referenceDeliveryUnconfirmedRetryWithThe')}</p>}
       {delivery.error && <ErrorLine error={delivery.error} />}
       {ask && !confirmed
-        ? <Button size="sm" disabled={!question} onClick={() => setReviewed(snapshot)}>{t('reviewQuestion')}</Button>
+        ? <Button size="sm" disabled={!question} onClick={() => setReviewed(snapshot)}>{tr('common.reviewQuestion')}</Button>
         : <Button size="sm" disabled={!input} onClick={deliver}>
           {lost && JSON.stringify({ ...delivery.variables, command_id: undefined }) === snapshot
-            ? t('retryHandoff') : ask ? t('confirmAndAsk') : t('sendReference')}
+            ? tr('common.retryHandoff') : ask ? tr('common.confirmAndAsk') : tr('common.sendReference')}
         </Button>}
     </fieldset>}
-    <Button variant="ghost" size="sm" disabled={delivery.isPending || send.isPending} onClick={close}>{receipt ? t('close') : t('cancel')}</Button>
+    <Button variant="ghost" size="sm" disabled={delivery.isPending || send.isPending} onClick={close}>{receipt ? tr('common.close') : tr('common.cancel')}</Button>
   </section>
 }
 
@@ -206,7 +200,6 @@ function validAsk(v: unknown): v is HandoffAsk {
 }
 
 export function HandoffCard({ projectId, entry, readOnly }: { projectId: string; entry: ThreadEntry; readOnly?: boolean }) {
-  const t = useMessages(designMessages)
   const send = useQuestion()
   const card = entry.card
   const ask = !readOnly && card?.thread_id === entry.thread_id && card.action === 'ask' && validAsk(card.ask)
@@ -214,15 +207,14 @@ export function HandoffCard({ projectId, entry, readOnly }: { projectId: string;
   const { data: destination } = useQuery({ ...threadQuery(entry.thread_id), enabled: !!ask })
   if (!card || typeof card.mockup_id !== 'string' || typeof card.revision !== 'number') return <p>{entry.body}</p>
   return <section className="surface-panel space-y-2 rounded-lg p-3 text-sm">
-    <div className="flex items-center gap-2"><RoleIcon label={t('uiUxDesigner')} role="ui_ux" iconKey="petals" tone="rose" />{typeof card.screen_name === 'string'
-      ? t('approvedDesignOf', { screen: `\u2068${card.screen_name}\u2069`, n: card.revision }) : entry.body}</div>
+    <div className="flex items-center gap-2"><RoleIcon label={tr('common.uiUxDesigner')} role="ui_ux" iconKey="petals" tone="rose" />{entry.body}</div>
     {typeof card.note === 'string' && <p dir="auto">{card.note}</p>}
     {Array.isArray(card.tasks) && card.tasks.map(task => task?.ref &&
       <p key={`${task.ref.workflow_id}:${task.ref.version}:${task.ref.task}`}>
         {taskLabel(task.ref.task)} · v{task.ref.version} · <bdi>{task.title}</bdi>
       </p>)}
     <Link className="text-primary underline" to="/projects/$projectId/state" params={{ projectId }}
-      search={{ view: 'mockups', mockup_id: card.mockup_id, revision: card.revision }}>{t('openDesign', { n: card.revision })}</Link>
+      search={{ view: 'mockups', mockup_id: card.mockup_id, revision: card.revision }}>{tr('common.openDesignV', { revision: card.revision })}</Link>
     {ask && destination?.project_id === projectId && destination.agent_role === 'planner' && !destination.removed_at &&
       <QuestionReceipt thread={entry.thread_id} ask={ask} send={send} />}
   </section>

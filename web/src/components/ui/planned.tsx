@@ -1,4 +1,4 @@
-import { useDirection } from "@base-ui/react/direction-provider"
+import { tr } from '@/i18n'
 import type { ReactNode } from "react"
 import { cn } from "cn"
 
@@ -16,16 +16,15 @@ function Planned({
   className?: string
   children?: ReactNode
 }) {
-  const arabic = useDirection() === "rtl"
   return (
     <section
-      aria-label={`${title} (${arabic ? "مخطط له" : "planned"})`}
+      aria-label={tr('common.planned', { title })}
       data-slot="planned"
       className={cn("space-y-2 rounded-xl border border-dashed border-border p-3", className)}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-warning">
-          {arabic ? "مخطط له" : "Planned"}
+          {tr('common.planned2')}
         </span>
         <span className="text-xs text-muted-foreground">{title}</span>
       </div>

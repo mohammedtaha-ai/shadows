@@ -12,15 +12,12 @@ export type { History } from './entry-history'
 export const threadKeys = {
   list: (projectId: string) => ['projects', projectId, 'threads'],
   detail: (threadId: string) => ['threads', threadId, 'detail'],
-  entries: (threadId: string) => ['threads', threadId, 'entries'] as const,
   queue: (threadId: string) => ['threads', threadId, 'queue'] as const,
   operations: (threadId: string) => ['threads', threadId, 'operations'] as const,
 }
 
-/** A project's planning threads, latest assistant reply first. A thread's own stream
- * refreshes the list on assistant replies and `ThreadRetitled`, but the harness titles a thread
- * after its turn has ended, often once the person has left it, so the list is
- * also polled every 10 s while shown. */
+/** A project's planning threads, latest assistant reply first. The streams refresh it on
+ * assistant replies, on operations and on `ThreadRetitled`. */
 export function threadsQuery(projectId: string) {
   return queryOptions({
     queryKey: threadKeys.list(projectId),
@@ -34,17 +31,6 @@ export function threadQuery(threadId: string) {
     queryKey: threadKeys.detail(threadId),
     queryFn: () => getThread(threadId),
   })
-}
-
-/** A thread's entries (`GET /api/threads/{id}/entries`). A durable
- * `ThreadEntryAppended` carries only `{ordinal, kind}`, so the stream hook
- * invalidates this key and the entries are fetched again. */
-export function threadEntriesKey(threadId: string) {
-  return threadKeys.entries(threadId)
-}
-
-export function entriesQuery(threadId: string) {
-  return queryOptions({ queryKey: threadEntriesKey(threadId), queryFn: () => listEntries(threadId) })
 }
 
 /** What one tool call ran and returned, read from the CLI's transcript. Read once the call has ended: the answer does not change. */
@@ -87,10 +73,8 @@ export async function saveRemovedThreadAnswer(client: QueryClient, thread: Plann
     threads?.filter(value => value.id !== thread.id))
 }
 
-/** Marks the whole-array read stale and asks for the paged transcript's head, which a thread
- * whose history is not loaded does not have. */
+/** Asks for the paged transcript's head, which a thread whose history is not loaded does not have. */
 export function invalidateEntries(client: QueryClient, threadId: string): void {
-  void client.invalidateQueries({ queryKey: threadKeys.entries(threadId) })
   void syncLoadedHead(client, threadId)
 }
 
@@ -102,10 +86,12 @@ export function invalidateQueue(client: QueryClient, threadId: string): void {
   void client.invalidateQueries({ queryKey: threadKeys.queue(threadId) })
 }
 
-export function invalidateThreadLists(client: QueryClient): void {
+/** The conversation lists of `projectId`, or of every project; AYLUL's are kept by agent, so always. */
+export function invalidateThreadLists(client: QueryClient, projectId?: string): void {
   void client.invalidateQueries({ predicate: query => {
     const key = query.queryKey
-    return (key[0] === 'projects' || key[0] === 'aylul-agent') && key[2] === 'threads'
+    const named = key[0] === 'projects' && (projectId === undefined || key[1] === projectId)
+    return (named || key[0] === 'aylul-agent') && key[2] === 'threads'
   } })
 }
 
@@ -161,14 +147,6 @@ export function uploadAttachment(threadId: string, commandId: string, file: File
 /** The byte route used by thumbnails and durable messages. */
 export function attachmentUrl(threadId: string, attachmentId: string): string {
   return `${DAEMON_URL}/api/threads/${encodeURIComponent(threadId)}/attachments/${encodeURIComponent(attachmentId)}`
-}
-
-/** A saved picture as a file again, for a message that goes back to be edited. */
-export async function readAttachment(threadId: string, attachmentId: string): Promise<File> {
-  const answer = await fetch(new Request(attachmentUrl(threadId, attachmentId)))
-  if (!answer.ok) throw new Error(`attachment ${attachmentId}: ${answer.status}`)
-  const bytes = await answer.blob()
-  return new File([bytes], attachmentId, { type: bytes.type })
 }
 
 export function listThreads(projectId: string): Promise<PlanningThread[]> {
@@ -237,14 +215,9 @@ export async function startTurn(
   return started.operation_id
 }
 
-/** An agent's message that a sudden stop of Shadows cut: what came in the last seconds before it is not there. */
-export const wasCut = (entry: ThreadEntry): boolean => entry.kind === 'AgentMessage' && typeof entry.card?.cut_at === 'string'
-
 export type Queued = components['schemas']['Queued']
 
-/** A notice that `waits` starts no turn: the conversation's next one tells it. One of the `person`
- * is their own message, passed on from an AYLUL conversation. */
-export type QueuedMessage = components['schemas']['QueuedMessage'] & { notice?: { waits?: boolean; person?: boolean } | null }
+export type QueuedMessage = components['schemas']['QueuedMessage']
 
 export type SentNow = components['schemas']['SentNow']
 
@@ -259,12 +232,7 @@ export function queueMessage(
     plan,
     clientTab,
     attachments,
-    passedFrom,
-  }: {
-    focus?: Focus | null; plan?: string | null; clientTab: string; attachments?: string[]
-    /** The reply of an AYLUL agent these words were begun from. */
-    passedFrom?: string
-  },
+  }: { focus?: Focus | null; plan?: string | null; clientTab: string; attachments?: string[] },
 ): Promise<Queued> {
   return unwrap(
     client.POST('/api/threads/{id}/queue', {
@@ -277,7 +245,6 @@ export function queueMessage(
         ...(plan != null ? { plan } : {}),
         client_tab: clientTab,
         ...(attachments === undefined ? {} : { attachments }),
-        ...(passedFrom === undefined ? {} : { passed_from: passedFrom }),
       },
     }),
   )

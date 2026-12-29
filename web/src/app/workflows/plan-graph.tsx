@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import '@xyflow/react/dist/style.css'
 import {
   Controls,
@@ -11,16 +12,13 @@ import {
 import { useMemo, useRef, useState } from 'react'
 import type { PhaseEndpoint, Plan, PlanTask } from '@/api/workflows'
 import { type PlanEdge, layoutPlan } from './layout'
-import { layoutExpandedPlan, markTasks, type PhaseGraphNode, type TaskStates } from './phase-layout'
+import { layoutExpandedPlan, type PhaseGraphNode } from './phase-layout'
 import { BoundaryNodeView, PhaseNodeView, TaskGroupView } from './phase-node'
 import { type CanvasSize, MIN_ZOOM, WHOLE_PLAN, firstFit, useCamera, useCanvasSize } from './plan-camera'
-import { useFlowWords } from '../flow-words'
 import { THEME } from './flow-theme'
 import { LinkEdge } from './plan-edge'
 import { StartNodeView, TaskNodeView } from './task-node'
 import { LinkedNodeView, MissingTaskNodeView } from './linked-node'
-import { useMessages } from '@/i18n'
-import { workflowsMessages } from './messages'
 
 const nodeTypes = { start: StartNodeView, task: TaskNodeView, linked: LinkedNodeView,
   missing: MissingTaskNodeView, phase: PhaseNodeView, task_group: TaskGroupView, boundary: BoundaryNodeView }
@@ -33,7 +31,6 @@ export function PlanGraph({
   plan,
   compact = false,
   focusTask,
-  states,
   onSelectTask,
   onOpenTask,
   showPhases = false,
@@ -45,8 +42,6 @@ export function PlanGraph({
   compact?: boolean
   /** Centre and outline this task. */
   focusTask?: number
-  /** Where each task stands, said on its card; without it the cards say nothing of it. */
-  states?: TaskStates
   onSelectTask?: (task: PlanTask) => void
   onOpenTask?: (endpoint: PhaseEndpoint) => void
   showPhases?: boolean
@@ -55,10 +50,21 @@ export function PlanGraph({
 }) {
   // Recompute positions from the plan so every surface shows the same automatic layout.
   const { nodes, edges } = useMemo(() => showPhases ? layoutExpandedPlan(plan) : layoutPlan(plan), [plan, showPhases])
-  const shown = useMemo(() => markTasks(nodes, focusTask, states), [nodes, focusTask, states])
-  const words = useFlowWords()
-  const boxes = useMemo(() => words.boxes(shown), [words, shown])
-  const lines = useMemo(() => words.lines(edges), [words, edges])
+  const shown = useMemo(
+    () =>
+      focusTask === undefined
+        ? nodes
+        : nodes.map((n): PhaseGraphNode => {
+            if (n.type === 'task' && n.data.task.number === focusTask) {
+              return { ...n, data: { ...n.data, focused: true } }
+            }
+            if (n.type === 'task_group' && n.data.task.number === focusTask) {
+              return { ...n, data: { ...n.data, focused: true } }
+            }
+            return n
+          }),
+    [nodes, focusTask],
+  )
   const [lastClicked, setLastClicked] = useState<number | null>(null)
   const onNodeClick: NodeMouseHandler<PhaseGraphNode> = (_event, node) => {
     if (node.type === 'phase' && node.data.foreign && node.data.endpoint) {
@@ -79,9 +85,8 @@ export function PlanGraph({
   const flow = (
     <div ref={canvas} data-plan-canvas className={compact ? 'h-72 w-full' : 'h-full w-full'}>
       <ReactFlow<PhaseGraphNode, PlanEdge>
-        nodes={boxes}
-        edges={lines}
-        ariaLabelConfig={words.controls}
+        nodes={shown}
+        edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={{ markerEnd: ARROW }}
@@ -121,16 +126,15 @@ export function PlanGraph({
 }
 
 export function PlanLegend({ className, phases = false }: { className: string; phases?: boolean }) {
-  const t = useMessages(workflowsMessages)
   return (
     <div data-plan-legend className={className}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        {phases && <span>{t('legendThenWaits')}</span>}
+        {phases && <span>{tr('workflows.thenPhaseOrderWaitsForPhasePrerequisite')}</span>}
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
             <line x1="0" y1="3" x2="22" y2="3" stroke="var(--accent-line)" strokeWidth="1.5" />
           </svg>
-          {t('legendNeeds')}
+          {tr('workflows.needsStartsAfter')}
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
@@ -144,7 +148,7 @@ export function PlanLegend({ className, phases = false }: { className: string; p
               strokeDasharray="6 5"
             />
           </svg>
-          {t('legendCompletes')}
+          {tr('workflows.completesAfterPartsWait')}
         </span>
       </div>
     </div>

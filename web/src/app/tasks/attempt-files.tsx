@@ -1,76 +1,66 @@
-import { taskLabel } from '@/api/task-label'
+import { Rich, tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { attemptChangesQuery, type Attempt, type AttemptChanges } from '@/api/runs'
-import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { useAttemptWord } from '../task-state'
-import { tasksMessages } from '../tasks-messages'
-import { useFileCount } from './file-count'
-import { ReadSaved } from './read-saved'
 
 export function SavedAttempts({ attempts, onOpen }: {
   attempts: Attempt[]
   onOpen: (id: string) => void
 }) {
-  const t = useMessages(tasksMessages)
-  const fileCount = useFileCount()
   const saved = attempts.filter(item => item.saved && item.state !== 'running')
   if (!saved.length) return null
   return <div className="max-h-28 shrink-0 space-y-1 overflow-y-auto border-b border-border px-6 py-2 text-xs">
     {saved.map(item => {
       const save = item.saved!
-      const own = save.files.filter(file => file.state !== 'unproven')
-      const left = own.every(file => file.state === 'left')
-      const count = fileCount(left ? save.files.length : own.length)
-      const label = save.restored_at ? t('savedPutBack', { count }) : save.skipped ? t('savedKeptAside', { count })
-        : left ? t('savedLeft', { count }) : t('savedPrefix', { count })
+      const count = save.files.length
+      const left = save.files.every(file => file.state === 'left')
+      const label = save.restored_at ? tr('tasks.savedPutBack', { count }) : save.skipped ? tr('tasks.savedAside', { count })
+        : left ? tr('tasks.savedLeft', { count }) : tr('tasks.savedFiles', { count })
       return <div className="flex flex-wrap items-baseline gap-x-3" key={item.id}>
         <button type="button" className="font-medium text-accent-line hover:underline"
-          onClick={() => onOpen(item.id)}>{t('savedAttempt', { n: item.number, label })}</button>
+          onClick={() => onOpen(item.id)}>{tr('tasks.attempt', { number: item.number, label })}</button>
         {!save.restored_at && !save.skipped && !left && <span className="text-muted-foreground">
           {item.id === attempts[0]?.id
-            ? t('savedRestoreNext', { task: taskLabel(item.task) })
-            : t('savedAvailable')}
+            ? tr('tasks.restoreNext', { task: item.task })
+            : tr('tasks.availableForThisTask')}
         </span>}
       </div>
     })}
   </div>
 }
 
-const LABEL_KEYS = { added: 'changeNew', modified: 'changeModified', deleted: 'changeDeleted' } as const
-const ACTION_KEYS = { create: 'actionCreate', modify: 'actionModify', delete: 'actionDelete', read: 'actionRead' } as const
-const SOURCE_KEYS = {
-  folder: 'sourceFolder', saved: 'sourceSaved', left: 'sourceLeft', none: 'sourceNone',
-} as const
+const labels = { added: tr('tasks.fileNew'), modified: tr('tasks.fileModified'), deleted: tr('tasks.fileDeleted') }
+const actions = { create: tr('tasks.actCreate'), modify: tr('tasks.actModify'), delete: tr('tasks.actDelete'), read: tr('tasks.actRead') }
 
 function Evidence({ data, attempt }: { data: AttemptChanges; attempt: Attempt }) {
-  const t = useMessages(tasksMessages)
   const running = attempt.state === 'running'
-  const source = data.source === 'commit' ? t('sourceCommit', { commit: attempt.commit ?? '' }) : t(SOURCE_KEYS[data.source])
+  const source = {
+    folder: tr('tasks.inTheProjectFolderNow'), commit: tr('tasks.inCommit', { commit: attempt.commit }),
+    saved: tr('tasks.wasSaved'), left: tr('tasks.leftInTheFolderSavingFailed'), none: tr('tasks.noChangesRecorded'),
+  }[data.source]
   const observed = new Set(data.files.map(file => file.path))
   const pending = data.declared.filter(file => !observed.has(file.path))
   return <>
     <p className="break-all text-muted-foreground">{source}</p>
-    <p className="break-words">{t('allowedWrites')} · <bdi dir="ltr" className="font-mono">{data.writes.join(', ') || t('none')}</bdi></p>
-    {attempt.saved?.skipped && <ReadSaved attemptId={attempt.id} />}
-    {running && !data.files.length && <p>{t('noChangesYet')}</p>}
+    <p className="break-words"><Rich text="tasks.allowedWrites" values={{ writes: data.writes.join(', ') || tr('tasks.none') }} parts={{ bdi: <bdi dir="ltr" className="font-mono" /> }} /></p>
+    {attempt.saved?.skipped && <p><Rich text="tasks.readASavedFileWith" values={{ tr: tr('tasks.gitShowRefsShadowsSavedPath', { attemptId: attempt.id }) }} parts={{ code: <code dir="ltr" className="break-all" /> }} /></p>}
+    {running && !data.files.length && <p>{tr('tasks.noChangesYet')}</p>}
     <ul className="divide-y divide-border">
       {data.files.map(file => <li key={file.path} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
-        <span className="w-24 font-medium">{t(LABEL_KEYS[file.change])}</span>
+        <span className="w-24 font-medium">{labels[file.change]}</span>
         <bdi dir="ltr" className="break-all font-mono">{file.path}</bdi>
-        {!file.declared && <span className="text-warning">{t('notInContract')}</span>}
-        {file.state === 'kept' && <span>{t('keptInFolder')}</span>}
-        {file.state === 'failed' && <span>{t('cleanupFailed')}</span>}
-        {file.state === 'unproven' && <span>{t('maybeYours')}</span>}
-        {file.changed_since && <span className="text-warning">{t('changedSince')}</span>}
+        {!file.declared && <span className="text-warning">{tr('tasks.notInTheTasksContract')}</span>}
+        {file.state === 'kept' && <span>{tr('tasks.keptInTheFolder')}</span>}
+        {file.state === 'failed' && <span>{tr('tasks.cleanupFailed')}</span>}
+        {file.changed_since && <span className="text-warning">{tr('tasks.changedSinceSourceUnknown')}</span>}
       </li>)}
       {pending.map(file => <li key={file.path} className="flex flex-wrap items-baseline gap-x-3 py-1.5 text-muted-foreground">
-        <span className="w-24">{data.more ? t('declared') : running ? t('notStarted') : t('notChanged')}</span>
+        <span className="w-24">{data.more ? tr('tasks.declared') : running ? tr('tasks.notStarted') : tr('tasks.notChanged')}</span>
         <bdi dir="ltr" className="break-all font-mono">{file.path}</bdi>
-        <span>{t(ACTION_KEYS[file.action])}</span>
+        <span>{actions[file.action]}</span>
       </li>)}
     </ul>
-    {data.more > 0 && <p>{t('moreChanged', { n: data.more })}</p>}
+    {data.more > 0 && <p>{tr('tasks.moreChangedFilesNotShown', { more: data.more })}</p>}
   </>
 }
 
@@ -79,19 +69,17 @@ export function AttemptFiles({ attempt, attempts, select }: {
   attempts: Attempt[]
   select: (id: string | null) => void
 }) {
-  const t = useMessages(tasksMessages)
-  const stateWord = useAttemptWord()
   const changes = useQuery(attemptChangesQuery(attempt.id, attempt.state === 'running'))
-  return <section aria-label={t('attemptFilesLabel')} className="max-h-64 space-y-2 overflow-auto border-b border-border px-6 py-3 text-xs">
+  return <section aria-label={tr('tasks.attemptFiles')} className="max-h-64 space-y-2 overflow-auto border-b border-border px-6 py-3 text-xs">
     <div className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold">{t('filesHeading')}</h2>
-      {attempts.length > 1 && <select aria-label={t('runAttemptLabel')} value={attempt.id}
-        className="rounded border border-input bg-background px-2 py-1"
+      <h2 className="text-sm font-semibold">{tr('tasks.files')}</h2>
+      {attempts.length > 1 && <select aria-label={tr('tasks.runAttempt')} value={attempt.id}
+        className="rounded border border-border bg-background px-2 py-1"
         onChange={event => select(event.target.value === attempts[0].id ? null : event.target.value)}>
-        {attempts.map(item => <option key={item.id} value={item.id}>{t('attemptOption', { n: item.number, state: stateWord(item.state) })}</option>)}
+        {attempts.map(item => <option key={item.id} value={item.id}>{tr('tasks.attempt2', { number: item.number, state: item.state })}</option>)}
       </select>}
     </div>
-    {changes.isPending && <p role="status">{t('readingFiles')}</p>}
+    {changes.isPending && <p role="status">{tr('tasks.readingFiles')}</p>}
     {changes.error && <ErrorLine error={changes.error} />}
     {changes.data && <Evidence data={changes.data} attempt={attempt} />}
   </section>

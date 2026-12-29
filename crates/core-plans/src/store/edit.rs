@@ -11,6 +11,7 @@ use super::plan::PlanRows;
 use super::plan_event;
 use super::read::ReadRows;
 use super::task::TaskRows;
+use crate::layers::Layers;
 use crate::model::{Approved, EditOutcome, PlanId, WorkflowId, WorkflowState, WrittenBy};
 use crate::ops::Ops;
 use crate::ops::PlanOp;
@@ -147,9 +148,14 @@ impl PlansStore {
                     .bind(workflow.as_str())
                     .execute(&mut *conn)
                     .await?;
-                    let warnings = present.as_ref().map_or_else(Vec::new, |present| {
+                    let mut warnings = present.as_ref().map_or_else(Vec::new, |present| {
                         crate::rules::Rules::read_warnings(&applied.content, &ops, present)
                     });
+                    let changed = &applied.changed_tasks;
+                    if let Some(layers) = Layers::read(conn, &project, &applied.content).await? {
+                        let found = layers.findings(&applied.content, |n| changed.contains(&n));
+                        warnings.extend(found.into_iter().map(|problem| problem.message));
+                    }
                     let outcome = EditOutcome {
                         workflow_id: workflow.clone(),
                         version: plan.version,
@@ -259,7 +265,8 @@ impl PlansStore {
                                  or start it with parts"
                             }
                             crate::model::DeliveryRequirement::Outcome => {
-                                "plan has no roadmap outcome: link it on the Roadmap page"
+                                "plan has no roadmap outcome: link it with outcomes_link, or on \
+                                 the Roadmap page"
                             }
                         };
                         return Err(core_design::DesignError::StageBlocked(reason.into()).into());
@@ -478,9 +485,9 @@ async fn element_pin_problem(
     }
     // A flow crosses parts and a technology serves several, so either is built in any file.
     let kind = latest.content.kind();
-    if kind.part_kind().is_none() {
+    let Some(held) = kind.held().filter(|held| layout.held.contains(held)) else {
         return Ok(None);
-    }
+    };
     if let Some(part) = &latest.part_id {
         return Ok(
             (!layout.owners(file).iter().any(|owner| &owner.part == part)).then(|| {
@@ -488,30 +495,25 @@ async fn element_pin_problem(
             }),
         );
     }
-    let needed = layout.holds(kind);
-    Ok(owner_of_kind(layout, file, needed).is_none().then(|| {
-        let part = needed.map_or("part".into(), |kind| format!("{kind} part"));
-        format!("T{number} pins {id} in `{file}`, which no {part} of the map owns")
+    Ok(owner_holding(layout, file, held).is_none().then(|| {
+        format!(
+            "T{number} pins {id} in `{file}`, which no part of the map that holds a {} owns",
+            held.as_str()
+        )
     }))
 }
 
-/// The part that owns `file`: the one of the wanted kind, or without one the nearest.
-fn owner_of_kind(
+/// The part that owns `file` and holds this kind of element.
+fn owner_holding(
     layout: &core_design::ProjectLayout,
     file: &str,
-    kind: Option<&str>,
+    held: core_standards::Held,
 ) -> Option<core_design::PartId> {
     let owners = layout.owners(file);
-    let Some(kind) = kind else {
-        return owners.into_iter().next().map(|owner| owner.part);
-    };
     layout
         .parts
         .iter()
-        .find(|part| {
-            part.kind.as_deref().map(str::trim) == Some(kind)
-                && owners.iter().any(|owner| owner.part == part.id)
-        })
+        .find(|part| part.holds.contains(&held) && owners.iter().any(|owner| owner.part == part.id))
         .map(|part| part.id.clone())
 }
 
@@ -538,10 +540,10 @@ async fn settle_elements(
         let found =
             core_design::Design::element_in(conn, project, &pin.id, Some(pin.revision)).await?;
         if let Some(element) = found
-            && element.content.kind().part_kind().is_some()
+            && let Some(held) = element.content.kind().held()
             && (element.part_id.is_none() || element.outcomes.is_empty())
         {
-            let part = owner_of_kind(&layout, &pin.file, layout.holds(element.content.kind()));
+            let part = owner_holding(&layout, &pin.file, held);
             core_design::Design::settle_element_in(conn, &element, part.as_ref(), &outcomes)
                 .await?;
         }

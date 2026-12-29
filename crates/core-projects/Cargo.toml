@@ -15,12 +15,9 @@ workspace = true
 core-db = { path = "../core-db" }
 dunce = { workspace = true }
 shadows-agent = { path = "../shadows-agent" }
-shadows-process = { path = "../shadows-process" }
 tracing = { workspace = true }
 serde = { workspace = true }
-# A settings file Shadows changes keeps the order the person wrote it in.
-serde_json = { workspace = true, features = ["preserve_order"] }
-sha2 = { workspace = true }
+serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
@@ -31,6 +28,6 @@ uuid = { workspace = true }
 test-support = ["core-db/test-support"]
 
 [dev-dependencies]
+tempfile = { workspace = true }
 # Command-context fixtures compile only for tests.
 core-projects = { path = ".", features = ["test-support"] }
-tempfile = { workspace = true }

@@ -10,11 +10,6 @@ pub enum SecretsError {
     ValueInvalid(String),
     #[error("cannot decrypt {0}; replace it in Settings")]
     Unreadable(String),
-    #[error(
-        "this project's saved secret {0} cannot be read; ask the person to save it again among \
-         the secrets of the project's environment"
-    )]
-    ProjectUnreadable(String),
     #[error("encrypted environment storage is unavailable")]
     Unavailable,
     #[error("{0}")]

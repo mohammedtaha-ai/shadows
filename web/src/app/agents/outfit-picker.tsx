@@ -1,16 +1,10 @@
-import { useMessages } from '@/i18n'
-import { agentsMessages, type AgentsKey } from './messages'
+import { tr } from '@/i18n'
 import { OUTFITS, outfitOf } from './outfits'
 
 export function OutfitPicker({ value, onChange, disabled }: {
   value: string; onChange: (id: string) => void; disabled?: boolean
 }) {
-  const t = useMessages(agentsMessages)
-  const nameOf = (outfit: { id: string; label: string }) => {
-    const key = `outfit_${outfit.id}`
-    return key in agentsMessages.en ? t(key as AgentsKey) : outfit.label
-  }
-  return <div role="radiogroup" aria-label={t('outfit')} className="grid grid-cols-5 gap-2">
+  return <div role="radiogroup" aria-label={tr('agents.outfit')} className="grid grid-cols-5 gap-2">
     {OUTFITS.map(outfit => (
       <label
         key={outfit.id}
@@ -19,7 +13,7 @@ export function OutfitPicker({ value, onChange, disabled }: {
         <input
           type="radio"
           name="outfit"
-          aria-label={nameOf(outfit)}
+          aria-label={outfit.label}
           value={outfit.id}
           checked={outfitOf(value).id === outfit.id}
           disabled={disabled}
@@ -36,7 +30,7 @@ export function OutfitPicker({ value, onChange, disabled }: {
             height={160}
             className="aspect-square w-full object-contain"
           />
-          {nameOf(outfit)}
+          {outfit.label}
         </span>
       </label>
     ))}

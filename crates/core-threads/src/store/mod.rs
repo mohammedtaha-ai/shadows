@@ -7,8 +7,7 @@ mod fork;
 mod page;
 mod records;
 mod remove;
-mod said;
-mod standing;
+mod spoken;
 mod thread;
 mod title;
 

@@ -27,10 +27,6 @@ pub(super) fn configuration(table: OpenApiRouter<AppState>) -> OpenApiRouter<App
             axum::routing::delete(crate::aylul_extensions::remove_mcp),
         )
         .routes(routes!(crate::aylul_extensions::remove))
-        .routes(routes!(
-            crate::aylul_extensions::trial,
-            crate::aylul_extensions::try_item
-        ))
         .routes(routes!(crate::aylul_extensions::agent))
         .routes(routes!(crate::aylul_extensions::toggle))
         .routes(routes!(crate::aylul_extensions::tools))
@@ -69,12 +65,4 @@ pub(super) fn agents(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::groups::messages, crate::groups::send))
         .routes(routes!(crate::aylul_env::list))
         .routes(routes!(crate::aylul_env::set, crate::aylul_env::remove))
-        .routes(routes!(
-            crate::aylul_reading::projects,
-            crate::aylul_reading::choose_projects
-        ))
-        .routes(routes!(crate::aylul_reading::told))
-        .routes(routes!(crate::aylul_reading::memory))
-        .routes(routes!(crate::aylul_reading::correct_note))
-        .routes(routes!(crate::aylul_reading::forget_note))
 }

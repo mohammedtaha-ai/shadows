@@ -67,46 +67,17 @@ impl FileStamps {
 }
 
 impl Codebase {
-    /// A name that commonly holds a secret, file or folder: it is listed, its
-    /// content never read.
-    fn secret_name(name: &str) -> bool {
+    /// A name whose file holds a secret: its name is listed, its content never.
+    /// A required input is refused by the same rule.
+    pub(crate) fn secret_name(name: &str) -> bool {
         let n = name.to_lowercase();
-        let env = n.strip_prefix(".env").is_some_and(|rest| {
-            rest.is_empty() || rest == "rc" || rest.starts_with(['.', '-', '_'])
-        });
-        (env && !n.ends_with(".example"))
+        n == ".env"
+            || (n.starts_with(".env.") && !n.ends_with(".example"))
             || [".pem", ".key", ".p12", ".pfx"]
                 .iter()
                 .any(|s| n.ends_with(s))
-    }
-
-    /// `secret_name`, and what only a file's name says: an SSH key and a
-    /// credentials file. A folder may carry either name and hold source code.
-    fn secret_file(name: &str) -> bool {
-        let n = name.to_lowercase();
-        let ssh_key = n.starts_with("id_")
-            && (!n.contains('.')
-                || (!n.ends_with(".pub")
-                    && ["id_rsa.", "id_dsa.", "id_ecdsa.", "id_ed25519."]
-                        .iter()
-                        .any(|key| n.starts_with(key))));
-        let credentials = n.strip_prefix("credentials").is_some_and(|rest| {
-            matches!(
-                rest,
-                "" | ".json" | ".yml" | ".yaml" | ".toml" | ".ini" | ".xml" | ".csv" | ".txt"
-            )
-        }) || matches!(
-            n.as_str(),
-            ".git-credentials" | ".netrc" | "_netrc" | ".pgpass"
-        );
-        Codebase::secret_name(name) || ssh_key || credentials
-    }
-
-    /// Whether the file at `path` holds a secret, by its name or a folder's on
-    /// the way. The listing, a required input and the person's editor share it.
-    pub(crate) fn secret_path(path: &str) -> bool {
-        let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
-        Codebase::secret_file(name) || folders.split('/').any(Codebase::secret_name)
+            || n == "id_rsa"
+            || n == "id_ed25519"
     }
 }
 
@@ -150,7 +121,7 @@ fn entry_kind(
         None
     } else if kind.is_dir() && Codebase::never_walked(name) {
         Some(("excluded", Some("dependencies")))
-    } else if Codebase::secret_name(name) || (!kind.is_dir() && Codebase::secret_file(name)) {
+    } else if Codebase::secret_name(name) {
         Some(("excluded", Some("secret")))
     } else if kind.is_symlink() {
         Some(("excluded", Some("link")))
@@ -511,10 +482,6 @@ impl Codebase {
     }
 }
 
-#[cfg(test)]
-#[path = "../tests/inventory/invariants.rs"]
-mod tests;
-
 impl Codebase {
     /// Stream one checked file at a time from the live project. Re-list after
     /// reading so a changing worktree is not presented as stable coverage.
@@ -527,6 +494,7 @@ impl Codebase {
     ) -> Option<(T, usize, usize, bool)> {
         let dir = self.folder(project).await?;
         let root = dir.clone();
+        let canonical = tokio::fs::canonicalize(&dir).await.ok()?;
         let task = tokio::task::spawn_blocking(move || {
             let mut first = listed(&root);
             first.rows.sort_unstable_by(|a, b| a.path.cmp(&b.path));
@@ -544,10 +512,12 @@ impl Codebase {
                     other += 1;
                     continue;
                 }
-                let source = match Self::standing_at(&root, &row.path) {
-                    crate::place::Place::File { real, .. } => Self::read_text_source(real),
-                    _ => None,
-                };
+                let path = root.join(&row.path);
+                let source = std::fs::canonicalize(&path)
+                    .ok()
+                    .filter(|real| Self::real_path_is(real, &canonical, &row.path))
+                    .filter(|real| real.is_file())
+                    .and_then(Self::read_text_source);
                 visit(&mut state, &row.path, source.as_deref());
             }
             let last = listed(&root);
@@ -563,3 +533,7 @@ impl Codebase {
         (self.folder(project).await? == dir).then_some(task)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/inventory/invariants.rs"]
+mod tests;

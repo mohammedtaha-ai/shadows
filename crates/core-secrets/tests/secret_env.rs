@@ -145,26 +145,6 @@ async fn moved_row_is_unreadable() {
 }
 
 #[tokio::test]
-async fn a_row_moved_onto_a_reserved_name_is_refused_as_reserved() {
-    let w = world().await;
-    set(&w, "a", "API_KEY", VALUE).await;
-    set(&w, "b", "Z", VALUE).await;
-    // Neither row decrypts, and the first in order is only unreadable.
-    for (from, to) in [("API_KEY", "ANTHROPIC_API"), ("Z", "ANTHROPIC_BASE_URL")] {
-        sqlx::query("UPDATE secret_env SET name = ? WHERE name = ?")
-            .bind(to)
-            .bind(from)
-            .execute(w.storage.reader())
-            .await
-            .unwrap();
-    }
-    assert!(matches!(w.secrets.resolve_env("aylul").await,
-        Err(SecretsError::NameReserved(name)) if name == "ANTHROPIC_BASE_URL"));
-
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
 async fn other_master_key_lists_but_cannot_resolve() {
     let w = world().await;
     set(&w, "a", "API_KEY", VALUE).await;
@@ -212,19 +192,6 @@ async fn empty_nul_and_oversized_values_are_refused() {
     w.storage.close().await.unwrap();
 }
 
-/// An agent's or project's variable is its program's own text, unlike a provider key.
-#[tokio::test]
-async fn blank_and_multi_line_values_are_kept_as_they_are() {
-    let w = world().await;
-    for value in [" ", "\t", "\n", "first\r\nsecond\n", "abc\u{7f}"] {
-        set(&w, value, "API_KEY", value).await;
-        let stored = w.secrets.resolve_env("aylul").await.unwrap();
-        assert_eq!(stored, [("API_KEY".to_owned(), value.to_owned())]);
-    }
-
-    w.storage.close().await.unwrap();
-}
-
 #[tokio::test]
 async fn no_key_refuses_every_method() {
     let w = world().await;
@@ -245,28 +212,6 @@ async fn no_key_refuses_every_method() {
         service.resolve_env("p").await,
         Err(SecretsError::Unavailable)
     ));
-
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn a_printed_text_loses_the_saved_values_of_every_scope_or_is_refused() {
-    let w = world().await;
-    set(&w, "a", "API_KEY", VALUE).await;
-    let line = "a8Kd02mZq9Lw4Xc7Rt5B";
-    let pem = format!("BEGIN synthetic\n{line}\nEND synthetic");
-    let saved = w.secrets.set_env("b".into(), "project/p1", "PEM", &pem);
-    saved.await.unwrap();
-    let text = format!("a {VALUE} b\n  {line}\nend");
-    assert_eq!(
-        w.secrets.hide_saved(&text).await.unwrap(),
-        "a [secret API_KEY] b\n  [secret PEM]\nend"
-    );
-    // A value that cannot be read may be in the text, so the text does not pass.
-    for key in [None, Some(SecretKey::from_bytes([8; 32]))] {
-        let other = Secrets::new(w.storage.clone(), key);
-        assert!(other.hide_saved(&text).await.is_err());
-    }
 
     w.storage.close().await.unwrap();
 }

@@ -124,56 +124,6 @@ pub(super) async fn task(
     Ok(Json(s.core.runs().task(&workflow, version, task).await?))
 }
 
-/// What stands behind each acceptance item of the task now: the newest result of each check,
-/// compared with the files as they stand. It runs no check.
-#[utoipa::path(
-    get,
-    path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/proof",
-    tag = "runs",
-    params(
-        ("workflow" = WorkflowId, Path, description = "The plan version"),
-        ("version" = i64, Path, description = "Its version number"),
-        ("task" = u32, Path, description = "The task's number"),
-    ),
-    responses(
-        (status = 200, body = shadows_core::TaskProof),
-        (status = 404, description = "no such plan version or task", body = ErrorBody),
-        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
-    )
-)]
-pub(super) async fn proof(
-    State(s): State<AppState>,
-    Path((workflow, version, task)): TaskPath,
-) -> Result<Json<shadows_core::TaskProof>, RunFailure> {
-    Ok(Json(s.core.runs().proof(&workflow, version, task).await?))
-}
-
-/// How much care the task asks for with what its work changed so far. It runs nothing.
-#[utoipa::path(
-    get,
-    path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/care",
-    tag = "runs",
-    params(
-        ("workflow" = WorkflowId, Path, description = "The plan version"),
-        ("version" = i64, Path, description = "Its version number"),
-        ("task" = u32, Path, description = "The task's number"),
-    ),
-    responses(
-        (status = 200, body = shadows_core::WorkCare),
-        (status = 404, description = "no such plan version or task", body = ErrorBody),
-        (status = 409, description = "what the task changed cannot be read: not_git, or \
-                                      git_programs_waiting until the person accepts them",
-         body = RunRefusal),
-        (status = 500, description = "STORAGE_UNAVAILABLE, or its files could not be read", body = ErrorBody),
-    )
-)]
-pub(super) async fn care(
-    State(s): State<AppState>,
-    Path((workflow, version, task)): TaskPath,
-) -> Result<Json<shadows_core::WorkCare>, RunFailure> {
-    Ok(Json(s.core.runs().care(&workflow, version, task).await?))
-}
-
 /// Every task of a plan version in task order: its done mark and the state
 /// of its latest attempt.
 #[utoipa::path(
@@ -325,9 +275,7 @@ pub(super) async fn start(
         (status = 200, body = TaskRun),
         (status = 404, description = "no such plan version or task", body = ErrorBody),
         (status = 409, description = "command_conflict, checks_not_passed (a check failed), \
-                                      checks_not_confirmed (Shadows has not checked it yet) \
-                                      or checks_proved_nothing (a check passed and shows \
-                                      nothing of the work)",
+                                      or checks_not_confirmed (Shadows has not checked it yet)",
          body = RunRefusal),
         (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
     )
@@ -535,35 +483,6 @@ pub(super) async fn stop(
     let core = s.core.clone();
     let attempt = Transport::detached_as(async move {
         core.runs().stop(&attempt).await.map_err(RunFailure::from)
-    })
-    .await?;
-    Ok(Json(attempt))
-}
-
-/// Puts the files set aside from the attempt back in the project's folder, all of them or none.
-/// Asked again once they are back, it answers the same.
-#[utoipa::path(
-    post,
-    path = "/api/attempts/{id}/put-back",
-    tag = "runs",
-    params(("id" = AttemptId, Path, description = "The attempt that left the files")),
-    responses(
-        (status = 200, body = Attempt),
-        (status = 404, description = "no such attempt", body = ErrorBody),
-        (status = 409, description = "a file changed since (saved_clash), an attempt may write them \
-                                      now (task_busy, overlap), or none lies aside (nothing_aside)",
-         body = RunRefusal),
-        (status = 500, description = "the files could not be put back", body = ErrorBody),
-    )
-)]
-pub(super) async fn put_back(
-    State(s): State<AppState>,
-    Path(attempt): Path<AttemptId>,
-) -> Result<Json<Attempt>, RunFailure> {
-    let core = s.core.clone();
-    let attempt = Transport::detached_as(async move {
-        let back = core.runs().put_back_saved(&attempt).await;
-        back.map_err(RunFailure::from)
     })
     .await?;
     Ok(Json(attempt))

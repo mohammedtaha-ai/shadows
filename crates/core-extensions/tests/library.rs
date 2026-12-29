@@ -8,9 +8,6 @@ use core_secrets::{SecretKey, Secrets};
 use serde_json::json;
 use std::sync::Arc;
 
-#[path = "library/trials.rs"]
-mod trials;
-
 struct World {
     storage: Arc<Storage>,
     extensions: Arc<Extensions>,
@@ -31,7 +28,7 @@ async fn world() -> World {
     }))
     .unwrap();
     providers
-        .create_provider("provider".into(), input, None)
+        .create_provider("provider".into(), input)
         .await
         .unwrap();
     let agents = Agents::new(
@@ -52,6 +49,7 @@ async fn world() -> World {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
             },
         )
         .await
@@ -566,6 +564,7 @@ async fn rules_are_per_agent() {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
             },
         )
         .await

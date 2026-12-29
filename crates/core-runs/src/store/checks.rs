@@ -1,9 +1,7 @@
 //! Persistence of confirmations and their delivery on the owning attempt.
 use super::RunsStore;
-use crate::basis::Basis;
-use crate::{
-    AttemptId, CheckOutcome, CheckResult, CheckedCommit, ReportedOutcome, Runs, RunsError, Witness,
-};
+use crate::place::Site;
+use crate::{Attempt, AttemptId, CheckOutcome, CheckResult, ReportedOutcome, RunsError};
 use core_db::{Actor, Storage};
 use core_plans::{TaskCheck, WorkflowId};
 use core_projects::ProjectId;
@@ -17,14 +15,8 @@ pub(crate) struct Finished {
     pub head: Option<String>,
     pub output: String,
     pub truncated: bool,
-    /// It judged nothing (`Runs::proved_nothing`).
-    pub proved_nothing: bool,
     /// Inconclusive only because of uncommitted files in another attempt's writes.
     pub foreign_leftovers: bool,
-    /// None for a check that did not begin, and for the `contract` check.
-    pub basis: Option<Basis>,
-    /// What it says without the work; only for an attempt's own check that passed.
-    pub witness: Option<Witness>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -39,17 +31,19 @@ pub(crate) struct CheckScope {
 }
 
 impl RunsStore {
-    /// Load attribution only for a blocked command, of the attempts that wrote in the project's
-    /// folder. Newer scopes take precedence over older evidence on the same path.
-    pub async fn check_scopes(&self, project: &ProjectId) -> Result<Vec<CheckScope>, RunsError> {
+    /// Load attribution only for a blocked command. Newer scopes take precedence over
+    /// older evidence on the same path.
+    pub async fn check_scopes(&self, attempt: &Attempt) -> Result<Vec<CheckScope>, RunsError> {
         Ok(sqlx::query_as(
             "SELECT a.workflow_id,a.task,a.number,a.state,a.writes_json,
                     a.released_at IS NULL AS held,s.files_json
              FROM run_attempts a LEFT JOIN run_attempt_saved s ON a.id=s.attempt_id
-             WHERE a.project_id=? AND a.workspace_id IS NULL
+             WHERE a.project_id=?1
+               AND a.place_id IS (SELECT place_id FROM run_attempts WHERE id=?2)
              ORDER BY held DESC, a.started_at DESC, a.id DESC",
         )
-        .bind(project.as_str())
+        .bind(attempt.project_id.as_str())
+        .bind(attempt.id.as_str())
         .fetch_all(self.storage.reader())
         .await?)
     }
@@ -185,7 +179,7 @@ impl RunsStore {
 
     pub async fn check_results(&self, id: &AttemptId) -> Result<Vec<CheckResult>, RunsError> {
         let rows = sqlx::query(
-            "SELECT c.*, a.commit_sha FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
+            "SELECT c.* FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
              WHERE c.attempt_id=? ORDER BY (c.for_task != a.task),c.for_task,c.ordinal",
         )
         .bind(id.as_str())
@@ -198,7 +192,9 @@ impl RunsStore {
                 let reported: Option<ReportedOutcome> = reported
                     .map(|s| serde_json::from_value(serde_json::Value::String(s)))
                     .transpose()?;
-                let outcome = CheckOutcome::read(outcome)?;
+                let outcome: Option<CheckOutcome> = outcome
+                    .map(|s| serde_json::from_value(serde_json::Value::String(s)))
+                    .transpose()?;
                 let matches = reported.zip(outcome).map(|(r, o)| {
                     matches!(
                         (r, o),
@@ -211,29 +207,9 @@ impl RunsStore {
                     )
                 });
                 let id: String = r.try_get("check_id")?;
-                let finished_at: Option<String> = r.try_get("finished_at")?;
-                let head_before: Option<String> = r.try_get("head_before")?;
-                let head_after: Option<String> = r.try_get("head_after")?;
-                let commit: Option<String> = r.try_get("commit_sha")?;
-                let checked_commit = match (&finished_at, &head_before, &head_after, commit) {
-                    (Some(_), Some(before), Some(after), Some(commit)) => {
-                        Some(if *before == commit && *after == commit {
-                            CheckedCommit::Same
-                        } else {
-                            CheckedCommit::Another
-                        })
-                    }
-                    _ => None,
-                };
                 Ok(CheckResult {
                     for_task: r.try_get::<u32, _>("for_task")?,
                     by_shadows: id == crate::checks::CONTRACT_CHECK,
-                    proved_nothing: Runs::proved_nothing(
-                        &id,
-                        outcome,
-                        r.try_get("proved_nothing")?,
-                    ),
-                    checked_commit,
                     id,
                     run: serde_json::from_str(r.try_get::<&str, _>("run_json")?)?,
                     folder: r.try_get("folder")?,
@@ -242,14 +218,12 @@ impl RunsStore {
                     outcome,
                     matches,
                     exit_code: r.try_get("exit_code")?,
-                    head_before,
-                    head_after,
+                    head_before: r.try_get("head_before")?,
+                    head_after: r.try_get("head_after")?,
                     output: r.try_get("output")?,
                     truncated: r.try_get("truncated")?,
                     started_at: r.try_get("started_at")?,
-                    finished_at,
-                    basis: Basis::read(r.try_get("basis_json")?)?,
-                    witness: Witness::read(r.try_get("witness_json")?)?,
+                    finished_at: r.try_get("finished_at")?,
                 })
             })
             .collect()
@@ -257,14 +231,11 @@ impl RunsStore {
 
     /// Whether any check of the attempt did not pass for a reason its executor can act on:
     /// every non-passed result but one made inconclusive only by another attempt's files,
-    /// and a `contract` check that could not be run (no language server reads its files), and a
-    /// pass that did not show the tests the plan names.
+    /// and a `contract` check that could not be run (no language server reads its files).
     pub async fn returnable_checks(&self, id: &AttemptId) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM run_checks WHERE attempt_id=?
-             AND (outcome IS NULL OR outcome<>'passed'
-                  OR json_array_length(basis_json,'$.not_shown')>0)
-             AND foreign_leftovers=0
+             AND (outcome IS NULL OR outcome<>'passed') AND foreign_leftovers=0
              AND NOT (check_id='contract' AND outcome='not_run'))",
         )
         .bind(id.as_str())
@@ -290,8 +261,7 @@ impl RunsStore {
                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (attempt_id,for_task,check_id) DO UPDATE SET
                 started_at=excluded.started_at,head_before=excluded.head_before,
                 outcome=NULL,finished_at=NULL,exit_code=NULL,head_after=NULL,
-                 output=NULL,truncated=0,foreign_leftovers=0,proved_nothing=NULL,
-                 basis_json=NULL,witness_json=NULL",
+                 output=NULL,truncated=0,foreign_leftovers=0",
                     )
                     .bind(id.as_str())
                     .bind(i64::from(task))
@@ -324,8 +294,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_checks SET outcome=?,exit_code=?,head_after=?,output=?,
-                truncated=?,foreign_leftovers=?,proved_nothing=?,basis_json=?,witness_json=?,
-                finished_at=?
+                truncated=?,foreign_leftovers=?,finished_at=?
                 WHERE attempt_id=? AND for_task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -334,16 +303,12 @@ impl RunsStore {
                     .bind(result.output)
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
-                    .bind(result.proved_nothing)
-                    .bind(Basis::written(result.basis.as_ref())?)
-                    .bind(Witness::written(result.witness.as_ref())?)
                     .bind(Storage::now())
                     .bind(id.as_str())
                     .bind(i64::from(task))
                     .bind(check)
                     .execute(&mut *tx)
                     .await?;
-                    Self::settle_mark_in(tx, &id).await?;
                     super::attempt_progress_in(tx, &id, Actor::system(), &Storage::now()).await?;
                     Ok(())
                 })
@@ -378,41 +343,53 @@ impl RunsStore {
             .await
     }
 
-    /// The executor threads that may write in the project's own folder now.
-    pub async fn quiet_threads(&self, project: &ProjectId) -> Result<Vec<ThreadId>, RunsError> {
+    /// The executors that may still write in the folder of `site`.
+    pub async fn quiet_threads(
+        &self,
+        project: &ProjectId,
+        site: &Site,
+    ) -> Result<Vec<ThreadId>, RunsError> {
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT thread_id FROM run_attempts
-            WHERE project_id=? AND workspace_id IS NULL AND released_at IS NULL
+            WHERE project_id=?1 AND released_at IS NULL AND place_id IS ?2
             UNION SELECT m.thread_id FROM run_agent_messages m JOIN run_attempts a
-              ON a.id=m.attempt_id WHERE a.project_id=? AND a.workspace_id IS NULL
+              ON a.id=m.attempt_id WHERE a.project_id=?1 AND a.place_id IS ?2
               AND m.state='sent' ORDER BY thread_id",
         )
         .bind(project.as_str())
-        .bind(project.as_str())
+        .bind(&site.place)
         .fetch_all(self.storage.reader())
         .await?;
         Ok(ids.into_iter().map(ThreadId::from_recorded).collect())
     }
 
-    /// The executor threads that ever wrote in the project's own folder.
-    pub async fn executor_threads(&self, project: &ProjectId) -> Result<Vec<ThreadId>, RunsError> {
+    pub async fn executor_threads(
+        &self,
+        project: &ProjectId,
+        site: &Site,
+    ) -> Result<Vec<ThreadId>, RunsError> {
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT thread_id FROM run_attempts
-            WHERE project_id=? AND workspace_id IS NULL ORDER BY thread_id",
+            WHERE project_id=? AND place_id IS ? ORDER BY thread_id",
         )
         .bind(project.as_str())
+        .bind(&site.place)
         .fetch_all(self.storage.reader())
         .await?;
         Ok(ids.into_iter().map(ThreadId::from_recorded).collect())
     }
 
-    /// What the attempts that worked in the project's own folder might write.
-    pub async fn attempt_writes(&self, project: &ProjectId) -> Result<Vec<Vec<String>>, RunsError> {
+    pub async fn attempt_writes(
+        &self,
+        project: &ProjectId,
+        site: &Site,
+    ) -> Result<Vec<Vec<String>>, RunsError> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT writes_json FROM run_attempts
-            WHERE project_id=? AND workspace_id IS NULL ORDER BY writes_json",
+            WHERE project_id=? AND place_id IS ? ORDER BY writes_json",
         )
         .bind(project.as_str())
+        .bind(&site.place)
         .fetch_all(self.storage.reader())
         .await?;
         rows.into_iter()
@@ -444,21 +421,6 @@ impl RunsStore {
             "SELECT p.commit_sha FROM run_attempts a
             JOIN run_attempts p ON p.workflow_id=a.workflow_id AND p.version=a.version
             AND p.task=a.task AND p.number=a.number-1 WHERE a.id=?",
-        )
-        .bind(id.as_str())
-        .fetch_optional(self.storage.reader())
-        .await?
-        .flatten())
-    }
-
-    /// The commit HEAD named when the work attempt `id` ends began: its own start, or, for one
-    /// Shadows sent back over its checks, the start of the first attempt it was sent back to.
-    pub async fn work_start(&self, id: &AttemptId) -> Result<Option<String>, RunsError> {
-        Ok(sqlx::query_scalar::<_, Option<String>>(
-            "SELECT p.start_head FROM run_attempts a
-            JOIN run_attempts p ON p.workflow_id=a.workflow_id AND p.version=a.version
-            AND p.task=a.task AND p.number<=a.number AND p.origin<>'checks'
-            WHERE a.id=? ORDER BY p.number DESC LIMIT 1",
         )
         .bind(id.as_str())
         .fetch_optional(self.storage.reader())

@@ -1,6 +1,6 @@
+import { tr } from '@/i18n'
+import { isRtl } from '@/i18n/language'
 import { useRef, type KeyboardEvent } from 'react'
-import { useLocale, useMessages } from '@/i18n'
-import { conversationMessages } from '../conversation/conversation-messages'
 
 export function PanelDivider({ width, min, max, onWidthChange }: {
   width: number
@@ -8,16 +8,14 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
   max: number
   onWidthChange: (width: number) => void
 }) {
-  const t = useMessages(conversationMessages)
-  const { direction } = useLocale()
-  // The panel is on the end side: dragging toward the start widens it, in either direction.
-  const toward = direction === 'rtl' ? -1 : 1
+  // The panel stands at the page's end, so a move towards its start widens it.
+  const wider = isRtl() ? -1 : 1
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null)
   const change = (next: number) => onWidthChange(Math.max(min, Math.min(max, Math.round(next))))
   const keyDown = (event: KeyboardEvent) => {
     const targets: Record<string, number> = {
-      ArrowLeft: width + 24 * toward,
-      ArrowRight: width - 24 * toward,
+      ArrowLeft: width + 24 * wider,
+      ArrowRight: width - 24 * wider,
       Home: min,
       End: max,
     }
@@ -28,8 +26,8 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
   }
 
   return (
-    <div role="separator" aria-label={t('resizePanel')} aria-orientation="vertical"
-      aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} aria-valuetext={t('pixels', { width })}
+    <div role="separator" aria-label={tr('panels.resizeSidePanel')} aria-orientation="vertical"
+      aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} aria-valuetext={tr('panels.pixels', { width })}
       tabIndex={0} onKeyDown={keyDown}
       className="group/divider relative z-10 -mx-1 w-2 shrink-0 touch-none cursor-col-resize outline-none"
       onPointerDown={event => {
@@ -39,7 +37,7 @@ export function PanelDivider({ width, min, max, onWidthChange }: {
       }}
       onPointerMove={event => {
         const start = drag.current
-        if (start?.pointerId === event.pointerId) change(start.width + (start.x - event.clientX) * toward)
+        if (start?.pointerId === event.pointerId) change(start.width + (start.x - event.clientX) * wider)
       }}
       onPointerUp={event => {
         if (drag.current?.pointerId === event.pointerId) drag.current = null

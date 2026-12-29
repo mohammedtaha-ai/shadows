@@ -158,10 +158,15 @@ impl Shadows {
         Parameters(args): Parameters<EnvironmentRunArgs>,
     ) -> CallToolResult {
         let run = async {
-            self.core.runs().in_project_folder(&grant).await?;
             let environment = self.core.environment();
+            let folder = self.core.runs().separate_folder(&grant).await?;
             environment
-                .run(&grant.project_id, &args.command, args.restart)
+                .run_in(
+                    &grant.project_id,
+                    &args.command,
+                    args.restart,
+                    folder.as_deref(),
+                )
                 .await?;
             // Long enough for a command that fails at once to say so.
             let wait = match args.wait_seconds {

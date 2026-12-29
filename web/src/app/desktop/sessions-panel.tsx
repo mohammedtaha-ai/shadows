@@ -1,36 +1,33 @@
+import { Rich, tr } from '@/i18n'
 import React from 'react';
-import { installHooks, previewHooks, type AylulState, type Plan } from '@/desktop';
-import { Ltr, useMessages } from '@/i18n';
-import { desktopMessages, useAylulMessage } from './messages';
+import { aylulMessage, installHooks, previewHooks, type AylulState, type Plan } from '@/desktop';
 
-const LABEL = { running: 'stateRunning', waiting: 'stateWaiting', ended: 'stateEnded' } as const;
+const LABEL = { running: tr('desktop.working'), waiting: tr('desktop.waitingForYou'), ended: tr('desktop.ended') } as const;
 const projectName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
 export function SessionsPanel({ state, refresh }: { state: AylulState | null; refresh: () => Promise<void> }) {
-  const t = useMessages(desktopMessages);
-  const aylulMessage = useAylulMessage();
   const [plan, setPlan] = React.useState<Plan | null>(null);
-  const [note, setNote] = React.useState<React.ReactNode>('');
+  const [note, setNote] = React.useState('');
   const fail = (e: unknown) => setNote(aylulMessage(String(e)));
-  if (!state) return <section aria-labelledby="sessions"><h2 id="sessions">{t('sessions')}</h2>
+  if (!state) return <section aria-labelledby="sessions"><h2 id="sessions">{tr('desktop.sessions')}</h2>
     <p role="status">{aylulMessage('sidecar_unavailable')}</p></section>;
-  return <section aria-labelledby="sessions"><h2 id="sessions">{t('sessions')}</h2>
+  return <section aria-labelledby="sessions"><h2 id="sessions">{tr('desktop.sessions')}</h2>
     {!state.hooksInstalled && <div>
-      <p>{t('notConnected')}</p>
+      <p>{tr('desktop.claudeCodeIsNotConnectedToAylul')}</p>
       {plan ? <>
-        <p>{t('willChangeBefore')}<code dir="ltr">{plan.path}</code>{t('willChangeAfter')}</p>
-        <pre dir="ltr">{plan.lines.join('\n')}</pre>
+        <p><Rich text="desktop.aylulWillChangeABackupIsKept" values={{ path: plan.path }} parts={{ code: <code /> }} /></p>
+        <pre>{plan.lines.join('\n')}</pre>
         <button onClick={() => void installHooks(plan.before)
-          .then(r => { setPlan(null); setNote(r.backupPath ? <>{t('backup')} <Ltr>{r.backupPath}</Ltr></> : ''); return refresh(); })
-          .catch(fail)}>{t('connect')}</button>
-        <button onClick={() => setPlan(null)}>{t('cancel')}</button>
-      </> : <button onClick={() => void previewHooks().then(setPlan).catch(fail)}>{t('connectClaudeCode')}</button>}
+          .then(r => { setPlan(null); setNote(r.backupPath ? `Backup: ${r.backupPath}` : ''); return refresh(); })
+          .catch(fail)}>{tr('desktop.connect')}</button>
+        <button onClick={() => setPlan(null)}>{tr('desktop.cancel')}</button>
+      </> : <button onClick={() => void previewHooks().then(setPlan).catch(fail)}>{tr('desktop.connectClaudeCode')}</button>}
     </div>}
-    {state.sessions.length === 0 ? <p>{t('noSessions')}</p> : <ul>
+    {state.sessions.length === 0 ? <p>{tr('desktop.noSessionsYet')}</p> : <ul>
       {state.sessions.map(s => <li key={s.id}>
-        <strong dir="auto">{projectName(s.project)}</strong> · {t(LABEL[s.state])}
-        {s.lastStep && <div>{t('lastStep')} <bdi>{s.lastStep.summary}</bdi></div>}
-        {s.lastMessage && <div>{t('claudeSaid')} <bdi>{s.lastMessage}</bdi></div>}
+        <strong>{projectName(s.project)}</strong> · {LABEL[s.state]}
+        {s.lastStep && <div>{tr('desktop.lastStep', { summary: s.lastStep.summary })}</div>}
+        {s.lastMessage && <div>{tr('desktop.claudeSaid', { lastMessage: s.lastMessage })}</div>}
       </li>)}
     </ul>}
     {note && <p role="alert">{note}</p>}

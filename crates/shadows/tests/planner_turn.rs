@@ -472,9 +472,10 @@ async fn stop_without_a_live_turn_records_the_request_and_stays_non_terminal() {
 /// still-running tree can be reached again, and nothing terminal is written.
 #[tokio::test]
 async fn unconfirmed_termination_keeps_the_registration_and_leaves_the_operation_non_terminal() {
-    let Some(root) = process_directory::run(
-        "planner_turn::unconfirmed_termination_keeps_the_registration_and_leaves_the_operation_non_terminal",
-    ) else {
+    let Some(root) = process_directory::run(concat!(
+        "planner_turn::unconfirmed_termination_keeps_the_registration",
+        "_and_leaves_the_operation_non_terminal"
+    )) else {
         return;
     };
     let app = test_app_in(&root, acp::fake_adapter()).await;

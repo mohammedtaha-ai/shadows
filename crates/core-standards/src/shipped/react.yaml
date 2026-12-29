@@ -1,0 +1,55 @@
+version: 1
+parts:
+  - name: app
+    owns: "The React application, in src/. The server it calls is somebody else's."
+    presence: required
+    holds: [screen]
+    layers:
+      - id: routes
+        role: >-
+          src/app or src/routes: the router, the providers and one page a route, made by
+          putting features together
+        required: true
+        may_use: [features, api, components, lib]
+      - id: features
+        role: >-
+          src/features/<feature>: what one feature shows and does, with its own components,
+          hooks and state
+        required: true
+        may_use: [api, components, lib]
+      - id: api
+        role: >-
+          src/api: the only code that calls the server: the client, the types it answers and
+          the queries and mutations
+        required: true
+        may_use: [lib]
+      - id: components
+        role: "src/components: interface used by more than one feature, with no business rule"
+        required: true
+        may_use: [lib]
+      - id: lib
+        role: "src/lib and src/hooks: helpers, shared hooks, configured libraries and types"
+        required: false
+        may_use: []
+rules:
+  - id: R1
+    text: >-
+      Code flows one way: shared code to features, features to routes. A feature does not
+      import another feature; the route puts them together.
+    parts: [app]
+  - id: R2
+    text: >-
+      What the server knows lives in the query cache and is not copied into another state.
+      What the address can say (a tab, a filter, a page number) lives in the address.
+    parts: [app]
+  - id: R3
+    text: "State stays in the lowest component that needs it, and is shared only when two do."
+    parts: [app]
+  - id: R4
+    text: >-
+      A component moves to components when a second feature uses it; until then it stays in
+      its feature.
+    parts: [app]
+  - id: R5
+    text: "Every screen that loads shows its loading, its empty and its failed state."
+    parts: [app]

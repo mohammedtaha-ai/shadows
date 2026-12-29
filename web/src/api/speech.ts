@@ -48,3 +48,28 @@ export function speak(text: string, provider: SpeechProviderId | null, signal?: 
     body: { text, provider }, parseAs: 'blob', signal,
   })) as Promise<Blob>
 }
+
+export type LiveVoice = components['schemas']['LiveVoice']
+
+export function chooseLiveVoice(voice: string) {
+  return unwrap(client.PUT('/api/speech/live/voice', { body: { command_id: crypto.randomUUID(), voice } }))
+}
+export function setLiveKey(value: string) {
+  return unwrap(client.PUT('/api/speech/live/key', { body: { command_id: crypto.randomUUID(), value } }))
+}
+export function removeLiveKey() {
+  return unwrapEmpty(client.DELETE('/api/speech/live/key', { params: { query: { command_id: crypto.randomUUID() } } }))
+}
+export function testLive() {
+  return unwrap(client.POST('/api/speech/live/test', {}))
+}
+/** Opens a call in the conversation; the answer holds a pass for this one call. */
+export function openLiveCall(threadId: string) {
+  return unwrap(client.POST('/api/speech/live/calls', { body: { thread_id: threadId } }))
+}
+/** Keeps one utterance of a call in its conversation; it starts no turn. */
+export function keepSpoken(threadId: string, commandId: string, by: components['schemas']['CallSpeaker'], text: string): Promise<void> {
+  return unwrapEmpty(client.POST('/api/threads/{id}/spoken', {
+    params: { path: { id: threadId } }, body: { command_id: commandId, by, text },
+  }))
+}

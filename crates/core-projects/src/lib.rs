@@ -8,20 +8,13 @@
 //!
 //! `model` holds the types, `directory` the check that makes a
 //! `ProjectDirectory`, `harness_policy` which harness a thread or a project's
-//! modes may name, `browse` the disk a person picks from,
-//! `repository_settings` what the settings a repository carries would start,
-//! `git_programs` the programs its Git settings name, `git_answer` the person's
-//! answer to those, `lasting` what the person allowed there for good, and
-//! `store` the queries.
+//! modes may name, `browse` the disk a person picks from, and `store` the
+//! queries.
 
 mod browse;
 mod directory;
-mod git_answer;
-mod git_programs;
 mod harness_policy;
-mod lasting;
 mod model;
-mod repository_settings;
 mod store;
 
 use std::collections::BTreeMap;
@@ -32,11 +25,7 @@ use shadows_agent::policy;
 
 pub use browse::{DirectoryEntry, DirectoryListing};
 pub use directory::{DirectoryError, ProjectDirectory};
-pub use git_answer::GitPrograms;
-pub use lasting::{Allows, FolderPermissions, LastingPermission};
 pub use model::{Project, ProjectId, ToolAccess};
-use repository_settings::{Answer, LocalRule};
-pub use repository_settings::{RepositorySettings, SettingsFile, SettingsItem, SettingsProblem};
 
 mod error;
 use core_db::{CommandContext, Storage, StorageError};
@@ -212,105 +201,6 @@ impl Projects {
         let params = serde_json::json!({ "project": project, "tools": tools });
         let c = CommandContext::user(command_id, "project.agent_tools", params);
         Ok(self.store.set_agent_tools(&c, project, tools).await?)
-    }
-
-    /// What the Claude Code settings and the Git settings in the project's folder would start,
-    /// and whether the person accepted exactly that. A project with no folder has none.
-    pub async fn repository_settings(
-        &self,
-        project: &ProjectId,
-    ) -> Result<RepositorySettings, ProjectsError> {
-        Ok(self.settings_now(project).await?.0)
-    }
-
-    /// The same, with the rules the local settings hold.
-    async fn settings_now(
-        &self,
-        project: &ProjectId,
-    ) -> Result<(RepositorySettings, Option<Vec<LocalRule>>), ProjectsError> {
-        let folder = self.get(project).await?.directory;
-        let kept = self.store.kept_settings(project).await?;
-        Ok(match folder {
-            Some(folder) => {
-                let git = GitPrograms::read(Path::new(&folder), &kept).await;
-                let (settings, rules) = Self::settings_of(folder.into(), kept).await?;
-                (RepositorySettings { git, ..settings }, rules)
-            }
-            None => Default::default(),
-        })
-    }
-
-    /// Accepts the content `digest` names, which is that of the Claude Code settings or that of
-    /// the Git programs, or withdraws every answer when it is absent. Refused when the files are
-    /// no longer what `digest` names: the person accepts what they were shown.
-    /// "project.repository_settings", params { "project", "digest" }.
-    pub async fn accept_repository_settings(
-        &self,
-        command_id: String,
-        project: &ProjectId,
-        digest: Option<String>,
-    ) -> Result<RepositorySettings, ProjectsError> {
-        let params = serde_json::json!({ "project": project, "digest": digest });
-        self.answer_settings(command_id, params, project, digest, true)
-            .await
-    }
-
-    /// Says no to the content `digest` names, which stops asking about it; an acceptance of it
-    /// ends. The same command, with "refused" beside its params.
-    pub async fn refuse_repository_settings(
-        &self,
-        command_id: String,
-        project: &ProjectId,
-        digest: String,
-    ) -> Result<RepositorySettings, ProjectsError> {
-        let params = serde_json::json!({ "project": project, "digest": digest, "refused": true });
-        self.answer_settings(command_id, params, project, Some(digest), false)
-            .await
-    }
-
-    async fn answer_settings(
-        &self,
-        command_id: String,
-        params: serde_json::Value,
-        project: &ProjectId,
-        digest: Option<String>,
-        accept: bool,
-    ) -> Result<RepositorySettings, ProjectsError> {
-        let c = CommandContext::user(command_id, "project.repository_settings", params);
-        let (now, rules) = self.settings_now(project).await?;
-        let answer = match &digest {
-            None => Some(Answer::Nothing),
-            Some(named) if now.digest.as_ref() == Some(named) => match accept {
-                true => now.accepted_files().map(Answer::Accepted),
-                false => Some(Answer::Refused(named.clone())),
-            },
-            Some(named) if now.git.digest.as_ref() == Some(named) => match accept {
-                true => now.git.keys().map(Answer::GitAccepted),
-                false => Some(Answer::GitRefused(named.clone())),
-            },
-            Some(_) => None,
-        };
-        let store = &self.store;
-        if !store.answer_settings(&c, project, answer, rules).await? {
-            return Err(ProjectsError::SettingNotOffered {
-                what: "repository settings".into(),
-                id: digest.unwrap_or_default(),
-                detail: Some(
-                    "the files changed since they were shown: read them again before answering"
-                        .into(),
-                ),
-            });
-        }
-        self.repository_settings(project).await
-    }
-
-    async fn settings_of(
-        folder: std::path::PathBuf,
-        kept: repository_settings::Kept,
-    ) -> Result<(RepositorySettings, Option<Vec<LocalRule>>), StorageError> {
-        RepositorySettings::read(folder, kept)
-            .await
-            .map_err(|_| StorageError::Unavailable("the project's settings were not read".into()))
     }
 
     /// A directory's immediate subdirectories, or the roots when `path` is

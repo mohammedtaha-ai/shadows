@@ -187,6 +187,7 @@ fn choice(id: &str, label: &str, description: Option<String>) -> Choice {
         description,
         enabled: true,
         reason: None,
+        provider: None,
     }
 }
 
@@ -467,18 +468,16 @@ impl Connection {
             .await
     }
 
-    /// `None` when it did not answer.
-    pub async fn account(&self) -> Option<crate::CliAccount> {
-        let answer = self.read_account().await.ok()?;
-        Some(crate::CliAccount::from_codex_account(&answer))
+    pub async fn account(&self) -> Option<crate::AccountKey> {
+        crate::AccountKey::from_codex_account(&self.read_account().await.ok()?)
     }
 
     async fn require_account(&self) -> Result<(), ConnectionError> {
-        let answer = self.read_account().await?;
-        if crate::CliAccount::from_codex_account(&answer).stored != Some(true) {
-            return Err(ConnectionError::Rpc(crate::SignedOut::reason(
-                "Sign in to Codex in the dedicated Shadows home",
-            )));
+        let account = self.read_account().await?;
+        if account.pointer("/account/type").and_then(Value::as_str) != Some("chatgpt") {
+            return Err(ConnectionError::Rpc(
+                "Sign in to Codex in the dedicated Shadows home".into(),
+            ));
         }
         Ok(())
     }

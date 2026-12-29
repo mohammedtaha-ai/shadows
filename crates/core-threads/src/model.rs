@@ -157,19 +157,6 @@ pub struct PlanningThread {
     pub design_offer_id: Option<DesignOfferId>,
 }
 
-/// What a read of every project at once needs to know of a live thread.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ThreadBrief {
-    pub id: ThreadId,
-    pub project_id: ProjectId,
-    pub title: String,
-    pub kind: ThreadKind,
-    /// The AYLUL agent it belongs to; `None` for every other conversation.
-    pub profile: Option<String>,
-    /// A designer's conversation.
-    pub designer: bool,
-}
-
 /// What a thread's next turn inherits from durable state, read by the
 /// Planner's Prepare step rather than supplied by the caller: a
 /// client that could name a turn's directory could run it anywhere.
@@ -177,11 +164,9 @@ pub struct ThreadBrief {
 pub struct TurnContext {
     pub design_origin: Option<DesignOrigin>,
     pub profile: Option<String>,
-    /// The folder the thread's session runs in: its own when it has one, else the project's;
-    /// `None` when the project records none. Everything that needs that folder reads it here.
-    pub folder: Option<PathBuf>,
-    /// The folder is the thread's own, so what changes in the project's is not this thread's.
-    pub apart: bool,
+    /// The owning project's directory, or the worktree an executor was given; `None` when no
+    /// directory is recorded.
+    pub project_directory: Option<PathBuf>,
     /// The harness session this thread's turns continue, once one of them
     /// has reached its turn-end. `None` means the next turn starts a session.
     pub harness_session_id: Option<String>,
@@ -210,8 +195,7 @@ pub struct ThreadEntry {
     pub body: String,
     pub refs: Vec<EntryRef>,
     /// Structured payload: `Subagent` carries a subagent card; `ToolCall` carries
-    /// a `ToolCallCard`; `TodoList` carries a `TodoListCard`. An `AgentMessage` has one only
-    /// when a sudden stop of Shadows cut it: `{ cut_at }`, when its last words were kept.
+    /// a `ToolCallCard`; `TodoList` carries a `TodoListCard`.
     #[schema(
         value_type = Option<std::collections::HashMap<String, serde_json::Value>>,
         required
@@ -223,20 +207,6 @@ pub struct ThreadEntry {
     /// source's operation: provenance, not something the fork can act on.
     #[schema(value_type = Option<String>, required)]
     pub operation_id: Option<String>,
-}
-
-impl ThreadEntry {
-    /// The card of an agent's message that a sudden stop cut; its last words were kept at `at`.
-    pub fn cut_card(at: &str) -> serde_json::Value {
-        serde_json::json!({ "cut_at": at })
-    }
-
-    /// Whoever passes its words on to an agent adds this to a message that was cut.
-    pub fn cut_note(&self) -> Option<&'static str> {
-        let cut = self.kind == ThreadEntryKind::AgentMessage
-            && (self.card.as_ref()).is_some_and(|card| card["cut_at"].is_string());
-        cut.then_some("\n[Cut off here: Shadows stopped while this was being written.]")
-    }
 }
 
 /// Named entry fields prevent swapping values that share the same Rust type.
@@ -301,28 +271,51 @@ pub enum ThreadEntryKind {
     /// A vision proposal's immutable card.
     VisionProposal,
     MapProposal,
+    /// A project structure proposal's card.
+    StructureProposal,
     /// A roadmap proposal's immutable card.
     RoadmapProposal,
     /// A project decision revision as the Planner proposed it.
     DecisionProposal,
-    /// A question to the person: an agent's with `ask_person`, or one Shadows asks about what an
-    /// agent does. Card is `{ question_id, question, options, chosen }`, `chosen` null until the
-    /// person picks an option. Shadows' own also carries what it asks about: `change`, files of
-    /// theirs an agent changed that could do harm, or `permission`, files an agent wants to
-    /// write in their own folder and `why` no copy of the project will do.
+    /// A question the Planner asked the person; card is `{ question_id, question,
+    /// options, chosen }`, `chosen` null until the person picks an option.
     PersonQuestion,
-    /// Project files that changed in a Planner's turn; card is `{ paths, reason, noted }` with
-    /// `tier` and `reasons`, how much could go wrong and why. `noted` when the Planner said why
-    /// with `project_change_note`; else recorded by Shadows at the turn's end with `reason`
-    /// null, `by` (`agent`, or `unknown` when nothing says who wrote them), `asked` once a later
-    /// turn has asked the Planner, and `more`, the files beyond `paths`. With `own` they changed
-    /// in the conversation's own work, and are not in the person's files before they take it in.
+    /// Project files the Planner changed in a turn; card is `{ paths, reason,
+    /// noted }`: `noted` when it said why with `project_change_note`, else
+    /// recorded by Shadows at the turn's end with `reason` null.
     ProjectChange,
     DesignSessionOffer,
     DesignSessionMessage,
     MockupSaved,
     DesignHandoff,
     DesignTargetSuggestion,
+    /// Words said aloud on a live call, as they were transcribed: the person's, or those of the
+    /// voice that spoke for the agent (author kind `Voice`). No turn wrote them, and none runs
+    /// because of them.
+    Spoken,
+}
+
+/// Who said the words of a live call.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum CallSpeaker {
+    Person,
+    Voice,
+}
+
+impl ThreadEntry {
+    /// Who said this, as the conversation is told to the agent it belongs to.
+    pub fn told_as(&self) -> &'static str {
+        match (self.kind, self.author.kind.as_str()) {
+            (ThreadEntryKind::Spoken, "User") => "The person, aloud on a call",
+            (ThreadEntryKind::Spoken, _) => "Your voice on the call",
+            (_, "User") => "The person",
+            (ThreadEntryKind::AgentMessage, _) => "You",
+            _ => "Another agent",
+        }
+    }
 }
 
 impl ThreadEntryKind {
@@ -341,6 +334,7 @@ impl ThreadEntryKind {
             Self::PlanApproved => "PlanApproved",
             Self::VisionProposal => "VisionProposal",
             Self::MapProposal => "MapProposal",
+            Self::StructureProposal => "StructureProposal",
             Self::RoadmapProposal => "RoadmapProposal",
             Self::DecisionProposal => "DecisionProposal",
             Self::PersonQuestion => "PersonQuestion",
@@ -350,6 +344,7 @@ impl ThreadEntryKind {
             Self::MockupSaved => "MockupSaved",
             Self::DesignHandoff => "DesignHandoff",
             Self::DesignTargetSuggestion => "DesignTargetSuggestion",
+            Self::Spoken => "Spoken",
         }
     }
 
@@ -368,6 +363,7 @@ impl ThreadEntryKind {
             Self::PlanApproved,
             Self::VisionProposal,
             Self::MapProposal,
+            Self::StructureProposal,
             Self::RoadmapProposal,
             Self::DecisionProposal,
             Self::PersonQuestion,
@@ -377,6 +373,7 @@ impl ThreadEntryKind {
             Self::MockupSaved,
             Self::DesignHandoff,
             Self::DesignTargetSuggestion,
+            Self::Spoken,
         ]
         .into_iter()
         .find(|kind| kind.as_str() == s)
@@ -441,49 +438,4 @@ impl ThreadEntryId {
     pub fn from_recorded(id: String) -> Self {
         Self::from_stored(id)
     }
-}
-
-/// The messages found for some words, the conversation last written in first and its newest
-/// message first.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct Said {
-    pub hits: Vec<SaidHit>,
-    /// The search ended before the oldest conversation: give this as `from` to go on. Null when
-    /// every one was searched.
-    #[schema(required)]
-    pub next: Option<String>,
-}
-
-/// One message that holds the words.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct SaidHit {
-    pub project_id: ProjectId,
-    pub thread_id: ThreadId,
-    /// The conversation's title.
-    pub title: String,
-    /// The AYLUL agent whose conversation it is; null for a project's own.
-    #[schema(required)]
-    pub agent: Option<String>,
-    pub ordinal: i64,
-    pub by: SaidBy,
-    /// When it was written.
-    pub at: String,
-    /// The part of it around the words, as it was written.
-    pub excerpt: String,
-    /// Where the words stand in `excerpt`, in order.
-    pub marks: Vec<SaidMark>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SaidBy {
-    Person,
-    Agent,
-}
-
-/// A stretch of a text, counted in UTF-16 units as a page counts its strings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct SaidMark {
-    pub start: u32,
-    pub length: u32,
 }

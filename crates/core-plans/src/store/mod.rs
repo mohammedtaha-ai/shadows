@@ -26,10 +26,8 @@ mod phase_refs;
 mod plan;
 mod read;
 pub(super) mod split;
-mod standing;
 mod task;
 mod task_context;
-mod tier;
 mod view;
 
 use core_db::JournalEntry;

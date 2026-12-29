@@ -510,9 +510,8 @@ impl Codebase {
         visible && Codebase::language_for(path).is_some()
     }
 
-    /// The key a path is stored and compared under: on Windows `Foo.rs` and `foo.rs`
-    /// are one file.
-    pub fn path_key(path: &str) -> String {
+    /// The key a path is stored under: on Windows `Foo.rs` and `foo.rs` are one file.
+    pub(super) fn path_key(path: &str) -> String {
         if cfg!(windows) {
             path.to_lowercase()
         } else {

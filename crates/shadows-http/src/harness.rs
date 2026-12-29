@@ -7,7 +7,7 @@
 //! session's model or effort. Each ends in `core.harness()`.
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 
 use super::aylul_providers::RemoveCommand;
 use super::failure::ErrorBody;
@@ -15,7 +15,7 @@ use super::transport::Transport;
 use super::{AppState, Failure};
 use axum::http::StatusCode;
 use shadows_core::ThreadId;
-use shadows_core::{HarnessInfo, SessionChoices, SignedInAccount};
+use shadows_core::{HarnessInfo, SessionChoices};
 
 #[utoipa::path(
     get, path = "/api/harnesses/{kind}/catalog", tag = "harnesses",
@@ -33,19 +33,27 @@ pub(super) async fn catalog(
     Ok(Json(s.core.harness().catalog(&kind).await?))
 }
 
-/// Asks the CLI now which account it is signed in to, for at most 5 seconds, and says whether
-/// a turn has shown that sign-in to work. It starts no turn and spends nothing.
+/// The account a CLI is signed in to.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(super) struct SignedInAccount {
+    /// An opaque key, null when no stable account is known.
+    #[schema(required)]
+    account: Option<shadows_core::AccountKey>,
+}
+
+/// Asks the CLI now which account it is signed in to, for at most 5 seconds. An API key,
+/// a cloud provider, a CLI that is signed out or did not answer is null.
 #[utoipa::path(
     get, path = "/api/harnesses/{kind}/account", tag = "harnesses",
     params(("kind" = String, Path, description = "CLI id")),
-    responses((status = 200, body = SignedInAccount),
-        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody))
+    responses((status = 200, body = SignedInAccount))
 )]
 pub(super) async fn account(
     State(s): State<AppState>,
     Path(kind): Path<String>,
-) -> Result<Json<SignedInAccount>, Failure> {
-    Ok(Json(s.core.harness().signed_in_account(&kind).await?))
+) -> Json<SignedInAccount> {
+    let account = s.core.harness().current_account(&kind).await;
+    Json(SignedInAccount { account })
 }
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -116,44 +124,6 @@ pub(super) async fn answer_permission(
     })
     .await?;
     Ok(Json(answer))
-}
-
-/// Every permission that will not be asked about again: what the person allowed for good in a
-/// project's folder or an AYLUL agent's, and what an open session keeps until it closes.
-#[utoipa::path(
-    get, path = "/api/harnesses/permissions", tag = "harnesses",
-    responses((status = 200, body = shadows_core::StandingPermissions),
-        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody))
-)]
-pub(super) async fn standing_permissions(
-    State(s): State<AppState>,
-) -> Result<Json<shadows_core::StandingPermissions>, Failure> {
-    Ok(Json(s.core.harness().standing_permissions().await?))
-}
-
-/// Takes one back, for the person: Claude Code asks about it again.
-#[utoipa::path(
-    delete, path = "/api/harnesses/permissions/{id}", tag = "harnesses",
-    params(("id" = String, Path, description = "The permission's id"), RemoveCommand),
-    responses((status = 204),
-        (status = 404, description = "PERMISSION_NOT_FOUND", body = ErrorBody),
-        (status = 409, description = "COMMAND_CONFLICT", body = ErrorBody),
-        (status = 422, description = "SETTING_NOT_OFFERED: its file cannot be changed here",
-            body = ErrorBody),
-        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody))
-)]
-pub(super) async fn withdraw_permission(
-    State(s): State<AppState>,
-    Path(id): Path<String>,
-    Query(q): Query<RemoveCommand>,
-) -> Result<StatusCode, Failure> {
-    Transport::detached(async move {
-        Ok((s.core.harness())
-            .withdraw_permission(q.command_id, &id)
-            .await?)
-    })
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]

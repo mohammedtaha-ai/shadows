@@ -1,18 +1,15 @@
 // One job: the same project as a nested list, for a keyboard, a screen reader, or a browser without WebGL.
 
+import { tr } from '@/i18n'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { GalaxyNode } from '@/api/galaxy'
-import { CORE_ID, matches, pathTo, type Filter, type Model } from './model'
+import { CORE_ID, kindLabel, matches, pathTo, stateLabel, type Filter, type Model } from './model'
 import { StateDot } from './state-dot'
-import { useMessages } from '@/i18n'
-import { galaxyMessages } from './messages'
-import { useGalaxyWords } from './words'
 
 type Props = { model: Model; filter: Filter; selected: string | null; onSelect: (id: string) => void }
 
 export function Outline({ model, filter, selected, onSelect }: Props) {
-  const t = useMessages(galaxyMessages)
   // A node is listed when it passes the filter or leads to one that does.
   const kept = new Set<string>()
   const narrowed = filter.kinds.size > 0 || filter.states.size > 0
@@ -24,7 +21,7 @@ export function Outline({ model, filter, selected, onSelect }: Props) {
   const open = new Set(selected ? pathTo(model, selected).map(n => n.id) : [])
   const shown = (node: GalaxyNode) => !narrowed || kept.has(node.id)
   return (
-    <nav aria-label={t('outline')} className="mt-14 min-h-0 flex-1 overflow-y-auto px-3 pb-3 max-sm:mt-24">
+    <nav aria-label={tr('galaxy.projectOutline')} className="mt-14 min-h-0 flex-1 overflow-y-auto px-3 pb-3 max-sm:mt-24">
       <ul className="mx-auto max-w-3xl space-y-0.5">
         {(model.children.get(CORE_ID) ?? []).filter(shown).map(node => (
           <Item key={node.id} node={node} model={model} filter={filter} selected={selected} onSelect={onSelect} shown={shown} open={open} />
@@ -35,8 +32,6 @@ export function Outline({ model, filter, selected, onSelect }: Props) {
 }
 
 function Item({ node, shown, open, ...props }: Props & { node: GalaxyNode; shown: (n: GalaxyNode) => boolean; open: ReadonlySet<string> }) {
-  const words = useGalaxyWords()
-  const t = useMessages(galaxyMessages)
   const children = (props.model.children.get(node.id) ?? []).filter(shown)
   const [toggled, setToggled] = useState<boolean | null>(null)
   // A plan's tasks are many, so they wait to be asked for.
@@ -45,9 +40,9 @@ function Item({ node, shown, open, ...props }: Props & { node: GalaxyNode; shown
     <li>
       <div className={`flex items-center gap-1 rounded-lg ${props.selected === node.id ? 'bg-accent-line/15' : ''}`}>
         {children.length > 0 ? (
-          <button type="button" aria-expanded={expanded} aria-label={t(expanded ? 'fold' : 'unfold', { title: node.title })}
+          <button type="button" aria-expanded={expanded} aria-label={`${expanded ? tr('galaxy.fold') : tr('galaxy.unfold')} ${node.title}`}
             onClick={() => setToggled(!expanded)} className="rounded-md p-1 text-faint-foreground hover:text-foreground">
-            <ChevronRight aria-hidden className={`size-3.5 ${expanded ? 'rotate-90' : 'rtl:-scale-x-100'}`} />
+            <ChevronRight aria-hidden className={`size-3.5 ${expanded ? 'rotate-90' : ''}`} />
           </button>
         ) : <span className="w-5.5 shrink-0" />}
         <button type="button" onClick={() => props.onSelect(node.id)}
@@ -55,7 +50,7 @@ function Item({ node, shown, open, ...props }: Props & { node: GalaxyNode; shown
           <StateDot state={node.state} />
           <span className="min-w-0 flex-1 truncate"><bdi>{node.title}</bdi></span>
           {node.progress && <span className="text-2xs text-faint-foreground tabular-nums">{node.progress.done}/{node.progress.total}</span>}
-          <span className="shrink-0 text-2xs text-muted-foreground">{words.kind(node.kind)} · {words.state(node.state)}</span>
+          <span className="shrink-0 text-2xs text-muted-foreground">{kindLabel(node.kind)} · {stateLabel(node.state)}</span>
         </button>
       </div>
       {expanded && children.length > 0 && (

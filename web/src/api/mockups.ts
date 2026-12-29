@@ -30,6 +30,13 @@ export function mockupPageUrl(projectId: string, { mockup_id, revision }: Mockup
   return `${mockupRoot(projectId, { mockup_id, revision })}${file.split('/').map(encodeURIComponent).join('/')}`
 }
 
+/** One file of a revision, read by the app itself. */
+export async function readMockupFile(projectId: string, selected: MockupSelection, file: string): Promise<Blob> {
+  const response = await fetch(new Request(mockupPageUrl(projectId, selected, file)))
+  if (!response.ok) throw new Error(`${file}: ${response.status}`)
+  return response.blob()
+}
+
 export function mockupRoot(projectId: string, { mockup_id, revision }: MockupSelection) {
   return `${DAEMON_URL}/mockup/${projectId}/${mockup_id}/${revision}/`
 }

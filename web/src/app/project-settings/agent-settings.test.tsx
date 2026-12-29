@@ -2,7 +2,6 @@
 
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import type { RoleCatalog } from '@/api/conversation-roles'
 import { heldProject } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { startApp, typeInto, until, type TestApp } from '@/test/test-app'
@@ -64,21 +63,6 @@ it('keeps_each_instruction_draft_in_its_scope', async () => {
   choose(view, 'UI/UX Designer')
   await until(() => field('Codex designer instructions') !== null)
   expect(field('Codex designer instructions')!.value).toBe('')
-})
-
-it('says that what each agent can run in could not be read, and reads it again when asked', async () => {
-  let lost = true
-  const table = answers()
-  const roles = table['GET /api/projects/p1/conversation-roles']
-  table['GET /api/projects/p1/conversation-roles'] = () => lost
-    ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }) : Response.json(roles)
-  const view = (app = await startApp(page, table))
-  await until(() => view.text().includes('could not be read'))
-  // Nothing was learnt of the agent, so it is not told as one the project does not have.
-  expect(view.text()).not.toContain('does not list this agent')
-  lost = false
-  choose(view, 'Retry')
-  await until(() => !view.text().includes('could not be read'))
 })
 
 it('says a reason several access rows share once, and keeps a different one on its row', async () => {
@@ -149,28 +133,4 @@ it('grants the plugin, toggles a child and removes a missing grant by saved iden
   choose(view,'Remove')
   await until(() => view.bodies.length === 3)
   expect(view.bodies[2]).toMatchObject({changes:[{item_key:'lost',item_revision:'old',enabled:false}]})
-})
-
-it('keeps the CLIs choosable while the designer cannot start', async () => {
-  const table = answers()
-  const catalog = table['GET /api/projects/p1/conversation-roles'] as RoleCatalog
-  table['GET /api/projects/p1/conversation-roles'] = {
-    ...catalog,
-    roles: catalog.roles.map(r => r.id !== 'ui_ux' ? r : {
-      ...r,
-      harnesses: r.harnesses.map(h => ({ ...h, available: false, reason: 'This CLI is not installed' })),
-    }),
-  }
-  table[`GET ${designerUrl}`] = { base_prompt: 'Built-in', starter_skills: [], project: null }
-  table['GET /api/projects/p1/codex-designer-extensions'] = { skills: [], mcp: [], unsupported: [] }
-  const view = (app = await startApp(page, table))
-  await until(() => view.button('UI/UX Designer') !== undefined)
-
-  choose(view, 'UI/UX Designer')
-  await until(() => view.button('Codex')?.getAttribute('aria-pressed') === 'true')
-  expect(view.button('Claude Code')!.disabled).toBe(false)
-  expect(view.button('Claude Code')!.title).toBe('This CLI is not installed')
-
-  choose(view, 'Claude Code')
-  await until(() => view.button('Claude Code')!.getAttribute('aria-pressed') === 'true')
 })

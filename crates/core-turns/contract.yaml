@@ -1,5 +1,3 @@
-# Personal project audit requests carry bounded review guidance and static leads from current scoped codebase reads.
-# Inventory limits, timeouts and unavailable sources must never imply a clean audit. No execution or mutation by the sampler.
 # Planner handoff checks replay before CLI discovery outside the writer, then revalidates the chosen destination, harness and approved revision in the publication transaction.
 # handoff_design stores approved revision evidence and optional question settings without starting a turn. Queue verifies the handoff ID and payload. planner_delivery_context includes unacknowledged references on ordinary person turns.
 # design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision, and adds the project's accepted decisions (newest accepted revision of each: id, version, title, decision) and the approved mockups of other screens (mockup_id, revision, screen_id, entry_file), so the designer follows rules and style already settled. designer_context tells a session its workspace and Screens once, then only a changed selection or Screen, an approval, or an unheard Planner message.
@@ -70,23 +68,17 @@ modules:
   lib.rs: turn execution boundary
   error.rs: turn refusal mapping
   remove.rs: thread removal orchestration
-  recover.rs: "Turns::recover(storage, current runtime), which AppCore calls at startup before anything can start a turn: ends the turns an earlier runtime left open"
   handles.rs: live turn registry
   model.rs: turn transport values # Derived schema comments remain; UUID id docs are schema-independent.
   prompt.rs: prompt composition
   queue.rs: queue orchestration
-  pass_on.rs: an AYLUL agent's words, passed to a Planner by the person as their own message
   record.rs: start validation
   shutdown.rs: live shutdown orchestration
   spawn.rs: live registration
   steer.rs: steering orchestration
   plan_show.rs: plan card live signal composition
   questions.rs: person question orchestration
-  standing.rs: open questions, waiting messages and live signs over every conversation at once
   changes.rs: Planner project change checks
-  apart.rs: a conversation's own work, where its Planner writes instead of the person's files
-  weight.rs: how much could go wrong with the files an agent changed itself
-  writes.rs: the files a turn's own calls wrote, inside the folder it works in and outside it
   stage.rs: shared normal/steered stage fact composition
   turn.rs: live completion arbitration
   entries.rs: harness entry collection
@@ -101,15 +93,11 @@ modules:
   store/turn.rs: turn command persistence
   store/queue.rs: queue persistence
   store/questions.rs: person question persistence
-  store/standing.rs: open question and waiting message reads over every conversation
   store/changes.rs: project change persistence
-  store/own.rs: the cards of a conversation's own work
-  store/permission.rs: the question whether an agent may write in the person's own files this once
   store/remove.rs: atomic thread removal composition
   store/steer.rs: steer persistence
   store/standards.rs: invocation standards composition
   store/usage.rs: terminal usage composition
-  store/words.rs: the words of an answer that no entry holds yet, kept against a sudden stop
 
 
 dependencies:
@@ -126,7 +114,6 @@ dependencies:
   code: crates/codebase/contract.yaml
   projects: crates/core-projects/contract.yaml
   code_record: crates/code-record/contract.yaml # digest, for the planning context's code record
-  workspaces: crates/core-workspaces/contract.yaml # the work of WorkOwner::Thread, and the person's permission to write directly
 
 shapes:
   LiveActivity:
@@ -209,8 +196,6 @@ shapes:
     failure_stage: Option<String>
     failure_reason: Option<String>
     interrupt_reason: Option<String>
-    # Operations' answer (OperationRecord::stop_cause), served as it is.
-    stop_cause: Option<StopCause>
     cancel_requested_at: Option<String>
     created_at: String
     started_at: Option<String>
@@ -239,7 +224,8 @@ shapes:
     # role, the harness and agent paths and versions, the settings, the
     # prompt and instructions versions, and the focus. Borrowed, never kept.
     thread_id: "&ThreadId"
-    standards: "&StandardsPin"
+    standards_version: Option<i64>
+    standards_additions_version: "Option<&str>"
     # The waiting message this turn sends (§20.3, §20.4), taken in the same
     # transaction; `Dequeue.also` is Send now's own command, recorded with the
     # turn so its replay answers the turn.
@@ -260,8 +246,7 @@ shapes:
     # Why the last send failed (§20.3).
     last_error: Option<String>
     created_at: String
-    # The executor's notice this row is (queued_message.notice_json), or where the person's own
-    # words were passed on from; null for any other of theirs.
+    # The executor's notice this row is (queued_message.notice_json); null for the person's.
     notice: Option<Notice>
   Notice:
     # A message sent to the Planner in another's name: an executor's attempt's
@@ -269,11 +254,6 @@ shapes:
     # Shadows/shadows); the card (an object the sender shapes) is drawn.
     executor: Option<ThreadId>
     card: serde_json::Value
-    # It starts no turn: the thread's next one tells it. Absent when false.
-    waits: bool
-    # The person's own words (pass_on): the actor is User/local, the turn acts for the person,
-    # and they may remove the row. Absent when false.
-    person: bool
   Queued:
     # What queueing answers, tagged "status": Waiting { message } or
     # Started { operation_id } when the thread was idle.
@@ -359,19 +339,7 @@ functions:
       rule: Compile the index, optional anchor detail and the code record through Design, Plans and CodeRecord::digest; AYLUL and executor threads answer None.
     live_activity:
       signature: "(&self, thread: &ThreadId) -> Option<LiveActivity>"
-      # Latest open calls and list for a registered turn on this thread, and what the agent
-      # said since its last entry, with how much it said in the whole turn (bytes). Each
-      # published Chunk carries that count too (`said`), so a reader can join the two.
-    open_questions:
-      signature: "(&self) -> Result<Vec<OpenQuestion>, TurnsError>"
-      # Unanswered ones by asked_at then id. One the person wrote after in its thread is
-      # no longer open (Threads::person_wrote_after_in); `answer` still accepts it. One about
-      # a guarded change (its card has `change`) stays open until it is answered.
-    queued_counts: "(&self) -> Result<HashMap<ThreadId, u32>, TurnsError>; a thread with none is left out"
-    signs:
-      signature: "(&self) -> HashMap<ThreadId, TurnSign>"
-      # Each registered turn: when its agent last reported any harness event (Unix seconds,
-      # from its registration) and the open tool call begun last. Kept in memory only.
+      # Latest open calls and list for a registered turn on this thread.
     remove_thread:
       signature: "(&self, command_id, thread) -> Result<PlanningThread, TurnsError>"
       # Replay first; Threads marks the row, Grants revokes, Threads journals and records
@@ -423,20 +391,6 @@ functions:
       # once with `send_queued`; ThreadBusy or QueuedMessageGone leaves it Waiting,
       # any other refusal is recorded as its last_error and answered. The turn's
       # prompt entry (and a steered one) has author Executor/<thread> and the card.
-      # One that `waits` is only written, and `send_next` passes it over.
-      # PlannerTurn::start reads those rows (store/news.rs, waiting_news), puts
-      # their texts before the unexplained files, and once the turn is Running
-      # takes each from the queue as an entry of that turn (news_told,
-      # QueuedMessageSent "with_turn"). A lone slash command tells none.
-    pass_on:
-      signature: "(&self, thread: ThreadId, turn: SendTurn, reply: &ThreadEntryId) -> Result<Queued, TurnsError>"
-      # The person's words for a Planner, begun from an AYLUL agent's reply. A replay is
-      # answered first, by the turn it started when one did. Then: the reply's conversation has
-      # a profile (InvalidCommand), `thread` is a live Planner conversation (NotFound), and the
-      # agent may read its project now (Harness::may_read, InvalidCommand). Written as a notice
-      # of the person whose card is { kind: passed_on, agent, project_id, thread_id, ordinal }.
-      # The Planner is sent the prompt alone: the card is the way back, for the person. A start
-      # that fails answers Waiting with last_error, since the words are in the conversation.
     ask:
       signature: "(&self, thread: &ThreadId, question: String, options: Vec<QuestionOption>) -> Result<QuestionId, TurnsError>"
       # person_ask. Trimmed, the question is 1 to 500 characters, 2 to 5
@@ -445,109 +399,47 @@ functions:
       # PersonQuestion entry authored Agent/Planner, in the running turn when
       # one runs, whose card is { question_id, thread_id, question, options,
       # chosen: null }; thread_id is the thread asked, which a fork's copy keeps.
-      # The write, and the answer's, journals PersonQuestionChanged { question_id,
-      # state: asked | answered } on the thread's project.
     note_change:
-      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<ChangeNoted, TurnsError>"
-      # project_change_note. ChangeNoted is { noted, tier, reasons, folder?, write?, wait? }:
-      # how much could go wrong with these files as they are now (Weight, see record_changes),
-      # for an agent that asks before it writes, and where a Planner is to write.
-      # - A permission of the person (DirectGrant) that admits every path: the project's
-      #   folder, no `folder`.
-      # - Else the conversation's own work, opened or gone on in: `folder` names it, `write`
-      #   says how and what the copy does not have. A work that waited is sent back first
-      #   (Workspaces::send_back), which brings the person's branch in over a conflict.
-      # - No copy will do (Workspaces::cannot_carry: a path the person has not committed, or
-      #   that Git ignores; no repository; no commit): nothing is noted or written, `wait` says
-      #   why, and Shadows asks the person with a PersonQuestion that carries `permission`
-      #   (TurnsStore::ask_permission), once for the same paths.
-      # In Autonomous it is the same: the change waits, since a conversation has no checks.
-      # A Designer, an AYLUL agent and a thread that runs in a folder of its own write where
-      # they run, the last weighed by the names alone; so does an external agent, which has no
-      # conversation to put the change in and no turn whose end is seen.
-      # ChangeNoter is Planner(ThreadId) or
+      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<(), TurnsError>"
+      # project_change_note. ChangeNoter is Planner(ThreadId) or
       # External(Grant), the grant as the request authenticated it, whose
       # project_id is the note's project; one validation for both. Trimmed, the reason is 1 to 2000 characters and
       # 1 to 100 paths; each is checked as code_lsp's file is
       # (Codebase::project_file: inside the project, by real path when it is on
       # disk), InvalidCommand otherwise; an executor thread is InvalidCommand.
       # One write: a ProjectChange entry authored Agent/Planner, in the running
-      # turn when one runs, card { paths, reason, noted: true, written } with the weight.
-      # An agent notes before it writes, so `written` is false until the turn's end finds one
-      # of the files changed, true at once when an earlier card of the thread told of one with
-      # no reason, and absent in a thread with a folder of its own, where nothing tells. The running
-      # turn's noted set takes the paths. For the conversation's own work the card has
-      # `own: { work }` instead, `written` stays false and the noted set takes nothing, so what
-      # the agent writes in the project's folder all the same is found and asked about. An External note instead journals
-      # ProjectChangeNoted { project_id, paths, reason } on its project (its weight is
-      # answered and not kept, and nothing weighs that agent's files afterwards), actor
+      # turn when one runs, card { paths, reason, noted: true }; the running
+      # turn's noted set takes the paths. An External note instead journals
+      # ProjectChangeNoted { project_id, paths, reason } on its project, actor
       # Grant/<grant id>, and touches no thread; that write first rechecks the
       # grant (Grants::check_live_in), so a connection revoked, or the project
       # removed from it, after the request authenticated is GrantInvalid or
       # GrantScope (through PlansError) and journals nothing.
-    record_changes:
-      signature: "(store: &TurnsStore, thread: &ThreadId, operation: &OperationId, hold: &ActiveHold, noted: &Noted, more: bool)"
+    check_changes:
+      signature: "(store: &TurnsStore, thread: &ThreadId, operation: &OperationId, hold: &ActiveHold, noted: &Noted)"
       private: true
       # The end-of-turn check, called by the turn's watcher before it claims
-      # its ending (so a Stop's ending is looked at too). Only a Planner's turn
-      # holds the project comparing; another's hold ends it here. The files are
-      # ActiveHold::changes(more) less the noted paths, compared by path key:
-      # `own`, which the turn's completed edit calls named (writes.rs, told to the
-      # hold as each call ends), and `unknown`: one that somebody else is known to
-      # have written too, and with `more` any other: the agent ran a command, used
-      # another server's tool, or left an edit open.
-      # Each group that is not empty is one ProjectChange entry on the turn. Every file
-      # that changed is weighed, noted or not (Weighed::look): Tier::of_change over its
-      # name and the lines in which it differs from the last commit, so lines the person
-      # left uncommitted in the same file count too. A Weight is { tier, reasons, gone,
-      # by_name }: `gone` names the deleted files, `by_name` counts those whose lines were
-      # not read (no repository, too large, past 20 files or 20 seconds). A path git ignores
-      # is in no group and is not weighed. The guarded files become one question of
-      # Shadows' own (TurnsStore::record_changes). It starts no turn and queues no message.
-      # A failure is logged.
-    begin_own_work:
-      signature: "(&self, thread: &ThreadId, context: &TurnContext) -> Option<OwnWork>"
-      private: true
-      # Asked by `send` once the turn holds the session; no git where the conversation has no
-      # work. What lies uncommitted there is the person's (keep_person_work), but for a work they
-      # took over. The turn's [Shadows] block says where the change stands: waiting in its
-      # folder, taken over, or once, that it was taken in, not taken or taken back out.
-    OwnWork::settle:
-      signature: "(&self, operation: &OperationId, noted: &Noted)"
-      private: true
-      # At the turn's end, after record_changes and before its ending is claimed. What lies in
-      # the conversation's work is committed in the agent's name and sent ready; an empty work is
-      # deleted; one the person took over is left. In Autonomous the policy is asked and its
-      # reason kept on the work (Workspaces::hold); nothing is taken in without the person. Then
-      # one ProjectChange entry: every file of the work, its weight against the base, the
-      # reasons of its notes, `own: { work, result }`, or `own: { work, unsettled }` while files
-      # hold both versions. The notes it says become `told`. A work that is as the last card
-      # said gets none. A guarded one asks no question: its card opens the review.
-      # A noted file written in the project's folder whose permission had ended is marked
-      # `permission_over`. The permissions for this once that the turn began with end here, and
-      # the person's own that one took the place of comes back. A failure is logged.
-    settle_interrupted:
-      signature: "(&self, operations: &[OperationId])"
-      # At every start, once Workspaces has recovered: the same for the turns a stop cut off.
-    owed_block:
-      signature: "(owed: &[Owed]) -> Option<String>"
-      private: true
-      # What PlannerTurn::start puts before the stage line of the thread's next
-      # turn, whoever starts it: one [Shadows] block that says "You changed" of
-      # the agent's own files only, 20 by name for each group. Its cards are
-      # marked asked once that turn is Running, so it is said once. A lone
-      # slash command carries no block and leaves it owed.
-    end_old_questions:
-      signature: "(&self) -> Result<(), TurnsError>"
-      # At every start, before Runs' recovery. An earlier version asked with a
-      # queued notice (card kind project_change), which started a turn: each one
-      # still waiting is taken out (QueuedMessageRemoved, actor Shadows' own) and
-      # its entry becomes one of an unknown writer that the next turn asks about.
+      # its ending (so a Stop's ending is checked too, and the notice waits
+      # before on_completed sends the next message). ActiveHold::changed (the
+      # project's own files only, without paths a running attempt's hold or a
+      # check Runs runs claims, and, since the turn's hold is
+      # `Codebase::hold_comparing`, without a file rewritten with the bytes it
+      # held when the turn began; each one note_change accepts) less the noted
+      # paths; none is
+      # nothing. Else, in one write (record_unnoted),
+      # a ProjectChange entry on the turn authored Shadows/shadows, card
+      # { paths, reason: null, noted: false }, and a waiting notice
+      # (insert_queued_in) with executor null, card { kind: "project_change",
+      # paths }, the turn's requested settings and the text "You changed these
+      # project files in your last turn without project_change_note: <paths>.
+      # Say why with project_change_note." An executor's, AYLUL's or removed
+      # thread writes nothing. At most one notice per turn; the notice's own
+      # turn is checked the same way. A failure is logged.
     answer:
       signature: "(&self, command: String, thread: &ThreadId, question: &QuestionId, option: usize) -> Result<Queued, TurnsError>"
       # "question.answer", params { thread_id, question_id, option }. The click
-      # is the person's message. One write records chosen, sets it in the
-      # entry's card and leaves the rest as it was (Threads::set_card_in), and writes the
+      # is the person's message. One write records chosen, rewrites the
+      # entry's card to chosen: option, thread_id kept (Threads::set_card_in), and writes the
       # waiting message `Answer to "<question>": <label>` under the settings of
       # the thread's latest turn; then, as `queue_notice` does, an idle thread
       # starts it with `send_queued` (its turn records the user entry, author
@@ -555,9 +447,7 @@ functions:
       # with its last_error. Refusals: NotFound for no such question;
       # InvalidCommand for a question of another thread (a fork's copied card),
       # an option out of range, or a thread with no turn yet; CommandConflict
-      # for a second answer. A replay answers as the first did. The first option of a question
-      # with `permission` gives the permission before the message is sent (ask_permission); a
-      # failure to give it is logged, and the agent is asked for once more.
+      # for a second answer. A replay answers as the first did.
     queued:
       signature: "(&self, thread: &ThreadId) -> Result<Vec<QueuedMessage>, TurnsError>"
       # §20.5: the thread's waiting messages in `position` order.
@@ -719,9 +609,8 @@ functions:
       signature: "(&self, op_id: &OperationId, expected_runtime: &RuntimeInstanceId) -> Result<(), StorageError>"
     mark_operation_completed:
       signature: "(&self, op_id: &OperationId, outcome: Value, observation: &TurnObservation) -> Result<(), StorageError>"
-    # `Heard` is what the turn was heard to spend by its end, and the model that answered.
-    mark_operation_failed_with_usage: Fail atomically with what was heard, an ending in error included.
-    mark_operation_cancelled_with_usage: Cancel atomically with what was heard.
+    mark_operation_failed_with_usage: Fail atomically with optional measured end-turn usage.
+    mark_operation_cancelled_with_usage: Cancel atomically with optional measured end-turn usage.
     mark_operation_failed:
       signature: "(&self, op_id: &OperationId, stage: FailureStage, reason: &str) -> Result<(), StorageError>"
     request_cancellation:
@@ -768,41 +657,18 @@ functions:
       signature: "(&self, ctx: &CommandContext, thread: &ThreadId, question: &QuestionId, option: usize, settings: AnswerSettings) -> Result<(QueuedMessage, bool), TurnsError>"
       # The bool says the thread was idle; a replay answers true so the caller
       # asks for its turn again, which answers the turn already started.
-    kept:
-      signature: "(&self, thread: &ThreadId) -> Result<HashSet<String>, TurnsError>"
-      # The marks of the thread's 50 latest questions about a change that the person
-      # answered with the first option, "Keep it": digests of the lines that made an
-      # ordinary file guarded. A later look leaves those lines out, so what was kept is not
-      # asked about again. A line that holds a secret has no mark.
+    thread_project:
+      signature: "(&self, thread: &ThreadId) -> Result<ProjectId, TurnsError>"
     note_change:
-      signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str, weight: &Weight, own: Option<OwnCard>) -> Result<(), TurnsError>"
-    ask_permission:
-      signature: "(&self, thread: &ThreadId, paths: Vec<String>, why: NoCopy) -> Result<(), TurnsError>"
-      # One PersonQuestion authored Shadows/shadows, options "Write in my files this once" and
-      # "I committed them" (or "No"), its card with `permission` { paths, why }. The first gives
-      # a DirectGrant for those paths alone before the agent hears the answer, kept on the card
-      # as `given`; it ends with the turn that hears it, or after a day.
+      signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str) -> Result<(), TurnsError>"
     note_external_change:
       signature: "(&self, grant: &Grant, paths: &[String], reason: &str) -> Result<(), TurnsError>"
       # One write: Grants::check_live_in(tx, grant), then the ProjectChangeNoted
       # event on grant.project_id, actor Grant/<grant id>.
-    record_changes:
-      signature: "(&self, thread: &ThreadId, operation: &OperationId, found: Vec<Unexplained>, weighed: Weighed) -> Result<(), TurnsError>"
-      # One write: an entry for each group, authored Shadows/shadows, card { paths
-      # (100 at most), more, reason: null, noted: false, by: agent | unknown,
-      # asked: false } with its weight; asked is true from the start in a Designer's
-      # thread, which has no tool to answer with. The turn's noted cards take their final
-      # weight. When a changed file is guarded, one PersonQuestion entry authored
-      # Shadows/shadows on the turn, options "Keep it" and "Make a plan for it", its card
-      # with `change` { files: [{ path, rules }], more, marks }; a file whose every danger an
-      # open question of the thread names already is left out of it. Nothing in a removed
-      # thread.
-    owed:
-      signature: "(&self, thread: &ThreadId) -> Result<Vec<Owed>, TurnsError>"
-      # Of the thread's 50 latest ProjectChange entries, those with asked false
-      # whose turn is the thread's own: a fork's copies are its source's to answer.
-    mark_asked:
-      signature: "(&self, thread: &ThreadId, owed: &[Owed]) -> Result<(), TurnsError>"
+    record_unnoted:
+      signature: "(&self, thread: &ThreadId, operation: &OperationId, paths: &[String], settings: NoticeSettings) -> Result<bool, TurnsError>"
+      # One write: the ProjectChange entry and the notice through insert_queued_in,
+      # under command "project_change:<operation>" in Shadows' name; true when written.
     queued_messages:
       signature: "(&self, thread: &ThreadId) -> Result<Vec<QueuedMessage>, StorageError>"
       # In `position` order; none for a removed thread.
@@ -861,48 +727,27 @@ shared_in_transaction:
   remove_thread: Private store command composing thread removal with its declared owners.
   replayed_queue: Private store replay lookup before any queue mutation.
   standards_for_invocation_in: "Turns composes Operations, Harness, Threads, Projects and Standards reads in one snapshot."
-  record_usage_in: >
-    Every terminal transition of a started turn, recovery's included, records one row inside its own
-    transaction, through Usage::record_in for AYLUL and Usage::record_project_turn_in for a project's
-    session. The kind of session is the thread's (executor, designer or planner), since the invocation's
-    role says Planner for an executor too.
+  record_usage_in: Terminal transitions read the invocation snapshot and record it through Usage::record_in inside their own transaction.
   take_queued_in: "The start of a waiting message (§20.3) and Send now (§20.4): the row is removed inside the same write that commits the turn or the steered entry, so a message is sent once or not at all"
 
 
 called_by_other_services:
   subscribe_live: Events subscribes before replay without accessing the sender.
-  live_activity: Events can read the current turn's words, open calls and task list.
+  live_activity: Events can read the current turn's open calls and task list.
 
 
 obligations:
   - rule: >
       A Planner turn's project changes are known: a noted change is a
-      ProjectChange entry with its reason; a file its own calls wrote and it did
-      not note is recorded with no reason, and one a command may have written
-      with an unknown writer. Shadows starts no turn to ask: the thread's next
-      turn asks once.
+      ProjectChange entry with its reason; a change the project's watcher saw
+      during the turn and the turn did not note is recorded with no reason and
+      asked about in one Shadows notice; a turn with no change sends nothing.
     tested_by:
       - a_noted_change_is_recorded_with_its_reason
-      - a_change_with_no_reason_starts_no_turn_and_is_asked_about_once_by_the_next
-      - a_change_the_agent_explained_is_not_asked_about
-      - a_file_a_command_may_have_written_has_no_known_writer
-      - a_question_left_waiting_by_an_earlier_version_ends_without_a_turn
-      - a_turn_with_no_change_records_nothing
-  - rule: >
-      How much could go wrong with what a Planner changed itself is Shadows' to say, from the
-      files, whatever the agent called the change. A change up to `shared` is only told. A
-      guarded one is asked about once, and that question stays open until it is answered.
-      The change is already in the project's folder by then: this tells, and holds nothing back.
-    tested_by:
-      - a_removed_permission_check_waits_for_the_person_whatever_the_agent_called_it
-      - what_a_command_wrote_and_deleted_is_weighed_too
-      - a_change_of_wording_adds_no_press_and_no_turn
-  - rule: What the person changes while a Planner's turn runs is never recorded as the Planner's.
-    tested_by: [what_the_person_changes_meanwhile_is_not_the_agents]
+      - an_unnoted_shell_change_is_recorded_and_asked_about
+      - a_turn_with_no_change_sends_nothing
   - rule: An executor's notice waits on a busy Planner with its notice, under the executor's principal, and the person cannot remove it while their own messages stay removable.
     tested_by: [a_notice_waits_on_a_busy_planner_in_the_executors_name]
-  - rule: A notice that waits starts no turn, is told once with the thread's next turn whoever starts it, and is an entry of that turn; it is not counted among the messages behind a turn.
-    tested_by: [the_persons_stop_starts_no_turn_and_is_told_with_their_next_message, a_slash_command_is_sent_as_one_block]
   - rule: Permission asks and answers become ordered entries; unfinished asks end refused and Planner refusal stays unchanged.
     tested_by: [permission_asked_and_answered_become_entries, an_open_ask_is_refused_at_finish, the_planner_refusal_entry_is_unchanged]
   - rule: >
@@ -917,25 +762,16 @@ obligations:
       - a_turns_task_list_is_kept_as_a_todo_list_entry
   - rule: >
       The entries one harness event completes are written in one transaction, in
-      their order; a failed write is logged and the turn goes on. The live words are emptied
-      before the write that makes them an entry; the open calls and the list are read again
-      only after a tool call or a task list update.
+      their order; a failed write is logged and the turn goes on. Live activity is
+      read again only after a tool call or a task list update.
     tested_by: none
     note: Structural; read in `PlannerTurn::persist` and `accept`.
-  - rule: >
-      What an agent said that no entry holds yet is kept in one row of its running turn, written
-      over at most every two seconds (KEPT_WITHIN), and goes in the write that makes it an entry.
-      `recover` turns a row that a killed program left into the agent's entry, with a card
-      `{ cut_at }`. Whoever passes an entry's words on to an agent adds `ThreadEntry::cut_note`.
-    tested_by: [an_answer_cut_by_a_kill_stands_once_and_says_that_it_was_cut, a_reply_cut_by_a_restart_is_told_as_cut]
-    known_gaps:
-      - The words of the last two seconds are lost.
   - rule: Terminal usage and operation state commit together once under the existing claim and CAS.
     tested_by: [usage_ends_atomically_once]
   - rule: Cancelled or refused replies keep actual measurements; missing responses remain unknown.
     tested_by: [usage_refusal_cancel_and_missing_are_honest]
   - rule: >
-      Each invocation records the project's structure, its version and the additions
+      Each invocation records the base standards version and the additions
       id selected for the turn. Only started turns count when deciding what
       the session already received. The stage line is last after focus and
       continuation context, and accompanies Send now without changing the

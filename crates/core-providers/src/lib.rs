@@ -4,6 +4,7 @@ mod listing;
 mod model;
 mod presets;
 mod probe;
+mod relay;
 mod slug;
 mod store;
 mod validation;
@@ -12,17 +13,19 @@ pub use error::ProvidersError;
 pub use model::{Provider, ProviderInput, ProviderModel, ProviderModelInput};
 pub use presets::{PresetRegion, ProviderPreset};
 pub use probe::{ListedModel, ProviderTest, ProviderTestOutcome, SavedProviderTest, TestRefusal};
+pub use relay::{RelayAnswer, RelayRequest};
 pub use slug::SlugBase;
 
 use core_db::Tx;
 use core_db::{CommandContext, Storage};
-use core_secrets::{EnvEntry, ProviderKey, Secrets};
+use core_secrets::{EnvEntry, Secrets};
 use std::sync::Arc;
 use store::ProvidersStore;
 
 pub struct Providers {
     store: ProvidersStore,
     secrets: Arc<Secrets>,
+    relay: reqwest::Client,
 }
 
 impl Providers {
@@ -30,6 +33,7 @@ impl Providers {
         Arc::new(Self {
             store: ProvidersStore::new(storage),
             secrets,
+            relay: Self::relay_client(),
         })
     }
 
@@ -47,83 +51,15 @@ impl Providers {
         Ok(provider)
     }
 
-    /// The provider with its key in clear, both from one saved version: read apart, a save
-    /// landing between the reads would pair one version's address with another's key. For
-    /// probes and harness openings only.
-    pub async fn provider_with_key(
-        &self,
-        slug: &str,
-    ) -> Result<(Provider, Option<String>), ProvidersError> {
-        let mut snapshot = self.store.snapshot().await?;
-        let mut provider = ProvidersStore::get_in(&mut snapshot, slug).await?;
-        let key = self
-            .secrets
-            .resolve_provider_key_in(&mut snapshot, slug)
-            .await?;
-        provider.key_set = key.is_some();
-        Ok((provider, key))
-    }
-
-    /// Creates a provider, with its key when one is given, in one write.
     pub async fn create_provider(
         &self,
         command_id: String,
         input: ProviderInput,
-        api_key: Option<String>,
     ) -> Result<Provider, ProvidersError> {
         let input = self.validated(input)?;
-        let key = self.checked_key(api_key)?;
-        let command = Self::save_command(
-            command_id,
-            "provider.create",
-            serde_json::json!(input),
-            key.as_ref(),
-        );
-        let secrets = self.secrets.clone();
-        let slug = self
-            .store
-            .write(move |conn| {
-                Box::pin(async move {
-                    if let Some(slug) = ProvidersStore::replayed_in(conn, &command).await? {
-                        return Ok(slug);
-                    }
-                    let slug = ProvidersStore::insert_in(conn, &input).await?;
-                    if let Some(key) = &key {
-                        secrets.put_provider_key_in(conn, &slug, key).await?;
-                    }
-                    ProvidersStore::record_in(conn, &command, &slug).await?;
-                    Ok(slug)
-                })
-            })
-            .await?;
+        let command = CommandContext::user(command_id, "provider.create", serde_json::json!(input));
+        let slug = self.store.create(command, input).await?;
         self.provider(&slug).await
-    }
-
-    /// The key a save carries, checked before its write; `None` when it carries none.
-    pub fn checked_key(
-        &self,
-        api_key: Option<String>,
-    ) -> Result<Option<ProviderKey>, ProvidersError> {
-        let Some(value) = api_key else {
-            return Ok(None);
-        };
-        Self::validate_key(&value)?;
-        Ok(Some(self.secrets.provider_key(value)?))
-    }
-
-    /// The command of one configuration save. A key enters its fingerprint only as the keyed
-    /// one, and only when given: a save without a key replays one recorded before saves
-    /// carried any.
-    pub fn save_command(
-        command_id: String,
-        kind: &str,
-        mut request: serde_json::Value,
-        key: Option<&ProviderKey>,
-    ) -> CommandContext {
-        if let Some(key) = key {
-            request["api_key_mac"] = key.value_mac().into();
-        }
-        CommandContext::user(command_id, kind, request)
     }
 
     /// Stores the provider's key after checking the provider exists, in one write.
@@ -133,7 +69,6 @@ impl Providers {
         slug: &str,
         value: &str,
     ) -> Result<EnvEntry, ProvidersError> {
-        Self::validate_key(value)?;
         let write = self.secrets.provider_key_write(command_id, slug, value)?;
         let slug = slug.to_owned();
         self.store
@@ -171,31 +106,14 @@ impl Providers {
         ProvidersStore::models_in(conn, slug).await
     }
 
-    /// Replaces a known provider's configuration, and its key when one is given, inside the
-    /// caller's write. The caller validated `input` through `validated` and checked who uses
-    /// the provider.
-    ///
-    /// A stored key belongs to the address it was saved for. A new address without a new key
-    /// is refused while one is stored: keeping it would send it to the new address, and only
-    /// the person removes a key.
+    /// Replaces a known provider's configuration inside the caller's write. The caller
+    /// validated `input` through `validated` and checked who uses the provider.
     pub async fn update_in(
-        &self,
         conn: &mut Tx,
         slug: &str,
         input: &ProviderInput,
-        key: Option<&ProviderKey>,
     ) -> Result<(), ProvidersError> {
-        let saved = ProvidersStore::get_in(conn, slug).await?;
-        let moved = input.base_url.as_ref() != Some(&saved.base_url);
-        if let Some(key) = key {
-            self.secrets.put_provider_key_in(conn, slug, key).await?;
-        } else if moved && Secrets::provider_key_set_in(conn, slug).await? {
-            return Err(validation::invalid(
-                "api_key",
-                "The saved key belongs to the saved address. Enter a key for this address, or \
-                    remove the saved key first.",
-            ));
-        }
+        ProvidersStore::models_in(conn, slug).await?;
         ProvidersStore::upsert_in(conn, slug, input).await
     }
 

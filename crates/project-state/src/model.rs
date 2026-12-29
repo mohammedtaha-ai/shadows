@@ -4,7 +4,7 @@ use code_record::{BuildState, ElementState};
 use core_design::{DesignElement, ElementKind, OutcomeId, PartId, Stage};
 use core_plans::{PlanId, WorkflowId};
 use core_projects::ProjectId;
-use core_runs::{AttemptState, TaskProgress};
+use core_runs::AttemptState;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -48,8 +48,6 @@ pub struct ProjectStateView {
 pub struct OutcomeProgress {
     pub outcome_id: OutcomeId,
     pub title: String,
-    /// The Active plans that serve it, in the plans' list order.
-    pub plans: Vec<PlanId>,
     pub tasks: TaskCounts,
 }
 
@@ -121,23 +119,6 @@ pub struct TaskCounts {
     pub not_started: u32,
 }
 
-impl TaskCounts {
-    pub(crate) fn of<'a>(progress: impl Iterator<Item = &'a TaskProgress>) -> Self {
-        let mut tasks = Self::default();
-        for task in progress {
-            tasks.total += 1;
-            if task.done {
-                tasks.done += 1;
-            } else if task.state.is_some() {
-                tasks.started += 1;
-            } else {
-                tasks.not_started += 1;
-            }
-        }
-        tasks
-    }
-}
-
 /// A part's elements by state; removed ones are left out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, ToSchema)]
 pub struct StateCounts {
@@ -176,8 +157,6 @@ pub struct PlanTasks {
     pub title: String,
     pub workflow_id: WorkflowId,
     pub version: i64,
-    /// Every task of the version, not only those listed here.
-    pub counts: TaskCounts,
     pub tasks: Vec<TaskLine>,
 }
 

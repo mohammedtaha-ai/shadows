@@ -21,19 +21,6 @@ pub(crate) struct MessageRecord {
 }
 
 impl MessageRecord {
-    /// Why a question that still waited has no reply: the person stopped the agent it was for.
-    pub const NOT_DELIVERED: &str = "not delivered, the person stopped the task";
-    /// Why a question that was asked has none: they stopped the agent as it answered.
-    pub const UNFINISHED: &str = "the person stopped the agent before it answered";
-
-    /// Whether the person's own Stop left it without a reply.
-    pub fn stopped_by_person(&self) -> bool {
-        matches!(
-            self.reason.as_deref(),
-            Some(Self::NOT_DELIVERED | Self::UNFINISHED)
-        )
-    }
-
     pub fn view(&self) -> Result<AgentMessage, RunsError> {
         Ok(AgentMessage {
             id: AgentMessageId::from_recorded(self.id.clone()),
@@ -208,43 +195,6 @@ impl RunsStore {
                     .execute(&mut *tx)
                     .await?;
                     Ok(())
-                })
-            })
-            .await
-    }
-
-    /// Ends each question that waits on `thread` and was asked by `until` with the reason that
-    /// it was not delivered, and answers them in the order they were asked.
-    pub async fn refuse_waiting(
-        &self,
-        thread: &ThreadId,
-        until: &str,
-    ) -> Result<Vec<String>, RunsError> {
-        let (thread, until) = (thread.to_string(), until.to_string());
-        self.storage
-            .write_txn_as(move |tx| {
-                Box::pin(async move {
-                    let ids: Vec<String> = sqlx::query_scalar(
-                        "SELECT id FROM run_agent_messages
-                         WHERE thread_id=? AND state='waiting' AND created_at<=?
-                         ORDER BY ordinal",
-                    )
-                    .bind(&thread)
-                    .bind(&until)
-                    .fetch_all(&mut *tx)
-                    .await?;
-                    for id in &ids {
-                        sqlx::query(
-                            "UPDATE run_agent_messages SET state='failed',reason=?,answered_at=?
-                             WHERE id=?",
-                        )
-                        .bind(MessageRecord::NOT_DELIVERED)
-                        .bind(Storage::now())
-                        .bind(id)
-                        .execute(&mut *tx)
-                        .await?;
-                    }
-                    Ok(ids)
                 })
             })
             .await

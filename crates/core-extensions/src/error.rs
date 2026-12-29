@@ -4,11 +4,12 @@ use core_db::StorageError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ExtensionsError {
-    /// A request refused in words of its own: a native change, or an item's trial.
     #[error("{0}")]
     InvalidNative(String),
-    #[error("Extension information changed. Refresh and review it again.")]
+    #[error("Native extension information changed. Refresh and review it again.")]
     NativeConflict,
+    #[error("the list changed since this page was read; start over")]
+    ListingMoved,
     #[error("extension not found")]
     NotFound,
     #[error("extension name is already in use")]

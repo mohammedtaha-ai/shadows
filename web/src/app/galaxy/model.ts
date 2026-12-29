@@ -1,12 +1,39 @@
-// One job: the graph's lookups — who holds whom, what links to what, and what a search or a filter keeps.
+// One job: the graph's lookups — who holds whom, what links to what, and how each
+// state and kind reads to a person.
 
-import type { Galaxy, GalaxyLink, GalaxyNode, GalaxyState } from '@/api/galaxy'
+import { tr } from '@/i18n'
+import type { Galaxy, GalaxyLink, GalaxyLinkKind, GalaxyNode, GalaxyState } from '@/api/galaxy'
 
 /** The project itself, at the centre; the daemon sends no node for it. */
 export const CORE_ID = 'project'
 
-/** Every state, the most urgent first. */
-export const STATES: readonly GalaxyState[] = ['running', 'waiting', 'gap', 'ready', 'approved', 'draft', 'idea', 'done']
+export const STATES: { id: GalaxyState; label: string }[] = [
+  { id: 'running', label: tr('galaxy.running') },
+  { id: 'waiting', label: tr('galaxy.waiting') },
+  { id: 'gap', label: tr('galaxy.gap') },
+  { id: 'ready', label: tr('galaxy.ready') },
+  { id: 'approved', label: tr('galaxy.approved') },
+  { id: 'draft', label: tr('galaxy.draft') },
+  { id: 'idea', label: tr('galaxy.idea') },
+  { id: 'done', label: tr('galaxy.done') },
+]
+
+const KIND_LABELS: Record<string, string> = {
+  project: tr('galaxy.project'), part: tr('galaxy.part'), outcome: tr('galaxy.feature'), plan: tr('galaxy.plan2'), task: tr('galaxy.task'), screen: tr('galaxy.screen'), table: tr('galaxy.table'),
+  flow: tr('galaxy.flow'), technology: tr('galaxy.technology'),
+}
+
+export const stateLabel = (state: GalaxyState) => STATES.find(s => s.id === state)?.label ?? state
+export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1)
+
+/** A link read from its start, and from its end. */
+export const LINK_WORDS: Record<GalaxyLinkKind, [string, string]> = {
+  needs: [tr('galaxy.needs'), tr('galaxy.neededBy')],
+  serves: [tr('galaxy.serves'), tr('galaxy.servedBy')],
+  leads_to: [tr('galaxy.leadsTo'), tr('galaxy.reachedFrom')],
+  references: [tr('galaxy.references'), tr('galaxy.referencedBy')],
+  builds: [tr('galaxy.builds'), tr('galaxy.builtBy')],
+}
 
 export type Model = {
   core: GalaxyNode
@@ -49,7 +76,7 @@ export function buildModel(galaxy: Galaxy): Model {
 function overall(nodes: GalaxyNode[]): GalaxyState {
   const present = new Set(nodes.map(n => n.state))
   if (present.size === 0) return 'idea'
-  return STATES.find(state => present.has(state)) ?? 'idea'
+  return STATES.find(s => present.has(s.id))?.id ?? 'idea'
 }
 
 /** From the project down to `id`, both included. */
@@ -91,4 +118,11 @@ export function search(model: Model, query: string, limit = 8): GalaxyNode[] {
     if (starts.length >= limit) break
   }
   return [...starts, ...holds].slice(0, limit)
+}
+
+/** The node whose inside shows `id`: a part itself, what an item orbits, a task's plan's part. */
+export function holderOf(model: Model, id: string): string {
+  const path = pathTo(model, id)
+  for (let i = path.length - 1; i >= 0; i--) if (path[i]!.kind === 'part') return path[i]!.id
+  return CORE_ID
 }

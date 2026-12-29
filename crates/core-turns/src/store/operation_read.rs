@@ -35,7 +35,6 @@ fn into_operation(
     invocation: Option<InvocationView>,
 ) -> Operation {
     Operation {
-        stop_cause: r.stop_cause(),
         id: r.id,
         kind: r.kind,
         status_kind: r.status_kind,

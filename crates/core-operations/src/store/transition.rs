@@ -76,9 +76,7 @@ impl Transition {
 }
 
 impl Transition {
-    /// What a page of the thread's project shows of its turns: one began, one ended.
-    const SEEN_BY_THE_PROJECT: [&'static str; 5] = [
-        "OperationCreated",
+    const ENDS: [&'static str; 4] = [
         "OperationCompleted",
         "OperationFailed",
         "OperationCancelled",
@@ -96,7 +94,8 @@ impl Transition {
         event.operation_id = Some(op_id.as_str().to_owned());
         if let Some(thread) = &before.thread {
             event.thread_id = Some(thread.as_str().to_owned());
-            if Self::SEEN_BY_THE_PROJECT.contains(&event.kind.as_str()) {
+            // A turn's end changes its thread's row in the project's thread list.
+            if Self::ENDS.contains(&event.kind.as_str()) {
                 match Threads::project_in(conn, thread).await {
                     Ok(project) => event.project_id = Some(project.as_str().to_owned()),
                     Err(StorageError::NotFound(_)) => {}

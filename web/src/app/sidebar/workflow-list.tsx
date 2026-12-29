@@ -1,90 +1,50 @@
-// One job: a project's plans in the sidebar, the archived ones folded away.
-
-import { cn } from 'cn'
+// One job: a project's plans by name, under the Plan pages.
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, Workflow } from 'lucide-react'
-import { useState } from 'react'
+import { FileCheck2, FilePen } from 'lucide-react'
 import type { PlanListing } from '@/api/workflows'
 import { plansQuery } from '@/api/workflows'
-import { ReadLine } from '@/app/read-line'
+import { useProjectEvents } from '@/stream'
+import { ErrorLine } from '../error-line'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { useMessages } from '@/i18n'
-import { sidebarMessages } from './messages'
-import { listRow } from './row-style'
+import { stateLabel } from '@/app/workflows/plan-state'
+import { NavFold } from './nav-item'
+import { navIcon, navRow } from './nav-row'
 
 export function WorkflowList({ projectId, selected }: { projectId: string; selected?: string }) {
-  const t = useMessages(sidebarMessages)
-  const list = useQuery(plansQuery(projectId, true))
-  const { data: plans, isPending } = list
-  const [showArchived, setShowArchived] = useState(false)
-
+  useProjectEvents(projectId)
+  const { data: plans, error, isPending } = useQuery(plansQuery(projectId, true))
   const activePlans = plans?.filter((p) => p.plan_state === 'Active') ?? []
   const archivedPlans = plans?.filter((p) => p.plan_state === 'Archived') ?? []
+  const rows = (list: PlanListing[]) => <ul className="space-y-px">
+    {list.map(plan => <PlanRow key={plan.id} plan={plan} projectId={projectId} selected={plan.id === selected} />)}
+  </ul>
 
   return (
-    <div className="space-y-0.5">
-      <p className="px-2.5 pt-1.5 pb-0.5 text-xs text-muted-foreground">{t('workflows')}</p>
-      <ReadLine read={list} narrow className="px-2.5 py-1" />
-      {isPending && <SkeletonContent label={t('loadFlows')} className="px-2.5" />}
+    <div className="mt-1 border-t border-sidebar-border/60 pt-1">
+      {error !== null && <div className="px-2 py-1"><ErrorLine error={error} /></div>}
+      {isPending && <SkeletonContent label={tr('shell.loadingPlans')} className="px-2" />}
       {plans !== undefined && plans.length === 0 && (
-        <p className="px-2.5 py-1 text-xs text-faint-foreground">
-          {t('noPlans')}
-        </p>
+        <p className="px-2 py-1 text-xs text-faint-foreground">{tr('shell.noPlansYetAskThePlannerFor')}</p>
       )}
-      <ul className="space-y-0.5">
-        {activePlans.map((plan) => (
-          <PlanRow key={plan.id} plan={plan} projectId={projectId} selected={selected} />
-        ))}
-      </ul>
-      {archivedPlans.length > 0 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setShowArchived((v) => !v)}
-            aria-expanded={showArchived}
-            className={cn(listRow(false), 'text-xs text-muted-foreground')}
-          >
-            <span>{t('archived', { count: archivedPlans.length })}</span>
-            <ChevronRight aria-hidden className={cn('size-3 transition-transform duration-150 motion-reduce:transition-none', showArchived ? 'rotate-90' : 'rtl:-scale-x-100')} />
-          </button>
-          {showArchived && (
-            <ul className="space-y-0.5">
-              {archivedPlans.map((plan) => (
-                <PlanRow key={plan.id} plan={plan} projectId={projectId} selected={selected} />
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+      {rows(activePlans)}
+      {archivedPlans.length > 0 && <NavFold quiet label={tr('shell.archivedPlans')} count={archivedPlans.length} open={archivedPlans.some(plan => plan.id === selected)}>
+        {rows(archivedPlans)}
+      </NavFold>}
     </div>
   )
 }
 
-function PlanRow({
-  plan,
-  projectId,
-  selected,
-}: {
-  plan: PlanListing
-  projectId: string
-  selected?: string
-}) {
-  const t = useMessages(sidebarMessages)
-  const isSelected = plan.id === selected
+function PlanRow({ plan, projectId, selected }: { plan: PlanListing; projectId: string; selected: boolean }) {
+  const Icon = plan.state === 'Frozen' ? FileCheck2 : FilePen
   return (
     <li>
-      <Link
-        to="/projects/$projectId/workflows/$workflowId"
-        params={{ projectId, workflowId: plan.id }}
-        aria-current={isSelected ? 'page' : undefined}
-        className={listRow(isSelected)}
-      >
-        <Workflow className="size-4 text-muted-foreground" aria-hidden />
-        <span dir="auto" className="min-w-0 truncate">
-          {plan.title}
-        </span>
-        <span className="ms-auto shrink-0 text-2xs text-muted-foreground">{t(plan.state === 'Frozen' ? 'approved' : 'draft', { version: plan.version })}</span>
+      <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.id }} title={`${plan.title} · ${stateLabel(plan)}`}
+        aria-current={selected ? 'page' : undefined} className={navRow(selected)}>
+        <Icon className={navIcon} aria-hidden />
+        <span dir="auto" className="min-w-0 flex-1 truncate text-lead">{plan.title}</span>
+        <span className="shrink-0 text-2xs text-faint-foreground">{stateLabel(plan)}</span>
       </Link>
     </li>
   )

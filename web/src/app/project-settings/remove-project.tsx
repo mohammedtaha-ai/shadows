@@ -3,6 +3,7 @@
 // again, and a conversation started elsewhere in the meantime comes back as
 // `PROJECT_HAS_THREADS`, shown in the dialog.
 
+import { Rich, tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
@@ -15,16 +16,9 @@ import { saveRemovedProjectAnswer } from '@/api/projects'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
-import { ErrorLine } from '../error-line'
-import { forgetEdits } from '../kept-edits'
-import { forgetProject } from '../kept-words'
-import { useMessages } from '@/i18n'
-import { projectSettingsMessages } from './messages'
 
 export function RemoveProject({ project }: { project: Project }) {
-  const t = useMessages(projectSettingsMessages)
-  const talks = useQuery(threadsQuery(project.id))
-  const threads = talks.data
+  const threads = useQuery(threadsQuery(project.id)).data
   const [open, setOpen] = useState(false)
   // The removal last sent and not answered. Kept here, not in the dialog,
   // which unmounts when closed: reopening after a lost answer is a retry of
@@ -40,14 +34,12 @@ export function RemoveProject({ project }: { project: Project }) {
     <section className="space-y-3 rounded-md border border-destructive-border p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-sm font-medium text-destructive-foreground">{t('removeProject')}</h2>
+          <h2 className="text-sm font-medium text-destructive-foreground">{tr('projectSettings.removeProject')}</h2>
           <p className="text-xs text-muted-foreground">
             {count !== undefined && count > 0
-              ? t(count === 1 ? 'hasOne' : count === 2 ? 'hasTwo' : count % 100 >= 3 && count % 100 <= 10 ? 'hasFew' : 'hasMany', { count })
-              : t('removeHint')}
+              ? tr('projectSettings.thisProjectHasConversationsDeleteThemFrom', { count })
+              : tr('projectSettings.hideThisProjectFromShadowsItsFolder')}
           </p>
-          {/* Why Remove stays off while the conversations are not known. */}
-          {talks.error !== null && <ErrorLine error={talks.error} onRetry={() => void talks.refetch()} />}
         </div>
         <Button
           size="sm"
@@ -57,7 +49,7 @@ export function RemoveProject({ project }: { project: Project }) {
           disabled={count !== 0}
         >
           <Trash2 />
-          {t('remove')}
+          {tr('projectSettings.remove')}
         </Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -82,7 +74,6 @@ function ConfirmRemove({
   settled: () => void
 }) {
   const queryClient = useQueryClient()
-  const t = useMessages(projectSettingsMessages)
   const navigate = useNavigate()
 
   const remove = useMutation({
@@ -91,8 +82,6 @@ function ConfirmRemove({
       settled()
       // Home first, so nothing on screen asks after the project any more.
       await navigate({ to: '/' })
-      forgetProject(project.id)
-      forgetEdits(project.id)
       await saveRemovedProjectAnswer(queryClient, project.id)
       void queryClient.invalidateQueries({ queryKey: projectsQuery.queryKey })
     },
@@ -107,11 +96,11 @@ function ConfirmRemove({
 
   return (
     <ConfirmPanel
-      question={<>{t('removeQuestionBefore')}<span dir="auto">{project.name}</span>{t('removeQuestionAfter')}</>}
+      question={<><Rich text="projectSettings.remove2" values={{ project: project.name }} parts={{ span: <span dir="auto" /> }} /></>}
       description={<>
-        {t('removeDescBefore')}<code className="font-mono" dir="ltr">{project.slug}</code>{t('removeDescAfter')}
+        <Rich text="projectSettings.theProjectIsHiddenFromShadowsAnd" values={{ slug: project.slug }} parts={{ code: <code className="font-mono" /> }} />
       </>}
-      error={remove.error} confirmLabel={t('removeProject')} pending={remove.isPending} pendingLabel={t('removing')}
+      error={remove.error} confirmLabel={tr('projectSettings.removeProject')} pending={remove.isPending} pendingLabel={tr('projectSettings.removing')}
       onConfirm={confirm} presentation={{ kind: 'dialog', className: 'grid gap-4' }}
     />
   )

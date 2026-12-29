@@ -41,15 +41,6 @@ pub enum TurnsError {
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
-/// The folder of a conversation's own work: what it refuses, its agent tells the person.
-impl From<core_workspaces::WorkspacesError> for TurnsError {
-    fn from(error: core_workspaces::WorkspacesError) -> Self {
-        match error {
-            core_workspaces::WorkspacesError::Storage(error) => error.into(),
-            other => Self::InvalidCommand(other.to_string()),
-        }
-    }
-}
 impl From<sqlx::Error> for TurnsError {
     fn from(error: sqlx::Error) -> Self {
         StorageError::from(error).into()

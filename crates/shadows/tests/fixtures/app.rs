@@ -122,19 +122,7 @@ pub async fn test_app_on(
     mcp_url: &str,
     adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
 ) -> App {
-    // Live projects must not contain daemon data or the isolated worktrees
-    // created beside the database. Keep the two lifetimes independent.
-    let data = tempfile::tempdir().unwrap();
-    assemble_at(
-        (dir, data.path()),
-        config,
-        mcp_url,
-        true,
-        adapter,
-        Default::default(),
-    )
-    .await
-    .owning(data)
+    assemble_on(dir, config, mcp_url, true, adapter).await
 }
 
 async fn assemble(dir: &Path, config: SessionsConfig, mcp_url: &str, roadmap: bool) -> App {
@@ -171,18 +159,7 @@ pub(super) async fn assemble_profiles(
     adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
     profiles: shadows_core::NativeProfiles,
 ) -> App {
-    assemble_at((dir, dir), config, mcp_url, roadmap, adapter, profiles).await
-}
-
-async fn assemble_at(
-    (dir, data): (&Path, &Path),
-    config: SessionsConfig,
-    mcp_url: &str,
-    roadmap: bool,
-    adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
-    profiles: shadows_core::NativeProfiles,
-) -> App {
-    let db = data.join("s.sqlite3");
+    let db = dir.join("s.sqlite3");
     let storage = Arc::new(Storage::open(&db).await.unwrap());
     let (runtime, _report) = shadows_core::AppCore::runtime_for_tests(storage.clone())
         .await
@@ -272,34 +249,6 @@ async fn assemble_at(
     }
 }
 
-/// Moves the project into a repository of its own beside Shadows' data, as a person's is, with
-/// one commit in it. For an app that has opened nothing of the project yet.
-pub async fn repository_beside_the_data(app: &App) {
-    let project = app.core.projects().get(&app.project).await.unwrap();
-    let root = Path::new(&project.directory.unwrap()).join("project");
-    std::fs::create_dir(&root).unwrap();
-    for args in [
-        &["init", "-q"][..],
-        &["config", "user.email", "person@example.invalid"],
-        &["config", "user.name", "Person"],
-        &["config", "core.autocrlf", "false"],
-        &["commit", "-q", "--allow-empty", "-m", "start"],
-    ] {
-        let out = std::process::Command::new("git")
-            .current_dir(&root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git {args:?}: {out:?}");
-    }
-    sqlx::query("UPDATE project SET directory=? WHERE id=?")
-        .bind(root.to_str().unwrap())
-        .bind(app.project.as_str())
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-}
-
 /// Stops the daemon as `serve` does on a signal, so the directory can be
 /// opened again by `test_app_at`.
 pub async fn shut_down_app(app: App) {
@@ -337,18 +286,6 @@ pub async fn post(app: &App, path: &str, body: Value) -> (u16, Value) {
 
 pub async fn patch(app: &App, path: &str, body: Value) -> (u16, Value) {
     call(app, "PATCH", path, Some(body)).await
-}
-
-/// The person accepts what the settings above the project's folder would start: a test's folder
-/// stands inside a repository that has a `.mcp.json` of its own.
-pub async fn accept_repository_settings(app: &App) {
-    let path = format!("/api/projects/{}/repository-settings", app.project);
-    let found: Value = get_json(app, &path).await;
-    let body = json!({ "command_id": fresh_command(), "digest": found["digest"] });
-    let (status, now) = call(app, "PUT", &path, Some(body)).await;
-    assert_eq!(status, 200, "{now}");
-    assert_eq!(now["digest"], found["digest"]);
-    assert_eq!(now["accepted"], !now["digest"].is_null());
 }
 
 pub async fn get_json<T: DeserializeOwned>(app: &App, path: &str) -> T {

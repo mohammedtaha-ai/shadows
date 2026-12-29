@@ -15,6 +15,20 @@ impl DesignStore {
     }
 }
 impl crate::Design {
+    /// The approved revisions of the project's map and roadmap; 0 where none was approved.
+    pub async fn approved_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<(i64, i64), StorageError> {
+        let row: Option<(i64, i64)> = sqlx::query_as(
+            "SELECT map_revision, roadmap_revision FROM design_workspace WHERE project_id=?",
+        )
+        .bind(project.as_str())
+        .fetch_optional(conn)
+        .await?;
+        Ok(row.unwrap_or_default())
+    }
+
     pub async fn stage_view_in(
         tx: &mut sqlx::SqliteConnection,
         project: &ProjectId,
@@ -46,7 +60,11 @@ impl crate::Design {
             .collect();
         let effective = Standards::effective_in(tx, project).await?;
         let waived = super::map_versions::MapVersionsRows::waived(tx, project).await?;
-        let required = effective.required_parts(&waived);
+        let required: Vec<_> = effective
+            .mandatory_parts()
+            .into_iter()
+            .filter(|k| !waived.iter().any(|w| w == k))
+            .collect();
         let mut stage = stage::StageRules::compute(&vision, &kinds, &required);
         let map: Option<i64> =
             sqlx::query_scalar("SELECT map_revision FROM design_workspace WHERE project_id=?")

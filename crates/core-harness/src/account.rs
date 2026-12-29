@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use shadows_agent::connection::ManagedConnection;
-use shadows_agent::{AccountKey, CliAccount, acp::PermissionPolicy, policy};
+use shadows_agent::{AccountKey, acp::PermissionPolicy, policy};
 
 use super::sessions::{LeaseError, OpenError, OpenSession, Sessions};
 use crate::{Harness, HarnessError};
@@ -20,34 +20,15 @@ impl Harness {
     /// `None` when it has no stable account or did not say. It writes nothing, since a GET
     /// asks it: the account last seen is the one a session last opened or ran a turn on.
     pub async fn current_account(&self, kind: &str) -> Option<AccountKey> {
-        self.cli_account(kind).await.key
-    }
-
-    /// What `kind` says of its sign-in, within the same bound; nothing for a harness with none.
-    pub(super) async fn cli_account(&self, kind: &str) -> CliAccount {
         if ![policy::CLAUDE_CODE, policy::CODEX].contains(&kind) {
-            return CliAccount::default();
+            return None;
         }
-        self.sessions.cli_account(kind).await
+        self.sessions.signed_in(kind).await
     }
 
     /// Signs `kind` in to `account` as a person does in a terminal.
     #[cfg(feature = "test-support")]
     pub fn sign_in_for_test(&self, kind: &str, account: Option<AccountKey>) {
-        let stored = account.is_some().then_some(true);
-        let key = account;
-        self.cli_says_for_test(
-            kind,
-            CliAccount {
-                stored,
-                how: None,
-                key,
-            },
-        );
-    }
-
-    #[cfg(feature = "test-support")]
-    pub fn cli_says_for_test(&self, kind: &str, account: CliAccount) {
         let mut signed_in = self.sessions.signed_in.lock().unwrap();
         signed_in.insert(kind.into(), account);
     }
@@ -55,16 +36,12 @@ impl Harness {
 
 impl Sessions {
     #[cfg(feature = "test-support")]
-    fn test_account(&self, kind: &str) -> Option<CliAccount> {
+    fn test_account(&self, kind: &str) -> Option<Option<AccountKey>> {
         self.signed_in.lock().unwrap().get(kind).cloned()
     }
 
-    pub(super) async fn signed_in(&self, kind: &str) -> Option<AccountKey> {
-        self.cli_account(kind).await.key
-    }
-
     /// Asks the CLI on a process of its own.
-    async fn cli_account(&self, kind: &str) -> CliAccount {
+    pub(super) async fn signed_in(&self, kind: &str) -> Option<AccountKey> {
         #[cfg(feature = "test-support")]
         if let Some(account) = self.test_account(kind) {
             return account;
@@ -75,16 +52,15 @@ impl Sessions {
                 _ => self.adapter.account().await,
             }
         };
-        let answered = tokio::time::timeout(ACCOUNT_BOUND, asked)
+        tokio::time::timeout(ACCOUNT_BOUND, asked)
             .await
             .unwrap_or_else(|_| {
                 tracing::warn!(kind, "harness.account_timeout");
                 None
-            });
-        answered.unwrap_or_default()
+            })
     }
 
-    async fn codex_account(&self) -> Option<CliAccount> {
+    async fn codex_account(&self) -> Option<AccountKey> {
         let checked = self.codex_checked().await.ok()?;
         let spec = self
             .config
@@ -118,10 +94,12 @@ impl Sessions {
         };
         #[cfg(feature = "test-support")]
         if let Some(account) = self.test_account(policy::CODEX) {
-            return account.key;
+            return account;
         }
-        let answered = tokio::time::timeout(ACCOUNT_BOUND, connection.account()).await;
-        answered.ok().flatten().and_then(|account| account.key)
+        tokio::time::timeout(ACCOUNT_BOUND, connection.account())
+            .await
+            .ok()
+            .flatten()
     }
 
     /// Keeps the account `kind` was last seen signed in to; the empty key is unknown.
@@ -130,6 +108,54 @@ impl Sessions {
         if let Err(error) = store.see_account(kind, account).await {
             tracing::error!(%error, kind, "harness.account_not_kept");
         }
+    }
+
+    /// The thread's session where `model` runs: the one `usual` opens, unless the model is of
+    /// another service, or the one the thread was on does not open any more.
+    pub(super) async fn reach(
+        &self,
+        thread: &ThreadId,
+        harness: &str,
+        model: &str,
+        has_images: bool,
+        usual: impl Future<Output = Result<OpenSession, OpenError>>,
+    ) -> Result<OpenSession, HarnessError> {
+        if harness != policy::CLAUDE_CODE {
+            return Ok(usual.await?);
+        }
+        if crate::split_provider_model(model).is_none() {
+            match usual.await.map_err(HarnessError::from) {
+                Ok(opened) if opened.runs(model) => return Ok(opened),
+                Ok(_) | Err(HarnessError::SettingNotOffered { .. }) => {}
+                Err(HarnessError::AylulKeyMissing(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        self.open_on(thread, model, has_images).await
+    }
+
+    /// Opens the thread's session where `model` runs, replacing an idle one elsewhere. When it
+    /// does not open, the thread stays where it was.
+    pub(super) async fn open_on(
+        &self,
+        thread: &ThreadId,
+        model: &str,
+        has_images: bool,
+    ) -> Result<OpenSession, HarnessError> {
+        let before = self.pick(thread, model);
+        let opened = match self.open_with_images(thread, has_images).await {
+            Ok(opened) => opened,
+            Err(error) => {
+                self.unpick(thread, before);
+                return Err(error.into());
+            }
+        };
+        if !opened.runs(model) {
+            // A turn or a waiting question holds the session that would be replaced.
+            self.unpick(thread, before);
+            return Err(HarnessError::ThreadBusy);
+        }
+        Ok(opened)
     }
 
     /// Opens the thread's session for a turn. One already open under another known

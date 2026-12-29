@@ -91,6 +91,32 @@ async fn fork_copies_entries_keeps_their_operation_and_leaves_the_source_alone()
         .unwrap();
 }
 
+/// Words said on a call are written by no turn: a conversation that ends with them forks like
+/// any other, and a call names a conversation nobody has written in.
+#[tokio::test]
+async fn a_conversation_that_ends_with_a_call_forks_and_a_call_names_a_new_one() {
+    let app = test_app().await;
+    let words = |id: &str| json!({ "command_id": id, "by": "person", "text": "Fix the login" });
+    let new = app::create_thread(&app, json!({ "command_id": "new", "title": "x" })).await;
+    let path = format!("/api/threads/{}/spoken", new["id"].as_str().unwrap());
+    assert_eq!(post(&app, &path, words("s1")).await.0, 204);
+    let listed: Vec<Value> =
+        get_json(&app, &format!("/api/projects/{}/threads", app.project)).await;
+    assert!(listed.iter().any(|t| t["title"] == "Fix the login"));
+
+    start_and_finish(&app, "hello", default_settings()).await;
+    let path = format!("/api/threads/{}/spoken", app.thread);
+    assert_eq!(post(&app, &path, words("s2")).await.0, 204);
+    let fork = fork_last(&app).await;
+    let copied = entries_json(&app, fork["id"].as_str().unwrap()).await;
+    assert_eq!(copied.last().unwrap()["kind"], "Spoken");
+
+    app.core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
 /// A subagent card is its own kind with its card in a column; a fork
 /// copies both.
 #[tokio::test]
@@ -128,17 +154,6 @@ async fn a_fork_keeps_a_subagent_entry_and_its_card() {
 #[tokio::test]
 async fn the_forks_first_opening_forks_the_source_session() {
     let app = test_app().await;
-    // The source works in a folder of its own: its session is found only from there.
-    let own = tempfile::tempdir().unwrap();
-    let (thread, folder) = (app.thread.clone(), own.path().to_path_buf());
-    app.storage
-        .write_txn(move |conn| {
-            Box::pin(
-                async move { shadows_core::Threads::set_folder_in(conn, &thread, &folder).await },
-            )
-        })
-        .await
-        .unwrap();
     start_and_finish(&app, "hello", default_settings()).await;
     let src_session = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
@@ -152,14 +167,14 @@ async fn the_forks_first_opening_forks_the_source_session() {
     let r: Value = serde_json::from_str(&last_agent_entry_on(&app, fork_id).await.body).unwrap();
     assert_eq!(r["how"], "fork");
     assert_eq!(r["session"], format!("fork-of-{src_session}"));
-    let context = shadows_core::Threads::turn_context_for_test(
+    let recorded = shadows_core::Threads::turn_context_for_test(
         &app.storage,
         &ThreadId::from_literal(fork_id),
     )
     .await
+    .unwrap()
+    .harness_session_id
     .unwrap();
-    assert_eq!(context.folder.as_deref(), Some(own.path()));
-    let recorded = context.harness_session_id.unwrap();
     assert_eq!(recorded, format!("fork-of-{src_session}"));
     let again = start_and_finish(&app, "report", default_settings()).await;
     assert_eq!(again.status_kind, "Completed", "the source runs on");

@@ -12,13 +12,7 @@ export interface TurnSummary {
   /** One per notice the turn received, in order. */
   notices: readonly BoxNotice[]
   tools: number
-  /** What the person answered in it; absent where nothing was asked. */
-  answered?: { allowed: number; refused: number }
 }
-
-/** Whether an answered permission said no. */
-export const saidNo = (entry: ThreadEntry): boolean =>
-  typeof entry.card?.kind === 'string' && entry.card.kind.startsWith('reject')
 
 export type Block =
   | { kind: 'row'; row: Row }
@@ -38,12 +32,7 @@ function roleOf(row: Row): Role {
   if (row.kind === 'tools') return 'item'
   if (row.kind === 'text') return 'text'
   const { entry } = row
-  if (entry.kind === 'UserMessage') {
-    const notice = noticeOf(entry)
-    if (notice === null) return 'prompt'
-    // It says whether the person must act, so it is not known to be mere activity.
-    return notice.card !== null && 'conflict' in notice.card && notice.card.conflict != null ? 'outside' : 'item'
-  }
+  if (entry.kind === 'UserMessage') return noticeOf(entry) === null ? 'prompt' : 'item'
   if (entry.kind === 'AgentMessage') return 'text'
   if (entry.kind === 'PermissionAnswered' || entry.kind === 'PermissionRefused') return 'line'
   // A card the person reads or acts on (a question, a proposal, a plan, a task list) and any
@@ -79,16 +68,13 @@ function boxOf(inside: Row[], roles: readonly Role[], live: boolean): Block[] {
     const notice = row.kind === 'entry' && roles[index] === 'item' ? noticeOf(row.entry) : null
     if (notice !== null) notices.push(notice)
   })
-  const answers = inside.flatMap((row) => (row.kind === 'entry' && row.entry.kind === 'PermissionAnswered' ? [row.entry] : []))
-  const refused = answers.filter(saidNo).length
   const first = inside[0]
   return [{
     kind: 'turn',
     key: `turn-${first === undefined ? '' : rowKey(first)}`,
     inside,
     ordinals: inside.flatMap(ordinalsOf),
-    summary: answers.length === 0 ? { notices, tools }
-      : { notices, tools, answered: { allowed: answers.length - refused, refused } },
+    summary: { notices, tools },
     live,
   }]
 }
@@ -96,7 +82,8 @@ function boxOf(inside: Row[], roles: readonly Role[], live: boolean): Block[] {
 /** One turn's rows, in order, as the blocks it draws. A box holds only a run of notices and tool
  * calls (with the permission lines among them); the Planner's own text stays outside, in its
  * place, and ends the run before it. A card the person acts on stays outside too, drawn under the
- * box of the run it came in, so the run stays one box. While the turn runs,
+ * box of the run it came in, so the run stays one box; a question ends its turn, so it stands
+ * last, beside the answer. While the turn runs,
  * only its last box is live. A message the person steers in mid-turn stays where it was sent: the
  * activity before it has ended, and what follows is drawn as the turn's rows from that message on. */
 function turnOf(rows: readonly Row[], live: boolean): Block[] {
@@ -107,6 +94,7 @@ function turnOf(rows: readonly Row[], live: boolean): Block[] {
   let run: Row[] = []
   let runRoles: Role[] = []
   let held: Block[] = []
+  const asked: Block[] = []
   const close = (last: boolean) => {
     blocks.push(...boxOf(run, runRoles, live && last), ...held)
     run = []
@@ -118,7 +106,10 @@ function turnOf(rows: readonly Row[], live: boolean): Block[] {
     if (role === 'item' || role === 'line') {
       run.push(row)
       runRoles.push(role)
-    } else if (role === 'outside' && run.length > 0) {
+    } else if (row.kind === 'entry' && row.entry.kind === 'PersonQuestion') {
+      asked.push({ kind: 'row', row })
+    } else if (role === 'outside') {
+      // The card is written before the calls of its run are.
       held.push({ kind: 'row', row })
     } else {
       close(!roles.slice(index).includes('item'))
@@ -126,7 +117,7 @@ function turnOf(rows: readonly Row[], live: boolean): Block[] {
     }
   })
   close(true)
-  return blocks
+  return [...blocks, ...asked]
 }
 
 /** Groups each turn's runs of notices and tool calls into boxes. A row that names

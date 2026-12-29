@@ -13,10 +13,6 @@ use shadows_core::{
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 pub(super) struct ProviderCommand {
     pub(super) command_id: String,
-    /// The provider's key, stored in the same write; never returned. Without it the stored key
-    /// stays, and a save that changes the address while a key is stored is refused on
-    /// `api_key`: a key belongs to the address it was saved for.
-    pub(super) api_key: Option<String>,
     #[serde(flatten)]
     pub(super) input: ProviderInput,
 }
@@ -51,7 +47,7 @@ pub(super) async fn create_provider(
         Json(
             s.core
                 .providers()
-                .create_provider(b.command_id, b.input, b.api_key)
+                .create_provider(b.command_id, b.input)
                 .await?,
         ),
     ))
@@ -113,6 +109,9 @@ pub(super) async fn test_saved_provider(
     EnvJson(b): EnvJson<SavedProviderTest>,
 ) -> Result<Json<ProviderTestOutcome>, Failure> {
     Ok(Json(
-        s.core.providers().test_saved_provider(&slug, b).await?,
+        s.core
+            .providers()
+            .test_saved_provider(&slug, b.api_key)
+            .await?,
     ))
 }

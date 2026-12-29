@@ -93,8 +93,16 @@ impl Grants {
     ) -> Result<(Grant, model::Token), core_db::StorageError> {
         store::GrantsStore::issue_executor_grant_in(conn, project, thread, scope).await
     }
-    /// The grant of one conversation of an AYLUL agent: it reads how the projects stand and
-    /// nothing else. Which projects is asked at each call, never kept in the grant.
+    /// The grant of one reader's session: it only looks at the project, and reports.
+    pub async fn issue_reader_grant_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+        thread: &core_threads::ThreadId,
+    ) -> Result<(Grant, model::Token), core_db::StorageError> {
+        store::GrantsStore::issue_reader_grant_in(conn, project, thread).await
+    }
+    /// The grant of one conversation with the person's assistant; `project` is the one that
+    /// holds its conversations.
     pub async fn issue_assistant_grant_in(
         conn: &mut sqlx::SqliteConnection,
         project: &ProjectId,

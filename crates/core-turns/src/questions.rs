@@ -2,8 +2,9 @@
 //! the click that answers it as the person's message.
 
 use super::{Turns, TurnsError};
-use crate::model::{QuestionId, QuestionOption, Queued};
+use crate::model::{OpenQuestion, QuestionId, QuestionOption, Queued};
 use core_db::CommandContext;
+use core_projects::ProjectId;
 use core_threads::ThreadId;
 
 impl Turns {
@@ -71,11 +72,6 @@ impl Turns {
                     .await?
             }
         };
-        // Before the agent hears the answer. Without it the agent is asked for once more, so a
-        // failure keeps the person's words.
-        if let Err(error) = self.allow_once(thread, question).await {
-            tracing::error!(%error, thread_id = %thread, "question.permission_not_given");
-        }
         if !idle {
             return Ok(Queued::Waiting { message });
         }
@@ -90,6 +86,14 @@ impl Turns {
                 Err(error)
             }
         }
+    }
+
+    /// What the project's conversations still ask the person.
+    pub async fn open_questions(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<OpenQuestion>, TurnsError> {
+        self.store.open_questions(project).await
     }
 
     /// The settings of the thread's latest turn, which the answer continues.

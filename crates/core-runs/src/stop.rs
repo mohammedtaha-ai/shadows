@@ -1,8 +1,8 @@
 //! One job: stopping an attempt and waiting for its turn's confirmed end,
-//! for the person, a project agent or Shadows itself.
+//! for the person or a project agent.
 use crate::model::AttemptState;
 use crate::{Attempt, AttemptId, Runs, RunsError};
-use core_db::{CommandContext, Storage};
+use core_db::CommandContext;
 use core_grants::{Grant, GrantKind};
 use core_turns::TurnsError;
 
@@ -15,15 +15,6 @@ impl Runs {
     /// that up in the background, and the Stop answers without waiting for it.
     pub async fn stop(&self, attempt: &AttemptId) -> Result<Attempt, RunsError> {
         Box::pin(self.stop_by(attempt, Stopper::Person)).await
-    }
-
-    /// The same Stop by Shadows itself, for `why`, which the Planner hears at once.
-    pub(crate) async fn stop_for_reason(
-        &self,
-        attempt: &AttemptId,
-        why: &'static str,
-    ) -> Result<Attempt, RunsError> {
-        Box::pin(self.stop_by(attempt, Stopper::Shadows(why))).await
     }
 
     async fn stop_by(&self, attempt: &AttemptId, by: Stopper) -> Result<Attempt, RunsError> {
@@ -39,49 +30,28 @@ impl Runs {
                 Err(error) => tracing::info!(%attempt, %error, "runs.stop_not_live"),
             }
         }
-        let by_agent = matches!(by, Stopper::Planner | Stopper::External);
-        let person = matches!(by, Stopper::Person);
-        let why = match by {
-            Stopper::Shadows(why) => Some(why),
-            _ => None,
-        };
-        let owed = !by_agent && self.inner.store.finish_owed(attempt, why).await?;
+        let owed = matches!(by, Stopper::Person) && self.inner.store.finish_owed(attempt).await?;
         if !owed {
             let moved = (self.inner.store)
-                .finish(attempt, AttemptState::Stopped, why.map(Into::into))
+                .finish(attempt, AttemptState::Stopped, None)
                 .await?;
             // An agent's own Stop is answered to that agent, so its notice is settled with
             // nothing to send, or the author's wait would count the attempt pending.
-            if moved && by_agent {
+            if moved && !matches!(by, Stopper::Person) {
                 self.inner.store.mark_notice_sent(attempt).await?;
             }
         }
         let thread = &current.thread_id;
-        // Before the release, which lets a question that waits be sent.
-        let unasked = if person {
-            let lock = self.message_lock(thread).await;
-            let _held = lock.lock().await;
-            self.refuse_questions(thread, &Storage::now()).await?
-        } else {
-            Vec::new()
-        };
         let freed = self.release(attempt, thread).await?;
         let (runs, stopped) = (self.clone(), attempt.clone());
-        let then = Box::pin(async move { runs.after_stop(&stopped, owed, person, unasked).await });
+        let then = Box::pin(async move { runs.after_stop(&stopped, owed).await });
         self.once_free(freed, attempt, thread, then).await;
         self.inner.store.get(attempt).await
     }
 
     /// What a Stop tells once the attempt's files are settled, so a notice says what became
-    /// of them, and of the questions that were not asked. For a `person`'s Stop none of it
-    /// starts a turn.
-    async fn after_stop(
-        &self,
-        attempt: &AttemptId,
-        owed: bool,
-        person: bool,
-        unasked: Vec<String>,
-    ) {
+    /// of them.
+    async fn after_stop(&self, attempt: &AttemptId, owed: bool) {
         let now = match self.inner.store.get(attempt).await {
             Ok(now) => now,
             Err(error) => {
@@ -89,14 +59,15 @@ impl Runs {
                 return;
             }
         };
+        if self.is_repair(&now).await.unwrap_or(false) {
+            self.after_repair_logged(&now).await;
+            return self.pump(&now.thread_id).await;
+        }
         if owed && let Err(error) = self.notify(&now).await {
             tracing::warn!(%attempt, %error, "runs.notify_due_failed");
         }
-        if let Err(error) = self.retry_conflict_notice(&now, person).await {
+        if let Err(error) = self.retry_conflict_notice(&now).await {
             tracing::warn!(%attempt, %error, "runs.conflict_notice_pending");
-        }
-        for id in unasked {
-            self.notify_reply_logged(&id).await;
         }
         self.pump(&now.thread_id).await;
     }
@@ -118,7 +89,10 @@ impl Runs {
                 ("Thread", thread.to_string(), Stopper::Planner)
             }
             GrantKind::Project => ("Grant", grant.id.to_string(), Stopper::External),
-            GrantKind::Executor | GrantKind::Designer | GrantKind::Assistant => {
+            GrantKind::Executor
+            | GrantKind::Designer
+            | GrantKind::Reader
+            | GrantKind::Assistant => {
                 return Err(RunsError::NotFound);
             }
         };
@@ -147,6 +121,4 @@ enum Stopper {
     Person,
     Planner,
     External,
-    /// For this reason.
-    Shadows(&'static str),
 }

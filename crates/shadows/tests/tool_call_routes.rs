@@ -2,7 +2,7 @@
 //! a planning thread and for an attempt. The transcript is a Codex rollout
 //! fixture under the daemon's own Codex home.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -16,7 +16,21 @@ use app::{App, call, post};
 const SESSION: &str = "f13d7034-6585-4438-a15f-4969497e6752";
 const ROLLOUT: &str = include_str!("../../shadows-agent/tests/fixtures/tool_call/codex.jsonl");
 
-/// An app on a Codex home holding one rollout, with no adapter to open.
+fn git(root: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// An app on a Codex home holding one rollout, in a git project, with no
+/// adapter to open.
 async fn tool_app() -> App {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().join("codex-home");
@@ -95,7 +109,14 @@ async fn a_threads_tool_call_is_read_from_its_transcript() {
 #[tokio::test]
 async fn an_attempts_tool_call_is_read_from_its_executors_transcript() {
     let app = tool_app().await;
-    app::repository_beside_the_data(&app).await;
+    let project = app.core.projects().get(&app.project).await.unwrap();
+    let root = PathBuf::from(project.directory.unwrap());
+    git(&root, &["init", "-q"]);
+    git(&root, &["config", "user.email", "routes@example.invalid"]);
+    git(&root, &["config", "user.name", "Routes"]);
+    std::fs::write(root.join(".gitignore"), "*.sqlite3*\n").unwrap();
+    git(&root, &["add", ".gitignore"]);
+    git(&root, &["commit", "-q", "-m", "start"]);
     let v1 = plan::approved_v1(&app).await;
     app.core
         .runs()

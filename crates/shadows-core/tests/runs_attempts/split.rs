@@ -1,12 +1,12 @@
 //! A task divided after its plan's approval: its parts run as tasks and it closes after them.
 use super::*;
-use core_runs::{CheckOutcome, ConfirmationState, DoneBy, StandsOver};
+use core_runs::ConfirmationState;
 use serde_json::json;
 use shadows_core::{SplitPart, TaskLabel};
 
 /// T3 approved with two files, each with its acceptance item and check, and a third item
-/// proved by the command `last`, a check that names neither file.
-pub(super) async fn divisible(last: &[&str]) -> Fixture {
+/// proved by `last`, a check that names neither file.
+async fn divisible(last: &str) -> Fixture {
     let f = fixture_with(false, None).await;
     let PlanOp::TaskAdd { task: mut three } = task(3, "backend/app/**") else {
         unreachable!()
@@ -24,7 +24,7 @@ pub(super) async fn divisible(last: &[&str]) -> Fixture {
     three.contract = Some(
         serde_json::from_value(json!({
             "files": [file("backend/app/a.php"), file("backend/app/b.php")],
-            "checks": [{"id": "c3", "run": last, "proves": [3]}],
+            "checks": [{"id": "c3", "run": [last], "proves": [3]}],
         }))
         .unwrap(),
     );
@@ -53,18 +53,7 @@ pub(super) async fn divisible(last: &[&str]) -> Fixture {
     f
 }
 
-/// Divides T3 in its two parts, which the person lets work in the project's own folder.
 async fn divide(f: &Fixture) -> Vec<SplitPart> {
-    let parts = divide_apart(f).await;
-    for place in [1, 2] {
-        let work = (&f.workflow, 1, TaskLabel::part(3, place).unwrap());
-        shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
-    }
-    parts
-}
-
-/// Divides T3 in its two parts, each to work in a folder of its own.
-pub(super) async fn divide_apart(f: &Fixture) -> Vec<SplitPart> {
     let runs = f.core.runs();
     let proposal = runs.propose_split(&f.workflow, 1, 3, None).await.unwrap();
     let held: Vec<_> = (proposal.parts.iter())
@@ -88,7 +77,7 @@ async fn done(f: &Fixture, workflow: &WorkflowId, version: i64, task: u32) {
 }
 
 /// The closing checks of T3 as they end.
-pub(super) async fn closed(f: &Fixture) -> shadows_core::TaskRun {
+async fn closed(f: &Fixture) -> shadows_core::TaskRun {
     for _ in 0..200 {
         let run = f.core.runs().task(&f.workflow, 1, 3).await.unwrap();
         let state = run.closing.as_ref().unwrap().state;
@@ -102,7 +91,7 @@ pub(super) async fn closed(f: &Fixture) -> shadows_core::TaskRun {
 
 #[tokio::test]
 async fn a_divided_task_runs_as_its_parts_and_closes_after_them() {
-    let f = divisible(&["git", "--version"]).await;
+    let f = divisible("true").await;
     let parts = divide(&f).await;
     let runs = f.core.runs();
     let (one, two) = (
@@ -132,66 +121,16 @@ async fn a_divided_task_runs_as_its_parts_and_closes_after_them() {
     done(&f, &f.workflow, 1, one).await;
     assert!(!runs.task(&f.workflow, 1, 3).await.unwrap().done);
     done(&f, &f.workflow, 1, two).await;
-    let run = closed(&f).await;
-    assert!(run.done, "its parts and its own check are done");
-    assert_eq!(run.done_by, Some(DoneBy::Shadows));
-    assert_eq!(run.stands_over, Some(StandsOver::Passed));
-    f.finish().await;
-}
-
-/// A check that ran over someone's unfinished work says nothing of the parts.
-#[tokio::test]
-async fn uncommitted_work_keeps_a_divided_task_from_closing() {
-    let f = divisible(&["git", "--version"]).await;
-    divide(&f).await;
-    f.put("backend/app/b.php", "half\n");
-    for place in [1, 2] {
-        done(&f, &f.workflow, 1, TaskLabel::part(3, place).unwrap()).await;
-    }
-    let run = closed(&f).await;
-    assert!(!run.done);
-    let check = &run.closing.unwrap().checks[0];
-    assert_eq!(check.outcome, Some(CheckOutcome::Inconclusive));
     assert!(
-        check
-            .output
-            .as_deref()
-            .unwrap()
-            .contains("backend/app/b.php")
+        closed(&f).await.done,
+        "its parts and its own check are done"
     );
     f.finish().await;
 }
 
 #[tokio::test]
-async fn a_mark_made_while_the_closing_checks_run_stays_its_makers() {
-    let f = divisible(&["git", "-c", "alias.pause=!sleep 2", "pause"]).await;
-    divide(&f).await;
-    for place in [1, 2] {
-        done(&f, &f.workflow, 1, TaskLabel::part(3, place).unwrap()).await;
-    }
-    let why = Some("I tried both together".to_string());
-    let runs = f.core.runs();
-    let own = runs.mark_done("own".into(), &f.workflow, 1, 3, true, why.clone());
-    own.await.unwrap();
-    for _ in 0..200 {
-        let run = runs.task(&f.workflow, 1, 3).await.unwrap();
-        if run.closing.as_ref().unwrap().state == ConfirmationState::Passed {
-            // A mark Shadows made would follow the last check at once.
-            tokio::time::sleep(Duration::from_millis(500)).await;
-            let run = runs.task(&f.workflow, 1, 3).await.unwrap();
-            assert_eq!(run.done_by, Some(DoneBy::Person));
-            assert_eq!(run.done_reason, why);
-            f.finish().await;
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the closing check never ended");
-}
-
-#[tokio::test]
 async fn a_divided_task_whose_own_check_fails_waits_for_work() {
-    let f = divisible(&["git", "rev-parse", "no-such-ref"]).await;
+    let f = divisible("false").await;
     divide(&f).await;
     for place in [1, 2] {
         done(&f, &f.workflow, 1, TaskLabel::part(3, place).unwrap()).await;
@@ -204,7 +143,7 @@ async fn a_divided_task_whose_own_check_fails_waits_for_work() {
 
 #[tokio::test]
 async fn an_unchanged_divided_task_keeps_its_parts_in_the_next_version() {
-    let f = divisible(&["git", "--version"]).await;
+    let f = divisible("true").await;
     divide(&f).await;
     let one = TaskLabel::part(3, 1).unwrap();
     done(&f, &f.workflow, 1, one).await;

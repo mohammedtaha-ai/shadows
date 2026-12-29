@@ -87,20 +87,12 @@ pub async fn listening_on(
     dir: &Path,
     adapter: std::sync::Arc<shadows_agent::claude::ClaudeAdapter>,
 ) -> Listening {
-    listening_on_with(dir, adapter, acp::test_config()).await
-}
-
-pub async fn listening_on_with(
-    dir: &Path,
-    adapter: std::sync::Arc<shadows_agent::claude::ClaudeAdapter>,
-    config: SessionsConfig,
-) -> Listening {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let mcp_url = format!("{base}/mcp");
     let config = SessionsConfig {
         mcp_url: Some(mcp_url.clone()),
-        ..config
+        ..acp::test_config()
     };
     let app = super::app::test_app_on(dir, config, &mcp_url, adapter).await;
     let router = app.router.clone();

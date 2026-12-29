@@ -1,4 +1,5 @@
 // The project's state and its tables and screens, as ProjectState and Design answer them.
+import { tr } from '@/i18n'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { retryLost } from './error'
 import type { components } from './schema'
@@ -29,6 +30,20 @@ export const projectStateKeys = {
     ['projects', projectId, 'project-state', 'reads', 'state', partId ?? null, outcomeId ?? null],
   elements: (projectId: string) => ['projects', projectId, 'project-state', 'reads', 'elements'],
   revisions: (projectId: string, elementId: string) => ['projects', projectId, 'project-state', 'revisions', elementId],
+}
+
+const ATTEMPT_LABELS = {
+  running: tr('common.running'), committed: tr('common.committed'), failed: tr('common.failed'), stopped: tr('common.stopped'), interrupted: tr('common.interrupted'),
+} as const
+const ACCESS_LABELS = { read: tr('common.reads'), write: tr('common.writes'), read_write: tr('common.readsAndWrites') } as const
+
+/** A task's status as Runs reports it, the one wording every State-backed view uses. */
+export function taskStatusLabel(task: Pick<TaskLine, 'done' | 'attempt'>): string {
+  return task.done ? tr('common.done') : task.attempt !== null ? ATTEMPT_LABELS[task.attempt] : tr('common.notStarted')
+}
+
+export function accessLabel(access: ScopeAccess): string {
+  return ACCESS_LABELS[access]
 }
 
 /** At most one selector: a part or an outcome. Core refuses both together. */

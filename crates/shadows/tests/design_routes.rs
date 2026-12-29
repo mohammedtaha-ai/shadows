@@ -207,7 +207,10 @@ async fn waiting_is_served_per_project() {
     let (other, _) = app::other_project(&app).await;
     let (status, body) =
         app::call(&app, "GET", &format!("/api/projects/{other}/waiting"), None).await;
-    assert_eq!((status, body), (200, json!({"items":[],"answered":[]})));
+    assert_eq!(
+        (status, body),
+        (200, json!({"items":[],"answered":[],"work":[]}))
+    );
     app::shut_down_app(app).await;
 }
 
@@ -444,41 +447,6 @@ async fn decisions_are_listed_and_accepted_over_http() {
         1
     );
     app.core.turns().stop(&op).await.unwrap();
-    app::shut_down_app(app).await;
-}
-
-#[tokio::test]
-async fn structure_routes_open_the_library_and_move_a_project() {
-    let app = app::test_app().await;
-    app.core.standards().start().await.unwrap();
-    let path = format!("/api/projects/{}/structure", app.project);
-    let (_, library) = app::call(&app, "GET", "/api/structures", None).await;
-    assert_eq!(library[0]["id"], "full");
-    assert_eq!(library[0]["used_by"][0]["project_id"], json!(app.project));
-    let (status, small) = app::call(&app, "GET", "/api/structures/small?number=1", None).await;
-    assert_eq!(
-        (status, &small["content"]["parts"][0]["name"]),
-        (200, &json!("app"))
-    );
-    for unknown in ["/api/structures/none", "/api/structures/small?number=9"] {
-        assert_eq!(app::call(&app, "GET", unknown, None).await.0, 404);
-    }
-
-    let choose = |command: &str, structure: &str| {
-        Some(json!({"command_id": command, "structure_id": structure, "number": 1}))
-    };
-    let (status, _) = app::call(&app, "PUT", &path, choose("none", "none")).await;
-    assert_eq!(status, 404);
-    let (status, now) = app::call(&app, "PUT", &path, choose("move", "small")).await;
-    assert_eq!(status, 200, "{now}");
-    assert_eq!(now["structure"], json!({"id": "small", "name": "Small"}));
-    assert_eq!(
-        (&now["number"], &now["latest"], &now["newer"]),
-        (&json!(1), &json!(1), &Value::Null)
-    );
-    assert_eq!(app::call(&app, "GET", &path, None).await, (200, now));
-    let (status, _) = app::call(&app, "PUT", &path, choose("move", "react")).await;
-    assert_eq!(status, 409);
     app::shut_down_app(app).await;
 }
 

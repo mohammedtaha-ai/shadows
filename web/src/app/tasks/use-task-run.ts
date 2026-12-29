@@ -1,14 +1,23 @@
 // One task's run state and mutations, with replay keys for commands that carry them.
 
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { type Attempt, type ExecutorInput, type TaskRun, attemptsQuery, invalidateExecutorChoices,
-  invalidateRuns, markTaskDone, saveTaskRunAnswer, setAsideOf, setTaskExecutor, startAttempt, stopAttempt, taskRunQuery, workCareQuery } from '@/api/runs'
-import { chooseTaskTier, saveTaskTier, type TaskTier } from '@/api/workflows'
+import { type Attempt, type AttemptState, type ExecutorInput, type TaskRun, attemptsQuery, invalidateExecutorChoices,
+  invalidateRuns, markTaskDone, saveTaskRunAnswer, setTaskExecutor, startAttempt, stopAttempt, taskRunQuery } from '@/api/runs'
 import { ApiError } from '@/api/error'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
 
 const CLASH_REREAD_MS = 3_000
+
+const LABELS:Record<AttemptState, string> = {
+  running: tr('tasks.running'), committed: tr('tasks.committed'), stopped: tr('tasks.stopped'), interrupted: tr('tasks.interrupted'), failed: tr('tasks.failed'),
+}
+
+/** The words for where the latest attempt stands. */
+export function attemptLabel(attempt: Attempt | null): string {
+  return attempt === null ? tr('tasks.notStarted') : LABELS[attempt.state]
+}
 
 /** A failed call that got an answer ends the command; only a lost one keeps its key for the retry. */
 function answered(error: unknown): boolean {
@@ -20,7 +29,6 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
   const startCommand = useRef<Command | null>(null)
   const doneCommand = useRef<Command | null>(null)
   const executorCommand = useRef<Command | null>(null)
-  const tierCommand = useRef<Command | null>(null)
 
   const refresh = () => { invalidateRuns(queryClient) }
 
@@ -49,8 +57,7 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
   const run = useQuery({
     ...taskRunQuery(workflowId, version, task),
     // The person clears a clash in the project folder, and no event reports that: read again only while it stands.
-    refetchInterval: ({ state: { data } }) => data !== undefined
-      && (data.start.code === 'saved_clash' || (setAsideOf(data)?.clash.length ?? 0) > 0) ? CLASH_REREAD_MS : false,
+    refetchInterval: ({ state }) => state.data?.start.code === 'saved_clash' ? CLASH_REREAD_MS : false,
   })
   const attempts = useQuery(attemptsQuery(workflowId, version, task))
 
@@ -80,18 +87,5 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
     onError: (error) => { if (answered(error)) doneCommand.current = null },
   })
 
-  const tier = useMutation({
-    mutationFn: (chosen: TaskTier['chosen']) => {
-      tierCommand.current = attemptFor(tierCommand.current, { chosen })
-      return chooseTaskTier(workflowId, task, tierCommand.current.commandId, chosen)
-    },
-    onSuccess: async (answer) => {
-      tierCommand.current = null
-      await saveTaskTier(queryClient, workflowId, answer)
-      void queryClient.invalidateQueries({ queryKey: workCareQuery(workflowId, version, task).queryKey })
-    },
-    onError: (error) => { if (answered(error)) tierCommand.current = null },
-  })
-
-  return { run, attempts, start, stop, done, executor, tier }
+  return { run, attempts, start, stop, done, executor }
 }

@@ -118,42 +118,6 @@ async fn task_context_refuses_drafts_then_returns_frozen_content_without_writes(
 }
 
 #[tokio::test]
-async fn only_a_repair_is_told_what_to_do_first() {
-    use shadows_core::PlanOp;
-    let (_tmp, storage) = fixture().await;
-    let plans = AppCore::plans_for_tests(storage.clone());
-    let grant = grant(&storage).await;
-    let workflow = WorkflowId::from_literal(SOURCE);
-    let tasks = [(1, "repair", "src/result.rs"), (2, "build", "src/other.rs")];
-    let tasks = tasks.map(|(number, work, path)| {
-        let PlanOp::TaskAdd { task: mut content } = task(number) else {
-            unreachable!()
-        };
-        content.writes = vec![path.into()];
-        let contract = serde_json::json!({"work": work,
-            "files": [{"path": path, "action": "create", "purpose": "the result"}]});
-        content.contract = Some(serde_json::from_value(contract).unwrap());
-        PlanOp::TaskAdd { task: content }
-    });
-    let edit = command("tasks");
-    plans
-        .edit_plan_for_test(&edit, &Writer::Person, None, &workflow, 0, &tasks)
-        .await
-        .unwrap();
-    plans
-        .approve_plan_for_test(&command("approve"), &workflow, 1)
-        .await
-        .unwrap();
-    let mut told = Vec::new();
-    for number in [1, 2] {
-        let context = plans.task_context(&grant, Some(&workflow), number, None);
-        told.push(context.await.unwrap().first_step.is_some());
-    }
-    assert_eq!(told, [true, false]);
-    storage.close().await.unwrap();
-}
-
-#[tokio::test]
 async fn task_context_joins_layout_rules_nested_owners_and_stable_paths() {
     use shadows_core::{DesignOp, PartContent, PartId, PartLayer, PlanOp};
     let (_tmp, storage) = fixture().await;
@@ -256,44 +220,6 @@ async fn task_context_joins_layout_rules_nested_owners_and_stable_paths() {
     );
     assert!(db.paths.iter().any(|p| p.via == OwnedVia::Folder));
     assert_eq!(backend.part.layers.len(), 5);
-
-    // Of the person's exceptions, the ones for what the task writes, not for what it reads.
-    let standards = AppCore::standards_for_tests(storage.clone());
-    standards.start().await.unwrap();
-    for path in ["Backend/Database", "backend/config/database.php", "legacy"] {
-        let grant = shadows_core::ExceptionGrant {
-            path: path.into(),
-            to_layer: "integration.adapters".into(),
-            reason: "Until it is rewritten".into(),
-            ends: None,
-        };
-        standards
-            .grant_exception(path.into(), &project, grant)
-            .await
-            .unwrap();
-    }
-    let context = plans
-        .task_context(&grant(&storage).await, Some(&workflow), 1, None)
-        .await
-        .unwrap();
-    let given = context.standards.exceptions;
-    assert_eq!(given.len(), 1, "{given:?}");
-    assert_eq!(given[0].path, "Backend/Database");
-
-    // The same approved task after the project changed its structure: other rules, same owners.
-    standards
-        .choose_structure("small".into(), &project, "small".into(), 1)
-        .await
-        .unwrap();
-    let context = plans
-        .task_context(&grant(&storage).await, Some(&workflow), 1, None)
-        .await
-        .unwrap();
-    assert_eq!(context.standards.structure, "small");
-    assert_eq!(context.unowned_paths, vec!["docs/notes.md"]);
-    assert!(context.parts.iter().all(|part| {
-        !part.part.rules.is_empty() && !part.part.rules.iter().any(|rule| rule.id == "S10")
-    }));
     storage.close().await.unwrap();
 }
 

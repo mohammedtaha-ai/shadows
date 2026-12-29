@@ -1,8 +1,7 @@
 // One job: what a harness's operational label (a `meta` frame) means to a
 // person, or that it means nothing worth a line.
 
-import { activityMessages } from './activity-messages'
-import { inEnglish, type Say } from './say'
+import { tr } from '@/i18n'
 import { Activity, type LucideIcon, Play, RefreshCw, Timer, Wrench } from 'lucide-react'
 
 interface Shown {
@@ -21,13 +20,11 @@ const SILENT = new Set([
   'ping',
 ])
 
-const english = inEnglish(activityMessages)
-
-export function describeLabel(label: string, say: Say<keyof (typeof activityMessages)['en']> = english): Shown | null {
+export function describeLabel(label: string): Shown | null {
   if (SILENT.has(label)) return null
-  if (label === 'system/api_retry') return { icon: RefreshCw, text: say('labelRetry') }
-  if (label.includes('rate_limit')) return { icon: Timer, text: say('labelRate') }
-  if (label === 'system/init') return { icon: Play, text: say('labelStarted') }
-  if (label === 'user') return { icon: Wrench, text: say('labelTool') }
+  if (label === 'system/api_retry') return { icon: RefreshCw, text: tr('conversation.retryingTheApi') }
+  if (label.includes('rate_limit')) return { icon: Timer, text: tr('conversation.rateLimitedWaiting') }
+  if (label === 'system/init') return { icon: Play, text: tr('conversation.sessionStarted') }
+  if (label === 'user') return { icon: Wrench, text: tr('conversation.usingATool') }
   return { icon: Activity, text: label }
 }

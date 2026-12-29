@@ -1,5 +1,6 @@
 // Related tasks keep plan-qualified identities in the current plan's graph.
 
+import { tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import type { Node } from '@xyflow/react'
 import type { LinkedTask, Plan, PlanLink } from '@/api/workflows'
@@ -10,13 +11,13 @@ export interface LinkedData extends Record<string, unknown> {
   foreign: boolean
 }
 export type LinkedNode = Node<LinkedData, 'linked'>
-export interface MissingData extends Record<string, unknown> { number: number; reason: string; defaultReason?: boolean }
+export interface MissingData extends Record<string, unknown> { number: number; reason: string }
 export type MissingNode = Node<MissingData, 'missing'>
 
 export function parentName(after: PlanLink['after'], views: LinkedTask[] = []): string {
   if (typeof after === 'number') return taskLabel(after)
   const view = views.find(view => !view.incoming && view.plan_id === after.plan_id)
-  return `${view?.plan_title ?? `plan ${after.plan_id}`} · ${taskLabel(after.task)}`
+  return `${view?.plan_title ?? tr('workflows.planNamed', { plan: after.plan_id })} · ${taskLabel(after.task)}`
 }
 
 export function linkedLayout(plan: Plan): { nodes: (LinkedNode | MissingNode)[]; edges: PlanEdge[] } {
@@ -33,7 +34,7 @@ export function linkedLayout(plan: Plan): { nodes: (LinkedNode | MissingNode)[];
       if (!view.incoming) continue
       missing.set(`t${own}`, {
         id: `t${own}`, type: 'missing', position: { x: 0, y: 0 }, width: 256, height: 130,
-        data: { number: own, reason: view.broken ?? `${taskLabel(own)} is missing from this version`, defaultReason: view.broken == null },
+        data: { number: own, reason: view.broken ?? tr('workflows.isMissingFromThisVersion', { own: taskLabel(own) }) },
       })
     }
     const id = `p${view.plan_id}-t${number}`

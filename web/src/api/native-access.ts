@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { queryOptions } from '@tanstack/react-query'
 import type { components } from './schema'
 import type { NativeCli } from './native-extensions'
@@ -18,7 +19,7 @@ export function nativeAccessQuery(projectId: string, cli: NativeCli) {
       const result = await unwrap(client.GET('/api/projects/{id}/native-access/{cli}', {
         params: { path: { id: projectId, cli } }, signal,
       }))
-      if (result.project_id !== projectId || result.cli !== cli) throw new Error('Access target changed.')
+      if (result.project_id !== projectId || result.cli !== cli) throw new Error(tr('common.accessTargetChanged'))
       return result
     },
     retry: false,

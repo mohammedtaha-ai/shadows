@@ -108,6 +108,7 @@ impl super::ThreadsStore {
     /// Internal write, like `append_thread_entry`: no CommandRecord, and no
     /// journal event — a harness session id is the harness's continuity, not
     /// something a client renders or replays.
+    #[cfg(feature = "test-support")]
     pub(in super::super) async fn record_harness_session(
         &self,
         thread_id: &ThreadId,
@@ -128,7 +129,8 @@ impl super::ThreadsStore {
         project_id: &ProjectId,
     ) -> Result<Vec<PlanningThread>, StorageError> {
         // Journal sequence records reply arrival even when timestamp text has
-        // varying precision. Other entries must not promote a conversation.
+        // varying precision. A call is activity too; other entries must not promote
+        // a conversation.
         let rows: Vec<ThreadRow> = sqlx::query_as(
             "SELECT t.id, t.project_id, t.title, t.status, t.created_at, t.harness_kind,
                     t.forked_from_thread, t.removed_at, t.profile, t.kind,
@@ -143,7 +145,8 @@ impl super::ThreadsStore {
               ORDER BY (
                   SELECT MAX(reply.seq) FROM durable_event reply
                    WHERE reply.thread_id = t.id AND reply.kind = 'ThreadEntryAppended'
-                     AND json_extract(reply.payload_json, '$.kind') = 'AgentMessage'
+                     AND json_extract(reply.payload_json, '$.kind')
+                         IN ('AgentMessage', 'Spoken')
               ) DESC, e.seq DESC, t.id",
         )
         .bind(project_id.as_str())
@@ -337,6 +340,20 @@ impl crate::Threads {
             .execute(&mut *conn)
             .await?;
         Ok(id)
+    }
+
+    /// The folder an executor's sessions open in, in place of its project's own.
+    pub async fn set_folder_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        folder: &str,
+    ) -> Result<(), StorageError> {
+        sqlx::query("UPDATE planning_thread SET folder=? WHERE id=?")
+            .bind(folder)
+            .bind(thread.as_str())
+            .execute(conn)
+            .await?;
+        Ok(())
     }
 
     pub async fn profile_in(

@@ -234,11 +234,8 @@ impl MapRules {
             .collect()
     }
 
-    /// `before` is the map the change starts from: what was wrong with a part's layers there
-    /// does not refuse a change to another part.
     pub fn check_shape(
         parts: &[MapPart<'_>],
-        before: &[MapPart<'_>],
         written: &[&str],
         vision: &VisionContent,
         standards: &EffectiveStandards,
@@ -336,15 +333,7 @@ impl MapRules {
                 }
             }
         }
-        let untouched = |part: &MapPart<'_>| {
-            !written.contains(&part.key)
-                && before.iter().any(|old| {
-                    old.key == part.key
-                        && Self::is_grouping(old, before) == Self::is_grouping(part, parts)
-                })
-        };
-        MapRules::check_places_in(parts, &index, written, &mut findings);
-        MapRules::check_layers(parts, untouched, standards, &mut findings);
+        MapRules::check_places_in(parts, &index, written, standards, &mut findings);
         MapRefusal::check(findings)
     }
 }
@@ -359,8 +348,7 @@ impl MapRules {
         standards: &EffectiveStandards,
     ) -> Result<(), MapRefusal> {
         let mut findings = Vec::new();
-        MapRules::check_places_in(parts, &index(parts), &[], &mut findings);
-        MapRules::check_layers(parts, |_| false, standards, &mut findings);
+        MapRules::check_places_in(parts, &index(parts), &[], standards, &mut findings);
         MapRefusal::check(findings)
     }
 
@@ -368,6 +356,7 @@ impl MapRules {
         parts: &[MapPart<'a>],
         index: &BTreeMap<&'a str, &MapPart<'a>>,
         written: &[&str],
+        standards: &EffectiveStandards,
         findings: &mut Vec<Finding>,
     ) {
         let mut folders = Vec::new();
@@ -436,6 +425,7 @@ impl MapRules {
             }
         }
         MapRules::check_folder_claims(parts, index, written, &folders, findings);
+        MapRules::check_layers(parts, standards, findings);
     }
 }
 
@@ -510,19 +500,131 @@ impl MapRules {
     }
 }
 
+/// A map part that does not fit the project's structure, and what is wrong with it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct MapMisfit {
+    /// Null for a part the structure asks for and the map does not have.
+    #[schema(required = true)]
+    pub part_id: Option<String>,
+    pub title: String,
+    pub problems: Vec<String>,
+}
+
+/// The part a finding of `check_shape` or `check_layers` is about.
+fn part_of<'a, 'p>(parts: &'p [MapPart<'a>], finding: &Finding) -> Option<&'p MapPart<'a>> {
+    let (index, _) = finding.path.strip_prefix("parts[")?.split_once(']')?;
+    parts.get(index.parse::<usize>().ok()?)
+}
+
 impl MapRules {
-    /// The layers of every part but the untouched ones, against the standards' catalog.
+    /// `check_shape` for a change to an approved map. After a move to another structure the map
+    /// is corrected one part at a time, so a part this change does not write may keep the layers
+    /// that already did not fit.
+    pub(crate) fn check_change(
+        old: &[MapPart<'_>],
+        parts: &[MapPart<'_>],
+        written: &[&str],
+        vision: &VisionContent,
+        standards: &EffectiveStandards,
+    ) -> Result<(), MapRefusal> {
+        let Err(mut refusal) = Self::check_shape(parts, written, vision, standards) else {
+            return Ok(());
+        };
+        let known = Self::layer_findings(old, standards);
+        refusal.findings.retain(|finding| {
+            !part_of(parts, finding).is_some_and(|part| {
+                !written.contains(&part.key)
+                    && known.iter().any(|(key, old)| {
+                        *key == part.key
+                            && (old.code, &old.message) == (finding.code, &finding.message)
+                    })
+            })
+        });
+        MapRefusal::check(refusal.findings)
+    }
+
+    /// What is wrong with each part's layers, by the part's key.
+    fn layer_findings<'a>(
+        parts: &[MapPart<'a>],
+        standards: &EffectiveStandards,
+    ) -> Vec<(&'a str, Finding)> {
+        let mut findings = Vec::new();
+        Self::check_layers(parts, standards, &mut findings);
+        findings
+            .into_iter()
+            .filter_map(|finding| Some((part_of(parts, &finding)?.key, finding)))
+            .collect()
+    }
+
+    /// Where an approved map no longer fits the structure: after the project moved to another,
+    /// each of these is put right by a change to the map.
+    pub fn misfits(
+        parts: &[MapPart<'_>],
+        waived: &[String],
+        standards: &EffectiveStandards,
+    ) -> Vec<MapMisfit> {
+        let layers = Self::layer_findings(parts, standards);
+        let rules = Self::rule_ids(standards);
+        let structure = &standards.base.structure.name;
+        let problems = |part: &MapPart<'_>| -> Vec<String> {
+            let kind = part.content.kind.as_deref().unwrap_or_default().trim();
+            if !kind.is_empty() && !standards.knows_kind(kind) {
+                return vec![format!("{structure} has no part of kind {kind}")];
+            }
+            let layers = layers
+                .iter()
+                .filter(|(key, _)| *key == part.key)
+                .map(|(_, finding)| finding.message.clone());
+            let unknown = part
+                .content
+                .contract
+                .rules
+                .iter()
+                .filter(|rule| !rules.contains(rule.as_str()))
+                .map(|rule| format!("{structure} has no rule {rule}"));
+            layers.chain(unknown).collect()
+        };
+        let missing = Self::missing_kinds(parts, waived, standards);
+        parts
+            .iter()
+            .map(|part| MapMisfit {
+                part_id: Some(part.key.to_owned()),
+                title: part.content.title.clone(),
+                problems: problems(part),
+            })
+            .filter(|misfit| !misfit.problems.is_empty())
+            .chain(missing.into_iter().map(|kind| MapMisfit {
+                part_id: None,
+                problems: vec![format!("{structure} asks for a part of kind {kind}")],
+                title: kind,
+            }))
+            .collect()
+    }
+
+    /// The layers of every part, against the standards' catalog.
     fn check_layers(
         parts: &[MapPart<'_>],
-        untouched: impl Fn(&MapPart<'_>) -> bool,
         standards: &EffectiveStandards,
         findings: &mut Vec<Finding>,
     ) {
         for (i, part) in parts.iter().enumerate() {
-            if untouched(part) {
+            let kind = part.content.kind.as_deref().unwrap_or_default().trim();
+            if !kind.is_empty() && !standards.knows_kind(kind) && !part.content.layers.is_empty() {
+                findings.push(
+                    Finding::new(
+                        "unknown_kind",
+                        format!("parts[{i}].content.kind"),
+                        format!(
+                            "part {:?} is of kind {kind}, which the structure {} does not have. \
+                             Use one of its kinds.",
+                            part.content.title, standards.base.structure.name
+                        ),
+                    )
+                    .allowing(standards.base.parts.iter().map(|kind| kind.name.as_str())),
+                );
                 continue;
             }
-            let catalog = standards.layers(part.content.kind.as_deref().unwrap_or_default().trim());
+            let catalog = standards.layers(kind);
             let layer_ids = || catalog.iter().map(|item| item.id.as_str());
             for (index, layer) in part.content.layers.iter().enumerate() {
                 if !catalog.iter().any(|c| c.id == layer.layer) {
@@ -670,31 +772,26 @@ impl MapRules {
         standards: &EffectiveStandards,
     ) -> Vec<String> {
         standards
-            .required_parts(waived)
+            .mandatory_parts()
             .iter()
             .filter(|kind| {
-                !parts.iter().any(|p| {
-                    p.content
-                        .kind
-                        .as_deref()
-                        .is_some_and(|k| k.trim() == **kind)
-                })
+                !waived.iter().any(|w| w == **kind)
+                    && !parts.iter().any(|p| {
+                        p.content
+                            .kind
+                            .as_deref()
+                            .is_some_and(|k| k.trim() == **kind)
+                    })
             })
             .map(|k| k.to_string())
             .collect()
     }
 
     /// What a map proposal must carry: each mandatory kind, its layers and the rule ids,
-    /// read from the standards `check_shape`, `check_layers` and `missing_kinds` check. A
-    /// structure that asks for no kind offers all of its kinds instead, none required.
+    /// read from the standards `check_shape`, `check_layers` and `missing_kinds` check.
     pub(crate) fn needs(parts: &[PartContent], standards: &EffectiveStandards) -> MapNeeds {
-        let mandatory = standards.mandatory_parts();
-        let offered = if mandatory.is_empty() {
-            standards.kinds().collect()
-        } else {
-            mandatory.clone()
-        };
-        let kinds = offered
+        let kinds = standards
+            .mandatory_parts()
             .into_iter()
             .map(|kind| {
                 let waivable = standards
@@ -716,7 +813,7 @@ impl MapRules {
                     .collect();
                 KindNeed {
                     kind: kind.into(),
-                    required: !waivable && mandatory.contains(&kind),
+                    required: !waivable,
                     waivable,
                     present,
                     layers,

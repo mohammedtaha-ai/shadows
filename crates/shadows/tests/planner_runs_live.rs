@@ -106,12 +106,6 @@ async fn approved_task_with(app: &app::App, goal: &str) -> shadows_core::Workflo
         .approve_plan_for_test(&app::ctx("approve-1", "PlanApprove"), &v1, 1)
         .await
         .unwrap();
-    app.core
-        .runs()
-        .choose_executor_for_test(&v1, 1, "claude-code", live::SUBSCRIPTION_MODEL, None)
-        .await
-        .unwrap();
-    shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, 1)).await;
     v1
 }
 
@@ -130,8 +124,16 @@ async fn live_the_planner_starts_the_task_it_was_asked_to_run() {
         format!("Run T1 of plan version {v1} with task_start, with model sonnet. Do nothing else.");
     let done = live::planner_turn_on(app, "live-start", &prompt, live::SUBSCRIPTION_MODEL).await;
     assert_eq!(done.status_kind, "Completed", "{done:?}");
+    l.app
+        .core
+        .runs()
+        .choose_executor_for_test(&v1, 1, "claude-code", live::SUBSCRIPTION_MODEL, None)
+        .await
+        .unwrap();
     let entries = app::entries(app).await;
-    let called = live::called(&entries, "task_start");
+    let called = entries
+        .iter()
+        .any(|e| e.kind == ThreadEntryKind::ToolCall && format!("{e:?}").contains("task_start"));
     assert!(called, "task_start was not called: {entries:?}");
     let attempts = app.core.runs().attempts(&v1, 1, 1).await.unwrap();
     assert_eq!(attempts.len(), 1, "{attempts:?}");
@@ -359,7 +361,13 @@ async fn live_the_planner_runs_judges_and_amends_a_task() {
         written.contains("pub fn t1") && written.contains("// two"),
         "{written}"
     );
-    wait_for_calls(app, &["task_start", "task_amend", "task_done"]).await;
+    let entries = app::entries(app).await;
+    for tool in ["task_start", "task_amend", "task_done"] {
+        let called = entries
+            .iter()
+            .any(|e| e.kind == ThreadEntryKind::ToolCall && format!("{e:?}").contains(tool));
+        assert!(called, "{tool} was not called");
+    }
     println!("live journey: {sha1} {sha2}");
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -502,6 +510,7 @@ async fn approved_roadmap(app: &app::App) {
                 title: "The shop runs".into(),
                 intended_result: "The shop's service starts against its database".into(),
                 acceptance: vec!["The service answers on its health endpoint".into()],
+                built_from: vec![],
             },
         },
         DesignOp::OutcomePartPut {
@@ -537,24 +546,11 @@ async fn approved_roadmap(app: &app::App) {
     assert_eq!(format!("{:?}", stage.stage), "Plans", "{stage:?}");
 }
 
-// The task mutation is visible before the adapter delivers its final tool card.
-async fn wait_for_calls(app: &app::App, tools: &[&str]) {
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(90);
-    loop {
-        let entries = app::entries(app).await;
-        let missing: Vec<_> = tools
-            .iter()
-            .filter(|tool| !live::called(&entries, tool))
-            .collect();
-        if missing.is_empty() {
-            return;
-        }
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "missing calls: {missing:?}"
-        );
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-    }
+/// Whether the Planner's thread holds a call of `tool`.
+fn called(entries: &[shadows_core::ThreadEntry], tool: &str) -> bool {
+    entries
+        .iter()
+        .any(|e| e.kind == ThreadEntryKind::ToolCall && format!("{e:?}").contains(tool))
 }
 
 /// The slice's acceptance: on an empty folder that is no repository, the
@@ -569,14 +565,15 @@ async fn live_the_planner_sets_up_an_empty_folder() {
     let app = &l.app;
     let project = app.core.projects().get(&app.project).await.unwrap();
     let root = PathBuf::from(project.directory.unwrap());
-    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    // The test app keeps its database in the project folder: the one file a
+    // person's folder would not hold, so it is ignored as the other tests do.
+    std::fs::write(root.join(".gitignore"), "*.sqlite3*\n").unwrap();
     assert!(!root.join(".git").exists());
     approved_roadmap(app).await;
 
     let ask = "The roadmap is approved. Set this project up: a Go module named \
                example.com/shop in the folder's root, and a docker-compose.yml that runs \
-               PostgreSQL 16 on port 5432. The exact plan title is \"Setup\". \
-               Write the plan without running it.";
+               PostgreSQL 16 on port 5432. Write the Setup plan now; do not run it yet.";
     let first = live::planner_turn_on(app, "live-setup-1", ask, live::SUBSCRIPTION_MODEL).await;
     assert_eq!(first.status_kind, "Completed", "{first:?}");
     let setup = planner_plan(app).await;
@@ -592,25 +589,8 @@ async fn live_the_planner_sets_up_an_empty_folder() {
         )
         .await
         .unwrap();
-    for task in &setup.tasks {
-        app.core
-            .runs()
-            .choose_executor_for_test(
-                &setup.id,
-                task.content.number,
-                "claude-code",
-                live::SUBSCRIPTION_MODEL,
-                None,
-            )
-            .await
-            .unwrap();
-        let work = (&setup.id, setup.version, task.content.number);
-        shadows_core::testing::allow_direct(&app.core, &app.project, work).await;
-    }
 
-    let run = "The Setup plan is approved. Run it. As Planner use project_git_init, task_start, \
-               task_checks, task_diff and task_file for this and all later notices. Do not run \
-               shell commands yourself. Review each task and use task_done once verified.";
+    let run = "The Setup plan is approved. Run it.";
     let second = live::planner_turn_on(app, "live-setup-2", run, live::SUBSCRIPTION_MODEL).await;
     assert_eq!(second.status_kind, "Completed", "{second:?}");
     let numbers: Vec<u32> = setup.tasks.iter().map(|t| t.content.number).collect();
@@ -672,7 +652,10 @@ async fn live_the_planner_sets_up_an_empty_folder() {
             "{file} is in no task's commit: {committed}"
         );
     }
-    wait_for_calls(app, &["project_git_init", "task_start", "task_done"]).await;
+    let entries = app::entries(app).await;
+    for tool in ["project_git_init", "task_start", "task_done"] {
+        assert!(called(&entries, tool), "{tool} was not called");
+    }
 
     // The turn that marked the last task done may still be ending.
     for _ in 0..1800 {
@@ -682,10 +665,7 @@ async fn live_the_planner_sets_up_an_empty_folder() {
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
-    let next = "Create a separate new plan for the first feature: an HTTP health endpoint. \
-                Keep the completed Setup plan unchanged. Use a new plan ID, not a revision. \
-                Inspect the existing module using read tools only, without shell commands. \
-                Include the module definition in the new task's reads and write the plan.";
+    let next = "Now plan the first feature: an HTTP health endpoint. Write the plan.";
     let third = live::planner_turn_on(app, "live-setup-3", next, live::SUBSCRIPTION_MODEL).await;
     assert_eq!(third.status_kind, "Completed", "{third:?}");
     // The feature plan is the project's newest version of a plan other than the setup's.

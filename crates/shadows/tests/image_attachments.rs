@@ -79,7 +79,7 @@ async fn captured(app: &App, name: &str) -> Value {
     let context = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
         .unwrap();
-    let path = context.folder.unwrap().join(name);
+    let path = context.project_directory.unwrap().join(name);
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
@@ -472,7 +472,7 @@ async fn queued_and_steered_messages_keep_images() {
     let context = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
         .unwrap();
-    std::fs::write(context.folder.unwrap().join("release"), "").unwrap();
+    std::fs::write(context.project_directory.unwrap().join("release"), "").unwrap();
     wait_terminal(&app, &op).await;
     tokio::time::timeout(std::time::Duration::from_secs(15), async {
         loop {
@@ -504,13 +504,15 @@ async fn a_harness_without_image_capability_refuses_with_its_reason() {
     let context = shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
         .await
         .unwrap();
-    std::fs::write(context.folder.unwrap().join(".fake-acp-no-images"), "").unwrap();
+    std::fs::write(
+        context
+            .project_directory
+            .unwrap()
+            .join(".fake-acp-no-images"),
+        "",
+    )
+    .unwrap();
     let red = image(&app, "red", RED).await;
-    // A project's first session keeps which permissions came with its folder: no trace of a message.
-    let session = format!("/api/threads/{}/session", app.thread);
-    post(&app, &session, json!({})).await;
-    app.sessions.close_session(&app.thread).await.unwrap();
-    assert_eq!(app.sessions.live_count().await, 0);
     let cold_before = counts(&app).await;
     let mut observer = shadows_core::testing::DatabaseWrites::observe(&app.storage)
         .await
@@ -525,7 +527,12 @@ async fn a_harness_without_image_capability_refuses_with_its_reason() {
     assert_eq!(counts(&app).await, cold_before);
     assert_eq!(observer.version().await.unwrap(), version);
     assert_eq!(app.sessions.live_count().await, 0);
-    let (_, session) = post(&app, &session, json!({})).await;
+    let (_, session) = post(
+        &app,
+        &format!("/api/threads/{}/session", app.thread),
+        json!({}),
+    )
+    .await;
     assert_eq!(session["capabilities"]["image"], false);
     let reason = session["capabilities"]["image_reason"].as_str().unwrap();
     assert_eq!(reason, "The harness does not support image prompts");

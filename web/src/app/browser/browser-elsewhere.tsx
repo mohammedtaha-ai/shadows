@@ -1,5 +1,4 @@
-import { useMessages } from '@/i18n'
-import { browserMessages } from './messages'
+import { tr } from '@/i18n'
 import { ExternalLink, Globe } from 'lucide-react'
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
@@ -7,7 +6,6 @@ import { Input } from '@/components/ui/input'
 import { toAddress } from './address'
 
 export function BrowserElsewhere({ ask }: { ask?: string }) {
-  const t = useMessages(browserMessages)
   const [typed, setTyped] = useState<string>()
   const text = typed ?? ask ?? ''
   const address = toAddress(text)
@@ -18,13 +16,13 @@ export function BrowserElsewhere({ ask }: { ask?: string }) {
     }}>
       <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><Globe className="size-5" aria-hidden /></span>
       <div className="max-w-xs space-y-1">
-        <h3 className="text-sm font-medium">{t('pagesOpenInANewTab')}</h3>
-        <p className="text-xs text-muted-foreground">{t('theBuiltInBrowserBesideThe')}</p>
+        <h3 className="text-sm font-medium">{tr('browser.pagesOpenInANewTabHere')}</h3>
+        <p className="text-xs text-muted-foreground">{tr('browser.theBuiltInBrowserBesideTheConversation')}</p>
       </div>
       <div className="flex w-full max-w-sm gap-2">
-        <Input aria-label={t('address')} dir="ltr" placeholder={t('addressHint')} value={text} onChange={event => setTyped(event.target.value)} />
+        <Input aria-label={tr('browser.address')} dir="ltr" placeholder={tr('browser.localhost5173OrAWebAddress')} value={text} onChange={event => setTyped(event.target.value)} />
         <a className={buttonVariants({ variant: 'default' })} href={address ?? undefined} aria-disabled={address === null}
-          target="_blank" rel="noreferrer noopener"><ExternalLink aria-hidden /> {t('open')}</a>
+          target="_blank" rel="noreferrer noopener"><ExternalLink aria-hidden /> {tr('browser.open')}</a>
       </div>
     </form>
   )

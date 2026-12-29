@@ -8,6 +8,7 @@ public_api:
   companion_panel: Owned companion-only open/close; one Presence operation supplies bounded metadata and serializes the native panel state.
   open_main_from_companion: Companion-only closed optional MainTarget, default bound; resolve through Presence before Navigation restores main.
   desktop_preferences: Main-only no-argument full native preference read with actual OS login-item state.
+  set_tray_texts: Main-only; the tray menu's words in the page's language. English until the page gives them.
   set_desktop_preferences: Main-only flat optional launchAtLogin/closeToTray patch; return full camelCase view only after saving.
   refresh_companion_appearance: Main-only no-argument metadata reread; return { ok true } only after guarded companion-state publication.
   companion_binding/target_companion_thread/set_companion_previews: Main-only configuration-scoped binding operations; validation reads precede mutation; target waits at most two seconds for scoped observer readiness and rechecks generation afterward.
@@ -17,11 +18,15 @@ public_api:
   desktop_connection_config: Main-only saved nonsecret path references.
   save_desktop_connection: Main-only normalized configuration replacement with background startup.
   retry_desktop_connection: Main-only explicit startup retry.
+  restart_desktop_connection: Main-only; ends the running Core and starts the program on disk.
   open_external: Main-only validated HTTP(S) link through OS browser.
   aylul_call: Require the main label; relay one listed method to the sidecar on a blocking worker; return its result or a stable code.
   auth_action: Require the main label; execute native auth on a blocking worker; return only View or a stable code.
   cancel_login: Require the main label; signal cancellation without waiting for the account worker.
-  hide_main: Require main window label; call native hide; return a stable local error without OS details.
+  hide_main: Require main window label; hide the native window, never its webview alone; return a stable local error without OS details.
+  share_live_call: Main only. Pass the bounded state of the page's live call to the character; nothing is kept.
+  request_live_call: Companion only. Pass the person's start, mute or end to the main page.
+  show_main: Main only. Show the window for a call whose webview gives the microphone only to a visible page.
   allowed_caller: Explicit per-command window matrix; unknown names and windows are rejected.
   companion_state: Return only the native companion projection to main or companion.
   companion_send: Companion-only public Submission/Sent translation and admission on a blocking worker; no caller-selected target or endpoint.

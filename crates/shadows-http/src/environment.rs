@@ -140,15 +140,13 @@ pub(super) struct StartRun {
     /// Stops a running one first; without it a running one is left alone and answered.
     #[serde(default)]
     restart: bool,
-    /// The `digest` of the waiting setup script that was shown; another one is not run.
+    /// Runs it in the folder this plan version works in, when it has one of its own.
     #[serde(default)]
-    setup_digest: Option<String>,
+    workflow: Option<shadows_core::WorkflowId>,
 }
 
 /// Starts a command, or the setup script as `setup`, with the project's variables and
-/// secrets. Follow it on the `environment` stream. Running a setup script an agent wrote is the
-/// person's consent to it: from then on it runs before a task. One that waits is run only when
-/// `setup_digest` names it, and 409 says it is another one by now.
+/// secrets. Follow it on the `environment` stream.
 #[utoipa::path(post, path = "/api/projects/{id}/environment/runs/{command}",
     tag = "environment", operation_id = "start_project_command",
     params(("id" = ProjectId, Path), ("command" = String, Path)), request_body = StartRun,
@@ -160,9 +158,12 @@ pub(super) async fn start(
     Path((id, command)): Path<(ProjectId, String)>,
     EnvJson(body): EnvJson<StartRun>,
 ) -> Result<Json<RunView>, Failure> {
+    let folder = match &body.workflow {
+        Some(workflow) => s.core.runs().plan_folder(workflow).await?,
+        None => None,
+    };
     let environment = s.core.environment();
-    let read = body.setup_digest.as_deref();
-    let run = environment.run_for_person(&id, &command, body.restart, read);
+    let run = environment.run_in(&id, &command, body.restart, folder.as_deref());
     Ok(Json(run.await?))
 }
 

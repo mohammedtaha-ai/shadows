@@ -1,13 +1,12 @@
 // Own the settings held for the next turn and their session mutations.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { type SessionChoices, type TurnSettings, changeEffort, changeModel, changeMode, saveSessionAnswer } from '@/api/sessions'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { sessionQuery } from '@/api/sessions'
 import { ApiError, uncertain } from '@/api/error'
-import { useMessages } from '@/i18n'
-import { conversationMessages } from './conversation-messages'
 import { afterOptions, initialSettings, withModel } from './turn-settings'
 
 export function useSessionSettings(
@@ -17,7 +16,6 @@ export function useSessionSettings(
   changed: () => void,
   draftScope?: string,
 ) {
-  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const { settings, note, choose: chooseLocal, refuse, keepEffort } = useTurnSettings(choices, busy, threadId !== null, changed, draftScope)
 
@@ -62,14 +60,14 @@ export function useSessionSettings(
     onSuccess: async (answer, { threadId, id }) => {
       await saveSessionAnswer(queryClient, threadId, answer)
       // Asked again it would be answered the same: say so rather than ask.
-      if (answer.current.model !== id) refuse(t('sessionKept', { model: answer.current.model }), answer)
+      if (answer.current.model !== id) refuse(tr('conversation.theSessionKept', { model: answer.current.model }), answer)
       // The answer is the effort the move ended at (the remembered one);
       // a report streamed during the move may still carry the previous one.
       else keepEffort(answer)
     },
     onError: async (error,{threadId}) => {
       const current=await recover(error,threadId)
-      refuse(current ? t('checkedSession') : error.message,current ?? undefined)
+      refuse(current ? tr('conversation.checkedTheCurrentSession') : error.message,current ?? undefined)
       if(current)keepEffort(current)
     },
   })
@@ -78,12 +76,9 @@ export function useSessionSettings(
   const requestModel = switchModel.mutate
   const changing = switchModel.isPending
   useEffect(() => {
-    if (busy || changing || wanted === undefined || held === undefined || wanted === held || threadId === null) return
-    // `choices` is drawn a moment after Core's answer is kept: asked from it alone, a choice
-    // Core has just answered would be asked again.
-    if (queryClient.getQueryData(sessionQuery(threadId).queryKey)?.current.model === wanted) return
-    requestModel({ threadId, id: wanted })
-  }, [busy, changing, wanted, held, choices, queryClient, requestModel, threadId])
+    if (busy || changing || wanted === undefined || held === undefined || wanted === held) return
+    if (threadId !== null) requestModel({ threadId, id: wanted })
+  }, [busy, changing, wanted, held, requestModel, threadId])
 
   // The same for a picked effort, once the session holds the chosen model:
   // the session then reports the effort the turn will run at. A refusal puts
@@ -134,7 +129,6 @@ function useTurnSettings(
   refuse: (why: string, session?: SessionChoices) => void
   keepEffort: (session?: SessionChoices) => void
 } {
-  const t = useMessages(conversationMessages)
   const [held, setHeld] = useState<{
     choices: SessionChoices
     settings: TurnSettings
@@ -149,14 +143,10 @@ function useTurnSettings(
     if (held === null || held.scope !== draftScope) {
       setHeld({ choices, settings: saved ? choices.current : initialSettings(choices), note: null, scope: draftScope })
     } else if (!saved && !choices.models.some(item => item.id === held.settings.model && item.enabled)) {
-      const next = afterOptions(held.choices, choices, { ...choices.current, mode: held.settings.mode }, busy, t)
+      const next = afterOptions(held.choices, choices, { ...choices.current, mode: held.settings.mode }, busy)
       setHeld({ choices, settings: next.settings, note: null, scope: draftScope })
     } else {
-      // With nothing chosen here that the session lacked, another page moved the model: asking
-      // for this page's again would have the two undo each other without end.
-      const { model, effort } = choices.current
-      const mine = saved && !busy && held.settings.model === held.choices.current.model ? { ...held.settings, model, effort } : held.settings
-      const next = afterOptions(held.choices, choices, mine, busy, t)
+      const next = afterOptions(held.choices, choices, held.settings, busy)
       // A note stays until the person changes a setting.
       setHeld({ choices, settings: saved ? { ...next.settings, mode: choices.current.mode } : next.settings, note: next.note ?? held.note, scope: draftScope })
     }

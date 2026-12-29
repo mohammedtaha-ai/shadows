@@ -106,47 +106,6 @@ review its one shell, and making the core check the agent itself:
 6. **The core is the boundary.** An approval method checks its agent itself;
    the tools and the client are defence in depth.
 
-Items 1 and 2 describe a project whose `agent_tools` is `focused`. Since 2026-12-23
-a project starts as `full`: its agents keep everything their CLI comes with. On
-Claude Code the Planner, the designer and an ordinary conversation then read the
-person's settings and the project's, and an executor the project's only.
-
-**A repository's own settings wait for the person.** Claude Code runs the hooks,
-MCP servers and helpers that a repository's `.claude/settings.json`,
-`.claude/settings.local.json` and `.mcp.json` (its own or one in a folder above)
-name as soon as a session opens, with the project's secrets and before any
-message. It also runs what their `permissions` allow without a question. So in a
-`full` project:
-
-- Shadows reads those files and runs nothing of them. A key it does not know to be
-  harmless counts, and so does a file it cannot judge: unreadable, not JSON, over
-  1 MiB, or reached through a link that leads out of its folder. Of `permissions`,
-  what only refuses or asks more (`deny`, `ask`, the keys that switch a mode off)
-  does not count.
-- `.claude/settings.local.json` is where Claude Code keeps what the person allowed for
-  good. Its permissions count when git tracks the file, or cannot say: then the
-  repository shipped them. So does each rule that was there before Shadows first opened
-  a session in the folder: an unpacked archive can bring one, with or without a
-  repository of its own. A rule added later in an untracked file is the person's, and
-  asks nothing. A person who used Claude Code there before Shadows is asked once.
-- When none of them starts or allows anything, sessions open as above.
-- Otherwise every Claude Code session of the project opens without them:
-  `settingSources` is `["user", "local"]`, or `["local"]` for an executor, and
-  `CLAUDE.md` is appended as text. `local` is left out too when that file is one of
-  those that count; otherwise it holds only what the person allowed for good, which
-  Claude Code would write there and then ask again. The session's choices say
-  `repository_settings: withheld`.
-- The person accepts the exact content they were shown, in the project's settings.
-  One changed byte asks again. Only the person's HTTP route accepts or withdraws; no
-  MCP tool does. A conversation already open follows at its next message.
-
-Codex needs none of this: Shadows opens every project as `untrusted`, and Codex then
-loads neither the servers nor the hooks of its `.codex/` (probed on 0.142.0-alpha.6).
-
-Two things of the same kind: Shadows' own Git calls start no hook, file watcher or
-diff program a repository names, and a setup script an agent wrote runs before no
-task until the person has run it once.
-
 The Planner plans; writing code is the executors' (§17), and its instructions
 keep its shell to reading the project and preparing the environment.
 
@@ -168,12 +127,12 @@ and PowerShell are never offered, and Bash stays as item 1 sets it: writing
 code is the executors' (§17). Decided with Mohammed on 2026-10-12. Plan:
 `docs/backend/plans/2026-11-25-planner-project-switches.md` at `3b17985f`.
 
-In a `focused` project each switch is delivered without the settings it rides on, so
+Each switch is delivered without the settings it rides on, so
 `settingSources: []` and `strictMcpConfig: true` stay and no hook runs
 (probe: `docs/evidence/2026-11-25-planner-switches-probe.md`, Claude Code only):
 
 - **`CLAUDE.md`:** Shadows reads the project's `CLAUDE.md` itself and appends it
-  to the Planner's instructions. The `project` source is not sent for it: it
+  to the Planner's instructions. `settingSources: ["project"]` is never sent: it
   brings the project's hooks with the file. A resumed or forked Claude session
   keeps the instructions it first opened with, so the switch reaches a new
   conversation (Mohammed, 2026-11-25).
@@ -204,10 +163,9 @@ agents Shadows launches, which it controls.
 
 1. An approval through an MCP tool records agent = `planner:<harness>` and
    the turn's person message, whatever its arguments claim.
-2. In a `focused` project every Planner session opening (new, resume, fork) sends
-   the fixed `tools` list, `settingSources: []` and `strictMcpConfig: true`. In a
-   `full` one no session loads a repository's settings that the person has not
-   accepted as they now stand.
+2. Every Planner session opening (new, resume, fork) sends the fixed `tools`
+   list, `settingSources: []` and `strictMcpConfig: true`, and a permission
+   request is still refused.
 3. No `GET` route changes state (one test walks the router).
 4. Create structure has no MCP tool.
 5. The Planner's map approval tool refuses a proposal carrying a waiver, and

@@ -39,7 +39,7 @@ Mohammed's, 2026-11-08, in conversation unless marked as the controller's call.
 |---|---|
 | D1 | A task whose `needs` links are not complete waits; its Start is disabled with the waiting task named. |
 | D2 | Independent tasks run **at the same time**, from the first release. This replaces the roadmap's "serial first, concurrency at Stage 8" and vision §6's "initial execution remains serial". |
-| D3 | Concurrent tasks run **in the same project folder**, not in separate worktrees. Their declared `writes` keep them apart. On this branch a folder of its own is the default instead (§6). |
+| D3 | Concurrent tasks run **in the same project folder**, not in separate worktrees. Their declared `writes` keep them apart. |
 | D4 | A test that fails because another task's code is missing is not the executor's fault. It is pending on that task (vision §3). |
 | D5 | The task opens on **its own page** with tabs: Details, Run, Diff, Report (mockup "A", chosen 2026-11-08). |
 | D6 | Each task stores its executor's CLI, model and effort. The Planner proposes them and Mohammed edits them on the task page. The latest saved choice is used at Start. Its lineage follows copied tasks across versions. A replacement starts without a choice. |
@@ -156,23 +156,18 @@ confirms it with this spec.
 as the Planner's Stop does today. An attempt stopped before its commit has no commit; its
 working-tree changes are set aside as below.
 
-**What an attempt leaves (amended 2026-12-25).** An attempt that ends without a commit, by Stop,
-a failed turn or a conflict, has the uncommitted files it wrote inside its `writes` set aside
-before its scope is freed.
+**What an attempt leaves (amended 2026-12-21).** An attempt that ends without a commit, by Stop,
+a failed turn or a conflict, has the uncommitted files inside its `writes` set aside before its
+scope is freed, so the folder is clean for the next task and its checks.
 
-- It wrote a file when one of its own finished tool calls names the path, or when the file was
-  put back for it and is as it was left. Every other changed file inside its `writes` stays in
-  the folder as it is and is named: the person works in the same folder, and it may be theirs.
-  What a command wrote is among these, because a command names no file.
 - The copy is a commit under `refs/shadows/saved/<attempt id>`: in no branch, and not in the
-  person's stash list. What was staged is kept as the copy's second parent. A file that Git would
-  write back with other line endings is kept with its own bytes too, and comes back with them.
+  person's stash list. What was staged is kept as the copy's second parent.
 - Each file is recorded, then copied, then put back as HEAD has it. A failed copy changes no
   file. A file changed after the copy is left as it is, and the attempt's record says so.
 - Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
   touched. A committed attempt saves nothing.
 - A check blocked by another task's paths names the holding attempt, or a released attempt
-  if both the folder and staged versions still match a leftover it wrote. Otherwise the source
+  if both the folder and staged versions still match a recorded leftover. Otherwise the source
   is unknown. The inconclusive verdict and retry rules stay the same.
 - The file list reads the captured contract, writes and up to 500 changes in path order with
   their source. A folder observation shows scope only. A leftover that differs in the folder
@@ -226,11 +221,6 @@ diagram above, §8 "The Planner on a failure", §12.4, §10 slice 3). D7 and D9 
   person's, and Grants refuses any approval (vision, map, roadmap, plan) in a turn that holds no
   message from the person. A waiting notice cannot be removed from the queue
   (`QUEUED_NOTICE_KEPT`); the person's own waiting messages can.
-  **Changed on this branch, 2026-12-25; Mohammed has not reviewed it.** That the person stopped
-  an attempt starts no turn: whoever stops what works does not ask for the next thing to begin.
-  The Planner hears it inside the next turn it has. An attempt that ended by itself, was cut by a
-  restart, or was stopped by Shadows, as when a permission to write in the project's folder ends,
-  is told at once as before.
 - **A committed attempt waits for the judgment.** Its session stays open and its `writes` stay
   held until the task is marked done or the attempt is stopped. This replaces "a committed
   attempt holds its scope until its turn has ended".
@@ -387,43 +377,24 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   starts, such as the files a stopped attempt left: the result would not prove the committed code.
   Files outside every task's `writes` (the person's own) do not count. Only passed counts
   as passed. A flaky check shows as a mismatch with the executor's report, for the Planner to judge.
-- **A check that judged nothing is not a pass** (2026-12-25, [plan](../../elon-ux/plan.md) H1). A
-  `contract` check that could not run, and a command that ended well while its runner says that no
-  test ran, **proved nothing**. It is served on the check's row beside its outcome, which stays
-  what the program answered. The runner is read only when the command is plainly one known runner
-  and nothing else: a false alarm on a good check costs more than a miss. The wait ends, the
-  Planner is told and nothing returns to the executor. A command that ended well and proved
-  nothing, also one that passes without the work, is taken for done only with a written reason
-  (`checks_proved_nothing`), and the mark goes on saying what it stands over. A `contract` check
-  that could not run asks none: that is Shadows' own lack, and in a project with no language
-  server it would ask at every task.
-- **The commit checked may not be the commit reported.** The project's folder may hold later
-  commits by the time it is quiet. The confirmation and each row say `same` or `another`, and a
-  return names the commit the checks ran at (2026-12-25).
 - **Done without confirmed checks needs a reason.** The rule reads the task's latest running
   or committed attempt. While the executor runs, a done mark without a reason answers
   `checks_not_confirmed`. For a committed attempt, the rule still applies after its scope is
   released: a done mark needs a reason if a check did not pass or has no finished result yet.
-  With neither, an agent's mark needs a reason (`nothing_committed`); the person may mark their own
-  work without one (2026-12-25).
   The reason is recorded and shown with the mark. The Planner still judges (§5.1).
-- **A done mark says who made it and over what** (2026-12-25): the person, the Planner, an external
-  agent, Shadows (a divided task it closed) or an earlier version it was carried from; and whether
-  its checks passed, partly proved it, proved nothing, did not pass, had not ended, or there was
-  none, or no commit. A mark from before this reads `unknown`, never the person.
 - **The wait is visible, and the refusal says which it is** (Mohammed, 2026-12-07, from the Rasid
   run of 2026-12-06: three tasks ran together, the planner read each commit as it landed, and
   `task_done` answered "checks did not pass" for checks that had not run yet). An attempt's checks
   read with their **confirmation**: `none` (no check is due), `waiting` (for whom: another task's
   executor turn, another task's check holding the lock, named by its task, or a project
   recheck), `running`,
-  `passed`, `not_passed`, or, when nothing failed but not everything was proved, `partly_proved`
-  or `proved_nothing` (2026-12-25; before it both read `passed`), and the HEAD the finished checks ran at when they all ran at one HEAD. A check's
+  `passed` or `not_passed` (a `contract` check that could not run ends the wait and is not a
+  failure), and the HEAD the finished checks ran at when they all ran at one HEAD. A check's
   start reaches the project stream as its finish does. Who it waits for is live state
   Runs holds in memory, never written; after a restart a confirmation recovery has not reached
   yet reads `waiting` with no one named. The task's run carries the same confirmation, so whatever
-  reads a task's progress sees it. A done mark without a reason, over checks
-  that ended badly or not at all, is refused in one of two ways: `checks_not_confirmed` when no check failed but some have no result yet (it names them and says
+  reads a task's progress sees it. A done mark without a reason is refused in one of two ways:
+  `checks_not_confirmed` when no check failed but some have no result yet (it names them and says
   to wait for the report), and `checks_not_passed` when a finished check did not pass (it names
   them and the HEAD they ran at). The quiet-project rule does not change.
 - **A restart loses nothing.** A committed attempt whose checks did not all finish runs them again
@@ -443,9 +414,7 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   project-wide, each failure reported once). Every done task of every plan and version in the
   project brings its judged attempt's checks. A failing check is told to the Planner of the plan
   that caused the recheck once, with its plan's title and version; it is told again only after it
-  has passed in a later recheck. Every check still runs and is recorded. Done marks stand, and a
-  done task whose check did not pass in the project's newest finished recheck is served beside its
-  mark as one that **no longer holds**, until a recheck passes or it is marked again (2026-12-25).
+  has passed in a later recheck. Every check still runs and is recorded. Done marks stand.
   A command that several tasks share (same program, arguments, folder and timeout) runs once per
   batch while HEAD stands; its passed or failed result is recorded on every row that names it
   (Mohammed, 2026-12-21: the Nabd recheck ran `go vet ./...` 8 times and tripped the project's
@@ -485,11 +454,6 @@ about 9 seconds while its turn still ran (report at 21:51:18, turn end 21:51:27 
 were done 50 seconds after Start, so waiting for a quiet project costs little.
 
 ## 6. Running together in one folder (D2, D3)
-
-**Changed on this branch, 2026-12-25; Mohammed has not reviewed it.** A task's agent works in a
-folder and branch of its own, and only a task the person permits works in the project's folder.
-[Work modes](../../elon-ux/work-modes-design.md) owns that decision; this section and §7 describe
-the project's folder, and what §7 asks of a commit is asked on the work's branch as well.
 
 - A task is **ready** when its plan version is Frozen, its `needs` links are complete, and no
   running task's `writes` intersects its own. Intersection is decided on the glob patterns,
@@ -574,22 +538,15 @@ index, its commit queue and its trailer.
   Git step, the obstruction, and the approval outcome if known. Runs' existing failure
   notice carries that message to the Planner.
   The instruction change and real-Git procedure tests belong to slice 4's B-148 (`docs/backend/stages.md` at `d73bb646`).
-- **It reports.** It calls `task_report { commit, report, checks, not_verified }`: the commit's
-  SHA, an honest account of what it did, what it ran or tested, and what passed or failed, and the
-  list of what it did not verify, which it must give even when it is empty (2026-12-25,
-  [plan](../../elon-ux/plan.md) H1). The executor's instructions and its first prompt say this
-  plainly.
+- **It reports.** It calls `task_report { commit, report }`: the commit's SHA and an honest
+  account of what it did, what it ran or tested, and what passed or failed. The executor's
+  instructions and its first prompt say this plainly.
 - **Runs checks the reported commit** and refuses, with a reason the agent can act on, when the
   name is not a SHA of a commit in the repository; the commit is not reachable from HEAD; it
   was already reachable from the HEAD recorded when the attempt started; any path it changes
   against its first parent lies outside `writes` (all listed); or it adds or modifies a file
   git counts as binary (all listed). A refusal leaves the attempt `Running`, so the agent fixes
   its commit and reports again.
-- **Every commit since the start is read, not only the reported one** (2026-12-25). In the shared
-  folder the person and other attempts commit in between, so a commit that no other task reported
-  is named to the judge with its paths outside `writes`, and refuses nothing. In a folder that is
-  only the attempt's own it will be refused. The tests that stood before and that the work changed
-  or removed are named apart: a fact for the judge, not a refusal.
 - **On acceptance** the attempt becomes `Committed` with the SHA and the report text, which
   the Report tab shows. One accepted report per attempt; another is `AlreadyCommitted`.
 - **Accepted:** a hand edit inside a running task's `writes` enters the commit only if the

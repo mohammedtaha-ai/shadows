@@ -1,23 +1,10 @@
 import { paletteFor, rgba, type Palette } from "./palette.ts";
 import type {
-  CharacterFrame,
   CompanionSettings,
   Expression,
-  OutfitId,
-  PersonaId,
-  SleepingMark,
 } from "../types.ts";
 import type { SceneFrame } from "../types.ts";
 import { renderCharacter } from "./character.ts";
-import { drawFuming } from "./fuming.ts";
-import { drawLaughing } from "./laughing.ts";
-
-const faces: Partial<
-  Record<
-    PersonaId,
-    (ctx: CanvasRenderingContext2D, frame: CharacterFrame) => void
-  >
-> = { laughing: drawLaughing, fuming: drawFuming };
 export function draw3DHoloPedestal(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -95,12 +82,8 @@ export function renderScene(
   settings: CompanionSettings,
 ): void {
   const f = frame.character;
-  // The sticker is an image above the canvas, shown alone: no ring, shadow or dust.
-  if (f.persona === "sticker") return;
   const palette = paletteFor(f.color);
-  const drawFace = f.persona && faces[f.persona];
-  // The dust belongs to AYLUL; a face brings its own tears or steam.
-  for (const p of drawFace ? [] : frame.particles) {
+  for (const p of frame.particles) {
     ctx.fillStyle = rgba(palette.glowPale, p.alpha * (0.35 + p.z * 0.4));
     ctx.beginPath();
     ctx.arc(
@@ -125,6 +108,5 @@ export function renderScene(
       settings.showPedestal,
       palette,
     );
-  if (drawFace) drawFace(ctx, f);
-  else renderCharacter(ctx, f, settings, palette);
+  renderCharacter(ctx, f, settings, palette);
 }

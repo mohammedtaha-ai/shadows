@@ -9,8 +9,6 @@ pub enum MessagesError {
     #[error(transparent)]
     Agent(#[from] core_agents::AgentsError),
     #[error(transparent)]
-    Person(#[from] core_person::PersonError),
-    #[error(transparent)]
     Thread(#[from] core_threads::ThreadsError),
     #[error(transparent)]
     Turn(#[from] core_turns::TurnsError),

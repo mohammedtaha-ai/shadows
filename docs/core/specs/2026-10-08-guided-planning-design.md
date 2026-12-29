@@ -49,11 +49,12 @@ compiler).
 Standards come in two layers. The project's effective standards are the base
 plus its additions; an addition never removes or weakens a base rule.
 
-**Base standards** are the version of a structure that the project uses.
-Which structures there are, how a project chooses one and what a new version
-changes are owned by
-[project structures](../../backend/specs/2026-12-24-project-structures-design.md).
-What follows describes the default one, `full`.
+**Base standards** are one file in Shadows' code,
+`crates/core-standards/src/standards.yaml`, compiled into the binary. It
+has a `version` and changes only by a reviewed PR. No route or tool edits it.
+It is code rather than rows because it must be identical for every project,
+must not be editable from the dashboard, and must not need a migration per
+change (migrations are never edited).
 
 It holds:
 

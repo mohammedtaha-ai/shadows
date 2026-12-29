@@ -31,6 +31,7 @@ pub type OnCompleted = Arc<dyn Fn(ThreadId) + Send + Sync>;
 
 /// A turn whose operation `TurnsStore::start_turn` has committed `Pending`.
 pub struct PlannerTurnRequest {
+    pub review: Option<String>,
     pub planning: Result<Option<core_harness::CarriedContext>, String>,
     pub thread_id: ThreadId,
     pub root: Option<std::path::PathBuf>,
@@ -56,8 +57,6 @@ pub struct PlannerTurnRequest {
     pub on_completed: Option<OnCompleted>,
     /// Keeps the project active until the turn settles.
     pub hold: Option<codebase::ActiveHold>,
-    /// Where a Planner writes its own changes, for the turn's words and its ending.
-    pub own: Option<super::OwnWork>,
 }
 
 impl PlannerTurn {
@@ -71,6 +70,7 @@ impl PlannerTurn {
         bus: broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>,
     ) -> Result<OperationId, StartError> {
         let PlannerTurnRequest {
+            review,
             planning,
             thread_id,
             root,
@@ -85,7 +85,6 @@ impl PlannerTurn {
             events,
             on_completed,
             hold,
-            own,
         } = request;
         let span = tracing::info_span!(
             parent: None,
@@ -106,24 +105,11 @@ impl PlannerTurn {
             }
             Err(error) => Err(error.into()),
         };
-        let store = super::store::TurnsStore {
-            storage: storage.clone(),
-        };
-        // A question that cannot be read waits for a later turn; this one goes on.
-        let owed = store.owed(&thread_id).await.unwrap_or_else(|error| {
-            tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
-            Vec::new()
-        });
-        let news = store
-            .waiting_news(&thread_id)
-            .await
-            .unwrap_or_else(|error| {
-                tracing::error!(parent: &span, %error, "planner.waiting_news_failed");
-                Vec::new()
-            });
+        let call = super::Turns::call_talk(&storage, &thread_id, &op_id).await;
         let prepared: Result<Prompt, String> = async {
             let facts = facts.map_err(|error| error.to_string())?;
             let planning = planning?;
+            let call = call.map_err(|error| error.to_string())?;
             let heard = sessions
                 .heard_context_digest(&opened.session_id)
                 .await
@@ -132,18 +118,23 @@ impl PlannerTurn {
             sessions
                 .prepare_turn(&thread_id, &opened, &settings)
                 .await?;
-            let prompt = Prompt::compose(PromptParts {
+            let mut prompt = Prompt::compose(PromptParts {
                 text: prompt,
                 images,
                 changes: facts.changes,
                 stage: facts.stage,
+                call,
                 focus,
                 continue_plan,
                 planning: planning.as_ref().map(|context| context.text.clone()),
-                news: news.iter().map(|news| news.prompt.clone()).collect(),
-                own_work: own.as_ref().and_then(|own| own.tells.clone()),
-                unexplained: super::Turns::owed_block(&owed),
             });
+            if !prompt.withholds
+                && let Some(review) = review
+            {
+                prompt
+                    .blocks
+                    .push(shadows_agent::acp::PromptBlock::Text(review));
+            }
             if !prompt.withholds
                 && let Some(context) = planning
                 && let Err(error) = sessions
@@ -155,11 +146,7 @@ impl PlannerTurn {
             Ok(prompt)
         }
         .await;
-        let Prompt {
-            blocks,
-            withholds,
-            tells,
-        } = match prepared {
+        let Prompt { blocks, withholds } = match prepared {
             Ok(prompt) => prompt,
             Err(reason) => {
                 tracing::info!(parent: &span, %reason, "planner.prepare_refused");
@@ -172,12 +159,11 @@ impl PlannerTurn {
                 return Ok(op_id);
             }
         };
-        let activity = super::model::ActivityState::default();
+        let activity = Arc::new(std::sync::Mutex::new((Vec::new(), None)));
         let turn_end_seen = Arc::new(AtomicBool::new(false));
         let cancel_requested = Arc::new(AtomicBool::new(false));
         let (steer, steers) = mpsc::unbounded_channel();
         let noted = super::handles::Noted::default();
-        let heard = super::handles::Heard::begin();
         if let Err(_turn) = handles
             .register(
                 op_id.clone(),
@@ -190,7 +176,6 @@ impl PlannerTurn {
                     steer,
                     span: span.clone(),
                     activity: activity.clone(),
-                    heard: heard.clone(),
                     noted: noted.clone(),
                 },
             )
@@ -263,26 +248,9 @@ impl PlannerTurn {
         // Only a started turn counts as heard, so the harness learns here
         // whether this one carried its changes or a command left them waiting.
         sessions.withhold(&thread_id, withholds);
-        // What could not be marked is told again by the next turn, which is better than never.
-        if tells
-            && !owed.is_empty()
-            && let Err(error) = store.mark_asked(&thread_id, &owed).await
-        {
-            tracing::error!(parent: &span, %error, "planner.owed_changes_failed");
-        }
-        if tells && let Some(own) = own.as_ref().filter(|own| own.tells.is_some()) {
-            own.heard().await;
-        }
-        if tells
-            && !news.is_empty()
-            && let Err(error) = store.news_told(&thread_id, &op_id, news).await
-        {
-            tracing::error!(parent: &span, %error, "planner.waiting_news_failed");
-        }
         Self::watch_turn(
             TurnWatch {
                 activity,
-                heard,
                 root,
                 op_id: op_id.clone(),
                 storage,
@@ -296,7 +264,6 @@ impl PlannerTurn {
                 cancel_requested,
                 on_completed,
                 hold,
-                own,
                 noted,
                 span,
             },

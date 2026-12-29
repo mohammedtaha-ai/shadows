@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 
 import { Link } from '@tanstack/react-router'
@@ -5,25 +6,29 @@ import { ExternalLink, Layers } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { ThreadEntry } from '@/api/threads'
-import { useMessages } from '@/i18n'
-import { ReadLine } from '../read-line'
-import { conversationMessages } from './conversation-messages'
-import { PlanDecision } from './plan-decision'
-import { planRefs } from './plan-refs'
+import { ErrorLine } from '../error-line'
 import { PlanGraph } from '@/app/workflows'
 import { usePlan } from '@/app/workflows'
 import { ApprovedBy } from '@/app/design'
 
+/** The plan version an entry refers to, and the task if it names one. */
+function planRefs(entry: ThreadEntry): { workflowId: string | null; taskId: string | null } {
+  let workflowId: string | null = null
+  let taskId: string | null = null
+  for (const ref of entry.refs) {
+    if ('Workflow' in ref) workflowId = ref.Workflow
+    if ('Task' in ref) taskId = ref.Task
+  }
+  return { workflowId, taskId }
+}
+
 export function PlanCard({
   entry,
   projectId,
-  decides,
   onPointAt,
 }: {
   entry: ThreadEntry
   projectId: string
-  /** A draft is approved or sent back here. */
-  decides: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
 }) {
   const { workflowId, taskId } = planRefs(entry)
@@ -41,7 +46,6 @@ export function PlanCard({
       taskId={taskId}
       body={entry.body}
       projectId={projectId}
-      decidesIn={decides ? entry.thread_id : null}
       onPointAt={onPointAt}
     />
   )
@@ -52,18 +56,14 @@ function LiveCard({
   taskId,
   body,
   projectId,
-  decidesIn,
   onPointAt,
 }: {
   workflowId: string
   taskId: string | null
   body: string
   projectId: string
-  /** The conversation the card's decision belongs to; none on a card that only shows the plan. */
-  decidesIn: string | null
   onPointAt: (plan: Plan, task: PlanTask) => void
 }) {
-  const t = useMessages(conversationMessages)
   // Pinned to its version: it follows that version's edits, never the next one.
   const plan = usePlan(workflowId)
   const p = plan.data
@@ -81,9 +81,9 @@ function LiveCard({
             {body}
           </p>
           {plan.isError ? (
-            <ReadLine read={plan} />
+            <ErrorLine error={plan.error} />
           ) : (
-            <SkeletonContent label={t('readingPlan')} />
+            <SkeletonContent label={tr('conversation.readingThePlan')} />
           )}
         </div>
       ) : (
@@ -95,8 +95,6 @@ function LiveCard({
             focusTask={shownTask}
             onSelectTask={(task) => onPointAt(p, task)}
           />
-          {decidesIn !== null && p.state === 'Draft' && p.plan_state === 'Active' &&
-            <PlanDecision plan={p} threadId={decidesIn} />}
         </>
       )}
     </section>
@@ -114,7 +112,6 @@ export function PlanHeading({
   projectId: string
   children?: ReactNode
 }) {
-  const t = useMessages(conversationMessages)
   return (
     <header className="flex items-center justify-between gap-3 border-b border-accent-line/15 bg-accent/10 px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -126,8 +123,8 @@ export function PlanHeading({
             {plan.title}
           </h2>
           <p dir="auto" className="text-xs text-faint-foreground">
-            {t('planVersion', { version: plan.version, revision: plan.revision })}
-            {plan.state === 'Frozen' && ` · ${t('approved')}`}
+            {tr('conversation.planVRevision', { version: plan.version, revision: plan.revision })}
+            {plan.state === 'Frozen' && ` · ${tr('conversation.planApproved')}`}
           </p>
           {plan.state === 'Frozen' && <p className="text-xs text-faint-foreground">
             <ApprovedBy by={plan.approved_by} projectId={projectId} /></p>}
@@ -140,7 +137,7 @@ export function PlanHeading({
           className="flex items-center gap-1.5 rounded-lg border border-accent-line/25 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/25 hover:text-foreground"
         >
           <ExternalLink aria-hidden className="size-3" />
-          <span dir="auto">{t('openPlan')}</span>
+          <span dir="auto">{tr('conversation.openPlan')}</span>
         </Link>
         {children}
       </div>

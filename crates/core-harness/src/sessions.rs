@@ -21,6 +21,7 @@ use super::live::{Live, LiveMap, Slot};
 use super::offers::Offers;
 use super::setup::Setups;
 use core_threads::ThreadId;
+use shadows_agent::assistant::AssistantProgram;
 use shadows_agent::{
     choices::Offered, claude::ClaudeAdapter, codex::CodexProgram, connection::ManagedConnection,
     events::HarnessEvent,
@@ -39,11 +40,8 @@ pub struct SessionsConfig {
     /// AYLUL's profile; `None` when the daemon has no `aylul` section.
     pub aylul: Option<AylulConfig>,
     pub codex: Option<Arc<CodexProgram>>,
-    /// Where Claude Code keeps its records; `None` is where its own environment says.
-    pub claude_home: Option<std::path::PathBuf>,
-    /// The folder of every work: a Planner may write in its conversation's part of it. `None`
-    /// in tests whose Planner writes nothing apart.
-    pub works: Option<std::path::PathBuf>,
+    /// The program that holds Shadows' own assistant engine.
+    pub assistant: AssistantProgram,
 }
 
 impl Default for SessionsConfig {
@@ -57,8 +55,10 @@ impl Default for SessionsConfig {
             mcp_url: None,
             aylul: None,
             codex: None,
-            claude_home: None,
-            works: None,
+            // The daemon's own program; a test names the one it built.
+            assistant: AssistantProgram(
+                std::env::current_exe().unwrap_or_else(|_| "shadows".into()),
+            ),
         }
     }
 }
@@ -106,13 +106,13 @@ pub enum LeaseError {
 pub struct OpenSession {
     pub session_id: String,
     pub aylul_usage: Option<super::AylulUsageSnapshot>,
+    /// The saved provider a Claude Code session runs on instead of the CLI's account.
+    pub(super) provider: Option<String>,
     pub how: &'static str,
     pub(super) connection: ManagedConnection,
     pub(super) generation: u64,
     /// The account the session was opened under; `None` when it is unknown.
     pub account: Option<shadows_agent::AccountKey>,
-    /// What it did with the settings its folder carries.
-    pub(super) repository_settings: Option<shadows_agent::choices::RepositorySettingsUse>,
 }
 
 impl OpenSession {
@@ -133,10 +133,12 @@ pub(super) struct Sessions {
     pub(super) tasks: Arc<super::tasks::Tasks>,
     pub(super) generations: AtomicU64,
     pub(super) setups: Setups,
+    pub(super) routes: super::route::Routes,
+    pub(super) passes: super::relay::Passes,
     pub(super) codex_check: super::codex_check::CodexCheck,
     /// Accounts a test signed the CLIs in to, answered instead of asking them.
     #[cfg(feature = "test-support")]
-    pub(super) signed_in: std::sync::Mutex<HashMap<String, shadows_agent::CliAccount>>,
+    pub(super) signed_in: std::sync::Mutex<HashMap<String, Option<shadows_agent::AccountKey>>>,
     /// Adapter processes this Sessions has spawned, counted just before each spawn.
     #[cfg(feature = "test-support")]
     pub(super) spawned: std::sync::atomic::AtomicUsize,
@@ -173,8 +175,7 @@ impl Sessions {
                 extensions,
                 config.aylul.as_ref().map(|a| a.home_root.clone()),
                 add_ons,
-            )
-            .with_works(config.works.clone()),
+            ),
             adapter,
             storage,
             config,
@@ -183,6 +184,8 @@ impl Sessions {
             commands: Arc::new(Commands::new()),
             tasks: Arc::new(super::tasks::Tasks::new()),
             generations: AtomicU64::new(0),
+            routes: super::route::Routes::default(),
+            passes: super::relay::Passes::default(),
             codex_check: super::codex_check::CodexCheck::default(),
             #[cfg(feature = "test-support")]
             signed_in: std::sync::Mutex::default(),
@@ -230,6 +233,7 @@ impl Sessions {
         self.offers.forget(thread);
         self.commands.forget(thread);
         self.tasks.forget(thread);
+        self.passes.revoke(thread);
         self.setups.forget(thread).await;
     }
 

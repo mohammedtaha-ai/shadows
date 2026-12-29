@@ -6,7 +6,6 @@ import type { Attempt } from '@/api/command-id'
 import { ApiError, uncertain } from '@/api/error'
 import { dropMarks } from '@/app/page-marks'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
-import { receiveFirst } from './unsent-message'
 
 export interface PendingAnchor {
   readonly value: ThreadPlanningAnchor
@@ -34,12 +33,9 @@ export interface CarriedSend {
   /** The selected plan remains part of a retry's command and prompt context. */
   readonly planId?: string
   readonly anchor?: AnchorRecovery
-  /** The words were said aloud. */
-  readonly spoken?: boolean
 }
 
 const carried = new Map<string, CarriedSend>()
-const carriedErrors = new WeakSet<Error>()
 const anchorListeners = new Set<() => void>()
 
 function subscribeToAnchor(listener: () => void) {
@@ -51,14 +47,8 @@ export function carrySend(threadId: string, send: CarriedSend): void {
   // The message carries its page marks in its words and images from here on.
   if (send.text !== '') dropMarks()
   carried.set(threadId, send)
-  carriedErrors.add(send.error)
-  // In its conversation's box at once: a reload before the person opens it must find the words.
-  receiveFirst(threadId, send)
   if (send.anchor !== undefined) anchorListeners.forEach(listener => listener())
 }
-
-/** Whether the message that `error` stopped waits in its conversation's box already. */
-export const wasCarried = (error: unknown): boolean => error instanceof Error && carriedErrors.has(error)
 
 export function readAnchorRecovery(threadId: string | null): AnchorRecovery | null {
   return threadId === null ? null : carried.get(threadId)?.anchor ?? null

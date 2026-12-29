@@ -30,5 +30,4 @@ utoipa = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-core-grants = { path = "../core-grants", features = ["test-support"] }
 core-projects = { path = "../core-projects", features = ["test-support"] }

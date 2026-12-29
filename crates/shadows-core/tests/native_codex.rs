@@ -290,14 +290,7 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
     for off in ["features.apps=false", "features.hooks=false"] {
         assert!(args.iter().any(|a| a == off), "{off}");
     }
-    // No component takes its state from a default the person set for every plugin. One setting
-    // may say "default": it lets the project's own variables through to the shell.
-    let policy = "shell_environment_policy.ignore_default_excludes=true";
-    assert_eq!(args.iter().filter(|a| *a == policy).count(), 1, "{args:?}");
-    assert!(
-        !args.iter().any(|a| a != policy && a.contains("_default")),
-        "{args:?}"
-    );
+    assert!(!args.iter().any(|a| a.contains("._default")), "{args:#?}");
     let table = args
         .iter()
         .find(|a| a.starts_with("plugins={"))

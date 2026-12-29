@@ -34,9 +34,7 @@ async fn a_session_opens_with_the_effective_standards() {
     save_additions(&l.app, "s1", "billing").await;
     let first = report(&l.app).await;
     let append = first["append"].as_str().expect("append");
-    let version = shadows_core::Standards::base().version;
-    let header = format!("(structure Full v{version}; project additions v1)");
-    assert!(append.contains(&header), "{append}");
+    assert!(append.contains("## Shadows standards (structure Full v3; project additions v1)"));
     assert!(append.contains("- backend (required):"));
     assert!(append.contains("- billing (project):"));
     assert!(append.contains("S1 ["));
@@ -59,79 +57,6 @@ async fn changed_standards_reach_the_next_turn_once() {
     assert!(sent[1].starts_with(STANDARDS) && sent[1].contains("billing"));
     assert!(sent[2].starts_with(STAGE_IDEA));
     assert_eq!(blocks(&report(&l.app).await).len(), 2, "sent once");
-
-    l.app
-        .core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn the_planner_works_by_the_structure_the_project_uses() {
-    let l = listening_app().await;
-    l.app.core.standards().start().await.unwrap();
-    let choose = async |structure: &str| {
-        let path = format!("/api/projects/{}/structure", l.app.project);
-        let body = json!({ "command_id": structure, "structure_id": structure, "number": 1 });
-        let (status, now) = call(&l.app, "PUT", &path, Some(body)).await;
-        assert_eq!(status, 200, "{now}");
-    };
-    choose("react").await;
-    let first = report(&l.app).await;
-    let append = first["append"].as_str().expect("append");
-    assert!(append.contains("(structure React v1;"), "{append}");
-    assert!(!append.contains("- backend ("));
-    assert_eq!(blocks(&first).len(), 3, "told once: {first}");
-
-    choose("small").await;
-    let next = report(&l.app).await;
-    let sent = blocks(&next);
-    assert!(sent[1].starts_with(STANDARDS) && sent[1].contains("(structure Small v1;"));
-    assert_eq!(blocks(&report(&l.app).await).len(), 2, "sent once");
-
-    l.app
-        .core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn an_exception_reaches_the_planner_once_and_so_does_its_end() {
-    let l = listening_app().await;
-    let path = format!("/api/projects/{}/structure/exceptions", l.app.project);
-    let grant = |command: &str, to_layer: &str| {
-        Some(
-            json!({ "command_id": command, "path": "legacy", "to_layer": to_layer,
-            "reason": "Rewritten in spring.", "ends": { "on": "2099-03-31" } }),
-        )
-    };
-    let (status, _) = call(&l.app, "POST", &path, grant("bad", "schema")).await;
-    assert_eq!(status, 422);
-    let (status, now) = call(&l.app, "POST", &path, grant("e1", "database.schema")).await;
-    assert_eq!(status, 200, "{now}");
-    let given = &now["exceptions"][0];
-    assert_eq!(given["ends"], json!({ "on": "2099-03-31" }));
-    assert_eq!(given["state"], "granted");
-    let first = report(&l.app).await;
-    let append = first["append"].as_str().expect("append");
-    assert!(append.contains("Rewritten in spring."), "{append}");
-    assert_eq!(blocks(&first).len(), 3, "told once: {first}");
-
-    sqlx::query("UPDATE structure_exception SET last_day = '2020-03-31'")
-        .execute(l.app.storage.reader())
-        .await
-        .unwrap();
-    let next = report(&l.app).await;
-    let sent = blocks(&next);
-    assert!(sent[1].starts_with(STANDARDS), "{sent:?}");
-    assert!(!sent[1].contains("Rewritten in spring."));
-    assert_eq!(blocks(&report(&l.app).await).len(), 2, "sent once");
-
-    let one = format!("{path}/{}?command_id=w1", given["id"].as_str().unwrap());
-    let (status, now) = call(&l.app, "DELETE", &one, None).await;
-    assert_eq!((status, &now["exceptions"]), (200, &json!([])));
 
     l.app
         .core
@@ -200,9 +125,7 @@ async fn a_pending_turn_delivers_the_standards_version_it_recorded() {
     let settings = app::settings();
     let command = turn_command("pinned", &app.thread, "report", &settings);
     let mut turn = new_turn(&app.thread, &app.runtime, "report", &settings);
-    let mut told = turn.standards.clone();
-    told.additions = Some(first.id.clone());
-    turn.standards = &told;
+    turn.standards_additions_version = Some(&first.id);
     let started = shadows_core::Turns::start_turn_for_test(&app.storage, &command, turn)
         .await
         .unwrap();
@@ -228,7 +151,6 @@ async fn a_pending_turn_delivers_the_standards_version_it_recorded() {
             events: leased,
             on_completed: None,
             hold: None,
-            own: None,
         },
         app.bus.clone(),
     )

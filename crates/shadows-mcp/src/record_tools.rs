@@ -57,12 +57,13 @@ impl Shadows {
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<CodeWhereArgs>,
     ) -> CallToolResult {
-        let asked = async {
-            self.core.runs().in_project_folder(&grant).await?;
-            let record = self.core.code_record();
-            Ok::<_, Refusal>(record.code_where(&grant.project_id, &args.topic).await?)
-        };
-        answer(asked.await)
+        answer(
+            self.core
+                .code_record()
+                .code_where(&grant.project_id, &args.topic)
+                .await
+                .map_err(Refusal::from),
+        )
     }
 
     #[tool(
@@ -76,12 +77,13 @@ impl Shadows {
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<CodeOutlineArgs>,
     ) -> CallToolResult {
-        let asked = async {
-            self.core.runs().in_project_folder(&grant).await?;
-            let record = self.core.code_record();
-            let outline = record.code_outline(&grant.project_id, &args.path).await?;
+        let read = async {
+            let worktree = self.core.runs().worktree(&grant).await?;
+            let outline = (self.core.code_record())
+                .code_outline(&grant.project_id, &args.path, worktree.as_ref())
+                .await?;
             Ok::<_, Refusal>(outline.text())
         };
-        answer(asked.await)
+        answer(read.await)
     }
 }

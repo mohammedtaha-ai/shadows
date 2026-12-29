@@ -7,11 +7,7 @@ use core_harness::OpenSession;
 use core_threads::ThreadId;
 use std::{
     collections::HashMap,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicI64, Ordering},
-    },
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{Arc, atomic::AtomicBool},
 };
 use tokio::sync::{Mutex, mpsc};
 
@@ -29,34 +25,8 @@ pub(crate) struct LiveTurn {
     pub(crate) steer: mpsc::UnboundedSender<SteerRequest>,
     pub(crate) span: tracing::Span,
     pub(crate) activity: ActivityState,
-    pub(crate) heard: Heard,
     /// The project paths the Planner said why it changed in this turn.
     pub(crate) noted: Noted,
-}
-
-/// When a turn's agent last reported anything, in Unix seconds, shared by the turn's
-/// registration and its watcher. Begins at the registration.
-#[derive(Clone)]
-pub(crate) struct Heard(Arc<AtomicI64>);
-
-impl Heard {
-    pub(crate) fn begin() -> Self {
-        Self(Arc::new(AtomicI64::new(Self::now())))
-    }
-
-    pub(crate) fn mark(&self) {
-        self.0.store(Self::now(), Ordering::Relaxed);
-    }
-
-    pub(crate) fn at(&self) -> i64 {
-        self.0.load(Ordering::Relaxed)
-    }
-
-    fn now() -> i64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs() as i64)
-    }
 }
 
 /// The paths a turn's `project_change_note`s named, shared by its registration
@@ -88,10 +58,8 @@ impl LiveHandles {
             .unwrap_or_else(|error| error.into_inner());
         Some(LiveActivity {
             op: op.clone(),
-            tools: activity.tools.clone(),
-            todos: activity.todos.clone(),
-            words: activity.words.clone(),
-            said: activity.said,
+            tools: activity.0.clone(),
+            todos: activity.1.clone(),
         })
     }
     pub(crate) async fn register(

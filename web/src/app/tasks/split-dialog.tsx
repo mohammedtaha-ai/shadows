@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Minus, Plus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -10,20 +11,16 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
-import { ReadLine } from '../read-line'
-import { TaskName } from '../task-name'
-import { useMessages } from '@/i18n'
-import { tasksMessages } from '../tasks-messages'
 
 type Kind = 'acceptance' | 'files' | 'symbols' | 'checks'
 /** One thing of the task's contract, which is in one part or stays with the closing step. */
 interface Piece { kind: Kind; id: string | number; text: string }
 type Draft = Required<SplitPart>
 
-const BY = {
-  phases: 'byPhases', files: 'byFiles', symbols: 'bySymbols', acceptance: 'byAcceptance',
-} as const satisfies Record<SplitProposal['by'], string>
-const KIND = { acceptance: 'pieceHolds', files: 'pieceFile', symbols: 'pieceBuilds', checks: 'pieceCheck' } as const satisfies Record<Kind, string>
+const BY: Record<SplitProposal['by'], string> = {
+  phases: tr('tasks.byPhases'), files: tr('tasks.byFiles'), symbols: tr('tasks.bySymbols'), acceptance: tr('tasks.byAcceptance'),
+}
+const KIND: Record<Kind, string> = { acceptance: tr('tasks.pieceAcceptance'), files: tr('tasks.pieceFile'), symbols: tr('tasks.pieceSymbol'), checks: tr('tasks.pieceCheck') }
 
 function pieces(task: PlanTask): Piece[] {
   const contract = task.contract
@@ -42,7 +39,6 @@ const draft = (part: SplitPart): Draft => ({ goal: '', acceptance: [], files: []
 
 /** Shadows' division of a task, for the person to adjust: how many parts, what each is called and holds, what it follows. */
 export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask; onDone: () => void }) {
-  const t = useMessages(tasksMessages)
   const client = useQueryClient()
   const [count, setCount] = useState<number | null>(null)
   const proposal = useQuery({ ...splitProposalQuery(plan.id, plan.version, task.number, count), placeholderData: previous => previous })
@@ -74,47 +70,47 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
 
   const rows = (list: Piece[], from: number) => <ul className="space-y-1">
     {list.map(piece => <li key={`${piece.kind}-${piece.id}`} className="flex items-center gap-2 text-xs">
-      <span className="w-16 shrink-0 text-faint-foreground">{t(KIND[piece.kind])}</span>
+      <span className="w-16 shrink-0 text-faint-foreground">{KIND[piece.kind]}</span>
       <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate max-sm:break-all max-sm:whitespace-normal ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
-      <select aria-label={t('movePiece', { piece: piece.text })} value={from} onChange={event => move(piece, Number(event.target.value))}
+      <select aria-label={tr('tasks.move', { pieceText: piece.text })} value={from} onChange={event => move(piece, Number(event.target.value))}
         className="shrink-0 rounded-md border border-input bg-input-background px-1 py-0.5 text-2xs text-muted-foreground">
         {parts.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
-        <option value={-1}>{t('closingStep')}</option>
+        <option value={-1}>{tr('tasks.closingStep')}</option>
       </select>
     </li>)}
   </ul>
 
   return <>
     <DialogHeader>
-      <DialogTitle className="pe-8">{t('split')} <TaskName task={task.number} title={task.title} /></DialogTitle>
+      <DialogTitle dir="auto" className="pe-8">{tr('tasks.split', { number: taskLabel(task.number), task: task.title })}</DialogTitle>
       <DialogDescription>
-        {t('splitAbout')}
+        {tr('tasks.everythingItPromisedStaysPromisedEachPiece')}
       </DialogDescription>
     </DialogHeader>
-    {proposal.data === undefined && proposal.isPending && <SkeletonContent label={t('dividing')} layout="detail" />}
-    <ReadLine read={proposal} />
+    {proposal.data === undefined && proposal.isPending && <SkeletonContent label={tr('tasks.dividingTheTask')} layout="detail" />}
+    {proposal.error && <ErrorLine error={proposal.error} />}
     {proposal.data && <>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Button size="icon-sm" variant="outline" aria-label={t('fewerParts')} disabled={parts.length <= 1} onClick={() => recount(parts.length - 1)}><Minus aria-hidden /></Button>
-        <span aria-live="polite" className="min-w-16 text-center">{parts.length === 1 ? t('onePart') : t('manyParts', { n: parts.length })}</span>
-        <Button size="icon-sm" variant="outline" aria-label={t('moreParts')} disabled={edited !== null || parts.length >= proposal.data.most} onClick={() => recount(parts.length + 1)}><Plus aria-hidden /></Button>
-        <span className="text-xs text-muted-foreground">{t(BY[proposal.data.by])}{edited !== null && ` · ${t('thenChanged')}`}</span>
-        {edited !== null && <Button size="sm" variant="ghost" onClick={() => setEdited(null)}>{t('undoChanges')}</Button>}
-        <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setEdited([...parts, draft({ title: '' })])}>{t('addPart')}</Button>
+      <div className="flex items-center gap-2 text-sm">
+        <Button size="icon-sm" variant="outline" aria-label={tr('tasks.fewerParts')} disabled={parts.length <= 1} onClick={() => recount(parts.length - 1)}><Minus aria-hidden /></Button>
+        <span aria-live="polite" className="w-16 text-center">{tr('tasks.partCount', { count: parts.length })}</span>
+        <Button size="icon-sm" variant="outline" aria-label={tr('tasks.moreParts')} disabled={edited !== null || parts.length >= proposal.data.most} onClick={() => recount(parts.length + 1)}><Plus aria-hidden /></Button>
+        <span className="text-xs text-muted-foreground">{tr('tasks.divided', { BY: BY[proposal.data.by] })}{edited !== null && tr('tasks.thenChangedByYou')}</span>
+        {edited !== null && <Button size="sm" variant="ghost" onClick={() => setEdited(null)}>{tr('tasks.undoMyChanges')}</Button>}
+        <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setEdited([...parts, draft({ title: '' })])}>{tr('tasks.addAPart')}</Button>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pe-1">
         {parts.map((part, at) => <section key={at} aria-label={label(at)} className="rounded-xl border border-border bg-muted/40 p-3">
           <div className="mb-2 flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-accent-line">{label(at)}</span>
-            <Input dir="auto" aria-label={t('nameOfPart', { part: label(at) })} placeholder={t('namePart')} value={part.title} onChange={event => change(at, { title: event.target.value })} className="h-8" />
-            <Button size="icon-sm" variant="ghost" aria-label={t('removePart', { part: label(at) })} disabled={parts.length === 1} onClick={() => remove(at)}><X aria-hidden /></Button>
+            <Input dir="auto" aria-label={tr('tasks.nameOf', { at: label(at) })} placeholder={tr('tasks.nameThisPart')} value={part.title} onChange={event => change(at, { title: event.target.value })} className="h-8" />
+            <Button size="icon-sm" variant="ghost" aria-label={tr('tasks.remove', { at: label(at) })} disabled={parts.length === 1} onClick={() => remove(at)}><X aria-hidden /></Button>
           </div>
           {part.goal !== '' && <p dir="auto" className="mb-2 text-xs text-muted-foreground">{part.goal}</p>}
           {holdsAny(part) ? rows(all.filter(piece => holds(part, piece)), at)
-            : <p className="text-xs text-warning">{t('holdsNothing')}</p>}
+            : <p className="text-xs text-warning">{tr('tasks.itHoldsNothingYetMoveSomethingHere')}</p>}
           {parts.length > 1 && <fieldset className="mt-2 flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
-            <legend className="sr-only">{t('partStartsAfter', { part: label(at) })}</legend>
-            <span aria-hidden>{t('startsAfter')}</span>
+            <legend className="sr-only">{tr('tasks.startsAfter', { at: label(at) })}</legend>
+            <span aria-hidden>{tr('tasks.startsAfter2')}</span>
             {parts.map((_, other) => other !== at && <label key={other} className="flex items-center gap-1">
               <input type="checkbox" checked={part.needs.includes(other + 1)} onChange={event => change(at, {
                 needs: event.target.checked ? [...part.needs, other + 1] : part.needs.filter(n => n !== other + 1),
@@ -122,17 +118,17 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
             </label>)}
           </fieldset>}
         </section>)}
-        <section aria-label={t('closingStep')} className="rounded-xl border border-dashed border-border p-3">
-          <h3 className="mb-1 text-xs font-semibold">{taskLabel(task.number)} · {t('closingStep')}</h3>
-          <p className="mb-2 text-xs text-muted-foreground">{t('closingAbout')}</p>
+        <section aria-label={tr('tasks.closingStep')} className="rounded-xl border border-dashed border-border p-3">
+          <h3 className="mb-1 text-xs font-semibold">{tr('tasks.closingStep2', { number: taskLabel(task.number) })}</h3>
+          <p className="mb-2 text-xs text-muted-foreground">{tr('tasks.runsAfterItsPartsWithNothingLeft')}</p>
           {rows(all.filter(piece => !parts.some(part => holds(part, piece))), -1)}
         </section>
       </div>
       {save.error && <ErrorLine error={save.error} />}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>{t('cancelSplit')}</Button>
+        <Button type="button" variant="outline" onClick={onDone}>{tr('tasks.cancel')}</Button>
         <Button type="button" disabled={!complete || save.isPending || proposal.isFetching} onClick={() => save.mutate(parts)}>
-          {parts.length === 1 ? t('splitIntoOne') : t('splitInto', { n: parts.length })}
+          {tr('tasks.splitIntoParts', { count: parts.length })}
         </Button>
       </DialogFooter>
     </>}

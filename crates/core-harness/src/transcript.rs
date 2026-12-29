@@ -36,7 +36,7 @@ impl Harness {
             Some(session) => Some(session),
             None => self.live_session_id(thread).await,
         };
-        let (Some(session), Some(cwd)) = (session, context.folder) else {
+        let (Some(session), Some(cwd)) = (session, context.project_directory) else {
             return Ok(None);
         };
         let permit = self
@@ -63,15 +63,17 @@ impl Sessions {
     fn transcript(&self, harness: &str, cwd: &Path, session: &str) -> Option<Transcript> {
         match harness {
             policy::CLAUDE_CODE => {
+                if let Some(theirs) = self.provider_transcript(cwd, session) {
+                    return Some(theirs);
+                }
                 let spec = self.adapter.process_spec(cwd);
                 let home_var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-                let named = spec
+                let config = spec
                     .env
                     .iter()
                     .rev()
-                    .find(|(name, _)| name == "CLAUDE_CONFIG_DIR");
-                let config = (self.config.claude_home.clone())
-                    .or_else(|| named.map(|(_, value)| PathBuf::from(value)))
+                    .find(|(name, _)| name == "CLAUDE_CONFIG_DIR")
+                    .map(|(_, value)| PathBuf::from(value))
                     .or_else(|| {
                         std::env::var_os(home_var).map(|home| PathBuf::from(home).join(".claude"))
                     })?;

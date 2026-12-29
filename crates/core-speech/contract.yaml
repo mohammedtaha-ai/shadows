@@ -1,8 +1,10 @@
 module: crates/core-speech/src
-owns: Speech providers, the choice of which hears and which speaks, and the requests to them.
+owns: Speech providers, live calls, the choice of which hears and which speaks, and the requests to them.
 rules:
   - A hosted provider's address is fixed; only the local server's is the person's, https or loopback http.
   - Keys live in core-secrets under speech/{id} and never leave Core.
   - Audio and provider answers are never stored or logged; a recording is at most 10 MiB.
   - "`listen` and `speak` are the person's choice while it is ready, else the first ready provider; speak `null` means the client's own voice."
   - Speed is the client's playback rate; no provider is asked for it.
+  - A live call is opened here with the key (scope speech/gemini); the client gets a pass for that one call, which ends by itself, and its sound never passes through Core.
+  - The voice of a live call has no tool that approves a plan or allows an agent's tool.

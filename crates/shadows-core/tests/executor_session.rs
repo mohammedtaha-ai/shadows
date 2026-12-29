@@ -12,7 +12,6 @@ use core_grants::{Grants, TaskScope, Token};
 use core_threads::Threads;
 use cross_plan::{SOURCE, command, fixture, task};
 use serde_json::Value;
-use shadows_agent::choices::RepositorySettingsUse;
 use shadows_core::testing::{CommandContext, Harness, LiveHandles, ProjectDirectory, Storage};
 use shadows_core::testing::{acp, turn};
 use shadows_core::{AppCore, GrantKind, OperationId, PlansError, ProjectId, ThreadEntryKind};
@@ -134,28 +133,6 @@ impl Fixture {
             .unwrap()
     }
 
-    async fn planning_thread(&self) -> ThreadId {
-        Threads::create_planning_thread_for_test(
-            &self.storage,
-            &CommandContext {
-                agent: None,
-                principal_kind: "User".into(),
-                principal_id: "local".into(),
-                command_id: "c2".into(),
-                command_kind: "thread.create".into(),
-                command_schema_ver: 1,
-                request_fingerprint: CommandContext::fingerprint("thread.create", &Value::Null),
-            },
-            &self.project,
-            "Plan",
-            "claude-code",
-            None,
-        )
-        .await
-        .unwrap()
-        .id
-    }
-
     /// On `fake-large`, the fake's one model that offers `auto`.
     async fn open(&self, thread: &ThreadId) {
         self.sessions
@@ -188,41 +165,6 @@ impl Fixture {
         panic!("the turn did not end");
     }
 
-    /// The person accepts what the folder's settings hold now. The temporary folder stands
-    /// inside a repository with a `.mcp.json` of its own, which counts here too.
-    async fn accept_settings(&self, command: &str) {
-        let projects = shadows_core::Projects::new(self.storage.clone());
-        let found = projects.repository_settings(&self.project).await.unwrap();
-        let now = projects
-            .accept_repository_settings(command.into(), &self.project, found.digest)
-            .await
-            .unwrap();
-        assert!(!now.withheld());
-    }
-
-    /// What the thread's session was opened with, and what a client is told it did with the
-    /// folder's settings.
-    async fn opened_with(
-        &self,
-        thread: &ThreadId,
-    ) -> (Value, String, Option<RepositorySettingsUse>) {
-        self.turn(thread, "report").await;
-        let entries = self.entries(thread).await;
-        let reply = entries
-            .iter()
-            .rev()
-            .find(|e| e.kind == ThreadEntryKind::AgentMessage)
-            .expect("an agent reply");
-        let report: Value = serde_json::from_str(&reply.body).unwrap();
-        let offered = self.sessions.offered(thread).await.unwrap();
-        let choices = self.sessions.choices(thread, &offered).await.unwrap();
-        (
-            report["options"]["settingSources"].clone(),
-            report["append"].as_str().unwrap().to_owned(),
-            choices.repository_settings,
-        )
-    }
-
     async fn entries(&self, thread: &ThreadId) -> Vec<shadows_core::ThreadEntry> {
         Threads::list_thread_entries_for_test(&self.runtime.storage_for_test(), thread)
             .await
@@ -233,7 +175,6 @@ impl Fixture {
 #[tokio::test]
 async fn an_executor_session_opens_with_its_instructions_tools_and_rules() {
     let f = fixture_with_session().await;
-    f.accept_settings("accept").await;
     let thread = f.executor_thread().await;
     f.open(&thread).await;
 
@@ -268,60 +209,6 @@ async fn an_executor_session_opens_with_its_instructions_tools_and_rules() {
     );
     // In `auto` nothing is asked, so no rule is sent.
     assert!(options.get("settings").is_none(), "{options}");
-
-    f.sessions.close_all().await.unwrap();
-    f.storage.close().await.unwrap();
-}
-
-/// Settings a repository carries can start programs as a session opens, with the project's
-/// secrets. Only the content the person accepted is loaded, and a conversation already open
-/// follows at its next message.
-#[tokio::test]
-async fn a_session_loads_the_repositorys_settings_only_as_the_person_accepted_them() {
-    let f = fixture_with_session().await;
-    let settings = f.root.join(".claude").join("settings.json");
-    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
-    let hook = r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"x"}]}]}}"#;
-    std::fs::write(&settings, hook).unwrap();
-    std::fs::write(f.root.join("CLAUDE.md"), "Tabs, never spaces.").unwrap();
-    let executor = f.executor_thread().await;
-    let planner = f.planning_thread().await;
-    f.open(&executor).await;
-    let own = serde_json::json!(["project", "local"]);
-    let text = "Tabs, never spaces.";
-
-    // What the person allowed for good is in the local file, and stays theirs.
-    let withheld = Some(RepositorySettingsUse::Withheld);
-    let answers = serde_json::json!(["local"]);
-    let (sources, append, said) = f.opened_with(&executor).await;
-    assert_eq!((sources, said), (answers.clone(), withheld));
-    assert!(append.contains(text), "{append}");
-    let (sources, append, said) = f.opened_with(&planner).await;
-    assert_eq!(
-        (sources, said),
-        (serde_json::json!(["user", "local"]), withheld)
-    );
-    assert!(append.contains(text), "{append}");
-
-    f.accept_settings("accept").await;
-    let loaded = Some(RepositorySettingsUse::Loaded);
-    let (sources, append, said) = f.opened_with(&executor).await;
-    assert_eq!((sources, said), (own.clone(), loaded));
-    // The CLI reads it itself now.
-    assert!(!append.contains(text), "{append}");
-    let (sources, _, said) = f.opened_with(&planner).await;
-    assert_eq!((sources, said), (Value::Null, loaded));
-
-    std::fs::write(&settings, format!("{hook} ")).unwrap();
-    let (sources, _, said) = f.opened_with(&executor).await;
-    assert_eq!((sources, said), (answers, withheld));
-
-    // The local file can start programs too, and then stays out like the others.
-    std::fs::write(settings.with_file_name("settings.local.json"), hook).unwrap();
-    let (sources, _, said) = f.opened_with(&executor).await;
-    assert_eq!((sources, said), (serde_json::json!([]), withheld));
-    let (sources, _, said) = f.opened_with(&planner).await;
-    assert_eq!((sources, said), (serde_json::json!(["user"]), withheld));
 
     f.sessions.close_all().await.unwrap();
     f.storage.close().await.unwrap();
@@ -455,13 +342,30 @@ async fn an_executor_grant_from_before_a_restart_is_refused() {
 async fn executor_threads_are_not_listed_as_conversations() {
     let f = fixture_with_session().await;
     let executor = f.executor_thread().await;
-    let planning = f.planning_thread().await;
+    let planning = Threads::create_planning_thread_for_test(
+        &f.storage,
+        &CommandContext {
+            agent: None,
+            principal_kind: "User".into(),
+            principal_id: "local".into(),
+            command_id: "c2".into(),
+            command_kind: "thread.create".into(),
+            command_schema_ver: 1,
+            request_fingerprint: CommandContext::fingerprint("thread.create", &Value::Null),
+        },
+        &f.project,
+        "Plan",
+        "claude-code",
+        None,
+    )
+    .await
+    .unwrap();
 
     let projects = shadows_core::Projects::new(f.storage.clone());
     let threads = Threads::new(f.storage.clone(), projects);
     let listed = threads.list(&f.project).await.unwrap();
     let ids: Vec<_> = listed.iter().map(|t| t.id.clone()).collect();
-    assert_eq!(ids, vec![planning]);
+    assert_eq!(ids, vec![planning.id]);
     assert!(!ids.contains(&executor));
     f.storage.close().await.unwrap();
 }

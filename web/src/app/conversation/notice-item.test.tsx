@@ -58,19 +58,11 @@ it('an_agent_reply_shows_the_question_and_answer_as_plain_text', async () => {
 
 it('a_failed_agent_reply_shows_the_saved_reason', async () => {
   const reply = { workflow_id: 'w1', version: 1, task: 2, title: 'Login', attempt_id: 'a3',
-    message: 'Why?', reply: null, reason: 'The reply turn was interrupted', stopped: false }
+    message: 'Why?', reply: null, reason: 'The reply turn was interrupted' }
   const host = await draw(notice('raw prompt', reply as unknown as AttemptNotice))
   expect(host.textContent).toContain('No reply from task agent · T2')
   expect(host.textContent).toContain('The reply turn was interrupted')
   expect(noticeTitle(reply)).toBe('No reply from task agent · T2')
-})
-
-it('tells a question that a stop left without a reply in the words of the page', async () => {
-  const reply = { workflow_id: 'w1', version: 1, task: 2, title: 'Login', attempt_id: 'a3',
-    message: 'Why?', reply: null, reason: "Core's own words", stopped: true }
-  const host = await draw(notice('raw prompt', reply as unknown as AttemptNotice))
-  expect(host.textContent).toContain('You stopped the agent')
-  expect(host.textContent).not.toContain("Core's own words")
 })
 
 it('a_notice_draws_as_an_activity_item_not_a_bubble', async () => {
@@ -85,19 +77,6 @@ it('a_notice_draws_as_an_activity_item_not_a_bubble', async () => {
   expect(bold()?.textContent).toBe('done')
   expect(host.textContent).not.toContain('Shadows instructions to the Planner')
   expect(document.querySelector('.surface-glow')).toBeNull()
-})
-
-it('under_the_report_a_notice_says_what_was_not_verified_and_which_earlier_test_went', async () => {
-  const range = { start: 'aaa', whole: true, commits: [], more_commits: 0, changed_tests: [{ path: 'src/pay.test.ts', change: 'deleted' as const }] }
-  const host = await draw(notice('x', card({ not_verified: ['The mail was not sent'], range })))
-  expect(host.textContent).toContain('Not verified by the executor')
-  expect(host.textContent).toContain('The mail was not sent')
-  expect(host.textContent).toContain('src/pay.test.ts · deleted')
-  // Nothing to weigh, or a notice from before Core asked: the report stands alone.
-  for (const quiet of [{ not_verified: [], range: { ...range, changed_tests: [] } }, {}]) {
-    const plain = await draw(notice('x', card(quiet)))
-    expect(plain.textContent).not.toMatch(/verif|commit came with it|not known/)
-  }
 })
 
 it('a_failed_notice_shows_its_reason_and_report', async () => {
@@ -148,6 +127,19 @@ it('a_shadows_notice_names_shadows', async () => {
   expect(host.textContent).toContain('You changed files without a reason')
 })
 
+it('a_project_change_shows_its_reason', async () => {
+  const change = (reason: string | null, noted: boolean) => ({
+    ...entryOfKind('c1', 'ProjectChange', 'x'),
+    card: { paths: ['src/a.ts', 'src/b.ts'], reason, noted },
+  })
+  const noted = await draw(change('Renamed the helper', true))
+  expect(noted.textContent).toContain('src/a.ts')
+  expect(noted.textContent).toContain('src/b.ts')
+  expect(noted.textContent).toContain('Renamed the helper')
+  const unnoted = await draw(change(null, false))
+  expect(unnoted.textContent).toContain('no reason given')
+})
+
 it('ordinary_notices_still_render', async () => {
   const host = await draw(notice('x', card()))
   expect(host.querySelector('[aria-label="Contract conflict notice"]')).toBeNull()
@@ -183,7 +175,9 @@ it('a_streamed_conflict_notice_reaches_the_conversation', async () => {
   try {
     await until(() => app.sources.length > 0)
     await act(async () => { app.sources.filter((x) => x.url.includes('/threads/t1/')).forEach((x) => x.caughtUp(0)) })
-    // In view without opening the turn's activity.
+    const summary = () => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Received a notice'))
+    await until(() => summary() !== undefined)
+    await act(async () => { summary()?.click() })
     await until(() => app.text().includes('E1'))
     expect(app.text()).toContain('O1')
     expect(app.text()).toContain('Executor (sonnet)')

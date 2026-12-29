@@ -41,23 +41,6 @@ it('a_finished_turn_shows_one_summary_line_and_opens_on_click', async () => {
   expect(a.text()).toContain('Read five.ts')
 })
 
-it('a_folded_turn_still_says_what_the_person_allowed_and_refused', async () => {
-  const answer = (id: string, kind: string, body: string): ThreadEntry => ({
-    ...entryOfKind(id, 'PermissionAnswered', body), card: { request_id: id, option_id: id, kind },
-  })
-  const entries = [toolEntry('t-one', 'Read one.ts'), answer('p1', 'allow_once', 'Yes'),
-    toolEntry('t-two', 'Read two.ts'), answer('p2', 'reject_once', 'No'), agentEntry('a1', 'All done.')]
-  const a = (open = await startApp('/projects/p1/threads/t1', answers({ entries })))
-  const summary = 'Ran 2 tools, you allowed 1, you refused 1'
-  await until(() => a.button(summary) !== undefined)
-  await act(async () => a.button(summary)?.click())
-  await until(() => a.text().includes('Reject'))
-  // A refusal does not wear the colour of a success.
-  const colour = (words: string) => [...a.container.querySelectorAll('p')].find((p) => p.textContent?.startsWith(words))?.className
-  expect(colour('Allow once')).toContain('text-success')
-  expect(colour('Reject')).not.toContain('success')
-})
-
 it('an_open_turn_box_lists_its_tool_rows_directly_without_a_second_summary', async () => {
   const notice: ThreadEntry = {
     ...entryOfKind('n1', 'UserMessage', 'instructions'),

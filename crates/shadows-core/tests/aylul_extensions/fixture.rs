@@ -86,7 +86,6 @@ pub(super) async fn world_with_provider(
                     })
                     .collect(),
             },
-            None,
         )
         .await
         .unwrap();
@@ -132,6 +131,7 @@ pub(super) fn agent(name: &str) -> AgentInput {
         description: None,
         instructions: None,
         outfit: None,
+        engine: None,
         name: name.into(),
         provider: "test-2".into(),
         default_model: "fake-large".into(),

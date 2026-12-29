@@ -27,7 +27,7 @@ pub(super) async fn update_provider(
     Ok(Json(
         s.core
             .agents()
-            .update_provider(b.command_id, &slug, b.input, b.api_key)
+            .update_provider(b.command_id, &slug, b.input)
             .await?,
     ))
 }

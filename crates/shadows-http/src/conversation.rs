@@ -5,12 +5,12 @@
 
 use super::transport::Transport;
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
 use super::failure::ErrorBody;
 use super::{AppState, Failure};
-use shadows_core::{Focus, Operation, OperationId, PlanId, Said, SendTurn, ThreadEntry, ThreadId};
+use shadows_core::{Focus, Operation, OperationId, PlanId, SendTurn, ThreadEntry, ThreadId};
 
 /// A thread's entries in ordinal order.
 #[utoipa::path(
@@ -28,38 +28,6 @@ pub(super) async fn list_entries(
     Path(thread_id): Path<ThreadId>,
 ) -> Result<Json<Vec<ThreadEntry>>, Failure> {
     Ok(Json(s.core.threads().entries(&thread_id).await?))
-}
-
-#[derive(serde::Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
-pub(super) struct SaidQuery {
-    /// What to look for: a message must hold every word of it. At least two letters.
-    words: String,
-    /// The `next` of the answer before, to go on from there.
-    from: Option<String>,
-}
-
-/// What people and agents wrote that holds the words, in every conversation that can be opened.
-/// It reads the newest for a moment, and says where to go on.
-#[utoipa::path(
-    get,
-    path = "/api/conversations/said",
-    tag = "threads",
-    params(SaidQuery),
-    responses(
-        (status = 200, body = Said),
-        (status = 400, body = ErrorBody),
-        (status = 422, description = "INVALID_COMMAND", body = ErrorBody),
-        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
-    )
-)]
-pub(super) async fn said(
-    State(s): State<AppState>,
-    Query(q): Query<SaidQuery>,
-) -> Result<Json<Said>, Failure> {
-    Ok(Json(
-        s.core.threads().said(&q.words, q.from.as_deref()).await?,
-    ))
 }
 
 /// A thread's operations — its turns — newest first, each as it now stands.

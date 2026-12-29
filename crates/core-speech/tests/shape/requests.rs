@@ -34,7 +34,8 @@ async fn server(
             }
         }
         let answer = format!(
-            "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
+            "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\n\
+             connection: close\r\n\r\n{reply}",
             reply.len()
         );
         socket.write_all(answer.as_bytes()).await.unwrap();
@@ -124,17 +125,6 @@ async fn minimax_gets_wav_and_answers_audio_inside_json() {
     let seen = seen.await.unwrap();
     assert!(seen.contains(r#""voice_id":"Arabic_CalmWoman""#), "{seen}");
     assert!(seen.contains(r#""language_boost":"Arabic""#), "{seen}");
-
-    // Half a byte at the end, or a letter that is no digit, is not audio.
-    for broken in [
-        r#"{"data":{"audio":"4944330"},"base_resp":{"status_code":0}}"#,
-        r#"{"data":{"audio":"49443g"},"base_resp":{"status_code":0}}"#,
-    ] {
-        let (url, _) = server("application/json", broken).await;
-        let minimax = endpoint(SpeechProviderId::Minimax, url, "k");
-        let audio = minimax.speak("hi").await;
-        assert!(matches!(audio, Err(SpeechError::Provider(_))));
-    }
 
     // A refusal comes under HTTP 200.
     let refusal = r#"{"base_resp":{"status_code":1004,"status_msg":"login fail"}}"#;

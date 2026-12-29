@@ -1,85 +1,28 @@
-//! Grouping AYLUL's measurements by provider and model, without mutable-provider joins.
+//! Grouping historical measurements by provider and model, without mutable-provider joins.
 use super::Usage;
-use super::model::{ModelUsage, ProviderUsage, StoredCounts, UsageRow};
+use super::model::{ModelUsage, ProviderUsage, UsageReport, UsageRow};
 use core_db::StorageError;
-use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
-
-/// The half-open period of one report.
-#[derive(Clone, Copy)]
-pub(super) struct Period {
-    pub(super) from: OffsetDateTime,
-    pub(super) to: OffsetDateTime,
-}
-
-impl Period {
-    /// When a row was recorded, if that lies exactly inside the period.
-    pub(super) fn when(self, recorded_at: &str) -> Result<Option<OffsetDateTime>, StorageError> {
-        let when = OffsetDateTime::parse(recorded_at, &Rfc3339)
-            .map_err(|_| StorageError::Unavailable("invalid usage timestamp".into()))?;
-        Ok((when >= self.from && when < self.to).then_some(when))
-    }
-}
-
-/// The tokens one turn read and wrote.
-#[derive(Clone, Copy, Default)]
-pub(super) struct Spent {
-    pub(super) input: u64,
-    pub(super) output: u64,
-}
-
-impl StoredCounts {
-    /// Every token in, the cached ones once, and every token out. `None` for a turn that gave no
-    /// numbers: a program that measured nothing may say zero for everything, and no turn of a
-    /// model costs that.
-    pub(super) fn spent(&self) -> Result<Option<Spent>, StorageError> {
-        let number = |value: Option<i64>| {
-            u64::try_from(value.unwrap_or(0))
-                .map_err(|_| StorageError::Unavailable("invalid usage count".into()))
-        };
-        let input = number(self.input)?
-            .checked_add(number(self.cached_read)?)
-            .and_then(|n| n.checked_add(number(self.cached_write).ok()?))
-            .ok_or_else(|| StorageError::Unavailable("usage count overflow".into()))?;
-        let output = number(self.output)?;
-        Ok((input > 0 || output > 0).then_some(Spent { input, output }))
-    }
-}
-
-pub(super) fn added(total: u64, more: u64) -> Result<u64, StorageError> {
-    total
-        .checked_add(more)
-        .ok_or_else(|| StorageError::Unavailable("usage total exceeds report capacity".into()))
-}
-
-/// Puts the largest token total first. Equal ones keep the order of their groups' keys.
-pub(super) fn largest_first<T>(rows: &mut [T], tokens: impl Fn(&T) -> (u64, u64)) {
-    rows.sort_by_key(|row| {
-        let (input, output) = tokens(row);
-        Reverse(u128::from(input) + u128::from(output))
-    });
-}
 
 #[derive(Default)]
 struct Totals {
     requests: u64,
-    unreported: u64,
-    spent: Spent,
+    input: u64,
+    output: u64,
     cost: Option<f64>,
     complete: bool,
 }
 
 impl Totals {
-    fn add(&mut self, spent: Option<Spent>, cost: Option<f64>) -> Result<(), StorageError> {
+    fn add(&mut self, input: u64, output: u64, cost: Option<f64>) -> Result<(), StorageError> {
+        let overflow = || StorageError::Unavailable("usage total exceeds report capacity".into());
         if self.requests == 0 {
             self.complete = true;
         }
-        self.requests = added(self.requests, 1)?;
-        self.unreported = added(self.unreported, u64::from(spent.is_none()))?;
-        let spent = spent.unwrap_or_default();
-        self.spent.input = added(self.spent.input, spent.input)?;
-        self.spent.output = added(self.spent.output, spent.output)?;
+        self.requests = self.requests.checked_add(1).ok_or_else(overflow)?;
+        self.input = self.input.checked_add(input).ok_or_else(overflow)?;
+        self.output = self.output.checked_add(output).ok_or_else(overflow)?;
         self.complete &= cost.is_some();
         self.cost = if self.complete {
             Some(self.cost.unwrap_or(0.0) + cost.unwrap_or(0.0))
@@ -100,26 +43,38 @@ type ProviderGroup = (Totals, String, Option<String>, OffsetDateTime, String);
 /// One report's running groups, fed one row at a time in recorded order, so a long period
 /// is never held in memory.
 pub(super) struct Accumulator {
-    period: Period,
+    from: OffsetDateTime,
+    to: OffsetDateTime,
     providers: BTreeMap<String, ProviderGroup>,
     models: BTreeMap<(String, String), Totals>,
 }
 
 impl Accumulator {
-    pub(super) fn new(period: Period) -> Self {
+    pub(super) fn new(from: OffsetDateTime, to: OffsetDateTime) -> Self {
         Self {
-            period,
+            from,
+            to,
             providers: BTreeMap::new(),
             models: BTreeMap::new(),
         }
     }
 
-    /// Adds one row when it lies exactly inside the period.
+    /// Adds one row when it lies exactly inside `[from, to)`.
     pub(super) fn push(&mut self, row: UsageRow) -> Result<(), StorageError> {
-        let Some(when) = self.period.when(&row.recorded_at)? else {
+        let when = OffsetDateTime::parse(&row.recorded_at, &Rfc3339)
+            .map_err(|_| StorageError::Unavailable("invalid usage timestamp".into()))?;
+        if when < self.from || when >= self.to {
             return Ok(());
+        }
+        let number = |value: Option<i64>| -> Result<u64, StorageError> {
+            u64::try_from(value.unwrap_or(0))
+                .map_err(|_| StorageError::Unavailable("invalid usage count".into()))
         };
-        let spent = row.counts.spent()?;
+        let input = number(row.input_tokens)?
+            .checked_add(number(row.cached_read_tokens)?)
+            .and_then(|n| n.checked_add(number(row.cached_write_tokens).ok()?))
+            .ok_or_else(|| StorageError::Unavailable("usage count overflow".into()))?;
+        let output = number(row.output_tokens)?;
         let cost = row
             .cost
             .and_then(|v| Usage::trusted_cost(row.preset.as_deref(), row.currency.as_deref(), v));
@@ -140,18 +95,18 @@ impl Accumulator {
                 op.clone(),
             )
         });
-        entry.0.add(spent, cost)?;
+        entry.0.add(input, output, cost)?;
         if (when, &op) > (entry.3, &entry.4) {
             *entry = (std::mem::take(&mut entry.0), name, label, when, op);
         }
         self.models
             .entry((slug, model))
             .or_default()
-            .add(spent, cost)
+            .add(input, output, cost)
     }
 
     /// The groups, largest token total first, ties by key.
-    pub(super) fn finish(self) -> (Vec<ProviderUsage>, Vec<ModelUsage>) {
+    pub(super) fn finish(self) -> UsageReport {
         let mut by_provider: Vec<_> = self
             .providers
             .into_iter()
@@ -160,9 +115,8 @@ impl Accumulator {
                 provider_name: name,
                 label,
                 requests: t.requests,
-                unreported: t.unreported,
-                tokens_in: t.spent.input,
-                tokens_out: t.spent.output,
+                tokens_in: t.input,
+                tokens_out: t.output,
                 cost: t.cost,
                 currency: t.cost.map(|_| "USD".into()),
             })
@@ -174,15 +128,25 @@ impl Accumulator {
                 provider_slug: slug,
                 model,
                 requests: t.requests,
-                unreported: t.unreported,
-                tokens_in: t.spent.input,
-                tokens_out: t.spent.output,
+                tokens_in: t.input,
+                tokens_out: t.output,
                 cost: t.cost,
                 currency: t.cost.map(|_| "USD".into()),
             })
             .collect();
-        largest_first(&mut by_provider, |row| (row.tokens_in, row.tokens_out));
-        largest_first(&mut by_model, |row| (row.tokens_in, row.tokens_out));
-        (by_provider, by_model)
+        by_provider.sort_by(|a, b| {
+            (u128::from(b.tokens_in) + u128::from(b.tokens_out))
+                .cmp(&(u128::from(a.tokens_in) + u128::from(a.tokens_out)))
+                .then_with(|| a.provider_slug.cmp(&b.provider_slug))
+        });
+        by_model.sort_by(|a, b| {
+            (u128::from(b.tokens_in) + u128::from(b.tokens_out))
+                .cmp(&(u128::from(a.tokens_in) + u128::from(a.tokens_out)))
+                .then_with(|| (&a.provider_slug, &a.model).cmp(&(&b.provider_slug, &b.model)))
+        });
+        UsageReport {
+            by_provider,
+            by_model,
+        }
     }
 }

@@ -17,7 +17,6 @@ afterEach(() => {
   app?.unmount()
   app = null
   vi.restoreAllMocks()
-  localStorage.clear()
 })
 
 /** A `commands` frame, and the query cache's notification that follows it

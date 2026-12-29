@@ -67,9 +67,6 @@ pub struct ExtensionLibrary {
     pub plugins: Vec<Item>,
     pub skills: Vec<Item>,
     pub mcp: Vec<McpItem>,
-    /// What trying an item here gave, by its id. One that is not named was not tried here.
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub tried: std::collections::BTreeMap<String, crate::Tried>,
 }
 #[derive(Debug, Default, serde::Serialize, utoipa::ToSchema)]
 pub struct AgentExtensions {

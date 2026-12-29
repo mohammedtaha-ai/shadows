@@ -1,12 +1,11 @@
 // One job: one terminal on the screen: its socket, its size and what is typed in it.
+import { tr } from '@/i18n'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef, useState } from 'react'
 import { terminalSocketUrl } from '@/api/terminals'
-import { useMessages } from '@/i18n'
-import { terminalMessages } from './messages'
 
 const DARK: ITheme = { background: '#15131c', foreground: '#e6e3ee', cursor: '#b79cff', selectionBackground: '#5b4a8a88' }
 
@@ -25,7 +24,6 @@ type Standing = 'joining' | 'open' | 'lost' | 'ended'
 export function TerminalScreen({ projectId, terminal, label, onEnded }: {
   projectId: string; terminal: string; label: string; onEnded: () => void
 }) {
-  const t = useMessages(terminalMessages)
   const box = useRef<HTMLDivElement>(null)
   const ended = useRef(onEnded)
   useEffect(() => { ended.current = onEnded })
@@ -34,9 +32,8 @@ export function TerminalScreen({ projectId, terminal, label, onEnded }: {
   useEffect(() => {
     const node = box.current
     if (node === null) return
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
     const screen = new Terminal({
-      fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12.5, cursorBlink: !still, scrollback: 10_000,
+      fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12.5, cursorBlink: true, scrollback: 10_000,
       theme: themeOf(node), allowProposedApi: false,
     })
     const fit = new FitAddon()
@@ -81,9 +78,9 @@ export function TerminalScreen({ projectId, terminal, label, onEnded }: {
         if (over || active !== socket) return
         setStanding('lost')
         failures += 1
-        if (failures <= 6) retry = setTimeout(join, Math.min(8_000, 400 * 2 ** (failures - 1)))
-        // Refused each time: this terminal is gone, and the list says so.
-        else ended.current()
+        retry = setTimeout(join, Math.min(8_000, 400 * 2 ** (failures - 1)))
+        // Refused time after time: the list says whether this terminal is gone.
+        if (failures > 6) ended.current()
       }
     }
     const typed = screen.onData(text => send(new TextEncoder().encode(text)))
@@ -110,8 +107,8 @@ export function TerminalScreen({ projectId, terminal, label, onEnded }: {
     <div className="relative min-h-0 flex-1 overflow-hidden bg-white p-2 dark:bg-[#15131c]" dir="ltr">
       <div ref={box} className="h-full" />
       {(standing === 'lost' || standing === 'joining') && (
-        <p role="status" dir="auto" className="absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-          {standing === 'lost' ? t('lost') : t('opening')}
+        <p role="status" className="absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+          {standing === 'lost' ? tr('terminal.connectionLostJoiningAgain') : tr('terminal.opening')}
         </p>
       )}
     </div>

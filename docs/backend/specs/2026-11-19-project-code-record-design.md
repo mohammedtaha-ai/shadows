@@ -79,12 +79,8 @@ is not a record taken after the fact.
      as a class. A method's class is its type: the type an `impl` block names (`impl X`,
      `impl Trait for X`, generics stripped), or the receiver of a Go name `(*X).m` or `(X).m`;
      an `impl` block or a module is not itself a symbol. Each promised symbol is `found`, `missing` (not
-     in a complete answer, or its file does not exist), or `unchecked` (nothing could read
-     the file, or the answer was cut short and did not hold it). Where no language server can be
-     asked (none exists, not installed, off, failed, not started in time), the symbol index reads
-     the file as it stands: what it finds is `found`, and what it does not is `unchecked`, never
-     `missing`, since a grammar cannot see generated code; the result names each such file and why.
-     A top-level class or function in
+     in a complete answer, or its file does not exist), or `unchecked` (no language server reads
+     the file, or the answer was cut short and did not hold it). A top-level class or function in
      a file the task created that no contract names is `unpromised`.
    The result is stored with the attempt, beside its checks' results.
 3. **Whoever marks done sees it first:** the person on the task page, the Planner in what it reads

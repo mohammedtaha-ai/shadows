@@ -256,8 +256,6 @@ impl Splits {
                 .cloned()
                 .collect();
             TaskContract {
-                work: contract.work,
-                tier: contract.tier,
                 files,
                 symbols: (contract.symbols.iter())
                     .filter(|symbol| part.symbols.contains(&symbol.id))

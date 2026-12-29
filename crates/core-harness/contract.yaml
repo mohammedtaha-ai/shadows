@@ -68,8 +68,6 @@ designer_opening: >
   each native open or resume. Codex receives the designer's
   compiled role, project additions, enabled skills and configured MCP servers.
   The opening receives its own grant and never inherits Planner instructions.
-  Each designer opening includes effective project standards from the same
-  snapshot as tool access. Changes take effect on the next open or resume.
 layer_catalog: 'Planner standards text lists every kind presence and its layers with required/optional roles and allowed dependencies. The prompt explains places, module patterns, not-used reasons and grouping parts.'
 # Planner instructions map responsibilities into the chosen framework's layout.
 # Map approval opens Roadmap; framework scaffolding is a task of the Setup plan,
@@ -78,14 +76,13 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # in the ACP server list; AYLUL sends only its enabled MCP items. HTTP headers and stdio
 # environment values are omitted from MCP setup Debug output.
 # Extensions' resolved MCP snapshots carry per-agent rules beside transport facts.
-# In a `focused` project every new, resumed or forked Planner session sends PLANNER_TOOLS,
-# settingSources [] and strictMcpConfig true; a `full` one sends none of them, but for the
-# repository's own settings below (the three planner_mcp opening tests).
+# Every new, resumed or forked Planner session sends PLANNER_TOOLS,
+# settingSources [] and strictMcpConfig true (the three planner_mcp opening tests).
 # Harness opens AYLUL and Planner sessions with PermissionPolicy::Ask (a Codex Planner holds its
 # approvals the same way) and an executor with Refuse. PLANNER_TOOLS ends with Bash, the
 # Planner's shell; what its program asks about waits for the person. prompt.txt says the shell is
-# for installing and the environment, and that a change is noted with project_change_note before
-# it is written, in the folder the answer names. In a read-only sandbox (Codex's Read only mode) it offers no install of
+# for installing and the environment, and that a changed project file is noted with
+# project_change_note. In a read-only sandbox (Codex's Read only mode) it offers no install of
 # its own: the person installs the server or it is left.
 # `open_executor(thread, grant, model, effort)` opens in the project's folder and appends the
 # compiled-in executor brief with the harness's tools instructions. Claude Code uses the front
@@ -192,6 +189,12 @@ modules:
   access.rs: live session owner operations
   wait.rs: the wait a usage limit puts on an account
   account.rs: the account each CLI is signed in to
+  route.rs: whether a Claude Code session runs on the account or a saved provider, and moving a conversation
+  provider_home.rs: the configuration folder a session on a provider reads, without the person's sign-in
+  provider_model.rs: a provider's model as an id beside the CLI's own
+  relay.rs: the passes sessions on a provider call it with
+  role_model.rs: the model each role starts on
+  store/route.rs: a session's provider and each role's model
   store/invocation.rs: invocation transaction entry points
   model.rs: public harness values with unchanged schema description metadata
   assistant.rs: per-agent opening configuration
@@ -217,6 +220,14 @@ modules:
   store/reads.rs: invocation snapshot reads
   store/thread.rs: atomic harness selection
 status: current
+provider_sessions:
+  identity: A provider's model is `provider:<slug>/<model>` wherever a model is kept; its own name reaches the CLI.
+  key: The session holds a pass for this daemon's `/provider`; `Harness::relay` adds the key. The pass ends with the session.
+  home: "`<data>/provider-homes/<slug>`, made again at each opening. No credentials file, and no account setting or variable."
+  models: Every model the CLI names for titles, summaries, subagents and `auto` is the session's own.
+  resume: "`provider_session` names the provider of each session it opened; no row is the CLI's account."
+  moving: Another service starts a new CLI session. Nothing durable changes until a turn starts on it; that turn carries the latest messages.
+  tested_by: [provider_sessions.rs]
 tool_rule_projection:
   tool_identity: Claude normalizes a dot in an MCP tool name to underscore; projection uses that identity.
   owner: Homes under the existing home lock and Extensions snapshot guard.
@@ -257,10 +268,7 @@ source: crates/core-harness/src
 
 shapes:
   WaitingPermission:
-    note: >
-      Project, thread and agent identity, request id, title, normalized options, UTC asked_at and
-      `details`: the tool, its kind, the agent's own description, why it is asked, the MCP server
-      and the paths or hosts, each absent when the harness did not send it.
+    note: Thread and agent identity, request id, title, normalized options and UTC asked_at.
   PermissionAnswer:
     note: The command's immutable thread, request, option, kind and answered_at result.
   AylulOwners:
@@ -274,7 +282,7 @@ shapes:
     note: Requested and observed harness metadata; unknown fields stay null.
   InvocationVersions:
     source: model.rs
-    note: Recorded prompt and instructions versions, and the standards pin (structure, additions, exceptions).
+    note: Recorded prompt, instructions, base standards and additions versions.
   NewInvocation:
     source: model.rs
     note: Borrowed input for the atomic invocation write. `account` is the one the turn runs on.
@@ -350,11 +358,6 @@ shapes:
     # AppCore's one CodexProgram when `--codex` and `--codex-home` are given;
     # `None` leaves Codex unavailable.
     codex: Option<Arc<CodexProgram>>
-    # The folder of every work (AppCore's `works` beside the database). A Planner session is
-    # opened, resumed and forked with its conversation's part of it as its one additional
-    # directory (Workspaces::thread_folder_in, made then); it still runs in the project.
-    # `None` in tests, and none for AYLUL, a Designer or an executor.
-    works: Option<PathBuf>
   OpenSession:
     # Kept across a resume: the harness's own session id.
     session_id: String
@@ -374,7 +377,7 @@ shapes:
     # timed out and the harness logged an error (ManagedConnection::last_error), it ends
     # "; the harness logged: <that error>".
     Start: String
-    # The thread's folder cannot be run in; words a client may show.
+    # The project directory cannot be run in; words a client may show.
     Workspace: String
   LeaseError:
     # A turn or setting change holds the session.
@@ -391,7 +394,7 @@ functions:
     Other harnesses answer none. Callers do lookup and reading on a blocking worker.
   tool_call: >
     Reads one planning thread tool call from its CLI transcript (Transcript::tool_call): the
-    thread's turn context gives the harness, the thread's folder and recorded session, else
+    thread's turn context gives the harness, project directory and recorded session, else
     the live session id. No session, directory, transcript or call is None; an unknown or
     removed thread is NotFound. The read runs on a blocking worker, two at a time.
     Tested by shadows-http tool_call_routes.
@@ -412,22 +415,6 @@ functions:
     waiting_permissions:
       signature: "(&self) -> Vec<WaitingPermission>"
       note: Current AYLUL and Planner requests sorted by UTC asked_at then request id; a Planner's agent is Planner.
-    waiting_permissions_within:
-      signature: "(&self, bound: Duration) -> (Vec<WaitingPermission>, Vec<ThreadId>)"
-      note: The same requests without waiting past bound for a session being opened or stopped; its conversation is named instead.
-    standing_permissions:
-      signature: "(&self) -> Result<StandingPermissions, HarnessError>"
-      note: >
-        Every permission in force that is not asked about again: Projects::lasting_permissions, the same
-        for each AYLUL agent's home, and the lasting answers an open session keeps in its own memory,
-        until it closes. A folder whose file could not be judged is named in `unread`.
-    withdraw_permission:
-      signature: "(&self, command_id: String, id: &str) -> Result<(), HarnessError>"
-      note: >
-        Takes one back; "permission.withdraw" params { id }. A rule or a folder leaves its file, which
-        Claude Code watches in open sessions too. A session's answer ends with the session: its next turn opens
-        it again, resumed, and until what runs in it ended the list shows it as `ending`. An unknown id is
-        PermissionNotFound, one the repository shares SettingNotOffered. No MCP tool calls it.
     fork_thread:
       signature: "(&self, command_id, source, at) -> Result<PlanningThread, HarnessError>"
       # Replay first, Operations eligibility, Threads fork, then mode copy in one write.
@@ -607,15 +594,7 @@ functions:
       (&self, kind) -> Option<AccountKey>. Asks the CLI on a process of its own, at most 5 s, and
       writes nothing (no GET changes state); an opening and a turn's start keep the account last
       seen. None for an API key, a cloud provider, a CLI
-      signed out or silent, and a kind with no CLI account.
-    signed_in_account: >
-      (&self, kind) -> Result<SignedInAccount, HarnessError>. The same question to the CLI, with what it says of its
-      sign-in: `stored` and `how`. A stored sign-in may have expired, so `state` is signed_in only
-      when a model answered a turn on that account and none was refused for its sign-in after it.
-      Otherwise it is unknown, with `refused_at` when the last one was refused. signed_out is the CLI's
-      own answer. Starts no turn and spends nothing. GET /api/harnesses/{kind}/account. Tested by
-      operation_lifecycle.rs::a_sign_in_counts_once_the_provider_answered_a_turn_on_it and
-      shadows-agent account.rs::a_cli_says_whether_it_holds_a_sign_in_and_which.
+      signed out or silent, and a kind with no CLI account. GET /api/harnesses/{kind}/account.
     require_images: Refuses image input with the initialized harness capability reason.
     # Turns holds the same Arc<Harness> that AppCore serves and uses these methods,
     # a documented cross-service call (§14.6): the session lease is one
@@ -648,9 +627,9 @@ functions:
     opening:
       signature: "(&self, context: &TurnContext, selected: Option<&str>) -> Result<Opening, OpenError>"
       # assistant.rs, private to harness, called by `open_live`: cwd, session
-      # setup and spawn spec. A Planner thread gets its folder (TurnContext::folder) and
+      # setup and spawn spec. A Planner thread gets its project folder and
       # `for_opening`'s setup; an `aylul` thread the profile home, no
-      # tools/MCP grant, an optional person-name append, `settingSources ["user", "local"]`,
+      # tools/MCP grant, an optional person-name append, `settingSources ["user"]`,
       # and the profile's
       # env. OpenError::Env preserves AylulKeyMissing before
       # any spawn, or AylulNotConfigured when no profile exists.
@@ -809,9 +788,9 @@ shared_in_transaction:
   invocations_in: "Turns enriches an operation list with bounded batches in its read snapshot, including planning context state."
   invocation_versions_in: "Turns reads recorded versions while composing delivered context from Threads and Operations."
   invocation_model_in: "Plans reads model and harness provenance without SQL into Harness tables."
-  invocation_standards_in: "The recorded StandardsPin: the structure version, absent on a turn from before Shadows kept one, the additions id and the exceptions' ids; missing invocation is NotFound(invocation). Turns and Design read it."
+  invocation_standards_in: "The pinned additions id; missing invocation is NotFound(invocation)."
+  pinned_standards_in: "Design reads the required recorded base version and optional additions pin."
   invocation_usage_in: "Turns composes AYLUL routing with operation thread and measured usage."
-  invocation_ran_in: "Turns records a project's turn with its harness, its model and whether a subscription's account key was kept for it."
 
 
 obligations:
@@ -860,8 +839,8 @@ obligations:
     tested_by: [cancelling_while_asked_ends_refused_and_publishes, closing_the_session_while_asked_ends_refused, permissions_changed_reaches_the_aylul_project_stream, waiting_is_listed_oldest_first_across_agents]
   - rule: A failed durable answer leaves the request waiting; shutdown refuses requests before stopping their adapters.
     tested_by: [a_failed_permission_record_leaves_the_request_waiting, stopping_all_sessions_refuses_waiting_requests, a_prepared_answer_serializes_with_cancel_and_drop_keeps_it_waiting]
-  - rule: AYLUL opening writes stored or template instructions atomically under the home lock, leaving unimported files untouched; the same library snapshot supplies enabled MCP servers. Shadows' own server, with an assistant's grant, its one tool and how to read it, joins only while the person lets the agent read a project; an idle session reopens when that begins or ends.
-    tested_by: [an_agent_reads_the_chosen_projects_and_loses_one_taken_back, opening_writes_the_stored_instructions, opening_writes_the_template_for_empty_instructions, opening_leaves_an_unimported_home_file, opening_sends_only_enabled_mcp_items, an_aylul_opening_never_receives_shadows_mcp, mcp_values_reach_the_session_as_hashes_only]
+  - rule: AYLUL opening writes stored or template instructions atomically under the home lock, leaving unimported files untouched; the same library snapshot supplies enabled MCP servers and excludes Shadows' grant.
+    tested_by: [opening_writes_the_stored_instructions, opening_writes_the_template_for_empty_instructions, opening_leaves_an_unimported_home_file, opening_sends_only_enabled_mcp_items, an_aylul_opening_never_receives_shadows_mcp, mcp_values_reach_the_session_as_hashes_only]
   - rule: >
       Deleting an agent is Harness's: the tombstone, its variables and its
       extension switches commit in one write through Agents and Extensions,
@@ -927,11 +906,10 @@ obligations:
       uncommitted, then look at the new files as "Look before you write a path" says; only a
       Setup task may commit binary files. The prompt names no Agent Mode.
   - rule: >
-      Standards::effective_in supplies the opening standards; Turns::standards_for_invocation_in
+      Standards::current_in supplies opening additions; Turns::standards_for_invocation_in
       resolves the recorded pin through Standards in one read snapshot.
       Effective standards reach the session at opening, then once after each
-      change of the project's structure, its version, its additions or the exceptions that
-      hold, between turns. A Claude fork keeps its
+      base or additions version change, between turns. A Claude fork keeps its
       parent's prompt, so it receives them even before it has an invocation of
       its own; a Codex fork's `thread/fork` takes them as its developer
       instructions, so it heard its opening as a new thread did and its first
@@ -940,9 +918,9 @@ obligations:
       forget/reset path; codex_forks_first_turn_leads_with_the_persons_text).
       Every person's prompt ends
       with the stage line, including Send now.
-      The Planner's standards text names the structure with its version, each of its kinds
-      with its presence (`required`, `waivable with a reason` or `optional`), its rules and
-      the exceptions that hold. It carries no contract template.
+      The Planner's standards text names each base kind with its presence
+      (`required`, `waivable with a reason` or `optional`) and the base rules.
+      It carries no contract template.
     tested_by:
       - a_session_opens_with_the_effective_standards
       - changed_standards_reach_the_next_turn_once
@@ -950,7 +928,6 @@ obligations:
       - a_thread_from_before_the_standards_gets_them_once
       - every_turn_ends_with_the_stage_line
       - a_pending_turn_delivers_the_standards_version_it_recorded
-      - an_exception_reaches_the_planner_once_and_so_does_its_end
       - send_now_steers_the_running_turn_after_its_streamed_text
   - rule: >
       Harness availability. `open_session` and `change_model` check
@@ -1075,15 +1052,13 @@ obligations:
       - opening_twice_reuses_one_adapter_and_starts_in_auto
 
   - rule: >
-      An opening that cannot finish leaves no adapter: a missing folder starts
-      none, and a thread whose own folder is gone is never opened in the
-      project's instead; a harness slower than `setup_wait` (20 s by
+      An opening that cannot finish leaves no adapter: a missing project
+      directory starts none, and a harness slower than `setup_wait` (20 s by
       default) is HarnessStartFailed with nothing live. A Codex start that waits
       on something of its own past `setup_wait` (its model-list refresh) answers
       nothing; the failure carries the last error Codex logged on stderr.
     tested_by:
       - a_project_without_its_directory_does_not_start_an_adapter
-      - a_thread_whose_own_folder_is_gone_never_runs_in_the_projects
       - a_harness_slower_than_setup_wait_fails_and_leaves_no_adapter
       - the_default_setup_wait_outlasts_a_slow_harness
       - a_codex_start_past_setup_wait_names_what_codex_logged
@@ -1131,18 +1106,6 @@ obligations:
     tested_by: a_turn_started_during_a_session_hold_keeps_its_output
 
   - rule: >
-      A Claude Code session of a `full` project loads the settings its folder carries only
-      while the person has accepted exactly them (Projects::repository_settings_for_session,
-      read for the folder the process gets). Otherwise `keep_out` sends `settingSources ["user",
-      "local"]`, or `["local"]` for an executor, and appends CLAUDE.md as text; `local`, where Claude
-      Code keeps the person's own lasting answers, goes too when that file counts. Their state is part of the live
-      session's stamp, so an idle conversation is opened again at its next turn when they
-      change, are accepted or are withdrawn; a running turn or background task is not cut
-      short. `choices` says `repository_settings` loaded or withheld, and nothing when none
-      would start anything. Codex and AYLUL sessions never read them.
-    tested_by: a_session_loads_the_repositorys_settings_only_as_the_person_accepted_them
-
-  - rule: >
       One pool. `Sessions` writes through the core's `Arc<Storage>`, never a
       `Storage` of its own: the `McpGrantIssued` an opening appends (and the
       `McpGrantRevoked` a close appends) raises the committed-sequence signal
@@ -1175,9 +1138,9 @@ agreements:
     holds: true
     tested_by: [opening_projects_only_enabled_extensions, extension_deletions_remove_enablement_atomically]
   - between: [providers::test_saved_provider, opening]
-    must: Read the address and its key together through Providers::provider_with_key; a missing or empty key is AylulKeyMissing.
+    must: Resolve the provider key through Secrets::resolve_provider_key, which owns its scope and name; a missing or empty key is AylulKeyMissing.
     holds: true
-    tested_by: [saved_test_uses_the_stored_key, an_address_is_read_with_its_own_key]
+    tested_by: [saved_test_uses_the_stored_key]
   - between: [change_model, turns::send]
     must: >
       refuse while the thread has an open operation: both check
@@ -1458,7 +1421,6 @@ dependencies:
   secrets: crates/core-secrets/contract.yaml
   standards: crates/core-standards/contract.yaml
   threads: crates/core-threads/contract.yaml
-  workspaces: crates/core-workspaces/contract.yaml # thread_folder_in alone
 
 planning_context:
   modules: [context_record.rs, store/context_record.rs]

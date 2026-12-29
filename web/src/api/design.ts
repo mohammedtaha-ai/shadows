@@ -11,8 +11,12 @@ export type VisionItem = components['schemas']['VisionItem']
 export type VisionField = components['schemas']['VisionField']
 export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
-export type Waiting = components['schemas']['Waiting']
+export type Waiting = components['schemas']['ProjectWaiting']
+/** Work that stands still until the person acts on its page: a question, a structure, a plan, a merge or a stopped task. */
+export type WaitingWork = components['schemas']['WaitingWork']
 export type WaitingItem = components['schemas']['WaitingItem']
+/** What a card shows: an exception to the structure waits too, and is answered on its own. */
+export type WaitingProposal = Exclude<WaitingItem, { kind: 'exception' }>
 export type AnsweredItem = components['schemas']['AnsweredItem']
 export type MapProposal = components['schemas']['MapProposal']
 export type RoadmapProposal = components['schemas']['RoadmapProposal']
@@ -153,6 +157,16 @@ export function analysisQuery(projectId: string) {
   return queryOptions({ queryKey: designKeys.analysis(projectId), queryFn: () => getAnalysis(projectId) })
 }
 
+/** How many things wait; a daemon from before `work` answers only proposals. */
+export function waitingCount(waiting: Waiting | undefined): number {
+  return waiting === undefined ? 0 : waiting.items.length + (waiting.work as WaitingWork[] | undefined ?? []).length
+}
+
+/** What waits, in whichever project: for an answer given where only its conversation is known. */
+export function invalidateAllWaiting(client: QueryClient): void {
+  void client.invalidateQueries({ predicate: ({ queryKey: key }) => key[0] === 'projects' && key[2] === 'design' && key[3] === 'waiting' })
+}
+
 export function waitingQuery(projectId: string) {
   return queryOptions({ queryKey: designKeys.waiting(projectId), queryFn: () => getWaiting(projectId) })
 }
@@ -237,9 +251,7 @@ export function useDesignPages<T>(baseKey: readonly unknown[], load: (after?: st
     } catch (e) { setError(e instanceof Error ? e : new Error(String(e))); void client.invalidateQueries({ queryKey }) }
     finally { setLoading(false) }
   }
-  /** Asks again for the page that failed: the first one, or the next one after those already here. */
-  const again = () => { if (first.error !== null) void first.refetch({ cancelRefetch: false }); else void more() }
-  return { items: pages.flatMap(page => page.items), next, more, again, loading, pending: first.isPending, error: first.error ?? error }
+  return { items: pages.flatMap(page => page.items), next, more, loading, pending: first.isPending, error: first.error ?? error }
 }
 
 export function usePartPages(projectId: string, parent?: string) {

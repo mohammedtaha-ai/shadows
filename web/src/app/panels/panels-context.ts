@@ -1,7 +1,5 @@
 import { createContext, useContext, type RefObject } from 'react'
 import type { Plan, PlanTask } from '@/api/workflows'
-import type { FileView } from '@/app/editor'
-import type { FilePlace } from '../open-file'
 import type { PanelContext, PanelEntry } from './panel'
 import type { PanelLayout } from './layouts'
 
@@ -21,12 +19,6 @@ export interface Panels {
   readonly narrow: boolean
   /** Shows a panel, with what it should show when `state` is given. */
   open(id: string, state?: unknown): void
-  /** Shows a file of the project in the files panel, at its line. */
-  openFile(place: FilePlace, view?: FileView): void
-  /** Closes it, and goes back to where it was opened from. */
-  closeFile(): void
-  /** The `at` of the file the person just opened, which takes the keyboard; null once it is not news. */
-  readonly arrived: number | null
   closeTab(id: string): void
   setState(id: string, state: unknown): void
   toggle(): void

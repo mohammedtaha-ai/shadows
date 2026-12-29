@@ -28,15 +28,13 @@ pub struct QueuedMessage {
     /// Why the last attempt to send it failed, if one did.
     pub last_error: Option<String>,
     pub created_at: String,
-    /// What this message carries when the person did not write it here: an executor's notice,
-    /// or where their own words were passed on from. `null` for any other of theirs.
+    /// The executor's notice this message is; `null` for the person's.
     #[serde(default)]
     pub notice: Option<Notice>,
 }
 
 /// A message sent to the Planner in another's name: an executor's attempt's,
 /// or Shadows' own. The turn it starts is recorded in that name, with its card.
-/// One of the `person` is theirs, and its card says which reply it was begun from.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Notice {
     /// The executor's thread, its identity; `null` when Shadows sends it.
@@ -45,27 +43,11 @@ pub struct Notice {
     /// The facts the conversation draws, as the sender shaped them.
     #[schema(value_type = Object)]
     pub card: serde_json::Value,
-    /// It starts no turn: the thread's next one tells it, whoever starts that.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub waits: bool,
-    /// The person's own words, passed on from an AYLUL conversation.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub person: bool,
-}
-
-impl QueuedMessage {
-    /// It is told with the thread's next turn and starts none.
-    pub(crate) fn waits(&self) -> bool {
-        self.notice.as_ref().is_some_and(|notice| notice.waits)
-    }
 }
 
 impl Notice {
     /// The author of the entries and the principal of the commands it makes.
     pub(crate) fn actor(&self) -> core_db::Actor {
-        if self.person {
-            return core_db::Actor::user("local");
-        }
         match &self.executor {
             Some(executor) => core_db::Actor {
                 kind: "Executor".into(),
@@ -145,9 +127,6 @@ pub struct Operation {
     pub failure_stage: Option<String>,
     pub failure_reason: Option<String>,
     pub interrupt_reason: Option<String>,
-    /// Why it stopped before its end; `None` while it has not, and when the person stopped it.
-    #[schema(required)]
-    pub stop_cause: Option<core_operations::StopCause>,
     pub cancel_requested_at: Option<String>,
     pub created_at: String,
     pub started_at: Option<String>,
@@ -165,16 +144,12 @@ pub struct Operation {
 
 pub use core_harness::InvocationView;
 
-pub(crate) type ActivityState = std::sync::Arc<std::sync::Mutex<Activity>>;
-
-/// What a running turn's watcher shares of it, for whoever asks while it runs.
-#[derive(Debug, Default)]
-pub(crate) struct Activity {
-    pub tools: Vec<shadows_agent::events::ToolLive>,
-    pub todos: Option<Vec<shadows_agent::events::TodoItem>>,
-    pub words: String,
-    pub said: u64,
-}
+pub(crate) type ActivityState = std::sync::Arc<
+    std::sync::Mutex<(
+        Vec<shadows_agent::events::ToolLive>,
+        Option<Vec<shadows_agent::events::TodoItem>>,
+    )>,
+>;
 
 /// A running turn's latest activity for a thread subscriber.
 #[derive(Debug, Clone)]
@@ -182,11 +157,6 @@ pub struct LiveActivity {
     pub op: OperationId,
     pub tools: Vec<shadows_agent::events::ToolLive>,
     pub todos: Option<Vec<shadows_agent::events::TodoItem>>,
-    /// What the agent said since the turn's last message became an entry: emptied before that
-    /// entry is written, so these words are never in the journal too.
-    pub words: String,
-    /// How much the agent said in the whole turn, in bytes, `words` being its end.
-    pub said: u64,
 }
 
 newtype_id! {
@@ -194,10 +164,25 @@ newtype_id! {
     QuestionId
 }
 
+impl QuestionId {
+    /// The id as storage holds it.
+    pub(crate) fn from_recorded(id: String) -> Self {
+        Self(id)
+    }
+}
+
 /// One option of a question: the text of the button the person clicks.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct QuestionOption {
     pub label: String,
+}
+
+/// A question the person has not answered, and the conversation that asked it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenQuestion {
+    pub id: QuestionId,
+    pub thread_id: ThreadId,
+    pub question: String,
 }
 
 /// What `person_ask` answers the Planner.

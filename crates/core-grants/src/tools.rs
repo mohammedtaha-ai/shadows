@@ -3,6 +3,13 @@ use super::{GrantKind, Grants};
 /// Only the Planner may show a plan in a person's conversation.
 const THREAD_TOOLS: &[&str] = &[
     "guide",
+    "intake_get",
+    "intake_run",
+    "intake_report",
+    "intake_choose",
+    "structure_list",
+    "structure_get",
+    "structure_propose",
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -41,6 +48,8 @@ const THREAD_TOOLS: &[&str] = &[
     "project_state",
     "code_where",
     "code_outline",
+    "structure_survey",
+    "structure_exception_ask",
     "workspace_get",
     "project_files",
     "project_refresh",
@@ -55,6 +64,7 @@ const THREAD_TOOLS: &[&str] = &[
     "task_stop",
     "task_done",
     "task_split",
+    "plan_branch",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -77,8 +87,14 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 62] = [
+const PROJECT_TOOLS: [&str; 71] = [
     "guide",
+    "intake_get",
+    "intake_run",
+    "intake_report",
+    "intake_choose",
+    "structure_list",
+    "structure_get",
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -113,6 +129,8 @@ const PROJECT_TOOLS: [&str; 62] = [
     "project_state",
     "code_where",
     "code_outline",
+    "structure_survey",
+    "structure_exception_ask",
     "project_files",
     "project_refresh",
     "task_ready",
@@ -124,6 +142,7 @@ const PROJECT_TOOLS: [&str; 62] = [
     "task_stop",
     "task_done",
     "task_split",
+    "plan_branch",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -144,9 +163,9 @@ const PROJECT_TOOLS: [&str; 62] = [
 
 /// An executor reads the brief its attempt was given, asks about its task's
 /// contract and the code it needs, and reports the commit it made or the
-/// contract conflict that stops it. It runs the project's commands and changes none. It has no fresh `task_context`, so it
-/// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 12] = [
+/// contract conflict that stops it. It runs the project's commands and changes none. It has no
+/// fresh `task_context`, so it never reads a layout its attempt was not given.
+const EXECUTOR_TOOLS: [&str; 13] = [
     "task_brief",
     "task_question",
     "code_where",
@@ -154,11 +173,35 @@ const EXECUTOR_TOOLS: [&str; 12] = [
     "code_lsp",
     "task_report",
     "task_conflict",
+    "structure_exception_ask",
     "task_mockup_file",
     "environment_get",
     "environment_run",
     "environment_stop",
     "environment_output",
+];
+
+/// A reader of one area while a project is taken in: it asks the index and reports.
+const READER_TOOLS: [&str; 3] = ["area_report", "code_where", "code_outline"];
+
+/// The person's assistant looks at any project and changes none.
+const ASSISTANT_TOOLS: [&str; 16] = [
+    "projects",
+    "project_state",
+    "workspace_get",
+    "workflow_list",
+    "workflow_get",
+    "task_get",
+    "task_runs",
+    "task_checks",
+    "task_diff",
+    "task_file",
+    "plan_usage",
+    "decision_list",
+    "design_elements",
+    "project_files",
+    "code_where",
+    "code_outline",
 ];
 
 impl Grants {
@@ -200,7 +243,8 @@ impl Grants {
             GrantKind::Thread => THREAD_TOOLS,
             GrantKind::Project => &PROJECT_TOOLS,
             GrantKind::Executor => &EXECUTOR_TOOLS,
-            GrantKind::Assistant => &["standing"],
+            GrantKind::Reader => &READER_TOOLS,
+            GrantKind::Assistant => &ASSISTANT_TOOLS,
             GrantKind::Designer => &[
                 "design_session_report",
                 "design_session_transcript",

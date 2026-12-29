@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde_json::Value;
 use shadows_agent::claude::ClaudeAdapter;
 use shadows_agent::profile::ClaudeProfile;
-use shadows_core::{Operation, SendTurn, ThreadEntry, ThreadEntryKind};
+use shadows_core::{Operation, SendTurn};
 
 use super::app::App;
 
@@ -21,20 +21,6 @@ const MINIMAX_URL: &str = "https://api.minimax.io/anthropic";
 const MODEL: &str = "MiniMax-M3";
 /// What the person picks: the adapter's own alias, which the profile maps to `MODEL`.
 pub const PICKED: &str = "default";
-
-/// A tool search may mention task_report without calling it.
-pub fn called(entries: &[ThreadEntry], tool: &str) -> bool {
-    entries
-        .iter()
-        .filter(|e| e.kind == ThreadEntryKind::ToolCall)
-        .any(|e| {
-            let card: shadows_core::ToolCallCard =
-                serde_json::from_value(e.card.clone().expect("tool card")).unwrap();
-            card.tool
-                .as_deref()
-                .is_some_and(|name| name.rsplit("__").next() == Some(tool))
-        })
-}
 
 /// The real adapter on MiniMax, started through a launcher that sets the
 /// profile's environment; the key stays in `dir`, which the test deletes.
@@ -116,12 +102,18 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
         ),
     )
     .unwrap();
-    let installed =
-        |var: &str| PathBuf::from(std::env::var_os(var).unwrap_or_else(|| panic!("set {var}")));
+    // The person's Windows install unless the machine names its own, as
+    // `planner_permissions` reads them.
+    let installed = |var: &str, default: &str| {
+        std::env::var_os(var).map_or_else(|| PathBuf::from(default), PathBuf::from)
+    };
     let adapter = ClaudeAdapter::new(
-        installed("SHADOWS_NODE_PATH"),
+        installed("SHADOWS_NODE_PATH", r"C:\Program Files\nodejs\node.exe"),
         launcher,
-        installed("SHADOWS_HARNESS_PATH"),
+        installed(
+            "SHADOWS_HARNESS_PATH",
+            r"C:\Users\Mohammed\.local\bin\claude.exe",
+        ),
         ADAPTER_VERSION.into(),
         CLAUDE_VERSION.into(),
     );
@@ -133,6 +125,11 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
 
 /// Sends `prompt` on the app's Planner thread through the real adapter and
 /// waits up to three minutes for the turn to end; answers the operation.
+pub async fn planner_turn(app: &App, command: &str, prompt: &str) -> Operation {
+    planner_turn_on(app, command, prompt, PICKED).await
+}
+
+/// `planner_turn` asking for `model`.
 pub async fn planner_turn_on(app: &App, command: &str, prompt: &str, model: &str) -> Operation {
     let turn = SendTurn {
         command_id: command.into(),

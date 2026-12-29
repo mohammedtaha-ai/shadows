@@ -131,49 +131,44 @@ impl Environment {
         command: &str,
         restart: bool,
     ) -> Result<RunView, EnvironmentError> {
-        self.run_at(project, command, restart, None, None).await
+        self.run_in(project, command, restart, None).await
     }
 
-    /// What a run is known by. One in a work's own folder is another run than the project's.
-    fn key(project: &ProjectId, command: &str, apart: Option<&Path>) -> Key {
-        let id = match apart {
-            Some(folder) => format!("{command} {}", folder.display()),
-            None => command.to_owned(),
-        };
-        (project.clone(), id)
-    }
-
-    /// `run`, in the folder `apart` when a work has one of its own. `only` is the setup script
-    /// that was allowed: one saved since then is not run in its place.
-    async fn run_at(
+    /// `run` in `folder`, a plan's own; one that runs in another folder is moved only by
+    /// `restart`.
+    pub async fn run_in(
         &self,
         project: &ProjectId,
         command: &str,
         restart: bool,
-        apart: Option<&Path>,
-        only: Option<&str>,
+        folder: Option<&Path>,
     ) -> Result<RunView, EnvironmentError> {
+        let shown = folder.map(|folder| folder.to_string_lossy().into_owned());
         let runs = &self.inner.runs;
         let _one = runs.starting.lock().await;
         if runs.closed.load(std::sync::atomic::Ordering::Acquire) {
             return Err(EnvironmentError::Stopping);
         }
-        let key = Self::key(project, command, apart);
+        let key = (project.clone(), command.to_owned());
         if let Some(view) = runs.view(&key)
             && view.state == RunState::Running
         {
-            if !restart {
+            if !restart && view.folder == shown {
                 return Ok(view);
+            }
+            if !restart {
+                return Err(EnvironmentError::NotStarted(format!(
+                    "`{command}` runs in {} now; ask with restart to run it here instead",
+                    view.folder.as_deref().unwrap_or("the project's own folder")
+                )));
             }
             self.end(&key).await;
         }
         let root = self.root(project).await?;
         let (content, _) = self.current(project, &root).await?;
-        let root = match apart {
-            Some(folder) => (dunce::canonicalize(folder)
-                .ok()
-                .filter(|path| path.is_dir()))
-            .ok_or(EnvironmentError::NoDirectory)?,
+        let root = match folder {
+            Some(folder) => dunce::canonicalize(folder)
+                .map_err(|_| EnvironmentError::NotStarted("the plan's folder is gone".into()))?,
             None => root,
         };
         let values = self.values(project).await?;
@@ -192,11 +187,7 @@ impl Environment {
                 .setup
                 .here()
                 .ok_or_else(|| EnvironmentError::NoCommand(SETUP.into()))?;
-            let found = Self::digest(script);
-            if only.is_some_and(|only| only != found) {
-                return Err(self.changed_since(project).await?);
-            }
-            digest = Some(found);
+            digest = Some(Self::digest(script));
             let (spec, file) = Self::script(script, &root, env)?;
             ("Setup".to_owned(), spec, None, file)
         } else {
@@ -224,12 +215,13 @@ impl Environment {
             .ok_or_else(|| EnvironmentError::NotStarted(format!("{name} gave no output")))?;
         let pid = handle.id();
         let view = RunView {
-            command_id: key.1.clone(),
+            command_id: command.to_owned(),
             name,
             state: RunState::Running,
             pid,
             exit_code: None,
             url,
+            folder: shown,
             started_at: Storage::now(),
             ended_at: None,
         };
@@ -261,138 +253,46 @@ impl Environment {
         tracing::info!(project_id = %project, command, pid, "environment.run_started");
         let environment = self.clone();
         let redactor = values.redactor();
-        let apart = apart.map(Path::to_path_buf);
         tokio::spawn(async move {
             environment
                 .supervise(key.clone(), handle, stdio, stopping, redactor)
                 .await;
             drop(script);
             if let Some(digest) = digest {
-                environment
-                    .setup_ended(&key, digest, apart.as_deref())
-                    .await;
+                environment.setup_ended(&key.0, digest).await;
             }
             finished.send_replace(true);
         });
         Ok(view)
     }
 
-    /// `run`, asked for by the person. A setup script an agent wrote has waited for this: from
-    /// here on it runs before a task like one of their own, even if it fails now. `read` is the
-    /// digest of the script they were shown, and no other one is run on their word.
-    pub async fn run_for_person(
-        &self,
-        project: &ProjectId,
-        command: &str,
-        restart: bool,
-        read: Option<&str>,
-    ) -> Result<RunView, EnvironmentError> {
-        if command != SETUP {
-            return self.run(project, command, restart).await;
-        }
-        let (_, waits) = self.inner.store.setup(project).await?;
-        let Some(waits) = waits else {
-            return self.run_at(project, SETUP, restart, None, read).await;
-        };
-        if read != Some(waits.digest.as_str()) {
-            return Err(self.changed_since(project).await?);
-        }
-        let revision = self.inner.store.release_setup(project, waits.digest);
-        if let Some(revision) = revision.await? {
-            self.inner
-                .runs
-                .tell(project, EnvironmentEvent::Changed { revision });
-        }
-        self.run_at(project, SETUP, restart, None, read).await
-    }
-
-    async fn changed_since(
-        &self,
-        project: &ProjectId,
-    ) -> Result<EnvironmentError, EnvironmentError> {
-        let saved = self.inner.store.saved(project).await?;
-        Ok(EnvironmentError::Stale {
-            current: saved.map_or(0, |(revision, _)| revision),
-        })
-    }
-
-    pub(crate) fn digest(script: &str) -> String {
+    fn digest(script: &str) -> String {
         core_db::CommandContext::fingerprint("environment.setup", &script.into())
     }
 
-    async fn setup_ended(&self, key: &Key, digest: String, apart: Option<&Path>) {
-        let view = self.inner.runs.view(key);
-        if !view.is_some_and(|v| v.state == RunState::Exited && v.exit_code == Some(0)) {
-            return;
-        }
-        let recorded = match apart {
-            Some(folder) => self.inner.store.record_setup_in(folder, digest).await,
-            None => self.inner.store.record_setup(&key.0, digest).await,
-        };
-        if let Err(error) = recorded {
+    async fn setup_ended(&self, project: &ProjectId, digest: String) {
+        let view = self.inner.runs.view(&(project.clone(), SETUP.into()));
+        if view.is_some_and(|v| v.state == RunState::Exited && v.exit_code == Some(0))
+            && let Err(error) = self.inner.store.record_setup(project, digest).await
+        {
             tracing::warn!(%error, "environment.setup_unrecorded");
         }
     }
 
     /// Runs the saved setup script unless this very script already ended well here, and
-    /// waits for it. The text of the refusal carries its last lines. A script an agent wrote is
-    /// refused until the person has run it.
+    /// waits for it. The text of the refusal carries its last lines.
     pub async fn ensure_setup(&self, project: &ProjectId) -> Result<(), EnvironmentError> {
-        self.ensure_setup_at(project, None).await
-    }
-
-    /// `ensure_setup` in the folder a work has of its own, once there, whatever ran in the
-    /// project's.
-    pub async fn ensure_setup_in(
-        &self,
-        project: &ProjectId,
-        folder: &Path,
-    ) -> Result<(), EnvironmentError> {
-        let ensured = self.ensure_setup_at(project, Some(folder)).await;
-        // Its lines are in the refusal; nobody watches this run once it ended.
-        let key = Self::key(project, SETUP, Some(folder));
-        let mut entries = self.inner.runs.entries();
-        if entries
-            .get(&key)
-            .is_some_and(|entry| entry.view.state != RunState::Running)
-        {
-            entries.remove(&key);
-        }
-        ensured
-    }
-
-    async fn ensure_setup_at(
-        &self,
-        project: &ProjectId,
-        apart: Option<&Path>,
-    ) -> Result<(), EnvironmentError> {
         let Some((_, content)) = self.inner.store.saved(project).await? else {
             return Ok(());
         };
         let Some(script) = content.setup.here() else {
             return Ok(());
         };
-        let digest = Self::digest(script);
-        let (done, waits) = self.inner.store.setup(project).await?;
-        let done = match apart {
-            Some(folder) => self.inner.store.setup_in(folder).await?,
-            None => done,
-        };
-        if done.as_ref() == Some(&digest) {
+        if self.inner.store.setup_done(project).await? == Some(Self::digest(script)) {
             return Ok(());
         }
-        if waits.is_some() {
-            return Err(EnvironmentError::NotStarted(
-                "an agent wrote this project's setup script, and it waits for you: read it under \
-                 Environment in the project's settings, run it there once, then start the task \
-                 again. To refuse it, change it or clear it there"
-                    .into(),
-            ));
-        }
-        self.run_at(project, SETUP, false, apart, Some(&digest))
-            .await?;
-        let (_, id) = Self::key(project, SETUP, apart);
-        let output = self.output(project, &id, 15, SETUP_WAIT).await?;
+        self.run(project, SETUP, false).await?;
+        let output = self.output(project, SETUP, 15, SETUP_WAIT).await?;
         if output.run.state == RunState::Exited && output.run.exit_code == Some(0) {
             return Ok(());
         }
@@ -406,6 +306,58 @@ impl Environment {
             "the project's setup {how}:\n{}",
             output.lines.join("\n")
         )))
+    }
+
+    /// Prepares `folder`, a worktree of the project, with the saved setup script, unless `done`
+    /// says this very script prepared it. Answers the script's digest once it ended well.
+    pub async fn setup_in(
+        &self,
+        project: &ProjectId,
+        folder: &Path,
+        done: Option<&str>,
+    ) -> Result<Option<String>, EnvironmentError> {
+        let Some((_, content)) = self.inner.store.saved(project).await? else {
+            return Ok(None);
+        };
+        let Some(script) = content.setup.here() else {
+            return Ok(None);
+        };
+        let digest = Self::digest(script);
+        if done == Some(digest.as_str()) {
+            return Ok(None);
+        }
+        let values = self.values(project).await?;
+        let mut env = Self::base_env();
+        env.extend(values.for_commands());
+        let (spec, _script) = Self::script(script, folder, env)?;
+        let failed = |how: String| {
+            EnvironmentError::NotStarted(format!("the setup of the plan's folder {how}"))
+        };
+        let mut handle =
+            shadows_process::spawn(spec).map_err(|e| failed(format!("did not start: {e}")))?;
+        let (stdin, stdout, stderr) =
+            (handle.take_stdio()).ok_or_else(|| failed("gave no output".into()))?;
+        drop(stdin);
+        let out = tokio::spawn(last_output(stdout, values.redactor()));
+        let err = tokio::spawn(last_output(stderr, values.redactor()));
+        let ended = tokio::time::timeout(SETUP_WAIT, handle.wait()).await;
+        if ended.is_err() {
+            handle.end_tree(END_WAIT).await;
+        }
+        let printed = tokio::time::timeout(Duration::from_secs(2), async {
+            let (out, err) = tokio::join!(out, err);
+            [out.unwrap_or_default(), err.unwrap_or_default()].join("\n")
+        });
+        let printed = printed.await.unwrap_or_default();
+        match ended {
+            Ok(Ok(status)) if status.success() => Ok(Some(digest)),
+            Ok(Ok(status)) => Err(failed(format!("failed, {status}:\n{}", printed.trim()))),
+            Ok(Err(error)) => Err(failed(format!("was lost: {error}"))),
+            Err(_) => Err(failed(format!(
+                "has not finished after 15 minutes:\n{}",
+                printed.trim()
+            ))),
+        }
     }
 
     async fn supervise(
@@ -460,7 +412,8 @@ impl Environment {
         if let Err(error) = self.inner.store.forget_process(&key.0, &key.1).await {
             tracing::warn!(%error, "environment.process_unforgotten");
         }
-        tracing::info!(project_id = %key.0, command = key.1, stopped, exit_code, "environment.run_ended");
+        let (project, command) = (&key.0, &key.1);
+        tracing::info!(project_id = %project, command, stopped, exit_code, "environment.run_ended");
     }
 
     async fn read(self, key: Key, mut stream: impl AsyncRead + Unpin, mut redactor: Redactor) {
@@ -489,6 +442,16 @@ impl Environment {
             .runs
             .view(&key)
             .ok_or_else(|| EnvironmentError::Invalid(format!("`{command}` is not running")))
+    }
+
+    /// Stops what runs in `folder`, a plan's own, before the folder goes.
+    pub async fn stop_in(&self, project: &ProjectId, folder: &Path) {
+        let shown = folder.to_string_lossy();
+        for run in self.runs(project) {
+            if run.state == RunState::Running && run.folder.as_deref() == Some(&*shown) {
+                self.end(&(project.clone(), run.command_id)).await;
+            }
+        }
     }
 
     async fn end(&self, key: &Key) {
@@ -744,4 +707,20 @@ impl Environment {
             file,
         ))
     }
+}
+
+/// The last lines a script printed, its secrets taken out.
+async fn last_output(mut stream: impl AsyncRead + Unpin, mut redactor: Redactor) -> String {
+    const KEPT: usize = 4 * 1024;
+    let mut kept = Vec::new();
+    let mut buffer = vec![0; 16 * 1024];
+    while let Ok(read @ 1..) = stream.read(&mut buffer).await {
+        kept.extend(redactor.push(&buffer[..read]));
+        if kept.len() > KEPT * 4 {
+            kept.drain(..kept.len() - KEPT);
+        }
+    }
+    kept.extend(redactor.finish());
+    let from = kept.len().saturating_sub(KEPT);
+    String::from_utf8_lossy(&kept[from..]).into_owned()
 }

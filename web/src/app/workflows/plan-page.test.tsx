@@ -4,9 +4,7 @@ import type { FitViewOptions } from '@xyflow/react'
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ElementPin, ElementView } from '@/api/project-state'
-import type { Person } from '@/api/person'
-import { planUsageQuery } from '@/api/runs'
-import { planProgressQuery, type Plan, type PlanVersions } from '@/api/workflows'
+import type { Plan, PlanVersions } from '@/api/workflows'
 import { answers } from '@/test/fake-daemon'
 import { planFixture, planListing, planTask, taskProgress } from '@/test/contract-fixtures'
 import { FakeResizeObserver, resize } from '@/test/fake-resize-observer'
@@ -80,38 +78,6 @@ describe('the plan page', () => {
       project.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a1' })
     })
     await until(() => usage().includes('107.5k out') && !usage().includes('so far'))
-  })
-
-  it('keeps the usage numbers behind one press, but says at once when they could not be read', async () => {
-    const routes = answers({ plan: planFixture({ state: 'Frozen' }) })
-    let refused = false
-    routes['GET /api/workflows/w1/versions/1/usage'] = () => refused
-      ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'usage is unavailable' }, { status: 500 })
-      : Response.json({ tasks: [], total: { tokens: null, tool_calls: 8 }, partial: false, unknown: 0 })
-    const a = (app = await startApp(PAGE, routes))
-    const closed = () => [...a.container.querySelectorAll('details:not([open]) > :not(summary)')]
-    await until(() => a.container.querySelector('[aria-label="Plan usage"]') !== null)
-    expect(closed().some(part => part.matches('[aria-label="Plan usage"]'))).toBe(true)
-    expect([...a.container.querySelectorAll('summary')].some(summary => summary.textContent === 'Usage')).toBe(true)
-
-    refused = true
-    await act(async () => { await a.queryClient.refetchQueries({ queryKey: planUsageQuery('w1', 1).queryKey }) })
-    await until(() => a.text().includes('usage is unavailable'))
-    expect(closed().some(part => part.textContent?.includes('usage is unavailable'))).toBe(false)
-    refused = false
-    await act(async () => a.button('Retry')?.click())
-    await until(() => !a.text().includes('usage is unavailable'))
-  })
-
-  it('says that the plan could not be read, and reads it again when asked', async () => {
-    let refused = true
-    const plan = planFixture()
-    const a = (app = await startApp(PAGE, { ...answers({ plan }), 'GET /api/workflows/w1': () => refused
-      ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'storage is unavailable' }, { status: 500 }) : Response.json(plan) }))
-    await until(() => a.text().includes('The plan could not be read.'))
-    refused = false
-    await act(async () => a.button('Retry')?.click())
-    await until(() => a.button('T1') !== undefined)
   })
 
   it('shows an archive failure so the person can retry it', async () => {
@@ -271,7 +237,6 @@ describe('the plan page', () => {
 
   it('changed tasks are marked', async () => {
     const plan = planFixture({
-      previous: 'w0',
       last_edit: { revision: 3, summary: 'Renamed T2', changed_tasks: [2] },
     })
     app = await startApp(PAGE, answers({ plan }))
@@ -279,13 +244,6 @@ describe('the plan page', () => {
 
     expect(node(2)?.textContent).toContain('changed')
     expect(node(1)?.textContent).not.toContain('changed')
-  })
-
-  it('a first version marks nothing as changed, since all of it is new', async () => {
-    const plan = planFixture({ last_edit: { revision: 3, summary: 'Wrote the tasks', changed_tasks: [1, 2] } })
-    app = await startApp(PAGE, answers({ plan }))
-    await until(() => node(2) !== null)
-    for (const n of [1, 2]) expect(node(n)?.textContent).not.toContain('changed')
   })
 
   it('a completes_after edge is dashed and labelled', async () => {
@@ -326,7 +284,7 @@ describe('the plan page', () => {
     expect(bar?.firstElementChild?.getAttribute('style')).toContain('33.3')
     const marks = [...block?.querySelectorAll('a') ?? []]
     expect(marks.map((m) => m.textContent)).toEqual(['T1', 'T2', 'T3'])
-    expect(marks.map((m) => m.getAttribute('data-mark'))).toEqual(['done', 'working', 'not_started'])
+    expect(marks.map((m) => m.getAttribute('data-mark'))).toEqual(['done', 'running', 'not started'])
     expect(marks[1]?.getAttribute('href')).toContain('task=2')
   })
 
@@ -336,132 +294,6 @@ describe('the plan page', () => {
     ) })))
     await until(() => a.text().includes('progress is unavailable'))
     expect(a.text()).toContain('2 tasks · — done')
-  })
-
-  // What each task's mark in the plan header says of it, to a screen reader and on hover.
-  const marks = () => [...document.querySelectorAll('section[aria-label="Plan progress"] a, section[aria-label="تقدّم الخطة"] a')]
-    .map(mark => mark.getAttribute('aria-label') ?? mark.getAttribute('title') ?? '')
-  const begun = planFixture({ state: 'Frozen', tasks: [1, 2, 3, 4, 5].map(n => planTask(n, `Step ${n}`)) })
-  const begunProgress = [taskProgress(1, { state: 'committed' }), taskProgress(2, { state: 'failed' }),
-    taskProgress(3, { state: 'stopped' }), taskProgress(4, { state: 'interrupted' }), taskProgress(5)]
-
-  it('says where each begun task stands, and "not started" only of one nothing began', async () => {
-    app = await startApp(PAGE, answers({ plan: begun, progress: begunProgress }))
-    await until(() => marks().some(text => text.includes('ot started')))
-    expect(marks().map(text => text.split(' · ').at(-1))).toEqual(
-      ['Waits for review', 'Failed', 'Stopped', 'Cut by a restart', 'Not started'])
-    // A commit nobody judged is not a success, so it never wears the colour of one.
-    const committed = document.querySelector('section[aria-label="Plan progress"] a')!
-    expect(committed.outerHTML).not.toContain('success')
-  })
-
-  it('says on each card of the diagram how its task stands, and nothing on a draft, where nothing can begin', async () => {
-    const card = (n: number) => node(n)?.querySelector('[data-task-state]')?.textContent
-    app = await startApp(PAGE, answers({ plan: begun, progress: begunProgress }))
-    await until(() => card(2) === 'Failed')
-    expect([1, 2, 3, 4, 5].map(card)).toEqual(['Waits for review', 'Failed', 'Stopped', 'Cut by a restart', 'Not started'])
-    app.unmount()
-
-    app = await startApp(PAGE, answers({ plan: { ...begun, state: 'Draft' }, progress: begunProgress }))
-    await until(() => node(2) !== null && marks().length === 5)
-    expect([1, 2, 3, 4, 5].map(card)).toEqual([undefined, undefined, undefined, undefined, undefined])
-  })
-
-  it.each([
-    ['none began', {}, 'Not started'],
-    ['one runs', { state: 'running' }, 'Working'],
-    ['one is done and one waits', { state: 'committed', done: true }, 'Begun, not finished'],
-    ['one failed', { state: 'failed' }, 'Begun, not finished'],
-  ] as const)('tells a divided task, which no try of its own runs, by its parts: %s', async (_name, first, words) => {
-    const parts = [1_001_001, 1_001_002]
-    app = await startApp(PAGE, answers({
-      plan: planFixture({ state: 'Frozen', tasks: [planTask(1, 'Whole'), ...parts.map(n => planTask(n, `Part ${n}`, { part_of: 1 }))] }),
-      progress: [taskProgress(1), taskProgress(parts[0]!, first), taskProgress(parts[1]!)],
-    }))
-    const word = () => node(1)?.querySelector('[data-task-state]')?.textContent
-    await until(() => word() !== undefined && word() !== 'Not read yet')
-    expect(word()).toBe(words)
-  })
-
-  // The line under the plan's title.
-  const standing = () => [...document.querySelectorAll<HTMLElement>('[data-plan-standing] a, [data-plan-standing] button')]
-
-  it('says under the title how many tasks stand how, the worst first, each opening its task', async () => {
-    const a = (app = await startApp(PAGE, answers({ plan: begun, progress: [
-      taskProgress(1, { done: true, state: 'committed' }), taskProgress(2), taskProgress(3, { state: 'running' }),
-      taskProgress(4, { state: 'failed' }), taskProgress(5, { state: 'failed' }),
-    ] })))
-    await until(() => standing().length > 0)
-    expect(standing().map(entry => entry.textContent)).toEqual(['Failed: 2', 'Working: 1', 'Not started: 1', 'Done: 1'])
-
-    // Two tasks failed: the press lists them, and each opens its own.
-    await act(async () => standing()[0]?.click())
-    const listed = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    await until(() => listed().length === 2)
-    expect(listed().map(item => item.textContent)).toEqual(['T4 · Step 4', 'T5 · Step 5'])
-    await act(async () => listed()[1]?.click())
-    await until(() => a.button('Back to plan') !== undefined)
-    expect(window.location.search).toContain('task=5')
-
-    await act(async () => standing()[1]?.click())
-    await until(() => window.location.search.includes('task=3'))
-  })
-
-  it('tells a done task that no longer holds, one that nothing proved and a proved one apart, the last alone green', async () => {
-    const done = (task: number, extra: Parameters<typeof taskProgress>[1]) => taskProgress(task, { done: true, state: 'committed', ...extra })
-    app = await startApp(PAGE, answers({ plan: begun, progress: [
-      done(1, { stands_over: 'passed' }), done(2, { stands_over: 'passed', no_longer_holds: true }),
-      done(3, { stands_over: 'proved_nothing' }), done(4, { stands_over: 'partly_proved' }), done(5, { stands_over: 'parts' }),
-    ] }))
-    await until(() => standing().length > 0)
-    expect(standing().map(entry => entry.textContent)).toEqual(
-      ['Done, but a check did not pass: 1', 'Done, not proved: 1', 'Done, partly proved: 1', 'Done: 2'])
-    expect(standing().map(entry => entry.className.includes('success'))).toEqual([false, false, false, true])
-    const progress = [...document.querySelectorAll('section[aria-label="Plan progress"] a')]
-    expect(progress.map(mark => mark.outerHTML.includes('success'))).toEqual([true, false, false, false, true])
-    expect(document.querySelector<HTMLElement>('[role="progressbar"] [class*="success"]')?.style.width).toBe('40%')
-  })
-
-  it('tells no standing it did not read', async () => {
-    const a = (app = await startApp(PAGE, answers({ plan: begun, progress: () => Response.json(
-      { code: 'STORAGE_UNAVAILABLE', message: 'progress is unavailable' }, { status: 500 },
-    ) })))
-    await until(() => a.text().includes('The progress could not be read.'))
-    expect(standing()).toEqual([])
-  })
-
-  it('says the same in Arabic', async () => {
-    const person: Person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null }
-    app = await startApp(PAGE, answers({ plan: begun, progress: begunProgress, person }), person)
-    await until(() => marks().some(text => text.includes('لم تبدأ')))
-    expect(marks().map(text => text.split(' · ').at(-1))).toEqual(
-      ['تنتظر المراجعة', 'فشلت', 'أُوقفت', 'قطعتها إعادة التشغيل', 'لم تبدأ'])
-  })
-
-  it('tells progress still being read, progress that could not be read and progress read earlier apart', async () => {
-    const refused = () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'progress is unavailable' }, { status: 500 })
-    let refuseFirst = () => {}
-    let answer: () => Response | Promise<Response> = () => new Promise<Response>(resolve => { refuseFirst = () => { resolve(refused()) } })
-    const a = (app = await startApp(PAGE, answers({ plan: begun, progress: () => answer() })))
-    await until(() => marks().length === 5)
-    expect(marks().every(text => text.endsWith('Not read yet'))).toBe(true)
-    expect(a.text()).toContain('Reading the progress…')
-    expect(document.querySelector('[role="progressbar"]')?.hasAttribute('aria-valuenow')).toBe(false)
-
-    refuseFirst()
-    await until(() => marks().every(text => text.endsWith('Could not be read')))
-    expect(a.text()).toContain('The progress could not be read.')
-    expect(a.text()).not.toContain('Reading the progress…')
-
-    answer = () => Response.json(begunProgress)
-    await act(async () => a.button('Retry')?.click())
-    await until(() => marks()[1]?.endsWith('Failed') === true)
-    expect(a.text()).not.toContain('The progress could not be read.')
-
-    answer = refused
-    await act(async () => { await a.queryClient.refetchQueries({ queryKey: planProgressQuery('w1', 1).queryKey }) })
-    await until(() => /As of .*\d/.test(a.text()))
-    expect(marks()[1]).toMatch(/Failed$/)
   })
 
   it('an Arabic task title renders with dir auto', async () => {

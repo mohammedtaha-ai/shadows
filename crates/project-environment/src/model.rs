@@ -1,12 +1,12 @@
 //! What a project's environment holds, and what its running commands show.
 use core_secrets::EnvEntry;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 /// The environment as the person or an agent writes it, and as `.shadows/environment.json`
 /// holds it. It never carries a secret's value, only the names a project needs.
-#[derive(
-    Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(default)]
 pub struct EnvironmentContent {
     /// Plain values, given to the commands and to the agents' shells.
@@ -19,18 +19,14 @@ pub struct EnvironmentContent {
     pub dev_url: Option<String>,
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Variable {
     pub name: String,
     pub value: String,
 }
 
 /// The script that prepares a fresh checkout, one per operating system.
-#[derive(
-    Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(default)]
 pub struct SetupScripts {
     pub linux: Option<String>,
@@ -49,9 +45,7 @@ impl SetupScripts {
     }
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct RunCommand {
     /// Lowercase letters, digits, `-` and `_`: what a person and an agent call it by.
     pub id: String,
@@ -93,9 +87,7 @@ pub enum CommandKind {
     Other,
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CommandLine {
     Program {
@@ -130,9 +122,6 @@ pub struct EnvironmentView {
     pub secrets: Vec<EnvEntry>,
     /// Named by the content and not set.
     pub missing_secrets: Vec<String>,
-    /// Set, and no longer readable: the person saves them again. Until they do, no agent's text
-    /// of this project is stored.
-    pub unreadable_secrets: Vec<String>,
     /// Whether this machine can keep secrets.
     pub secrets_available: bool,
     /// Set names the commands get and the agents' own sessions do not, because they would
@@ -142,24 +131,7 @@ pub struct EnvironmentView {
     pub platform: String,
     /// Why `.shadows/environment.json` could not be read.
     pub file_error: Option<String>,
-    /// An agent wrote the setup script of this machine and the person has not run it: no task
-    /// runs it until they run it here, or change it. Absent when nothing waits.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub setup_waits: Option<SetupWaits>,
     pub runs: Vec<RunView>,
-}
-
-/// A setup script an agent wrote and the person has not run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
-pub struct SetupWaits {
-    /// Names the script as it stands; running it for the person asks for this, so that only
-    /// what they read is run.
-    pub digest: String,
-    /// The conversation whose agent wrote it; absent for an agent connected from outside.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub conversation: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub since: Option<String>,
 }
 
 /// What the project's files suggest. Nothing is saved.
@@ -189,6 +161,8 @@ pub struct RunView {
     pub exit_code: Option<i32>,
     /// The address the command answers on: the one it printed, else the one it was given.
     pub url: Option<String>,
+    /// The plan's own folder it runs in; null for the project's.
+    pub folder: Option<String>,
     pub started_at: String,
     pub ended_at: Option<String>,
 }

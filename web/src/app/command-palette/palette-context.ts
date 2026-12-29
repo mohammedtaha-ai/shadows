@@ -1,13 +1,6 @@
 import { createContext, useContext } from 'react'
 
-interface PaletteState {
-  open: boolean
-  /** The words it opens with. */
-  first: string
-  setOpen: (open: boolean, first?: string) => void
-}
-
-export const PaletteContext = createContext<PaletteState | null>(null)
+export const PaletteContext = createContext<{ open: boolean; setOpen: (open: boolean) => void } | null>(null)
 
 export function usePalette() {
   const value = useContext(PaletteContext)
@@ -15,8 +8,7 @@ export function usePalette() {
   return value
 }
 
-/** Opens the palette, already searching for `words` when some are given. */
-export function useOpenPalette(): (words?: string) => void {
+export function useOpenPalette(): () => void {
   const { setOpen } = usePalette()
-  return words => setOpen(true, words)
+  return () => setOpen(true)
 }

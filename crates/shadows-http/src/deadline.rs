@@ -197,13 +197,6 @@ const EXCEPTIONS: &[(&str, &str, Deadline)] = &[
         "/api/extensions/native/{cli}/changes/{command_id}/reconcile",
         Deadline::Finish(130),
     ),
-    // A check's own limit is at most 120 s, and its answer is kept whether or not this one
-    // arrives in time.
-    (
-        "POST",
-        "/api/aylul/extensions/{kind}/{id}/trial",
-        Deadline::Finish(130),
-    ),
     (
         "POST",
         "/api/projects/{id}/code/refresh",
@@ -245,21 +238,6 @@ const EXCEPTIONS: &[(&str, &str, Deadline)] = &[
         "/api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts",
         Deadline::Finish(60),
     ),
-    ("POST", "/api/works/{work}/send-back", Deadline::Finish(60)),
-    // Git writes the files of a whole checkout, or removes them.
-    (
-        "POST",
-        "/api/projects/{id}/works/prepare",
-        Deadline::Finish(120),
-    ),
-    (
-        "DELETE",
-        "/api/works/prepared/{prepared}",
-        Deadline::Finish(120),
-    ),
-    ("POST", "/api/works/accept", Deadline::Finish(120)),
-    ("POST", "/api/works/{work}/undo", Deadline::Finish(120)),
-    ("DELETE", "/api/works/{work}", Deadline::Finish(120)),
 ];
 
 impl Deadline {

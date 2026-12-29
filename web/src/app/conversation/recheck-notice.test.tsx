@@ -90,16 +90,12 @@ it('a_failing_task_links_to_its_own_version', async () => {
   expect(links).toContain('/projects/p1/workflows/w2/versions/1/tasks/1')
 })
 
-// The card carries no count: Core's sentence under the title says whether every check passed or some proved nothing.
-it('a_recheck_in_which_nothing_failed_is_never_called_passed', async () => {
+it('an_all_passed_recheck_is_a_success_card_with_its_body', async () => {
   const host = document.createElement('div')
   document.body.append(host)
-  const body = 'No check failed. These ended well and ran no test: T1 unit.'
   await act(async () => createRoot(host).render(
-    <RecheckNoticeItem recheck={{ ...recheck, failed: [] }} projectId="p1" body={body} />))
-  expect(host.textContent).toContain('Project recheck: no check failed')
-  expect(host.textContent).toContain(body)
-  expect(host.textContent).not.toContain('passed')
-  expect(host.innerHTML).not.toContain('success')
+    <RecheckNoticeItem recheck={{ ...recheck, failed: [] }} projectId="p1" body="Every check still passes." />))
+  expect(host.textContent).toContain('Project recheck passed')
+  expect(host.textContent).toContain('Every check still passes.')
   expect(host.textContent).not.toContain('These done tasks no longer pass')
 })

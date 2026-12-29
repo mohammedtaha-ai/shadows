@@ -32,44 +32,22 @@ use super::{
     model::{ActivityState, FailureStage, OperationId},
     spawn::OnCompleted,
     steer::SteerRequest,
-    store::Heard,
 };
 use core_harness::{Forget, Harness, OpenSession};
 use core_threads::{NewThreadEntry, ThreadEntryKind, ThreadId};
 use shadows_agent::{
-    connection::{ConnectionError, Prompted, TurnEnd},
+    connection::{ConnectionError, TurnEnd},
     events::{AccountLimits, HarnessEvent, LimitCut, TodoListCard, TodoStatus, TurnObservation},
 };
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
 };
 use tokio::{
     sync::{broadcast, mpsc},
-    time::{Instant, sleep, sleep_until},
+    time::{Instant, sleep},
 };
 use tracing::Instrument;
-
-/// The longest that what an agent said stands in memory alone. A turn writes it once in this time
-/// at most, however fast the words come, and an answer that is over sooner not at all.
-const KEPT_WITHIN: Duration = Duration::from_secs(2);
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_cut_turn_keeps_its_session() {
-        assert!(keeps_session(&Ok(TurnEnd::Ended)));
-        assert!(keeps_session(&Err(ConnectionError::UsageLimit(
-            "limit".into()
-        ))));
-        assert!(!keeps_session(&Err(ConnectionError::Closed)));
-    }
-}
 
 pub struct PlannerTurn;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,7 +60,6 @@ pub enum StopOutcome {
 
 pub(crate) struct TurnWatch {
     pub activity: ActivityState,
-    pub heard: super::handles::Heard,
     pub root: Option<std::path::PathBuf>,
     pub op_id: OperationId,
     pub storage: Arc<core_db::Storage>,
@@ -97,12 +74,9 @@ pub(crate) struct TurnWatch {
     pub cancel_requested: Arc<AtomicBool>,
     /// called after a `Completed` is recorded, and after nothing else.
     pub on_completed: Option<OnCompleted>,
-    /// Dropped when the watch ends: the project's idle time starts then. It is told
-    /// what the agent's calls wrote, and when the turn settles what changed is
-    /// checked against `noted`.
+    /// Dropped when the watch ends: the project's idle time starts then. What
+    /// its watcher saw change is checked against `noted` when the turn settles.
     pub hold: Option<codebase::ActiveHold>,
-    /// What the agent left there is put before the person when the turn settles.
-    pub own: Option<super::OwnWork>,
     pub noted: super::handles::Noted,
     pub span: tracing::Span,
 }
@@ -112,10 +86,6 @@ impl TurnWatch {
         super::store::TurnsStore {
             storage: self.storage.clone(),
         }
-    }
-
-    fn activity(&self) -> std::sync::MutexGuard<'_, super::model::Activity> {
-        (self.activity.lock()).unwrap_or_else(|error| error.into_inner())
     }
 }
 
@@ -226,11 +196,6 @@ impl PlannerTurn {
             });
             rows.push((kind, author, body, card, permission_change));
         }
-        let said = (rows.iter()).any(|(kind, ..)| *kind == ThreadEntryKind::AgentMessage);
-        if said {
-            // Before the write: whoever reads the words after the entry must not find them twice.
-            w.activity().words.clear();
-        }
         let (thread, operation) = (w.thread_id.clone(), w.op_id.clone());
         let ts = core_db::Storage::now();
         if let Err(error) = w
@@ -268,9 +233,6 @@ impl PlannerTurn {
                             .await?;
                         }
                     }
-                    if said {
-                        super::store::TurnsStore::forget_words_in(conn, &operation).await?;
-                    }
                     Ok(())
                 })
             })
@@ -278,21 +240,6 @@ impl PlannerTurn {
         {
             tracing::error!(%error, "planner.append_thread_entry_failed");
         }
-    }
-
-    /// Keeps what the agent said that is no entry yet, so that a sudden stop does not lose it.
-    /// Answers when to try again, after a failure.
-    async fn keep(w: &TurnWatch, words: &str) -> Option<Instant> {
-        if words.is_empty() {
-            return None;
-        }
-        let kept = w
-            .store()
-            .keep_words(&w.op_id, &w.thread_id, turn_agent(w), words.to_owned())
-            .await;
-        let error = kept.err()?;
-        tracing::error!(%error, "planner.keep_words_failed");
-        Some(Instant::now() + KEPT_WITHIN)
     }
 }
 
@@ -302,14 +249,14 @@ struct Seen {
     last_usage: Option<HarnessEvent>,
     /// When the limit the provider refused the turn on resets, as last reported.
     rejected_until: Option<i64>,
-    /// When what the agent said since the last entry is to be kept.
-    keep_at: Option<Instant>,
 }
 
-/// Whether the ended turn's session is the thread's from now on. A turn cut by a usage
-/// limit ran in it, so the next one must go on there; a connection that closed proves nothing.
+/// Whether the ended turn's session is the thread's from now on. A turn cut by a usage limit
+/// or refused by the provider ran in it, so the next one must go on there; a connection that
+/// closed proves nothing.
 fn keeps_session(answer: &Result<TurnEnd, ConnectionError>) -> bool {
-    matches!(answer, Ok(_) | Err(ConnectionError::UsageLimit(_)))
+    use ConnectionError::{Rpc, UsageLimit};
+    matches!(answer, Ok(_) | Err(UsageLimit(_) | Rpc(_)))
 }
 
 async fn accept(
@@ -317,9 +264,8 @@ async fn accept(
     collector: &mut Collector,
     bus: &broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>,
     seen: &mut Seen,
-    mut e: HarnessEvent,
+    e: HarnessEvent,
 ) {
-    w.heard.mark();
     if seen.first && matches!(e, HarnessEvent::Chunk { .. }) {
         seen.first = false;
         tracing::info!("planner.first_output");
@@ -353,23 +299,10 @@ async fn accept(
             tracing::error!(%error, "planner.context_forget_failed");
         }
     }
-    // Only these two change what the collector's `live` answers; streamed text does not.
+    // Only these two change what `live` answers; streamed text does not.
     let moved = matches!(e, HarnessEvent::ToolCall { .. } | HarnessEvent::Todos(_));
     let durable = collector.push(&e);
-    let wrote = collector.wrote();
-    if let Some(hold) = w.hold.as_ref().filter(|_| !wrote.is_empty()) {
-        hold.wrote(&wrote);
-    }
     PlannerTurn::persist(w, durable).await;
-    if let HarnessEvent::Chunk { text, said, .. } = &mut e {
-        (seen.keep_at).get_or_insert_with(|| Instant::now() + KEPT_WITHIN);
-        // Before it is published, with its place in all that was said: whoever is given the
-        // words so far knows by it which of the published ones they already hold.
-        let mut activity = w.activity();
-        activity.words.push_str(text);
-        activity.said += text.len() as u64;
-        *said = activity.said;
-    }
     let _ = bus.send((w.thread_id.clone(), w.op_id.clone(), e));
     for card in collector.changed_cards() {
         let _ = bus.send((
@@ -386,9 +319,7 @@ async fn accept(
         ));
     }
     if moved {
-        let (tools, todos) = collector.live();
-        let mut activity = w.activity();
-        (activity.tools, activity.todos) = (tools, todos);
+        *w.activity.lock().unwrap_or_else(|error| error.into_inner()) = collector.live();
     }
 }
 
@@ -407,7 +338,6 @@ impl PlannerTurn {
                     first: true,
                     last_usage: None,
                     rejected_until: None,
-                    keep_at: None,
                 };
                 tracing::info!(session_id = %w.opened.session_id, how = w.opened.how,
                       "agent.invocation.start");
@@ -425,12 +355,6 @@ impl PlannerTurn {
                         tokio::select! {
                             biased;
                             result = &mut prompt_future => break result,
-                            // Before the events, or words that never pause would put it off.
-                            () = sleep_until(seen.keep_at.unwrap_or_else(Instant::now)),
-                                if seen.keep_at.is_some() =>
-                            {
-                                seen.keep_at = PlannerTurn::keep(&w, collector.words()).await;
-                            }
                             event = rx.recv() => match event {
                                 Some(event) => accept(
                                     &w,
@@ -456,15 +380,11 @@ impl PlannerTurn {
                         }
                     }
                 };
-                let Prompted { end: answer, usage } = answer;
+                let token_usage = answer.as_ref().ok().and_then(|r| r.usage.clone());
+                let answer = answer.map(|r| r.end);
                 while let Ok(event) = rx.try_recv() {
                     accept(&w, &mut collector, &bus, &mut seen, event).await;
                 }
-                let observed = TurnObservation::from_usage(seen.last_usage.as_ref());
-                let heard = Heard {
-                    usage,
-                    model: observed.observed_model.clone(),
-                };
                 PlannerTurn::persist(&w, collector.finish()).await;
                 w.sessions
                     .give_back_events(&w.thread_id, &w.opened, rx)
@@ -509,21 +429,11 @@ impl PlannerTurn {
                     }
                 }
                 w.sessions.touch(&w.thread_id).await;
-                // Before the ending is claimed, so a Stop's ending is looked at too, and
-                // the turn `on_completed` starts next can ask about what was found.
+                // Before the ending is claimed, so a Stop's ending is checked too, and
+                // the notice waits in the queue before `on_completed` sends the next.
                 if let Some(hold) = &w.hold {
-                    super::Turns::record_changes(
-                        &w.store(),
-                        &w.thread_id,
-                        &w.op_id,
-                        hold,
-                        &w.noted,
-                        collector.wrote_more(),
-                    )
-                    .await;
-                }
-                if let Some(own) = &w.own {
-                    own.settle(&w.op_id, &w.noted).await;
+                    super::Turns::check_changes(&w.store(), &w.thread_id, &w.op_id, hold, &w.noted)
+                        .await;
                 }
                 if w.handles.claim(&w.op_id).await.is_none() {
                     return;
@@ -535,9 +445,9 @@ impl PlannerTurn {
                     // unavailable.
                     Ok(TurnEnd::Ended) => {
                         let observed = TurnObservation {
-                            token_usage: heard.usage,
+                            token_usage: token_usage.clone(),
                             native_session_id: Some(w.opened.session_id.clone()),
-                            ..observed
+                            ..TurnObservation::from_usage(seen.last_usage.as_ref())
                         };
                         w.store()
                             .mark_operation_completed(
@@ -549,7 +459,7 @@ impl PlannerTurn {
                     }
                     Ok(TurnEnd::Cancelled) if w.cancel_requested.load(Ordering::SeqCst) => {
                         w.store()
-                            .mark_operation_cancelled_with_usage(&w.op_id, &heard)
+                            .mark_operation_cancelled_with_usage(&w.op_id, token_usage.as_ref())
                             .await
                     }
                     Ok(TurnEnd::Cancelled) => {
@@ -558,7 +468,7 @@ impl PlannerTurn {
                                 &w.op_id,
                                 FailureStage::Run,
                                 "the harness cancelled the turn on its own",
-                                &heard,
+                                token_usage.as_ref(),
                             )
                             .await
                     }
@@ -568,7 +478,7 @@ impl PlannerTurn {
                                 &w.op_id,
                                 FailureStage::Run,
                                 &reason,
-                                &heard,
+                                token_usage.as_ref(),
                             )
                             .await
                     }
@@ -579,11 +489,10 @@ impl PlannerTurn {
                             tracing::error!(%error, "planner.dead_adapter_cleanup_failed");
                         }
                         w.store()
-                            .mark_operation_failed_with_usage(
+                            .mark_operation_failed(
                                 &w.op_id,
                                 FailureStage::Run,
                                 "the harness exited during the turn",
-                                &heard,
                             )
                             .await
                     }
@@ -608,9 +517,7 @@ impl PlannerTurn {
                                     account: account.cloned(),
                                 }
                             });
-                        w.store()
-                            .mark_operation_cut(&w.op_id, &reason, &cut, &heard)
-                            .await
+                        w.store().mark_operation_cut(&w.op_id, &reason, &cut).await
                     }
                     Err(error) => {
                         let reason = match error {
@@ -618,12 +525,7 @@ impl PlannerTurn {
                             other => other.to_string(),
                         };
                         w.store()
-                            .mark_operation_failed_with_usage(
-                                &w.op_id,
-                                FailureStage::Run,
-                                &reason,
-                                &heard,
-                            )
+                            .mark_operation_failed(&w.op_id, FailureStage::Run, &reason)
                             .await
                     }
                 };
@@ -674,7 +576,7 @@ impl PlannerTurn {
                 tracing::info!(parent: &span, "planner.stop: the turn named its own ending");
                 return Ok(StopOutcome::ResolvedByTurn);
             }
-            sleep(Duration::from_millis(10)).await;
+            sleep(std::time::Duration::from_millis(10)).await;
         }
         // The prompt has answered and the watcher is recording its ending:
         // that ending stands, and the adapter it ran on is still sound.
@@ -692,5 +594,19 @@ impl PlannerTurn {
         tracing::info!(parent: &span, "planner.stop: the harness did not confirm; tree reaped");
         store.mark_operation_cancelled(op_id).await?;
         Ok(StopOutcome::Cancelled)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cut_turn_keeps_its_session() {
+        assert!(keeps_session(&Ok(TurnEnd::Ended)));
+        assert!(keeps_session(&Err(ConnectionError::UsageLimit(
+            "limit".into()
+        ))));
+        assert!(!keeps_session(&Err(ConnectionError::Closed)));
     }
 }

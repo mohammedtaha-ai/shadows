@@ -16,13 +16,13 @@ core-db = { path = "../core-db" }
 codebase = { path = "../codebase" }
 core-design = { path = "../core-design" }
 core-grants = { path = "../core-grants" }
+core-intake = { path = "../core-intake" }
 core-operations = { path = "../core-operations" }
+core-standards = { path = "../core-standards" }
 core-projects = { path = "../core-projects" }
+# Whether a use its structure forbids stops approval, and the person's exceptions.
 core-threads = { path = "../core-threads" }
-core-workspaces = { path = "../core-workspaces" }
 core-harness = { path = "../core-harness" }
-# Which paths are tests: the rule the code index goes by.
-shadows-index = { path = "../shadows-index" }
 globset = "0.4"
 json-patch = { workspace = true }
 petgraph = { workspace = true }
@@ -39,4 +39,3 @@ test-support = ["core-db/test-support", "core-threads/test-support"]
 
 [dev-dependencies]
 core-plans = { path = ".", features = ["test-support"] }
-tempfile = { workspace = true }

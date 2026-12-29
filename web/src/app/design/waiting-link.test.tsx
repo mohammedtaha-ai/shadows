@@ -2,14 +2,15 @@
 import { afterEach, expect, it } from 'vitest'
 import { waitingMap, waitingVision } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
+import { galaxyFixture } from '@/test/galaxy-fixture'
 import { startApp, type TestApp, until } from '@/test/test-app'
 
 let app: TestApp | undefined
 afterEach(() => { app?.unmount(); app = undefined })
 
 it('counts_the_kinds_waiting_items_and_links_to_the_queue', async () => {
-  const a = app = await startApp('/projects/p1/workspace?view=map', {
-    ...answers(),
+  const a = app = await startApp('/projects/p1/galaxy?view=list', {
+    ...answers(), 'GET /api/projects/p1/galaxy': galaxyFixture(),
     'GET /api/projects/p1/waiting': { items: [waitingVision, waitingMap, { ...waitingMap, id: 'm2' }], answered: [] },
     'GET /api/projects/p1/map-proposals': [waitingMap],
   })

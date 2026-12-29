@@ -3,7 +3,7 @@ use super::map_versions::MapRow;
 use super::map_versions::MapVersionsRows;
 use crate::{Finding, MapAction, MapPropose, map_rules};
 use crate::{PartContent, ProjectId, StorageError, VisionContent};
-use core_standards::{EffectiveStandards, Presence};
+use core_standards::{EffectiveStandards, Presence, Standards};
 
 impl MapProposalShapeRows {
     pub(super) fn complete(vision: &VisionContent) -> Result<(), crate::DesignError> {
@@ -200,16 +200,16 @@ impl MapProposalShapeRows {
 impl MapProposalShapeRows {
     pub(super) fn check(
         args: &MapPropose,
-        old: &[MapRow],
         rows: &[MapRow],
+        old: &[MapRow],
         vision: &VisionContent,
         standards: &EffectiveStandards,
     ) -> Result<(), crate::DesignError> {
-        let before = MapVersionsRows::contents(old)?;
         let c = MapVersionsRows::contents(rows)?;
-        map_rules::MapRules::check_shape(
+        let old_contents = MapVersionsRows::contents(old)?;
+        map_rules::MapRules::check_change(
+            &MapVersionsRows::views(old, &old_contents),
             &MapVersionsRows::views(rows, &c),
-            &MapVersionsRows::views(old, &before),
             &MapProposalShapeRows::written(args),
             vision,
             standards,
@@ -306,6 +306,23 @@ impl MapProposalShapeRows {
             }
         }
         Ok(findings)
+    }
+}
+
+impl MapProposalShapeRows {
+    pub(super) async fn pinned(
+        conn: &mut sqlx::SqliteConnection,
+        p: &ProjectId,
+        turn: &crate::OperationId,
+    ) -> Result<EffectiveStandards, StorageError> {
+        let (base, id) = core_harness::Harness::pinned_standards_in(conn, turn.as_str()).await?;
+        Ok(EffectiveStandards {
+            base: Standards::version_in(conn, base).await?,
+            additions: match id {
+                None => None,
+                Some(id) => Some(Standards::load_version_in(conn, p, &id).await?),
+            },
+        })
     }
 }
 

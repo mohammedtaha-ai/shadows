@@ -2,18 +2,11 @@
 //! provider.
 mod error;
 mod home;
-mod memory;
 mod model;
-mod notes;
-mod readable;
 mod store;
 
 pub use error::AgentsError;
-pub use memory::{
-    AgentMemory, MemoryNote, NoteContent, NoteKeeping, NoteOutcome, UnreadMemory, UnreadReason,
-};
-pub use model::{Agent, AgentInput, AgentWorkspace};
-pub use readable::ReadableProjects;
+pub use model::{Agent, AgentEngine, AgentInput, AgentWorkspace};
 
 use core_db::{CommandContext, Storage};
 use core_projects::ProjectId;
@@ -31,8 +24,6 @@ pub struct Agents {
     secrets: Arc<Secrets>,
     projects: Projects,
     home_root: Option<PathBuf>,
-    /// Held by the one change to a note that runs.
-    notes: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Agents {
@@ -49,7 +40,6 @@ impl Agents {
             secrets,
             projects,
             home_root,
-            notes: Arc::default(),
         })
     }
 
@@ -103,24 +93,21 @@ impl Agents {
         self.agent(&slug).await
     }
 
-    /// Replaces a provider's configuration, and its key when one is given, refusing to remove
-    /// a live agent's default model, in one write.
+    /// Replaces a provider's configuration, refusing to remove a live agent's default
+    /// model, in one write.
     pub async fn update_provider(
         &self,
         command_id: String,
         slug: &str,
         input: ProviderInput,
-        api_key: Option<String>,
     ) -> Result<Provider, AgentsError> {
         let input = self.providers.validated(input)?;
-        let key = self.providers.checked_key(api_key)?;
-        let command = Providers::save_command(
+        let command = CommandContext::user(
             command_id,
             "provider.update",
             serde_json::json!({"slug": slug, "input": input}),
-            key.as_ref(),
         );
-        let (providers, slug) = (self.providers.clone(), slug.to_owned());
+        let slug = slug.to_owned();
         let slug = self
             .store
             .write(move |conn| {
@@ -134,9 +121,7 @@ impl Agents {
                     Providers::models_in(conn, &slug).await?;
                     let ids: Vec<_> = input.models.iter().map(|m| m.id.clone()).collect();
                     AgentsStore::users_in(conn, &slug, Some(&ids)).await?;
-                    providers
-                        .update_in(conn, &slug, &input, key.as_ref())
-                        .await?;
+                    Providers::update_in(conn, &slug, &input).await?;
                     AgentsStore::record_in(conn, &command, &slug).await?;
                     Ok(slug)
                 })
@@ -252,7 +237,6 @@ impl Agents {
         }
         AgentsStore::require_live_in(conn, slug).await?;
         AgentsStore::tombstone_in(conn, slug).await?;
-        AgentsStore::forget_readable_in(conn, slug).await?;
         self.secrets.remove_scope_in(conn, slug).await?;
         Ok(AgentsStore::record_in(conn, &command, slug).await?)
     }

@@ -73,8 +73,8 @@ pub fn show(window: &tauri::WebviewWindow) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let _ = window;
-        Err("companion_platform_unavailable".into())
+        // It was built unfocusable, so showing it takes the focus from no one.
+        window.show().map_err(|_| "companion_show_failed".into())
     }
 }
 
@@ -95,7 +95,6 @@ pub fn hide(window: &tauri::WebviewWindow) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let _ = window;
-        Err("companion_platform_unavailable".into())
+        window.hide().map_err(|_| "companion_hide_failed".into())
     }
 }

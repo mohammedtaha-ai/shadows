@@ -59,9 +59,8 @@ pub struct SessionSetup {
     /// Claude Code permission rules allowed up front
     /// (`_meta.claudeCode.options.settings.permissions.allow`). Empty sends none.
     pub permissions: Vec<String>,
-    /// Instruction files its settings sources would bring and it goes without, as patterns
-    /// (`_meta.claudeCode.options.settings.claudeMdExcludes`). Empty sends none.
-    pub without_notes: Vec<&'static str>,
+    /// Claude Code permission rules refused in every mode (`permissions.deny`).
+    pub denied: Vec<String>,
     /// Local plugin folders the session loads (`_meta.claudeCode.options.plugins`),
     /// each an absolute path as text. Empty sends none.
     pub plugins: Vec<String>,
@@ -173,23 +172,6 @@ pub struct PromptResult {
     pub usage: Option<TurnUsage>,
 }
 
-/// How a prompt ended, and the tokens it had reported by then, an ending in error included.
-#[derive(Debug)]
-pub struct Prompted {
-    pub end: Result<TurnEnd, ConnectionError>,
-    pub usage: Option<TurnUsage>,
-}
-
-impl From<ConnectionError> for Prompted {
-    /// A prompt that reported nothing before `error`.
-    fn from(error: ConnectionError) -> Self {
-        Self {
-            end: Err(error),
-            usage: None,
-        }
-    }
-}
-
 #[derive(Clone)]
 pub enum ManagedConnection {
     Acp(acp::Connection),
@@ -245,7 +227,7 @@ impl ManagedConnection {
 
     /// The account this open connection's work runs on, asked of the CLI itself. The ACP
     /// adapter has no such question: `ClaudeAdapter::account` asks its CLI.
-    pub async fn account(&self) -> Option<crate::CliAccount> {
+    pub async fn account(&self) -> Option<crate::AccountKey> {
         match self {
             Self::Acp(_) => None,
             Self::Codex(connection) => connection.account().await,
@@ -285,20 +267,16 @@ impl ManagedConnection {
             .chain(context.iter().map(String::as_str))
             .map(|text| PromptBlock::Text(text.into()))
             .collect::<Vec<_>>();
-        let Prompted { end, usage } = self.prompt_blocks(session, &blocks).await;
-        end.map(|end| PromptResult { end, usage })
+        self.prompt_blocks(session, &blocks).await
     }
 
-    pub async fn prompt_blocks(&self, session: &str, blocks: &[PromptBlock]) -> Prompted {
+    pub async fn prompt_blocks(
+        &self,
+        session: &str,
+        blocks: &[PromptBlock],
+    ) -> Result<PromptResult, ConnectionError> {
         match self {
-            // The adapter's error answer carries no counters.
-            Self::Acp(connection) => match connection.prompt_blocks(session, blocks).await {
-                Ok(PromptResult { end, usage }) => Prompted {
-                    end: Ok(end),
-                    usage,
-                },
-                Err(error) => ConnectionError::from(error).into(),
-            },
+            Self::Acp(connection) => Ok(connection.prompt_blocks(session, blocks).await?),
             Self::Codex(connection) => connection.prompt_blocks(session, blocks).await,
         }
     }

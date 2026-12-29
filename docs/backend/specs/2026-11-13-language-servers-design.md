@@ -83,39 +83,19 @@ whichever program runs them.
    and its approval policy asks on request ("approve for me"). The program decides when to
    ask the person; Shadows does not second-guess it (accepted: an install the program
    judges safe runs without a question). Its instructions say: the shell is for installing
-   and the environment (a language server, a container, a version check), and a change to the
-   project's files takes one of two roads (2026-12-25, `docs/elon-ux/plan.md` H5). A small one
-   the person asks for the Planner makes itself, with nothing planned before it: it calls
-   `project_change_note` with the paths and the reason before it writes, and the answer says
-   whether the change is a small one and where it is written. It is written apart, in a copy of
-   the project that belongs to the conversation, and enters the person's files when they take
-   it in from its card (2026-12-25, S5b): the session runs and reads in the project's folder,
-   and may write in that one folder beside it. Only a permission of the person moves the
-   writing into their own files: one they gave in the work modes, or one for this once, which
-   Shadows asks for when no copy will do (a file they have not committed, one Git ignores, a
-   project without Git or without a commit). It covers the named files and ends with that turn.
-   Every other change goes through a plan, and executors make it through commits.
+   and the environment (a language server, a container, a version check); do not change the
+   project's files, which executors change through commits; if you must, call
+   `project_change_note` with the paths and the reason.
 8. **The program's questions reach the person.** A permission request from a Planner
    session (Claude Code's, through ACP; Codex's `requestApproval`) is held and shown as a
    permission card with its options, as AYLUL's are today, never refused unseen.
-9. **Shadows knows the Planner's changes, and claims no others for it.** At the end of each
-   Planner turn, Shadows takes the project files whose content is not what it was when the
-   turn began. A file is the Planner's change only when one of its own completed edit calls
-   names it and nobody else is known to have written it during the turn; when somebody is, its
-   writer is unknown. A command names no file, so after one a changed file has an unknown writer
-   too (a command, the person or another agent), and is said to; with no command, such a file is
-   somebody else's and is left out. Paths noted with `project_change_note` in that turn are
-   recorded with their reason, the rest as "no reason given". Shadows starts no turn to ask
-   about them: the next turn anybody starts in that conversation carries one short question,
-   once. Nothing waits for the answer, so nothing else asks for it. Each card also says how
-   much could go wrong, weighed by Shadows from the files and never by the agent
-   (`Tier::of_change`), and names the deleted ones. A guarded change is asked about on a
-   question card of Shadows' own, "Keep it" or "Make a plan for it", which stays open until it
-   is answered; anything lighter is only told. By then the change is in the project's folder.
-   A change written apart has one card at the turn's end instead, with everything that waits:
-   the files, the weight and the reasons, and what the person can do with it. A guarded one is
-   taken in from its review alone. An agent outside Shadows writes in the folder it runs in: it
-   has no conversation here whose card could hold the change, nor a turn whose end is seen.
+9. **Shadows knows the Planner's changes.** At the end of each Planner turn, Shadows takes
+   the project files that changed during the turn without a commit (its edit tool calls,
+   which carry their path, and the project's watcher, which sees a shell's writes too).
+   Paths the Planner noted with `project_change_note` in that turn are recorded with their
+   reason. The rest are recorded as "no reason given", and Shadows sends the Planner a
+   notice naming them and asking why; its answer is recorded the same way. A change the
+   person makes by hand during a Planner turn is rare and accepted as asked about.
 10. **The question card is general.** The Planner writes the question and its options
    (buttons), and the person's choice returns to the Planner as its answer, for any choice
    the person must make. It grants nothing. No session restarts: the tools exist from the
@@ -138,7 +118,7 @@ whichever program runs them.
 | Code tools | `where_is`, `who_uses`, `outline` (`shadows-mcp/src/code_tools.rs`) | `code_lsp` in their place, for the Planner and the executor |
 | Waiting for the person | the look of the permission card (`permission-card.tsx`) | `person_ask`: a stored question in Turns, and its card |
 | The program's permission requests | AYLUL's held requests and their card (`core-harness/permissions.rs`) | held for Planner sessions too, on Claude Code and Codex |
-| The Planner's file changes | tool cards with kind, path and diff (`ToolCallCard`); the project watcher | the changes of one turn, `project_change_note`, the end-of-turn check |
+| The Planner's file changes | tool cards with kind, path and diff (`ToolCallCard`); the project watcher | the changes of one turn, `project_change_note`, the end-of-turn notice |
 | Telling the Planner | the waiting notice, `Turns::queue_notice` (B-125) | a sender that is not an executor: Shadows asking about a change |
 | Settings | the settings dialog and its sections (`web/src/app/settings`) | the Code section; "Active projects" removed |
 
@@ -235,15 +215,12 @@ its own only when it needs it.
   of declined. The person's answer goes back through the route that exists
   (`/api/threads/{id}/session/permissions/{request_id}`).
 - **`project_change_note { paths, reason }`:** a Planner MCP tool that records why it
-  changes project files and answers their `tier` with the reasons, and the `folder` to write
-  them in, or `wait` when the person is asked first; each note is a thread entry.
+  changed project files; each note is a thread entry.
 - **The end-of-turn check:** while a Planner turn runs, the project's `ActiveHold`
-  (Codebase) hears the paths its watcher sees change, `.git/` left out, and the paths each
-  agent's calls and the person's editor wrote. When the turn settles, Turns takes from it the
-  files whose content changed, by writer, leaves out the noted ones, and records the rest as
-  a thread entry for the Planner's own and another for those of an unknown writer. The next
-  turn's prompt asks about both. Reading is bounded (`codebase/src/content.rs`): past the
-  bound a file has an unknown writer, or none, never the Planner.
+  (Codebase) collects the paths its watcher sees change, `.git/` left out. When the turn
+  settles, Turns compares them with the turn's notes: unnoted paths are recorded as a
+  thread entry "changed with no reason given", and a Shadows notice asks the Planner why.
+  One notice per turn; the answer turn's own changes are checked the same way.
 - **Install lines** are written by us per catalog entry (the upstream manifests carry
   none), from each plugin's README, and shown by `code_lsp` and Settings › Code. The data
   has a field per system. A line through a cross-platform toolchain is the same on every
@@ -262,7 +239,7 @@ its own only when it needs it.
   | ruby-lsp | `ruby-lsp` | `gem install ruby-lsp` | same | same |
   | rust-analyzer | `rust-analyzer` | `rustup component add rust-analyzer` | same | same |
   | sourcekit-lsp | `sourcekit-lsp` | none known | none known | none known |
-  | typescript | `tsc --lsp --stdio` | `npm install -g typescript` | same | same |
+  | typescript | `tsc --lsp --stdio` from TypeScript 7; `typescript-language-server --stdio` where the installed `tsc` is older | `npm install -g typescript` | same | same |
 
   The winget ids are mine and are checked by the builder before they go in. The first
   column is the server's id as the upstream catalog writes it: Lua's is `lua` (its

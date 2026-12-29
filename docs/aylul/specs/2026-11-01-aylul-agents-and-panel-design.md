@@ -81,7 +81,7 @@ its character and artwork are not ours to use (its `LICENSE-ASSETS.md`).
 ## 5. Constraints (measured or already decided)
 
 - **Isolation holds per home.** Each agent home is its own `CLAUDE_CONFIG_DIR`
-  opened with `settingSources: ["user", "local"]` (brain design §5).
+  opened with `settingSources: ["user"]` (brain design §5).
 - **Library items reach only enabled agents.** One library, a switch per agent,
   projected into the home at each opening; a switched-off item leaves at the
   next opening (settings backend §7.1, proved by

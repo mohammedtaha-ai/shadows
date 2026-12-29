@@ -10,8 +10,6 @@ use std::time::Duration;
 
 #[path = "aylul_session/permissions.rs"]
 mod permissions;
-#[path = "aylul_session/standing_permissions.rs"]
-mod standing_permissions;
 
 struct World {
     home: std::path::PathBuf,
@@ -77,7 +75,6 @@ async fn world() -> World {
                     })
                     .collect(),
             },
-            None,
         )
         .await
         .unwrap();
@@ -118,6 +115,7 @@ fn agent(name: &str) -> AgentInput {
         description: None,
         instructions: None,
         outfit: None,
+        engine: None,
         name: name.into(),
         provider: "test-2".into(),
         default_model: "fake-large".into(),

@@ -1,23 +1,7 @@
-name: web-i18n
-version: 1
-status: current
-source: web/src/i18n
-responsibility: Give every screen its text in the person's language, Arabic or English, with the matching direction.
-public_api:
-  normalizeLocale: "(language: string | null | undefined) => 'ar' | 'en'. Arabic for ar or an ar-* tag; English for anything else."
-  directionOf: "(locale: 'ar' | 'en') => 'rtl' | 'ltr'."
-  defineMessages: "({ en, ar }) => Messages<K>. Returns the catalog unchanged; a missing Arabic key fails type checking."
-  interpolate: "Fills named fields in a localized string without changing unknown fields."
-  useMessages: "(messages: Messages<K>) => (key: K, values?) => string. English with no provider; fills {name} placeholders; an empty Arabic entry shows English."
-  I18nProvider: "({ children }) => JSX.Element. Follows the saved person language, sets lang and dir on the document, never remounts children on a switch."
-  useLocale: "() => { locale, direction, preview }. English and ltr with a no-op preview when no provider is mounted."
-  Ltr: "({ children }) => JSX.Element. A bdi element with dir ltr for code and paths."
-obligations:
-  - rule: The document carries lang and dir of the person's language, English left-to-right when none is saved.
-    tested_by: web/src/i18n/provider.test.tsx
-  - rule: A language change keeps the state of mounted components.
-    tested_by: web/src/i18n/provider.test.tsx
-  - rule: Only ar and en are supported; every other saved tag shows English.
-    tested_by: web/src/i18n/locale.test.ts
-  - rule: Both catalogs expose matching keys with equivalent parameters except implicit Arabic singular or dual counts.
-    tested_by: web/src/test/catalogs.test.ts
+module: web/src/i18n
+owns: The page's language, its texts by key, numbers and dates in it, and its direction.
+rules:
+  - A text is read as its module loads, so main.tsx loads the language before any other module, and another language is one reload.
+  - The person's choice is saved in Core; localStorage keeps it for the next start and for the companion's window.
+  - A name inside a right-to-left sentence is isolated, so it keeps its own direction.
+  - Values Core names go through word(), what it ships through shipped(), its sentences through said(); an unknown one is shown as Core wrote it.

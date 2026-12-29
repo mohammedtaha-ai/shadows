@@ -44,11 +44,7 @@ fn configured(root: &Path) -> LaunchConfig {
 }
 fn stop(identity: &ProcessIdentity) {
     if identity.pid != std::process::id() && identity.is_current().unwrap_or(false) {
-        let _ = std::process::Command::new("taskkill.exe")
-            .args(["/PID", &identity.pid.to_string(), "/F"])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
+        let _ = identity.end(true);
         for _ in 0..100 {
             if !identity.is_current().unwrap_or(false) {
                 break;
@@ -171,6 +167,54 @@ fn desktop_shutdown_does_not_stop_core() {
     let resumed =
         launch::ensure_running(&fixture.config, fixture.root(), Duration::from_secs(1)).unwrap();
     assert_eq!(resumed.runtime_id, receipt.runtime_id);
+}
+#[test]
+fn a_core_older_than_its_program_waits_for_the_person_to_restart_it() {
+    let fixture = Fixture::new();
+    let manager = Connection::new(fixture.root().to_path_buf());
+    manager.save(fixture.config.clone()).unwrap();
+    assert_eq!(manager.retry().state, "ready");
+    let record = launch::record_path(fixture.root(), &fixture.config.configuration_id);
+    let old = launch::read_receipt(&record).unwrap();
+    // As if the program had been built after this start.
+    let receipt = std::fs::File::options().write(true).open(&record).unwrap();
+    receipt.set_modified(std::time::UNIX_EPOCH).unwrap();
+    drop(receipt);
+
+    let waiting = manager.retry();
+    assert_eq!(waiting.error.as_deref(), Some("core_updated"));
+    assert_eq!(waiting.working, Some(0));
+    assert!(old.process.is_current().unwrap());
+
+    let restarted = manager.restart();
+    assert_eq!((restarted.state, restarted.error), ("ready", None));
+    assert!(!old.process.is_current().unwrap());
+    let new = launch::read_receipt(&record).unwrap();
+    assert_ne!(new.runtime_id, old.runtime_id);
+    manager.stop_core().unwrap();
+    assert!(!new.process.is_current().unwrap());
+}
+#[test]
+fn a_start_that_fails_says_why() {
+    let fixture = Fixture::new();
+    std::fs::write(&fixture.config.db, "not a database, ".repeat(512)).unwrap();
+    let manager = Connection::new(fixture.root().to_path_buf());
+    manager.save(fixture.config.clone()).unwrap();
+    let failed = manager.retry();
+    assert_eq!(failed.error.as_deref(), Some("core_start_failed"));
+    let detail = failed.detail.unwrap();
+    assert!(detail.contains("not a database"), "{detail}");
+
+    // Core's own words for a database that a newer version opened.
+    let log = launch::log_path(fixture.root(), &fixture.config.configuration_id);
+    let line = "migration 99999 was previously applied but is missing in the resolved migrations";
+    std::fs::write(
+        &log,
+        format!("\u{1b}[2m2026-12-26T01:55:17Z\u{1b}[0m \u{1b}[32m INFO\u{1b}[0m ready\nError: migration failed: {line}\n\nCaused by:\n    0: migration failed\n    1: {line}\n"),
+    )
+    .unwrap();
+    assert_eq!(launch::last_words(&log).as_deref(), Some(line));
+    assert_eq!(launch::start_failure(&log), "core_database_newer");
 }
 #[test]
 fn outdated_startup_result_cannot_replace_new_configuration() {

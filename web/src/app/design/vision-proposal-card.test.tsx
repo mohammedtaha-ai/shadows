@@ -83,17 +83,12 @@ it('shows refusal and reuses the command for an unchanged retry', async () => {
   expect(a.bodies[0]).toEqual(a.bodies[1])
 })
 
-it('exposes approval only once a live status that could not be read is read again', async () => {
-  let down = true
+it('does not expose approval when live status cannot be read', async () => {
   const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ entries: [visionProposalEntry('e1', pending())] }),
-    'GET /api/projects/p1/vision-proposals': () => down
-      ? Response.json({code:'STORAGE_UNAVAILABLE',message:'status unavailable'},{status:503}) : Response.json([pending()]),
+    'GET /api/projects/p1/vision-proposals': () => Response.json({code:'STORAGE_UNAVAILABLE',message:'status unavailable'},{status:503}),
   })
   await until(() => a.text().includes('status unavailable'))
   expect(a.button('Approve')).toBeUndefined()
-  down = false
-  act(() => a.button('Retry')?.click())
-  await until(() => a.button('Approve') !== undefined)
 })
 
 it('waits for live status before exposing approval', async () => {

@@ -29,6 +29,8 @@ it('opens the launcher and remembers a tab across collapse', async () => {
   expect(toggle?.getAttribute('aria-expanded')).toBe('false')
   expect(toggle?.textContent?.trim()).toBe('')
   await click(view, 'Side panel')
+  expect(view.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Activity')
+  await click(view, 'Close Activity tab')
   expect(view.container.querySelector('[aria-label="Available side panels"]')).not.toBeNull()
   await click(view, 'Plan')
   await click(view, 'Close side panel')
@@ -41,6 +43,7 @@ it('opens the launcher and remembers a tab across collapse', async () => {
 it('each session keeps its own panels, on a conversation and on the project’s other pages', async () => {
   const view = await openConversation()
   await click(view, 'Side panel')
+  await click(view, 'Close Activity tab')
   await click(view, 'Mockups')
   view.unmount()
   app = await startApp('/projects/p1/workspace', answers())
@@ -119,9 +122,10 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
   await act(async () => project.caughtUp(0))
 
   await click(view, 'Side panel')
+  await click(view, 'Close Activity tab')
   await click(view, 'Executors')
-  await until(() => view.button('T2 · Router checks · Attempt 1 · Working') !== undefined)
-  await click(view, 'T2 · Router checks · Attempt 1 · Working')
+  await until(() => view.button('T2 · Router checks · Attempt 1') !== undefined)
+  await click(view, 'T2 · Router checks · Attempt 1')
   await until(() => view.sources.some(source => source.param('thread_id') === 'executor-a1'))
   await act(async () => view.sources.find(source => source.param('thread_id') === 'executor-a1')?.caughtUp(0))
   await until(() => view.text().includes('git diff --stat'))
@@ -140,20 +144,5 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
   expect(view.sources.some(source => source.param('thread_id') === 'executor-a2')).toBe(false)
   expect(view.calls.some(call => /\/tasks\/\d+\/attempts$/.test(call))).toBe(false)
   await click(view, 'Back to executions')
-  await until(() => view.button('T2 · Router checks · Attempt 2 · Working') !== undefined)
-})
-
-it('Ctrl+Alt+B moves the side panel alone, and Ctrl+B the sidebar alone', async () => {
-  const view = (app = await startApp('/projects/p1/new', answers()))
-  await until(() => view.button('Side panel') !== undefined)
-  const panel = () => view.button('Side panel')?.getAttribute('aria-expanded') === 'true' || view.button('Close side panel') !== undefined
-  const sidebar = () => view.container.querySelector('#app-sidebar') !== null
-  const press = (altKey: boolean) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, altKey })) })
-  expect([panel(), sidebar()]).toEqual([false, true])
-  press(true)
-  await until(panel)
-  expect(sidebar()).toBe(true)
-  press(false)
-  await until(() => !sidebar())
-  expect(panel()).toBe(true)
+  await until(() => view.button('T2 · Router checks · Attempt 2') !== undefined)
 })

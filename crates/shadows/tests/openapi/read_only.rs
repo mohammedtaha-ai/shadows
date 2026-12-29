@@ -1,6 +1,7 @@
 //! Non-streaming GET routes do not commit database writes.
 use super::*;
-use crate::{app, plan};
+use crate::app;
+use crate::plan;
 use serde_json::json;
 
 /// Covers successful default reads plus required code query arguments.
@@ -20,12 +21,13 @@ async fn no_get_route_changes_state() {
     let mut a = app::test_app_with(tmp.path(), config, acp::MCP_URL)
         .await
         .owning(tmp);
+    // The daemon does it as it starts, before a route is served.
+    a.core.standards().ship().await.unwrap();
     a.core
         .projects()
         .ensure_assistant("aylul", "AYLUL", &home_root)
         .await
         .unwrap();
-    a.core.standards().start().await.unwrap();
     a.core
         .providers()
         .create_provider(
@@ -43,7 +45,6 @@ async fn no_get_route_changes_state() {
                     })
                     .collect(),
             },
-            None,
         )
         .await
         .unwrap();
@@ -56,6 +57,7 @@ async fn no_get_route_changes_state() {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
                 name: "AYLUL".into(),
                 provider: "test-2".into(),
                 default_model: "fake-large".into(),
@@ -119,6 +121,7 @@ async fn no_get_route_changes_state() {
             title: "Ship".into(),
             intended_result: "Delivered".into(),
             acceptance: vec!["Works".into()],
+            built_from: vec![],
         },
     });
     a.core
@@ -227,9 +230,11 @@ async fn no_get_route_changes_state() {
         let Some(get) = methods.get("get") else {
             continue;
         };
-        if get["responses"]["200"]["content"]
-            .get("text/event-stream")
-            .is_some()
+        // `call` reads JSON; neither a stream nor a file is.
+        let content = &get["responses"]["200"]["content"];
+        if ["text/event-stream", "application/yaml"]
+            .iter()
+            .any(|kind| content.get(kind).is_some())
         {
             continue;
         }
@@ -242,13 +247,13 @@ async fn no_get_route_changes_state() {
             let value = match name {
                 "id" if template.starts_with("/api/aylul/agents/") => mcp.id.clone(),
                 "id" if template.starts_with("/api/projects/") => a.project.to_string(),
+                "id" if template.starts_with("/api/structures/") => "small".into(),
                 "id" if template.starts_with("/api/threads/") => a.thread.to_string(),
                 "id" if template.starts_with("/api/workflows/") => workflow.to_string(),
                 "id" if template.starts_with("/api/plans/") => version.plan_id.to_string(),
                 "id" if template.starts_with("/api/groups/") => group.id.to_string(),
                 "id" if template.starts_with("/api/operations/") => op.to_string(),
                 "id" if template.starts_with("/api/attempts/") => "read-attempt".into(),
-                "id" if template.starts_with("/api/structures/") => "full".into(),
                 "workflow" => workflow.to_string(),
                 "kind" if template.starts_with("/api/harnesses/") => "claude-code".into(),
                 "cli" => "claude-code".into(),
@@ -265,9 +270,8 @@ async fn no_get_route_changes_state() {
                 "call" => "read-call".into(),
                 "command" => "never-run".into(),
                 "terminal" => "missing-terminal".into(),
-                "work" => "missing-work".into(),
-                "kind" | "id" if template.ends_with("/{kind}/{id}/trial") => "skill".into(),
                 "mockup_id" => "missing-mockup".into(),
+                "proposal_id" => "missing-proposal".into(),
                 "entry_id" => entry.to_string(),
                 "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),
@@ -278,15 +282,15 @@ async fn no_get_route_changes_state() {
             path.push_str("?tab=marketplace");
         } else if template == "/api/aylul/usage" {
             path.push_str("?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z");
-        } else if template == "/api/conversations/said" {
-            path.push_str("?words=anything");
         } else if template.ends_with("/code-where") {
             path.push_str("?topic=users");
-        } else if template == "/api/attempts/{id}/files"
-            || template.ends_with("/code/file")
-            || template.ends_with("/difference")
-        {
+        } else if template == "/api/attempts/{id}/files" {
             path.push_str("?path=src/t1.rs");
+        } else if template == "/api/projects/{id}/code/source" {
+            let project = a.core.projects().get(&a.project).await.unwrap();
+            let folder = std::path::PathBuf::from(project.directory.unwrap());
+            std::fs::write(folder.join("read.txt"), "one\ntwo\n").unwrap();
+            path.push_str("?path=read.txt&start=1&lines=2");
         }
         let before = observer.version().await.unwrap();
         if template.ends_with("/revisions/{revision}/preview") {
@@ -339,6 +343,7 @@ async fn no_get_route_changes_state() {
         // not found. The project has had no recheck, so its batch is not found.
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
             || (template.ends_with("/items/{item}") && status == 404)
+            || (template.ends_with("/structure/proposals/{proposal_id}") && status == 404)
             || (template.ends_with("/changes/{command_id}") && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)
@@ -348,12 +353,7 @@ async fn no_get_route_changes_state() {
             // A command that never ran has no output, and this is no WebSocket request.
             || (template.ends_with("/runs/{command}/output") && status == 422)
             || (template.ends_with("/socket") && (status == 400 || status == 426))
-            || (template.contains("/mockups/{mockup_id}/") && status == 404)
-            // The project has no Git folder, so what the task's attempt changed cannot be read,
-            // and no work of it has a folder of its own.
-            || (template.ends_with("/care") && status == 409)
-            || (template.starts_with("/api/works/{work}") && status == 404)
-            || (template.ends_with("/{kind}/{id}/trial") && status == 404);
+            || (template.contains("/mockups/{mockup_id}/") && status == 404);
         assert!(
             (200..300).contains(&status) || not_found,
             "{path}: {status} {body}"

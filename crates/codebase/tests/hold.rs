@@ -6,9 +6,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use codebase::{
-    ActiveHold, Asker, Changes, Codebase, CodebaseConfig, FileContent, FileSave, SaveOutcome,
-};
+use codebase::{ActiveHold, Asker, Codebase, CodebaseConfig};
 use core_db::Storage;
 use core_projects::{ProjectId, Projects};
 
@@ -40,12 +38,6 @@ async fn listed_project() -> (Codebase, ProjectId, tempfile::TempDir, tempfile::
             "init",
         ],
     );
-    let (code, project, db) = listed_at(d).await;
-    (code, project, dir, db)
-}
-
-/// The project of the folder `d`, listed once.
-async fn listed_at(d: &Path) -> (Codebase, ProjectId, tempfile::TempDir) {
     let db = tempfile::tempdir().unwrap();
     let storage = Arc::new(
         Storage::open(&db.path().join("code.sqlite3"))
@@ -64,7 +56,7 @@ async fn listed_at(d: &Path) -> (Codebase, ProjectId, tempfile::TempDir) {
     code.refresh_inventory(Asker::Person(&project))
         .await
         .unwrap();
-    (code, project, db)
+    (code, project, dir, db)
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -164,111 +156,6 @@ async fn a_comparing_hold_leaves_out_a_file_rewritten_with_the_same_bytes() {
     write(dir.path(), "tracked.txt", "two\n");
     let changed = settled(&hold, &["tracked.txt"]).await;
     assert_eq!(changed, ["tracked.txt"]);
-    drop(hold);
-    code.shut_down_for_test().await;
-}
-
-#[tokio::test]
-async fn a_change_is_the_owners_only_when_it_says_so() {
-    let (code, project, dir, _db) = listed_project().await;
-    let one = code.hold_comparing(&project).await;
-    let two = code.hold_comparing(&project).await;
-    write(dir.path(), "report/kept.txt", "changed\n");
-    one.wrote(&[if cfg!(windows) {
-        "Report/KEPT.txt".into()
-    } else {
-        "report/kept.txt".into()
-    }]);
-    // Rewritten by its owner with what it held.
-    write(dir.path(), "gone.txt", "soon gone\n");
-    one.wrote(&["gone.txt".into()]);
-    let saved = FileSave {
-        path: "person.txt".into(),
-        base: None,
-        text: "typed in the editor\n".into(),
-    };
-    code.save_file("save".into(), Asker::Person(&project), saved)
-        .await
-        .unwrap();
-    write(dir.path(), "tracked.txt", "two\n");
-    settled(&one, &["tracked.txt"]).await;
-
-    let ours = one.changes(true).await;
-    assert_eq!(ours.own, ["report/kept.txt"]);
-    assert_eq!(ours.unknown, ["tracked.txt"]);
-    let theirs = two.changes(true).await;
-    assert_eq!(theirs.own, Vec::<String>::new());
-    assert_eq!(theirs.unknown, ["tracked.txt"]);
-    // It ran nothing that could have written a file without naming it.
-    assert_eq!(two.changes(false).await, Changes::default());
-    drop((one, two));
-    code.shut_down_for_test().await;
-}
-
-/// The person saves `text` in the editor over what `path` holds now.
-async fn saved_by_the_person(code: &Codebase, project: &ProjectId, path: &str, text: &str) {
-    let opened = code.file(project, path).await.unwrap();
-    let FileContent::Text { hash, .. } = opened.content else {
-        panic!("{opened:?}");
-    };
-    let save = FileSave {
-        path: path.into(),
-        base: Some(hash),
-        text: text.into(),
-    };
-    let saved = code.save_file(path.into(), Asker::Person(project), save);
-    let saved = saved.await.unwrap();
-    assert!(matches!(saved, SaveOutcome::Saved { .. }), "{saved:?}");
-}
-
-#[tokio::test]
-async fn a_file_the_person_saved_too_is_not_the_owners_alone() {
-    let (code, project, dir, _db) = listed_project().await;
-    let hold = code.hold_comparing(&project).await;
-    write(dir.path(), "tracked.txt", "the agent's\n");
-    hold.wrote(&["tracked.txt".into()]);
-    assert_eq!(hold.changes(false).await.own, ["tracked.txt"]);
-    saved_by_the_person(&code, &project, "tracked.txt", "the person's\n").await;
-    // Whoever of the two came first.
-    saved_by_the_person(&code, &project, "gone.txt", "the person's\n").await;
-    write(dir.path(), "gone.txt", "the agent's\n");
-    hold.wrote(&["gone.txt".into()]);
-
-    let changes = hold.changes(false).await;
-    assert_eq!(changes.own, Vec::<String>::new());
-    assert_eq!(changes.unknown, ["gone.txt", "tracked.txt"]);
-    drop(hold);
-    code.shut_down_for_test().await;
-}
-
-#[tokio::test]
-async fn a_file_too_large_to_compare_is_nobodys_change() {
-    let (code, project, dir, _db) = listed_project().await;
-    let large = "x".repeat(1_100_000);
-    write(dir.path(), "large.txt", &large);
-    let hold = code.hold_comparing(&project).await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    write(dir.path(), "large.txt", &large.replace('x', "y"));
-    hold.wrote(&["large.txt".into()]);
-    let changes = hold.changes(false).await;
-    assert_eq!(changes.own, Vec::<String>::new());
-    assert_eq!(changes.unknown, ["large.txt"]);
-    drop(hold);
-    code.shut_down_for_test().await;
-}
-
-#[tokio::test]
-async fn a_file_ignored_by_the_repository_around_the_project_is_no_change() {
-    let dir = tempfile::tempdir().unwrap();
-    git(dir.path(), &["init", "-q"]);
-    write(dir.path(), ".gitignore", "cache/\n");
-    write(dir.path(), "app/main.txt", "one\n");
-    let app = dir.path().join("app");
-    let (code, project, _db) = listed_at(&app).await;
-    let hold = code.hold_comparing(&project).await;
-    write(&app, "cache/entry.txt", "made by a check\n");
-    write(&app, "main.txt", "two\n");
-    assert_eq!(settled(&hold, &["main.txt"]).await, ["main.txt"]);
     drop(hold);
     code.shut_down_for_test().await;
 }

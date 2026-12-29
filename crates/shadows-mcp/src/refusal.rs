@@ -204,6 +204,11 @@ impl From<shadows_core::DesignError> for Refusal {
     }
 }
 
+impl From<shadows_core::StandardsError> for Refusal {
+    fn from(error: shadows_core::StandardsError) -> Self {
+        CoreError::from(error).into()
+    }
+}
 impl From<shadows_core::PlansError> for Refusal {
     fn from(error: shadows_core::PlansError) -> Self {
         match error {
@@ -260,13 +265,10 @@ impl From<shadows_core::ProjectStateError> for Refusal {
             }
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
+            ProjectStateError::Standards(error) => error.into(),
+            ProjectStateError::Turns(error) => error.into(),
             ProjectStateError::Runs(error) => error.into(),
-            ProjectStateError::Grants(error) => error.into(),
             other @ (ProjectStateError::Storage(_)
-            | ProjectStateError::Projects(_)
-            | ProjectStateError::Threads(_)
-            | ProjectStateError::Agents(_)
-            | ProjectStateError::Messages(_)
             | ProjectStateError::CodeRecord(_)
             | ProjectStateError::ConflictingSelectors) => CoreError::from(other).into(),
         }
@@ -281,7 +283,9 @@ impl From<shadows_core::CodeRecordError> for Refusal {
             CodeRecordError::InvalidTopic(message) => Self::new(ErrorCode::InvalidCommand, message),
             CodeRecordError::Design(error) => error.into(),
             CodeRecordError::Code(error) => error.into(),
-            other @ CodeRecordError::Storage(_) => CoreError::from(other).into(),
+            other @ (CodeRecordError::Storage(_) | CodeRecordError::Standards(_)) => {
+                CoreError::from(other).into()
+            }
         }
     }
 }

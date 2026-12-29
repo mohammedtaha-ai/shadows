@@ -1,5 +1,4 @@
-import { useMessages } from '@/i18n'
-import { browserMessages } from './messages'
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import {
   ArrowLeft, ArrowRight, Bot, Camera, ExternalLink, Globe, MonitorSmartphone, MousePointer2, Plus, RotateCw, X,
@@ -19,25 +18,25 @@ import { useBrowser } from './use-browser'
 import { usePlacement } from './use-placement'
 
 const DEVICES = [
-  { id: 'fit', label: 'fitThePanel', width: null },
-  { id: 'phone', label: 'phone', width: 390 },
-  { id: 'tablet', label: 'tablet', width: 820 },
-  { id: 'desktop', label: 'desktop', width: 1280 },
+  { id: 'fit', label: tr('browser.fitThePanel'), width: null },
+  { id: 'phone', label: tr('browser.phone'), width: 390 },
+  { id: 'tablet', label: tr('browser.tablet'), width: 820 },
+  { id: 'desktop', label: tr('browser.desktop'), width: 1280 },
 ] as const
 type Device = (typeof DEVICES)[number]['id']
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2]
 
-const PROBLEMS: Partial<Record<string, keyof typeof browserMessages.en>> = {
-  browser_address_invalid: 'onlyWebAddressesOpenHere',
-  browser_address_own: 'thatIsShadowsItselfItDoes',
-  browser_tabs_full: 'closeATabFirstTwelveAre',
-  browser_picture_failed: 'thePageGaveNoPictureTry',
-  browser_tab_gone: 'thatTabIsClosed',
-  no_message_box: 'openAConversationFirstMarksAnd',
+const PROBLEMS: Record<string, string> = {
+  browser_address_invalid: tr('browser.onlyWebAddressesOpenHere'),
+  browser_address_own: tr('browser.thatIsShadowsItselfItDoesNot'),
+  browser_tabs_full: tr('browser.closeATabFirstTwelveAreOpen'),
+  browser_picture_failed: tr('browser.thePageGaveNoPictureTryAgain'),
+  browser_tab_gone: tr('browser.thatTabIsClosed'),
+  no_message_box: tr('browser.openAConversationFirstMarksAndPictures'),
 }
-const problemText = (reason: unknown): keyof typeof browserMessages.en => {
+const problemText = (reason: unknown) => {
   const code = reason instanceof Error ? reason.message : String(reason)
-  return PROBLEMS[code] ?? 'thePageCouldNotDoThat'
+  return PROBLEMS[code] ?? tr('browser.thePageCouldNotDoThatTry')
 }
 
 /** The shell's colours for what is drawn over the page, so both read as one. */
@@ -51,11 +50,10 @@ function shellColours(): Record<string, string> {
 }
 
 export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void }) {
-  const t = useMessages(browserMessages)
   const place = useRef<HTMLDivElement>(null)
   const [device, setDevice] = useState<Device>('fit')
   const [zoom, setZoom] = useState(1)
-  const [problem, setProblem] = useState<keyof typeof browserMessages.en | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const [taking, setTaking] = useState(false)
   const [marking, setMarking] = useState<number | null>(null)
   const [still, setStill] = useState<string | null>(null)
@@ -136,9 +134,9 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
           onClose={id => attempt(browser.act(id, 'close'))} onNew={() => setStarting(true)} />
       )}
       <div className="flex shrink-0 items-center gap-0.5 border-b border-border/70 px-2 py-1.5">
-        <Tool label={t('back')} disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft className="rtl:-scale-x-100" /></Tool>
-        <Tool label={t('forward')} disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight className="rtl:-scale-x-100" /></Tool>
-        <Tool label={active?.loading ? t('stop') : t('reload')} disabled={start}
+        <Tool label={tr('browser.back')} disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft /></Tool>
+        <Tool label={tr('browser.forward')} disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight /></Tool>
+        <Tool label={active?.loading ? tr('browser.stop') : tr('browser.reload')} disabled={start}
           onClick={() => active && attempt(browser.act(active.id, active.loading ? 'stop' : 'reload'))}>{active?.loading ? <X /> : <RotateCw />}</Tool>
         <Address key={start ? 'new' : active.id} url={start ? '' : active.url} loading={!start && active.loading} focus={start}
           onGo={typed => {
@@ -148,39 +146,39 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
             setStarting(false)
             attempt(browser.open(address))
           }} />
-        <Tool label={markingHere ? t('stopMarkingEsc') : t('markThePageCtrlShiftS')} disabled={start} pressed={markingHere}
+        <Tool label={markingHere ? tr('browser.stopMarkingEsc') : tr('browser.markThePageCtrlShiftS')} disabled={start} pressed={markingHere}
           onClick={() => { if (activeId !== undefined) toggleMarks(activeId, markingHere) }}><MousePointer2 /></Tool>
-        <Tool label={t('pictureOfThePageToThe')} disabled={start || taking} onClick={() => void picture()}><Camera /></Tool>
+        <Tool label={tr('browser.pictureOfThePageToTheChat')} disabled={start || taking} onClick={() => void picture()}><Camera /></Tool>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t('sizeAndZoom')} disabled={start} />}><MonitorSmartphone /></DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={tr('browser.sizeAndZoom')} disabled={start} />}><MonitorSmartphone /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>{t('pageWidth')}</DropdownMenuLabel>
+              <DropdownMenuLabel>{tr('browser.pageWidth')}</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={device} onValueChange={(next: Device) => setDevice(next)}>
                 {DEVICES.map(entry => (
                   <DropdownMenuRadioItem key={entry.id} value={entry.id}>
-                    {t(entry.label)}{entry.width !== null && <span className="ms-auto text-xs text-muted-foreground">{entry.width}</span>}
+                    {entry.label}{entry.width !== null && <span className="ms-auto text-xs text-muted-foreground">{entry.width}</span>}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
             <DropdownMenuGroup>
-              <DropdownMenuLabel>{t('zoom')}</DropdownMenuLabel>
+              <DropdownMenuLabel>{tr('browser.zoom')}</DropdownMenuLabel>
               <div className="flex items-center gap-1 px-1 pb-1">
-                <Button variant="ghost" size="icon-sm" aria-label={t('zoomOut')} disabled={width !== null || zoom === ZOOMS[0]}
+                <Button variant="ghost" size="icon-sm" aria-label={tr('browser.zoomOut')} disabled={width !== null || zoom === ZOOMS[0]}
                   onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) - 1])}>−</Button>
-                <span className="flex-1 text-center text-xs tabular-nums">{width === null ? `${Math.round(zoom * 100)}%` : t('fitsTheWidth')}</span>
-                <Button variant="ghost" size="icon-sm" aria-label={t('zoomIn')} disabled={width !== null || zoom === ZOOMS.at(-1)}
+                <span className="flex-1 text-center text-xs tabular-nums">{width === null ? `${Math.round(zoom * 100)}%` : tr('browser.fitsTheWidth')}</span>
+                <Button variant="ghost" size="icon-sm" aria-label={tr('browser.zoomIn')} disabled={width !== null || zoom === ZOOMS.at(-1)}
                   onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) + 1])}>+</Button>
               </div>
             </DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => active && attempt(openExternal(active.url))}><ExternalLink /> {t('openInMyBrowser')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => active && attempt(openExternal(active.url))}><ExternalLink /> {tr('browser.openInMyBrowser')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       {(problem !== null || view?.notice === 'download') && (
         <p role="status" className="flex shrink-0 items-center gap-2 border-b border-border/70 bg-accent/40 px-3 py-1.5 text-xs">
-          {problem ? t(problem) : t('downloadsStayOutOfThisBrowser')}
+          {problem ?? tr('browser.downloadsStayOutOfThisBrowserOpen')}
         </p>
       )}
       <div ref={place} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -205,7 +203,6 @@ function Tool({ label, pressed, disabled, onClick, children }: {
 }
 
 function Address({ url, loading, focus, onGo }: { url: string; loading: boolean; focus: boolean; onGo: (typed: string) => void }) {
-  const t = useMessages(browserMessages)
   const [typed, setTyped] = useState<string | null>(null)
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => { if (focus) box.current?.focus() }, [focus])
@@ -216,7 +213,7 @@ function Address({ url, loading, focus, onGo }: { url: string; loading: boolean;
       setTyped(null)
       box.current?.blur()
     }}>
-      <input ref={box} aria-label={t('address')} dir="ltr" spellCheck={false} autoCapitalize="off" placeholder={t('searchOrEnterAnAddress')}
+      <input ref={box} aria-label={tr('browser.address')} dir="ltr" spellCheck={false} autoCapitalize="off" placeholder={tr('browser.searchOrEnterAnAddress')}
         value={typed ?? url} onChange={event => setTyped(event.target.value)}
         onFocus={event => event.target.select()} onBlur={() => setTyped(null)}
         onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setTyped(null); box.current?.blur() } }}
@@ -229,19 +226,17 @@ function Address({ url, loading, focus, onGo }: { url: string; loading: boolean;
 function Tabs({ view, starting, onShow, onClose, onNew }: {
   view: BrowserView; starting: boolean; onShow: (id: number) => void; onClose: (id: number) => void; onNew: () => void
 }) {
-  const t = useMessages(browserMessages)
   return (
     <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
-      <div role="tablist" aria-label={t('pages')} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <div role="tablist" aria-label={tr('browser.pages')} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
         {view.tabs.map(tab => <PageTab key={tab.id} tab={tab} active={!starting && tab.id === view.active} onShow={onShow} onClose={onClose} />)}
       </div>
-      <Button variant="ghost" size="icon-xs" aria-label={t('newPage')} aria-pressed={starting} onClick={onNew}><Plus /></Button>
+      <Button variant="ghost" size="icon-xs" aria-label={tr('browser.newPage')} aria-pressed={starting} onClick={onNew}><Plus /></Button>
     </div>
   )
 }
 
 function PageTab({ tab, active, onShow, onClose }: { tab: BrowserTab; active: boolean; onShow: (id: number) => void; onClose: (id: number) => void }) {
-  const t = useMessages(browserMessages)
   const name = tab.title || shortAddress(tab.url)
   return (
     <div role="presentation" className={cn('group/page flex w-40 min-w-24 shrink items-center rounded-md text-muted-foreground hover:text-foreground', active && 'bg-muted text-foreground')}>
@@ -250,7 +245,7 @@ function PageTab({ tab, active, onShow, onClose }: { tab: BrowserTab; active: bo
         <Globe aria-hidden className={cn('size-3 shrink-0', tab.loading && 'animate-pulse text-accent-line motion-reduce:animate-none')} />
         <span dir="auto" className="truncate">{name}</span>
       </button>
-      <button type="button" aria-label={t('closeName', { name })} onClick={() => onClose(tab.id)}
+      <button type="button" aria-label={tr('browser.close', { name })} onClick={() => onClose(tab.id)}
         className="mx-0.5 grid size-4 shrink-0 place-items-center rounded opacity-0 outline-none group-hover/page:opacity-70 hover:bg-background/60 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50">
         <X className="size-2.5" aria-hidden />
       </button>
@@ -259,30 +254,28 @@ function PageTab({ tab, active, onShow, onClose }: { tab: BrowserTab; active: bo
 }
 
 function Start({ agent }: { agent?: BrowserView['agent'] }) {
-  const t = useMessages(browserMessages)
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><Globe className="size-5" aria-hidden /></span>
       <div className="max-w-xs space-y-1">
-        <h3 className="text-sm font-medium">{t('openAPageBesideTheConversation')}</h3>
-        <p className="text-xs text-muted-foreground">{t('typeYourRunningAppSAddress')}</p>
+        <h3 className="text-sm font-medium">{tr('browser.openAPageBesideTheConversation')}</h3>
+        <p className="text-xs text-muted-foreground">{tr('browser.typeYourRunningAppsAddressSuchAs')}</p>
       </div>
-      <p className="max-w-xs text-xs text-faint-foreground">{agent === 'own' ? t(AGENT_OWN) : t('anAgentWithThePlaywrightAdd')}</p>
+      <p className="max-w-xs text-xs text-faint-foreground">{agent === 'own' ? AGENT_OWN : tr('browser.anAgentWithThePlaywrightAddOn')}</p>
     </div>
   )
 }
 
-const AGENT_OWN = 'onThisSystemTheAgentUses'
-const AGENT: Record<BrowserView['agent'], keyof typeof browserMessages.en> = {
-  shared: 'agentsWithThePlaywrightAddOn',
-  off: 'connectingAgentsToThesePages',
+const AGENT_OWN = tr('browser.onThisSystemTheAgentUsesA')
+const AGENT: Record<BrowserView['agent'], string> = {
+  shared: tr('browser.agentsWithThePlaywrightAddOnWork'),
+  off: tr('browser.connectingAgentsToThesePages'),
   own: AGENT_OWN,
 }
 function AgentLine({ agent }: { agent: BrowserView['agent'] }) {
-  const t = useMessages(browserMessages)
   return (
     <p className="flex shrink-0 items-center gap-1.5 border-t border-border/70 px-3 py-1 text-[0.7rem] text-faint-foreground">
-      <Bot className="size-3" aria-hidden /> {t(AGENT[agent])}
+      <Bot className="size-3" aria-hidden /> {AGENT[agent]}
     </p>
   )
 }

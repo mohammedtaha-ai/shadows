@@ -1,6 +1,7 @@
 
+import { said, tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Laptop, Lock } from 'lucide-react'
+import { ChevronDown, Lock } from 'lucide-react'
 import { useRef } from 'react'
 import { setThreadHarness } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -16,10 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useMessages } from '@/i18n'
-import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
-import { conversationMessages } from './conversation-messages'
 
 /** The harness kind of AYLUL's brain, offered in the assistant project only. */
 export const AYLUL_HARNESS = 'aylul'
@@ -42,7 +40,6 @@ export function CliPicker({
    * (`HARNESS_LOCKED`). */
   locked: boolean
 }) {
-  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const pending = useRef<Attempt | null>(null)
 
@@ -62,7 +59,7 @@ export function CliPicker({
         <TooltipTrigger
           render={
             <span
-              aria-label={t('cliLocked')}
+              aria-label={tr('conversation.cliLockedForThisConversation')}
               className="flex items-center gap-1 px-1.5 text-xs text-muted-foreground"
             />
           }
@@ -71,7 +68,7 @@ export function CliPicker({
           {label}
         </TooltipTrigger>
         <TooltipContent>
-          {t('cliFixed')}
+          {tr('conversation.theCliIsFixedOnceAConversation')}
         </TooltipContent>
       </Tooltip>
     )
@@ -113,22 +110,19 @@ export function CliMenu({
   onPick: (kind: string) => void
   disabled?: boolean
 }) {
-  const t = useMessages(conversationMessages)
-  const core = useCoreWords()
   const harnesses = useQuery(harnessesQuery).data
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" title={t('cli')} disabled={disabled} className="text-sm font-normal" />}>
-        <Laptop aria-hidden />
+      <DropdownMenuTrigger render={<Button variant="ghost" size="xs" title="CLI" disabled={disabled} />}>
         {label}
-        <ChevronDown aria-hidden className="text-muted-foreground" />
+        <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={harness} onValueChange={(v: string) => onPick(v)}>
           {(harnesses ?? []).filter((h) => (h.kind === AYLUL_HARNESS) === assistant).map((h) => (
             <DropdownMenuRadioItem key={h.kind} value={h.kind} disabled={!h.available}>
               <span>{h.label}</span>
-              {!h.available && <span className="text-xs text-muted-foreground">{h.reason == null ? t('notAvailable') : core.why(h.reason)}</span>}
+              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ? said(h.reason) : tr('conversation.notAvailable')}</span>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

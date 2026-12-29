@@ -1,4 +1,5 @@
 // One job: what a person typed in the address bar, as an address.
+import { tr } from '@/i18n'
 const SEARCH = 'https://duckduckgo.com/?q='
 
 /** An address goes there, `localhost:3000` included; anything else is searched for. */
@@ -17,7 +18,7 @@ export function toAddress(typed: string): string | null {
 
 /** How a tab without a title is called. */
 export function shortAddress(url: string): string {
-  if (!URL.canParse(url)) return 'New tab'
+  if (!URL.canParse(url)) return tr('browser.newTab')
   const { host, pathname } = new URL(url)
   return pathname === '/' ? host : host + pathname
 }

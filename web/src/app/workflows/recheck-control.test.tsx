@@ -16,7 +16,7 @@ afterEach(() => {
 
 const last = (counts: Partial<LastRecheck['counts']>, extra: Partial<LastRecheck> = {}): LastRecheck => ({
   recheck_id: 'r1', began: { kind: 'person' }, created_at: '2026-11-24T09:00:00Z', finished_at: '2026-11-24T09:05:00Z',
-  counts: { passed: 0, failed: 0, timed_out: 0, inconclusive: 0, not_run: 0, proved_nothing: 0, unfinished: 0, ...counts }, ...extra,
+  counts: { passed: 0, failed: 0, timed_out: 0, inconclusive: 0, not_run: 0, unfinished: 0, ...counts }, ...extra,
 })
 
 async function draw(answer: LastRecheck | null) {
@@ -42,8 +42,7 @@ async function draw(answer: LastRecheck | null) {
 
 it('idle_with_a_last_result_shows_the_counts_and_the_button', async () => {
   const { host } = await draw(last({ passed: 4, failed: 2, not_run: 1 }))
-  // The day stands with the time, so last week's result never looks like today's.
-  expect(host.textContent).toMatch(/Last project recheck .*2026.*\d{1,2}:\d\d/)
+  expect(host.textContent).toMatch(/Last project recheck \d\d:\d\d/)
   expect(host.textContent).toContain('4 passed')
   expect(host.textContent).toContain('2 failed')
   expect(host.textContent).toContain('1 not run')
@@ -54,30 +53,6 @@ it('idle_with_a_last_result_shows_the_counts_and_the_button', async () => {
 it('no_failures_leaves_the_failed_count_out', async () => {
   const { host } = await draw(last({ passed: 3 }))
   expect(host.textContent).not.toContain('failed')
-})
-
-it('checks_that_proved_nothing_are_told_beside_the_passed_ones', async () => {
-  const { host } = await draw(last({ passed: 4, proved_nothing: 3, timed_out: 2, inconclusive: 1 }))
-  expect(host.textContent).toContain('4 passed · 3 ran no test · 2 timed out · 1 inconclusive')
-})
-
-it('a_check_that_ran_no_test_counts_among_the_finished_ones', async () => {
-  const { host } = await draw(last({ passed: 1, proved_nothing: 2, unfinished: 1 }, { finished_at: null }))
-  expect(host.textContent).toContain('Rechecking… 3 of 4')
-})
-
-it('a_last_result_still_being_read_or_unreadable_says_so', async () => {
-  let refuse = () => {}
-  vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => { refuse = () => {
-    resolve(Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'storage is unavailable' }, { status: 500 }))
-  } }))
-  const host = await mount(<RecheckLine workflowId="w1" />)
-  expect(host.textContent).toBe('Reading the last recheck…')
-  refuse()
-  for (let turn = 0; turn < 100 && host.textContent === 'Reading the last recheck…'; turn += 1) {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
-  }
-  expect(host.textContent).toContain('The last recheck could not be read.')
 })
 
 it('no_result_shows_the_button_and_no_line', async () => {
@@ -105,10 +80,9 @@ it('a_click_posts_once_with_a_command_id', async () => {
 })
 
 async function mount(node: React.ReactNode) {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const host = document.createElement('div')
   document.body.append(host)
-  await act(async () => createRoot(host).render(<QueryClientProvider client={queries}>{node}</QueryClientProvider>))
+  await act(async () => createRoot(host).render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>))
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   return host
 }

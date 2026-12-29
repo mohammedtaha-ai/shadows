@@ -85,12 +85,6 @@ pub struct SubagentCard {
     pub prompt: Option<String>,
     /// The titles of its own tool calls, in the order they ended.
     pub steps: Vec<String>,
-    /// The project's files its own calls wrote, as `ToolCallCard::wrote`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub wrote: Vec<String>,
-    /// As `ToolCallCard::wrote_outside`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub wrote_outside: Vec<String>,
     pub report: Option<String>,
     pub duration_ms: Option<u64>,
     pub tokens: Option<u64>,

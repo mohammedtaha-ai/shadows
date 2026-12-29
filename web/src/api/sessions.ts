@@ -27,39 +27,19 @@ export function replaceCommands<T>(client: QueryClient, threadId: string, list: 
 export function clearCommands(client: QueryClient, threadId: string) {
   client.setQueryData(sessionKeys.commands(threadId), NONE)
 }
-/** Kept answers that moved the model before the stream showed the move. */
-const ahead = new WeakSet<SessionChoices>()
 export function replaceChoices(client: QueryClient, threadId: string, choices: SessionChoices) {
-  const queryKey = sessionKeys.choices(threadId)
-  const state = client.getQueryState<SessionChoices>(queryKey)
-  if (state?.data === undefined) return
-  // Until the stream shows the move, a report that names another model may be older than the
-  // answer kept here, or newer when the move's own report was lost. The session itself says
-  // which; a report during that read asks again, so the read never misses it.
-  const reading = state.fetchStatus === 'fetching'
-  if (ahead.has(state.data) && (reading || choices.current.model !== state.data.current.model)) {
-    void client.invalidateQueries({ queryKey, exact: true })
-    return
-  }
+  const state = client.getQueryState(sessionKeys.choices(threadId))
   // Session opening emits intermediate choices; its final answer is authoritative.
-  if (reading) return
-  ahead.delete(state.data)
-  client.setQueryData(queryKey, choices)
+  if (state?.data === undefined || state.fetchStatus === 'fetching') return
+  client.setQueryData(sessionKeys.choices(threadId), choices)
 }
 // A changed harness: forget the old session's choices and open the new one's.
 export function reopenSession(client: QueryClient, threadId: string) {
   clearCommands(client, threadId)
   void client.resetQueries({ queryKey: sessionKeys.choices(threadId) })
 }
-export async function saveSessionAnswer(client: QueryClient, threadId: string, choices: SessionChoices) {
-  const key = sessionKeys.choices(threadId)
-  let moved = false
-  await writeSaved<SessionChoices>(client, key, before => {
-    moved = before !== undefined && (ahead.has(before) || before.current.model !== choices.current.model)
-    return choices
-  })
-  const kept = client.getQueryData<SessionChoices>(key)
-  if (moved && kept !== undefined) ahead.add(kept)
+export function saveSessionAnswer(client: QueryClient, threadId: string, choices: SessionChoices) {
+  return writeSaved(client, sessionKeys.choices(threadId), choices)
 }
 
 export type Choice = components['schemas']['Choice']

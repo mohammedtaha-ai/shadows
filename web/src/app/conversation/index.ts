@@ -1,17 +1,16 @@
 // Public lazy route modules: conversation.tsx, draft.tsx.
-export { offerToComposer, sendComposer } from './composer-inbox'
-export { offerDraft } from './kept-drafts'
+export { offerToComposer, offerToNextComposer, sendComposer } from './composer-inbox'
 export { ReplyText } from './reply-text'
-export { type NumberedLine, numberedLines } from './numbered-lines'
-export { type DrawnLine, ToolDiff } from './tool-diff'
-// The read-only executor Run tab shares the conversation view and its thread state.
-export { Messages } from './messages'
-export { useConversation } from './use-conversation'
+// The read-only executor Run tab.
 export { RunTab } from './executor-run'
 export { PermissionAnswer } from './permission-answer'
 export { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 export { initialTurnState, runningTurn, turnReducer } from './turn-state'
 
 export { StopExecutor } from './stop-executor'
-export { StopNote, type StoppedBy } from './stop-note'
-export { TaskWaits } from './waits-for-you'
+// What the side panel reads of a conversation.
+export { useEntryHistory } from './use-entry-history'
+export { editsOf } from './file-edits'
+export { BackgroundTasks } from './background-tasks'
+export { ImageZoom } from './image-zoom'
+export { duration } from './subagent-text'

@@ -154,13 +154,15 @@ impl PlansStore {
                 (tied.contains(&part.id) || !paths.is_empty()).then_some(TaskPart { part, paths })
             })
             .collect();
+        // A part that holds screens and nothing else is an interface. One that holds tables too is
+        // the whole program, and most of its tasks draw nothing.
         let builds_interface = !mockup_revisions.is_empty()
             || elements
                 .iter()
                 .any(|e| matches!(e.content, core_design::ElementContent::Screen(_)))
-            || parts.iter().any(|p| {
-                !p.paths.is_empty() && p.part.kind.as_deref().map(str::trim) == Some("frontend")
-            });
+            || parts
+                .iter()
+                .any(|p| !p.paths.is_empty() && p.part.holds == [core_standards::Held::Screen]);
         let identity = if builds_interface {
             Design::identity_brief_in(tx, &plan.project_id).await?
         } else {
@@ -176,7 +178,6 @@ impl PlansStore {
                 version: plan.version,
                 title: plan.title,
             },
-            first_step: (task.contract.as_ref()).and_then(|contract| contract.work.first_step()),
             task,
             contracts,
             decisions,
@@ -185,15 +186,8 @@ impl PlansStore {
             parts,
             unowned_paths,
             standards: ContextStandards {
-                structure: layout.structure,
                 base: layout.standards_base,
                 additions: layout.standards_additions,
-                exceptions: (layout.exceptions.into_iter())
-                    .filter(|exception| {
-                        let mut writes = ownership.writes.iter();
-                        writes.any(|scope| exception.reaches(&scope.path))
-                    })
-                    .collect(),
             },
             map_revision: layout.map_revision,
             outcomes,

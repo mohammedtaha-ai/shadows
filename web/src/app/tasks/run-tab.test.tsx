@@ -2,14 +2,20 @@
 
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import { attemptFixture, entryOfKind, runningOperation, toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
+import type { Attempt } from '@/api/runs'
+import { entryOfKind, runningOperation, toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type Answer, type TestApp, startApp, until } from '@/test/test-app'
 
 let app: TestApp | undefined
 afterEach(() => { app?.unmount(); app = undefined })
 
-const attempt = attemptFixture({ operation_id: 'op1', effort: 'high' })
+const attempt: Attempt = {
+  id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
+  operation_id: 'op1', harness: 'claude-code', model: 'fake-large', effort: 'high',
+  state: 'running', started_at: '2026-11-08T10:00:00Z', ended_at: null, commit: null,
+  reason: null, report: null, addition: null, origin: 'start',
+}
 
 async function open(harness = 'claude-code', showHistory = false, overrides: Record<string, Answer> = {}) {
   const routes = answers({ taskRun: {

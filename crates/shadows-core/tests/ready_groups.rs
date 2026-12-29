@@ -179,8 +179,6 @@ async fn fixture() -> Fixture {
             )
             .await
             .unwrap();
-        let work = (&workflow, 1, task.content.number);
-        shadows_core::testing::allow_direct(&core, &project.id, work).await;
     }
     Fixture {
         core,
@@ -207,8 +205,6 @@ impl Fixture {
             )
             .await;
         seed.unwrap();
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         self.core
             .runs()
             .start(command.into(), &self.workflow, 1, task)

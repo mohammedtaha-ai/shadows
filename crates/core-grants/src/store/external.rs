@@ -4,7 +4,7 @@ use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError, Tx};
 use core_projects::{ProjectId, Projects};
 use std::collections::{HashMap, HashSet};
 
-use super::{GrantsStore, Holder, find_grant, insert_grant, revoke_in};
+use super::{GrantsStore, find_grant, insert_grant, revoke_in};
 use crate::{ExternalConnection, ExternalConnectionId, Grant, GrantId, GrantsError, Token};
 
 impl GrantsStore {
@@ -178,7 +178,7 @@ async fn add_project(
     now: &str,
 ) -> Result<(), StorageError> {
     Projects::require_live_in(tx, project).await?;
-    let (grant, _) = insert_grant(tx, project, Holder::Project, actor, now).await?;
+    let (grant, _) = insert_grant(tx, project, None, None, super::Sees::Role, actor, now).await?;
     sqlx::query(
         "INSERT INTO external_connection_project (connection_id, project_id, grant_id)
          VALUES (?, ?, ?)",

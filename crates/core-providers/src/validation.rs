@@ -87,20 +87,6 @@ impl Providers {
         Ok(input)
     }
 
-    /// Every way a provider key comes in asks this before it writes or sends anything. A key
-    /// is one header value: blank text or a control character, such as the newline of a pasted
-    /// line, never works, and storing it would replace a key that does. Other secrets may hold
-    /// such text, so the rule is not `core-secrets`'.
-    pub(super) fn validate_key(key: &str) -> Result<(), ProvidersError> {
-        if key.trim().is_empty() || key.chars().any(char::is_control) {
-            return Err(invalid(
-                "api_key",
-                "The key is blank, or holds a line break or another control character.",
-            ));
-        }
-        Ok(())
-    }
-
     pub fn validate_url(url: &str) -> Result<(), ProvidersError> {
         let (scheme, rest) = url.split_once("://").unwrap_or(("", ""));
         let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
@@ -127,7 +113,7 @@ impl Providers {
     }
 }
 
-pub(super) fn invalid(field: &str, message: &str) -> ProvidersError {
+fn invalid(field: &str, message: &str) -> ProvidersError {
     ProvidersError::InvalidField {
         field: field.into(),
         message: message.into(),

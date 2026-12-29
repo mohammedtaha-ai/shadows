@@ -61,13 +61,20 @@ impl Turns {
                 detail: None,
             });
         }
-        // An executor runs in its own mode and no other: the modes a project
+        // An executor or a reader runs in its own mode and no other: the modes a project
         // allows its planning threads never decide how an attempt runs.
         let allowed = match context.kind {
-            ThreadKind::Executor => shadows_agent::policy::executor_mode(&context.harness)
+            ThreadKind::Executor => {
+                use shadows_agent::policy::{executor_mode, reader_mode};
+                [
+                    executor_mode(&context.harness),
+                    reader_mode(&context.harness),
+                ]
                 .into_iter()
+                .flatten()
                 .map(str::to_owned)
-                .collect(),
+                .collect()
+            }
             ThreadKind::Planning => {
                 self.projects
                     .allowed_modes(&context.project_id, &context.harness)
@@ -86,7 +93,6 @@ impl Turns {
         // recorded so a later turn tells the session only what changed.
         let instructions = self.instructions.current(&context.project_id).await?;
         let standards = self.standards.standards(&context.project_id).await?;
-        let standards = standards.pin();
         let started = self
             .store
             .start_turn(
@@ -111,7 +117,11 @@ impl Turns {
                     settings,
                     prompt_version: Some(core_harness::Harness::prompt_version()),
                     instructions_version: instructions.as_ref().map(|v| v.id.as_str()),
-                    standards: &standards,
+                    standards_version: Some(standards.base.version),
+                    standards_additions_version: standards
+                        .additions
+                        .as_ref()
+                        .map(|v| v.id.as_str()),
                     focus,
                     dequeue,
                     begun_by,

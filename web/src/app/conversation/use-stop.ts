@@ -1,14 +1,11 @@
 // A stop answer does not end the turn; the running state owns that fact.
 
+import { tr } from '@/i18n'
 import { useMutation } from '@tanstack/react-query'
 import { stopTurn } from '@/api/threads'
-import { useMessages } from '@/i18n'
-import { conversationMessages } from './conversation-messages'
-import { useFocusReturn } from '../focus-return'
 import type { Turn } from './turn-state'
 
 export function useStop(running: Turn | null) {
-  const t = useMessages(conversationMessages)
   const stop = useMutation({ mutationFn: stopTurn })
 
   // "Stopping" until the durable ending arrives and `running` clears: the
@@ -21,16 +18,7 @@ export function useStop(running: Turn | null) {
   const mine = running !== null && stop.variables === running.id
   const failed = mine && stop.isError
   const stopping = running !== null && !failed && (running.stopRequested || mine)
-  const stopLabel = failed ? t('stopAgain') : stopping ? t('stoppingEllipsis') : t('stop')
+  const stopLabel = failed ? tr('conversation.stopAgain') : stopping ? tr('conversation.stopping') : tr('conversation.stopTurn')
 
-  // The button is disabled while the request runs, and goes when the turn has ended.
-  const asking = useFocusReturn(stop.isPending)
-  const ending = useFocusReturn(mine)
-  const press = (id: string, button: HTMLElement) => {
-    asking(button)
-    ending(button)
-    stop.mutate(id)
-  }
-
-  return { stop: press, isPending: stop.isPending, stopping, error: stop.error, label: stopLabel }
+  return { stop: stop.mutate, isPending: stop.isPending, error: stop.error, label: stopLabel }
 }

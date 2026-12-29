@@ -15,6 +15,7 @@ fn main() {
                 "hide_main",
                 "desktop_preferences",
                 "set_desktop_preferences",
+                "set_tray_texts",
                 "companion_binding",
                 "refresh_companion_appearance",
                 "select_companion_agent",
@@ -26,6 +27,7 @@ fn main() {
                 "desktop_connection_config",
                 "save_desktop_connection",
                 "retry_desktop_connection",
+                "restart_desktop_connection",
                 "found_programs",
                 "use_found_programs",
                 "install_adapter",
@@ -53,6 +55,9 @@ fn main() {
                 "set_companion_paused",
                 "drag_companion",
                 "open_main_from_companion",
+                "share_live_call",
+                "request_live_call",
+                "show_main",
             ])),
     )
     .expect("native build configuration")

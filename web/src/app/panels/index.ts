@@ -1,8 +1,5 @@
 export type { PanelContext, PanelEntry, PanelProps } from './panel'
-export { definePanel } from './panel'
-export { PANELS } from './registry'
 export { PanelsProvider } from './panels-provider'
 export { PanelDock } from './panel-dock'
 export { PanelContent } from './conversation-slot'
-export { FolderBranch } from './folder-branch'
 export { usePanels } from './panels-context'

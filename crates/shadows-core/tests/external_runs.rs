@@ -5,7 +5,7 @@ use crate::cross_plan;
 use std::path::Path;
 use std::sync::Arc;
 
-use core_runs::{AttemptState, DoneBy, RunsError};
+use core_runs::{AttemptState, RunsError};
 use cross_plan::{SOURCE, command};
 use shadows_core::testing::{LiveHandles, Storage, acp};
 use shadows_core::{AppCore, CoreParts, Grant, GrantKind, ProjectId, WorkflowId, Writer};
@@ -96,7 +96,6 @@ async fn fixture() -> Fixture {
             .choose_executor_for_test(&workflow, task, "claude-code", "fake-large", Some("high"))
             .await
             .unwrap();
-        shadows_core::testing::allow_direct(&core, &project, (&workflow, 1, task)).await;
     }
     core.runs().set_first_prompt_for_tests("wait-for-release");
     Fixture {
@@ -115,13 +114,11 @@ async fn an_external_grant_starts_and_marks_a_task_of_its_project() {
     let attempt = runs.start_for(&f.grant, &f.workflow, 1).await.unwrap();
     assert_eq!(attempt.state, AttemptState::Running);
     runs.stop(&attempt.id).await.unwrap();
-    let why = Some("Its work stood already".into());
     let marked = runs
-        .mark_done_for(&f.grant, &f.workflow, 1, true, why)
+        .mark_done_for(&f.grant, &f.workflow, 1, true, None)
         .await
         .unwrap();
     assert!(marked.task.done);
-    assert_eq!(marked.task.done_by, Some(DoneBy::External));
     assert_eq!(
         marked.next.iter().map(|task| task.task).collect::<Vec<_>>(),
         [2]

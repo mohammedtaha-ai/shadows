@@ -19,11 +19,6 @@ export type OutfitId =
   | "mask"
   | "halo"
   | "special";
-/**
- * Who the desktop companion is drawn as: AYLUL, a face with one mood, or the laugh
- * sticker, which is an image above the canvas (LaughSticker.tsx).
- */
-export type PersonaId = "aylul" | "laughing" | "fuming" | "sticker";
 export type DirectionId = "front" | "left" | "right" | "up" | "down" | "tilt";
 export type SceneMode = "studio" | "cursor" | "window" | "assistant";
 export type Point = Readonly<{ x: number; y: number }>;
@@ -64,8 +59,8 @@ export type Particle = Readonly<{
 }>;
 export type SleepingMark = Readonly<{ offset: number; size: number }>;
 export type CharacterFrame = Readonly<{
-  /** Omitted means AYLUL. */
-  persona?: PersonaId;
+  /** How loud she speaks now, 0 to 1; without it a speaking mouth moves by itself. */
+  voice?: number;
   color?: string;
   cx: number;
   cy: number;
@@ -88,8 +83,7 @@ export type SceneFrame = Readonly<{
   particles: readonly Particle[];
 }>;
 export type MotionInput = Readonly<{
-  /** Omitted means AYLUL. */
-  persona?: PersonaId;
+  voice?: number;
   color?: string;
   viewport: Viewport;
   presentation: CompanionPresentation;

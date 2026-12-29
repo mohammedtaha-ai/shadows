@@ -1,8 +1,0 @@
-{
-  "example": { "input": "trial/orders.csv", "good": "trial/good.json" },
-  "check": { "command": ["node", "trial/check.mjs", "trial/orders.csv", "trial/good.json"], "seconds": 20 },
-  "limits": [
-    "Reads a comma-separated file with no quoted commas.",
-    "Never converts one currency to another."
-  ]
-}

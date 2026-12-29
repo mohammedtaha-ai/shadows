@@ -13,8 +13,8 @@ async fn the_harness_list_carries_the_policy_modes() {
         .map(|h| h["kind"].as_str().unwrap())
         .collect();
     assert_eq!(kinds, ["claude-code", "codex", "aylul"]);
-    // A Claude Code Planner starts in auto; AYLUL stays in Accept edits.
-    for (i, initial) in [(0, "auto"), (2, "acceptEdits")] {
+    // A Claude Code Planner starts in auto; an AYLUL agent asks first.
+    for (i, initial, asks) in [(0, "auto", "Accept edits"), (2, "acceptEdits", "Ask first")] {
         let ids: Vec<_> = list[i]["modes"]
             .as_array()
             .unwrap()
@@ -22,7 +22,7 @@ async fn the_harness_list_carries_the_policy_modes() {
             .map(|m| m["id"].as_str().unwrap())
             .collect();
         assert_eq!(ids, ["acceptEdits", "auto"]);
-        assert_eq!(list[i]["modes"][0]["label"], "Accept edits");
+        assert_eq!(list[i]["modes"][0]["label"], asks);
         assert_eq!(list[i]["initial_mode"], initial);
         assert_eq!(list[i]["unattended_mode"], "auto");
     }

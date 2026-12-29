@@ -1,11 +1,10 @@
 // Present selected images and release their local previews when they leave the screen.
 
+import { tr } from '@/i18n'
 import { Loader2, RotateCw, X } from 'lucide-react'
 import { useCallback } from 'react'
 import { attachmentUrl } from '@/api/threads'
 import { cn } from 'cn'
-import { useMessages } from '@/i18n'
-import { conversationMessages } from './conversation-messages'
 import { ImageZoom } from './image-zoom'
 import type { PendingImage } from './upload-images'
 
@@ -18,11 +17,10 @@ export function PendingImages({ images, threadId, inFlight, onRetry, onRemove }:
   onRetry: (image: PendingImage) => void
   onRemove: (image: PendingImage) => void
 }) {
-  const t = useMessages(conversationMessages)
   if (images.length === 0) return null
   return (
     <div className="space-y-1">
-      <ul aria-label={t('images')} className="flex flex-wrap gap-2">
+      <ul aria-label={tr('conversation.images')} className="flex flex-wrap gap-2">
         {images.map(image => <Tile key={image.key} image={image} threadId={threadId} inFlight={inFlight}
           onRetry={onRetry} onRemove={onRemove} />)}
       </ul>
@@ -40,7 +38,6 @@ function Tile({ image, threadId, inFlight, onRetry, onRemove }: {
   onRetry: (image: PendingImage) => void
   onRemove: (image: PendingImage) => void
 }) {
-  const t = useMessages(conversationMessages)
   const preview = usePreview(image, threadId)
   const upload = image.error ? 'failed' : image.attachment ? 'uploaded' : threadId === null ? 'local' : 'uploading'
   return (
@@ -52,11 +49,11 @@ function Tile({ image, threadId, inFlight, onRetry, onRemove }: {
       {upload === 'uploading' && <Loader2 aria-hidden
         className="pointer-events-none absolute inset-0 m-auto size-4 animate-spin motion-reduce:animate-none" />}
       {upload === 'failed' && threadId !== null && <button type="button" disabled={inFlight}
-        aria-label={t('retryImage', { name: image.file.name })} title={image.error?.message}
+        aria-label={tr('conversation.retry2', { file: image.file.name })} title={image.error?.message}
         onClick={() => onRetry(image)} className={cn(corner, 'inset-0 m-auto size-6')}>
         <RotateCw aria-hidden className="size-3.5" />
       </button>}
-      <button type="button" aria-label={t('removeImage', { name: image.file.name })} disabled={inFlight}
+      <button type="button" aria-label={tr('conversation.remove2', { file: image.file.name })} disabled={inFlight}
         onClick={() => onRemove(image)}
         className={cn(corner, '-top-1.5 -end-1.5 size-5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100')}>
         <X aria-hidden className="size-3" />

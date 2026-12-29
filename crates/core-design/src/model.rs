@@ -12,9 +12,11 @@ pub struct Waiting {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WaitingItem {
     Vision(crate::VisionProposal),
-    Map(Box<crate::MapProposal>),
+    Map(crate::MapProposal),
     Roadmap(crate::RoadmapProposal),
     Decision(DecisionRecord),
+    /// An agent asks that one place may use a layer its own may not.
+    Exception(core_standards::StructureException),
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
@@ -51,6 +53,10 @@ pub struct OutcomeContent {
     pub title: String,
     pub intended_result: String,
     pub acceptance: Vec<String>,
+    /// It worked before Shadows planned here: the code it was read from, `path` or
+    /// `path:line`. Empty for every other outcome.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built_from: Vec<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Outcome {
@@ -135,14 +141,6 @@ pub struct PartLayer {
 pub struct ContractHead {
     pub header: String,
     pub rules: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-pub struct PartWaiver {
-    pub part: String,
-    pub reason: String,
-    pub approved_by: String,
-    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
@@ -421,12 +419,12 @@ impl ElementKind {
         }
     }
 
-    /// The kind of part that holds this element once the project has a map. A flow crosses
-    /// parts and a technology serves several, so neither needs one.
-    pub fn part_kind(&self) -> Option<&'static str> {
+    /// What a part must hold to be this element's home once the project has a map. A flow
+    /// crosses parts and a technology serves several, so neither needs one.
+    pub fn held(&self) -> Option<core_standards::Held> {
         match self {
-            Self::Table => Some("database"),
-            Self::Screen => Some("frontend"),
+            Self::Table => Some(core_standards::Held::Table),
+            Self::Screen => Some(core_standards::Held::Screen),
             Self::Flow | Self::Technology => None,
         }
     }

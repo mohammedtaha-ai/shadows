@@ -11,8 +11,7 @@ use axum::extract::{Path, Query, State};
 use super::failure::ErrorBody;
 use super::{AppState, Failure};
 use shadows_core::{
-    Approved, Plan, PlanId, PlanListing, PlanMap, PlanVersions, ProjectId, TaskTier, Tier,
-    WorkflowId,
+    Approved, Plan, PlanId, PlanListing, PlanMap, PlanVersions, ProjectId, WorkflowId,
 };
 
 #[utoipa::path(
@@ -129,61 +128,6 @@ pub(super) async fn approve_plan(
         s.core
             .plans()
             .approve(body.command_id, &workflow, body.expected_revision)
-            .await?,
-    ))
-}
-
-#[derive(serde::Deserialize, utoipa::ToSchema)]
-pub(super) struct ChooseTier {
-    /// The idempotency key, scoped to the plan version.
-    command_id: String,
-    /// Null gives the task back to what Shadows reads from its paths.
-    #[serde(deserialize_with = "given")]
-    #[schema(required)]
-    tier: Option<Tier>,
-}
-
-/// Null is a choice; a request that leaves the field out made none.
-fn given<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<Tier>, D::Error> {
-    serde::Deserialize::deserialize(value)
-}
-
-/// Sets how much care a task needs, for this version and the later ones that carry the task. A
-/// lower choice stops holding when the task's paths come to mean more than the person saw.
-#[utoipa::path(
-    put,
-    path = "/api/workflows/{id}/tasks/{task}/tier",
-    tag = "workflows",
-    params(
-        ("id" = WorkflowId, Path, description = "The plan version"),
-        ("task" = u32, Path, description = "The task's number"),
-    ),
-    request_body = ChooseTier,
-    responses(
-        (
-            status = 200,
-            description = "The task's tier as it stands now, also for a repeated command",
-            body = TaskTier,
-        ),
-        (status = 404, description = "INVALID_COMMAND: no such plan version", body = ErrorBody),
-        (status = 409, description = "COMMAND_CONFLICT", body = ErrorBody),
-        (
-            status = 422,
-            description = "INVALID_COMMAND: no such task in the version, or the plan is archived",
-            body = ErrorBody,
-        ),
-        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
-    )
-)]
-pub(super) async fn set_tier(
-    State(s): State<AppState>,
-    Path((workflow, task)): Path<(WorkflowId, u32)>,
-    Json(body): Json<ChooseTier>,
-) -> Result<Json<TaskTier>, Failure> {
-    Ok(Json(
-        s.core
-            .plans()
-            .choose_tier(body.command_id, &workflow, task, body.tier)
             .await?,
     ))
 }

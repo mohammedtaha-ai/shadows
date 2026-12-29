@@ -42,8 +42,8 @@ use core_standards::Standards;
 use core_threads::Threads;
 use core_turns::{Bus, LiveHandles, Turns};
 use core_usage::Usage;
-use core_workspaces::Workspaces;
 use project_environment::Environment;
+use project_intake::Intake;
 use project_state::ProjectState;
 
 /// What `AppCore` is assembled from. Tests build it so the fixture keeps its
@@ -108,7 +108,7 @@ pub struct CoreParts {
          `crates/core-person/src` | \
          `crates/core-person/contract.yaml` |"]
 #[doc = " | `Standards` | \
-         project standards versions | \
+         the structure library and each project's standards | \
          `crates/core-standards/src` | \
          `crates/core-standards/contract.yaml` |"]
 #[doc = " | `Design` | \
@@ -171,10 +171,6 @@ pub struct CoreParts {
          executor attempts at plan tasks | \
          `crates/core-runs/src` | \
          `crates/core-runs/contract.yaml` |"]
-#[doc = " | `Workspaces` | \
-         each work's own folder and branch | \
-         `crates/core-workspaces/src` | \
-         `crates/core-workspaces/contract.yaml` |"]
 #[doc = " | `ProjectState` | \
          the project's state as Shadows knows it | \
          `crates/project-state/src` | \
@@ -183,6 +179,10 @@ pub struct CoreParts {
          what a project needs to run and its running commands | \
          `crates/project-environment/src` | \
          `crates/project-environment/contract.yaml` |"]
+#[doc = " | `Intake` | \
+         taking in a project whose code Shadows did not build; its record is `core-intake` | \
+         `crates/project-intake/src` | \
+         `crates/project-intake/contract.yaml` |"]
 #[doc = " | `Runtime` | \
          runtime instance lifecycle | \
          `crates/core-runtime/src` | \
@@ -213,7 +213,6 @@ pub struct AppCore {
     operations: Operations,
     turns: Turns,
     runs: Runs,
-    workspaces: Workspaces,
     harness: Arc<Harness>,
     projects: Projects,
     project_lifecycle: ProjectLifecycle,
@@ -227,6 +226,7 @@ pub struct AppCore {
     code_record: CodeRecord,
     project_state: ProjectState,
     environment: Environment,
+    intake: Intake,
 }
 
 impl AppCore {
@@ -354,7 +354,7 @@ impl AppCore {
         // Recover durable work before grants, sessions or callers can accept new turns.
         let runtime = Runtime::start(storage.clone()).await?;
         let operations = Operations::new(storage.clone());
-        let unfinished = Turns::recover(&storage, runtime.instance_id()).await?;
+        operations.recover(runtime.instance_id()).await?;
         let runtime = Arc::new(runtime);
         // A Planner's grant lives as long as its adapter, and every
         // adapter of an earlier daemon is gone. Before anything is served.
@@ -395,8 +395,8 @@ impl AppCore {
         owners.extensions.recover_native().await?;
         owners.extensions.import_bundled().await?;
         let instructions = Instructions::new(storage.clone());
-        let standards = Standards::new(storage.clone(), projects.clone());
-        standards.start().await?;
+        let standards = Standards::new(storage.clone());
+        standards.ship().await?;
         let sessions = Harness::with_owners(
             Arc::new(ClaudeAdapter::new(
                 config.node_path.clone(),
@@ -416,7 +416,6 @@ impl AppCore {
                 mcp_url: Some(mcp_url.clone()),
                 aylul: config.aylul.clone(),
                 codex,
-                works: Some(Self::works_dir(&Self::data_dir(&config.db_path))),
                 ..SessionsConfig::default()
             },
             owners.clone(),
@@ -446,14 +445,15 @@ impl AppCore {
             standards,
             projects,
             data_dir,
+            true,
         );
-        core.turns.end_old_questions().await?;
-        core.recover_workspaces().await;
-        core.runs.keep_interrupted(&unfinished.interrupted).await?;
-        core.turns.settle_interrupted(&unfinished.interrupted).await;
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
+        // Nor does a reader: what it had not read waits for the person to go on.
+        if let Err(error) = core.intake.recover().await {
+            tracing::warn!(%error, "recovery.intake_failed");
+        }
         // The active set is chosen and the workers spawned; `serve`
         // waits for no scan. The index never stops the daemon.
         if let Err(error) = core.code.start(CodebaseConfig::default()).await {
@@ -478,7 +478,7 @@ impl AppCore {
         let grants = Grants::new(parts.storage.clone(), parts.mcp_url.clone());
         let instructions = Instructions::new(parts.storage.clone());
         let projects = Projects::new(parts.storage.clone());
-        let standards = Standards::new(parts.storage.clone(), projects.clone());
+        let standards = Standards::new(parts.storage.clone());
         let data_dir = Self::fixture_data_dir(&parts.storage);
         Self::assemble_services(
             parts,
@@ -488,23 +488,9 @@ impl AppCore {
             standards,
             projects,
             data_dir,
+            // A test that is about branches turns them on, as a person does.
+            false,
         )
-    }
-
-    /// Settles every folder and branch an earlier daemon left half made, before a run or a
-    /// person looks at one. What cannot be settled is on its work's row and never stops the
-    /// daemon: the next start, or the next command there, tries again.
-    async fn recover_workspaces(&self) {
-        match self.workspaces.recover().await {
-            Ok(found) => {
-                let (finished, taken_back) = (found.finished.len(), found.taken_back.len());
-                tracing::info!(finished, taken_back, "recovery.workspaces_settled");
-                for (workspace, error) in found.failed {
-                    tracing::warn!(%workspace, %error, "recovery.workspace_left");
-                }
-            }
-            Err(error) => tracing::warn!(%error, "recovery.workspaces_failed"),
-        }
     }
 
     fn data_dir(db_path: &Path) -> PathBuf {
@@ -515,17 +501,13 @@ impl AppCore {
             .to_path_buf()
     }
 
-    /// The folder every work is in, as the works and the sessions that write there know it.
-    fn works_dir(data_dir: &Path) -> PathBuf {
-        data_dir.join("works")
-    }
-
     #[cfg(feature = "test-support")]
     fn fixture_data_dir(storage: &Storage) -> PathBuf {
         Self::data_dir(storage.reader().connect_options().get_filename())
     }
 
     /// The services over parts and the owners built before assembly.
+    #[allow(clippy::too_many_arguments)]
     fn assemble_services(
         parts: CoreParts,
         owners: AylulOwners,
@@ -534,6 +516,7 @@ impl AppCore {
         standards: Standards,
         projects: Projects,
         data_dir: PathBuf,
+        branches_by_default: bool,
     ) -> Arc<AppCore> {
         let CoreParts {
             secrets,
@@ -557,18 +540,7 @@ impl AppCore {
             person,
             environment,
         } = owners;
-        let workspaces = Workspaces::new(
-            storage.clone(),
-            projects.clone(),
-            code.clone(),
-            Self::works_dir(&data_dir),
-        );
-        let design = Design::new(
-            storage.clone(),
-            operations.clone(),
-            secrets.clone(),
-            data_dir,
-        );
+        let design = Design::new(storage.clone(), operations.clone(), data_dir.clone());
         let plans = Plans::new(
             storage.clone(),
             operations.clone(),
@@ -591,7 +563,6 @@ impl AppCore {
             design.clone(),
             code_record.clone(),
             ui.clone(),
-            workspaces.clone(),
         );
         let runs = Runs::new(
             storage.clone(),
@@ -604,10 +575,29 @@ impl AppCore {
             code.clone(),
             code_record.clone(),
             environment.clone(),
-            secrets.clone(),
-            workspaces.clone(),
+            data_dir,
+            branches_by_default,
         );
-        let messages = Messages::new(storage.clone(), agents.clone(), person.clone());
+        let project_state = ProjectState::new(
+            storage.clone(),
+            design.clone(),
+            plans.clone(),
+            runs.clone(),
+            code_record.clone(),
+            standards.clone(),
+            turns.clone(),
+        );
+        let intake = Intake::new(
+            storage.clone(),
+            code.clone(),
+            code_record.clone(),
+            standards.clone(),
+            projects.clone(),
+            threads.clone(),
+            harness.clone(),
+            turns.clone(),
+            runs.clone(),
+        );
         let events = Arc::new(Events::new(
             storage.clone(),
             harness.clone(),
@@ -617,30 +607,13 @@ impl AppCore {
             runs.clone(),
             environment.clone(),
         ));
-        let project_state = ProjectState::new(
-            storage.clone(),
-            events.clone(),
-            design.clone(),
-            plans.clone(),
-            runs.clone(),
-            code.clone(),
-            code_record.clone(),
-            projects.clone(),
-            threads.clone(),
-            operations.clone(),
-            turns.clone(),
-            harness.clone(),
-            messages.clone(),
-            agents.clone(),
-            workspaces.clone(),
-            secrets.clone(),
-        );
         let project_lifecycle = ProjectLifecycle::new(
             storage.clone(),
             projects.clone(),
             code.clone(),
             environment.clone(),
         );
+        let messages = Messages::new(storage.clone(), agents.clone());
         Arc::new(AppCore {
             speech: SpeechService::new(storage.clone(), secrets.clone()),
             providers,
@@ -655,7 +628,6 @@ impl AppCore {
             grants,
             turns,
             runs,
-            workspaces,
             operations,
             harness,
             projects,
@@ -670,6 +642,7 @@ impl AppCore {
             code_record,
             project_state,
             environment,
+            intake,
         })
     }
 
@@ -707,8 +680,7 @@ impl AppCore {
 
     #[cfg(feature = "test-support")]
     pub fn standards_for_tests(storage: Arc<Storage>) -> Standards {
-        let projects = Projects::new(storage.clone());
-        Standards::new(storage, projects)
+        Standards::new(storage)
     }
 
     pub fn standards(&self) -> &Standards {
@@ -733,10 +705,6 @@ impl AppCore {
 
     pub fn runs(&self) -> &Runs {
         &self.runs
-    }
-
-    pub fn workspaces(&self) -> &Workspaces {
-        &self.workspaces
     }
 
     pub fn harness(&self) -> &Harness {
@@ -796,6 +764,10 @@ impl AppCore {
 
     pub fn environment(&self) -> &Environment {
         &self.environment
+    }
+
+    pub fn intake(&self) -> &Intake {
+        &self.intake
     }
 
     /// Stops Codebase's watchers and workers after their current file, then asks
@@ -915,7 +887,9 @@ impl AppCore {
             .map_err(|error| match error {
                 core_runtime::RuntimeError::Storage(error) => error,
             })?;
-        let report = Turns::recover(&storage, runtime.instance_id()).await?;
+        let report = Operations::new(storage)
+            .recover(runtime.instance_id())
+            .await?;
         Ok((runtime, report))
     }
 }
@@ -924,7 +898,8 @@ impl AppCore {
 impl AppCore {
     pub fn plans_for_tests(storage: Arc<Storage>) -> Plans {
         let operations = Operations::new(storage.clone());
-        let design = Self::design_for_tests(storage.clone());
+        let data_dir = Self::fixture_data_dir(&storage);
+        let design = Design::new(storage.clone(), operations.clone(), data_dir);
         let code = Codebase::new(storage.clone(), Projects::new(storage.clone()));
         Plans::new(storage, operations, design, code)
     }
@@ -935,8 +910,7 @@ impl AppCore {
     pub fn design_for_tests(storage: Arc<Storage>) -> Design {
         let operations = Operations::new(storage.clone());
         let data_dir = Self::fixture_data_dir(&storage);
-        let secrets = Secrets::new(storage.clone(), None);
-        Design::new(storage, operations, secrets, data_dir)
+        Design::new(storage, operations, data_dir)
     }
 }
 
@@ -989,129 +963,6 @@ mod startup_tests {
             .await
             .unwrap();
         assert_eq!(project.id, again.id);
-        core.storage.close().await.unwrap();
-    }
-
-    /// A daemon that died while it made a work's folder, then a start without the repository's
-    /// drive, then one with it.
-    #[tokio::test]
-    async fn a_start_settles_a_half_made_workspace_or_says_why_it_cannot() {
-        let root = tempfile::tempdir().unwrap();
-        let data = root.path().join("data");
-        let repository = root.path().join("repo");
-        std::fs::create_dir_all(&data).unwrap();
-        std::fs::create_dir_all(&repository).unwrap();
-        let git = |args: &[&str]| {
-            let git = std::process::Command::new("git")
-                .args(["-c", "user.name=Test", "-c", "user.email=test@test.invalid"])
-                .args(args)
-                .current_dir(&repository)
-                .output()
-                .unwrap();
-            assert!(git.status.success(), "{git:?}");
-        };
-        git(&["init", "-q", "-b", "main"]);
-        git(&["commit", "-q", "--allow-empty", "-m", "first"]);
-
-        let start = || async {
-            let core = AppCore::start(&config(&data, false), String::new()).await;
-            core.unwrap()
-        };
-        let core = start().await;
-        let folder = repository.to_str().unwrap();
-        let project = core.projects().create("p".into(), "repo", "Repo", folder);
-        let project = project.await.unwrap().id;
-        let thread_id = "one".to_string();
-        let owner = core_workspaces::WorkOwner::Thread { thread_id };
-        let work = core.workspaces().open(&project, &owner, &[]).await.unwrap();
-        let work = work.workspace;
-        assert!(Path::new(&work.folder).starts_with(data.join("works")));
-        let died = core.storage.write_txn(|conn| {
-            Box::pin(async move {
-                let died = "UPDATE workspace SET state = 'opening'";
-                sqlx::query(died).execute(conn).await?;
-                Ok(())
-            })
-        });
-        died.await.unwrap();
-        core.storage.close().await.unwrap();
-        drop(core);
-
-        let away = root.path().join("away");
-        std::fs::rename(&repository, &away).unwrap();
-        let core = start().await;
-        let left = core.workspaces().get(&work.id).await.unwrap();
-        assert_eq!(left.state, core_workspaces::WorkspaceState::Opening);
-        assert!(matches!(
-            left.reason,
-            Some(core_workspaces::Held::Failed { .. })
-        ));
-        core.storage.close().await.unwrap();
-        drop(core);
-
-        std::fs::rename(&away, &repository).unwrap();
-        let core = start().await;
-        assert!(core.workspaces().list(&project).await.unwrap().is_empty());
-        assert!(!Path::new(&work.folder).exists());
-        core.storage.close().await.unwrap();
-    }
-
-    /// `main` is a secret of one project, and an ordinary word of what the person accepted and
-    /// wrote in another.
-    #[tokio::test]
-    async fn a_start_rewrites_nothing_the_person_accepted() {
-        let root = tempfile::tempdir().unwrap();
-        let mut config = config(root.path(), false);
-        config.secret_key = KeySource::Given(Some(SecretKey::from_bytes([7; 32])));
-        let core = AppCore::start(&config, String::new()).await.unwrap();
-        let folder = root.path().to_str().unwrap();
-        let project = core.projects().create("p".into(), "one", "One", folder);
-        let project = project.await.unwrap().id;
-        let grants = core.grants();
-        let outside = grants.issue_external("g".into(), None, vec![project.clone()]);
-        let outside = outside.await.unwrap().connection.id;
-        let grant = grants.external_project(&outside, &project).await.unwrap();
-        let decision = core_design::DecisionInput {
-            id: None,
-            expected_version: None,
-            title: "The domain".into(),
-            decision: "the domain stays pure".into(),
-            rationale: "main".into(),
-            source: String::new(),
-        };
-        let design = core.design();
-        let proposed = design.propose_decision(&grant, "d".into(), decision);
-        let id = proposed.await.unwrap().id;
-        let accepted = design.accept_decision("a".into(), &project, &id, 1);
-        accepted.await.unwrap();
-        let said = core.storage.write_txn(|conn| {
-            Box::pin(async move {
-                let said = "INSERT INTO run_lesson_words (task_id, project_id, words, said_at)
-                            VALUES ('t', 'one', 'Build on main.', '2026-01-01T00:00:00Z')";
-                sqlx::query(said).execute(conn).await?;
-                Ok(())
-            })
-        });
-        said.await.unwrap();
-        let scope = Secrets::project_scope("another");
-        let set = (core.secrets()).set_env("s".into(), &scope, "BRANCH", "main");
-        set.await.unwrap();
-        core.storage.close().await.unwrap();
-        drop(core);
-
-        let core = AppCore::start(&config, String::new()).await.unwrap();
-        // Long enough for what a start leaves running behind it.
-        for _ in 0..20 {
-            let kept: (String, String, String) = sqlx::query_as(
-                "SELECT decision, rationale, words FROM design_decisions, run_lesson_words",
-            )
-            .fetch_one(core.storage.reader())
-            .await
-            .unwrap();
-            let kept = (&*kept.0, &*kept.1, &*kept.2);
-            assert_eq!(kept, ("the domain stays pure", "main", "Build on main."));
-            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-        }
         core.storage.close().await.unwrap();
     }
 

@@ -12,12 +12,45 @@ pub struct CatalogModel {
     #[schema(required)]
     pub description: Option<String>,
     pub efforts: Vec<shadows_agent::choices::Choice>,
+    /// The saved provider this model runs on, by name; null for the CLI's own account.
+    #[schema(required)]
+    pub provider: Option<String>,
+}
+
+impl From<CatalogModel> for shadows_agent::choices::Choice {
+    fn from(model: CatalogModel) -> Self {
+        Self {
+            id: model.id,
+            label: model.label,
+            description: model.description,
+            enabled: true,
+            reason: None,
+            provider: model.provider,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, utoipa::ToSchema)]
 pub struct HarnessCatalog {
     pub harness: String,
     pub models: Vec<CatalogModel>,
+}
+
+impl HarnessCatalog {
+    /// What of a model and an effort it does not offer, as `setting: value`; None when an
+    /// unattended session can run on them.
+    pub fn refusal(&self, model: &str, effort: Option<&str>) -> Option<String> {
+        let Some(found) = self.models.iter().find(|m| m.id == model) else {
+            return Some(format!("model: {model}"));
+        };
+        match effort {
+            None if !found.efforts.is_empty() => Some("effort: required".into()),
+            Some(id) if !found.efforts.iter().any(|e| e.id == id && e.enabled) => {
+                Some(format!("effort: {id}"))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The model and effort last chosen for this harness.
@@ -80,8 +113,7 @@ pub struct HarnessInfo {
 }
 
 impl super::Harness {
-    /// What people call the agent of `kind`.
-    pub fn label(kind: &str) -> &'static str {
+    pub(super) fn label(kind: &str) -> &'static str {
         match kind {
             policy::CLAUDE_CODE => "Claude Code",
             policy::CODEX => "Codex",
@@ -136,7 +168,8 @@ pub enum PlanningContextState {
 pub struct InvocationVersions {
     pub prompt: Option<String>,
     pub instructions: Option<String>,
-    pub standards: core_standards::StandardsPin,
+    pub standards: Option<i64>,
+    pub additions: Option<String>,
 }
 
 /// Who a turn acts for. Recorded with the turn, never worked out from its times: a notice's
@@ -186,17 +219,6 @@ pub struct InvocationUsage {
     pub preset: Option<String>,
     pub model: String,
 }
-
-/// What a turn of any harness ran on.
-pub struct InvocationRan {
-    pub harness: String,
-    /// The model that answered, or the one asked for while none is known to have.
-    pub model: String,
-    /// Whether its account is known to be a subscription. Only a CLI's subscription has an account
-    /// key, so a turn without one ran on an API key, or on an account nobody could name.
-    pub on_subscription: bool,
-}
-
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct PermissionAnswer {
     pub thread_id: core_threads::ThreadId,
@@ -208,13 +230,11 @@ pub struct PermissionAnswer {
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct WaitingPermission {
-    pub project_id: core_projects::ProjectId,
     pub thread_id: core_threads::ThreadId,
     pub agent: String,
     pub request_id: String,
     pub title: String,
     pub options: Vec<shadows_agent::events::PermissionOption>,
-    pub details: shadows_agent::events::PermissionDetails,
     pub asked_at: String,
 }
 /// Planning material prepared for one invocation.

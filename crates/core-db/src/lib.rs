@@ -9,15 +9,12 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{Connection, SqliteConnection, SqlitePool};
 use tokio::sync::{Mutex, watch};
 
-mod before_upgrade;
 mod command;
 mod derive;
 mod embedded_migrations;
 mod error;
 mod id;
 mod journal;
-#[cfg(feature = "test-support")]
-mod template;
 #[cfg(feature = "test-support")]
 mod write_observer;
 
@@ -80,9 +77,6 @@ impl Storage {
     }
 
     pub async fn open(db_path: &Path) -> Result<Self, StorageError> {
-        #[cfg(feature = "test-support")]
-        template::Template::place(db_path).await?;
-
         // The path as given: a URL would percent-decode it and stop at a `?`.
         let opts = SqliteConnectOptions::new()
             .filename(db_path)
@@ -91,16 +85,17 @@ impl Storage {
             .journal_mode(SqliteJournalMode::Wal)
             .busy_timeout(Duration::from_millis(5000));
 
+        // A page of a grown project reads some thousand database pages again and again; 16 MB
+        // keeps them in memory (SQLite's own default is 2).
         let read = SqlitePoolOptions::new()
             .max_connections(8)
-            .connect_with(opts.clone())
+            .connect_with(opts.clone().pragma("cache_size", "-16000"))
             .await?;
 
-        let migrations = embedded_migrations::EmbeddedMigrations::for_database(&read).await?;
-        before_upgrade::BeforeUpgrade { db_path }
-            .keep(&read, &migrations)
+        embedded_migrations::EmbeddedMigrations::for_database(&read)
+            .await?
+            .run(&read)
             .await?;
-        migrations.run(&read).await?;
 
         let write = SqliteConnection::connect_with(&opts).await?;
         let highest: Option<i64> = sqlx::query_scalar(MAX_SEQ).fetch_one(&read).await?;

@@ -6,7 +6,7 @@ async fn start_ask(w: &World, thread: &ThreadId) -> shadows_core::OperationId {
     w.core.turns().send(thread.clone(), turn).await.unwrap()
 }
 
-pub(super) async fn waiting(w: &World, count: usize) -> Vec<shadows_core::WaitingPermission> {
+async fn waiting(w: &World, count: usize) -> Vec<shadows_core::WaitingPermission> {
     tokio::time::timeout(Duration::from_secs(15), async {
         loop {
             let list = w.core.harness().waiting_permissions().await;
@@ -20,7 +20,7 @@ pub(super) async fn waiting(w: &World, count: usize) -> Vec<shadows_core::Waitin
     .unwrap()
 }
 
-pub(super) async fn ended(w: &World, op: &shadows_core::OperationId) {
+async fn ended(w: &World, op: &shadows_core::OperationId) {
     tokio::time::timeout(Duration::from_secs(15), async {
         loop {
             if shadows_core::Turns::get_operation_for_test(&w.storage, op)
@@ -38,7 +38,7 @@ pub(super) async fn ended(w: &World, op: &shadows_core::OperationId) {
     .unwrap();
 }
 
-pub(super) async fn close(w: &World) {
+async fn close(w: &World) {
     w.core
         .shut_down(Duration::from_secs(5), std::future::pending())
         .await

@@ -51,11 +51,3 @@ acceptance scripts remain opt-in. Use debug native acceptance
 until release validation is explicitly needed. The nine original Claude launcher
 definitions remain at the preserved NYLRA checkout; no global agent configuration
 was installed or overwritten by this import.
-
-`npm run test:companion:browser` runs two Playwright projects. A test that compares
-canvas bytes exactly is tagged `@exact-pixels` and runs in `chrome-software-canvas`,
-with `--disable-accelerated-2d-canvas`: accelerated Chrome moves a canvas from the GPU
-to its software painter after a few pixel readbacks, and the two differ on edges and
-shadows, so the same drawing stops matching itself. Every other test runs in `chrome`,
-unchanged. Tag only an exact comparison; one with a tolerance, such as
-`purple draws today's pixels`, stays in `chrome`.

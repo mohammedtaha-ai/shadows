@@ -127,7 +127,6 @@ impl Runs {
             .store
             .get(&AttemptId::from_recorded(message.attempt_id.clone()))
             .await?;
-        self.keep_person(&attempt).await?;
         self.inner
             .harness
             .open_executor(
@@ -176,89 +175,48 @@ impl Runs {
 
     async fn watch_message(&self, message: MessageRecord, operation: OperationId) {
         let thread = ThreadId::from_recorded(message.thread_id.clone());
-        let settled = loop {
+        loop {
             match self.inner.turns.operations(&thread).await {
                 Ok(operations) => {
                     if let Some(ended) = operations
                         .into_iter()
                         .find(|op| op.id == operation && op.finished_at.is_some())
                     {
-                        let lost = "the agent gave no reply";
-                        match self.keep_answer(&message, Some(&ended), lost).await {
-                            Ok(settled) => break settled,
-                            Err(error) => {
-                                tracing::warn!(id=%message.id,%error,"runs.reply_save_failed");
-                                return;
-                            }
+                        let reply = if ended.status_kind == "Completed" {
+                            self.last_message(&thread, &operation).await
+                        } else {
+                            None
+                        };
+                        let reason = if reply.is_none() {
+                            Some(
+                                ended
+                                    .failure_reason
+                                    .unwrap_or_else(|| "the agent gave no reply".into()),
+                            )
+                        } else {
+                            None
+                        };
+                        if let Err(error) = self
+                            .inner
+                            .store
+                            .answer_message(&message.id, reply, reason)
+                            .await
+                        {
+                            tracing::warn!(id=%message.id,%error,"runs.reply_save_failed");
+                            return;
                         }
+                        break;
                     }
                 }
                 Err(error) => tracing::warn!(id=%message.id,%error,"runs.reply_read_failed"),
             }
             tokio::time::sleep(Duration::from_secs(1)).await;
-        };
-        // Asked to change nothing, it may have all the same.
-        match (self.inner.store)
-            .get(&AttemptId::from_recorded(message.attempt_id.clone()))
-            .await
-        {
-            Ok(attempt) => self.keep_left(&attempt).await,
-            Err(error) => tracing::warn!(id=%message.id,%error,"runs.keep_failed"),
         }
-        for id in settled {
-            self.notify_reply_logged(&id).await;
-        }
+        self.notify_reply_logged(&message.id).await;
         if let Err(error) = self.close_if_idle(&message).await {
             tracing::warn!(id=%message.id,%error,"runs.reply_close_failed");
         }
         self.pump(&thread).await;
-    }
-
-    /// Settles `message` by the end of its turn: the reply, or why there is none, `lost` when
-    /// nothing says it. Whoever stops the agent as it answers does not ask for the next question
-    /// to begin, so those that wait behind it are refused first: this one bars them until it is
-    /// settled. Answers what has a notice to send, in order.
-    async fn keep_answer(
-        &self,
-        message: &MessageRecord,
-        ended: Option<&core_turns::Operation>,
-        lost: &str,
-    ) -> Result<Vec<String>, RunsError> {
-        let thread = ThreadId::from_recorded(message.thread_id.clone());
-        let mut settled = vec![message.id.clone()];
-        let (mut reply, mut reason) = (None, None);
-        if let Some(op) = ended.filter(|op| op.finished_at.is_some()) {
-            if op.status_kind == "Completed" {
-                reply = self.last_message(&thread, &op.id).await;
-            } else if op.status_kind == "Cancelled" && op.stop_cause.is_none() {
-                let until = op.finished_at.as_deref().unwrap_or_default();
-                settled.extend(self.refuse_questions(&thread, until).await?);
-                reason = Some(MessageRecord::UNFINISHED.to_string());
-            } else {
-                reason = op.failure_reason.clone();
-            }
-        }
-        if reply.is_none() && reason.is_none() {
-            reason = Some(lost.into());
-        }
-        (self.inner.store)
-            .answer_message(&message.id, reply, reason)
-            .await?;
-        Ok(settled)
-    }
-
-    /// The questions that waited on `thread` as the person stopped its agent are not sent any
-    /// more. Answers them in order: each is told by `notify_reply_logged`.
-    pub(crate) async fn refuse_questions(
-        &self,
-        thread: &ThreadId,
-        until: &str,
-    ) -> Result<Vec<String>, RunsError> {
-        let refused = self.inner.store.refuse_waiting(thread, until).await?;
-        for id in &refused {
-            self.askers().remove(id);
-        }
-        Ok(refused)
     }
 
     pub(crate) async fn notify_reply_logged(&self, id: &str) {
@@ -276,10 +234,11 @@ impl Runs {
         let thread = ThreadId::from_recorded(message.thread_id.clone());
         let lock = self.message_lock(&thread).await;
         let held = lock.lock().await;
-        let id = AttemptId::from_recorded(message.attempt_id.clone());
-        // An answer's turn can write as well.
-        self.note_outside(&id).await;
-        let attempt = self.inner.store.get(&id).await?;
+        let attempt = self
+            .inner
+            .store
+            .get(&AttemptId::from_recorded(message.attempt_id.clone()))
+            .await?;
         // An ended attempt that still holds its scope bars the thread itself: the next question
         // waits for this release, not the other way.
         let ended = !matches!(
@@ -303,7 +262,7 @@ impl Runs {
             .store
             .mark(&attempt.workflow_id, attempt.version, attempt.task)
             .await?;
-        if mark.is_some_and(|m| m.done) || attempt.state != AttemptState::Committed {
+        if mark.is_some_and(|m| m.0) || attempt.state != AttemptState::Committed {
             let freed = self.free_scope(&attempt.id).await?;
             drop(held);
             if freed == Freed::Waiting {
@@ -348,10 +307,26 @@ impl Runs {
                     let ended = operations
                         .into_iter()
                         .find(|op| Some(op.id.as_str()) == message.operation_id.as_deref());
-                    let lost = "the reply turn was interrupted";
-                    for id in self.keep_answer(&message, ended.as_ref(), lost).await? {
-                        self.notify_reply_logged(&id).await;
-                    }
+                    let reply = match &ended {
+                        Some(op) if op.status_kind == "Completed" && op.finished_at.is_some() => {
+                            self.last_message(&thread, &op.id).await
+                        }
+                        _ => None,
+                    };
+                    let reason = if reply.is_none() {
+                        Some(
+                            ended
+                                .and_then(|op| op.failure_reason)
+                                .unwrap_or_else(|| "the reply turn was interrupted".into()),
+                        )
+                    } else {
+                        None
+                    };
+                    self.inner
+                        .store
+                        .answer_message(&message.id, reply, reason)
+                        .await?;
+                    self.notify_reply_logged(&message.id).await;
                 }
                 "replied" | "failed" => self.notify_reply_logged(&message.id).await,
                 "waiting" => self.pump(&thread).await,

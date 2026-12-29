@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
 import { claudeHarness, fakeChoices, planFixture, planListing, projectFixture, threadFixture } from '@/test/contract-fixtures'
 import { answers, codexConfigured } from '@/test/fake-daemon'
-import { loadTestRouter } from '@/test/load-router'
 import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
 
 let open: TestApp | null = null
@@ -14,7 +13,6 @@ afterEach(() => {
   open?.unmount()
   open = null
   vi.restoreAllMocks()
-  localStorage.clear()
 })
 
 const draftAnchor: ThreadPlanningAnchor = { kind: 'part', id: 'auth' }
@@ -244,11 +242,11 @@ describe('the draft', () => {
     expect(app.button('Accept edits')).toBeUndefined()
   })
   it('shows the project stage before the first message', async () => {
-    const app = open = await startApp('/projects/p1/new', { ...answers(), 'GET /api/projects/p1/stage': { stage: 'vision', missing: ['users'], drift: [], map_revision: 0 } })
-    await until(() => app.text().includes('Stage: vision'))
-    expect(app.container.querySelector('main header')?.textContent).toContain('Stage: vision')
+    const app = open = await startApp('/projects/p1/new', answers())
+    await until(() => app.text().includes('Stage: idea'))
+    expect(app.container.querySelector('main header')?.textContent).toContain('Stage: idea')
   })
-  it.each(['at once', 'after leaving and coming back'])('carries the selected plan and command into a failed first-send retry, %s', async when => {
+  it('carries the selected plan and command into a failed first-send retry', async () => {
     const requests: Record<string, unknown>[] = []
     const plan = planFixture()
     const routes = answers({ plans: [planListing(plan)], start: async (request: Request) => {
@@ -262,13 +260,6 @@ describe('the draft', () => {
     await until(() => app.button('Send')?.disabled === false)
     await act(async () => app.button('Send')?.click())
     await until(() => app.path() === '/projects/p1/threads/t1' && app.text().includes('response lost'))
-    if (when !== 'at once') {
-      const router = await loadTestRouter()
-      await act(() => router.navigate({ href: '/projects/p1/new' }))
-      await until(() => document.querySelector('main textarea') !== null && document.querySelector<HTMLTextAreaElement>('main textarea')!.value === '')
-      await act(() => router.navigate({ href: '/projects/p1/threads/t1' }))
-      await until(() => document.querySelector<HTMLTextAreaElement>('main textarea')?.value === 'Carry on with this plan')
-    }
     await until(() => app.button('Send')?.disabled === false)
     await act(async () => app.button('Send')?.click())
     await until(() => requests.length === 2)

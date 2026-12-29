@@ -8,19 +8,20 @@ mod error;
 mod file;
 mod model;
 mod output;
+mod redact;
 mod run;
 mod store;
 mod suggest;
 mod terminal;
 mod values;
 
-pub use core_secrets::Redactor;
 pub use error::EnvironmentError;
 pub use model::{
     CommandKind, CommandLine, EnvironmentContent, EnvironmentEvent, EnvironmentSource,
     EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState, RunView, SetupScripts,
-    SetupWaits, TerminalView, Variable,
+    TerminalView, Variable,
 };
+pub use redact::Redactor;
 pub use run::EnvironmentWatch;
 pub use terminal::{TerminalFrame, TerminalViewer};
 pub use values::EnvironmentValues;
@@ -85,18 +86,12 @@ impl Environment {
             .filter(|name| EnvironmentValues::kept_from_agents(name))
             .cloned()
             .collect();
-        // The person releases the script they were shown, so the two are one here.
-        let shown = content.setup.here().map(Self::digest);
-        let (_, waits) = self.inner.store.setup(project).await?;
         Ok(EnvironmentView {
             source,
             revision,
             content,
             secrets,
             missing_secrets,
-            unreadable_secrets: (self.inner.secrets)
-                .unreadable_of_project(project.as_str())
-                .await?,
             secrets_available: self.inner.secrets.available(),
             kept_from_agents,
             platform: match std::env::consts::OS {
@@ -104,14 +99,12 @@ impl Environment {
                 _ => "linux".into(),
             },
             file_error,
-            setup_waits: waits.filter(|waits| Some(&waits.digest) == shown.as_ref()),
             runs: self.runs(project),
         })
     }
 
     /// Replaces the whole content. `expected` is the revision the writer read, 0 before the
-    /// first save. A setup script an agent changes here waits for the person before a task
-    /// runs it.
+    /// first save.
     pub async fn save(
         &self,
         command_id: String,
@@ -132,7 +125,7 @@ impl Environment {
         let revision = self
             .inner
             .store
-            .save(command, project, writer, expected, content)
+            .save(command, project, writer.actor(), expected, content)
             .await?;
         self.inner
             .runs

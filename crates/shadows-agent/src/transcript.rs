@@ -71,6 +71,11 @@ impl Transcript {
         }
     }
 
+    /// Whether the CLI wrote it.
+    pub fn exists(&self) -> bool {
+        self.path.is_file()
+    }
+
     pub fn codex(home: &Path, session: &str) -> Option<Self> {
         if !session_name(session) {
             return None;
@@ -149,7 +154,7 @@ impl Transcript {
             TranscriptKind::Claude => claude.spent(),
             TranscriptKind::Codex => Spent {
                 tokens: codex.sum.map(|sum| Tokens {
-                    input: sum.input,
+                    input: sum.input.saturating_sub(sum.cache_read),
                     output: sum.output,
                     cache_read: sum.cache_read,
                     cache_write: sum.cache_write,

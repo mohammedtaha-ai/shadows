@@ -82,7 +82,7 @@ if (new URLSearchParams(location.search).has("presence")) {
   Promise.all([
     import("react"),
     import("react-dom/client"),
-    import(/* @vite-ignore */ source + "Companion.tsx"),
+    import("./Companion"),
   ])
     .then(([React, { createRoot }, { Companion }]) => {
       function Fixture() {
@@ -149,7 +149,7 @@ if (new URLSearchParams(location.search).has("studio")) {
   Promise.all([
     import("react-dom/client"),
     import(/* @vite-ignore */ source + "studio/CompanionStudio.tsx"),
-    import(/* @vite-ignore */ source + "Companion.tsx"),
+    import("./Companion"),
   ])
     .then(([{ createRoot }, { CompanionStudio }, { Companion }]) => {
       function Fixture() {

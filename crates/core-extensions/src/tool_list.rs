@@ -107,8 +107,7 @@ fn redact(text: &str, value: &str) -> String {
 
 /// What the listing process inherits from the daemon, by name: enough for `node`,
 /// `npx` or `uvx` to start, never the daemon's own keys. The item's values follow.
-/// An item's check starts from the same names.
-pub(super) const LISTING_ENV: &[&str] = &[
+const LISTING_ENV: &[&str] = &[
     "PATH",
     "HOME",
     "TMPDIR",
@@ -158,6 +157,7 @@ async fn list_tools(
         } => {
             let mut environment: HashMap<_, _> = LISTING_ENV
                 .iter()
+                .chain(shadows_process::NETWORK_ENV)
                 .filter_map(|key| Some((key.to_string(), std::env::var(key).ok()?)))
                 .collect();
             environment.extend(env);

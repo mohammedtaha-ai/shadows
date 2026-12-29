@@ -20,9 +20,8 @@ it('starts_collapsed_with_the_running_count', async () => {
   app = await startApp('/projects/p1/new?settings=code', { ...answers(), 'GET /api/projects/p1/code/servers': [gopls, rust] })
   await until(() => app!.button('Language servers') !== undefined)
   expect(app.button('Language servers')!.getAttribute('aria-expanded')).toBe('false')
-  const dialog = document.querySelector('[role="dialog"]')!
-  expect(dialog.textContent).toContain('1 running')
-  expect(dialog.textContent).not.toContain('Go')
+  expect(app.text()).toContain('1 running')
+  expect(app.text()).not.toContain('Go')
 })
 
 it('opens_to_the_wanted_servers_by_language_and_reveals_the_rest', async () => {

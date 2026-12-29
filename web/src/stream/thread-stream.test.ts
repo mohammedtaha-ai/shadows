@@ -73,11 +73,8 @@ describe('ThreadStream', () => {
     expect(sources[0]?.closed).toBe(true)
     expect(afterOf(current())).toBe('1')
     expect(stream.getState().connection).toBe('reconnecting')
-    // What follows the next caught-up is the whole text so far, so the gapped one is not kept.
+    // Dropped deltas are never resent, so the gapped text is not kept.
     expect(stream.getState().streaming).toEqual({})
-    current().caughtUp(1)
-    current().emit('delta', JSON.stringify({ op: 'a', text: 'partial and whole' }))
-    expect(stream.getState().streaming).toEqual({ a: 'partial and whole' })
   })
 
   it("keeps each operation's streamed text apart", () => {
@@ -105,6 +102,28 @@ describe('ThreadStream', () => {
     vi.runOnlyPendingTimers()
     expect(heard).toBe(1)
     vi.runOnlyPendingTimers()
+    expect(heard).toBe(1)
+  })
+
+  // Drawing a long reply costs more than the gap between two deltas.
+  it('draws a long reply a few times a second, and what ends it at once', () => {
+    const { stream, current } = harness()
+    stream.start()
+    current().caughtUp(0)
+    current().emit('delta', JSON.stringify({ op: 'a', text: 'x'.repeat(40_000) }))
+    vi.runOnlyPendingTimers()
+    let heard = 0
+    stream.subscribe(() => (heard += 1))
+    for (let i = 0; i < 100; i += 1) {
+      current().emit('delta', JSON.stringify({ op: 'a', text: 'x' }))
+      vi.advanceTimersByTime(20)
+    }
+    // Two seconds of deltas.
+    expect(heard).toBeLessThanOrEqual(8)
+    heard = 0
+    current().emit('delta', JSON.stringify({ op: 'a', text: 'x' }))
+    current().durable(1)
+    vi.advanceTimersByTime(0)
     expect(heard).toBe(1)
   })
 

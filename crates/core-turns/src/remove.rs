@@ -1,5 +1,5 @@
 //! Thread removal commits before live cancellation, so a new turn cannot race it.
-use super::{OwnWork, StopOutcome, Turns};
+use super::{StopOutcome, Turns};
 use crate::TurnsError;
 use core_db::CommandContext;
 use core_threads::{PlanningThread, ThreadId};
@@ -27,10 +27,6 @@ impl Turns {
         }
         if let Err(error) = self.sessions.close_session(thread).await {
             tracing::error!(%error, thread_id = %thread, "thread.remove_close_failed");
-        }
-        // A change of its own that waits still waits for the person; a permission does not.
-        if let Err(error) = self.workspaces.work_ended(&OwnWork::owner_of(thread)).await {
-            tracing::error!(%error, thread_id = %thread, "thread.remove_permission_left");
         }
         Ok(removed)
     }

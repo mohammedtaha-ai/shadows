@@ -2,26 +2,20 @@
 // set, whatever a client shows. Each change is one command; changes are sent
 // in order, and the list shows the set as last asked for while they travel.
 
+import { tr } from '@/i18n'
 import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type Project, setProjectModes } from '@/api/projects'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { harnessesQuery, policyOf } from '@/api/harnesses'
 import { saveProjectAnswer } from '@/api/projects'
-import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
-import { useMessages } from '@/i18n'
-import { projectSettingsMessages } from './messages'
-import { useSettingNames } from '@/app/setting-names'
 
 type Allowed = Record<string, string[]>
 
 export function ProjectModes({ project }: { project: Project }) {
-  const names = useSettingNames()
   const queryClient = useQueryClient()
-  const t = useMessages(projectSettingsMessages)
-  const clis = useQuery(harnessesQuery)
-  const harnesses = clis.data
+  const harnesses = useQuery(harnessesQuery).data
   const pending = useRef<Attempt | null>(null)
   // Keep the requested set through cache notification so rapid clicks use the latest choice.
   const [asked, setAsked] = useState<Allowed | null>(null)
@@ -62,22 +56,20 @@ export function ProjectModes({ project }: { project: Project }) {
   }
 
   return (
-    <section className="w-full max-w-sm space-y-3 text-start">
-      <h2 className="text-sm font-medium">{t('allowedModes')}</h2>
-      {clis.error !== null && <ErrorLine error={clis.error} onRetry={() => void clis.refetch()} />}
-      {clis.isPending && <SkeletonContent label={t('loadingModes')} />}
+    <section className="w-full max-w-sm space-y-3 text-lead">
+      <h2 className="text-sm font-medium">{tr('projectSettings.allowedModes')}</h2>
       {(harnesses ?? []).map((h) => {
         const modes = allowed[h.kind] ?? []
         return (
           <fieldset key={h.kind} className="space-y-1.5">
-            <legend className="text-xs text-muted-foreground"><bdi>{h.label}</bdi></legend>
+            <legend className="text-xs text-muted-foreground">{h.label}</legend>
             {h.modes.length === 0 ? (
               <p className="text-xs text-faint-foreground">
-                {t('modesDecidedBefore')}<bdi>{h.label}</bdi>{t('modesDecidedAfter')}
+                {tr('projectSettings.modesAreDecidedWhenIsEnabled', { h: h.label })}
               </p>
             ) : (
               <>
-                {names.named('mode', h.modes).map((m) => (
+                {h.modes.map((m) => (
                   <label key={m.id} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -90,7 +82,7 @@ export function ProjectModes({ project }: { project: Project }) {
                 ))}
                 {modes.length === 0 && (
                   <p className="text-xs text-destructive-foreground">
-                    {t('noModeLeftBefore')}<bdi>{h.label}</bdi>{t('noModeLeftAfter')}
+                    {tr('projectSettings.noModeLeftTurnsCannotStartOn', { h: h.label })}
                   </p>
                 )}
               </>

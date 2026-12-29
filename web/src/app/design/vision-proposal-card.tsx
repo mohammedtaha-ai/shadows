@@ -1,3 +1,4 @@
+import { type TextKey, tr } from '@/i18n'
 import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
@@ -5,10 +6,7 @@ import { ProposalApproval } from './proposal-approval'
 import type { ThreadEntry } from '@/api/threads'
 import { approveVisionProposal, declineVisionProposal, type VisionProposal } from '@/api/design'
 import { visionProposalsQuery } from '@/api/design'
-import { visionHeading, visionName } from './proposal-name'
 import { VISION_FIELDS } from './vision-fields'
-import { useMessages } from '@/i18n'
-import { designMessages } from '../design-messages'
 
 type Snapshot = Pick<VisionProposal, 'id' | 'action' | 'field' | 'item_id' | 'text' | 'old_text'>
 function proposed(entry: ThreadEntry): Snapshot | null {
@@ -22,10 +20,16 @@ function proposed(entry: ThreadEntry): Snapshot | null {
 }
 
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
+/** Whole phrases: which word leads differs between languages. */
+const CHANGE = {
+  add: { purpose: 'design.addPurpose', users: 'design.addUsers', goals: 'design.addGoals', boundaries: 'design.addBoundaries', technical_direction: 'design.addTechnical_direction' },
+  edit: { purpose: 'design.editPurpose', users: 'design.editUsers', goals: 'design.editGoals', boundaries: 'design.editBoundaries', technical_direction: 'design.editTechnical_direction' },
+  remove: { purpose: 'design.removePurpose', users: 'design.removeUsers', goals: 'design.removeGoals', boundaries: 'design.removeBoundaries', technical_direction: 'design.removeTechnical_direction' },
+} as const satisfies Record<string, Record<string, TextKey>>
+
 export function VisionProposalCard({ entry, proposal, projectId, actions }: {
   entry?: ThreadEntry; proposal?: VisionProposal; projectId: string; actions?: ReactNode
 }) {
-  const t = useMessages(designMessages)
   const snapshot = proposal ?? (entry ? proposed(entry) : null)
   const approval = useProposalApproval({
     projectId, proposalId: actions === undefined ? (snapshot?.id ?? null) : null,
@@ -37,7 +41,9 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     data-vision-proposal={snapshot.id}
     className={panelVariants({ className: 'space-y-3' })}
   >
-    <h3 className="text-sm font-semibold text-foreground">{visionHeading(snapshot, t)}</h3>
+    <h3 className="text-sm font-semibold text-foreground">
+      {tr(CHANGE[snapshot.action][snapshot.field])}{snapshot.item_id ? ` · ${snapshot.item_id}` : ''}
+    </h3>
     {snapshot.action === 'edit' && (
       <del
         dir="auto"
@@ -51,9 +57,7 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     </p>
     {actions ?? <ProposalApproval
       approval={approval}
-      threadId={(entry ?? proposal)?.thread_id ?? null}
-      name={visionName(snapshot, t)}
-      buttonLabel={t('approve')}
+      buttonLabel={tr('design.approve')}
       textClass="text-xs text-muted-foreground"
     />}
   </article>

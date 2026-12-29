@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
@@ -7,10 +8,6 @@ import {approveMapProposal,declineMapProposal,type MapProposal} from '@/api/desi
 import { mapProposalsQuery, partQuery } from '@/api/design'
 import { useQuery } from '@tanstack/react-query'
 import {MapPartDetails} from './map-part-details'
-import { mapHeading, mapName } from './proposal-name'
-import { useMessages } from '@/i18n'
-import { FollowsStructure } from '../structure'
-import { designMessages } from '../design-messages'
 
 function snapshot(entry:ThreadEntry): MapProposal | null {
   const card = entry.card
@@ -27,7 +24,6 @@ function snapshot(entry:ThreadEntry): MapProposal | null {
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
 export function MapProposalCard({ entry, proposal, projectId, actions }: {
   entry?:ThreadEntry;proposal?:MapProposal;projectId:string; actions?: ReactNode}) {
-  const t = useMessages(designMessages)
   const proposed = proposal ?? (entry ? snapshot(entry) : null)
   const approval = useProposalApproval({
     projectId, proposalId: actions === undefined ? (proposed?.id ?? null) : null,
@@ -38,31 +34,28 @@ export function MapProposalCard({ entry, proposal, projectId, actions }: {
     data-map-proposal={proposed.id}
     className={panelVariants({ className: 'space-y-4' })}
   >
-    <h3 className="font-semibold text-foreground">{mapHeading(proposed.action, t)}</h3>
-    {proposed.action === 'first' && <FollowsStructure projectId={projectId} proposal={proposed} />}
-    {proposed.old && <section className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"><h4>{t('changedFields')}</h4>
+    <h3 className="font-semibold text-foreground">{proposed.action==='first' ? tr('design.firstProjectMap') : proposed.action==='add' ? tr('design.addPart') : tr('design.changePart')}</h3>
+    {proposed.old && <section className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"><h4>{tr('design.changedFields')}</h4>
       {Object.keys(proposed.old).filter(key => JSON.stringify(proposed.old?.[key as keyof typeof proposed.old])
         !== JSON.stringify(proposed.parts[0]?.content[key as keyof typeof proposed.old])).map(key =>
-        <p key={key}><strong dir="ltr">{key}</strong>: <del dir="auto">{JSON.stringify(proposed.old?.[key as keyof typeof proposed.old])}</del>
+        <p key={key}><strong>{key}</strong>: <del dir="auto">{JSON.stringify(proposed.old?.[key as keyof typeof proposed.old])}</del>
           {' → '}{JSON.stringify(proposed.parts[0]?.content[key as keyof typeof proposed.old])}</p>)}
     </section>}
     {proposed.action==='change' && (proposed.old_parent ?? null)!==(proposed.parts[0]?.parent ?? null)
       && <MoveLine projectId={projectId} parent={proposed.parts[0]?.parent ?? null} />}
     <PartTree parts={proposed.parts} projectId={projectId} first={proposed.action==='first'} />
     {proposed.waivers.length>0 && <section
-      aria-label={t('mapWaivers')}
+      aria-label={tr('design.mapWaivers')}
       className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-3"
     >
-      <h4 className="font-medium text-warning">{t('includesWaivers')}</h4>
+      <h4 className="font-medium text-warning">{tr('design.thisApprovalIncludesTheseWaivers')}</h4>
       {proposed.waivers.map(w => (
-        <p key={w.part} dir="auto">{t('withoutReason', { part: w.part, reason: w.reason })}</p>
+        <p key={w.part} dir="auto">{tr('design.withoutReason', { part: w.part, reason: w.reason })}</p>
       ))}
     </section>}
     {actions ?? <ProposalApproval
       approval={approval}
-      threadId={(entry ?? proposed).thread_id ?? null}
-      name={mapName(proposed, t)}
-      buttonLabel={proposed.waivers.length ? t('approveMapAndWaivers') : t('approveMap')}
+      buttonLabel={proposed.waivers.length ? tr('design.approveMapAndWaivers') : tr('design.approveMap')}
       textClass="text-sm"
     />}
   </article>
@@ -96,11 +89,10 @@ function PartTree({parts,projectId,first,parent=null,depth=0}: {parts:MapProposa
 }
 
 function MoveLine({projectId,parent}: {projectId:string;parent:string | null}) {
-  const t = useMessages(designMessages)
   const target = useQuery({...partQuery(projectId,parent ?? ''),enabled:parent!==null})
   return (
     <p role="note" dir="auto" className="text-sm font-medium">
-      {parent===null ? t('movesTop') : t('movesUnder', { title: target.data?.part.content.title ?? parent })}
+      {parent===null ? tr('design.movesToTheTopLevel') : tr('design.movesUnder', { content: target.data?.part.content.title ?? parent })}
     </p>
   )
 }

@@ -293,14 +293,14 @@ impl crate::Design {
             let rows = super::map_versions::MapVersionsRows::rows(conn, project).await?;
             let contents = super::map_versions::MapVersionsRows::contents(&rows)?;
             let parts = super::map_versions::MapVersionsRows::views(&rows, &contents);
-            let standards = core_standards::Standards::effective_in(conn, project).await?;
+            let standards = super::map_versions::MapVersionsRows::effective(conn, project).await?;
             let waived = super::map_versions::MapVersionsRows::waived(conn, project).await?;
             let old_contents = super::map_versions::MapVersionsRows::contents(&before_parts)?;
             let old_parts =
                 super::map_versions::MapVersionsRows::views(&before_parts, &old_contents);
-            crate::map_rules::MapRules::check_shape(
-                &parts,
+            crate::map_rules::MapRules::check_change(
                 &old_parts,
+                &parts,
                 &written.iter().map(String::as_str).collect::<Vec<_>>(),
                 &content,
                 &standards,

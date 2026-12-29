@@ -1,3 +1,4 @@
+import {text} from './language.ts';
 export type PresenceProjection={
   expression:'idle'|'thinking'|'working'|'speaking'|'success'|'blocked';
   status:string;preview:{id:string;text:string;expiresAtMs:number}|null;
@@ -81,7 +82,7 @@ export function connectState(transport:CompanionTransport,onState:(state:Compani
   const receive=(value:unknown)=>{
     if(disposed)return;
     try {const next=acceptState(current,value);if(next!==current){current=next;onState(next);}}
-    catch {onError('Unable to synchronize AYLUL.');}
+    catch {onError(text('desktop.syncFailed'));}
   };
   void (async()=>{
     try {
@@ -89,7 +90,7 @@ export function connectState(transport:CompanionTransport,onState:(state:Compani
       if(disposed){cleanup();return;}
       unlisten=cleanup;
       receive(await (ready?transport.ready():transport.snapshot()));
-    }catch{if(!disposed)onError('Unable to synchronize AYLUL.');}
+    }catch{if(!disposed)onError(text('desktop.syncFailed'));}
   })();
   return ()=>{if(disposed)return;disposed=true;unlisten?.();unlisten=undefined;};
 }

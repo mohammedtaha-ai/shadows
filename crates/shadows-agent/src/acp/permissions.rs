@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::Connection;
-use crate::events::{HarnessEvent, PermissionDetails, PermissionOption};
+use crate::events::{HarnessEvent, PermissionOption};
 use agent_client_protocol::v1::Responder;
 use agent_client_protocol::v1::schema::{
     RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
@@ -24,7 +24,6 @@ pub struct WaitingPermission {
     pub session: String,
     pub title: String,
     pub options: Vec<PermissionOption>,
-    pub details: PermissionDetails,
     pub asked_at: u128,
 }
 
@@ -50,9 +49,6 @@ struct Held {
 struct State {
     waiting: HashMap<String, Held>,
     settled: HashSet<String>,
-    /// What the calls that have not ended told of themselves, by their id: a request names its
-    /// call and repeats little of it.
-    calls: HashMap<String, PermissionDetails>,
 }
 #[derive(Clone)]
 pub(crate) struct Permissions {
@@ -68,41 +64,11 @@ impl Permissions {
             events: Arc::new(events),
         }
     }
-    /// Keeps what a reported call tells of itself until it ends.
-    pub(crate) fn saw(&self, event: &HarnessEvent) {
-        let HarnessEvent::ToolCall {
-            id,
-            status,
-            tool,
-            facts,
-            ..
-        } = event
-        else {
-            return;
-        };
-        let calls = &mut self.state.lock().unwrap().calls;
-        if matches!(status.as_deref(), Some("completed" | "failed" | "stopped")) {
-            calls.remove(id);
-            return;
-        }
-        let places = facts.locations.iter().flatten();
-        let told = PermissionDetails {
-            tool: tool.clone(),
-            kind: facts.kind.clone(),
-            targets: places.map(|place| place.path.clone()).collect(),
-            ..Default::default()
-        };
-        let told = told.with_call(calls.get(id));
-        calls.insert(id.clone(), told);
-    }
-
     pub(super) fn hold(
         &self,
         request: RequestPermissionRequest,
         responder: Responder<RequestPermissionResponse>,
     ) {
-        let details = PermissionDetails::of_request(&request);
-        let call = request.tool_call.tool_call_id.to_string();
         let options = request
             .options
             .into_iter()
@@ -121,28 +87,23 @@ impl Permissions {
             request.session_id.to_string(),
             request.tool_call.fields.title.unwrap_or_default(),
             options,
-            (&call, details),
             respond,
         );
     }
 
-    /// Holds one request for the person and tells the turn it waits. `about` is the id of the
-    /// call it stands for and what the request itself tells of it.
+    /// Holds one request for the person and tells the turn it waits.
     pub(crate) fn hold_with(
         &self,
         session: String,
         title: String,
         options: Vec<PermissionOption>,
-        about: (&str, PermissionDetails),
         respond: Respond,
     ) {
-        let mut state = self.state.lock().unwrap();
         let waiting = WaitingPermission {
             request: uuid::Uuid::new_v4().to_string(),
             session,
             title,
             options,
-            details: about.1.with_call(state.calls.get(about.0)),
             asked_at: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
@@ -154,6 +115,7 @@ impl Permissions {
             options: waiting.options.clone(),
             asked_at: waiting.asked_at,
         };
+        let mut state = self.state.lock().unwrap();
         state
             .waiting
             .insert(waiting.request.clone(), Held { waiting, respond });

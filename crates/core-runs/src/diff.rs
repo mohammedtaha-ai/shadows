@@ -3,7 +3,6 @@ use crate::git::Git;
 use crate::model::{AttemptFile, FileDiff};
 use crate::scope::Scope;
 use crate::{AttemptId, Runs, RunsError};
-use core_workspaces::WorkspaceId;
 use shadows_agent::events::{DiffHunk, DiffLine, DiffOp};
 
 /// A patch longer than this is cut, with a marker saying how much was left.
@@ -14,9 +13,9 @@ impl Runs {
     /// Reads a path inside the attempt's writes from its accepted commit.
     pub async fn file(&self, attempt: &AttemptId, path: &str) -> Result<AttemptFile, RunsError> {
         let attempt = self.inner.store.get(attempt).await?;
-        let commit = attempt.commit.ok_or(RunsError::NotFound)?;
+        let commit = attempt.commit.clone().ok_or(RunsError::NotFound)?;
         let path = path.trim().replace('\\', "/");
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.attempt_folder(&attempt).await?);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         let writes = self.inner.store.writes(&attempt.id).await?;
         let matcher = Scope::new(&writes).map_err(RunsError::BadScope)?;
@@ -33,12 +32,9 @@ impl Runs {
             .await
             .map_err(RunsError::Unavailable)?;
         let Some(blob) = blob else {
-            let base = self.result_base(attempt.workspace_id.as_ref()).await?;
-            let changes = match &base {
-                Some(base) => git.between(Some(base), &commit).await,
-                None => git.changes(&commit).await,
-            };
-            if changes
+            if git
+                .changes(&commit)
+                .await
                 .map_err(RunsError::Unavailable)?
                 .iter()
                 .any(|change| change.path == file.path)
@@ -65,35 +61,23 @@ impl Runs {
         Ok(file)
     }
 
-    /// The commit that the result of work `id` differs from as it is judged and accepted; none
-    /// without a folder of its own, where a commit is read against the one before it.
-    pub(crate) async fn result_base(
-        &self,
-        id: Option<&WorkspaceId>,
-    ) -> Result<Option<String>, RunsError> {
-        Ok(match id {
-            Some(id) => Some(self.inner.workspaces.get(id).await?.base),
-            None => None,
-        })
-    }
-
     /// Each file of the attempt's commit with its counts and patch; nothing
-    /// for an attempt with no commit. A binary file counts no lines. In a folder
-    /// of its own, everything the work holds at that commit.
+    /// for an attempt with no commit. A binary file counts no lines.
     pub async fn diff(&self, attempt: &AttemptId) -> Result<Vec<FileDiff>, RunsError> {
         let attempt = self.inner.store.get(attempt).await?;
-        let Some(commit) = attempt.commit else {
+        let Some(commit) = attempt.commit.clone() else {
             return Ok(Vec::new());
         };
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
-        let base = self.result_base(attempt.workspace_id.as_ref()).await?;
-        let (read, commits): (&[&str], Vec<&str>) = match &base {
-            Some(base) => (&["diff"], vec![base, &commit]),
-            None => (&["show", "--format="], vec![&commit]),
-        };
-        let counts: &[&str] = &["--numstat", "-z", "--no-renames"];
+        let git = Git::at(&self.attempt_folder(&attempt).await?);
         let numstat = git
-            .run(&[read, counts, &commits].concat())
+            .run(&[
+                "show",
+                "--format=",
+                "--numstat",
+                "-z",
+                "--no-renames",
+                &commit,
+            ])
             .await
             .map_err(RunsError::Unavailable)?;
         let mut files = Vec::new();
@@ -104,14 +88,17 @@ impl Runs {
             else {
                 continue;
             };
-            let plain: &[&str] = &[
-                "--no-color",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-renames",
-            ];
             let patch = git
-                .run(&[read, plain, &commits, &["--", path]].concat())
+                .run(&[
+                    "show",
+                    "--format=",
+                    "--no-color",
+                    "--no-ext-diff",
+                    "--no-renames",
+                    &commit,
+                    "--",
+                    path,
+                ])
                 .await
                 .map_err(RunsError::Unavailable)?;
             let patch = String::from_utf8_lossy(&patch);

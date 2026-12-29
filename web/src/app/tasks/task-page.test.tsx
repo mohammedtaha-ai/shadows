@@ -3,12 +3,9 @@
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/error'
-import type { Person } from '@/api/person'
 import type { DesignElement } from '@/api/project-state'
 import { type Attempt, type AttemptBrief, type TaskRun, taskRunQuery } from '@/api/runs'
-import {
-  agentEntry, attemptChecksFixture, attemptFixture, planFixture, planTask, planUsageFixture, runningOperation, taskProgress, userEntry,
-} from '@/test/contract-fixtures'
+import { agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, userEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -20,12 +17,19 @@ afterEach(() => {
   app = null
 })
 
-const attempt = (extra: Partial<Attempt> = {}) => attemptFixture({ effort: 'high', ...extra })
+function attempt(extra: Partial<Attempt> = {}): Attempt {
+  return {
+    id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
+    operation_id: null, harness: 'claude-code', model: 'fake-large', effort: 'high',
+    state: 'running', started_at: '2026-11-08T10:00:00Z',
+    ended_at: null, commit: null, reason: null, report: null, addition: null,
+    origin: extra.addition == null ? 'start' : 'planner', ...extra,
+  }
+}
 
 function taskRun(extra: Partial<TaskRun> = {}): TaskRun {
   return {
-    task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_by: null, stands_over: null,
-    no_longer_holds: false, done_reason: null, latest: null, needs: [], set_aside: null,
+    task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_reason: null, latest: null, needs: [],
     start: { clash: [], allowed: true, code: null, reason: null },
     executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
     ...extra,
@@ -77,7 +81,6 @@ describe('the task page', () => {
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('passed', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test', './internal/service/...'], folder: '.',
       reported: 'not_run', reported_note: 'Shared build was busy', outcome: 'passed', matches: false,
-      proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
       exit_code: 0, head_before: 'abc123', head_after: 'abc123', output: '<b>PASS</b>',
       truncated: true, started_at: 'now', finished_at: 'later',
     }], { head: 'abc123' })
@@ -104,7 +107,6 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 3, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'failed',
-      proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
       output: 'T3 promises refresh_token in backend/auth/service.py; the code does not have it.',
       truncated: false, started_at: 'now', finished_at: 'later',
     }])
@@ -125,7 +127,6 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 2, id: 'contract', by_shadows: false, run: ['npm', 'run', 'contract'], reported: 'passed',
-      proved_nothing: false, checked_commit: 'same', basis: null, witness: null,
       matches: false, outcome: 'failed', truncated: false, started_at: 'now', finished_at: 'later',
     }])
     const a = (app = await startApp(PAGE, routes))
@@ -145,7 +146,7 @@ describe('the task page', () => {
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
     routes['GET /api/attempts/a1/checks'] = () => Response.json(attemptChecksFixture(finished ? 'passed' : 'waiting', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test'], reported: 'passed',
-      proved_nothing: finished ? false : null, checked_commit: finished ? 'same' : null, basis: null, witness: null, outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
+      outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
     }]))
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)
@@ -183,7 +184,6 @@ describe('the task page', () => {
     })))
     await until(() => a.button('Mark done') !== undefined)
     await click(a.button('Mark done'))
-    await click(a.button('Mark done'))
     await until(() => a.text().includes('Checks need a reason.'))
     const input = document.querySelector<HTMLTextAreaElement>('[aria-label="Completion reason"]')!
     typeInto(input, 'Accepted after manual review.')
@@ -200,7 +200,6 @@ describe('the task page', () => {
       throw new TypeError('network down')
     } })))
     await until(() => a.button('Mark done') !== undefined)
-    await click(a.button('Mark done'))
     const input = document.querySelector<HTMLTextAreaElement>('[aria-label="Completion reason"]')!
     typeInto(input, 'Reviewed')
     await click(a.button('Mark done'))
@@ -254,7 +253,7 @@ describe('the task page', () => {
     await until(() => a.button('Stop') !== undefined)
     expect(a.bodies).toContainEqual(expect.objectContaining({ harness: 'claude-code', model: 'fake-small', effort: 'low' }))
     expect(a.bodies.at(-1)).toEqual({ command_id: expect.any(String) })
-    expect(a.text()).toContain('Working')
+    expect(a.text()).toContain('Running')
   })
 
   it('keeps the saved choice through a lost save and renders the backend refusal on retry', async () => {
@@ -321,9 +320,9 @@ describe('the task page', () => {
     await until(() => a.text().includes('Stopped'))
     const source = a.sources.find(item => item.url.includes('/api/projects/p1/'))!
     await act(async () => source.caughtUp(0))
-    await click(a.button('Try again'))
+    await click(a.button('Start'))
     await act(async () => source.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a2' }))
-    await until(() => a.text().includes('Working') && a.button('Stop') !== undefined)
+    await until(() => a.text().includes('Running') && a.button('Stop') !== undefined)
     expect(a.text()).not.toContain('Stopped')
     await act(async () => { held.answer?.() })
   })
@@ -362,7 +361,7 @@ describe('the task page', () => {
     await click(a.button('Stop'))
     await until(() => dialog() != null)
     await click(action('Stop'))
-    await until(() => a.button('Try again') !== undefined)
+    await until(() => a.button('Start') !== undefined)
     expect(a.text()).toContain('Stopped')
     expect(a.calls.filter(c => c.endsWith('/stop'))).toHaveLength(1)
   })
@@ -402,7 +401,7 @@ describe('the task page', () => {
     current = taskRun({ latest: attempt({ state: 'stopped' }) })
     // No event and no focus: only the page's own read can see the cleaned folder.
     await until(() => a.button('Start without them') === undefined)
-    expect(a.button('Try again')?.disabled).toBe(false)
+    expect(a.button('Start')?.disabled).toBe(false)
     const before = reads
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3500)) })
     expect(reads).toBe(before)
@@ -417,8 +416,8 @@ describe('the task page', () => {
         return Response.json({ code: 'saved_clash', reason: 'Saved files clash: web/a' }, { status: 409 })
       },
     })))
-    await until(() => a.button('Try again')?.disabled === false)
-    await click(a.button('Try again'))
+    await until(() => a.button('Start')?.disabled === false)
+    await click(a.button('Start'))
     await until(() => a.button('Start without them') !== undefined)
     expect(a.text()).not.toContain('Saved files clash: web/a')
     current = taskRun({ latest: attempt({ state: 'stopped' }) })
@@ -438,8 +437,8 @@ describe('the task page', () => {
     })))
     await until(() => modelInput() !== null)
     expect(a.text().includes('The attempt is finishing and its files are being set aside.')).toBe(finishing)
-    // A running attempt offers Stop in place of Start, and a committed one waits for its judge: neither is still writing.
-    expect(a.text()).not.toContain(reason)
+    // A running attempt offers Stop in place of Start, so it has no reason line.
+    expect(a.text().includes(reason)).toBe(state === 'committed')
   })
 
   it('labels a restored save without promising another restore', async () => {
@@ -495,8 +494,6 @@ describe('the task page', () => {
     await openDiff(a)
     await until(() => a.text().includes('first file line'))
     expect(a.text()).not.toContain('second file line')
-    const counts = a.button('Show diff for web/b.ts')!.querySelectorAll('span[dir="ltr"]')
-    expect(Array.from(counts, count => count.textContent)).toEqual(expect.arrayContaining(['+1', '-0']))
     await click(a.button('Show diff for web/b.ts'))
     await until(() => a.text().includes('second file line'))
     expect(a.text()).not.toContain('first file line')
@@ -606,6 +603,25 @@ describe('the task page', () => {
     expect(a.text()).toContain('Done')
   })
 
+  it('a_result_waiting_for_its_author_says_so', async () => {
+    const a = (app = await startApp(PAGE, answers({
+      taskRun: taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true }),
+    })))
+    await until(() => a.text().includes('Result waits for its external author'))
+    expect(a.text()).toContain('It is judged when the agent that wrote this plan waits again.')
+  })
+
+  it('the_waiting_line_goes_when_the_stream_reports_the_acknowledgement', async () => {
+    let current = taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), author_waiting: true })
+    const a = (app = await startApp(PAGE, answers({ taskRun: () => Response.json(current) })))
+    await until(() => a.text().includes('Result waits for its external author'))
+    current = { ...current, author_waiting: false }
+    const source = a.sources.find(item => item.url.includes('/api/projects/p1/'))!
+    await act(async () => source.caughtUp(0))
+    await act(async () => source.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a1' }))
+    await until(() => !a.text().includes('Result waits for its external author'))
+  })
+
   it('a_task_stopped_on_the_cap_does_not_wait', async () => {
     let reads = 0
     const a = (app = await startApp(PAGE, answers({
@@ -614,12 +630,12 @@ describe('the task page', () => {
         return Response.json(taskRun({ latest: attempt({ state: 'committed', commit: 'abc123', addition: 'Finish the checks.' }) }))
       },
     })))
-    await until(() => a.text().includes('Back to you'))
+    await until(() => a.text().includes('Committed'))
     const before = reads
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 2500)) })
     expect(a.text()).not.toContain("Waiting for the Planner's judgment")
     expect(a.text()).toContain("Stopped after the Planner's third addition; back to you")
-    expect(a.button('Try again')?.disabled).toBe(false)
+    expect(a.button('Start')?.disabled).toBe(false)
     expect(reads).toBe(before)
   })
 
@@ -627,71 +643,8 @@ describe('the task page', () => {
     const a = (app = await startApp(PAGE, answers({
       taskRun: taskRun({ latest: attempt({ state: 'committed', commit: 'abc123' }), done: true }),
     })))
-    await until(() => a.text().includes('Done'))
+    await until(() => a.text().includes('Committed'))
     expect(a.text()).not.toContain("Waiting for the Planner's judgment")
-  })
-
-  const confirmation = (state: NonNullable<TaskRun['confirmation']>['state']) =>
-    ({ state, head: null, waiting_for: null, checked_commit: null })
-  it.each([
-    ['a commit nobody judged', { latest: attempt({ state: 'committed' }) }, 'Waits for review', 'تنتظر المراجعة'],
-    ['a commit whose check did not pass', { latest: attempt({ state: 'committed' }), confirmation: confirmation('not_passed') },
-      'A check did not pass', 'لم ينجح فحص'],
-    ['a task done over a check that did not pass',
-      { done: true, latest: attempt({ state: 'committed' }), confirmation: confirmation('not_passed') },
-      'Done, but a check did not pass', 'مكتملة، ولم ينجح فحص'],
-    ['a done task whose check failed in a later recheck',
-      { done: true, stands_over: 'passed', no_longer_holds: true, latest: attempt({ state: 'committed' }) },
-      'Done, but a check did not pass', 'مكتملة، ولم ينجح فحص'],
-    ['a task done over checks that proved nothing', { done: true, stands_over: 'proved_nothing', latest: attempt({ state: 'committed' }) },
-      'Done, not proved', 'مكتملة بلا إثبات'],
-    ['a task the person marked with no commit', { done: true, stands_over: 'no_commit' }, 'Done, not proved', 'مكتملة بلا إثبات'],
-    ['a task done over checks that proved only part', { done: true, stands_over: 'partly_proved', latest: attempt({ state: 'committed' }) },
-      'Done, partly proved', 'مكتملة، وثبت بعضها'],
-    ['a divided task whose own checks did not pass', { closing: { state: 'not_passed', checks: [] } },
-      'A check did not pass', 'لم ينجح فحص'],
-    ['an attempt a restart cut', { latest: attempt({ state: 'interrupted' }) }, 'Cut by a restart', 'قطعتها إعادة التشغيل'],
-  ] satisfies [string, Partial<TaskRun>, string, string][])('the_header_names_%s_once_in_each_language', async (_name, extra, english, arabic) => {
-    for (const [language, words] of [['en', english], ['ar', arabic]] as const) {
-      const person: Person = { name: null, aylul_calls_me: null, language, theme: 'system', updated_at: null }
-      const a = (app = await startApp(PAGE, answers({ taskRun: taskRun(extra), person }), person))
-      await until(() => a.container.querySelector('header h1') !== null)
-      const states = [...a.container.querySelectorAll('header [data-task-state]')]
-      expect(states.map(state => state.textContent)).toEqual([words])
-      // Only a task that is done, with nothing against it, wears the colour of success.
-      expect(states[0]?.className).not.toContain('success')
-      a.unmount()
-      app = null
-    }
-  })
-
-  it('the_header_tells_a_divided_task_by_its_parts', async () => {
-    const parts = [1_001_001, 1_001_002]
-    const a = (app = await startApp(PAGE, answers({
-      taskRun: taskRun({ needs: parts.map(task => ({ task, title: 'A part', done: false })) }),
-      progress: [taskProgress(1), taskProgress(parts[0]!, { state: 'running' }), taskProgress(parts[1]!)],
-    })))
-    const word = () => a.container.querySelector('header [data-task-state]')?.textContent
-    await until(() => word() === 'Working')
-  })
-
-  it('an_arabic_page_says_why_start_is_refused_in_arabic_before_cores_text', async () => {
-    const person: Person = { name: null, aylul_calls_me: null, language: 'ar', theme: 'system', updated_at: null }
-    const start = { clash: [], allowed: false, code: 'waiting', reason: 'the task waits for T2' }
-    const a = (app = await startApp(PAGE, answers({ taskRun: taskRun({ start }), person }), person))
-    await until(() => a.text().includes('the task waits for T2'))
-    expect(a.text()).toContain('هذه المهمة تنتظر مهمة أخرى قبلها.النص الأصلي: the task waits for T2')
-  })
-
-  it('attempts_that_could_not_be_read_do_not_look_like_none', async () => {
-    const a = (app = await startApp(PAGE, answers({
-      taskRun: taskRun({ latest: attempt({ state: 'failed' }) }),
-      attempts: () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'storage is unavailable' }, { status: 500 }),
-    })))
-    await until(() => a.button('Report') !== undefined)
-    await click(a.button('Report'))
-    await until(() => a.text().includes('The attempts could not be read.'))
-    expect(a.text()).not.toContain('No attempts yet')
   })
 
   it.each([
@@ -719,10 +672,7 @@ describe('the task page', () => {
     })))
     await until(() => a.button('Mark done') !== undefined)
     await click(a.button('Mark done'))
-    await click(a.button('Mark done'))
     await until(() => a.button('Mark not done') !== undefined)
-    // The button that was pressed is gone, and the keyboard is on the one that undoes it, once that can be pressed.
-    await until(() => document.activeElement === a.button('Mark not done') && !a.button('Mark not done')!.disabled)
     expect(a.bodies).toContainEqual(expect.objectContaining({ done: true }))
   })
 
@@ -936,12 +886,8 @@ describe('the task page delivery links', () => {
     await until(() => a.text().includes('db/users.sql'))
     expect(a.text()).not.toContain('web/login.tsx')
     const hrefs = [...a.container.querySelectorAll('a')].map((l) => [l.textContent, l.getAttribute('href')])
-    expect(hrefs).toContainEqual(['Database', '/projects/p1/workspace?view=map&part=pa'])
+    expect(hrefs).toContainEqual(['Database', '/projects/p1/galaxy?view=2d&in=part%3Apa&node=part%3Apa'])
     expect(hrefs).toContainEqual(['People sign in', '/projects/p1/workspace?view=roadmap&outcome=o1'])
     expect(a.text()).toContain('unmapped')
-    // The part stands beside its path, not glued to it, whichever way its own name reads.
-    const row = [...a.container.querySelectorAll('li')].find(item => item.textContent?.startsWith('db/users.sql'))
-    expect(row?.textContent).toBe('db/users.sql Database')
-    expect(row?.querySelector('a')?.className).not.toMatch(/\bm[se]-/)
   })
 })

@@ -32,10 +32,10 @@ pub use mockups::{
 mod map_proposals;
 mod map_rules;
 pub use map_proposals::{MapAction, MapProposal, MapPropose, ProposedPart, ProposedWaiver};
-pub use map_rules::{Finding, MapRefusal};
+pub use map_rules::{Finding, MapMisfit, MapRefusal};
 mod layout;
 pub use layout::{
-    LayoutException, LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText,
+    LayerName, LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText,
 };
 mod model;
 mod ops;
@@ -46,8 +46,6 @@ mod roadmap_proposals;
 pub use proposals::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use roadmap_proposals::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub mod stage;
-mod structure;
-pub use structure::{Misfit, ProjectStructure, StructureOption};
 mod store;
 pub use store::{Preparation, PreparedApproval, PreparedMockups};
 mod vision_items;
@@ -70,16 +68,14 @@ pub use model::{
 pub use model::{
     ContractHead, DecisionInput, DecisionRecord, DecisionState, DesignAnchor, DesignChange,
     DesignRevision, KindNeed, LayerNeed, MapNeeds, Outcome, OutcomeContent, OutcomeId, OutcomePage,
-    Part, PartContent, PartId, PartLayer, PartPage, PartWaiver, VisionContent, VisionField,
-    VisionItem, VisionView, WorkspaceView,
+    Part, PartContent, PartId, PartLayer, PartPage, VisionContent, VisionField, VisionItem,
+    VisionView, WorkspaceView,
 };
 
 #[derive(Clone)]
 pub struct Design {
     store: Arc<store::DesignStore>,
     operations: core_operations::Operations,
-    /// Hides every saved value in a decision before it is stored.
-    secrets: Arc<core_secrets::Secrets>,
 }
 pub use agreement::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
@@ -124,13 +120,11 @@ impl Design {
     pub fn new(
         storage: Arc<Storage>,
         operations: core_operations::Operations,
-        secrets: Arc<core_secrets::Secrets>,
         data_dir: std::path::PathBuf,
     ) -> Self {
         Self {
             store: Arc::new(store::DesignStore { storage, data_dir }),
             operations,
-            secrets,
         }
     }
 

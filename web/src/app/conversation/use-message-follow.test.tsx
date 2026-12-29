@@ -52,7 +52,6 @@ const bigBox = (): TurnBlock => {
 
 interface Setup { blocks?: TurnBlock[]; extras: () => TranscriptItem[]; history?: EntryHistoryView; onMissing?: (missing: boolean) => void }
 let push: ((extras: TranscriptItem[]) => void) | null = null
-let pushHistory: ((history: EntryHistoryView) => void) | null = null
 let seenDetached = false
 let jumpNow: (() => void) | null = null
 
@@ -65,14 +64,13 @@ function Probe({ setup }: { setup: Setup }) {
   const state = useTranscriptState('t1')
   useSyncExternalStore(state.subscribe, state.version)
   const [extras, setExtras] = useState(setup.extras)
-  const [history, setHistory] = useState(setup.history)
-  useEffect(() => { push = setExtras; pushHistory = setHistory }, [setExtras, setHistory])
+  useEffect(() => { push = setExtras }, [setExtras])
   const items = transcriptItems((setup.blocks ?? []).map((block) => block), extras, {
     isOpen: (block) => state.choice(boxKeys(block)) ?? block.live,
   })
   return <TranscriptWindow items={items} renderItem={(item) => (item.type === 'extra' ? item.node
     : item.type === 'turn-member' ? <span data-ordinals={item.ordinals.join(',')}>{item.key}</span> : <span>{item.key}</span>)}
-    history={history} threadId="t1" state={state} unavailable={setup.onMissing}
+    history={setup.history} threadId="t1" state={state} unavailable={setup.onMissing}
     overlay={({ detached, jump }) => <Detached detached={detached} jump={jump} />} />
 }
 
@@ -108,7 +106,6 @@ afterEach(() => {
   rootNode = null
   host = null
   push = null
-  pushHistory = null
   restore.splice(0).forEach((undo) => undo())
   vi.unstubAllGlobals()
 })
@@ -180,89 +177,6 @@ describe('useMessageFollow', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) })
     expect(seek).toHaveBeenCalledTimes(1)
     expect(onMissing).toHaveBeenLastCalledWith(true)
-  })
-
-  describe('a link to a permission request', () => {
-    const asked = (id: string, ordinal: number) => ({ id: `e${ordinal}`, ordinal, kind: 'PermissionAsked', card: { request_id: id } })
-    const said = (ordinal: number) => ({ id: `e${ordinal}`, ordinal, kind: 'UserMessage', card: null })
-    const card = (id: string, ordinal: number, key = `asked-${id}`): TranscriptItem => ({ key, type: 'extra', ordinals: [ordinal],
-      node: <div id={`entry-${ordinal}`}><section tabIndex={-1} data-permission-request={id}>{id}</section></div> })
-    const read = (data: unknown[] | undefined, more: Partial<EntryHistoryView> = {}) =>
-      ({ data, hasOlder: false, hasNewer: false, loadingOlder: false, ...more }) as unknown as EntryHistoryView
-    const holder = () => document.activeElement?.getAttribute('data-permission-request') ?? null
-    // Far under the 5 s after which a command that never settles is dropped.
-    const soon = (check: () => void) => vi.waitFor(check, { timeout: 1500 })
-
-    it.each([
-      ['alone in a thread that fits its view', 0],
-      ['above more than one view of messages', 35],
-    ])('puts the keyboard on the request %s', async (_, after) => {
-      layout()
-      await show({ extras: () => [card('r1', 1), ...list(after)], history: read([asked('r1', 1)]) }, '#permission-r1')
-      await soon(() => expect(holder()).toBe('r1'))
-    })
-
-    it('does not wait for a scroll that never settles, as in a list with nothing to scroll', async () => {
-      layout()
-      // The list settles a scroll frame by frame; with none, its command stays open.
-      vi.stubGlobal('requestAnimationFrame', () => 0)
-      await show({ extras: () => [card('r1', 1)], history: read([asked('r1', 1)]) }, '#permission-r1')
-      expect(holder()).toBe('r1')
-    })
-
-    it('chooses the request it names among several', async () => {
-      layout()
-      await show({ extras: () => [card('r1', 1), ...list(40), card('r2', 2)], history: read([asked('r1', 1), asked('r2', 2)]) }, '#permission-r2')
-      await soon(() => {
-        // This list does scroll, which a browser reports and happy-dom does not.
-        act(() => { scroller().dispatchEvent(new Event('scroll')) })
-        expect(holder()).toBe('r2')
-      })
-    })
-
-    it('keeps the keyboard on a request whose row is drawn anew, until the person acts', async () => {
-      layout()
-      await show({ extras: () => [card('r1', 1)], history: read([asked('r1', 1)]) }, '#permission-r1')
-      await soon(() => expect(holder()).toBe('r1'))
-      await act(async () => push?.([card('r1', 1, 'in-a-turn')]))
-      await soon(() => expect(holder()).toBe('r1'))
-      window.dispatchEvent(new Event('pointerdown'))
-      await act(async () => push?.([card('r1', 1, 'in-another')]))
-      expect(holder()).toBeNull()
-    })
-
-    it.each(['keydown', 'pointerdown', 'wheel'])('leaves the keyboard alone after a %s while the thread loads', async (name) => {
-      layout()
-      await show({ extras: () => [], history: read(undefined) }, '#permission-r1')
-      window.dispatchEvent(new Event(name))
-      await act(async () => { push?.([card('r1', 1)]); pushHistory?.(read([asked('r1', 1)])) })
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
-      expect(host!.querySelector('[data-permission-request]')).not.toBeNull()
-      expect(holder()).toBeNull()
-    })
-
-    it('looks behind the first range, and lands once the request is read', async () => {
-      layout()
-      const loadOlder = vi.fn(async () => {
-        await Promise.resolve()
-        push?.([card('r1', 1), ...list(5)])
-        pushHistory?.(read([asked('r1', 1), said(9)], { hasOlder: true, loadOlder }))
-      })
-      await show({ extras: () => list(5), history: read([said(9)], { hasOlder: true, loadOlder }) }, '#permission-r1')
-      await soon(() => expect(holder()).toBe('r1'))
-      expect(loadOlder).toHaveBeenCalledTimes(1)
-    })
-
-    it('gives up after a few ranges and says the request is not there', async () => {
-      layout()
-      const onMissing = vi.fn()
-      let first = 90
-      const loadOlder = vi.fn(async () => { await Promise.resolve(); first -= 10; pushHistory?.(read([said(first)], { hasOlder: true, loadOlder })) })
-      await show({ extras: () => list(5), history: read([said(first)], { hasOlder: true, loadOlder }), onMissing }, '#permission-gone')
-      await soon(() => expect(onMissing).toHaveBeenLastCalledWith(true))
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
-      expect(loadOlder).toHaveBeenCalledTimes(4)
-    })
   })
 
   describe('a return to the live end', () => {

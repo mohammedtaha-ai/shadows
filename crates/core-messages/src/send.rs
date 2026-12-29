@@ -23,7 +23,6 @@ impl Messages {
                 "group": group, "text": text,
             }),
         );
-        let person = self.person_name().await?;
         let message = self
             .storage
             .write_txn_as(move |conn| {
@@ -34,7 +33,7 @@ impl Messages {
                         return Store::message(conn, &group, &id).await;
                     }
                     let members = Store::group(conn, &group).await?.members;
-                    let to = Self::addresses(&text, &members, None, person.as_deref());
+                    let to = Self::addresses(&text, &members, None);
                     let draft = Draft {
                         speaker: Speaker::Person,
                         to,

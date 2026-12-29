@@ -33,17 +33,6 @@ const PROMPT: &str = "a prompt that must never reach a log 7f3a";
 
 #[tokio::test]
 async fn debug_mode_writes_a_run_to_a_file_under_the_data_dir() {
-    // This test checks the default --debug filter. A caller's RUST_LOG takes
-    // precedence in production. Keep the parent process and runtime untouched.
-    // This binary intentionally owns exactly one test.
-    if std::env::var_os("RUST_LOG").is_some() {
-        let status = std::process::Command::new(std::env::current_exe().unwrap())
-            .env_remove("RUST_LOG")
-            .status()
-            .expect("start the debug log test with its default filter");
-        assert!(status.success(), "isolated debug log test failed: {status}");
-        return;
-    }
     let tmp = tempfile::tempdir().unwrap();
     let log = shadows::tracing::init(false, Some(tmp.path()))
         .unwrap()

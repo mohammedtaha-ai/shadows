@@ -1,3 +1,4 @@
+import {text as say} from '../../platform/language.ts';
 import React from 'react';
 import type {ComposerView} from '../../platform/companion-state.ts';
 import {sendFromCompanion,openMainFromCompanion} from '../../platform/companion';
@@ -35,25 +36,25 @@ export function CompanionComposer({view,busy,onClose}:Props):React.JSX.Element|n
  };
  if(!view.open)return null;
  const unavailable=!view.scope||!view.context||error==='companion_agent_unavailable';
- return <section className="aylul-composer" aria-label="Message AYLUL directly" onKeyDown={event=>{
+ return <section className="aylul-composer" aria-label={say('message.region')} onKeyDown={event=>{
   const action=submitKey({key:event.key,shiftKey:event.shiftKey,isComposing:event.nativeEvent.isComposing});
   if(action==='close'){event.preventDefault();onClose();}
  }}>
-  {unavailable?<button type="button" className="aylul-choose-agent" onClick={navigate}>Choose an agent</button>:<>
+  {unavailable?<button type="button" className="aylul-choose-agent" onClick={navigate}>{say('message.choose')}</button>:<>
    <div className="aylul-compose-row">
-    <textarea ref={input} aria-label="Message AYLUL" dir="auto" placeholder="Ask AYLUL…" rows={1} value={text} readOnly={sending||retry} onChange={event=>{
+    <textarea ref={input} aria-label={say('message.label')} dir="auto" placeholder={say('message.hint')} rows={1} value={text} readOnly={sending||retry} onChange={event=>{
      setText(event.target.value);drafts.current.write(view.scope!,event.target.value);
     }} onKeyDown={event=>{
      if(submitKey({key:event.key,shiftKey:event.shiftKey,isComposing:event.nativeEvent.isComposing})==='send'){
       event.preventDefault();void send();
      }
     }}/>
-    <button type="button" className="aylul-send" aria-label={retry?'Retry message':'Send message'} disabled={sending||!text.trim()||busy&&!retry} onClick={()=>void send()}>
+    <button type="button" className="aylul-send" aria-label={retry?say('message.retry'):say('message.send')} disabled={sending||!text.trim()||busy&&!retry} onClick={()=>void send()}>
      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
     </button>
    </div>
-   <div className="aylul-composer-meta"><span className="aylul-agent" title={view.agent??''}>{view.agent}</span><span role="status" aria-label="Message status">{error?errorMessage(error):sending?'Sending…':busy?'AYLUL is answering.':''}</span>
-    {['companion_send_setup','companion_thread_invalid','companion_core_unavailable','companion_send_settings'].includes(error)&&<button type="button" onClick={navigate}>Open settings</button>}
+   <div className="aylul-composer-meta"><span className="aylul-agent" title={view.agent??''}>{view.agent}</span><span role="status" aria-label={say('message.status')}>{error?errorMessage(error):sending?say('message.sending'):busy?say('message.answering'):''}</span>
+    {['companion_send_setup','companion_thread_invalid','companion_core_unavailable','companion_send_settings'].includes(error)&&<button type="button" onClick={navigate}>{say('message.settings')}</button>}
    </div>
   </>}
  </section>;

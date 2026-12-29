@@ -39,6 +39,11 @@ impl Connection {
             .block_task()
             .await;
         let delta = active.finish();
+        // Shadows' own engine says what a turn used that failed on the way.
+        let spent = response.as_ref().err().and_then(|error| {
+            let usage = error.data.as_ref()?.get("usage")?;
+            serde_json::from_value::<TurnUsage>(usage.clone()).ok()
+        });
         let response = response.map_err(AcpError::from_rpc);
         {
             let _guard = self.permissions.settlement.lock().await;
@@ -49,7 +54,17 @@ impl Connection {
             };
             self.permissions.refuse_session(session, reason);
         }
-        let r = response?;
+        let r = match (response, spent) {
+            (Ok(answered), _) => answered,
+            (Err(AcpError::Rpc(reason)), Some(mut usage)) => {
+                usage.cost = delta;
+                return Ok(PromptResult {
+                    end: TurnEnd::Refused(reason),
+                    usage: Some(usage),
+                });
+            }
+            (Err(error), _) => return Err(error),
+        };
         let usage = r
             .usage
             .and_then(|u| serde_json::to_value(u).ok())

@@ -1,27 +1,22 @@
+import { tr } from '@/i18n'
 import type { AuthAction, AuthView } from '@/desktop'
-import { accountMessages } from './account-messages'
 
-type AccountKey = keyof typeof accountMessages.en
-type Translate = (key: AccountKey) => string
 type AccountAction = { action: AuthAction | 'cancel'; label: string; confirm?: string; danger?: boolean }
 
-const english: Translate = key => accountMessages.en[key]
-
-/** Builds the account text through `t`; without one it is English. */
-export function accountView(auth: AuthView | null, busy: boolean, loggingIn: boolean, t: Translate = english): { message: string; actions: AccountAction[] } {
-  if (busy && loggingIn) return { message: t('finishSignIn'), actions: [{ action: 'cancel', label: t('cancelSignIn') }] }
-  const check: AccountAction = { action: 'status', label: t('checkAgain') }
-  if (!auth) return { message: busy ? t('checking') : t('notVerified'), actions: [check] }
-  const login: AccountAction = { action: auth.hasEnrollment ? 'login' : 'enroll', label: t('signIn') }
+export function accountView(auth: AuthView | null, busy: boolean, loggingIn: boolean): { message: string; actions: AccountAction[] } {
+  if (busy && loggingIn) return { message: tr('settings.finishSigningInInYourBrowser'), actions: [{ action: 'cancel', label: tr('settings.cancelSignIn') }] }
+  const check: AccountAction = { action: 'status', label: tr('settings.checkAgain') }
+  if (!auth) return { message: busy ? tr('settings.checkingYourAccount') : tr('settings.yourSessionCouldNotBeVerified'), actions: [check] }
+  const login: AccountAction = { action: auth.hasEnrollment ? 'login' : 'enroll', label: tr('settings.signIn2') }
   switch (auth.state) {
-    case 'signed_out': return { message: t('signedOut'), actions: [login] }
-    case 'signed_in': return { message: t('signedIn'), actions: [
-      { action: 'logout', label: t('signOut') },
-      { action: 'logout_all', label: t('signOutAll'), confirm: t('signOutAllConfirm') },
-      { action: 'revoke_device', label: t('revokeDevice'), confirm: t('revokeDeviceConfirm'), danger: true },
+    case 'signed_out': return { message: tr('settings.youAreNotSignedInEverythingWorks'), actions: [login] }
+    case 'signed_in': return { message: tr('settings.signedIn'), actions: [
+      { action: 'logout', label: tr('settings.signOut') },
+      { action: 'logout_all', label: tr('settings.signOutAllSessions'), confirm: tr('settings.signOutAllBackendSessionsForThis') },
+      { action: 'revoke_device', label: tr('settings.revokeThisDevice'), confirm: tr('settings.revokeThisDeviceRegistrationAndItsSessions'), danger: true },
     ] }
-    case 'unavailable': return { message: t('unavailable'), actions: [check] }
-    case 'verification_refused': return { message: t('notVerified'), actions: [{ ...login, label: t('signInAgain') }, check] }
-    case 'device_revoked': return { message: t('deviceRevoked'), actions: [{ action: 'enroll', label: t('registerAgain') }] }
+    case 'unavailable': return { message: tr('settings.theAccountServerIsUnavailableYourDevice'), actions: [check] }
+    case 'verification_refused': return { message: tr('settings.yourSessionCouldNotBeVerified'), actions: [{ ...login, label: tr('settings.signInAgain') }, check] }
+    case 'device_revoked': return { message: tr('settings.thisDeviceWasRevoked'), actions: [{ action: 'enroll', label: tr('settings.registerThisDeviceAgain') }] }
   }
 }

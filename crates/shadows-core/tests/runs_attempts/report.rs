@@ -56,7 +56,6 @@ async fn report_needs_each_check() {
                 &sha,
                 "Built.".into(),
                 serde_json::from_value(checks).unwrap(),
-                Some(vec![]),
             )
             .await
             .unwrap_err();
@@ -85,7 +84,6 @@ async fn report_records_reported_checks() {
                 {"id":"c1","outcome":"passed","note":"git available"}
             ]))
             .unwrap(),
-            Some(vec![]),
         )
         .await
         .unwrap();

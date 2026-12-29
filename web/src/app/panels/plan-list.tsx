@@ -1,25 +1,22 @@
+import { tr } from '@/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Layers } from 'lucide-react'
 import { plansQuery } from '@/api/workflows'
-import { useStateLabel } from '@/app/workflows/plan-state'
+import { stateLabel } from '@/app/workflows/plan-state'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { useMessages } from '@/i18n'
-import { ReadLine } from '../read-line'
-import { conversationMessages } from '../conversation/conversation-messages'
+import { ErrorLine } from '../error-line'
 import type { SideShown } from './plan-side-panel'
 
 export function PlanList({ projectId, onOpenPlan }: {
   projectId: string
   onOpenPlan: (shown: SideShown) => void
 }) {
-  const t = useMessages(conversationMessages)
-  const stateLabel = useStateLabel()
   const plans = useQuery(plansQuery(projectId))
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={t('projectPlans')}>
-      <ReadLine read={plans} narrow />
-      {plans.data === undefined && plans.isPending && <SkeletonContent label={t('readingPlans')} layout="detail" />}
-      {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">{t('noPlans')}</p>}
+    <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={tr('panels.projectPlans')}>
+            {plans.isError && <ErrorLine error={plans.error} />}
+      {plans.data === undefined && plans.isPending && <SkeletonContent label={tr('panels.readingPlans')} layout="detail" />}
+      {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">{tr('panels.noPlansYet')}</p>}
       {plans.data?.map(plan => (
         <button key={plan.id} type="button" aria-label={plan.title}
           onClick={() => onOpenPlan({ workflowId: plan.id, taskNumber: null })}
@@ -32,7 +29,7 @@ export function PlanList({ projectId, onOpenPlan }: {
             <bdi className="block truncate text-sm font-medium">{plan.title}</bdi>
             <span className="text-xs text-muted-foreground">{stateLabel(plan)}</span>
           </span>
-          <ChevronRight className="rtl:-scale-x-100 size-4 text-faint-foreground" aria-hidden />
+          <ChevronRight className="size-4 text-faint-foreground" aria-hidden />
         </button>
       ))}
     </section>

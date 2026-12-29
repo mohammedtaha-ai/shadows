@@ -20,7 +20,6 @@ pub use multiplex::{StreamItem, StreamLease, StreamPayload};
 mod store;
 mod subscription;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use tokio::sync::broadcast;
@@ -82,44 +81,6 @@ impl Events {
         }
     }
 
-    /// The newest event there is.
-    pub fn newest(&self) -> EventCursor {
-        EventCursor(*self.storage.watch_committed().borrow())
-    }
-
-    /// When each named project last had an event of one of `kinds`, by its id; one that never
-    /// had is left out.
-    pub async fn last_of(
-        &self,
-        projects: &[&ProjectId],
-        kinds: &[&str],
-    ) -> Result<HashMap<String, String>, core_db::StorageError> {
-        self.store.last_of(projects, kinds).await
-    }
-
-    /// What events of `kind` carry that were recorded in one of `operations`, or in `thread`
-    /// while no turn was known to run: the oldest first.
-    pub async fn recorded_in(
-        &self,
-        thread: &ThreadId,
-        operations: &[String],
-        kind: &str,
-    ) -> Result<Vec<String>, core_db::StorageError> {
-        self.store.recorded_in(thread, operations, kind).await
-    }
-
-    /// What was recorded of a project after the first cursor and up to the second, of `kinds`
-    /// alone: the newest first, at most `limit`.
-    pub async fn recorded(
-        &self,
-        project: &ProjectId,
-        between: (EventCursor, EventCursor),
-        kinds: &[&str],
-        limit: i64,
-    ) -> Result<Vec<StoredEvent>, core_db::StorageError> {
-        self.store.recorded(project, between, kinds, limit).await
-    }
-
     /// A project notification tail projected by its owners in one read snapshot.
     #[cfg(feature = "test-support")]
     pub async fn read_project_events_after(
@@ -145,15 +106,16 @@ impl Events {
             self.store.clone(),
             self.harness.clone(),
             Some(self.turns.clone()),
-            subscription::Live::capture(self.storage.watch_committed(), || {
-                Some(subscription::ThreadLive {
+            subscription::Live {
+                committed: self.storage.watch_committed(),
+                thread: Some(subscription::ThreadLive {
                     bus: self.turns.subscribe_live(),
                     options: self.harness.watch_options(),
                     commands: self.harness.watch_commands(),
                     signals: self.ui.subscribe(),
                     tasks: self.harness.watch_tasks(),
-                })
-            }),
+                }),
+            },
         )
     }
 
@@ -171,7 +133,10 @@ impl Events {
             self.store.clone(),
             self.harness.clone(),
             None,
-            subscription::Live::capture(self.storage.watch_committed(), || None),
+            subscription::Live {
+                committed: self.storage.watch_committed(),
+                thread: None,
+            },
         ))
     }
 }

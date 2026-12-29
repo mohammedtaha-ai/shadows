@@ -1,24 +1,29 @@
+import { tr } from '@/i18n'
 import {createRoot} from 'react-dom/client'
 import type {ReactNode} from 'react'
 import {setDaemonOrigin} from '../api/daemon-origin'
-import {connectionBridge,openExternal} from './native'
-import {connectionProblem,waitForReady,type ConnectionView} from './runtime'
+import {Button} from '../components/ui/button'
+import {connectionBridge,openExternal,restartConnection} from './native'
+import {connectionProblem,restartCost,waitForReady,type ConnectionView} from './runtime'
+
+/** The running Core is older than the program on disk: nothing else is wrong. */
+const updated=(view:ConnectionView)=>view.error==='core_updated'
 
 export async function prepareDesktop(connectionSettings:ReactNode):Promise<void>{
   const element=document.getElementById('root')
   if(!element)throw new Error('missing_root')
-  const arabic = document.documentElement.lang === 'ar'
-  const starting = arabic ? 'جارٍ تشغيل النواة المحلية…' : 'Starting local Core…'
-  const configure = arabic ? 'يستخدم Shadows أدوات Claude Code وCodex الموجودة على جهازك. هذه هي البرامج التي وجدها.' : 'It plans and builds with the Claude Code and Codex already on this computer. These are the programs it found.'
   const root=createRoot(element)
   const render=(view:ConnectionView)=>root.render(<main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 p-8">
     <header className="space-y-2">
       <img src="./favicon.svg" alt="" className="size-11"/>
-      <h1 className="text-2xl font-semibold tracking-tight">{arabic ? (view.state==='starting'?'جارٍ تشغيل Shadows':view.state==='failed'?'تعذّر تشغيل Shadows':'مرحبًا بك في Shadows') : view.state==='starting'?'Starting Shadows':view.state==='failed'?'Shadows did not start':'Welcome to Shadows'}</h1>
-      <p role="status" className="text-sm text-muted-foreground">{view.state==='starting'?starting:
-        view.error?connectionProblem(view.error):configure}</p>
+      <h1 className="text-2xl font-semibold tracking-tight">{view.state==='starting'?tr('desktop.startingShadows'):updated(view)?tr('desktop.aNewVersionIsReady'):view.state==='failed'?tr('desktop.shadowsDidNotStart'):tr('desktop.welcomeToShadows')}</h1>
+      <p role="status" className="text-sm text-muted-foreground">{view.state==='starting'?tr('desktop.oneMomentItsLocalProgramIsStarting'):
+        view.error?connectionProblem(view.error):tr('desktop.itPlansAndBuildsWithTheClaude')}</p>
+      {view.detail&&<p dir="ltr" className="break-words font-mono text-xs text-muted-foreground">{view.detail}</p>}
+      {updated(view)&&<p className="text-sm text-muted-foreground">{restartCost(view.working)}</p>}
     </header>
-    {view.state!=='starting'&&connectionSettings}
+    {updated(view)?<div><Button type="button" onClick={()=>{void restartConnection().catch(()=>{})}}>{tr('desktop.restartShadows')}</Button></div>
+      :view.state!=='starting'&&connectionSettings}
   </main>)
   try{
     const ready=await waitForReady(connectionBridge,render)
@@ -32,7 +37,8 @@ export async function watchConnection(configurationId:string|null):Promise<()=>v
   const accept=(view:ConnectionView)=>{
     if(view.revision<=revision)return
     revision=view.revision
-    if(view.configurationId!==configurationId){
+    // An updated Core is restarted from the start page, which a new load of this one shows.
+    if(view.configurationId!==configurationId||updated(view)){
       window.location.hash='/?settings=core';window.location.reload()
     }
   }

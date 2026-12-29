@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // Environment values are write-only; only their names can be shown again.
 
@@ -7,25 +8,21 @@ import { agentEnvQuery, removeAgentEnv, setAgentEnv, type EnvEntry } from '@/api
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { ReadLine } from '../read-line'
-import { agentsMessages } from './messages'
 
 export function AgentEnv({ slug }: { slug: string }) {
   const saved = useQuery(agentEnvQuery(slug))
-  const t = useMessages(agentsMessages)
 
   return (
     <section className="space-y-3">
       <div className="space-y-1">
-        <h2 className="text-sm font-medium">{t('envTitle')}</h2>
+        <h2 className="text-sm font-medium">{tr('agents.environmentVariables')}</h2>
         <p className="text-xs text-muted-foreground">
-          {t('envHint')}
+          {tr('agents.valuesAreEncryptedAndNeverShownAgain')}
         </p>
       </div>
-      {saved.isPending && <SkeletonContent label={t('envLoading')} />}
-      <ReadLine read={saved} />
+      {saved.isPending && <SkeletonContent label={tr('agents.loadingEnvironmentVariables')} />}
+      {saved.error !== null && <ErrorLine error={saved.error} />}
       {saved.data !== undefined && <>
         <ul className="space-y-3">
           {saved.data.map((entry) => <EnvRow key={entry.name} entry={entry} slug={slug} />)}
@@ -38,7 +35,6 @@ export function AgentEnv({ slug }: { slug: string }) {
 
 function EnvRow({ entry, slug }: { entry: EnvEntry; slug: string }) {
   const [replacing, setReplacing] = useState(false)
-  const t = useMessages(agentsMessages)
   const queryClient = useQueryClient()
   const commandId = useRef<string | null>(null)
   const remove = useMutation({
@@ -54,12 +50,12 @@ function EnvRow({ entry, slug }: { entry: EnvEntry; slug: string }) {
   return (
     <li className="space-y-2 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <Ltr><code className="font-medium">{entry.name}</code></Ltr>
-        <time className="text-muted-foreground" dateTime={entry.updated_at} dir="ltr">{entry.updated_at}</time>
-        <Button size="sm" variant="outline" aria-label={t('replaceEnv', { name: entry.name })}
-          disabled={remove.isPending || replacing} onClick={() => setReplacing(true)}>{t('replace')}</Button>
-        <Button size="sm" variant="outline" aria-label={t('removeEnv', { name: entry.name })}
-          disabled={remove.isPending || replacing} onClick={() => remove.mutate()}>{t('remove')}</Button>
+        <code className="font-medium">{entry.name}</code>
+        <time className="text-muted-foreground" dateTime={entry.updated_at}>{entry.updated_at}</time>
+        <Button size="sm" variant="outline" aria-label={tr('agents.replace2', { entry: entry.name })}
+          disabled={remove.isPending || replacing} onClick={() => setReplacing(true)}>{tr('agents.replace')}</Button>
+        <Button size="sm" variant="outline" aria-label={tr('agents.remove2', { entry: entry.name })}
+          disabled={remove.isPending || replacing} onClick={() => remove.mutate()}>{tr('agents.remove')}</Button>
       </div>
       {remove.error !== null && <ErrorLine error={remove.error} />}
       {replacing && <EnvEditor slug={slug} name={entry.name} onDone={() => setReplacing(false)} />}
@@ -68,7 +64,6 @@ function EnvRow({ entry, slug }: { entry: EnvEntry; slug: string }) {
 }
 
 function EnvEditor({ slug, name, onDone }: { slug: string; name?: string; onDone?: () => void }) {
-  const t = useMessages(agentsMessages)
   const [draftName, setDraftName] = useState('')
   const [value, setValue] = useState('')
   const pending = useRef<Attempt | null>(null)
@@ -95,17 +90,17 @@ function EnvEditor({ slug, name, onDone }: { slug: string; name?: string; onDone
   return (
     <form onSubmit={submit} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        {name === undefined && <Input aria-label={t('envNameLabel')} value={draftName} dir="ltr"
+        {name === undefined && <Input aria-label={tr('agents.environmentName')} value={draftName}
           placeholder="NAME" autoComplete="off" disabled={save.isPending}
           onChange={(e) => setDraftName(e.target.value.toUpperCase())} className="w-44" />}
-        <Input aria-label={name === undefined ? t('envValueLabel') : t('envReplaceValue', { name })}
-          type="password" autoComplete="new-password" value={value} disabled={save.isPending} dir="ltr"
+        <Input aria-label={name === undefined ? tr('agents.environmentValue') : tr('agents.replaceValueFor', { name })}
+          type="password" autoComplete="new-password" value={value} disabled={save.isPending}
           onChange={(e) => setValue(e.target.value)} className="w-56" />
         <Button type="submit" size="sm" disabled={value === '' || (name ?? draftName) === '' || save.isPending}>
-          {name === undefined ? t('envAdd') : t('envSave', { name })}
+          {name === undefined ? tr('agents.addVariable') : tr('agents.save', { name })}
         </Button>
         {name !== undefined && <Button type="button" size="sm" variant="outline" disabled={save.isPending}
-          onClick={onDone}>{t('cancel')}</Button>}
+          onClick={onDone}>{tr('agents.cancel')}</Button>}
       </div>
       {save.error !== null && <ErrorLine error={save.error} />}
     </form>

@@ -6,11 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { expect, vi } from 'vitest'
-import { savePersonAnswer, type Person } from '@/api/person'
 import { BUILT_FOR } from '@/api/protocols.generated'
 import { entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
-import { reading, recently } from '@/test/standing-fixtures'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -61,13 +59,6 @@ function buttonsNamed(name: string): HTMLButtonElement[] {
   )
 }
 
-/** The first button named `name` inside the open dialog. The page behind keeps its own
- * buttons in the document, and may load them after the dialog, so a name both have is
- * asked for here. */
-export function dialogButton(name: string): HTMLButtonElement | undefined {
-  return buttonsNamed(name).find((b) => b.closest('[role="dialog"]') !== null)
-}
-
 /** The open menu's item that reads `name`, or starts with it (an item may
  * carry a note after its name, such as "coming"). */
 export function menuItem(name: string): HTMLElement | undefined {
@@ -87,16 +78,6 @@ export async function choose(app: TestApp, trigger: string, item: string): Promi
   act(() => menuItem(item)?.click())
 }
 
-/** Opens Settings the way a person does, from the menu at the sidebar's foot.
- * Answers that menu's button, which takes the focus back. */
-export async function openSettings(app: TestApp): Promise<HTMLButtonElement> {
-  const trigger = app.button('Account menu')
-  if (trigger === undefined) throw new Error('the sidebar has no account menu')
-  act(() => trigger.focus())
-  await choose(app, 'Account menu', 'Settings')
-  return trigger
-}
-
 /** The version answer of a Core built with this web: every protocol at the number the web
  * was built for. A test that gives `GET /api/version` itself runs against another Core. */
 const matchingCore = {
@@ -105,14 +86,10 @@ const matchingCore = {
   protocols: Object.fromEntries(Object.entries(BUILT_FOR).map(([name, version]) => [name, [version]])),
 }
 
-/** What every page asks, answered so unless a test answers it itself: a matching Core, where nothing waits and nothing came. */
-const unless: Record<string, Answer> = { 'GET /api/version': matchingCore, 'GET /api/standing': reading(), 'GET /api/recent': recently() }
-
 /** Starts the app's real router at `url`, with each `METHOD /path` in
- * `answers` answered as given, those in `unless` as they stand there unless given,
- * and any other request answered 404. With `person`, the app follows that person's
- * language as the real one does; without, it speaks English. */
-export async function startApp(url: string, answers: Record<string, Answer>, person?: Person): Promise<TestApp> {
+ * `answers` answered as given, `GET /api/version` as a matching Core unless given,
+ * and any other request answered 404. */
+export async function startApp(url: string, answers: Record<string, Answer>): Promise<TestApp> {
   const calls: string[] = []
   const urls: string[] = []
   const bodies: unknown[] = []
@@ -134,7 +111,7 @@ export async function startApp(url: string, answers: Record<string, Answer>, per
     const text = await request.clone().text()
     if (text !== '') bodies.push(JSON.parse(text))
     // A `null` answer is a JSON body, so only an absent key falls back.
-    const answer = key in answers ? answers[key] : unless[key]
+    const answer = key in answers ? answers[key] : key === 'GET /api/version' ? matchingCore : undefined
     if (answer === undefined) {
       return await entryReadFallback(request, answers) ?? new Response('no such route in this test', { status: 404 })
     }
@@ -149,6 +126,8 @@ export async function startApp(url: string, answers: Record<string, Answer>, per
   const unmount = () => {
     act(() => root.unmount())
     container.remove()
+    // What one test left unsent is not the next one's.
+    for (const key of Object.keys(localStorage)) if (key.startsWith('shadows.unsent.')) localStorage.removeItem(key)
     vi.unstubAllGlobals()
     vi.resetModules()
   }
@@ -160,14 +139,10 @@ export async function startApp(url: string, answers: Record<string, Answer>, per
     MotionGlobalConfig.skipAnimations = true
     const { router } = await import('@/router')
     const { RouterProvider } = await import('@tanstack/react-router')
-    const { I18nProvider } = await import('@/i18n')
-    if (person !== undefined) await savePersonAnswer(queryClient, person)
     await act(async () => {
       root.render(
         <QueryClientProvider client={queryClient}>
-          {person === undefined
-            ? <RouterProvider router={router} />
-            : <I18nProvider><RouterProvider router={router} /></I18nProvider>}
+          <RouterProvider router={router} />
         </QueryClientProvider>,
       )
     })

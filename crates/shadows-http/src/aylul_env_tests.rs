@@ -258,7 +258,6 @@ async fn agent_world(configured: bool, key: bool) -> World {
                         })
                         .collect(),
                 },
-                None,
             )
             .await
             .unwrap();
@@ -271,6 +270,7 @@ async fn agent_world(configured: bool, key: bool) -> World {
                     description: None,
                     instructions: None,
                     outfit: None,
+                    engine: None,
                     name: "AYLUL".into(),
                     provider: "test-2".into(),
                     default_model: "fake-large".into(),

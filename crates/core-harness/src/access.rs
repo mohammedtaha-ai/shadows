@@ -180,7 +180,22 @@ impl super::Harness {
 }
 
 impl Harness {
-    /// The session a turn runs on, under the account its CLI is signed in to now.
+    /// The session a turn on `model` runs on: `model`'s provider, or the account the CLI is
+    /// signed in to now.
+    pub async fn open_for_model(
+        &self,
+        thread: &ThreadId,
+        harness: &str,
+        model: &str,
+        has_images: bool,
+    ) -> Result<OpenSession, HarnessError> {
+        let usual = self.sessions.open_for_turn(thread, has_images);
+        self.sessions
+            .reach(thread, harness, model, has_images, usual)
+            .await
+    }
+
+    /// The thread's session, under the account its CLI is signed in to now.
     pub async fn open_for_images(
         &self,
         thread: &ThreadId,

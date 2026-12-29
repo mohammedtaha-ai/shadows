@@ -8,8 +8,7 @@ use core_standards::{AdditionalPart, Standards, StandardsAdditions, StandardsErr
 async fn invalid_additions_write_nothing_and_command_identity_is_preserved() {
     let tmp = tempfile::tempdir().unwrap();
     let storage = Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
-    let projects = Projects::new(storage.clone());
-    let project = projects
+    let project = Projects::new(storage.clone())
         .create(
             "project".into(),
             "project",
@@ -18,7 +17,7 @@ async fn invalid_additions_write_nothing_and_command_identity_is_preserved() {
         )
         .await
         .unwrap();
-    let standards = Standards::new(storage.clone(), projects);
+    let standards = Standards::new(storage.clone());
     let invalid = StandardsAdditions {
         parts: vec![AdditionalPart {
             name: "backend".into(),

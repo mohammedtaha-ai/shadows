@@ -32,8 +32,6 @@ pub(super) struct ProjectSubscribeQuery {
 /// changed_outcomes and vision_changed, never the vision content.
 /// PermissionsChanged names a request_id and waiting/answered/refused state on
 /// the AYLUL project; clients refetch GET /api/aylul/permissions for current options.
-/// PersonQuestionChanged names a question_id and its asked/answered state, never its text.
-/// OperationCreated says a turn began, and the kinds that end one say how it ended.
 /// MessageAdded carries a group_id and group-local seq in its payload.
 /// Use the outer durable seq to resume the project stream.
 #[utoipa::path(
@@ -190,8 +188,7 @@ the durable journal after `after`, then `caught-up`, then live. Each frame's \
 `payload` is the event's JSON object. Sent once each, in `seq` order, in the \
 replay and live alike; remember the highest `seq` and resubscribe with it as `after`.\n\
 - `caught-up` — `{seq}`: the last replayed `seq`. The replay is over.\n\
-- `delta` — `{op, text}`: streamed text of a running turn. After `caught-up`, what the \
-turn said since its last entry is sent as one, and what follows goes on from it. Transient.\n\
+- `delta` — `{op, text}`: streamed text of a running turn. Transient: never replayed.\n\
 - `subagent` — `{op, card}`: a running turn's subagent card, whole, after each \
 change: `{id, title, agent_type, model, status, prompt, steps, report, \
 duration_ms, tokens, tool_count}`. Its entry, kind `Subagent` with this `card`, is written when \

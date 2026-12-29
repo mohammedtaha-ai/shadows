@@ -1,3 +1,12 @@
+/// Whether the whole window stands inside one screen's work area.
+pub fn on_a_screen(size: (u32, u32), (x, y): (i32, i32), areas: &[(i32, i32, u32, u32)]) -> bool {
+    areas.iter().any(|&(ax, ay, aw, ah)| {
+        x as i64 >= ax as i64
+            && y as i64 >= ay as i64
+            && x as i64 + size.0 as i64 <= ax as i64 + aw as i64
+            && y as i64 + size.1 as i64 <= ay as i64 + ah as i64
+    })
+}
 // Whole physical companion rectangle; main's title-bar recovery is a different rule.
 pub fn fit_companion(
     size: (u32, u32),
@@ -9,15 +18,8 @@ pub fn fit_companion(
         .copied()
         .filter(|a| a.2 > 0 && a.3 > 0)
         .collect();
-    if let Some((x, y)) = origin {
-        if valid.iter().any(|&(ax, ay, aw, ah)| {
-            x as i64 >= ax as i64
-                && y as i64 >= ay as i64
-                && x as i64 + size.0 as i64 <= ax as i64 + aw as i64
-                && y as i64 + size.1 as i64 <= ay as i64 + ah as i64
-        }) {
-            return Some((x, y, size.0, size.1));
-        }
+    if let Some((x, y)) = origin.filter(|&origin| on_a_screen(size, origin, &valid)) {
+        return Some((x, y, size.0, size.1));
     }
     let &(ax, ay, aw, ah) = valid.first()?;
     let mx = 16.min(aw.saturating_sub(1) / 2);

@@ -156,24 +156,6 @@ it('opens a wide plan at its start column at a readable zoom', async () => {
   expect(observed.viewports[0]?.x).toBeCloseTo(leftPadding - bounds.x * initial.zoom)
 })
 
-it('opens a plan taller than the canvas with its first card whole, clear of the legend', async () => {
-  const plan = planFixture({ tasks: [1, 2, 3, 4, 5].map((n) => planTask(n, `Step ${n}`)), links: [] })
-  const container = await mount(<PlanGraph plan={plan} />)
-  const canvas = container.querySelector('[data-plan-canvas]')
-  if (canvas === null) throw new Error('no canvas')
-
-  await act(async () => resize(canvas, 1100, 500))
-  await act(() => new Promise(requestAnimationFrame))
-  const view = observed.viewports.at(-1)
-  const first = layoutPlan(plan).nodes.find((node) => node.id === 't1')
-  if (view === undefined || first === undefined) throw new Error('no view')
-  const top = view.y + first.position.y * view.zoom
-  // The legend floats over the canvas's first 41 px (15 of margin, 26 of its own).
-  expect(top).toBeGreaterThan(41)
-  expect(top + (first.height ?? 0) * view.zoom).toBeLessThan(500)
-  expect(view.zoom).toBeGreaterThanOrEqual(0.75)
-})
-
 it('keeps the current view when the canvas changes size without a selected task', async () => {
   const container = await mount(<PlanGraph plan={planFixture()} />)
   const canvas = container.querySelector('[data-plan-canvas]')

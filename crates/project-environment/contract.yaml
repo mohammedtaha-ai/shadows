@@ -11,6 +11,7 @@ modules:
   file.rs: the committable form, .shadows/environment.json
   model.rs: environment and run values
   output.rs: the last lines each command printed
+  redact.rs: keeping secret values out of printed text
   run.rs: the running commands of each project
   suggest.rs: reading a project's files for its commands
   terminal.rs: the terminals a person has open in a project
@@ -18,7 +19,7 @@ modules:
   store/mod.rs: the environment document and its recorded processes
 
 dependencies:
-  secrets: crates/core-secrets/contract.yaml   # scope project/<id>; its Redactor
+  secrets: crates/core-secrets/contract.yaml   # scope project/<id>
   projects: crates/core-projects/contract.yaml
   grants: crates/core-grants/contract.yaml     # Writer
 
@@ -32,9 +33,7 @@ obligations:
       Agents' sessions open without the names that would redirect the agent itself
       (ANTHROPIC_*, CLAUDE_*, CODEX_*, SHADOWS_*, OPENAI_BASE_URL, PATH, HOME, NODE_OPTIONS);
       commands get them. `kept_from_agents` names them. Changed values reach an idle
-      conversation at its next turn, which resumes it. AYLUL's agents get none of them: each
-      has its own environment.
-    tested_by: [a_project_never_hands_an_agent_a_routing_name, a_projects_variables_never_reach_an_aylul_session]
+      conversation at its next turn, which resumes it.
   - rule: >
       A repository's .shadows/environment.json is the default until the first save. Its
       variables reach only commands a person or an agent starts, never an agent's session or
@@ -50,21 +49,6 @@ obligations:
       minutes; the same script is not run again after it ended well. A failed one ends the
       attempt with its last lines. A script only the repository's file holds is not run.
     tested_by: setup_runs_once_for_the_executors_and_a_failed_one_says_why
-  - rule: >
-      A folder a work has of its own gets the same script, by the same rules, once there
-      (`ensure_setup_in`), whatever ran in the project's folder.
-    tested_by: a_works_own_folder_is_set_up_once_whatever_ran_in_the_projects
-  - rule: >
-      A setup script an agent saves runs before no executor's turn until the person has run it
-      from the page (`run_for_person`) or replaced it; the attempt ends with where to do that,
-      and the view's `setup_waits` names the script, the conversation it came from and since
-      when. The person allows the digest they were shown: a script saved since then is not run
-      on their word (`Stale`). A save that leaves the script as it was changes nothing about it,
-      whoever saves. An agent may still run it itself, as it may run any command.
-    tested_by:
-      - an_agents_setup_script_waits_for_the_person_once
-      - the_person_allows_the_script_they_read_and_no_newer_one
-      - a_setup_script_the_person_wrote_waits_for_nobody
   - rule: >
       A terminal is the person's own shell in the project's folder, with the project's values.
       It outlives the page that shows it and ends with its shell, its project or the daemon.

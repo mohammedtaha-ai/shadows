@@ -1,7 +1,5 @@
 use crate::{Group, GroupId, Message, Messages, MessagesError, store::Store};
 use core_db::{CommandContext, Storage};
-use core_threads::ThreadId;
-use std::collections::HashMap;
 
 impl Messages {
     pub async fn create_group(
@@ -21,10 +19,8 @@ impl Messages {
         if !(1..=6).contains(&slugs.len()) || slugs.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(MessagesError::Invalid("Choose 1 to 6 distinct agents"));
         }
-        if slugs.iter().any(|slug| slug == Self::PERSON) {
-            return Err(MessagesError::Invalid(
-                "The mention @person is yours: rename that agent first",
-            ));
+        if slugs.iter().any(|slug| slug == "mohammed") {
+            return Err(MessagesError::Invalid("The Mohammed mention is reserved"));
         }
         let project = self.agents.assistant_project().await?;
         let command = CommandContext::user(
@@ -73,19 +69,6 @@ impl Messages {
     pub async fn groups(&self) -> Result<Vec<Group>, MessagesError> {
         let mut conn = self.storage.reader().begin().await?;
         Store::groups(&mut conn).await
-    }
-
-    /// The group each member's hidden conversation belongs to.
-    pub async fn member_threads(&self) -> Result<HashMap<ThreadId, GroupId>, MessagesError> {
-        let mut conn = self.storage.reader().begin().await?;
-        Store::member_threads(&mut conn).await
-    }
-
-    /// What waits for the person in the groups, by group: the first message that calls them and
-    /// that they have written nothing after.
-    pub async fn calls(&self) -> Result<Vec<Message>, MessagesError> {
-        let mut conn = self.storage.reader().begin().await?;
-        Store::calls(&mut conn).await
     }
 
     pub async fn group(&self, id: &GroupId) -> Result<Group, MessagesError> {

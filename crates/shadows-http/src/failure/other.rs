@@ -19,7 +19,6 @@ impl From<shadows_core::MessagesError> for Failure {
             MessagesError::NotFound => StorageError::NotFound("group").into(),
             MessagesError::Storage(error) => error.into(),
             MessagesError::Agent(error) => error.into(),
-            MessagesError::Person(error) => error.into(),
             MessagesError::Thread(error) => error.into(),
             MessagesError::Turn(error) => error.into(),
         }
@@ -206,6 +205,12 @@ impl From<shadows_core::EnvironmentError> for Failure {
     }
 }
 
+impl From<shadows_core::CodeRecordError> for Failure {
+    fn from(error: shadows_core::CodeRecordError) -> Self {
+        CoreError::from(error).into()
+    }
+}
+
 impl From<shadows_core::StandardsError> for Failure {
     fn from(error: shadows_core::StandardsError) -> Self {
         CoreError::from(error).into()
@@ -281,5 +286,11 @@ impl From<shadows_core::ProjectLifecycleError> for Failure {
 impl From<shadows_core::EventsError> for Failure {
     fn from(error: shadows_core::EventsError) -> Self {
         CoreError::from(error).into()
+    }
+}
+
+impl From<shadows_core::ProjectIntakeError> for Failure {
+    fn from(error: shadows_core::ProjectIntakeError) -> Self {
+        shadows_core::CoreError::from(error).into()
     }
 }

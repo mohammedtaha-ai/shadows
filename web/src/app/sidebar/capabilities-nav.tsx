@@ -1,55 +1,58 @@
 // One job: what the agents can use, by where it comes from, and the projects that choose among it.
+import { tr } from '@/i18n'
 import { Link, useLocation } from '@tanstack/react-router'
-import { Blocks, FolderGit2, Library, ToyBrick } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { useWorkProjects } from '@/app/home'
-import { useMessages } from '@/i18n'
-import { sidebarMessages } from './messages'
-import { listRow } from './row-style'
+import { Blocks, FolderGit2, Library, Network, ToyBrick } from 'lucide-react'
+import { useWorkProjects } from '@/app/home/feed'
+import { NavHeading } from './nav-item'
+import { navIcon, navLink, navRow } from './nav-row'
 
-const LIBRARY = [['plugin', 'kindPlugins'], ['skill', 'kindSkills'], ['mcp', 'kindMcp']] as const
-const NATIVE = [['marketplace', 'marketplace'], ['installed', 'installed'], ['skills', 'kindSkills'], ['mcp', 'mcpServers']] as const
-const icon = 'size-4 text-muted-foreground'
+const LIBRARY = [['plugin', tr('shell.plugins')], ['skill', tr('shell.skills')], ['mcp', tr('shell.mcpTools')]] as const
+const NATIVE = [['marketplace', tr('shell.marketplace')], ['installed', tr('shell.installed')], ['skills', tr('shell.skills')], ['mcp', tr('shell.mcpServers')]] as const
 
 export function CapabilitiesNav({ filter }: { filter: string }) {
-  const t = useMessages(sidebarMessages)
   const { pathname, search } = useLocation()
   const { tab, kind } = search as { tab?: string; kind?: string }
   const inLibrary = pathname.endsWith('/library')
   const inAddOns = pathname.endsWith('/add-ons')
+  const inStructures = pathname.startsWith('/extensions/structures')
   const { projects } = useWorkProjects()
   const q = filter.trim().toLowerCase()
   const listed = projects?.filter(project => project.name.toLowerCase().includes(q)) ?? []
   return (
-    <section aria-label={t('extensions')} className="space-y-3">
-      <Group label={t('readyToUse')}>
-        <Link to="/extensions/add-ons" aria-current={inAddOns ? 'page' : undefined} className={listRow(inAddOns)}>
-          <ToyBrick aria-hidden className={icon} />{t('addOns')}</Link>
-      </Group>
-      <Group label={t('nativeClis')}>
+    <div className="space-y-4">
+      <div>
+        <NavHeading>{tr('shell.readyToUse')}</NavHeading>
+        <Link to="/extensions/add-ons" aria-current={inAddOns ? 'page' : undefined} className={navRow(inAddOns)}>
+          <ToyBrick aria-hidden className={navIcon} />{tr('shell.addOns')}</Link>
+      </div>
+      <div>
+        <NavHeading>{tr('shell.howProjectsAreBuilt')}</NavHeading>
+        <Link to="/extensions/structures" aria-current={inStructures ? 'page' : undefined} className={navRow(inStructures)}>
+          <Network aria-hidden className={navIcon} />{tr('shell.structures')}</Link>
+      </div>
+      <div>
+        <NavHeading>{tr('shell.claudeCodeAndCodex')}</NavHeading>
         {NATIVE.map(([id, label]) => {
-          const here = !inLibrary && !inAddOns && (tab ?? 'marketplace') === id
+          const here = !inLibrary && !inAddOns && !inStructures && (tab ?? 'marketplace') === id
           return <Link key={id} to="/extensions" search={previous => ({ settings: previous.settings, agent: previous.agent, cli: previous.cli, project: previous.project, tab: id })}
-            aria-current={here ? 'page' : undefined} className={listRow(here)}><Blocks aria-hidden className={icon} />{t(label)}</Link>
+            aria-current={here ? 'page' : undefined} className={navRow(here)}><Blocks aria-hidden className={navIcon} />{label}</Link>
         })}
-      </Group>
-      <Group label={t('shadowsLibrary')}>
+      </div>
+      <div>
+        <NavHeading>{tr('shell.shadowsLibrary')}</NavHeading>
         {LIBRARY.map(([id, label]) => {
           const here = inLibrary && (kind ?? 'plugin') === id
           return <Link key={id} to="/extensions/library" search={{ kind: id }}
-            aria-current={here ? 'page' : undefined} className={listRow(here)}><Library aria-hidden className={icon} />{t(label)}</Link>
+            aria-current={here ? 'page' : undefined} className={navRow(here)}><Library aria-hidden className={navIcon} />{label}</Link>
         })}
-      </Group>
-      {listed.length > 0 && <Group label={t('projectAccess')}>
+      </div>
+      {listed.length > 0 && <div>
+        <NavHeading>{tr('shell.whatEachProjectsAgentsMayUse')}</NavHeading>
         {listed.map(project => <Link key={project.id} to="/projects/$projectId/settings" params={{ projectId: project.id }}
-          search={{ section: 'agents', panel: 'access' }} className={listRow(false)}>
-          <FolderGit2 aria-hidden className={icon} /><bdi className="truncate">{project.name}</bdi>
+          search={{ section: 'agents', panel: 'access' }} className={navLink}>
+          <FolderGit2 aria-hidden className={navIcon} /><bdi className="truncate">{project.name}</bdi>
         </Link>)}
-      </Group>}
-    </section>
+      </div>}
+    </div>
   )
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="space-y-0.5"><h2 className="px-2.5 pt-1.5 pb-0.5 text-xs text-muted-foreground">{label}</h2>{children}</div>
 }

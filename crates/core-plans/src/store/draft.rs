@@ -18,10 +18,22 @@ use core_db::{CommandContext, JournalEntry, Storage, StorageError};
 use core_design::{OutcomeId, PartId};
 use core_grants::Grants;
 use core_grants::Writer;
+use core_intake::{IntakeError, IntakeRecord};
 use core_operations::OperationId;
 use core_projects::ProjectId;
 
 impl PlansStore {
+    pub async fn planned_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<bool, StorageError> {
+        let any = "SELECT EXISTS (SELECT 1 FROM plan WHERE project_id = ?)";
+        Ok(sqlx::query_scalar(any)
+            .bind(project.as_str())
+            .fetch_one(conn)
+            .await?)
+    }
+
     /// draft_start in `project`. Without a `plan`, a new plan with v1
     /// from `fresh`. With one: its Draft, unchanged, when it has one; else
     /// its next version copied from the latest, which needs a non-blank
@@ -71,6 +83,15 @@ impl PlansStore {
                     if let Some(plan) = &plan {
                         plan_in(conn, plan, &project).await?;
                     }
+                    let planned = crate::Plans::planned_in(conn, &project).await?;
+                    IntakeRecord::require_known_in(conn, &project, planned)
+                        .await
+                        .map_err(|error| match error {
+                            IntakeError::Storage(error) => crate::PlansError::from(error),
+                            other => {
+                                core_design::DesignError::StageBlocked(other.to_string()).into()
+                            }
+                        })?;
                     core_design::Design::require_roadmap_in(conn, &project).await?;
                     if let Some(plan) = &plan {
                         PlanRows::require_active(conn, plan).await?;

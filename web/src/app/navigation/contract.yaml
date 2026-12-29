@@ -6,14 +6,11 @@ responsibility: Navigate application destinations over the current route.
 public_api:
   readExtensionReturn: "Validate project, role, CLI and access panel as one destination without interpreting redirect URLs."
   useOpenSettings: "() => (section: SectionId, agent?: string) => void. Open a settings section; retain the agent only for Agents."
-  useSettingsShortcut: "() => void. Ctrl+, (Cmd+, on a Mac) opens General over the current route, whatever the layout; a section already open stays."
   useCloseSettings: "() => () => void. Clear settings and agent search keys over the current route."
-  parseProjectSettingsSearch: "(search: Record<string, unknown>) => ProjectSettingsSearch. Keep only known section, agent_role, cli and panel values."
+  parseProjectSettingsSearch: "(search: Record<string, unknown>) => ProjectSettingsSearch. Keep only known section, agent_role, cli, panel and setup values."
   useChangeProjectSettings: "() => (change: Partial<ProjectSettingsSearch>) => void. Change project-settings choices over the current route."
 obligations:
   - rule: Settings actions preserve unrelated URL search values and use the current route.
     tested_by: web/src/app/navigation/index.test.ts
-  - rule: The settings shortcut works with the sidebar hidden and leaves an open section alone.
-    tested_by: web/src/app/settings/settings-dialog.test.tsx
   - rule: Project settings choices accept only known values and keep unrelated search values.
     tested_by: web/src/app/navigation/index.test.ts

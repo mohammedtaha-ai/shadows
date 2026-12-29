@@ -16,6 +16,21 @@ impl EmbeddedMigrations {
         if !recorded {
             return Ok(canonical);
         }
+        // RC14 and upstream assigned different meanings to subsequent versions.
+        let rc14: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM _sqlx_migrations
+             WHERE version=123 AND description='workspaces')",
+        )
+        .fetch_one(pool)
+        .await?;
+        if rc14 {
+            return Err(sqlx::Error::Protocol(
+                "Elon RC14 database detected. Keep this \
+                database with RC14 and use a separate Shadows database. No automatic \
+                conversion is available."
+                    .into(),
+            ));
+        }
         let applied: Option<Vec<u8>> =
             sqlx::query_scalar("SELECT checksum FROM _sqlx_migrations WHERE version = 29")
                 .fetch_optional(pool)
@@ -56,5 +71,40 @@ impl EmbeddedMigrations {
                 })
                 .collect(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn rc14_history_is_left_alone() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        EmbeddedMigrations::for_database(&pool)
+            .await
+            .unwrap()
+            .run(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time)
+             VALUES(123,'workspaces',true,x'00',0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let Err(error) = EmbeddedMigrations::for_database(&pool).await else {
+            panic!("RC14 accepted")
+        };
+        assert!(error.to_string().contains("Elon RC14"));
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(
+                "SELECT description FROM _sqlx_migrations WHERE version=123"
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+            "workspaces"
+        );
     }
 }

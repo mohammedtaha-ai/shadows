@@ -12,19 +12,32 @@ type Rows = &'static [(&'static str, &'static str)];
 pub(crate) const SQL: Rows = &[
     (
         "table",
-        r#"(?im)^\s*create\s+(?:(?:global|local|temp|temporary|unlogged|virtual)\s+)*table\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        concat!(
+            r#"(?im)^\s*create\s+(?:(?:global|local|temp|temporary|unlogged|virtual)"#,
+            r#"\s+)*table\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        ),
     ),
     (
         "view",
-        r#"(?im)^\s*create\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|materialized)\s+)*view\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        concat!(
+            r#"(?im)^\s*create\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|materialized)"#,
+            r#"\s+)*view\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        ),
     ),
     (
         "function",
-        r#"(?im)^\s*create\s+(?:or\s+(?:replace|alter)\s+)?(?:definer\s*=\s*\S+\s+)?(?:function|procedure|proc)\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        concat!(
+            r#"(?im)^\s*create\s+(?:or\s+(?:replace|alter)\s+)?(?:definer\s*=\s*\S+"#,
+            r#"\s+)?(?:function|procedure|proc)\s+(?:if\s+not\s+exists"#,
+            r#"\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        ),
     ),
     (
         "trigger",
-        r#"(?im)^\s*create\s+(?:or\s+replace\s+)?trigger\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        concat!(
+            r#"(?im)^\s*create\s+(?:or\s+replace\s+)?trigger\s+(?:if\s+not\s+exists"#,
+            r#"\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+        ),
     ),
     (
         "type",
@@ -32,7 +45,11 @@ pub(crate) const SQL: Rows = &[
     ),
     (
         "column",
-        r#"(?im)^\s*alter\s+table\s+(?:only\s+)?(?:if\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<parent>\w+)["`\]]?\s+add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?["`\[]?(?P<name>\w+)["`\]]?\s+\w"#,
+        concat!(
+            r#"(?im)^\s*alter\s+table\s+(?:only\s+)?(?:if\s+exists"#,
+            r#"\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<parent>\w+)["`\]]?\s+add\s+(?:column"#,
+            r#"\s+)?(?:if\s+not\s+exists\s+)?["`\[]?(?P<name>\w+)["`\]]?\s+\w"#,
+        ),
     ),
 ];
 pub(crate) const PRISMA: Rows = &[
@@ -84,7 +101,10 @@ pub(crate) const LUA: Rows = &[
 pub(crate) const SCALA: Rows = &[
     (
         "class",
-        r"(?m)^\s*(?:(?:final|sealed|abstract|private|implicit|case)\s+)*(?:class|object)\s+(?P<name>\w+)",
+        concat!(
+            r"(?m)^\s*(?:(?:final|sealed|abstract|private|implicit|case)",
+            r"\s+)*(?:class|object)\s+(?P<name>\w+)",
+        ),
     ),
     (
         "trait",

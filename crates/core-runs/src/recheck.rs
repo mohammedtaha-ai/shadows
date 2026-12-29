@@ -1,12 +1,12 @@
 //! Rechecking the recorded checks of the project's done tasks: after the done mark that
 //! completes a plan, or when the person or a Planner asks.
-use crate::checks::{CONTRACT_CHECK, CheckFor, Holder};
+use crate::checks::{CONTRACT_CHECK, Holder};
 use crate::git::Git;
 use crate::notify::NoticeIntent;
-use crate::place::Ground;
+use crate::place::Site;
 use crate::store::author::AuthorRow;
 use crate::store::checks::Finished;
-use crate::store::rechecks::{Batch, DoneTasks, ResultRow};
+use crate::store::rechecks::{Batch, ResultRow};
 use crate::{
     Attempt, AttemptId, CheckOutcome, CheckResult, LastRecheck, ProjectRecheck, RecheckBegan,
     RecheckFailure, RecheckNotice, Runs, RunsError,
@@ -14,7 +14,6 @@ use crate::{
 use core_db::CommandContext;
 use core_grants::GrantId;
 use core_plans::{TaskCheck, WorkflowId, WrittenBy};
-use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::collections::{BTreeMap, HashMap};
 
@@ -69,14 +68,10 @@ impl Runs {
             "asker_grant": asker_grant.as_ref().map(|grant| grant.as_str().to_string()),
         });
         let command = CommandContext::user(command, "run.recheck", input);
-        let done = DoneTasks {
-            plans,
-            outside: self.not_in_project(&plan.project_id).await?,
-        };
         let (id, fresh) = self
             .inner
             .store
-            .ask_recheck(command, plan, done, asker, asker_grant)
+            .ask_recheck(command, plan, plans, asker, asker_grant)
             .await?;
         if let Some(batch) = id.clone().filter(|_| fresh) {
             let runs = self.clone();
@@ -85,6 +80,33 @@ impl Runs {
             });
         }
         Ok(ProjectRecheck { recheck_id: id })
+    }
+
+    /// Runs the plan's checks on its branch as it stands at `head`, once for each head; whether
+    /// they run now.
+    pub(crate) async fn recheck_branch(
+        &self,
+        place: &crate::store::places::Place,
+        head: &str,
+    ) -> Result<bool, RunsError> {
+        let plan = self.place_plan(place).await?;
+        let plans = (self.inner.plans.list(&plan.project_id, true).await)
+            .map_err(|e| RunsError::Unavailable(e.to_string()))?
+            .into_iter()
+            .map(|listing| listing.plan_id)
+            .collect();
+        let command = CommandContext::user(
+            format!("branch-{}-{head}", place.id),
+            "run.recheck",
+            serde_json::json!({ "place": place.id, "head": head }),
+        );
+        let (id, fresh) = self.inner.store.recheck_place(command, plan, plans).await?;
+        if let Some(batch) = id.filter(|_| fresh) {
+            let runs = self.clone();
+            tokio::spawn(async move { runs.recheck_done(batch).await });
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     /// The newest recheck batch of the project of plan version `workflow`, with its rows
@@ -105,6 +127,7 @@ impl Runs {
         let began = match (batch.asked, batch.asker_thread_id) {
             (true, Some(thread_id)) => RecheckBegan::Planner { thread_id },
             (true, None) => RecheckBegan::Person,
+            (false, _) if batch.cause_task == 0 => RecheckBegan::Branch,
             (false, _) => {
                 let cause = WorkflowId::from_recorded(batch.cause_workflow_id);
                 let plan_title = if &cause == workflow {
@@ -133,6 +156,11 @@ impl Runs {
             tracing::warn!(%id, %error, "runs.recheck_failed");
             self.abandon_recheck(&id, &error).await;
         }
+        // A branch that waited for these checks takes its next step.
+        match self.inner.store.recheck_plan(&id).await {
+            Ok(plan) => self.go_on_in(&plan),
+            Err(error) => tracing::warn!(%id, %error, "runs.recheck_plan_unread"),
+        }
     }
 
     /// A worker that failed still ends its batch, so the plan page and a watcher stop
@@ -150,23 +178,22 @@ impl Runs {
     async fn run_recheck(&self, id: &str) -> Result<(), RunsError> {
         let batch = self.inner.store.recheck_batch(id).await?;
         if batch.finished_at.is_none() {
-            let rows = self.inner.store.recheck_rows(id).await?;
+            let cause = self
+                .read_plan(&WorkflowId::from_recorded(batch.cause_workflow_id.clone()))
+                .await?;
+            let site = self.site_of_task(&cause, batch.cause_task).await?;
+            let rows = self.here(id, &site).await?;
             if let Some(first) = rows.first() {
                 let attempt = self
                     .inner
                     .store
                     .get(&AttemptId::from_recorded(first.attempt_id.clone()))
                     .await?;
-                let work = CheckFor::Recheck {
-                    batch: id,
-                    attempt: &attempt,
-                };
-                let ground = self.ground_of_project(&attempt.project_id).await?;
-                self.wait_for_quiet(&work, &ground).await?;
+                self.wait_for_quiet(&attempt, &site).await?;
                 let lock = self.checking_lock(&attempt.project_id).await;
                 let held = lock.lock().await;
                 let holding = self.hold_checks(&attempt.project_id, Holder::Recheck);
-                self.wait_for_quiet(&work, &ground).await?;
+                self.wait_for_quiet(&attempt, &site).await?;
                 // A command several tasks share (`go vet ./...`, `npm test`) runs once per
                 // batch: its passed or failed result stands for each row that names the
                 // same program, folder and timeout while HEAD has not moved. Rerunning a
@@ -180,11 +207,11 @@ impl Runs {
                         .await?;
                     let check: TaskCheck = serde_json::from_str(&row.run_json)?;
                     let key = (check.run.clone(), check.folder.clone(), check.timeout_secs);
-                    let head = Git::at(&ground.folder).head().await;
+                    let head = Git::at(&site.folder).head().await;
                     let reused = ran.get(&key).filter(|done| done.head == head).cloned();
                     let result = if check.id == CONTRACT_CHECK {
                         self.live_started(id, row.task, &attempt.id, &check.id);
-                        self.recheck_contract(id, &attempt, &ground, row.task, &check)
+                        self.recheck_contract(id, &attempt, row.task, &check, &site)
                             .await?
                     } else if let Some(done) = reused {
                         self.inner
@@ -194,11 +221,9 @@ impl Runs {
                         self.live_started(id, row.task, &attempt.id, &check.id);
                         done
                     } else {
-                        let work = CheckFor::Recheck {
-                            batch: id,
-                            attempt: &attempt,
-                        };
-                        let done = self.run_check(&work, &ground, row.task, 0, &check).await?;
+                        let done = self
+                            .run_check(&attempt, row.task, 0, &check, Some(id), &site)
+                            .await?;
                         if matches!(done.outcome, CheckOutcome::Passed | CheckOutcome::Failed) {
                             ran.insert(key, done.clone());
                         }
@@ -220,15 +245,36 @@ impl Runs {
         self.deliver_recheck(id).await
     }
 
+    /// The batch's rows whose work stands in the folder it runs in: another plan's, on a branch
+    /// not merged into this one, is taken off the batch, since its files are not there.
+    async fn here(&self, id: &str, site: &Site) -> Result<Vec<ResultRow>, RunsError> {
+        let mut rows = self.inner.store.recheck_rows(id).await?;
+        let mut away = Vec::new();
+        for row in &rows {
+            if !away.contains(&row.attempt_id)
+                && !self
+                    .stands_in(&AttemptId::from_recorded(row.attempt_id.clone()), site)
+                    .await?
+            {
+                away.push(row.attempt_id.clone());
+            }
+        }
+        if !away.is_empty() {
+            rows.retain(|row| !away.contains(&row.attempt_id));
+            self.inner.store.drop_recheck_rows(id, away).await?;
+        }
+        Ok(rows)
+    }
+
     /// The judged attempt's contract, verified again as the folder stands now, under the
     /// recheck's own verdict key.
     async fn recheck_contract(
         &self,
         id: &str,
         attempt: &Attempt,
-        ground: &Ground,
         task: u32,
         check: &TaskCheck,
+        site: &Site,
     ) -> Result<Finished, RunsError> {
         self.inner
             .store
@@ -241,20 +287,27 @@ impl Runs {
             .await?
             .and_then(|(context, _)| context.task.contract)
             .ok_or_else(|| RunsError::Unavailable("the attempt has no contract".into()))?;
-        let key = format!("recheck:{}", attempt.id.as_str());
-        self.verify_contract(&key, attempt, task, ground, &contract)
+        let verdict = self
+            .inner
+            .code_record
+            .verify(
+                &format!("recheck:{}", attempt.id.as_str()),
+                &attempt.project_id,
+                task,
+                &contract,
+                site.worktree(),
+            )
             .await
-    }
-
-    /// The folders whose results the project's own folder does not hold, so a recheck there
-    /// says nothing of the tasks done in them.
-    pub(crate) async fn not_in_project(
-        &self,
-        project: &ProjectId,
-    ) -> Result<Vec<String>, RunsError> {
-        let works = self.inner.workspaces.list(project).await?.into_iter();
-        let outside = works.filter(|work| !Self::applied(work));
-        Ok(outside.map(|work| work.id.to_string()).collect())
+            .map_err(|e| RunsError::Unavailable(e.to_string()))?;
+        let outcome = Self::contract_outcome(verdict.outcome());
+        Ok(Finished {
+            outcome,
+            exit_code: None,
+            head: Git::at(&site.folder).head().await,
+            output: verdict.lines(),
+            truncated: false,
+            foreign_leftovers: false,
+        })
     }
 
     async fn end_recheck(&self, batch: &Batch) -> Result<(), RunsError> {
@@ -335,6 +388,9 @@ impl Runs {
         } else if let Some(recipient) = recipient {
             let asker = batch.asker_thread_id.is_some() || batch.asker_grant_id.is_some();
             let why = match (batch.asked, asker) {
+                (false, _) if batch.cause_task == 0 => {
+                    "After the plan's branch took in the newest commits of its base".to_string()
+                }
                 (false, _) => format!(
                     "After {} of version {} was marked done and completed its plan",
                     core_plans::TaskLabel(batch.cause_task),
@@ -344,37 +400,18 @@ impl Runs {
                 (true, false) => "As the person asked".to_string(),
             };
             let body = if all_passed {
-                // What proved nothing is not a pass; say what it was.
+                // A `contract` row that could not run is not a pass; say it was not run.
                 let unchecked = rows
                     .iter()
                     .filter(|row| row.outcome.as_deref() != Some("passed"))
                     .count();
-                let mut idle = Vec::new();
-                for row in rows.iter().filter(|row| row.check_id != CONTRACT_CHECK) {
-                    let check = Self::recheck_result(row)?;
-                    if check.proved_nothing == Some(true) {
-                        idle.push(format!(
-                            "{} {}",
-                            core_plans::TaskLabel(row.task),
-                            row.check_id
-                        ));
-                    }
-                }
-                let mut passed = match (unchecked, idle.is_empty()) {
-                    (0, true) => "Every check passed.".to_string(),
-                    _ => "No check failed.".to_string(),
+                let passed = match unchecked {
+                    0 => "Every check passed.".to_string(),
+                    n => format!(
+                        "Every check that ran passed; the contract check of {n} task(s) \
+                        could not run."
+                    ),
                 };
-                if unchecked > 0 {
-                    passed.push_str(&format!(
-                        " The contract check of {unchecked} task(s) could not run."
-                    ));
-                }
-                if !idle.is_empty() {
-                    passed.push_str(&format!(
-                        " These ended well and ran no test: {}.",
-                        idle.join(", ")
-                    ));
-                }
                 format!(
                     "[Shadows] {why}, Shadows reran the checks of the project's done tasks. \
                     {passed}"
@@ -420,7 +457,6 @@ impl Runs {
                 mode: recipient.invocation.requested_mode,
                 effort: recipient.invocation.requested_effort,
                 card: serde_json::to_value(card)?,
-                waits: false,
             };
             Some(serde_json::to_string(&intent)?)
         } else {
@@ -483,7 +519,11 @@ impl Runs {
 
     pub(crate) fn recheck_result(row: &ResultRow) -> Result<CheckResult, RunsError> {
         let check: TaskCheck = serde_json::from_str(&row.run_json)?;
-        let outcome = CheckOutcome::read(row.outcome.clone())?;
+        let outcome: Option<CheckOutcome> = row
+            .outcome
+            .as_ref()
+            .map(|outcome| serde_json::from_value(serde_json::Value::String(outcome.clone())))
+            .transpose()?;
         Ok(CheckResult {
             for_task: row.task,
             id: row.check_id.clone(),
@@ -493,18 +533,14 @@ impl Runs {
             reported: None,
             reported_note: None,
             outcome,
-            proved_nothing: Self::proved_nothing(&row.check_id, outcome, row.proved_nothing),
             matches: None,
             exit_code: row.exit_code,
             head_before: row.head.clone(),
             head_after: row.head.clone(),
-            checked_commit: None,
             output: row.output.clone(),
             truncated: row.truncated,
             started_at: row.started_at.clone(),
             finished_at: row.finished_at.clone(),
-            basis: crate::Basis::read(row.basis_json.clone())?,
-            witness: None,
         })
     }
 

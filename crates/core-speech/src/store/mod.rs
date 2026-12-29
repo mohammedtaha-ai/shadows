@@ -143,4 +143,52 @@ impl SpeechStore {
             })
             .await
     }
+
+    pub(super) async fn live_voice(&self) -> Result<Option<String>, SpeechError> {
+        Ok(
+            sqlx::query_scalar("SELECT voice FROM live_voice WHERE singleton = 1")
+                .fetch_optional(self.storage.reader())
+                .await?,
+        )
+    }
+
+    pub(super) async fn choose_live_voice(
+        &self,
+        command: CommandContext,
+        voice: String,
+    ) -> Result<(), SpeechError> {
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    if CommandContext::classify(conn, &command, SCOPE.0, SCOPE.1)
+                        .await?
+                        .is_some()
+                    {
+                        return Ok(());
+                    }
+                    sqlx::query(
+                        "INSERT INTO live_voice (singleton, provider, voice, updated_at)
+                         VALUES (1,'gemini',?,?)
+                         ON CONFLICT(singleton) DO UPDATE SET provider=excluded.provider,
+                         voice=excluded.voice, updated_at=excluded.updated_at",
+                    )
+                    .bind(&voice)
+                    .bind(Storage::now())
+                    .execute(&mut *conn)
+                    .await?;
+                    CommandContext::record_command(
+                        conn,
+                        &command,
+                        SCOPE.0,
+                        SCOPE.1,
+                        "Speech",
+                        "live_voice",
+                        &Storage::now(),
+                    )
+                    .await?;
+                    Ok::<_, SpeechError>(())
+                })
+            })
+            .await
+    }
 }

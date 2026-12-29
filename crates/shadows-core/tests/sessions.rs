@@ -6,7 +6,7 @@ use shadows_agent::{
     events::{AccountLimits, HarnessEvent, LimitWindow},
 };
 use shadows_core::{
-    OpenError, StorageError, ThreadId,
+    OpenError, ThreadId,
     testing::{CommandContext, Harness, OpenSession, ProjectDirectory, SessionsConfig, Storage},
 };
 
@@ -219,67 +219,6 @@ async fn a_project_without_its_directory_does_not_start_an_adapter() {
         fx.sessions.open(&fx.thread).await,
         Err(OpenError::Workspace(reason)) if reason.contains("missing")
     ));
-    assert_eq!(fx.sessions.live_count().await, 0);
-    fx.storage.close().await.unwrap();
-}
-
-async fn give_folder(fx: &Fixture, folder: &std::path::Path) -> Result<(), StorageError> {
-    let (thread, folder) = (fx.thread.clone(), folder.to_path_buf());
-    fx.storage
-        .write_txn(move |conn| {
-            Box::pin(
-                async move { shadows_core::Threads::set_folder_in(conn, &thread, &folder).await },
-            )
-        })
-        .await
-}
-
-fn names(folder: &std::path::Path) -> Vec<String> {
-    let entries = std::fs::read_dir(folder).unwrap();
-    let mut names: Vec<_> = entries
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
-    names
-}
-
-#[tokio::test]
-async fn a_thread_with_its_own_folder_works_there_and_goes_back_to_it() {
-    let fx = fixture(SessionsConfig::default()).await;
-    let own = fx._tmp.path().join("own");
-    std::fs::create_dir(&own).unwrap();
-    give_folder(&fx, &own).await.unwrap();
-    let first = fx.sessions.open(&fx.thread).await.unwrap();
-    prompt_text(&fx, &first, "edits a.txt").await;
-    shadows_core::Threads::record_harness_session_for_test(
-        &fx.storage,
-        &fx.thread,
-        &first.session_id,
-    )
-    .await
-    .unwrap();
-    fx.sessions.close_session(&fx.thread).await.unwrap();
-    let again = fx.sessions.open(&fx.thread).await.unwrap();
-    assert_eq!(again.how, "resume");
-    prompt_text(&fx, &again, "edits b.txt").await;
-    assert_eq!(names(&own), ["a.txt", "b.txt"]);
-    assert!(names(&fx.project_dir).is_empty());
-    // A session is found again only from the folder it began in.
-    assert!(give_folder(&fx, &fx.project_dir).await.is_err());
-    fx.sessions.close_all().await.unwrap();
-    fx.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn a_thread_whose_own_folder_is_gone_never_runs_in_the_projects() {
-    let fx = fixture(SessionsConfig::default()).await;
-    let own = fx._tmp.path().join("own");
-    give_folder(&fx, &own).await.unwrap();
-    let refused = fx.sessions.open(&fx.thread).await;
-    let Err(OpenError::Workspace(reason)) = refused else {
-        panic!("a session opened with its folder gone");
-    };
-    assert!(reason.contains(&*own.to_string_lossy()), "{reason}");
     assert_eq!(fx.sessions.live_count().await, 0);
     fx.storage.close().await.unwrap();
 }

@@ -8,7 +8,6 @@ use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::sync::Arc;
 
-mod recorded;
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
@@ -96,20 +95,24 @@ impl EventsStore {
                                'TaskExecutorChosen',
                                'PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked',
                                'ProjectRemoved', 'AgreementChanged', 'ProjectStandardsSaved',
+                               'StructureExceptionChanged', 'IntakeChanged',
                                'VisionProposed', 'MapProposed', 'RoadmapProposed',
+                               'StructureProposed', 'StructureProposalAnswered',
+                               'ProjectStructureChanged',
                                'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
                                 'VisionProposalDeclined', 'MapProposalDeclined',
                                 'RoadmapProposalDeclined', 'DecisionDeclined',
                                 'ProposalWithdrawn',
-                               'PermissionsChanged', 'PersonQuestionChanged',
-                               'MessageAdded', 'DesignElementChanged', 'IdentityChanged', 'CodeRecordChanged',
+                               'PermissionsChanged',
+                               'MessageAdded', 'DesignElementChanged', 'IdentityChanged',
+                               'CodeRecordChanged',
                                'MockupSaved', 'MockupApproved',
-                               'TaskProgressChanged', 'TaskSplitChanged', 'TaskTierChosen',
-                               'ThreadRetitled', 'ThreadRemoved',
-                               'OperationCreated', 'OperationCompleted', 'OperationFailed',
+                               'TaskProgressChanged', 'TaskSplitChanged', 'ThreadRetitled',
+                               'ThreadRemoved',
+                               'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
-                               'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted',
-                               'WorkspaceChanged', 'WorkSettingsChanged', 'LessonsChanged')
+                               'RecheckStarted', 'RecheckFinished', 'PlanBranchChanged',
+                               'ProjectChangeNoted')
               ORDER BY e.seq LIMIT ?",
         )
         .bind(project.as_str())

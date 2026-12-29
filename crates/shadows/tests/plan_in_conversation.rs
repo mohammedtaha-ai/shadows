@@ -79,7 +79,7 @@ async fn release(l: &Listening, op: &OperationId) {
     let context = shadows_core::Threads::turn_context_for_test(&l.app.storage, &l.app.thread)
         .await
         .unwrap();
-    let dir = context.folder.expect("a project directory");
+    let dir = context.project_directory.expect("a project directory");
     std::fs::write(dir.join("release"), "").unwrap();
     assert_eq!(wait_terminal(&l.app, op).await.status_kind, "Completed");
 }

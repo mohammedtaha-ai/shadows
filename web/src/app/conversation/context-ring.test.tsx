@@ -90,7 +90,7 @@ describe('the context ring', () => {
     const given = renderRing({ usage: { contextUsed: 500_000, contextWindow: 1_000_000 }, limits: null })
     act(() => given.trigger().click())
     expect(given.text()).toContain('500k / 1M (50%)')
-    expect(document.querySelector<HTMLElement>('.bg-accent-line[style*="width: 50%"]')).not.toBeNull()
+    expect(document.querySelector<HTMLElement>('.bg-gradient-to-r[style*="width: 50%"]')).not.toBeNull()
     expect(given.text()).toContain('Limits: no figures yet')
     expect(given.text()).not.toContain('5-hour limit')
   })
@@ -98,7 +98,7 @@ describe('the context ring', () => {
   it('draws no usage bar when Core gave no figures', () => {
     const none = renderRing({ usage: null, limits: null })
     act(() => none.trigger().click())
-    expect(document.querySelector('.bg-accent-line')).toBeNull()
+    expect(document.querySelector('.bg-gradient-to-r')).toBeNull()
     expect(none.text()).not.toContain('%')
   })
 

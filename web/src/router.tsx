@@ -2,41 +2,40 @@
 //
 // Code-based rather than file-based: file-based routing needs the router's
 // Vite plugin and a generated route tree, which earn their place when routes
-// are many. Each open thing is a URL, so a reload restores it: a new
-// conversation's draft, the day's page, the projects, a project's overview, a
-// conversation, a plan version, a project's settings, the global settings.
+// are many. Each open thing is a URL, so a reload restores it: nothing open, a
+// new conversation's draft, a conversation, a plan version, a project's
+// settings, the global settings.
 
 import {
   createRootRoute, createRoute, createRouter, createHashHistory, lazyRouteComponent, redirect,
 } from '@tanstack/react-router'
 import {capabilities} from '@/desktop'
-import { NoSuchPage, PageBroke } from './app/page-broke'
+import { Home } from './app/home/home'
 import { PagePending } from './app/page-pending'
 import { Shell } from './app/shell/shell'
-import { StartPage } from './app/start-page'
 import { parseProjectSettingsSearch, readExtensionReturn, type ExtensionReturn } from '@/app/navigation'
 import { LIBRARY_SECTION, readSettingsSearch } from '@/app/settings'
 
 // Each page loads when it is first opened, so the first load carries only the
 // shell (vite's 500 kB chunk warning).
 const ConversationRoute = lazyRouteComponent(() => import('./app/conversation/conversation'), 'ConversationRoute')
-const NewSession = lazyRouteComponent(() => import('./app/project/new-session'), 'NewSession')
+const DraftRoute = lazyRouteComponent(() => import('./app/conversation/draft'), 'DraftRoute')
 const WorkspacePage = lazyRouteComponent(() => import('./app/design/workspace-page'), 'WorkspacePage')
 const WaitingPage = lazyRouteComponent(() => import('./app/design/waiting-page'), 'WaitingPage')
 const ExtensionsPage = lazyRouteComponent(() => import('./app/extensions/extensions-page'), 'ExtensionsPage')
 const ProjectSettings = lazyRouteComponent(() => import('./app/project-settings/project-settings'), 'ProjectSettings')
-const TodayPage = lazyRouteComponent(() => import('./app/home/today'), 'TodayPage')
 const ProjectsPage = lazyRouteComponent(() => import('./app/home/projects-page'), 'ProjectsPage')
 const ProjectOverview = lazyRouteComponent(() => import('./app/project/overview'), 'ProjectOverview')
 const TasksPage = lazyRouteComponent(() => import('./app/project/tasks-page'), 'TasksPage')
-const WorksPage = lazyRouteComponent(() => import('./app/works/works-page'), 'WorksPage')
-const ReviewPage = lazyRouteComponent(() => import('./app/works/review-page'), 'ReviewPage')
 const AddOnsPage = lazyRouteComponent(() => import('./app/extensions/add-ons-page'), 'AddOnsPage')
 const LibraryPage = lazyRouteComponent(() => import('./app/extensions/library-page'), 'LibraryPage')
+const StructuresPage = lazyRouteComponent(() => import('./app/structures/library-page'), 'StructuresPage')
+const StructurePage = lazyRouteComponent(() => import('./app/structures/structure-page'), 'StructurePage')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
 const TaskPage = lazyRouteComponent(() => import('./app/tasks/task-page'), 'TaskPage')
 const AgreementsPage = lazyRouteComponent(() => import('./app/agreements/agreements-page'), 'AgreementsPage')
+const IntakePage = lazyRouteComponent(() => import('./app/intake/intake-page'), 'IntakePage')
 const GalaxyPage = lazyRouteComponent(() => import('./app/galaxy/galaxy-page'), 'GalaxyPage')
 const ProjectStatePage = lazyRouteComponent(() => import('./app/project-state/state-page'), 'ProjectStatePage')
 
@@ -58,20 +57,14 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: StartPage,
+  component: Home,
 })
-
-const todayRoute = createRoute({ getParentRoute: () => rootRoute, path: '/today', component: TodayPage })
 
 const projectsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsPage })
 
 const projectRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId', component: ProjectOverview })
 
 const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/tasks', component: TasksPage })
-
-const worksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/works', component: WorksPage })
-
-const reviewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/works/$workId', component: ReviewPage })
 
 type DraftSearch = {
   plan?: string; anchor?: string; role?: 'ui_ux'
@@ -103,7 +96,7 @@ const draftRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/new',
   validateSearch: draftSearch,
-  component: NewSession,
+  component: DraftRoute,
 })
 
 const threadRoute = createRoute({
@@ -181,11 +174,20 @@ const addOnsRoute = createRoute({
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/extensions/library',
-  validateSearch: (search: Record<string, unknown>): { kind?: 'plugin' | 'skill' | 'mcp'; item?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { kind?: 'plugin' | 'skill' | 'mcp' } => ({
     kind: search.kind === 'plugin' || search.kind === 'skill' || search.kind === 'mcp' ? search.kind : undefined,
-    item: typeof search.item === 'string' && search.item !== '' && search.item.length <= 64 ? search.item : undefined,
   }),
   component: LibraryPage,
+})
+
+const structuresRoute = createRoute({ getParentRoute: () => rootRoute, path: '/extensions/structures', component: StructuresPage })
+const structureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/extensions/structures/$structureId',
+  validateSearch: (search: Record<string, unknown>): { number?: number } => ({
+    number: typeof search.number === 'number' && Number.isSafeInteger(search.number) && search.number > 0 ? search.number : undefined,
+  }),
+  component: StructurePage,
 })
 
 const capabilitiesRoute = createRoute({
@@ -202,6 +204,12 @@ const workspaceRoute = createRoute({
     part: typeof search.part === 'string' ? search.part : undefined,
     outcome: typeof search.outcome === 'string' ? search.outcome : undefined,
   }),
+  // The Project map page is gone: its address leads into the galaxy at the same part.
+  beforeLoad: ({ search, params }) => {
+    if (search.view !== 'map') return
+    const at = search.part === undefined ? undefined : `part:${search.part}`
+    throw redirect({ to: '/projects/$projectId/galaxy', params, search: { view: '2d', in: at, node: at }, replace: true })
+  },
   component: WorkspacePage,
 })
 const agreementsRoute = createRoute({
@@ -242,12 +250,16 @@ const stateRoute = createRoute({
 const galaxyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/galaxy',
-  validateSearch: (search: Record<string, unknown>): { node?: string; view?: 'list' } => ({
+  // `in` is what the 2D form is drawn from inside; `node` is what is selected.
+  validateSearch: (search: Record<string, unknown>): { node?: string; in?: string; view?: '2d' | '3d' | 'list' } => ({
     node: typeof search.node === 'string' && search.node !== '' ? search.node : undefined,
-    view: search.view === 'list' ? 'list' : undefined,
+    in: typeof search.in === 'string' && search.in !== '' ? search.in : undefined,
+    view: search.view === '2d' || search.view === '3d' || search.view === 'list' ? search.view : undefined,
   }),
   component: GalaxyPage,
 })
+
+const intakeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/intake', component: IntakePage })
 
 const appSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -264,11 +276,8 @@ export const router = createRouter({
   ...(capabilities.hashRouting?{history:createHashHistory()}:{}),
   defaultPendingComponent: PagePending,
   defaultPendingMs: 150,
-  defaultErrorComponent: PageBroke,
-  defaultNotFoundComponent: NoSuchPage,
   routeTree: rootRoute.addChildren([
     homeRoute,
-    todayRoute,
     activityRoute,
     aylulHomeRoute,
     agentDraftRoute,
@@ -276,8 +285,6 @@ export const router = createRouter({
     projectsRoute,
     projectRoute,
     tasksRoute,
-    worksRoute,
-    reviewRoute,
     draftRoute,
     threadRoute,
     planRoute,
@@ -287,12 +294,15 @@ export const router = createRouter({
     extensionsRoute,
     addOnsRoute,
     libraryRoute,
+    structuresRoute,
+    structureRoute,
     capabilitiesRoute,
     workspaceRoute,
     waitingRoute,
     agreementsRoute,
     stateRoute,
     galaxyRoute,
+    intakeRoute,
     appSettingsRoute,
   ]),
 })

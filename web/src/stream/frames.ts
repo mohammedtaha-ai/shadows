@@ -1,9 +1,11 @@
+import type { BranchNotice } from '@/api/branches'
 // One job: reading the `data:` of each `/api/subscribe` frame into a typed
 // value. The frame shapes are the daemon's (`src/protocol/sse.rs`, described in
 // the OpenAPI document's `/api/subscribe` entry); OpenAPI cannot type them, so
 // they are checked here, and a frame that does not match is a protocol error.
 
-import type { AgentNotice, AgentReplyNotice, AttemptNotice, AttemptRange, RecheckNotice, TaskConflict } from '@/api/runs'
+import type { IntakeNotice } from '@/api/intake'
+import type { AgentNotice, AgentReplyNotice, AttemptNotice, RecheckNotice, TaskConflict } from '@/api/runs'
 import type { AccountLimits, Choice, SessionChoices } from '@/api/sessions'
 import type {
   CallKind,
@@ -161,8 +163,7 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
     typeof attempt !== 'number' ||
     typeof title !== 'string' ||
     typeof model !== 'string' ||
-    // Core tells a conflict at once, while its attempt still runs.
-    (outcome !== 'running' && outcome !== 'committed' && outcome !== 'failed' && outcome !== 'interrupted' && outcome !== 'stopped')
+    (outcome !== 'committed' && outcome !== 'failed' && outcome !== 'interrupted' && outcome !== 'stopped')
   ) {
     return null
   }
@@ -184,10 +185,6 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
     left_files: Array.isArray(value.left_files) && value.left_files.every((f) => typeof f === 'string')
       ? (value.left_files as string[])
       : null,
-    ...(Array.isArray(value.not_verified) && value.not_verified.every(line => typeof line === 'string')
-      ? { not_verified: value.not_verified as string[] } : {}),
-    ...(isRecord(value.range) && Array.isArray(value.range.commits) && Array.isArray(value.range.changed_tests)
-      ? { range: value.range as unknown as AttemptRange } : {}),
     // Core's snapshot of the conflict, kept whole; the notice only draws it.
     ...(isRecord(value.conflict) ? { conflict: value.conflict as unknown as TaskConflict } : {}),
   }
@@ -197,6 +194,18 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
 export function readRecheckNotice(value: unknown): RecheckNotice | null {
   if (!isRecord(value) || typeof value.recheck_id !== 'string' || !Array.isArray(value.failed)) return null
   return value as unknown as RecheckNotice
+}
+
+/** Shadows' word that a branch tasks waited for is merged, or null when the card is not one. */
+export function readBranchNotice(value: unknown): BranchNotice | null {
+  if (!isRecord(value) || value.kind !== 'branch_merged' || typeof value.workflow_id !== 'string' || !Array.isArray(value.waiting)) return null
+  return value as unknown as BranchNotice
+}
+
+/** Shadows' word about taking in the project, or null when the card is not one. */
+export function readIntakeNotice(value: unknown): IntakeNotice | null {
+  if (!isRecord(value) || (value.intake !== 'read' && value.intake !== 'chosen')) return null
+  return value as unknown as IntakeNotice
 }
 
 /** Executor questions carry their own reply card, distinct from an attempt outcome. */

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { agentExtensionsQuery, type AgentExtensions } from '@/api/extensions'
 import { answers } from '@/test/fake-daemon'
-import { openSettings, startApp, until, typeInto, type TestApp, type Answer } from '@/test/test-app'
+import { startApp, until, typeInto, type TestApp, type Answer } from '@/test/test-app'
 
 const plugin = { id: '11111111-1111-4111-8111-111111111111', name: 'git', description: 'Git tools.' }
 const skill = { id: '22222222-2222-4222-8222-222222222222', name: 'review', description: 'Review changes.' }
@@ -121,7 +121,7 @@ it('library removal clears every agent view', async () => {
   act(() => a.button('Add to library')!.click()); await until(() => a.button('Remove') !== undefined)
   act(() => a.button('Remove')!.click()); act(() => a.buttons('Remove').at(-1)!.click())
   await until(() => a.text().includes('No plugins yet.'))
-  await openSettings(a); await until(() => a.button('AYLUL agents') !== undefined); act(() => a.button('AYLUL agents')!.click()); await until(() => a.buttons('Edit').length === 2)
+  act(() => a.button('Settings')!.click()); await until(() => a.button('AYLUL agents') !== undefined); act(() => a.button('AYLUL agents')!.click()); await until(() => a.buttons('Edit').length === 2)
   act(() => a.buttons('Edit')[1].click()); await until(() => a.text().includes('No capabilities yet.'))
   expect(switchOf('git')).toBeNull()
   act(() => a.button('Back')!.click()); await until(() => a.buttons('Edit').length === 2)

@@ -142,11 +142,5 @@ library_components:
   ExtensionImport:
     signature: "({ kind: ExtensionKind, onDone: () => void }) => JSX.Element"
   ExtensionList:
-    signature: "({ kind: ExtensionKind, items: (Item | McpItem)[], tried?: Record<string, Tried>, onEdit?: (item: McpItem) => void, onOpen?: (id: string) => void }) => JSX.Element"
+    signature: "({ kind: ExtensionKind, items: (Item | McpItem)[], onEdit?: (item: McpItem) => void }) => JSX.Element"
     note: ConfirmPanel renders the inline confirmation with non-submitting buttons; ExtensionList owns the selected item, mutation, per-item command attempts, its call to invalidateLibraryViews and locked ref.
-  TriedLine:
-    signature: "({ tried: Tried | null | undefined }) => JSX.Element"
-    note: The one wording of what trying an item here gave, on a row, an item's page and an add-on. No answer reads Not tried here and nothing else.
-  LibraryItem:
-    signature: "({ kind: ExtensionKind, item: Item | undefined, onBack: () => void }) => JSX.Element"
-    note: Opened by the item search key of /extensions/library. It shows the limits, the example and the exact command before the press that runs it, sends the digest it showed, and reads the item again after a refusal. What an earlier version printed is never shown as this one's.

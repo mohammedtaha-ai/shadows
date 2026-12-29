@@ -1,40 +1,12 @@
 // One job: one line saying why a call to the daemon failed, inline where it
 // was made.
 
+import { tr, trIfKnown, said } from '@/i18n'
 import {useEffect, useState} from 'react'
 import { CircleAlert } from 'lucide-react'
 import { ApiError } from '@/api/error'
-import type { HeldBy } from '@/api/runs'
-import { Ltr, useLocale, useMessages } from '@/i18n'
-import { refusalSentence, type SaidError, sayError } from './error-sentences'
-import { sharedMessages } from './shared-messages'
-
-/** The sentence in the page's language, then the original under it, marked as such and left to right. */
-function Said({ said: { sentence, code, original } }: { said: SaidError }) {
-  const t = useMessages(sharedMessages)
-  if (sentence === null) return <>{code !== null && <code className="me-1.5 font-mono">{code}</code>}<Ltr>{original}</Ltr></>
-  return (
-    <>
-      <span className="block">{sentence}</span>
-      <span className="mt-0.5 block break-words text-muted-foreground">
-        {t('errorOriginal')} {code !== null && <><Ltr><code className="font-mono">{code}</code></Ltr>{' '}</>}<Ltr>{original}</Ltr>
-      </span>
-    </>
-  )
-}
-
-/** Why Core refuses to run a task, as its answer about the task gives it: no failure, so no alert. */
-export function RefusalReason({ code, reason, held }: { code: string | null; reason: string; held: HeldBy | null }) {
-  const { locale } = useLocale()
-  const sentence = refusalSentence(code, held, locale)
-  // With the attempt named, the sentence says all the original does.
-  if (held !== null && sentence !== null) return sentence
-  return <Said said={{ sentence, code: null, original: reason }} />
-}
 
 export function ErrorLine({ error,onRetry }: { error: Error;onRetry?:()=>void }) {
-  const t=useMessages(sharedMessages)
-  const { locale } = useLocale()
   const [ready,setReady]=useState<Error|null>(null)
   const delay=error instanceof ApiError ? error.retryAfterMs : undefined
   useEffect(()=>{
@@ -46,21 +18,23 @@ export function ErrorLine({ error,onRetry }: { error: Error;onRetry?:()=>void })
   const code =
     error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
   const timed=error instanceof ApiError && (error.problem.kind==='timeout'||code==='REQUEST_TIMEOUT')
-  // The web knows these from the answer's shape, so its own words are the whole message.
-  const own = timed && error instanceof ApiError
-    ? error.method==='GET' ? t('timedOutGet') : t('timedOutWrite')
-    : code==='REQUEST_BUSY' ? t('busy')
+  const message = timed && error instanceof ApiError
+    ? error.method==='GET' ? tr('common.theRequestTimedOutTryAgain') : tr('common.resultUnknownCheckTheCurrentStateBefore')
+    : code==='REQUEST_BUSY' ? tr('common.shadowsIsBusy')
     : error instanceof ApiError && error.problem.kind === 'unreachable'
-      ? t('daemonNotReachable')
-      : null
+      ? tr('common.theDaemonIsNotReachable')
+      : (code !== null ? trIfKnown('errors', code) : undefined) ?? said(error.message)
   return (
     <p role="alert" className="flex items-start gap-2 text-xs text-destructive-foreground">
       <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-      <span className="min-w-0">
-        {own === null ? <Said said={sayError(error, locale)} />
-          : <>{code !== null && <code className="me-1.5 font-mono">{code}</code>}{own}</>}
+      <span>
+        {code !== null && <code className="me-1.5 font-mono">{code}</code>}
+        {message}
+        {/* Core's own words say which one, where the sentence above cannot. */}
+        {message !== error.message && code !== null && trIfKnown('errors', code) !== undefined && error.message !== '' &&
+          <span dir="auto" className="block opacity-75">{error.message}</span>}
       </span>
-      {onRetry && <button type="button" disabled={!!delay && ready!==error} className="underline" onClick={onRetry}>{t('retry')}</button>}
+      {onRetry && <button type="button" disabled={!!delay && ready!==error} className="underline" onClick={onRetry}>{tr('common.retry')}</button>}
     </p>
   )
 }

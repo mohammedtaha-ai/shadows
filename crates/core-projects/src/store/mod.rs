@@ -1,17 +1,13 @@
 //! One job: a project's rows — the project itself and the modes it allows.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
+use super::Projects;
 use super::directory::ProjectDirectory;
 use super::model::{Project, ProjectId, ToolAccess};
-use super::repository_settings::{Answer, Kept, LocalRule};
-use super::{GitPrograms, Projects, RepositorySettings};
-
-mod session_folder;
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use shadows_agent::policy;
 
@@ -338,125 +334,6 @@ impl ProjectsStore {
             })
             .await
     }
-
-    /// What the project keeps about its repository's settings.
-    pub(super) async fn kept_settings(&self, project: &ProjectId) -> Result<Kept, StorageError> {
-        kept_settings(&mut *self.storage.reader().acquire().await?, project).await
-    }
-
-    /// Replaces what the person said of the settings. `answer` is `None` when what they were
-    /// shown is gone: only a replay of an earlier command passes then, and `false` says the
-    /// command was refused with nothing written. `rules` are those of the local settings; the
-    /// person was shown them all while none is kept yet, so an acceptance keeps them now.
-    pub(super) async fn answer_settings(
-        &self,
-        ctx: &CommandContext,
-        project_id: &ProjectId,
-        answer: Option<Answer>,
-        rules: Option<Vec<LocalRule>>,
-    ) -> Result<bool, StorageError> {
-        let (ctx, id, ts) = (ctx.clone(), project_id.clone(), Storage::now());
-        self.storage
-            .write_txn(move |conn| {
-                Box::pin(async move {
-                    if CommandContext::classify(conn, &ctx, "Project", id.as_str())
-                        .await?
-                        .is_some()
-                    {
-                        return Ok(true);
-                    }
-                    Projects::require_live_in(conn, &id).await?;
-                    let Some(answer) = answer else {
-                        return Ok(false);
-                    };
-                    if let (Answer::Accepted(_), Some(rules)) = (&answer, &rules) {
-                        keep_found(conn, &id, rules).await?;
-                    }
-                    let kept = kept_settings(conn, &id).await?.answered(answer);
-                    let accepted = match kept.accepted.is_empty() {
-                        true => None,
-                        false => Some(serde_json::to_string(&kept.accepted)?),
-                    };
-                    let git = kept
-                        .refused_git
-                        .map(|digest| format!("{REFUSED_GIT}{digest}"));
-                    let refused: Vec<_> = kept.refused.into_iter().chain(git).collect();
-                    let refused = (!refused.is_empty()).then(|| refused.join(" "));
-                    sqlx::query(
-                        "UPDATE project SET accepted_settings = ?, refused_settings = ?
-                         WHERE id = ?",
-                    )
-                    .bind(accepted)
-                    .bind(refused)
-                    .bind(id.as_str())
-                    .execute(&mut *conn)
-                    .await?;
-                    CommandContext::record_command(
-                        conn,
-                        &ctx,
-                        "Project",
-                        id.as_str(),
-                        "Project",
-                        id.as_str(),
-                        &ts,
-                    )
-                    .await?;
-                    Ok(true)
-                })
-            })
-            .await
-    }
-}
-
-async fn kept_settings(
-    conn: &mut SqliteConnection,
-    project: &ProjectId,
-) -> Result<Kept, StorageError> {
-    let (accepted, refused, found): (Option<String>, Option<String>, Option<String>) =
-        sqlx::query_as(
-            "SELECT accepted_settings, refused_settings, found_permissions
-             FROM project WHERE id = ?",
-        )
-        .bind(project.as_str())
-        .fetch_one(conn)
-        .await?;
-    let list = |stored: Option<String>| -> Result<Option<BTreeSet<String>>, StorageError> {
-        Ok(stored
-            .map(|stored| serde_json::from_str(&stored))
-            .transpose()?)
-    };
-    let mut kept = Kept {
-        accepted: list(accepted)?.unwrap_or_default(),
-        found: list(found)?,
-        ..Kept::default()
-    };
-    for digest in refused.iter().flat_map(|stored| stored.split(' ')) {
-        match digest.strip_prefix(REFUSED_GIT) {
-            Some(git) => kept.refused_git = Some(git.to_owned()),
-            None => kept.refused = Some(digest.to_owned()),
-        }
-    }
-    Ok(kept)
-}
-
-/// Marks, among the digests the person said no to, the one of the Git programs.
-const REFUSED_GIT: &str = "git:";
-
-/// Keeps the rules the local settings held first; a later call changes nothing.
-async fn keep_found(
-    conn: &mut SqliteConnection,
-    project: &ProjectId,
-    rules: &[LocalRule],
-) -> Result<(), StorageError> {
-    let rules: Vec<_> = rules.iter().map(|rule| &rule.digest).collect();
-    sqlx::query(
-        "UPDATE project SET found_permissions = ? WHERE id = ? AND found_permissions IS NULL",
-    )
-    .bind(serde_json::to_string(&rules)?)
-    .bind(project.as_str())
-    .execute(conn)
-    .await?;
-    Ok(())
 }
 
 /// Deletes and reinserts the project's rows for each harness in `modes`.
@@ -561,10 +438,9 @@ type ProjectRow = (
     String,
 );
 
-fn project(
-    (id, slug, name, directory, created_at, assistant, planner_reads_claude_md, agent_tools): ProjectRow,
-    allowed_modes: BTreeMap<String, Vec<String>>,
-) -> Project {
+fn project(row: ProjectRow, allowed_modes: BTreeMap<String, Vec<String>>) -> Project {
+    let (id, slug, name, directory, created_at, assistant, planner_reads_claude_md, agent_tools) =
+        row;
     let allowed_modes = if allowed_modes.is_empty() {
         empty_modes()
     } else {
@@ -686,46 +562,6 @@ impl Projects {
             .fetch_one(&mut *conn)
             .await?;
         Ok(ToolAccess::from_stored(&stored))
-    }
-
-    /// What a Claude Code session of a live project loads from the repository when it opens in
-    /// `folder`. The first one in the project's own folder keeps which rules its local settings
-    /// hold: no agent of Shadows' has written there yet, so none of them is an answer the person
-    /// gave here.
-    pub async fn repository_settings_for_session(
-        storage: &Storage,
-        project: &ProjectId,
-        folder: &Path,
-    ) -> Result<RepositorySettings, StorageError> {
-        let mut conn = storage.reader().acquire().await?;
-        Self::require_live_in(&mut conn, project).await?;
-        let kept = kept_settings(&mut conn, project).await?;
-        let own = load_project(&mut conn, project).await?.directory;
-        drop(conn);
-        let first = kept.found.is_none() && own.is_some_and(|own| Path::new(&own) == folder);
-        let (settings, rules) = Self::settings_of(folder.to_path_buf(), kept).await?;
-        if let Some(rules) = rules.filter(|_| first) {
-            let project = project.clone();
-            storage
-                .write_txn(move |conn| {
-                    Box::pin(async move { keep_found(conn, &project, &rules).await })
-                })
-                .await?;
-        }
-        Ok(settings)
-    }
-
-    /// The programs the Git settings of `folder` name, for a project working there: whether Git
-    /// may run in it as those settings stand ([`GitPrograms::waits`]). Starts none of them. What
-    /// was answered for a project since removed still counts, for its works are still cleared.
-    pub async fn git_programs(
-        storage: &Storage,
-        project: &ProjectId,
-        folder: &Path,
-    ) -> Result<GitPrograms, StorageError> {
-        let kept = kept_settings(&mut *storage.reader().acquire().await?, project).await?;
-        // On the heap: this is asked inside every call that looks at files, deep in an operation.
-        Ok(Box::pin(GitPrograms::read(folder, &kept)).await)
     }
 
     /// Retained project metadata for plan previews that also describe removed projects.

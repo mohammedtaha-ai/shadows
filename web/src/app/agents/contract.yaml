@@ -5,8 +5,9 @@
 # metadata (`key_set`, names, times) and never a value; these screens keep a typed value
 # only until its save answers, then clear the field.
 #
-# Trap 2: a provider key belongs to the address it was saved or tested for. The form drops
-# a tested key, and ends a test under way, when the address changes.
+# Trap 2: a provider save that creates the provider and then fails on its key leaves a
+# provider behind. The form remembers the slug it was answered, so the retry edits that
+# provider instead of creating a second one.
 
 name: web-agents
 version: 1
@@ -29,12 +30,6 @@ components:
   AgentExtensions:
     signature: "({ slug: string }) => JSX.Element"
     note: Saved-agent Capabilities lists skills, plugins and MCP switches outside the Save agent form; Add to library always opens Plugins & Skills. Each switch is a shared SavingSwitch. Failed extension reads do not disable ordinary fields.
-  AgentReading:
-    signature: "({ slug: string }) => JSX.Element"
-    note: What the agent may read of the projects, on its saved form. Every project is a switch, off by default; the provider that receives what is read is named above them.
-  AgentMemory:
-    signature: "({ slug: string }) => JSX.Element"
-    note: What Shadows tells the agent at each opening, read only, and the notes in its folder with their file and date. NoteRow reads, corrects and forgets one.
   ColorSwatches:
     signature: "({ value: string, onChange: (id: string) => void, disabled?: boolean }) => JSX.Element"
     note: Radio group in shared table order with per-entry label, title, colour and selected ring.
@@ -45,8 +40,7 @@ components:
     signature: "() => JSX.Element"
     # /aylul, and / while AYLUL is the stored workspace. With no provider it asks for one;
     # with providers and no agent it asks for an agent. Otherwise it lists every agent the
-    # sidebar lists, with its provider and model, and the real provider and agent counts. The
-    # run-stage strip, capability list and memory list sit inside Planned (static, inert).
+    # sidebar lists, with its engine, provider and model; a card opens a new conversation.
   ProviderPicker:
     signature: "({ onChoose: (group: PresetGroup | null) => void }) => JSX.Element"
   ProviderForm:
@@ -116,10 +110,6 @@ obligations:
     tested_by: ["saving the companion agent refreshes the character", "saving another agent does not", "a failed refresh does not fail the save"]
   - rule: Every saved-agent extension switch saves immediately, independently of Save agent, and accepts the returned enabled value. Failure rolls back its optimistic state; unchanged explicit retry reuses its command id. Pending and late responses stay scoped to their captured agent/item.
     tested_by: ["a switch saves at once", "a failed switch goes back", "late toggles remain scoped"]
-  - rule: A project switch saves at once over the revision the page read. A choice made in another window is read again and shown, never written over; a choice that cannot be read shows no switch.
-    tested_by: ["every project is off until it is switched on, and the provider is named first", "a choice made in another window is shown and never written over", "a choice that cannot be read says so and shows no switch"]
-  - rule: A note is corrected over the text it was read at. When it changed since, both texts are shown and the person decides; text being written survives its note leaving the folder. AgentMemory reports through onUnsavedChange while a correction differs from what it began from, so Settings, the back arrow and Save agent do not leave it. Forgetting asks once and says what it cannot undo. What was not read is named, never shown as nothing kept.
-    tested_by: ["a note that changed after it was read is shown, and written over only when the person says so", "text being written stays when its note leaves the folder", "a half-written correction is left by its own Save or Cancel only", "forgetting asks once, says what it cannot undo, and takes the note off the page", "what was not read is named, and never reads as nothing kept"]
   - rule: A new-agent form never queries extensions; reopening the created agent shows the disabled library. Empty saved-agent lists link to Plugins & Skills in the same dialog; failures remain local. Removing a library item invalidates all agents' views.
     tested_by: ["a new agent shows the part after it is created", "an empty library links to the section", "an extension load failure is local", "library removal clears every agent view"]
   - rule: Character colours come from the shared character table; each agent form resolves unknown IDs to the base and always saves the chosen id with its other fields. The form states whether the desktop companion currently uses this agent; no native colour mutation is issued here.
@@ -132,18 +122,8 @@ obligations:
       "a preset hides the URL and sends it", "Custom asks for the URL", "Edit keeps the saved region"]
   - rule: Provider keys are password inputs and clear after a successful save.
     tested_by: [provider_form_saves_and_clears_key]
-  - rule: A save is one request that carries the configuration and any key; a failed one keeps everything typed, and its unchanged retry is the same command.
-    tested_by: ["a failed save keeps everything typed, and its retry is the same command", "a creation that failed is retried as the same command", "repeated clicks send one request"]
-  - rule: A test names the address the form shows. While that is not the saved address, the saved key is not offered; testing and saving wait for a key for it, or for the saved key's explicit removal, and the key field says so.
-    tested_by: ["a new URL asks for its own key, then tests and saves with it in one request", "another region asks for its own key, and the saved region uses the saved one again", "an explicit removal frees the address to be saved without a key", "a form left behind by another says whose the saved key is when its save is refused"]
-  - rule: When Core refuses the saved key on a test and its address cannot be read again, the key field says that it could not be checked. The saved key is then used for no address until a read succeeds, asked for there or made by the page, or a new key is typed.
-    tested_by: ["is not used for any address until that is checked, and a failed check changes nothing", "is offered again once its address is checked to be the one shown", "gives way to a new key, which goes with the address shown"]
-  - rule: A key that was tested, or is being tested, does not follow to another address, and a late answer changes nothing.
-    tested_by: ["a tested key does not follow to another URL", "a key still being tested does not follow to another URL, and its late answer is ignored", "a new provider says that its tested key was for the previous address"]
-  - rule: A blank key is sent as typed, never read as "keep the saved key"; Core's refusal shows on the key field in the person's language.
-    tested_by: ["a blank key is sent as typed, and its refusal is on the key field after save"]
   - rule: Core validates provider input, including duplicate models; its field message appears by the named input or model row, and editing it clears the message. Reordering keeps a model refusal on its row. An absent window is omitted so Core chooses it.
-    tested_by: [models_editor_shows_core_refusal, "sends duplicate models to Core", "a window out of range is refused", "keeps a model refusal on its row after reordering", "keeps a model refusal on its row after removing an earlier model", "uses a new command after a definitive provider refusal", "shows a fieldless refusal above save"]
+    tested_by: [models_editor_shows_core_refusal, "sends duplicate models to Core", "a window out of range is refused", "keeps a model refusal on its row after reordering", "keeps a model refusal on its row after removing an earlier model", "uses a new command after a definitive provider refusal", "shows a fieldless refusal above save", "shows an edit refusal after create succeeded but key save failed"]
   - rule: An agent selects its default model from its provider models.
     tested_by: [agent_form_lists_provider_models]
   - rule: Agent variables use scoped query keys and never display stored values.
@@ -165,7 +145,7 @@ obligations:
 
 tests:
   - name: provider_form_saves_and_clears_key
-    checks: Saving a new provider posts it with its key; the field empties and the key never shows.
+    checks: Saving a new provider with a key posts the provider, then the key; the field empties and the key never shows.
   - name: models_editor_shows_core_refusal
     checks: Core's reserved id refusal is shown on its row.
   - name: agent_form_lists_provider_models

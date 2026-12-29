@@ -2,31 +2,28 @@ import { partOf } from '@/api/task-label'
 import { refreshDesignScope } from '@/api/design-targets'
 import type { QueryClient } from '@tanstack/react-query'
 import { invalidateWorkflows, invalidateProjectWorkflows, invalidatePlanProgress } from '@/api/workflows'
-import { invalidateDesign } from '@/api/design'
+import { designKeys, invalidateDesign } from '@/api/design'
 import { invalidateAgreements, invalidateAgreementVersions } from '@/api/agreements'
 import { invalidateProjects } from '@/api/projects'
 import { invalidateEntries, invalidateOperations, invalidateThreadLists, syncLoadedHead } from '@/api/threads'
 import { invalidatePermissions } from '@/api/permissions'
 import { groupKeys } from '@/api/groups'
-import { invalidateLessons } from '@/api/lessons'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
-import { invalidateProjectBoard } from '@/api/project-board'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
-import { invalidateRecent } from '@/api/recent'
-import { invalidateStanding } from '@/api/standing'
-import { invalidateWorkModes } from '@/api/work-modes'
-import { askWorksAgain, invalidateWork } from '@/api/works'
+import { invalidateBranches } from '@/api/branches'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
 type RefreshTarget =
   | { kind: 'design-scope'; projectId: string; threadId?: string; entryId?: string }
   | { kind: 'entry-appended'; threadId: string; ordinal: number }
-  | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' | 'standing' | 'works' }
+  | { kind: 'workflows' | 'projects' | 'permissions' | 'groups' | 'executor-choices' }
+  /** One project's lists, or every project's when the event does not say whose. */
+  | { kind: 'thread-lists'; projectId?: string }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
-  | { kind: 'project-state' | 'project-board' | 'waiting-checks' | 'project-executions' | 'mockups' | 'work-modes' | 'lessons'; projectId: string }
-  | { kind: 'work'; projectId: string; workId: string }
+  | { kind: 'project-state' | 'waiting' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
+  | { kind: 'branches' }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
   | { kind: 'group'; groupId: string }
@@ -38,7 +35,7 @@ type RefreshEvent = DurableEvent & { projectId?: string }
 
 const PLAN_EVENTS = new Set(['WorkflowDraftStarted', 'WorkflowEdited', 'WorkflowFrozen', 'PlanArchived', 'PlanUnarchived'])
 const DESIGN_EVENTS = new Set([
-  'ProjectDesignChanged', 'ProjectStandardsSaved', 'VisionProposed', 'MapProposed',
+  'ProjectDesignChanged', 'IntakeChanged', 'ProjectStandardsSaved', 'StructureExceptionChanged', 'StructureProposed', 'StructureProposalAnswered', 'ProjectStructureChanged', 'VisionProposed', 'MapProposed',
   'RoadmapProposed', 'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
   'VisionProposalDeclined', 'MapProposalDeclined', 'RoadmapProposalDeclined', 'DecisionDeclined',
   'ProposalWithdrawn', 'DesignElementChanged', 'IdentityChanged', 'MockupApproved',
@@ -70,23 +67,25 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (event.kind === 'AgreementChanged') targets.push({ kind: 'agreements', projectId })
     if (REACH_EVENTS.has(event.kind)) targets.push({ kind: 'project-workflows', projectId })
     if (STATE_EVENTS.has(event.kind)) targets.push({ kind: 'project-state', projectId })
+    // What stands still for the person: a plan to approve, a branch to merge, a task that ended.
+    if (STATE_EVENTS.has(event.kind) || event.kind === 'PlanBranchChanged' || event.kind === 'RecheckFinished') targets.push({ kind: 'waiting', projectId })
     if (event.kind === 'MockupSaved' || event.kind === 'MockupApproved') targets.push({ kind: 'mockups', projectId })
     if (event.kind === 'TaskProgressChanged') targets.push({ kind: 'project-executions', projectId })
+    // A task's progress and the branch's checks move what the branch says; a merge ends what tasks waited for.
+    if (event.kind === 'PlanBranchChanged' || event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
+      targets.push({ kind: 'branches' })
+    }
+    // A merge ends what tasks of any plan waited for: read every task again.
+    if (event.kind === 'PlanBranchChanged') targets.push({ kind: 'executor-choices' })
     if (event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
       targets.push({ kind: 'waiting-checks', projectId })
-    }
-    if (event.kind === 'WorkSettingsChanged') targets.push({ kind: 'work-modes', projectId })
-    if (event.kind === 'LessonsChanged') targets.push({ kind: 'lessons', projectId })
-    if (event.kind === 'WorkspaceChanged' && typeof payload === 'object' && payload !== null &&
-        'workspace_id' in payload && typeof payload.workspace_id === 'string') {
-      targets.push({ kind: 'work', projectId, workId: payload.workspace_id })
     }
     if (event.kind === 'DesignElementChanged' && typeof payload === 'object' && payload !== null &&
         'element_id' in payload && typeof payload.element_id === 'string') {
       targets.push({ kind: 'element-revisions', projectId, elementId: payload.element_id })
     }
   }
-  if (event.kind === 'TaskSplitChanged' || event.kind === 'TaskTierChosen') targets.push({ kind: 'workflows' })
+  if (event.kind === 'TaskSplitChanged') targets.push({ kind: 'workflows' })
   if ((event.kind === 'TaskProgressChanged' || event.kind === 'TaskSplitChanged') && typeof payload === 'object' && payload !== null &&
       'workflow_id' in payload && typeof payload.workflow_id === 'string' &&
       'version' in payload && typeof payload.version === 'number' &&
@@ -125,10 +124,12 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     } else if (operation) targets.push({ kind: 'entries', threadId: event.threadId })
     if (operation) targets.push({ kind: 'operations', threadId: event.threadId })
   }
+  // A turn may end with a question to the person, or be what they answered one with.
+  if (projectId !== undefined && event.kind.startsWith('Operation')) targets.push({ kind: 'waiting', projectId })
   // A project tail has no thread scope, so these refresh the lists whatever the scope.
-  if (event.kind === 'ThreadRetitled' || event.kind === 'ThreadRemoved' || event.kind.startsWith('Operation')) targets.push({ kind: 'thread-lists' })
+  if (event.kind === 'ThreadRetitled' || event.kind === 'ThreadRemoved' || event.kind.startsWith('Operation')) targets.push({ kind: 'thread-lists', projectId })
   if (event.kind === 'ThreadEntryAppended' && typeof payload === 'object' && payload !== null &&
-      'kind' in payload && (payload.kind === 'AgentMessage' || payload.kind === 'DesignHandoff')) targets.push({ kind: 'thread-lists' })
+      'kind' in payload && (payload.kind === 'AgentMessage' || payload.kind === 'DesignHandoff')) targets.push({ kind: 'thread-lists', projectId })
   return targets
 }
 
@@ -136,6 +137,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
   for (const target of targets) {
     switch (target.kind) {
       case 'workflows': invalidateWorkflows(client); break
+      case 'branches': invalidateBranches(client); break
       case 'project-workflows': invalidateProjectWorkflows(client, target.projectId); break
       case 'design': invalidateDesign(client, target.projectId); break
       case 'agreements': invalidateAgreements(client, target.projectId); break
@@ -152,27 +154,19 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         invalidateProjectState(client, target.projectId)
         void refreshDesignScope(client, target.projectId)
         break
-      case 'project-board': void invalidateProjectBoard(client, target.projectId); break
       case 'design-scope':
         void refreshDesignScope(client, target.projectId, target.threadId, target.entryId)
         break
       case 'mockups': void invalidateMockups(client, target.projectId); break
-      case 'standing':
-        void invalidateStanding(client)
-        void invalidateRecent(client)
-        break
       case 'project-executions': invalidateProjectExecutions(client, target.projectId); break
-      case 'works': void askWorksAgain(client); break
-      case 'work': invalidateWork(client, target.projectId, target.workId); break
-      case 'work-modes': void invalidateWorkModes(client, target.projectId); break
-      case 'lessons': void invalidateLessons(client, target.projectId); break
       case 'element-revisions': invalidateElementRevisions(client, target.projectId, target.elementId); break
       case 'entries': invalidateEntries(client, target.threadId); break
       case 'entry-appended': void syncLoadedHead(client, target.threadId, target.ordinal); break
       case 'operations': invalidateOperations(client, target.threadId); break
-      case 'thread-lists': invalidateThreadLists(client); break
+      case 'thread-lists': invalidateThreadLists(client, target.projectId); break
       case 'recheck': invalidateRecheck(client, target.workflowId, target.recheckId); break
       case 'attempt-reads': invalidateAttemptReads(client, target.attemptId); break
+      case 'waiting': void client.invalidateQueries({ queryKey: designKeys.waiting(target.projectId) }); break
       case 'waiting-checks': invalidateWaitingChecks(client, target.projectId); break
       case 'task-progress':
         invalidateTaskRun(client, target.workflowId, target.version, target.task)
@@ -187,7 +181,7 @@ interface RefreshScope { projectId?: string; threadId?: string; plansOnly?: bool
 
 function baseline(scope: RefreshScope): RefreshTarget[] {
   return scope.threadId === undefined
-    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-board', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }, { kind: 'works' }, { kind: 'work-modes', projectId: scope.projectId! }, { kind: 'lessons', projectId: scope.projectId! }, { kind: 'standing' }]
+    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'branches' }, { kind: 'permissions' }, { kind: 'executor-choices' }]
     : scope.plansOnly ? [{ kind: 'workflows' }]
     : [{ kind: 'workflows' }, { kind: 'entries', threadId: scope.threadId }, { kind: 'operations', threadId: scope.threadId }]
 }
@@ -204,26 +198,14 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
       if (scope.threadId !== undefined && !plan) {
         targets = targets.filter(target => target.kind === 'design-scope' || target.kind === 'entries' || target.kind === 'entry-appended' || target.kind === 'operations' || target.kind === 'thread-lists')
       }
-      if (live) {
-        dispatchRefresh(client, targets)
-        // Which events move the standing is Core's to know: each one of a project's stream asks again,
-        // and `askAgain` joins what comes close together. A replay is answered at caught-up.
-        if (scope.threadId === undefined) dispatchRefresh(client, [{ kind: 'standing' }])
-        // The board is made of the same facts and compares files besides: a line of a conversation moves none of it.
-        if (scope.threadId === undefined && scope.projectId !== undefined && event.kind !== 'ThreadEntryAppended') {
-          dispatchRefresh(client, [{ kind: 'project-board', projectId: scope.projectId }])
-        }
-      } else for (const target of targets) {
-        // Project design and agreement notices must reach dirty editors during replay.
-        if (scope.threadId === undefined && target.kind !== 'workflows' && target.kind !== 'project-workflows' &&
-            target.kind !== 'project-state' && target.kind !== 'project-executions' && target.kind !== 'element-revisions' &&
-            target.kind !== 'group' && target.kind !== 'groups' && target.kind !== 'executor-choices' && target.kind !== 'task-progress' && target.kind !== 'attempt-reads' && target.kind !== 'waiting-checks' && target.kind !== 'recheck' && target.kind !== 'work' && !PLAN_EVENTS.has(event.kind)) {
-          dispatchRefresh(client, [target])
-        } else {
-          // A replayed append is read once, with the rest of the replay, at caught-up.
-          const held: RefreshTarget = target.kind === 'entry-appended' ? { kind: 'entries', threadId: target.threadId } : target
-          pending.set(JSON.stringify(held), held)
-        }
+      if (live) dispatchRefresh(client, targets)
+      // Each open page replays its project from the first event. What the replay names is read
+      // once, at caught-up: read as it goes by, it would cost a request for every old event.
+      else for (const target of targets) {
+        const held: RefreshTarget = target.kind === 'entry-appended' ? { kind: 'entries', threadId: target.threadId }
+          // Every pending suggestion card is read once, not each card an old event named.
+          : target.kind === 'design-scope' ? { ...target, entryId: undefined } : target
+        pending.set(JSON.stringify(held), held)
       }
     },
     onCaughtUp: () => {

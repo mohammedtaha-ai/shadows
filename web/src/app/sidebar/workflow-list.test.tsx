@@ -14,11 +14,17 @@ afterEach(() => {
   app = null
 })
 
+/** Unfolds the sidebar's Plan group. */
+async function openPlans(app: TestApp) {
+  await until(() => app.button('Plan') !== undefined)
+  await act(async () => app.button('Plan')?.click())
+}
+
 describe('the Workflows section', () => {
   it('the sidebar lists the project’s plans, or invites asking for one', async () => {
     const a = (app = await startApp(PAGE, answers({ plans: [planListing(planFixture({ version: 2 }))] })))
     const sidebarLink = () =>
-      [...document.querySelectorAll('nav[aria-label="Projects and conversations"] a')].find((l) =>
+      [...document.querySelectorAll('nav[aria-label="Project"] a')].find((l) =>
         l.textContent?.includes('Login flow'),
       )
     await until(() => sidebarLink() !== undefined)
@@ -28,6 +34,7 @@ describe('the Workflows section', () => {
     a.unmount()
 
     const empty = (app = await startApp('/projects/p1', answers()))
+    await openPlans(empty)
     await until(() => empty.text().includes('Ask the Planner for a plan'))
   })
 
@@ -59,17 +66,16 @@ describe('the Workflows section', () => {
     }
 
     const a = (app = await startApp('/projects/p1', routes))
-    await until(() => a.text().includes('Active plan'))
+    await openPlans(a)
+    await until(() => a.button('Archived plans1') !== undefined)
+    const inSidebar = (title: string) => a.container.querySelector(`#app-sidebar a[title^="${title}"]`)
+    expect(inSidebar('Active plan')).not.toBeNull()
+    expect(inSidebar('Archived plan')).toBeNull()
 
-    expect(a.text()).toContain('Active plan')
-    expect(a.text()).toContain('Archived (1)')
-    expect(a.text()).not.toContain('Archived plan')
-
-    const button = a.button('Archived (1)')
+    const button = a.button('Archived plans1')
     expect(button).toBeDefined()
     await act(async () => button?.click())
 
-    await until(() => a.text().includes('Archived plan'))
-    expect(a.text()).toContain('Archived plan')
+    await until(() => inSidebar('Archived plan') !== null)
   })
 })

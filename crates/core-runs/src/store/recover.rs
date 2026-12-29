@@ -2,7 +2,6 @@
 use super::RunsStore;
 use crate::{AttemptId, RunsError};
 use core_db::{Actor, Storage};
-use core_operations::OperationId;
 use core_threads::ThreadId;
 
 impl RunsStore {
@@ -19,43 +18,6 @@ impl RunsStore {
             .map(crate::AttemptId::from_recorded)
             .collect())
     }
-
-    /// The committed attempt with a folder of its own whose agent turn `operation` was: its own
-    /// turn, or its answer to a question.
-    pub async fn committed_apart(
-        &self,
-        operation: &OperationId,
-    ) -> Result<Option<AttemptId>, RunsError> {
-        let id: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM run_attempts
-             WHERE workspace_id IS NOT NULL AND state = 'committed' AND (operation_id = ?1
-               OR id IN (SELECT attempt_id FROM run_agent_messages WHERE operation_id = ?1))
-             ORDER BY id LIMIT 1",
-        )
-        .bind(operation.as_str())
-        .fetch_optional(self.storage.reader())
-        .await?;
-        Ok(id.map(AttemptId::from_recorded))
-    }
-
-    /// The accepted attempts of done tasks that worked in a folder of their own and hold their
-    /// scope no more: what a daemon that stopped may not have sent on yet.
-    pub async fn accepted_apart_done(&self) -> Result<Vec<AttemptId>, RunsError> {
-        let ids: Vec<String> = sqlx::query_scalar(
-            "SELECT a.id FROM run_attempts a JOIN run_task_marks m
-               ON m.workflow_id = a.workflow_id AND m.version = a.version AND m.task = a.task
-             WHERE m.done = 1 AND a.workspace_id IS NOT NULL AND a.state = 'committed'
-               AND a.released_at IS NOT NULL
-               AND a.number = (SELECT MAX(b.number) FROM run_attempts b
-                               WHERE b.workflow_id = a.workflow_id AND b.version = a.version
-                                 AND b.task = a.task AND b.state = 'committed')
-             ORDER BY a.started_at, a.id",
-        )
-        .fetch_all(self.storage.reader())
-        .await?;
-        Ok(ids.into_iter().map(AttemptId::from_recorded).collect())
-    }
-
     /// Every `Running` attempt's grant is revoked and the attempt becomes
     /// `Interrupted`: an accepted report is the only way to `Committed`, and
     /// none came. Capture only the scopes present in this write. A new Start after
@@ -100,13 +62,9 @@ impl RunsStore {
                     .bind(&ts)
                     .execute(&mut *conn)
                     .await?;
-                    // Also a return the person asked for, cut short: its attempt ended before.
                     let pending: Vec<String> = sqlx::query_scalar(
-                        "SELECT id FROM run_attempts WHERE (released_at IS NULL
-                         AND state <> 'committed' AND commit_sha IS NULL)
-                         OR id IN (SELECT attempt_id FROM run_attempt_saved
-                                   WHERE restoring_by = attempt_id)
-                         ORDER BY started_at, id",
+                        "SELECT id FROM run_attempts WHERE released_at IS NULL
+                         AND state <> 'committed' AND commit_sha IS NULL ORDER BY started_at, id",
                     )
                     .fetch_all(&mut *conn)
                     .await?;

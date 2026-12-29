@@ -27,7 +27,6 @@ impl Mapping {
                 ContentBlock::Text(t) => Some(HarnessEvent::Chunk {
                     message_id: c.message_id.map(|id| id.to_string()),
                     text: t.text,
-                    said: 0,
                 }),
                 _ => None,
             },

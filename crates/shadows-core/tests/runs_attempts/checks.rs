@@ -12,49 +12,6 @@ async fn candidate_with_timeout(
     timeout: u32,
 ) -> (Fixture, AttemptId, Grant, String) {
     let f = fixture_with(false, None).await;
-    let checks = approve_with_checks(&f, run, timeout).await;
-    let (id, grant) = f.begin(3).await;
-    let context = f
-        .core
-        .plans()
-        .task_context(&grant, Some(&f.workflow), 3, None)
-        .await
-        .unwrap();
-    sqlx::query(
-        "INSERT INTO run_attempt_context (attempt_id,context_json,captured_at) VALUES (?,?,?)",
-    )
-    .bind(id.as_str())
-    .bind(serde_json::to_string(&context).unwrap())
-    .bind("2026-11-15T00:00:00Z")
-    .execute(f.storage.reader())
-    .await
-    .unwrap();
-    f.put("backend/app/a.php", "one\n");
-    let sha = f.commit(&["backend/app/a.php"], "build");
-    let reports: Vec<_> = checks
-        .iter()
-        .map(|c| json!({"id":c["id"],"outcome":"passed"}))
-        .collect();
-    f.core
-        .runs()
-        .report(
-            &grant,
-            &sha,
-            "Built.".into(),
-            serde_json::from_value(json!(reports)).unwrap(),
-            Some(vec![]),
-        )
-        .await
-        .unwrap();
-    (f, id, grant, sha)
-}
-
-/// T3 gets a contract with one check for each of `run`, and the plan is approved with it.
-pub(super) async fn approve_with_checks(
-    f: &Fixture,
-    run: Vec<Vec<String>>,
-    timeout: u32,
-) -> Vec<Value> {
     let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
         unreachable!()
     };
@@ -88,7 +45,39 @@ pub(super) async fn approve_with_checks(
         .approve_plan_for_test(&command("approve-checks"), &f.workflow, 2)
         .await
         .unwrap();
-    checks
+    let (id, grant) = f.begin(3).await;
+    let context = f
+        .core
+        .plans()
+        .task_context(&grant, Some(&f.workflow), 3, None)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO run_attempt_context (attempt_id,context_json,captured_at) VALUES (?,?,?)",
+    )
+    .bind(id.as_str())
+    .bind(serde_json::to_string(&context).unwrap())
+    .bind("2026-11-15T00:00:00Z")
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    f.put("backend/app/a.php", "one\n");
+    let sha = f.commit(&["backend/app/a.php"], "build");
+    let reports: Vec<_> = checks
+        .iter()
+        .map(|c| json!({"id":c["id"],"outcome":"passed"}))
+        .collect();
+    f.core
+        .runs()
+        .report(
+            &grant,
+            &sha,
+            "Built.".into(),
+            serde_json::from_value(json!(reports)).unwrap(),
+        )
+        .await
+        .unwrap();
+    (f, id, grant, sha)
 }
 
 async fn clone_attempt(f: &Fixture, previous: &AttemptId, name: &str, origin: &str) -> AttemptId {
@@ -159,23 +148,6 @@ async fn long_output_keeps_its_end() {
 }
 
 #[tokio::test]
-async fn a_token_a_check_prints_is_not_kept() {
-    use std::io::Write;
-    let token = concat!("ghp_", "0123456789abcdefghijklmnopqrstuvwxyz");
-    let (f, id, _, _) = candidate(vec![cmd(&["git", "config", "--get", "check.key"])]).await;
-    let mut config = std::fs::OpenOptions::new()
-        .append(true)
-        .open(f.root.join(".git/config"))
-        .unwrap();
-    writeln!(config, "\n[check]\n key = signed in with {token}").unwrap();
-    drop(config);
-    f.core.runs().recover().await.unwrap();
-    let kept = Some("signed in with [hidden token]\n");
-    assert_eq!(results(&f, &id, 1).await[0].output.as_deref(), kept);
-    f.finish().await;
-}
-
-#[tokio::test]
 async fn return_without_change_reconfirms_previous_commit() {
     let (f, id, grant, sha) = candidate(vec![cmd(&["git", "--version"])]).await;
     let next = clone_attempt(&f, &id, "returned", "checks").await;
@@ -187,7 +159,6 @@ async fn return_without_change_reconfirms_previous_commit() {
             &sha,
             "No code change was needed.".into(),
             serde_json::from_value(json!([{"id":"c1","outcome":"passed"}])).unwrap(),
-            Some(vec![]),
         )
         .await
         .unwrap();
@@ -229,31 +200,6 @@ async fn failed_confirmation_returns_to_executor() {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     panic!("failed confirmation never returned to the executor");
-}
-
-#[tokio::test]
-async fn an_agent_sent_back_hears_what_it_wrote_outside_its_folder() {
-    let (f, id, _, _) = candidate(vec![cmd(&["git", "rev-parse", "no-such-ref"])]).await;
-    let home = if cfg!(windows) { "C:" } else { "" };
-    let away = format!("{home}/of-the-person/notes.txt");
-    let scratch = std::env::temp_dir().join("an-agents-scratch.txt");
-    f.edited(&id, json!({ "wrote_outside": [scratch, away] }))
-        .await;
-    f.core.runs().recover().await.unwrap();
-    results(&f, &id, 1).await;
-    for _ in 0..300 {
-        let attempts = f.core.runs().attempts(&f.workflow, 1, 3).await.unwrap();
-        if attempts.len() > 1 {
-            let addition = attempts[0].addition.as_deref().unwrap();
-            assert!(addition.contains(&away), "{addition}");
-            assert!(addition.contains("Do not write there again"), "{addition}");
-            assert_eq!(attempts[1].wrote_outside, [away], "and no scratch file");
-            f.finish().await;
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    panic!("it was never sent back");
 }
 
 #[tokio::test]
@@ -383,7 +329,6 @@ async fn second_candidate(f: &Fixture, run: Vec<String>, uses: bool) -> (Attempt
             &sha,
             "Built consumer.".into(),
             serde_json::from_value(json!([{"id":"c1","outcome":"passed"}])).unwrap(),
-            Some(vec![]),
         )
         .await
         .unwrap();
@@ -424,6 +369,7 @@ async fn quiet_is_checked_again_under_the_lock() {
     let slow = cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
     let (f, id, _, _) = candidate(vec![slow.clone()]).await;
     let (other, _) = second_candidate(&f, slow, false).await;
+    prepare_planner(&f).await;
     f.core.runs().recover().await.unwrap();
     started(&f, &id).await;
     f.core.runs().recover().await.unwrap();
@@ -468,7 +414,6 @@ async fn restart_after_return_passed_notifies_once() {
             &sha,
             "The check is available now.".into(),
             serde_json::from_value(json!([{"id":"c1","outcome":"passed"}])).unwrap(),
-            Some(vec![]),
         )
         .await
         .unwrap();
@@ -509,11 +454,7 @@ pub(super) fn cmd(args: &[&str]) -> Vec<String> {
     args.iter().map(|s| s.to_string()).collect()
 }
 
-pub(super) async fn recorded_turn(
-    f: &Fixture,
-    id: &AttemptId,
-    name: &str,
-) -> core_operations::OperationId {
+async fn recorded_turn(f: &Fixture, id: &AttemptId, name: &str) -> core_operations::OperationId {
     use shadows_core::testing::turn::{new_turn, turn_command};
     let attempt = f.core.runs().attempt(id).await.unwrap();
     let runtime = shadows_core::testing::Runtime::start(f.storage.clone())
@@ -535,7 +476,7 @@ pub(super) async fn recorded_turn(
     op.operation_id
 }
 
-pub(super) async fn end_turn(f: &Fixture, operation: &core_operations::OperationId) {
+async fn end_turn(f: &Fixture, operation: &core_operations::OperationId) {
     shadows_core::Turns::mark_operation_failed_for_test(
         &f.storage,
         operation,
@@ -703,41 +644,15 @@ async fn content_change_during_check_is_inconclusive() {
 }
 
 async fn overlap_case(finish: bool) {
-    // On a busy machine, opening the second attempt can outlast a fixed sleep.
-    // Hold the first command until the turn is recorded. The rerun passes immediately.
-    let gate = tempfile::tempdir().unwrap();
-    let release = gate.path().join("release");
-    let path = release
-        .to_str()
-        .unwrap()
-        .replace('\\', "/")
-        .replace('\'', "'\\''");
-    let wait = format!(
-        "alias.pause=!touch '{path}.running' && while ! test -f '{path}'; do sleep 0.1; done"
-    );
-    let (f, id, _, _) = candidate_with_timeout(vec![cmd(&["git", "-c", &wait, "pause"])], 30).await;
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"])]).await;
     f.core.runs().recover().await.unwrap();
     let first = started(&f, &id).await;
-    // The database row starts during preparation. The overlap window opens
-    // only when the actual command runs.
-    let running = release.with_extension("running");
-    tokio::time::timeout(Duration::from_secs(20), async {
-        while !running.exists() {
-            tokio::time::sleep(Duration::from_millis(25)).await;
-        }
-    })
-    .await
-    .expect("the check command did not start");
     let (other, _) = f.begin(5).await;
     let operation = recorded_turn(&f, &other, "overlap").await;
     if !finish {
-        std::fs::write(&release, "").unwrap();
         tokio::time::sleep(Duration::from_millis(2300)).await;
     }
     end_turn(&f, &operation).await;
-    if finish {
-        std::fs::write(&release, "").unwrap();
-    }
     sqlx::query(
         "UPDATE run_attempts SET state='stopped',ended_at='2026-11-15T00:00:00Z',
                  released_at=? WHERE id=?",
@@ -1393,7 +1308,6 @@ fn waiting(kind: WaitKind, task: Option<u32>) -> Confirmation {
         state: ConfirmationState::Waiting,
         waiting_for: Some(ConfirmationWait { kind, task }),
         head: None,
-        checked_commit: None,
     }
 }
 
@@ -1458,7 +1372,6 @@ async fn after_a_restart_a_waiting_confirmation_names_no_one() {
         state: ConfirmationState::Waiting,
         waiting_for: None,
         head: None,
-        checked_commit: None,
     };
     assert_eq!(confirmation(&f, &id).await, nobody);
     sqlx::query("UPDATE run_checks SET started_at='2026-11-15T00:00:00Z' WHERE attempt_id=?")
@@ -1487,17 +1400,16 @@ async fn a_task_with_no_checks_reads_none() {
 #[tokio::test]
 async fn a_contract_check_that_could_not_run_still_ends_the_wait() {
     let (f, id) =
-        super::contract_check::candidate(vec![], &["login"], "def sign_in():\n    pass\n").await;
+        super::contract_check::candidate(vec![], &["login"], "def login():\n    pass\n").await;
     f.core.code_record().record_answer_for_tests(
         super::contract_check::FILE,
         code_record::RecordedAnswer::NoServer,
     );
     let _ = f.core.runs().confirm_for_test(&id).await;
     let read = f.core.runs().attempt_checks(&id).await.unwrap();
-    assert_eq!(read.confirmation.state, ConfirmationState::ProvedNothing);
+    assert_eq!(read.confirmation.state, ConfirmationState::Passed);
     assert_eq!(read.checks[0].id, "contract");
     assert_eq!(read.checks[0].outcome, Some(CheckOutcome::NotRun));
-    assert_eq!(read.checks[0].proved_nothing, Some(true));
     f.finish().await;
 }
 
@@ -1625,7 +1537,6 @@ async fn an_early_error_clears_the_live_entry() {
             state: ConfirmationState::Waiting,
             waiting_for: None,
             head: None,
-            checked_commit: None,
         }
     );
     f.finish().await;
@@ -1653,7 +1564,6 @@ async fn a_check_names_the_task_that_left_files() {
     let (other, _) = f.begin(5).await;
     std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
     f.put("web/unfinished.go", "package unfinished\n");
-    f.wrote(&other, &["web/unfinished.go"]).await;
     f.core.runs().stop(&other).await.unwrap();
     f.core.runs().recover().await.unwrap();
     let rows = results(&f, &id, 1).await;
@@ -1674,7 +1584,6 @@ async fn a_file_edited_after_a_stop_is_not_the_stopped_tasks() {
     let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
     let (other, _) = f.begin(5).await;
     f.put("web/unfinished.go", "before");
-    f.wrote(&other, &["web/unfinished.go"]).await;
     f.core.runs().stop(&other).await.unwrap();
     f.put("web/unfinished.go", "after");
     f.core.runs().recover().await.unwrap();
@@ -1708,7 +1617,6 @@ async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
     let (other, _) = f.begin(5).await;
     std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
     f.put("web/unfinished.go", "package unfinished\n");
-    f.wrote(&other, &["web/unfinished.go"]).await;
     let stopped = f.core.runs().stop(&other).await.unwrap();
     let later = f
         .chain_attempt(&stopped.thread_id, 5, 2, "failed", None, true)
@@ -1725,5 +1633,33 @@ async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
     let rows = results(&f, &id, 1).await;
     let output = rows[0].output.as_deref().unwrap();
     assert!(output.contains("attempt 1, stopped) left 1"), "{output}");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_repository_inside_the_project_does_not_stop_a_check() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    f.put("other/clone/notes.md", "somebody's clone\n");
+    let clone = f.root.join("other/clone");
+    super::repository(&clone);
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    assert_eq!(
+        results(&f, &id, 1).await[0].outcome,
+        Some(CheckOutcome::Passed)
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_check_shadows_cannot_run_ends_with_the_reason() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (git, away) = (f.root.join(".git"), f.root.join(".git-away"));
+    std::fs::rename(&git, &away).unwrap();
+    f.core.runs().recover().await.unwrap();
+    let rows = results(&f, &id, 1).await;
+    std::fs::rename(&away, &git).unwrap();
+    assert_eq!(rows[0].outcome, Some(CheckOutcome::NotRun));
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(output.contains("could not run this check"), "{output}");
     f.finish().await;
 }

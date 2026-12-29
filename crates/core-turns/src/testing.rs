@@ -3,7 +3,7 @@ use crate::{Operation, OperationId, Turns};
 use core_db::{Actor, CommandContext, Storage, StorageError};
 use core_runtime::RuntimeInstanceId;
 use core_threads::ThreadId;
-use shadows_agent::events::TurnObservation;
+use shadows_agent::events::{TurnObservation, TurnUsage};
 use std::sync::Arc;
 impl Turns {
     pub async fn start_turn_for_test(
@@ -108,6 +108,19 @@ impl Turns {
         .mark_operation_failed(op, stage, reason)
         .await
     }
+    pub async fn mark_operation_failed_with_usage_for_test(
+        storage: &Arc<Storage>,
+        op: &OperationId,
+        stage: FailureStage,
+        reason: &str,
+        usage: Option<&TurnUsage>,
+    ) -> Result<(), StorageError> {
+        super::store::TurnsStore {
+            storage: storage.clone(),
+        }
+        .mark_operation_failed_with_usage(op, stage, reason, usage)
+        .await
+    }
     pub async fn mark_operation_cut_for_test(
         storage: &Arc<Storage>,
         op: &OperationId,
@@ -117,7 +130,7 @@ impl Turns {
         super::store::TurnsStore {
             storage: storage.clone(),
         }
-        .mark_operation_cut(op, reason, cut, &super::store::Heard::default())
+        .mark_operation_cut(op, reason, cut)
         .await
     }
     pub async fn mark_operation_cancelled_for_test(
@@ -128,6 +141,17 @@ impl Turns {
             storage: storage.clone(),
         }
         .mark_operation_cancelled(op)
+        .await
+    }
+    pub async fn mark_operation_cancelled_with_usage_for_test(
+        storage: &Arc<Storage>,
+        op: &OperationId,
+        usage: Option<&TurnUsage>,
+    ) -> Result<(), StorageError> {
+        super::store::TurnsStore {
+            storage: storage.clone(),
+        }
+        .mark_operation_cancelled_with_usage(op, usage)
         .await
     }
     pub async fn request_cancellation_for_test(

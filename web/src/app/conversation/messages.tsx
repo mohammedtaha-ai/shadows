@@ -1,6 +1,8 @@
 // One job: the conversation's messages — the durable entries in order, then
 // whatever the running turn is saying.
 
+import { tr } from '@/i18n'
+import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -15,26 +17,20 @@ import type { Choice } from '@/api/sessions'
 import type { Operation, ThreadEntry } from '@/api/threads'
 import { type HarnessPolicy, harnessesQuery, policyOf } from '@/api/harnesses'
 import { ActivityMark } from '../activity-mark'
-import { useMessages } from '@/i18n'
-import { activityMessages } from './activity-messages'
-import type { ActivityVisual } from './activity-visual'
-import { conversationMessages } from './conversation-messages'
+import { ACTIVITY_TEXT, type ActivityVisual } from './activity-visual'
 import { AYLUL_HARNESS } from './cli-picker'
+import { Quotable } from '@/app/quote'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
 import { MessageActions } from './message-actions'
-import { PassOn } from './pass-on'
-import { decidingCards } from './plan-refs'
 import { describeLabel } from './operational-label'
 import type { SubagentCard, TodoItem, ToolFrame } from '@/stream'
 import { TodoCard } from './todo-card'
-import { type Row, type ToolStep, activityRows, allWait, liveSteps, stepsOf, withAsked, withLiveSteps } from './activity-rows'
+import { type Row, type ToolStep, activityRows, liveSteps, withLiveSteps } from './activity-rows'
 import { ToolGroup, type ToolSource } from './tool-group'
 import { type Block, turnBlocks } from './turn-blocks'
 import { TurnBox, TurnHead, useBoxOpen } from './turn-box'
-import { TurnProgress } from './turn-progress'
-import { TurnStop } from './turn-stop'
-import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock, withTurnNotes } from './transcript-items'
+import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock } from './transcript-items'
 import { TranscriptWindow, useTranscriptState } from './transcript-window'
 import { JumpToLatest } from './jump-to-latest'
 import type { Cut, ShownReply } from './reply'
@@ -42,16 +38,8 @@ import { SubagentCardView } from './subagent-card'
 import { copyText, noticeOf, silent, subagentOf } from './tool-text'
 import { labelOf } from './turn-settings'
 
-/** The words each state of the activity mark says to a screen reader. */
-const ACTIVITY_KEYS = {
-  thinking: 'actThinking', tool: 'actTool', writing: 'actWriting', waiting: 'actWaiting',
-  completed: 'actCompleted', error: 'actError', idle: null,
-} as const
-
 const NO_ENTRIES: readonly ThreadEntry[] = []
-const NO_CARDS: ReadonlySet<string> = new Set()
 const NO_CUTS: readonly Cut[] = []
-const NOTHING_ASKED: readonly string[] = []
 
 export function Messages({
   entries,
@@ -60,10 +48,8 @@ export function Messages({
   running,
   thinking,
   activity,
-  asked = activity?.asked ?? NOTHING_ASKED,
   label,
   operations,
-  idleAfter = null,
   models,
   harness,
   forkFrom: forkFromProp,
@@ -100,8 +86,6 @@ export function Messages({
   todos: Readonly<Record<string, readonly TodoItem[]>>
   /** The thread's turns, for what each asked for and was answered by. */
   operations: readonly Operation[] | undefined
-  /** The newest turn, once nothing runs: if it stopped, what to do next is said there. */
-  idleAfter?: string | null
   /** The session's models, for their labels. */
   models: readonly Choice[]
   /** The thread's harness kind, whose policy names a refused permission's modes. */
@@ -121,12 +105,8 @@ export function Messages({
   thinking: boolean
   /** The conversation's NYLRA state; given, it replaces the Thinking pill with one live tail. */
   activity?: ActivityVisual
-  /** What the running turn waits for the person to allow, by title: a page without `activity` gives it here. */
-  asked?: readonly string[]
   label: string | undefined
 }) {
-  const t = useMessages(conversationMessages)
-  const say = useMessages(activityMessages)
   // An old link's window shows no live output and no fork: they belong to the head, which lies beyond it.
   const detached = history?.hasNewer === true
   const reply = detached ? null : replyProp
@@ -163,8 +143,8 @@ export function Messages({
   const frames = useMemo(() => Object.values(tools), [tools])
   const turnOp = frames.at(-1)?.op
   const live = useMemo(
-    () => (turnOp === undefined || detached ? [] : withAsked(liveSteps(frames, entries ?? NO_ENTRIES, turnOp, !running), asked)),
-    [frames, entries, turnOp, running, detached, asked],
+    () => (turnOp === undefined || detached ? [] : liveSteps(frames, entries ?? NO_ENTRIES, turnOp, !running)),
+    [frames, entries, turnOp, running, detached],
   )
   // The turn's unwritten calls join the written rows.
   const rows = useMemo(() => withLiveSteps(written, live, shown, turnOp), [written, live, shown, turnOp])
@@ -172,23 +152,17 @@ export function Messages({
   const liveLists = detached ? [] : Object.entries(todos).filter(
     ([op]) => !(entries ?? NO_ENTRIES).some((e) => e.kind === 'TodoList' && e.operation_id === op),
   )
-  const operational = label === undefined || detached ? null : describeLabel(label, say)
-  const answered = answeredNotes(shown, operations ?? [], models, t)
+  const operational = label === undefined || detached ? null : describeLabel(label)
+  const answered = answeredNotes(shown, operations ?? [], models)
   const forkAt = forkAnchor(entries ?? [], shown)
-  const harnesses = useQuery(harnessesQuery).data
-  const policy = policyOf(harnesses, harness)
-  const turnByOrdinal = useMemo(() => new Map(entries?.map(entry => [entry.ordinal, entry.operation_id])), [entries])
+  const policy = policyOf(useQuery(harnessesQuery).data, harness)
   const turnCards = detached ? [] : runningCards(entries ?? [], subagents)
   const operationsById = useMemo(() => new Map(operations?.map(op => [op.id, op])), [operations])
-  const working = activity?.operationId == null ? undefined : operationsById.get(activity.operationId)
   const invocationOf = (entry: ThreadEntry) =>
     entry.operation_id == null ? undefined : operationsById.get(entry.operation_id)?.invocation
 
-  // A window short of the newest entries may miss the card that decides.
-  const deciding = useMemo(() => readOnly || detached ? NO_CARDS : decidingCards(entries ?? NO_ENTRIES), [readOnly, detached, entries])
-
   // A Planner turn's notice, tools and in-between text fold into one box; AYLUL's do not.
-  const runningOp = running ? (turnOp ?? shown.at(-1)?.operation_id ?? null) : null
+  const runningOp = running ? (turnOp ?? shown.findLast((entry) => entry.operation_id !== null)?.operation_id ?? null) : null
   const blocks = useMemo<Block[]>(
     () => harness === AYLUL_HARNESS
       ? rows.map((row) => ({ kind: 'row', row }))
@@ -205,9 +179,12 @@ export function Messages({
   const forkOf = (id: string) => forkFrom !== null && forkAt !== null && id === forkAt.shownId
     ? { forkProjectId: forkFrom.projectId, forkThreadId: forkFrom.threadId, forkEntryId: forkAt.entryId }
     : {}
+  // A read-only transcript has no message box for a quote to go to.
+  const said = (text: string, live?: boolean) => readOnly ? <ReplyText text={text} live={live} />
+    : <Quotable><ReplyText text={text} live={live} /></Quotable>
   const drawRow = (row: Row, inTurn = false, steps: readonly ToolStep[] | null = null, closesRun = true) => row.kind === 'text' ? (
     <Wrap inTurn={inTurn} key={row.key}>
-      <ReplyText text={row.text} />
+      {said(row.text)}
     </Wrap>
   ) : row.kind === 'tools' ? (
     <ToolRow
@@ -229,7 +206,6 @@ export function Messages({
       planningContext={harness === AYLUL_HARNESS ? null : invocationOf(row.entry)?.planning_context ?? null}
       projectId={projectId}
       readOnly={readOnly}
-      decides={deciding.has(row.entry.id)}
       onPointAt={onPointAt}
       onOpenSubagent={onOpenSubagent}
       onOpenContext={onOpenContext}
@@ -246,13 +222,13 @@ export function Messages({
       <div className="flex justify-center">
         <Button type="button" size="sm" variant="ghost" disabled={history.loadingOlder}
           onClick={() => void history.loadOlder()}>
-          {history.loadingOlder ? t('loadingOlder') : t('loadOlder')}
+          {history.loadingOlder ? tr('conversation.loadingOlderMessages') : tr('conversation.loadOlderMessages')}
         </Button>
       </div>
     )))
   }
   if (loading) {
-    lead.push(extra('loading', <SkeletonContent label={t('loadingHistory')} layout={shown.length === 0 ? 'conversation' : 'rows'} />))
+    lead.push(extra('loading', <SkeletonContent label={tr('conversation.loadingHistory')} layout={shown.length === 0 ? 'conversation' : 'rows'} />))
   }
   if (!loading && shown.length === 0 && reply === null && !running) {
     lead.push(extra('empty', (
@@ -262,29 +238,23 @@ export function Messages({
         </div>
         <p className="text-sm font-medium text-muted-foreground">
           {emptyText ?? (harness === AYLUL_HARNESS
-            ? t('askAylulAnything')
-            : t('askPlannerAbout'))}
+            ? tr('conversation.askAylulAnything')
+            : tr('conversation.askThePlannerSomethingAboutThisProject'))}
         </p>
       </div>
     )))
   }
-  // What the newest turn has said and not written yet.
-  const unwritten: TranscriptItem[] = []
-  if (reply !== null && reply.tail !== '') unwritten.push(extra('reply', <ReplyText text={reply.tail} live={reply.live} />))
-  for (const [op, items] of liveLists) unwritten.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
-  for (const card of turnCards) {
-    unwritten.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))
-  }
-  const notes = new Map((operations ?? []).filter(op => op.stop_cause != null).map(op => [op.id, extra(`stop-${op.id}`, (
-    <TurnStop operation={op} harness={harness} label={harnesses?.find(known => known.kind === harness)?.label ?? harness}
-      newest={op.id === idleAfter && !detached} entries={entries ?? NO_ENTRIES} cut={history?.hasOlder === true} />
-  ))]))
   const extras: TranscriptItem[] = []
+  if (reply !== null && reply.tail !== '') extras.push(extra('reply', said(reply.tail, reply.live)))
+  for (const [op, items] of liveLists) extras.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
+  for (const card of turnCards) {
+    extras.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))
+  }
   if (activity === undefined && thinking && !detached) {
     extras.push(extra('waiting', (
       <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
         <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
-        <span className="text-xs font-medium text-accent-foreground">{t('thinking')}</span>
+        <span className="text-xs font-medium text-accent-foreground">{tr('conversation.thinking')}</span>
       </div>
     )))
   }
@@ -292,9 +262,7 @@ export function Messages({
     extras.push(extra('activity', (
       <div data-activity-tail className="flex h-[33px] items-center">
         <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
-        <span className="sr-only" role="status">{activity.state === 'idle' ? null : t(ACTIVITY_KEYS[activity.state])}</span>
-        {running && <TurnProgress since={working?.started_at ?? working?.created_at} waiting={activity.state === 'waiting'}
-          step={live.findLast(step => step.status === 'pending' || step.status === 'in_progress')} />}
+        <span className="sr-only" role="status">{ACTIVITY_TEXT[activity.state]}</span>
       </div>
     )))
   }
@@ -310,22 +278,19 @@ export function Messages({
     extras.push(extra('newer', (
       <div className="flex flex-wrap items-center justify-center gap-2">
         {activity?.state === 'waiting' && (
-          <span role="status" className="text-xs text-accent-foreground">{t('requestWaiting')}</span>
+          <span role="status" className="text-xs text-accent-foreground">{tr('conversation.aRequestIsWaitingForYouIn')}</span>
         )}
-        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>{t('loadNewer')}</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>{tr('conversation.loadNewerMessages')}</Button>
       </div>
     )))
   }
   if (history?.rangeError != null) {
     extras.push(extra('range-error', <ErrorLine error={history.rangeError} onRetry={() => void history.refetch()} />))
   }
-  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">{t('messageUnavailable')}</p>))
+  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">{tr('conversation.messageUnavailable')}</p>))
 
   const isOpen = (block: TurnBlock) => transcript.choice(boxKeys(block)) ?? block.live
-  const items = [
-    ...withTurnNotes(transcriptItems(blocks, unwritten, { isOpen, lead }), notes, ordinal => turnByOrdinal.get(ordinal), detached),
-    ...extras,
-  ]
+  const items = transcriptItems(blocks, extras, { isOpen, lead })
 
   const renderItem = (item: TranscriptItem): ReactNode => {
     switch (item.type) {
@@ -333,7 +298,7 @@ export function Messages({
       case 'row': return drawRow(item.row)
       case 'turn': return (
         <div data-entry-kind="turn">
-          <TurnBox summary={item.block.summary} live={item.block.live} waits={boxWaits(item.block)} ordinals={item.block.ordinals} stateKeys={boxKeys(item.block)}>
+          <TurnBox summary={item.block.summary} live={item.block.live} ordinals={item.block.ordinals} stateKeys={boxKeys(item.block)}>
             {item.block.inside.map((row) => drawRow(row, true))}
           </TurnBox>
         </div>
@@ -364,15 +329,12 @@ export function Messages({
   )
 }
 
-/** Nothing in the box runs: what is open in it waits for the person. */
-const boxWaits = (block: TurnBlock) => allWait(stepsOf(block.inside))
-
 /** The header of a large open box, whose rows are items of their own. */
 function BoxHead({ block }: { block: TurnBlock }) {
   const [open, toggle] = useBoxOpen(boxKeys(block), block.live, block.ordinals)
   return (
     <div data-entry-kind="turn" className="surface-panel rounded-t-xl border-b-0 p-3">
-      <TurnHead summary={block.summary} live={block.live} waits={boxWaits(block)} open={open} onToggle={toggle} />
+      <TurnHead summary={block.summary} live={block.live} open={open} onToggle={toggle} />
     </div>
   )
 }
@@ -443,7 +405,6 @@ const EntryRow = memo(function EntryRow({
   planningContext,
   projectId,
   readOnly,
-  decides,
   onPointAt,
   onOpenSubagent,
   onOpenContext,
@@ -461,7 +422,6 @@ const EntryRow = memo(function EntryRow({
   planningContext: PlanningContextState | null
   projectId: string
   readOnly: boolean
-  decides: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
   onOpenContext: (operationId: string) => void
@@ -478,7 +438,8 @@ const EntryRow = memo(function EntryRow({
       ? undefined
       : { projectId: forkProjectId, threadId: forkThreadId, entryId: forkEntryId }
   const operationId = entry.operation_id
-  const fromPerson = entry.kind === 'UserMessage' && noticeOf(entry) === null
+  const fromPerson = (entry.kind === 'UserMessage' && noticeOf(entry) === null) ||
+    (entry.kind === 'Spoken' && entry.author.kind === 'User')
   return (
     <Wrap inTurn={inTurn} id={`entry-${entry.ordinal}`} data-entry-kind={entry.kind} className="group space-y-1.5">
       <Entry
@@ -487,18 +448,16 @@ const EntryRow = memo(function EntryRow({
         requestedMode={requestedMode}
         projectId={projectId}
         readOnly={readOnly}
-        decides={decides}
         onPointAt={onPointAt}
         onOpenSubagent={onOpenSubagent}
         onOpenMockup={onOpenMockup}
       />
       {answered !== undefined && <p className="text-xs text-faint-foreground">{answered}</p>}
-      <div className={cn('flex flex-wrap items-center gap-2', fromPerson && 'justify-end')}>
+      <div className={cn(fromPerson && 'flex flex-wrap items-center justify-end gap-2')}>
         {!readOnly && fromPerson && planningContext !== null && operationId != null &&
           <ContextMark state={planningContext} onOpen={() => onOpenContext(operationId)} />}
         <MessageActions text={copyText(entry)} forkPoint={forkPoint}
           readId={entry.kind === 'AgentMessage' ? entry.id : undefined} />
-        {!readOnly && <PassOn reply={entry} newest={forkPoint !== undefined} />}
       </div>
     </Wrap>
   )
@@ -532,7 +491,6 @@ function answeredNotes(
   entries: readonly ThreadEntry[],
   operations: readonly Operation[],
   models: readonly Choice[],
-  t: (key: 'askedAnswered', values: { asked: string; answered: string }) => string,
 ): Map<string, string> {
   const last = new Map<string, string>()
   for (const entry of entries) {
@@ -546,8 +504,8 @@ function answeredNotes(
     const { requested_model: requested, observed_model: observed } = invocation
     // The request names the harness's option ("sonnet"), the answer a model
     // id ("claude-sonnet-5"): an id that contains the option is the same one.
-    if (observed === null || observed.includes(requested)) continue
-    notes.set(entryId, t('askedAnswered', { asked: labelOf(models, requested), answered: observed }))
+    if (observed === null || observed.includes(plainModel(requested))) continue
+    notes.set(entryId, `Asked for ${labelOf(models, requested)} · answered by ${observed}`)
   }
   return notes
 }

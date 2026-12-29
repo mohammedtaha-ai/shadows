@@ -2,9 +2,10 @@
 // it does not. Reachability is a real call through the typed client — the
 // project list — never a guess.
 
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, LoaderCircle, PlugZap, Unplug } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DAEMON_URL } from '@/api/projects'
 import { ApiError } from '@/api/error'
@@ -12,42 +13,38 @@ import { projectsReachabilityQuery } from '@/api/projects'
 import { useProjectConnection } from '@/stream'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Ltr, useMessages } from '@/i18n'
-import { sharedMessages } from './shared-messages'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const DAEMON_HOST = new URL(DAEMON_URL).host
 
-/** A dot and a line: connecting, connected, or why not. */
+/** Whether the daemon answers, as one icon with its words beside the pointer. */
 export function ConnectionIndicator({ projectId }: { projectId?: string }) {
-  const t = useMessages(sharedMessages)
   const connection = useProjectConnection(projectId)
   // With a project open its stream answers; the list is read only without one.
   const { status, error } = useQuery({ ...projectsReachabilityQuery(projectId !== undefined), enabled: projectId === undefined })
-
-  const [dot, label] =
-    connection !== undefined
-      ? connection === 'live'
-        ? ['bg-success shadow-[0_0_8px_var(--success)]', t('connected')]
-        : connection === 'failed'
-          ? ['bg-destructive', t('notReachable')]
-          : ['motion-safe:animate-pulse bg-faint-foreground', t('connecting')]
-      : status === 'success'
-      ? ['bg-success shadow-[0_0_8px_var(--success)]', t('connected')]
-      : status === 'pending'
-        ? ['motion-safe:animate-pulse bg-faint-foreground', t('connecting')]
-        : isUnreachable(error)
-          ? ['bg-destructive', t('notReachable')]
-          : ['bg-destructive', t('daemonError')]
-
+  const state = connection !== undefined
+    ? connection === 'live' ? 'connected' : connection === 'failed' ? 'unreachable' : 'connecting'
+    : status === 'success' ? 'connected' : status === 'pending' ? 'connecting' : isUnreachable(error) ? 'unreachable' : 'error'
+  const { Icon, label, className } = LOOKS[state]
   return (
-    <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
-      <span className="min-w-0 break-words font-mono text-2xs">
-        {label} <span className="inline-block"><Ltr>{DAEMON_HOST}</Ltr></span>
-      </span>
-    </p>
+    <Tooltip>
+      <TooltipTrigger render={
+        <p aria-live="polite" tabIndex={0} className={cn('grid size-8 place-items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50', className)}>
+          <Icon aria-hidden className={cn('size-4', state === 'connecting' && 'motion-safe:animate-spin')} />
+          <span className="sr-only">{label} · {DAEMON_HOST}</span>
+        </p>
+      } />
+      <TooltipContent side="inline-end">{label} · <span className="font-mono">{DAEMON_HOST}</span></TooltipContent>
+    </Tooltip>
   )
 }
+
+const LOOKS = {
+  connected: { Icon: PlugZap, label: tr('common.connected'), className: 'text-success' },
+  connecting: { Icon: LoaderCircle, label: tr('common.connecting'), className: 'text-faint-foreground' },
+  unreachable: { Icon: Unplug, label: tr('common.notReachable'), className: 'bg-destructive/15 text-destructive-foreground' },
+  error: { Icon: Unplug, label: tr('common.daemonError'), className: 'bg-destructive/15 text-destructive-foreground' },
+} as const
 
 /** What went wrong reaching the daemon, and the command that fixes the usual case. */
 export function DaemonProblem({
@@ -59,22 +56,23 @@ export function DaemonProblem({
   retry: () => void
   retrying: boolean
 }) {
-  const t = useMessages(sharedMessages)
   return (
     <Alert className="surface-panel max-w-lg border-destructive-border/80 p-5">
       <CircleAlert className="text-destructive" />
       <AlertTitle className="text-sm font-semibold text-destructive-foreground">
         {isUnreachable(error)
-          ? <>{t('unreachableBefore')}<Ltr>{DAEMON_URL}</Ltr></>
-          : <>{t('answeredErrorBefore')}<Ltr>{DAEMON_URL}</Ltr>{t('answeredErrorAfter')}</>}
+          ? tr('common.shadowsCantReachItsDaemonAt', { DAEMON_URL })
+          : tr('common.theDaemonAtAnsweredWithAnError', { DAEMON_URL })}
       </AlertTitle>
       <AlertDescription className="mt-2.5 space-y-3 text-muted-foreground">
         {isUnreachable(error) ? (
           <>
-            <p>{t('startInTerminal')}</p>
-            <Command>shadows serve</Command>
-            <p>{t('alreadyRunning')}</p>
-            <Command>--allow-origin {window.location.origin}</Command>
+            <p>{tr('common.startItInATerminal')}</p>
+            <Command>{tr('common.shadowsServe')}</Command>
+            <p>
+              {tr('common.alreadyRunningItMustAllowThisPages')}
+            </p>
+            <Command>{tr('common.allowOrigin', { origin: window.location.origin })}</Command>
           </>
         ) : (
           <p>
@@ -83,11 +81,11 @@ export function DaemonProblem({
                 {error.problem.code}
               </code>
             )}
-            <Ltr>{error.message}</Ltr>
+            {error.message}
           </p>
         )}
         <Button variant="outline" size="sm" onClick={retry} disabled={retrying}>
-          {retrying ? t('trying') : t('tryAgain')}
+          {retrying ? tr('common.trying') : tr('common.tryAgain')}
         </Button>
       </AlertDescription>
     </Alert>
@@ -96,7 +94,7 @@ export function DaemonProblem({
 
 function Command({ children }: { children: ReactNode }) {
   return (
-    <pre dir="ltr" className="overflow-x-auto rounded-lg border border-border/80 bg-input-background px-3.5 py-2.5 font-mono text-xs text-foreground shadow-inner">
+    <pre className="overflow-x-auto rounded-lg border border-border/80 bg-input-background px-3.5 py-2.5 font-mono text-xs text-foreground shadow-inner">
       {children}
     </pre>
   )

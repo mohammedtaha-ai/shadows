@@ -121,14 +121,6 @@ describe('AgentBoard', () => {
       'No tool calls in this turn.',
     )
   })
-
-  it('marks the stepper planned and inert', () => {
-    const host = draw(<AgentBoard {...props} entries={[]} />)
-    const planned = host.querySelector('[aria-label="Run stages (planned)"]')
-    expect(planned?.textContent).toContain('Planned')
-    expect(planned?.querySelector('[inert]')).not.toBeNull()
-    expect(planned?.querySelector('[aria-label*="Done"]')).toBeNull()
-  })
 })
 
 describe('the Planner conversation', () => {

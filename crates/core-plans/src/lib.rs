@@ -16,7 +16,6 @@
 
 mod binding_edit;
 mod bindings;
-mod changed_line;
 mod conversation;
 mod dependencies;
 mod design_edit;
@@ -24,6 +23,7 @@ mod design_ops;
 pub use design_ops::DesignOp;
 mod dependency_graph;
 mod execution;
+mod layers;
 mod live_versions;
 pub use execution::{ExecutionPlan, ExecutionRefusal};
 pub use store::DesignTask;
@@ -40,7 +40,6 @@ mod split;
 mod split_proposal;
 mod task_context;
 mod task_contract;
-mod tier;
 pub use core_design::{FileLines, MockupFileContent as PinnedMockupFile};
 pub use task_context::{
     ContextPlan, ContextStandards, PhaseDependency, ScopeOwner, ScopePath, TaskContext,
@@ -49,9 +48,8 @@ pub use task_context::{
 pub use task_contract::{
     ContractSource, ContractTarget, ContractUse, ContractValue, ElementAction, ElementPin,
     FileAction, FileWork, MockupPin, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork,
-    TaskCheck, TaskContract, TaskWork,
+    TaskCheck, TaskContract,
 };
-pub use tier::{ChangedFile, TaskTier, Tier, TierReason, TierRule};
 mod scope;
 mod signal;
 pub use signal::UiSignal;
@@ -69,14 +67,14 @@ pub use dependencies::{LinkedTask, TaskParent, TaskPreview};
 pub use map::{MapLink, MapPlan, PlanMap};
 pub use model::{
     AcceptanceItem, Approved, DecisionPin, DeliveryOutcome, DeliveryPart, DeliveryRequirement,
-    DraftReadiness, DraftStarted, EditOutcome, LastEdit, LatestDraft, Link, LinkKind, LiveFrozen,
-    LivePlan, LiveTask, LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing,
-    PlanOutline, PlanState, PlanTask, PlanVersions, TaskContent, TaskDelivery, TaskId, TaskOutline,
-    VersionLine, WorkflowId, WorkflowState, WrittenBy,
+    DraftReadiness, DraftStarted, EditOutcome, LastEdit, Link, LinkKind, LiveFrozen, LiveTask,
+    LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing, PlanOutline, PlanState,
+    PlanTask, PlanVersions, TaskContent, TaskDelivery, TaskId, TaskOutline, VersionLine,
+    WorkflowId, WorkflowState, WrittenBy,
 };
 pub use model::{PlanSummary, TaskSummary};
 pub use ops::{PlanOp, TaskFields};
-pub use rules::{Problem, UnprovenItem};
+pub use rules::Problem;
 pub use split::{Closing, SplitPart, TaskLabel, TaskSplit};
 pub use split_proposal::{SplitBy, SplitProposal};
 
@@ -248,20 +246,6 @@ impl Plans {
             .await
     }
 
-    /// How much care the person asks for task `task`, in this version and the ones after it; no
-    /// tier gives the task back to what is read from its paths. "TaskTierChoose".
-    pub async fn choose_tier(
-        &self,
-        command_id: String,
-        workflow: &WorkflowId,
-        task: u32,
-        tier: Option<Tier>,
-    ) -> Result<TaskTier, PlansError> {
-        let params = serde_json::json!({ "workflow": workflow, "task": task, "tier": tier });
-        let c = CommandContext::user(command_id, "TaskTierChoose", params);
-        self.store.choose_tier(c, workflow, task, tier).await
-    }
-
     /// One plan with every version, oldest first.
     pub async fn plan(&self, plan: &PlanId) -> Result<PlanVersions, PlansError> {
         Ok(self.store.get_plan_versions(plan).await?)
@@ -353,6 +337,14 @@ impl Plans {
             })
     }
 
+    /// Whether the project was ever planned here, an archived plan included.
+    pub async fn planned_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<bool, StorageError> {
+        store::PlansStore::planned_in(conn, project).await
+    }
+
     /// `draft_start`: the Planner's in its own thread, an external agent's
     /// under its `command_id`.
     pub async fn start_draft(
@@ -363,9 +355,10 @@ impl Plans {
         let started = match grant.kind {
             GrantKind::Thread => self.planner_draft(grant, args).await,
             GrantKind::Project => self.external_draft(grant, args).await,
-            GrantKind::Executor | GrantKind::Designer | GrantKind::Assistant => {
-                Err(PlansError::OutsideGrant)
-            }
+            GrantKind::Executor
+            | GrantKind::Designer
+            | GrantKind::Reader
+            | GrantKind::Assistant => Err(PlansError::OutsideGrant),
         };
         match started {
             // A request missing its reason, not an invalid plan.
@@ -395,6 +388,7 @@ impl Plans {
             GrantKind::Project
             | GrantKind::Executor
             | GrantKind::Designer
+            | GrantKind::Reader
             | GrantKind::Assistant => None,
         };
         let expected = args.expected_revision;

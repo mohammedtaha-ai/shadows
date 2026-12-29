@@ -34,7 +34,7 @@ pub async fn fixture() -> Fixture {
     }))
     .unwrap();
     providers
-        .create_provider("provider".into(), input, None)
+        .create_provider("provider".into(), input)
         .await
         .unwrap();
     let agents = Agents::new(
@@ -56,17 +56,14 @@ pub async fn fixture() -> Fixture {
                     description: None,
                     instructions: None,
                     outfit: None,
+                    engine: None,
                 },
             )
             .await
             .unwrap();
     }
     let threads = Arc::new(Threads::new(storage.clone(), projects));
-    let messages = Messages::new(
-        storage.clone(),
-        agents.clone(),
-        core_person::PersonSettings::new(storage.clone()),
-    );
+    let messages = Messages::new(storage.clone(), agents.clone());
     Fixture {
         _tmp: tmp,
         storage,

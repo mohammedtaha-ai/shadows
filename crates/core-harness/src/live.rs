@@ -1,9 +1,10 @@
 //! Owning the live adapter cache at session opening.
-use super::assistant::{Opening, workspace};
+use super::assistant::Opening;
 use super::commands::Commands;
 use super::offers::Offers;
 use super::sessions::{OpenError, OpenSession, Sessions};
 use crate::Forget;
+use crate::executor::ExecutorSession;
 use core_threads::ThreadId;
 use project_environment::EnvironmentValues;
 use shadows_agent::codex::CodexProgram;
@@ -24,17 +25,11 @@ use tokio::{
 pub(super) struct Live {
     pub(super) handle: ProcessHandle,
     pub(super) opened: OpenSession,
-    pub(super) project: core_projects::ProjectId,
-    /// Where it runs, and where Claude Code writes what the person allows for good.
-    pub(super) folder: std::path::PathBuf,
-    /// The lasting answers only this session keeps.
-    pub(super) answers: Vec<super::standing_permissions::SessionAnswer>,
     /// `None` while a turn or setting change has taken them.
     pub(super) events: Option<mpsc::UnboundedReceiver<HarnessEvent>>,
     pub(super) last_used: Instant,
     pub(super) window: Option<u32>,
-    /// The project values, the switches, the repository's settings and whether an AYLUL agent
-    /// may read projects, as it was opened with.
+    /// The project values and switches it was opened with.
     stamp: String,
     /// A failed replacement stays owned for cleanup but must not serve another prompt.
     usable: bool,
@@ -47,17 +42,6 @@ pub(super) struct Live {
 pub(super) type Slot = Arc<Mutex<Option<Live>>>;
 
 pub(super) type LiveMap = Mutex<HashMap<ThreadId, Slot>>;
-
-impl Live {
-    pub(super) fn is_busy(&self) -> bool {
-        self.events.is_none() || !self.opened.connection.held_permissions().is_empty()
-    }
-
-    /// The next turn opens it again, resumed.
-    pub(super) fn open_again(&mut self) {
-        self.stamp.clear();
-    }
-}
 
 impl Sessions {
     /// The values the thread's project gives its agents. AYLUL's agents have their own. What
@@ -126,21 +110,17 @@ impl Sessions {
         self.check_context(&context).await?;
         // Before a cached reuse, a replacement or any process: an executor thread
         // whose attempt is gone must not start an adapter only to be refused later.
-        self.setups
+        let executor = (self.setups)
             .executor_for_open(thread, context.kind)
             .map_err(OpenError::Start)?;
         let values = self.project_values(&context).await;
-        let add_ons = self.setups.add_ons.stamp(&context.project_id).await;
-        let reads = self.reads(&context).await?;
-        let stamp = |settings: &core_projects::RepositorySettings| {
-            format!("{}|{add_ons}|{reads}|{}", values.stamp(), settings.stamp())
-        };
-        // A folder that is gone holds no settings; what opens there says it is gone.
-        let now = stamp(&match workspace(&context) {
-            Ok(folder) => (self.setups.repository_settings(&context, &folder).await)
-                .map_err(OpenError::Start)?,
-            Err(_) => Default::default(),
-        });
+        let stamp = format!(
+            "{}|{}",
+            values.stamp(),
+            self.setups.add_ons.stamp(&context.project_id).await
+        );
+        let preference = super::preference_key(&context.harness, context.profile.as_deref());
+        let store = super::store::HarnessStore::with_storage(self.storage.clone());
         let mut fallback = None;
         loop {
             let replacement = fallback
@@ -161,7 +141,10 @@ impl Sessions {
                     .providers
                     .provider(&snapshot.provider_slug)
                     .await?;
-                let window = super::Harness::model_window(&provider, &offered.current.model)?;
+                let window = super::Harness::model_window(
+                    &provider,
+                    crate::model_name(&offered.current.model),
+                )?;
                 if current.window == Some(window) {
                     return Ok(expected.clone());
                 }
@@ -179,10 +162,19 @@ impl Sessions {
                 *live = None;
                 self.forget(thread).await;
             }
+            let mut remembered = store.remembered(&preference).await?;
+            if let Some((opened, offered)) = replacement
+                && opened.provider.is_some()
+            {
+                // A replaced session keeps its service, and `choose` starts there.
+                self.pick(thread, &offered.current.model);
+            }
+            // Before anything is closed: a model that cannot run leaves the session as it is.
+            let chosen = self.choose(thread, &context, &remembered).await?;
             if let Some(current) = live.as_mut() {
                 // A variable or a secret the person just set reaches the conversation that
                 // asked for it: an idle session opened without it is opened again, resumed.
-                let outdated = current.stamp != now
+                let outdated = (current.stamp != stamp || self.leaves(thread, &current.opened))
                     && current.events.is_some()
                     && current.opened.connection.held_permissions().is_empty()
                     && !self.tasks.running(thread);
@@ -202,12 +194,20 @@ impl Sessions {
                 *live = None;
                 self.forget(thread).await;
             }
+            if context.harness == policy::CLAUDE_CODE {
+                if let (Some(model), Some(effort)) = (&chosen.model, chosen.effort) {
+                    remembered.efforts.insert(model.clone(), effort);
+                }
+                remembered.model = chosen.model;
+            }
+            let moves_from = chosen.moves_from;
             // A fork's first opening forks the source's session; once
             // the fork's first turn has recorded its own, it resumes that.
             let (how, start) = match (
                 resume.or_else(|| context.harness_session_id.clone()),
                 context.fork_session_id.clone(),
             ) {
+                _ if moves_from.is_some() => ("new", SessionStart::New),
                 (Some(id), _) => ("resume", SessionStart::Resume(id)),
                 (None, Some(source)) => ("fork", SessionStart::Fork(source)),
                 (None, None) => ("new", SessionStart::New),
@@ -215,10 +215,6 @@ impl Sessions {
             let default_mode = policy::default_mode(&context.harness).ok_or_else(|| {
                 OpenError::Start(format!("no mode policy for harness {}", context.harness))
             })?;
-            let preference = super::preference_key(&context.harness, context.profile.as_deref());
-            let mut remembered = super::store::HarnessStore::with_storage(self.storage.clone())
-                .remembered(&preference)
-                .await?;
             if let Some((_, offered)) = replacement {
                 remembered.model = Some(offered.current.model.clone());
                 if let Some(effort) = &offered.current.effort {
@@ -234,14 +230,14 @@ impl Sessions {
                 aylul_models,
                 aylul_usage,
                 window,
-            } = self.opening(&context, remembered.model.as_deref()).await?;
-            // Read again in the very folder the process gets: this read decides what it loads.
-            let repository = (self.setups.repository_settings(&context, &cwd).await)
-                .map_err(OpenError::Start)?;
-            if context.harness != policy::CODEX {
-                let agent = context.harness == policy::AYLUL;
-                self.note_ages(agent, &context.project_id, &cwd).await;
-            }
+            } = self
+                .opening(
+                    thread,
+                    &context,
+                    remembered.model.as_deref(),
+                    chosen.provider,
+                )
+                .await?;
             if let Some((models, default)) = &aylul_models {
                 if !remembered
                     .model
@@ -299,7 +295,7 @@ impl Sessions {
             let mut handle = match process::spawn(spec) {
                 Ok(handle) => handle,
                 Err(error) => {
-                    self.setups.forget(thread).await;
+                    self.forget(thread).await;
                     return Err(OpenError::Start(error.to_string()));
                 }
             };
@@ -308,6 +304,8 @@ impl Sessions {
             let events = super::Harness::keep_titles(self.storage.clone(), thread.clone(), events);
             let events = Commands::keep_commands(self.commands.clone(), thread.clone(), events);
             let events = super::tasks::Tasks::intercept(self.tasks.clone(), thread.clone(), events);
+            // Only a session on a provider is ever told it, so every session passes here.
+            let events = super::route::without_auto_notice(events);
             let mut image_refusal = None;
             let mut expired: Option<String> = None;
             let deadline = Instant::now() + self.config.setup_wait;
@@ -351,7 +349,7 @@ impl Sessions {
                         .await
                         .map_err(|e| e.to_string())?,
                 };
-                let mut setup = if context.harness == policy::AYLUL || is_codex {
+                let setup = if context.harness == policy::AYLUL || is_codex {
                     setup
                 } else {
                     self.setups
@@ -365,28 +363,15 @@ impl Sessions {
                         )
                         .await?
                 };
-                if reads {
-                    self.let_read(thread, &context.project_id, &mut setup)
-                        .await?;
-                }
-                let repository_settings = super::setup::Setups::keep_out(
-                    &mut setup,
-                    &repository,
-                    &context.project_id,
-                    context.kind,
-                    &cwd,
-                );
                 // A request still waiting at the deadline answers nothing; what the
                 // harness last logged is then the only reason there is.
                 let said = connection.clone();
                 let tools = match context.design_origin {
                     Some(origin) => core_grants::Grants::designer_tools(origin),
                     None => core_grants::Grants::tools_for(
-                        if context.kind == core_threads::ThreadKind::Executor {
-                            core_grants::GrantKind::Executor
-                        } else {
-                            core_grants::GrantKind::Thread
-                        },
+                        executor
+                            .as_ref()
+                            .map_or(core_grants::GrantKind::Thread, ExecutorSession::grant),
                     ),
                 };
                 // Grant issuance must finish before a timeout can revoke its held grant.
@@ -411,12 +396,15 @@ impl Sessions {
                         };
                     let opened = OpenSession {
                         session_id: session.session_id,
+                        provider: aylul_usage
+                            .as_ref()
+                            .filter(|_| context.harness == policy::CLAUDE_CODE)
+                            .map(|usage: &super::AylulUsageSnapshot| usage.provider_slug.clone()),
                         aylul_usage,
                         how,
                         connection,
                         generation: self.generations.fetch_add(1, Ordering::Relaxed),
                         account: None,
-                        repository_settings,
                     };
                     let mut offered = self.offers.record(thread, &session.options);
                     if let Some((models, default)) = &aylul_models {
@@ -487,18 +475,43 @@ impl Sessions {
                 None if is_codex => self.account_now(&opened).await,
                 None => claude,
             };
-            self.saw_account(&context.harness, opened.account.as_ref())
-                .await;
+            match &opened.provider {
+                Some(provider) => {
+                    // Without it a restart would look for this session on the account.
+                    if let Err(error) = store
+                        .keep_session_provider(&opened.session_id, provider)
+                        .await
+                    {
+                        self.forget(thread).await;
+                        if let Err(cleanup) = Self::stop_handle(&mut handle).await {
+                            tracing::error!(%cleanup, "sessions.failed_open_cleanup");
+                        }
+                        return Err(error.into());
+                    }
+                }
+                None => {
+                    self.saw_account(&context.harness, opened.account.as_ref())
+                        .await;
+                }
+            }
+            // A first turn that a crash or a forced stop cut left no session to resume: the new
+            // one is told what was said. A move tells it once a turn runs on it.
+            if opened.how == "new" && moves_from.is_none() {
+                match self.said_before(thread).await {
+                    Ok(said) => self.setups.hand_over(thread, said),
+                    Err(error) => {
+                        tracing::error!(thread_id = %thread, %error, "sessions.said_before_unread");
+                    }
+                }
+            }
+            self.routes.moved(thread, moves_from);
             *live = Some(Live {
                 handle,
                 opened: opened.clone(),
-                project: context.project_id.clone(),
-                folder: cwd.clone(),
-                answers: Vec::new(),
                 events: Some(rx),
                 last_used: Instant::now(),
                 window,
-                stamp: stamp(&repository),
+                stamp: stamp.clone(),
                 usable: true,
             });
             if let Some(selected) = selected_model

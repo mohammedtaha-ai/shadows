@@ -4,11 +4,9 @@ use super::Design;
 use crate::{DecisionInput, DecisionRecord, DesignError, Grant, ProjectId};
 use core_db::CommandContext;
 use core_grants::{Approver, GrantKind};
-use core_secrets::{Redactor, Secrets};
 
 impl Design {
-    /// A proposed revision with a project event and a card for a Planner's turn. Its words are
-    /// stored without secrets, or not at all: the person accepts the very words that stay.
+    /// A proposed revision with a project event and a card for a Planner's turn.
     pub async fn propose_decision(
         &self,
         grant: &Grant,
@@ -34,14 +32,6 @@ impl Design {
                 &serde_json::to_value(&input)?,
             ),
         };
-        let hide = self.decision_redactor(&grant.project_id).await?;
-        let input = DecisionInput {
-            title: hide.text(&input.title),
-            decision: hide.text(&input.decision),
-            rationale: hide.text(&input.rationale),
-            source: hide.text(&input.source),
-            ..input
-        };
         self.store
             .propose_decision_in(&ctx, &writer, &grant.project_id, turn.as_ref(), input)
             .await
@@ -50,33 +40,6 @@ impl Design {
     /// Every revision of every decision of `project`, by id then version.
     pub async fn decisions(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError> {
         self.store.decisions(project).await
-    }
-
-    /// `decisions` as an agent of `project` is told of them. What was stored before a value was
-    /// saved as a secret may hold it: it is taken out here, and what is stored stays.
-    pub async fn decisions_told(
-        &self,
-        project: &ProjectId,
-    ) -> Result<Vec<DecisionRecord>, DesignError> {
-        let hide = self.decision_redactor(project).await?;
-        let mut decisions = self.store.decisions(project).await?;
-        for decision in &mut decisions {
-            for text in [
-                &mut decision.title,
-                &mut decision.decision,
-                &mut decision.rationale,
-                &mut decision.source,
-            ] {
-                *text = hide.text(text);
-            }
-        }
-        Ok(decisions)
-    }
-
-    /// For the words that agents of `project` propose or are told.
-    async fn decision_redactor(&self, project: &ProjectId) -> Result<Redactor, DesignError> {
-        let given = [Secrets::project_scope(project.as_str())];
-        Ok(self.secrets.redactor(&given).await?)
     }
 
     /// The person accepts the latest, proposed revision `version` of `id`.

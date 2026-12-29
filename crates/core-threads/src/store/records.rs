@@ -1,11 +1,9 @@
 //! Thread records accessed inside another owner's transaction or read snapshot.
-use crate::{
-    PlanningThread, ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, Threads, TurnContext,
-};
+use crate::{PlanningThread, ThreadEntryId, ThreadId, Threads, TurnContext};
 use core_db::StorageError;
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 impl Threads {
     /// Historical metadata, including a removed thread.
@@ -62,8 +60,8 @@ impl Threads {
         if row.removed_at.is_some() {
             return Err(StorageError::NotFound("planning_thread"));
         }
-        type Session = (Option<String>, Option<String>, Option<String>);
-        let (session, fork_session, own): Session = sqlx::query_as(
+        type Row = (Option<String>, Option<String>, Option<String>);
+        let (session, fork_session, folder): Row = sqlx::query_as(
             "SELECT harness_session_id,fork_session_id,folder FROM planning_thread WHERE id=?",
         )
         .bind(thread.as_str())
@@ -73,8 +71,7 @@ impl Threads {
         let project = Projects::get_in(conn, &project_id).await?;
         Ok(TurnContext {
             profile: row.profile,
-            apart: own.is_some(),
-            folder: own.or(project.directory).map(PathBuf::from),
+            project_directory: folder.or(project.directory).map(PathBuf::from),
             harness_session_id: session,
             harness: row.harness,
             project_id,
@@ -83,39 +80,6 @@ impl Threads {
             design_origin: row.design_origin,
             design_offer_id: row.design_offer_id,
         })
-    }
-
-    /// Gives the thread a folder of its own to run in, before its first session opens. The same
-    /// folder again changes nothing; another one, or any once a session has opened, is refused,
-    /// because a CLI finds a session only from the folder it began in.
-    pub async fn set_folder_in(
-        conn: &mut SqliteConnection,
-        thread: &ThreadId,
-        folder: &Path,
-    ) -> Result<(), StorageError> {
-        let refused = |why: &str| StorageError::Constraint(format!("the thread's folder {why}"));
-        let folder = (folder.to_str().filter(|_| folder.is_absolute()))
-            .ok_or_else(|| refused("is not an absolute path in Unicode"))?;
-        let (now, begun): (Option<String>, bool) = sqlx::query_as(
-            "SELECT folder, next_entry_ordinal > 1 OR harness_session_id IS NOT NULL
-             FROM planning_thread WHERE id=? AND removed_at IS NULL",
-        )
-        .bind(thread.as_str())
-        .fetch_optional(&mut *conn)
-        .await?
-        .ok_or(StorageError::NotFound("planning_thread"))?;
-        match now {
-            Some(now) if now == folder => return Ok(()),
-            Some(_) => return Err(refused("is set already")),
-            None if begun => return Err(refused("is fixed: the conversation has begun")),
-            None => {}
-        }
-        sqlx::query("UPDATE planning_thread SET folder=? WHERE id=?")
-            .bind(folder)
-            .bind(thread.as_str())
-            .execute(conn)
-            .await?;
-        Ok(())
     }
 
     pub async fn list_for_profile_in(
@@ -274,27 +238,6 @@ impl Threads {
         .await?;
         Ok(id.map(ThreadEntryId::from_stored))
     }
-    /// The latest `most` entries of `kind` in `thread`, the last one first.
-    pub async fn latest_in(
-        conn: &mut SqliteConnection,
-        thread: &ThreadId,
-        kind: ThreadEntryKind,
-        most: u32,
-    ) -> Result<Vec<ThreadEntry>, StorageError> {
-        let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
-            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
-                    created_at, operation_id, card_json, attachments_json
-             FROM thread_entry WHERE thread_id=? AND kind=? ORDER BY ordinal DESC LIMIT ?",
-        )
-        .bind(thread.as_str())
-        .bind(kind.as_str())
-        .bind(most)
-        .fetch_all(conn)
-        .await?;
-        rows.into_iter()
-            .map(super::ThreadsStore::into_entry)
-            .collect()
-    }
     /// Immutable entry provenance in the caller's snapshot.
     pub async fn entry_in(
         conn: &mut SqliteConnection,
@@ -303,72 +246,61 @@ impl Threads {
         let (thread, ordinal): (String, i64) =
             sqlx::query_as("SELECT thread_id,ordinal FROM thread_entry WHERE id=?")
                 .bind(id.as_str())
-                .fetch_optional(conn)
-                .await?
-                .ok_or(StorageError::NotFound("thread_entry"))?;
+                .fetch_one(conn)
+                .await?;
         Ok((ThreadId::from_stored(thread), ordinal))
-    }
-
-    /// The turns told in a conversation up to one of its entries, that entry's own among them.
-    /// A turn a fork copied keeps its id, so what happened in it is still found.
-    pub async fn operations_until_in(
-        conn: &mut SqliteConnection,
-        thread: &ThreadId,
-        ordinal: i64,
-    ) -> Result<Vec<String>, StorageError> {
-        Ok(sqlx::query_scalar(
-            "SELECT operation_id FROM thread_entry
-             WHERE thread_id=? AND ordinal<=? AND operation_id IS NOT NULL
-             GROUP BY operation_id ORDER BY MIN(ordinal)",
-        )
-        .bind(thread.as_str())
-        .bind(ordinal)
-        .fetch_all(conn)
-        .await?)
-    }
-
-    /// The turns of a conversation that had begun when an entry of another one was written.
-    pub async fn operations_when_in(
-        conn: &mut SqliteConnection,
-        thread: &ThreadId,
-        entry: &ThreadEntryId,
-    ) -> Result<Vec<String>, StorageError> {
-        Ok(sqlx::query_scalar(
-            "SELECT operation_id FROM thread_entry
-             WHERE thread_id=? AND operation_id IS NOT NULL
-               AND created_at <= (SELECT created_at FROM thread_entry WHERE id=?)
-             GROUP BY operation_id ORDER BY MIN(ordinal)",
-        )
-        .bind(thread.as_str())
-        .bind(entry.as_str())
-        .fetch_all(conn)
-        .await?)
     }
 }
 
 impl Threads {
+    /// The turn that wrote the entry `at`; for words said aloud on a call, which no turn wrote,
+    /// the one before them.
     pub async fn fork_operation_in(
         conn: &mut SqliteConnection,
         source: &ThreadId,
         at: &ThreadEntryId,
     ) -> Result<Option<String>, StorageError> {
-        sqlx::query_scalar("SELECT operation_id FROM thread_entry WHERE id=? AND thread_id=?")
-            .bind(at.as_str())
-            .bind(source.as_str())
-            .fetch_optional(conn)
-            .await?
-            .ok_or(StorageError::NotFound("thread_entry"))
+        sqlx::query_scalar(
+            "SELECT CASE at.kind WHEN 'Spoken' THEN
+                        (SELECT e.operation_id FROM thread_entry e
+                          WHERE e.thread_id=at.thread_id AND e.ordinal<at.ordinal
+                            AND e.kind<>'Spoken' ORDER BY e.ordinal DESC LIMIT 1)
+                    ELSE at.operation_id END
+               FROM thread_entry at WHERE at.id=? AND at.thread_id=?",
+        )
+        .bind(at.as_str())
+        .bind(source.as_str())
+        .fetch_optional(conn)
+        .await?
+        .ok_or(StorageError::NotFound("thread_entry"))
     }
 }
 
 impl Threads {
     /// A project's live threads prevent removal, checked in the removal transaction.
+    /// The threads the project's executors and readers run in, which no conversation lists.
+    pub async fn unattended_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<ThreadId>, StorageError> {
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM planning_thread
+              WHERE project_id = ? AND kind = 'executor' AND removed_at IS NULL ORDER BY id",
+        )
+        .bind(project.as_str())
+        .fetch_all(conn)
+        .await?;
+        Ok(rows.into_iter().map(ThreadId::from_recorded).collect())
+    }
+
+    /// Whether the project has a conversation the person has not removed.
     pub async fn has_live_project_threads_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<bool, StorageError> {
         let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM planning_thread WHERE project_id = ? AND removed_at IS NULL",
+            "SELECT COUNT(*) FROM planning_thread
+              WHERE project_id = ? AND kind = 'planning' AND removed_at IS NULL",
         )
         .bind(project.as_str())
         .fetch_one(conn)

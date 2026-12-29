@@ -72,11 +72,6 @@ Only a turn that ends **`Completed`** sends the next waiting message. After
 restart) nothing is sent: the messages wait until the person sends or removes
 them. A daemon start sends nothing either.
 
-**Changed on this branch, 2026-12-25; Mohammed has not reviewed it.** Shadows' news that the
-person stopped a task's agent starts no turn, on an idle thread or after a `Completed`: it
-waits in the queue and is told inside the thread's next turn, whoever starts that. Send now
-still sends it at once.
-
 When the watcher has recorded `Completed` (after it gave the session's events
 back, `turns/turn.rs` `watch_turn`), it takes the thread's first waiting
 message and starts it through `send`'s existing path: the same order, the same

@@ -102,7 +102,7 @@ test("all expressions and outfits draw without global engine", async ({
   }
   expect(new Set(samples.map((s) => s.image)).size).toBeGreaterThan(10);
 });
-test("same inputs produce same pixels", { tag: "@exact-pixels" }, async ({ page }) => {
+test("same inputs produce same pixels", async ({ page }) => {
   expect(
     await page.evaluate(
       async () => (await (window as any).fixture.render()).deterministic,

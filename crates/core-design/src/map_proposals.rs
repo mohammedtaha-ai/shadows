@@ -63,9 +63,6 @@ pub struct MapProposal {
     #[serde(default)]
     pub old_parent: Option<PartId>,
     pub waivers: Vec<ProposedWaiver>,
-    /// The structure the map was written for; none on a card from before Shadows said it.
-    #[serde(default)]
-    pub structure: Option<core_standards::StructureName>,
     pub status: ProposalStatus,
     pub outdated: bool,
     pub created_at: String,
@@ -129,6 +126,13 @@ impl Design {
         project: &ProjectId,
     ) -> Result<Vec<MapProposal>, DesignError> {
         self.store.list_map_proposals(project).await
+    }
+    /// Where the approved map does not fit the structure the project uses.
+    pub async fn map_misfits(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<super::MapMisfit>, DesignError> {
+        self.store.map_misfits(project).await
     }
     /// What a map proposal needs now, from the rules `propose_map` checks it by.
     pub async fn map_needs(&self, project: &ProjectId) -> Result<super::MapNeeds, DesignError> {

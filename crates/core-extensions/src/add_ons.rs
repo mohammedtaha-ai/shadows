@@ -447,25 +447,3 @@ impl Extensions {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn npx_runs_an_exact_version_of_an_add_on_never_the_newest() {
-        for entry in CATALOG.iter().filter(|entry| entry.run.program == "npx") {
-            let open = entry.in_open_browser.as_ref().map(|open| &open.args);
-            for args in [Some(&entry.run.args), open].into_iter().flatten() {
-                let package = args.iter().find(|arg| !arg.starts_with('-'));
-                let version = package.and_then(|name| name.get(1..)?.split_once('@'));
-                assert!(
-                    version.is_some_and(|(_, v)| v.split('.').count() == 3
-                        && v.split('.').all(|n| n.parse::<u32>().is_ok())),
-                    "{} runs {package:?}, which can change without a change here",
-                    entry.id
-                );
-            }
-        }
-    }
-}

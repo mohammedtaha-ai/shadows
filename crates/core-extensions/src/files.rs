@@ -1,5 +1,5 @@
 //! Bounded immutable library copies, without executing imported components.
-use super::{ExtensionKind, Extensions, ExtensionsError, Item, Trial};
+use super::{ExtensionKind, Extensions, ExtensionsError, Item};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -68,52 +68,6 @@ fn files(
     }
     Ok(())
 }
-/// One item's files as they lie now.
-pub(super) struct Content(Vec<(PathBuf, Vec<u8>)>);
-
-impl Content {
-    pub(super) fn read(root: &Path) -> Result<Self, ExtensionsError> {
-        let mut entries = Vec::new();
-        files(root, root, &mut entries, &mut 0, &mut 0, 0)?;
-        Ok(Self(entries))
-    }
-
-    /// Names exactly these files: a change in one of them, or in a name, is another digest.
-    pub(super) fn digest(&self) -> String {
-        let mut digest = Sha256::new();
-        for (relative, bytes) in &self.0 {
-            let name = Self::name(relative);
-            digest.update((name.len() as u64).to_le_bytes());
-            digest.update(name.as_bytes());
-            digest.update((bytes.len() as u64).to_le_bytes());
-            digest.update(bytes);
-        }
-        format!("{:x}", digest.finalize())
-    }
-
-    fn name(relative: &Path) -> String {
-        relative.to_string_lossy().replace('\\', "/")
-    }
-
-    /// The file an item names, with `/` between its folders.
-    pub(super) fn file(&self, name: &str) -> Option<&[u8]> {
-        self.0
-            .iter()
-            .find(|(relative, _)| Self::name(relative) == name)
-            .map(|(_, bytes)| bytes.as_slice())
-    }
-
-    pub(super) fn write(&self, target: &Path) -> Result<(), ExtensionsError> {
-        std::fs::create_dir_all(target).map_err(|_| invalid())?;
-        for (relative, bytes) in &self.0 {
-            let path = target.join(relative);
-            std::fs::create_dir_all(path.parent().ok_or_else(invalid)?).map_err(|_| invalid())?;
-            std::fs::write(path, bytes).map_err(|_| invalid())?;
-        }
-        Ok(())
-    }
-}
-
 fn name_valid(name: &str) -> bool {
     let b = name.as_bytes();
     (1..=64).contains(&b.len())
@@ -172,8 +126,7 @@ impl Extensions {
         publish(source, library, kind, id)
     }
 
-    /// Copies one library item's regular files into a managed snapshot for an agent, without its
-    /// trial: that is for the person, and an agent would read it as part of the skill.
+    /// Copies one library item's regular files into a managed snapshot.
     pub fn copy_tree(source: &Path, target: &Path) -> Result<(), ExtensionsError> {
         copy_tree(source, target)
     }
@@ -214,17 +167,26 @@ fn publish(
     if library.starts_with(&source) || source.starts_with(&library) {
         return Err(invalid());
     }
-    let content = Content::read(&source)?;
-    // Refused here by name, so an item never carries a trial its page cannot show.
-    Trial::read(&content).map_err(ExtensionsError::InvalidNative)?;
+    let mut entries = Vec::new();
+    files(&source, &source, &mut entries, &mut 0, &mut 0, 0)?;
     let stage = library.join(format!(".import-{id}"));
     let final_path = library.join(id);
     let result = (|| {
         std::fs::create_dir(&stage).map_err(|_| invalid())?;
-        content.write(&stage)?;
+        let mut digest = Sha256::new();
+        for (relative, bytes) in entries {
+            let name = relative.to_string_lossy().replace('\\', "/");
+            digest.update((name.len() as u64).to_le_bytes());
+            digest.update(name.as_bytes());
+            digest.update((bytes.len() as u64).to_le_bytes());
+            digest.update(&bytes);
+            let target = stage.join(relative);
+            std::fs::create_dir_all(target.parent().ok_or_else(invalid)?).map_err(|_| invalid())?;
+            std::fs::write(target, bytes).map_err(|_| invalid())?;
+        }
         let item = metadata(&stage, kind, id)?;
         std::fs::rename(&stage, &final_path).map_err(|_| invalid())?;
-        Ok((item, content.digest()))
+        Ok((item, format!("{:x}", digest.finalize())))
     })();
     if result.is_err() {
         let _ = std::fs::remove_dir_all(stage);
@@ -233,12 +195,15 @@ fn publish(
 }
 
 fn copy_tree(source: &Path, target: &Path) -> Result<(), ExtensionsError> {
-    let mut content = Content::read(source)?;
-    if content.file(Trial::FILE).is_some() {
-        let given = |relative: &Path| !Trial::owns(&Content::name(relative));
-        content.0.retain(|(relative, _)| given(relative));
+    let mut entries = Vec::new();
+    files(source, source, &mut entries, &mut 0, &mut 0, 0)?;
+    std::fs::create_dir_all(target).map_err(|_| invalid())?;
+    for (relative, bytes) in entries {
+        let path = target.join(relative);
+        std::fs::create_dir_all(path.parent().ok_or_else(invalid)?).map_err(|_| invalid())?;
+        std::fs::write(path, bytes).map_err(|_| invalid())?;
     }
-    content.write(target)
+    Ok(())
 }
 
 fn retire(library: &Path, id: &str) {

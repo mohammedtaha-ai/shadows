@@ -1,38 +1,33 @@
+import { Rich, tr, said } from '@/i18n'
+import { Quotable, QuotedText } from '@/app/quote'
 import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
 // One job: how one durable thread entry reads in the conversation — a
 // message, a subagent's card, a plan card, or a system line. Tool calls are
 // drawn as groups by `ToolGroup`.
 
-import { cn } from 'cn'
-import { CircleCheck, Scissors, ShieldX } from 'lucide-react'
+import { CircleCheck, ShieldX } from 'lucide-react'
 import { Suspense, lazy } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { MockupSelection } from '@/api/mockups'
 import { type Plan, type PlanTask } from '@/api/workflows'
-import { attachmentUrl, type ThreadEntry, wasCut } from '@/api/threads'
+import { attachmentUrl, type ThreadEntry } from '@/api/threads'
 import { readTodoList } from '@/stream'
 import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
-import { PassedFrom } from './pass-on'
-import { useOptionWords } from './permission-words'
-import { PlanApprovedLine } from './plan-approved-line'
 import { PlanCard } from './plan-card'
 import { SubagentCardView } from './subagent-card'
+import { StructureProposalCard } from '@/app/structures/proposal-card'
 import { MapProposalCard, RoadmapProposalCard, VisionProposalCard } from '@/app/design'
 import { DecisionProposalCard } from './decision-proposal-card'
 import { TodoCard } from './todo-card'
-import { NoticeItem } from './notice-item'
+import { NoticeItem, ProjectChangeLine } from './notice-item'
 import { noticeOf, subagentOf } from './tool-text'
-import { saidNo } from './turn-blocks'
 import { PermissionCard } from './permission-card'
+import { SpokenWords } from './spoken-words'
 import { PersonQuestionCard } from './person-question-card'
-import { ProjectChangeLine } from './project-change'
 import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
 import { Button } from '@/components/ui/button'
-import { useMessages } from '@/i18n'
-import { conversationMessages } from './conversation-messages'
-import { useSettingNames } from '@/app/setting-names'
 
 // Streamdown and its code highlighting are most of this app's weight, so they
 // are a chunk of their own, and not in the one every screen waits for. The
@@ -66,7 +61,6 @@ export function Entry({
   requestedMode,
   projectId,
   readOnly,
-  decides = false,
   onPointAt,
   onOpenSubagent,
   onOpenMockup,
@@ -77,18 +71,13 @@ export function Entry({
   requestedMode: string | null
   projectId: string
   readOnly?: boolean
-  /** A plan's card: whether it holds the decision on the plan. */
-  decides?: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
   onOpenMockup?: (selection: MockupSelection) => void
 }) {
-  const t = useMessages(conversationMessages)
-  const names = useSettingNames()
-  const optionWords = useOptionWords()
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
-    if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} answerable={readOnly !== true} />
+    if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} intake={notice.intake} merged={notice.merged} projectId={projectId} sender={notice.sender} />
     return (
       <div className="flex justify-end">
         <div className="flex max-w-[82%] flex-col items-end gap-2">
@@ -97,7 +86,7 @@ export function Entry({
               <ImageZoom
                 key={image.id}
                 src={attachmentUrl(entry.thread_id, image.id)}
-                alt={image.name ?? t('attachedImage')}
+                alt={image.name ?? tr('conversation.attachedImage')}
                 loading="lazy"
                 className="max-h-48 max-w-64 rounded-lg border border-accent-line/25 object-contain"
               />
@@ -107,26 +96,16 @@ export function Entry({
             dir="auto"
             className="max-w-full rounded-2xl rounded-ee-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
           >
-            <p>{entry.body}</p>
+            <QuotedText text={entry.body} />
           </div>}
-          <PassedFrom card={entry.card} />
         </div>
       </div>
     )
   }
-  if (entry.kind === 'AgentMessage') {
-    return (
-      <>
-        <ReplyText text={entry.body} />
-        {wasCut(entry) && <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <Scissors aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
-          <span>{t('cutHere')}</span>
-        </p>}
-      </>
-    )
-  }
+  if (entry.kind === 'AgentMessage') return readOnly ? <ReplyText text={entry.body} /> : <Quotable><ReplyText text={entry.body} /></Quotable>
+  if (entry.kind === 'Spoken') return <SpokenWords entry={entry} />
   if (entry.kind === 'DesignSessionOffer') {
-    return readOnly ? <p>{t('uiuxSession')}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
+    return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }
   if (entry.kind === 'DesignSessionMessage') return <DesignSessionMessage projectId={projectId} entry={entry} />
   if (entry.kind === 'DesignHandoff') return <HandoffCard projectId={projectId} entry={entry} readOnly={readOnly} />
@@ -135,16 +114,16 @@ export function Entry({
   }
   if (entry.kind === 'MockupSaved') {
     const { mockup_id, revision, screen_id } = entry.card ?? {}
-    if (typeof mockup_id !== 'string' || typeof revision !== 'number') return <p>{t('mockupSaved')}</p>
+    if (typeof mockup_id !== 'string' || typeof revision !== 'number') return <p>{entry.body}</p>
     const selection = { mockup_id, revision }
     return (
       <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
-        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}{t('mockupSaved')}</span>
+        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}{tr('conversation.mockupSaved')}</span>
         {onOpenMockup && !readOnly ? (
-          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>{t('openMockup', { revision })}</Button>
+          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>{tr('conversation.openMockupV', { revision })}</Button>
         ) : (
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups', ...selection }}
-            className="text-primary underline">{t('openMockup', { revision })}</Link>
+            className="text-primary underline">{tr('conversation.openMockupV', { revision })}</Link>
         )}
       </div>
     )
@@ -155,17 +134,16 @@ export function Entry({
     return <p dir="auto" className="whitespace-pre-wrap text-sm text-muted-foreground">{entry.body}</p>
   }
   if (entry.kind === 'PersonQuestion') return <PersonQuestionCard entry={entry} />
-  if (entry.kind === 'ProjectChange') return <ProjectChangeLine entry={entry} readOnly={readOnly} />
+  if (entry.kind === 'ProjectChange') return <ProjectChangeLine entry={entry} />
   if (entry.kind === 'PermissionAsked') {
     return <PermissionCard entry={entry} projectId={projectId} />
   }
   if (entry.kind === 'PermissionAnswered') {
     return (
       <p
-        className={cn('inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs',
-          saidNo(entry) ? 'border-border bg-muted text-foreground' : 'border-success/25 bg-success/10 text-success')}
+        className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success"
       >
-        <bdi>{optionWords(entry.body)?.text ?? entry.body}</bdi> · {t('byYou')}
+        <Rich text="conversation.byYou" values={{ body: entry.body }} parts={{ span: <span dir="auto" /> }} />
       </p>
     )
   }
@@ -177,6 +155,10 @@ export function Entry({
         <span dir="auto">{entry.body}</span> · {entry.card.reason}
       </p>
     )
+  }
+  // Not yet one of the served entry kinds.
+  if (entry.kind === 'StructureProposal' && typeof entry.card?.id === 'string') {
+    return <StructureProposalCard projectId={projectId} proposalId={entry.card.id} fallback={entry.body ?? ''} />
   }
   if (entry.kind === 'VisionProposal') {
     return <VisionProposalCard entry={entry} projectId={projectId} />
@@ -195,13 +177,13 @@ export function Entry({
     if (list !== null) return <TodoCard items={list.entries} />
   }
   if (entry.kind === 'PlanView') {
-    return <PlanCard entry={entry} projectId={projectId} decides={decides} onPointAt={onPointAt} />
+    return <PlanCard entry={entry} projectId={projectId} onPointAt={onPointAt} />
   }
   if (entry.kind === 'PlanApproved') {
     return (
       <p className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-        <PlanApprovedLine entry={entry} />
+        <span dir="auto">{said(entry.body)}</span>
       </p>
     )
   }
@@ -212,12 +194,12 @@ export function Entry({
     const refusedIn = requestedMode ?? policy.initial_mode
     return (
       <p className="flex items-start gap-2 rounded-xl border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-xs text-warning">
-        <ShieldX aria-label={t('permissionRefused')} className="mt-px size-3.5 shrink-0" />
+        <ShieldX aria-label={tr('conversation.permissionRefused')} className="mt-px size-3.5 shrink-0" />
         <span>
-          <code dir="ltr" className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
-          {refusedIn !== null && <> — {t('refusedIn', { mode: names.name('mode', refusedIn, modeLabel(policy, refusedIn)) })}</>}
+          <code className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
+          {refusedIn !== null && <> {tr('conversation.refusedIn', { policy: modeLabel(policy, refusedIn) })}</>}
           {policy.unattended_mode !== null && refusedIn !== policy.unattended_mode && (
-            <>. {t('wouldAllow', { mode: names.name('mode', policy.unattended_mode, modeLabel(policy, policy.unattended_mode)) })}</>
+            <>{tr('conversation.wouldAllowIt', { policy: modeLabel(policy, policy.unattended_mode) })}</>
           )}
         </span>
       </p>

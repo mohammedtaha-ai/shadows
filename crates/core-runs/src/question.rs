@@ -103,8 +103,6 @@ impl Runs {
             })?;
         let (code, code_error) = match question.code {
             None => (None, None),
-            // The language servers read the project's folder, where its changes are not.
-            Some(_) if !Self::shares(&attempt) => (None, Some(RunsError::OwnFolder.to_string())),
             Some(asked) => self.ask_code(grant, asked).await?,
         };
         // The code work awaited a server: the grant and the attempt may have
@@ -123,7 +121,7 @@ impl Runs {
                 .find_map(|a| a.commit);
             producer_status.push(ProducerStatus {
                 target: target.clone(),
-                done: mark.is_some_and(|m| m.done),
+                done: mark.is_some_and(|m| m.0),
                 latest_commit,
             });
         }
@@ -145,7 +143,7 @@ impl Runs {
     }
 
     /// The executor's own attempt, which must still be running.
-    async fn running_attempt(&self, grant: &Grant) -> Result<Attempt, RunsError> {
+    pub(crate) async fn running_attempt(&self, grant: &Grant) -> Result<Attempt, RunsError> {
         let (Some(thread), Some(scope), GrantKind::Executor) =
             (&grant.thread_id, &grant.scope, grant.kind)
         else {

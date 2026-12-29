@@ -8,18 +8,16 @@
 //! atomically; only then does the turn run. `stop` is Stop as the local user.
 //!
 //! `record` is the checks and the one transaction, `queue` the waiting
-//! messages, `changes` the Planner's project changes, looked for when its turn
-//! ends and asked about by the next, `weight` how much could go wrong with them. `spawn` registers a committed turn and commits `Running`,
-//! `turn` records its ending and arbitrates it with Stop, `handles` is the registry of live
-//! turns, `entries` turns harness events into entries, `writes` finds the files a
-//! turn's own calls wrote, `subagents` gathers a
+//! messages, `changes` the Planner's project changes and their end-of-turn
+//! check. `spawn` registers a committed turn and commits `Running`, `turn` records
+//! its ending and arbitrates it with Stop, `handles` is the registry of live
+//! turns, `entries` turns harness events into entries, `subagents` gathers a
 //! subagent's calls into its card, `shutdown` stops every
 //! turn when the runtime stops, `model` holds the operation types and
 //! `store` the turn queries. All are private: a caller starts or stops a turn
 //! through `Turns` only.
 
-mod apart;
-mod audit;
+mod call;
 mod changes;
 mod design_context;
 mod design_handoff;
@@ -35,24 +33,22 @@ pub use design_targets::{
     DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
 };
 pub use project_conversation::CreateThread;
+mod audit;
 mod entries;
 mod error;
 mod handles;
 mod hunks;
 mod model;
-mod pass_on;
 mod plan_show;
 mod planning;
 mod prompt;
 mod questions;
 mod queue;
 mod record;
-mod recover;
 mod remove;
 mod shutdown;
 mod spawn;
 mod stage;
-mod standing;
 mod steer;
 mod store;
 mod subagents;
@@ -60,8 +56,6 @@ mod subagents;
 mod testing;
 mod tools;
 mod turn;
-mod weight;
-mod writes;
 
 use std::future::Future;
 use std::sync::Arc;
@@ -69,16 +63,14 @@ use std::time::Duration;
 
 use shadows_agent::TurnSettings;
 
-pub use apart::OwnWork;
-pub use changes::{ChangeNoted, ChangeNoter};
+pub use changes::ChangeNoter;
 pub use core_harness::BegunBy;
 pub use handles::LiveHandles;
 pub use model::{
-    Asked, InvocationView, Notice, Operation, OperationId, QuestionId, QuestionOption, Queued,
-    QueuedMessage, QueuedMessageId, SentNow,
+    Asked, InvocationView, Notice, OpenQuestion, Operation, OperationId, QuestionId,
+    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SentNow,
 };
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
-pub use standing::{OpenQuestion, OpenTool, TurnSign};
 pub use store::{NewQueued, QueueAnswer};
 
 use prompt::Prompt;
@@ -101,7 +93,6 @@ use core_runtime::Runtime;
 use core_runtime::StopKind;
 use core_standards::Standards;
 use core_threads::ThreadId;
-use core_workspaces::Workspaces;
 pub use error::TurnsError;
 pub use model::LiveActivity;
 
@@ -138,8 +129,6 @@ pub struct Turns {
     /// Read for the code record layer of a Planner's context.
     code_record: code_record::CodeRecord,
     ui: tokio::sync::broadcast::Sender<core_plans::UiSignal>,
-    /// Where a Planner writes its own changes.
-    workspaces: Workspaces,
 }
 
 /// A person's turn, as the route received it.
@@ -235,7 +224,6 @@ impl Turns {
         design: core_design::Design,
         code_record: code_record::CodeRecord,
         ui: tokio::sync::broadcast::Sender<core_plans::UiSignal>,
-        workspaces: Workspaces,
     ) -> Self {
         Self {
             store: store::TurnsStore::with_storage(storage.clone()),
@@ -253,7 +241,6 @@ impl Turns {
             design,
             code_record,
             ui,
-            workspaces,
         }
     }
 
@@ -375,20 +362,16 @@ impl Turns {
         };
         self.sessions.check_idle(&thread_id, &context).await?;
         // The checks passed: a turn starts in this project, which it keeps active
-        // until it settles. Only a Planner is asked why a file changed, so only its turn
-        // needs to know what the files held; one that works in a folder of its own changes
-        // none of the project's.
-        let hold = if context.kind == core_threads::ThreadKind::Planning
-            && context.harness != shadows_agent::policy::AYLUL
-            && !context.apart
-        {
-            self.code.hold_comparing(&context.project_id).await
-        } else {
-            self.code.hold(&context.project_id).await
-        };
+        // until it settles.
+        let hold = self.code.hold_comparing(&context.project_id).await;
         let opened = self
             .sessions
-            .open_for_images(&thread_id, !attachments.is_empty())
+            .open_for_model(
+                &thread_id,
+                &context.harness,
+                &settings.model,
+                !attachments.is_empty(),
+            )
             .await?;
         self.sessions
             .require_images(&opened, !attachments.is_empty())?;
@@ -415,7 +398,6 @@ impl Turns {
                 .await;
             return Err(TurnsError::ThreadBusy);
         }
-        let personal = notice.is_none_or(|notice| notice.person) && !default_effort;
         let planning = if context.design_origin.is_some() {
             self.designer_context(&thread_id, &opened.session_id)
                 .await
@@ -425,21 +407,21 @@ impl Turns {
                 &thread_id,
                 &context.project_id,
                 dequeue.as_ref().map(|d| &d.0),
-                personal,
+                notice.is_none() && !default_effort,
             )
             .await
             .map_err(|error| error.to_string())
         };
-        let review = if personal
+        let review = if notice.is_none()
+            && !default_effort
             && context.design_origin.is_none()
-            && context.folder.is_some()
+            && context.project_directory.is_some()
             && audit::requested(&prompt)
         {
             Some(audit::brief(&self.code, &context.project_id).await)
         } else {
             None
         };
-        let own = self.begin_own_work(&thread_id, &context).await;
         let turn = Turn {
             command: &command,
             attachments: &attachments,
@@ -476,31 +458,23 @@ impl Turns {
             self.sessions.clone(),
             opened,
             PlannerTurnRequest {
+                review,
                 planning,
-                root: context.folder.clone(),
+                root: context.project_directory.clone(),
                 thread_id,
                 harness: context.harness,
                 operation_id: started.operation_id,
                 images,
                 prompt,
                 settings,
-                focus: match (
-                    focus
-                        .zip(started.focus_task)
-                        .map(|(focus, (number, title))| {
-                            Prompt::focus_block(&focus, number, &title)
-                        }),
-                    review,
-                ) {
-                    (Some(task), Some(brief)) => Some(format!("{task}\n{brief}")),
-                    (task, brief) => task.or(brief),
-                },
+                focus: focus
+                    .zip(started.focus_task)
+                    .map(|(focus, (number, title))| Prompt::focus_block(&focus, number, &title)),
                 continue_plan,
                 client_tab,
                 events,
                 on_completed: Some(self.on_completed()),
                 hold: Some(hold),
-                own,
             },
             self.bus.clone(),
         )

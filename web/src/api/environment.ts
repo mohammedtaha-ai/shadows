@@ -58,10 +58,11 @@ export function removeSecret(projectId: string, commandId: string, name: string)
   }))
 }
 
-/** `shown` is the digest of a waiting setup script the person was shown: another one is not run. */
-export function startCommand(projectId: string, command: string, restart: boolean, shown?: string) {
-  const body = { restart, ...(shown === undefined ? {} : { setup_digest: shown }) }
-  return unwrap(client.POST('/api/projects/{id}/environment/runs/{command}', { params: { path: { id: projectId, command } }, body }))
+/** `workflow` runs it in that plan's own folder, when the plan has one. */
+export function startCommand(projectId: string, command: string, restart: boolean, workflow?: string) {
+  return unwrap(client.POST('/api/projects/{id}/environment/runs/{command}', {
+    params: { path: { id: projectId, command } }, body: { restart, workflow },
+  }))
 }
 
 export function stopCommand(projectId: string, command: string) {

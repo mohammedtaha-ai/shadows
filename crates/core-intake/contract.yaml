@@ -1,0 +1,17 @@
+# Holds what is known of a project whose code Shadows did not build: project_intake (who
+# reads, the Planner's report, the person's choice) and intake_area (one reader's area and
+# what it reported). Below Plans, which refuses new plans while the project is not known,
+# and Turns, whose Planner hears the line; `project-intake` runs the readers above both.
+# A state is told from the rows and the facts around them (index, map, roadmap, plans), so no
+# step has to be closed: approving the first roadmap after the choice makes it `done`.
+name: core_intake
+version: 1
+status: current
+source: crates/core-intake/src
+
+modules:
+  lib.rs: the IntakeRecord handle
+  model.rs: the values readers, Planner and person meet
+  standing.rs: the state, the Planner's line, and whether new work may be planned
+  store.rs: the rows, one guarded write per step
+  error.rs: refusals

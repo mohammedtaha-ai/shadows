@@ -19,6 +19,7 @@ code-record = { path = "../code-record" }
 core-design = { path = "../core-design" }
 core-grants = { path = "../core-grants" }
 core-harness = { path = "../core-harness" }
+core-intake = { path = "../core-intake" }
 core-instructions = { path = "../core-instructions" }
 core-operations = { path = "../core-operations" }
 core-plans = { path = "../core-plans" }
@@ -27,7 +28,6 @@ core-runtime = { path = "../core-runtime" }
 core-standards = { path = "../core-standards" }
 core-threads = { path = "../core-threads" }
 core-usage = { path = "../core-usage" }
-core-workspaces = { path = "../core-workspaces" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
@@ -44,8 +44,6 @@ shadows-agent = { path = "../shadows-agent" }
 test-support = ["core-db/test-support", "core-harness/test-support", "core-runtime/test-support", "core-threads/test-support"]
 
 [dev-dependencies]
-codebase = { path = "../codebase", features = ["test-support"] }
 core-design = { path = "../core-design", features = ["test-support"] }
-core-secrets = { path = "../core-secrets" }
 core-turns = { path = ".", features = ["test-support"] }
 tempfile = { workspace = true }

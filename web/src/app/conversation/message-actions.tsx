@@ -2,6 +2,7 @@
 // row of buttons under every message. A refused fork's reason is not hidden
 // with them.
 
+import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { GitBranch } from 'lucide-react'
@@ -11,9 +12,7 @@ import { forkThread } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { threadsQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
-import { useMessages } from '@/i18n'
 import { CopyButton } from '../copy-button'
-import { conversationMessages } from './conversation-messages'
 import { ErrorLine } from '../error-line'
 import { ReadAloud, useSpeaking } from '@/app/voice'
 
@@ -35,7 +34,6 @@ export function MessageActions({
    * whether it is a valid fork point, and says why when it is not. */
   forkPoint?: ForkPoint
 }) {
-  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const pending = useRef<Attempt | null>(null)
@@ -74,8 +72,8 @@ export function MessageActions({
             size="icon-xs"
             disabled={fork.isPending}
             onClick={() => startFork(forkPoint)}
-            aria-label={t('fork')}
-            title={t('forkTitle')}
+            aria-label={tr('conversation.fork')}
+            title={tr('conversation.forkIntoANewConversationFromHere')}
           >
             <GitBranch />
           </Button>

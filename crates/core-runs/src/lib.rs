@@ -14,69 +14,58 @@
 //! context each attempt was given, `question` an executor's question about
 //! its own attempt, `conflict` an executor's contract conflict, `start`,
 //! `stop`, `report`, `watch` and `recover` the transitions, `saved` the
-//! files an attempt left in the project's folder when it ended without a commit, `place`
-//! the folder an attempt works in and what is kept in one of its own, `outside` what
-//! its calls wrote elsewhere, `diff` the reading of a commit, `range` the reading of every
-//! commit since the start,
-//! `test_file` which paths are tests, `no_test` the check that ran none, `witness` the check
-//! that passes without the work too, `stand_in` what is in place of a new module then.
+//! files an attempt left when it ended without a commit, `diff` the
+//! reading of a commit.
 
-mod accept;
 mod amend;
 mod author;
-mod basis;
+mod branch_page;
 mod brief;
-mod by_policy;
-mod care;
-mod changed_lines;
 mod changes;
 mod checks;
+mod command;
 mod conflict;
 mod diff;
 mod error;
 mod executor_choice;
+mod finish;
 mod git;
+mod github;
 mod init;
 mod lessons;
 mod message;
 mod model;
+mod model_branch;
 mod no_test;
 mod notify;
-mod outside;
 mod place;
 mod planner;
-mod proof;
+mod pull;
 mod question;
-mod range;
 mod ready;
 mod ready_group;
 mod recheck;
 mod recheck_live;
 mod recover;
+mod repair;
 mod report;
+mod risk;
 mod saved;
 mod scope;
-mod shown;
 mod split;
-mod stand_in;
-mod standing;
 mod start;
 mod stop;
 mod store;
-mod test_file;
+mod structure;
 mod transcript;
 mod usage;
+mod waiting;
 mod watch;
-mod witness;
-mod works;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-pub use accept::{Accepting, CombinedCheck, CombinedChecks, DespiteChecks};
-pub use basis::{Aged, AgedKind, Basis, BesideFile, JudgedTest, TestWriter};
 pub use brief::AttemptBrief;
-pub use care::WorkCare;
 pub use changes::{AttemptChanges, ChangeSource, ChangedPath};
 pub use error::RunsError;
 pub use model::FileChange;
@@ -86,35 +75,33 @@ pub use model::{
     ConflictDelivery, ConflictEvidence, ConflictInput, DoneMark, FileDiff, LessonAttempt,
     LessonCommand, LiveAttempt, Need, ProjectExecution, ReadyGroup, ReadyTask, RecheckFailure,
     RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
-    TaskConflict, TaskLesson, TaskProgress, TaskRun,
+    StartedTask, TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
-pub use model::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
-pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork, SetAside};
+pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
 pub use model::{ClosingCheck, ClosingRun};
-pub use model::{HeldBy, HeldWhy};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
-pub use model::{Lesson, LessonWords};
-pub use proof::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof};
+pub use model_branch::{
+    Branch, BranchAct, BranchCan, BranchChange, BranchCommit, BranchFile, BranchState, Can,
+    CheckState, ChecksState, GitHubState, MergeHow, OpenBranch, PlanBranch, PlanChoices,
+    ProjectBranches, ProjectBranching, PullCheck, PullComment, PullRequestRead, PullRequestState,
+};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
-pub use standing::{StandingAttempt, StandingResult, StandingTask, TaskStanding};
-pub use witness::{Witness, WitnessSaid, WitnessWhy};
+pub use waiting::WaitingMerge;
 
 use code_record::CodeRecord;
 use codebase::Codebase;
-use core_db::{CommandContext, Storage};
+use core_db::{CommandContext, Storage, StorageError};
 use core_harness::Harness;
 use core_plans::{Plans, PlansError, WorkflowId};
 use core_projects::{ProjectId, Projects, ProjectsError};
 use core_threads::{ThreadId, Threads};
 use core_turns::Turns;
-use core_workspaces::Workspaces;
 use store::RunsStore;
-use store::rechecks::DoneTasks;
 
 /// A committed attempt's commit, its saved contract and its `contract` verdict.
 type AttemptRecord = (
@@ -149,9 +136,8 @@ const COMMIT: &str = "Other executors may work in the same folder at once. Run o
     Proceed only if the approved command succeeds. If you cannot commit, leave your changes in \
     place and end with a final message: give the failed Git step, the obstruction and the \
     approval outcome if known. Say when the cause is unclear. After a successful commit, leave \
-    nothing uncommitted inside the task's writes; then call task_report with the commit's sha, \
-    an honest report of what you did, ran and found, and not_verified, a list of what you did \
-    not verify, empty when nothing.";
+    nothing uncommitted inside the task's writes; then call task_report with the commit's sha \
+    and an honest report of what you did, ran and found.";
 
 struct Inner {
     /// One lock per executor thread: a question's send, a release and a
@@ -166,12 +152,13 @@ struct Inner {
     checking: tokio::sync::Mutex<std::collections::HashMap<ProjectId, Arc<tokio::sync::Mutex<()>>>>,
     /// Where each confirmation in progress stands, by attempt; never stored.
     confirming: Mutex<std::collections::HashMap<AttemptId, checks::Live>>,
+    /// The structure refusals of each attempt now reporting. An attempt ends with the
+    /// daemon, so nothing of them is stored.
+    refused: Mutex<std::collections::HashMap<AttemptId, structure::Refused>>,
     /// Who holds each project's checking lock now; never stored.
     check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
     live_rechecks: recheck_live::LiveRechecks,
-    /// Held while an accept decides whether its checks run, so that two presses start one run.
-    accepting: tokio::sync::Mutex<()>,
     /// Bounds concurrent transcript scans, even when a caller cancels a read.
     transcript_reads: Arc<tokio::sync::Semaphore>,
     store: RunsStore,
@@ -190,10 +177,18 @@ struct Inner {
     code_record: CodeRecord,
     /// The variables and secrets a check runs with.
     environment: project_environment::Environment,
-    /// Hides every saved value in a report or a lesson before it is stored.
-    secrets: Arc<core_secrets::Secrets>,
-    /// The folder and branch each work has of its own, and the mode it starts in.
-    workspaces: Workspaces,
+    /// Where the plans' worktrees stand.
+    data_dir: PathBuf,
+    /// Whether a project that was never asked gives each plan a branch.
+    branches_by_default: bool,
+    /// One place is chosen and opened at a time.
+    placing: tokio::sync::Mutex<()>,
+    /// Each project's repository on GitHub, or why it has none to use, for a while.
+    github: tokio::sync::Mutex<std::collections::HashMap<ProjectId, github::Known>>,
+    #[cfg(feature = "test-support")]
+    gh: Mutex<Option<PathBuf>>,
+    /// One lock per place: one step of a branch at a time.
+    stepping: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Replaces the first prompt, so a test can script the fake adapter.
     prompt: Mutex<Option<String>>,
 }
@@ -218,8 +213,8 @@ impl Runs {
         code: Codebase,
         code_record: CodeRecord,
         environment: project_environment::Environment,
-        secrets: Arc<core_secrets::Secrets>,
-        workspaces: Workspaces,
+        data_dir: PathBuf,
+        branches_by_default: bool,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -227,10 +222,10 @@ impl Runs {
                 askers: Mutex::new(std::collections::HashMap::new()),
                 checking: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 confirming: Mutex::new(std::collections::HashMap::new()),
+                refused: Mutex::new(std::collections::HashMap::new()),
                 check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),
-                accepting: tokio::sync::Mutex::new(()),
                 transcript_reads: Arc::new(tokio::sync::Semaphore::new(2)),
                 store: RunsStore::with_storage(storage),
                 plans,
@@ -242,8 +237,13 @@ impl Runs {
                 code,
                 code_record,
                 environment,
-                secrets,
-                workspaces,
+                data_dir: std::path::absolute(&data_dir).unwrap_or(data_dir),
+                branches_by_default,
+                placing: tokio::sync::Mutex::new(()),
+                github: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+                #[cfg(feature = "test-support")]
+                gh: Mutex::new(None),
+                stepping: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 prompt: Mutex::new(None),
             }),
         }
@@ -266,13 +266,7 @@ impl Runs {
             .await?
             .into_iter()
             .next();
-        let mut read = self.inner.store.snapshot().await?;
-        let at = RunsStore::progress_in(&mut read, workflow, version)
-            .await?
-            .remove(&task)
-            .unwrap_or_default();
-        drop(read);
-        let mark = at.mark;
+        let mark = self.inner.store.mark(workflow, version, task).await?;
         let author_waiting = self.author_waiting(latest.as_ref()).await?;
         let confirmation = match &latest {
             Some(attempt) if attempt.state == AttemptState::Committed => {
@@ -282,12 +276,9 @@ impl Runs {
         };
         Ok(TaskRun {
             task,
-            done: mark.as_ref().is_some_and(|m| m.done),
-            done_by: mark.as_ref().filter(|m| m.done).map(|m| m.by),
-            stands_over: mark.as_ref().filter(|m| m.done).map(|m| m.stands_over),
-            done_reason: mark.as_ref().and_then(|m| m.reason.clone()),
-            done_at: mark.and_then(|m| m.done_at),
-            no_longer_holds: at.no_longer_holds,
+            done: mark.as_ref().is_some_and(|m| m.0),
+            done_reason: mark.as_ref().and_then(|m| m.2.clone()),
+            done_at: mark.and_then(|m| m.1),
             latest,
             needs: self.needs(&plan, task).await?,
             start: self.start_answer(&plan, task).await?,
@@ -295,7 +286,6 @@ impl Runs {
             author_waiting,
             confirmation,
             closing: self.closing_run(&plan, task).await?,
-            set_aside: self.set_aside(workflow, task).await?,
         })
     }
 
@@ -320,19 +310,26 @@ impl Runs {
         version: i64,
         tasks: impl Iterator<Item = u32>,
     ) -> Result<Vec<TaskProgress>, RunsError> {
-        let mut found = RunsStore::progress_in(tx, workflow, version).await?;
+        let mut found = std::collections::HashMap::new();
+        for (task, done, done_at, state) in RunsStore::progress_in(tx, workflow, version).await? {
+            let entry: &mut (bool, Option<String>, Option<AttemptState>) =
+                found.entry(task).or_default();
+            if let Some(done) = done {
+                entry.0 = done;
+                entry.1 = done_at;
+            }
+            if let Some(state) = state {
+                entry.2 = AttemptState::parse(&state);
+            }
+        }
         Ok(tasks
             .map(|task| {
-                let at = found.remove(&task).unwrap_or_default();
-                let done = at.mark.as_ref().filter(|mark| mark.done);
+                let (done, done_at, state) = found.remove(&i64::from(task)).unwrap_or_default();
                 TaskProgress {
                     task,
-                    done: done.is_some(),
-                    done_at: done.and_then(|mark| mark.done_at.clone()),
-                    done_by: done.map(|mark| mark.by),
-                    stands_over: done.map(|mark| mark.stands_over),
-                    no_longer_holds: at.no_longer_holds,
-                    state: at.state,
+                    done,
+                    done_at,
+                    state,
                 }
             })
             .collect())
@@ -354,6 +351,12 @@ impl Runs {
     }
 
     /// All running attempts and the 20 most recent ended attempts in this project.
+    /// Whether work on the project has begun: a task was started. From then on its
+    /// structure is added to, never swapped for another.
+    pub async fn structure_settled(&self, project: &ProjectId) -> Result<bool, StorageError> {
+        self.inner.store.work_begun(project).await
+    }
+
     pub async fn project_executions(
         &self,
         project: &ProjectId,
@@ -418,23 +421,6 @@ impl Runs {
         done: bool,
         reason: Option<String>,
     ) -> Result<TaskRun, RunsError> {
-        let maker = (DoneBy::Person, core_db::Actor::user("local"));
-        self.mark(command, workflow, version, task, done, reason, maker)
-            .await
-    }
-
-    /// `mark_done` by whoever `maker` names, whom the mark, its command and its event keep.
-    #[allow(clippy::too_many_arguments)]
-    async fn mark(
-        &self,
-        command: String,
-        workflow: &WorkflowId,
-        version: i64,
-        task: u32,
-        done: bool,
-        reason: Option<String>,
-        (by, actor): (DoneBy, core_db::Actor),
-    ) -> Result<TaskRun, RunsError> {
         let plan = self.plan(workflow, version).await?;
         if !plan.tasks.iter().any(|t| t.content.number == task) {
             return Err(RunsError::NotFound);
@@ -450,34 +436,24 @@ impl Runs {
         if let Some(reason) = &reason {
             input["reason"] = serde_json::json!(reason);
         }
-        let command = CommandContext {
-            principal_kind: actor.kind,
-            principal_id: actor.id,
-            ..CommandContext::user(command, "run.mark_done", input)
-        };
+        let command = CommandContext::user(command, "run.mark_done", input);
         let facts = if done {
-            let plans = self.inner.plans.list(&plan.project_id, true).await;
-            let plans = plans.map_err(|e| RunsError::Unavailable(e.to_string()))?;
             store::marks::DoneFacts {
-                by,
                 record: self.done_record(&plan, task).await?,
-                tasks: DoneTasks {
-                    plans: plans.into_iter().map(|listing| listing.plan_id).collect(),
-                    outside: self.not_in_project(&plan.project_id).await?,
-                },
+                plans: self
+                    .inner
+                    .plans
+                    .list(&plan.project_id, true)
+                    .await
+                    .map_err(|e| RunsError::Unavailable(e.to_string()))?
+                    .into_iter()
+                    .map(|listing| listing.plan_id)
+                    .collect(),
             }
         } else {
-            // Before the mark: a result nobody stands behind must not enter the person's branch,
-            // and one that was taken back too early is sent again by the mark it still has.
-            self.take_back_result(&command.command_id, &plan, task)
-                .await?;
             store::marks::DoneFacts {
-                by,
                 record: None,
-                tasks: DoneTasks {
-                    plans: vec![],
-                    outside: vec![],
-                },
+                plans: vec![],
             }
         };
         let marked = self
@@ -491,8 +467,12 @@ impl Runs {
             self.release_after_mark(&attempt, &thread).await;
         }
         if done {
-            self.work_accepted(workflow, version, task).await;
             self.part_done(workflow, version, task).await;
+        }
+        if done && marked.recheck.is_none() {
+            // Nothing runs that would ask its branch to go on.
+            let plan = self.plan(workflow, version).await?;
+            self.go_on_in(&plan.plan_id);
         }
         if let Some(batch) = marked.recheck {
             let runs = self.clone();
@@ -580,7 +560,7 @@ impl Runs {
             .get(workflow)
             .await
             .map_err(|error| match error {
-                PlansError::Storage(core_db::StorageError::NotFound(_)) => RunsError::NotFound,
+                PlansError::Storage(StorageError::NotFound(_)) => RunsError::NotFound,
                 other => RunsError::Unavailable(other.to_string()),
             })
     }
@@ -622,50 +602,44 @@ impl Runs {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(prompt.to_string());
     }
 
-    /// `left` are changed files in the task's writes that no save holds, there since attempt
-    /// `left_by` ended and perhaps the person's; `earlier` is what became of the saved ones.
-    /// `told` is what the turn must know of its folder, a paragraph each.
+    /// What a test put in place of a prompt that begins an executor's work.
+    pub(crate) fn scripted(&self) -> Option<String> {
+        (self.inner.prompt.lock())
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    /// `left` are files in the task's writes that no save holds, left by attempt `left_by`;
+    /// `earlier` is what became of the saved ones.
     fn first_prompt(
         &self,
-        attempt: &Attempt,
+        task: u32,
         earlier: &saved::Earlier,
         left: &[String],
         left_by: Option<u32>,
-        told: &[String],
+        place: Option<&store::places::Place>,
     ) -> String {
-        self.inner
-            .prompt
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
-            .unwrap_or_else(|| {
-                let mut prompt = FIRST_PROMPT
-                    .replace("{n}", &core_plans::TaskLabel(attempt.task).to_string())
-                    .replace("{commit}", Self::how_to_commit(attempt));
-                for note in told {
-                    prompt = format!("{prompt}\n{note}");
-                }
-                if let saved::Earlier::Skipped(save) = earlier {
-                    prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
-                }
-                if let saved::Earlier::Back { number, paths } = earlier {
-                    prompt = format!(
-                        "{prompt}\nAttempt {number} of this task ended without a commit and left \
+        let (left_by, left) = match earlier {
+            saved::Earlier::Back { number, paths } => (Some(*number), [paths, left].concat()),
+            _ => (left_by, left.to_vec()),
+        };
+        self.scripted().unwrap_or_else(|| {
+            let mut prompt = FIRST_PROMPT
+                .replace("{n}", &core_plans::TaskLabel(task).to_string())
+                .replace("{commit}", COMMIT);
+            prompt.push_str(&Self::told_of_place(place));
+            if let saved::Earlier::Skipped(save) = earlier {
+                prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
+            }
+            match left_by.filter(|_| !left.is_empty()) {
+                Some(number) => format!(
+                    "{prompt}\nAttempt {number} of this task ended without a commit and left \
                          these files uncommitted inside your writes: {}. Read them first; keep \
                          what is right, fix or remove the rest, then commit only this task's work.",
-                        paths.join(", ")
-                    );
-                }
-                match left_by.filter(|_| !left.is_empty()) {
-                    Some(number) => format!(
-                        "{prompt}\nThese files inside your writes also hold uncommitted changes \
-                         since attempt {number} of this task ended: {}. They may be the person's \
-                         own work. Read them first and build on them; never undo or remove one, \
-                         and name in your report each one you commit.",
-                        left.join(", ")
-                    ),
-                    None => prompt,
-                }
-            })
+                    left.join(", ")
+                ),
+                None => prompt,
+            }
+        })
     }
 }

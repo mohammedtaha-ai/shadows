@@ -17,7 +17,11 @@ pub struct Cli {
 }
 
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)] // Parsed once, as the program starts.
 enum Commands {
+    /// Shadows' own assistant engine, which the daemon starts for each conversation.
+    #[command(hide = true)]
+    Assistant,
     /// Run the local daemon.
     Serve {
         #[arg(long, default_value = "shadows.sqlite3")]
@@ -96,6 +100,7 @@ fn parse_codex_home(raw: &str) -> Result<PathBuf, String> {
 impl Cli {
     pub async fn run(self) -> anyhow::Result<()> {
         match self.command {
+            Commands::Assistant => shadows_assistant::serve().await,
             Commands::Serve {
                 db,
                 bind,

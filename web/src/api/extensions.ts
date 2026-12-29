@@ -1,5 +1,4 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import type { Tried } from './item-trials'
 import { writeSaved } from './saved-answer'
 import { client, unwrap, unwrapEmpty } from './transport'
 import type { components } from './schema'
@@ -49,11 +48,8 @@ export const extensionKeys = {
   designer: (projectId: string) => ['codex-designer-extensions', projectId],
 }
 
-/** `tried` is what trying an item here gave, by its id. */
-type Library = components['schemas']['ExtensionLibrary'] & { tried?: Record<string, Tried> }
-
 export const extensionsQuery = queryOptions({ queryKey: extensionKeys.library(), retry: false,
-  queryFn: (): Promise<Library> => unwrap(client.GET('/api/aylul/extensions')),
+  queryFn: () => unwrap(client.GET('/api/aylul/extensions')),
 })
 export function addExtension(commandId: string, kind: ExtensionKind, path: string): Promise<Item> {
   return unwrap(client.POST('/api/aylul/extensions', { body: { command_id: commandId, kind, path } }))

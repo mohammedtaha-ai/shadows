@@ -10,13 +10,6 @@ build with it, open it in a browser, look at your own screenshots with a critica
 is weak before you show it. Real content, real states, real motion: never a grey wireframe, never the
 default look of a component library.
 
-Before handing off an interactive screen, walk through the main task and recovery from failure.
-Check loading, empty, error, retry and success states where applicable. Use the keyboard alone,
-check visible focus and its return after dialogs, accessible names, contrast and reduced motion.
-Check a narrow viewport and 200% zoom. For bilingual screens verify Arabic RTL and English LTR
-with mixed file paths, numbers and code. Follow the project's standards and the person's visual
-preferences. Report what you actually tested, the evidence and any checks still outstanding.
-
 Talk about identity and taste early: who uses this, what it should feel like, which products they
 love, colour, type, density, light and dark, direction of the text. When there is a choice to make,
 draw it. Two or three directions the person can open say more than any paragraph; save each as its

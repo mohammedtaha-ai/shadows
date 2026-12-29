@@ -6,9 +6,7 @@ mod crypto_tests;
 mod error;
 mod master_key;
 mod model;
-mod redact;
 mod store;
-mod token_shape;
 
 use std::sync::Arc;
 
@@ -16,7 +14,6 @@ use core_db::{CommandContext, Storage};
 use crypto::{Keys, Sealed};
 pub use error::SecretsError;
 pub use model::{EnvEntry, SecretKey};
-pub use redact::Redactor;
 
 #[derive(Clone)]
 pub enum KeySource {
@@ -55,20 +52,6 @@ impl EnvWrite {
     /// The keyed value fingerprint for an owning command's replay record.
     pub fn value_mac(&self) -> &str {
         self.value.value_mac()
-    }
-}
-
-/// A provider key that passed its checks and is not sealed yet: a seal binds the
-/// provider's slug, and a new provider's slug is chosen inside the write.
-pub struct ProviderKey {
-    value: String,
-    value_mac: String,
-}
-
-impl ProviderKey {
-    /// The keyed value fingerprint for the owning command's replay record.
-    pub fn value_mac(&self) -> &str {
-        &self.value_mac
     }
 }
 
@@ -185,10 +168,6 @@ fn validate_value(name: &str, value: &str) -> Result<(), SecretsError> {
         return Err(SecretsError::ValueInvalid(name.into()));
     }
     Ok(())
-}
-
-fn holds_provider_key(entries: &[EnvEntry]) -> bool {
-    entries.iter().any(|entry| entry.name == PROVIDER_KEY_NAME)
 }
 
 fn aad(profile: &str, name: &str) -> Vec<u8> {
@@ -349,13 +328,7 @@ impl Secrets {
         &self,
         project: &str,
     ) -> Result<Vec<(String, String)>, SecretsError> {
-        let scope = Self::project_scope(project);
-        let rows = self.store.rows(&scope).await?;
-        // A project without secrets needs no master key.
-        if rows.is_empty() {
-            return Ok(Vec::new());
-        }
-        Self::open_rows(self.keys()?, &scope, rows)
+        self.open_scope(&Self::project_scope(project)).await
     }
 
     /// The provider key write: its scope and name are this service's.
@@ -367,31 +340,6 @@ impl Secrets {
     ) -> Result<EnvWrite, SecretsError> {
         let scope = Self::provider_scope(provider);
         self.env_write(command_id, &scope, PROVIDER_KEY_NAME, value)
-    }
-
-    /// Checks the master key and the value before any transaction, so a refused key never
-    /// reaches one.
-    pub fn provider_key(&self, value: String) -> Result<ProviderKey, SecretsError> {
-        let keys = self.keys()?;
-        validate_value(PROVIDER_KEY_NAME, &value)?;
-        Ok(ProviderKey {
-            value_mac: keys.value_mac(&value),
-            value,
-        })
-    }
-
-    /// Seals `key` for `provider` and stores it inside the caller's write. The caller's own
-    /// command is its only record, so that command names the key by `value_mac`.
-    pub async fn put_provider_key_in(
-        &self,
-        conn: &mut sqlx::SqliteConnection,
-        provider: &str,
-        key: &ProviderKey,
-    ) -> Result<(), SecretsError> {
-        let scope = Self::provider_scope(provider);
-        let sealed = self.seal(&scope, PROVIDER_KEY_NAME, &key.value)?;
-        store::SecretsStore::upsert(conn, &sealed, &Storage::now()).await?;
-        Ok(())
     }
 
     /// Checks the key and the name's shape, and builds the `secret_env.remove` command.
@@ -493,17 +441,14 @@ impl Secrets {
         store::SecretsStore::remove_scope_in(conn, scope).await
     }
 
-    /// A provider's key in clear, inside the caller's read snapshot, so the caller can read
-    /// the address it belongs to from the same one. `None` when unset or empty.
-    pub async fn resolve_provider_key_in(
+    /// A provider's key in clear, for the harness only. `None` when unset or empty.
+    pub async fn resolve_provider_key(
         &self,
-        conn: &mut sqlx::SqliteConnection,
         provider: &str,
     ) -> Result<Option<String>, SecretsError> {
-        let keys = self.keys()?;
-        let scope = Self::provider_scope(provider);
-        let rows = store::SecretsStore::rows_in(conn, &scope).await?;
-        Ok(Self::open_env(keys, &scope, rows)?
+        Ok(self
+            .resolve_env(&Self::provider_scope(provider))
+            .await?
             .into_iter()
             .find(|(name, _)| name == PROVIDER_KEY_NAME)
             .map(|(_, key)| key)
@@ -564,101 +509,31 @@ impl Secrets {
     }
 
     pub async fn provider_key_set(&self, provider: &str) -> Result<bool, SecretsError> {
-        let stored = self.store.list(&Self::provider_scope(provider)).await?;
-        Ok(holds_provider_key(&stored))
-    }
-
-    /// `provider_key_set` inside the caller's write, so no key lands between the answer and
-    /// what the caller does with it.
-    pub async fn provider_key_set_in(
-        conn: &mut sqlx::SqliteConnection,
-        provider: &str,
-    ) -> Result<bool, core_db::StorageError> {
-        let scope = Self::provider_scope(provider);
-        let stored = store::SecretsStore::list_in(conn, &scope).await?;
-        Ok(holds_provider_key(&stored))
+        Ok(self
+            .store
+            .list(&Self::provider_scope(provider))
+            .await?
+            .iter()
+            .any(|e| e.name == PROVIDER_KEY_NAME))
     }
 
     pub async fn resolve_env(&self, profile: &str) -> Result<Vec<(String, String)>, SecretsError> {
-        let keys = self.keys()?;
-        let rows = self.store.rows(profile).await?;
-        Self::open_env(keys, profile, rows)
-    }
-
-    /// For the words an agent writes, or is told: `given` are the scopes whose values it may
-    /// have been given, such as its project's and its profile's. It fails when one of those
-    /// values cannot be read, rather than pass a text that may hold it. A value of any other
-    /// scope is looked for only when it is long and random, and goes without its name, so that
-    /// nobody learns of another project's by guessing. One of those that cannot be read stops
-    /// nothing.
-    pub async fn redactor(&self, given: &[String]) -> Result<Redactor, SecretsError> {
-        let rows = self.store.all_rows().await?;
-        self.redactor_over(rows, |scope| given.iter().any(|given| given == scope))
-    }
-
-    /// `text` without the saved values of every scope, for what a program printed that only the
-    /// person reads.
-    pub async fn hide_saved(&self, text: &str) -> Result<String, SecretsError> {
-        let rows = self.store.all_rows().await?;
-        Ok(self.redactor_over(rows, |_| true)?.text(text))
-    }
-
-    fn redactor_over(
-        &self,
-        rows: Vec<(String, String, Sealed)>,
-        given: impl Fn(&str) -> bool,
-    ) -> Result<Redactor, SecretsError> {
-        let (mut named, mut others) = (Vec::new(), Vec::new());
-        for (scope, name, sealed) in rows {
-            let value = self
-                .keys()
-                .and_then(|keys| Self::open_rows(keys, &scope, vec![(name, sealed)]));
-            match value {
-                Ok(value) if given(&scope) => named.extend(value),
-                Ok(value) => others.extend(value.into_iter().map(|(_, value)| value)),
-                Err(_) if !given(&scope) => {}
-                Err(SecretsError::Unreadable(name)) if scope.starts_with(PROJECT_SCOPE_PREFIX) => {
-                    return Err(SecretsError::ProjectUnreadable(name));
-                }
-                Err(error) => return Err(error),
-            }
+        let values = self.open_scope(profile).await?;
+        match values
+            .iter()
+            .find(|(name, _)| Self::reserved_env_name(name))
+        {
+            Some((name, _)) => Err(SecretsError::NameReserved(name.clone())),
+            None => Ok(values),
         }
-        Ok(Redactor::for_text(&named, &others))
     }
 
-    /// Which of a project's secrets cannot be read any more, so that the person saves them again.
-    pub async fn unreadable_of_project(&self, project: &str) -> Result<Vec<String>, SecretsError> {
-        let scope = Self::project_scope(project);
-        let rows = self.store.rows(&scope).await?;
-        let Ok(keys) = self.keys() else {
+    async fn open_scope(&self, scope: &str) -> Result<Vec<(String, String)>, SecretsError> {
+        let rows = self.store.rows(scope).await?;
+        if rows.is_empty() && self.keys.is_none() && scope.starts_with(PROJECT_SCOPE_PREFIX) {
             return Ok(Vec::new());
-        };
-        let names = rows.into_iter().filter_map(|(name, sealed)| {
-            let read = Self::open_rows(keys, &scope, vec![(name.clone(), sealed)]);
-            read.is_err().then_some(name)
-        });
-        Ok(names.collect())
-    }
-
-    /// `open_rows` for a scope whose names reach an agent's environment.
-    fn open_env(
-        keys: &Keys,
-        scope: &str,
-        rows: Vec<(String, Sealed)>,
-    ) -> Result<Vec<(String, String)>, SecretsError> {
-        // Before any value opens: a row moved onto a routing name no longer decrypts, and the
-        // refusal names the rule it breaks, not the damage.
-        if let Some((name, _)) = rows.iter().find(|(name, _)| Self::reserved_env_name(name)) {
-            return Err(SecretsError::NameReserved(name.clone()));
         }
-        Self::open_rows(keys, scope, rows)
-    }
-
-    fn open_rows(
-        keys: &Keys,
-        scope: &str,
-        rows: Vec<(String, Sealed)>,
-    ) -> Result<Vec<(String, String)>, SecretsError> {
+        let keys = self.keys()?;
         rows.into_iter()
             .map(|(name, sealed)| {
                 let value = keys

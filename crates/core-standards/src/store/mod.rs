@@ -1,19 +1,19 @@
 //! Immutable project standards additions over the shared storage handle.
 
-mod exceptions;
-mod structures;
-
-use super::{EffectiveStandards, Standards, StandardsAdditions, StandardsAdditionsVersion};
+use super::{Standards, StandardsAdditions, StandardsAdditionsVersion};
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
 use std::sync::Arc;
 
+mod library;
+pub(crate) mod proposals;
+
 type VersionRow = (String, i64, String, String);
 
 #[derive(Clone)]
 pub(super) struct StandardsStore {
-    storage: Arc<Storage>,
+    pub(super) storage: Arc<Storage>,
 }
 
 impl StandardsStore {
@@ -40,9 +40,8 @@ impl StandardsStore {
                     {
                         return load_version(conn, &id).await;
                     }
-                    let base = structures::alone_in(conn, &project).await?.base;
-                    Standards::validate(&content, &base).map_err(StorageError::Constraint)?;
-                    Projects::require_live_in(conn, &project).await?;
+                    let base = Standards::effective_in(conn, &project).await?.base;
+                    Standards::validate(&base, &content).map_err(StorageError::Constraint)?;
                     let last: i64 = sqlx::query_scalar(
                         "SELECT COALESCE(MAX(number),0) FROM standards_additions_version
                  WHERE project_id=?",
@@ -94,16 +93,6 @@ impl StandardsStore {
         let version = Standards::current_in(&mut tx, project).await?;
         tx.commit().await?;
         Ok(version)
-    }
-
-    pub(super) async fn effective(
-        &self,
-        project: &ProjectId,
-    ) -> Result<EffectiveStandards, StorageError> {
-        let mut tx = self.storage.reader().begin().await?;
-        let effective = Standards::effective_in(&mut tx, project).await?;
-        tx.commit().await?;
-        Ok(effective)
     }
 }
 

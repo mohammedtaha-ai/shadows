@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use super::dependencies::{LinkedTask, TaskParent};
-use super::rules::{Problem, UnprovenItem};
+use super::rules::Problem;
 use core_db::newtype_id;
 use core_grants::GrantId;
 use core_projects::ProjectId;
@@ -240,16 +240,6 @@ pub struct Plan {
     /// What blocks approval ([`approval_problems`]) for a `Draft`; empty for
     /// a `Frozen` version.
     pub blockers: Vec<Problem>,
-    /// The acceptance items of a `Draft` that no check proves: a note beside the approval, which
-    /// it never blocks. Empty for a `Frozen` version, whose tasks have results to read.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schema(required = false)]
-    pub unproven: Vec<UnprovenItem>,
-    /// How much could go wrong with each task, by the paths the plan names. Filled by the
-    /// public plan reads only.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schema(required = false)]
-    pub tiers: Vec<crate::TaskTier>,
     /// Live dependency metadata; never part of the frozen content digest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
@@ -317,10 +307,6 @@ pub struct PlanSummary {
     pub goal: String,
     pub links: Vec<Link>,
     pub blockers: Vec<Problem>,
-    /// The acceptance items of a draft that no check proves; they block nothing.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[schema(required = false)]
-    pub unproven: Vec<UnprovenItem>,
     pub tasks: Vec<TaskSummary>,
 }
 
@@ -337,7 +323,6 @@ impl From<&Plan> for PlanSummary {
             goal: plan.goal.clone(),
             links: plan.links.clone(),
             blockers: plan.blockers.clone(),
-            unproven: plan.unproven.clone(),
             tasks: plan
                 .tasks
                 .iter()
@@ -363,7 +348,8 @@ pub struct EditOutcome {
     pub revision: i64,
     pub summary: String,
     pub changed_tasks: Vec<u32>,
-    /// Exact reads that were absent from the project at edit time and that no task writes.
+    /// Exact reads that were absent from the project at edit time and that no task writes,
+    /// and uses the project's structure does not allow: those also stop approval.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub warnings: Vec<String>,
@@ -577,35 +563,4 @@ pub struct DraftReadiness {
     pub blockers: Vec<crate::Problem>,
     pub bindings: Vec<crate::Problem>,
     pub missing: Vec<DeliveryRequirement>,
-    /// What a person should know and `ready` does not ask: acceptance items no check proves.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub unproven: Vec<UnprovenItem>,
-}
-
-impl DraftReadiness {
-    /// Nothing of the draft's own keeps the person from approving it.
-    pub fn ready(&self) -> bool {
-        self.blockers.is_empty() && self.bindings.is_empty() && self.missing.is_empty()
-    }
-}
-
-/// An Active plan's latest version, while it is a Draft.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LatestDraft {
-    pub project_id: ProjectId,
-    pub workflow_id: WorkflowId,
-    pub version: i64,
-    pub title: String,
-    /// The conversation that wrote it last; `None` for an external agent's.
-    pub thread_id: Option<core_threads::ThreadId>,
-    pub updated_at: String,
-}
-
-/// The approved version an Active plan's work goes by.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LivePlan {
-    pub project_id: ProjectId,
-    pub plan_id: PlanId,
-    pub workflow_id: WorkflowId,
-    pub version: i64,
 }

@@ -74,7 +74,6 @@ shapes:
     # elements: Vec<DesignElement>, exact pinned revisions in pin order; omitted when empty.
     # outcomes: Vec<DeliveryOutcome>, the plan's current outcome links (delivery_outcomes_in); omitted when empty.
     # ownership: Option<TaskOwnership>, the task's reads and writes with their owners; omitted when absent, so a brief saved before it decodes.
-    # first_step: Option<String>, a repair's: show the fault with a failing check before mending it; omitted for a build.
     note: Approved task, its resolved contracts, exact plan identity/version, selected layout parts with ownership reasons, unowned paths, effective standards numbers and map revision.
   TaskPart:
     part: LayoutPart
@@ -85,10 +84,8 @@ shapes:
   ContextPlan:
     note: Stable plan id, exact workflow id, version and title.
   ContextStandards:
-    structure: String # The structure's id; `full` in a brief saved before it was kept.
-    base: i64 # The structure's version.
+    base: i64
     additions: Option<i64>
-    exceptions: Vec<LayoutException> # The person's that hold now and that the task's writes reach; omitted when empty.
   UiSignal:
     source: signal.rs
     note: Live plan-show value consumed by Turns and Events; exact serialized fields and order are preserved.
@@ -192,13 +189,6 @@ shapes:
     change_reason: Option<String>
     # Empty for a Frozen version; `approval_problems` of the content for a Draft.
     blockers: Vec<Problem>
-    # A Draft's acceptance items that no check proves (Rules::unproven): a note beside the
-    # approval, never a blocker. A task whose files hold only words is left out, never one the
-    # person merely gave less care. Empty for a Frozen version; omitted when empty.
-    unproven: Vec<UnprovenItem>
-    # Each task's tier: what its paths mean, with the person's choice laid over it. Every read
-    # of a version holds them; omitted when empty.
-    tiers: Vec<TaskTier>
     # The version copied from this one; changes after the fact, which is why a
     # replayed approval answers `Approved`, never the plan.
     next: Option<WorkflowId>
@@ -281,8 +271,6 @@ shapes:
     # The executor's brief beside the goal; deny_unknown_fields, so a
     # misspelt key is refused, never dropped. Not a permission: reads and
     # writes stay the scope.
-    work: TaskWork               # build | repair; serde default build, omitted for build
-    tier: Option<Tier>           # the plan's own raise; one below the paths' tier changes nothing
     files: Vec<FileWork>         # serde default
     symbols: Vec<SymbolWork>     # serde default
     produces: Vec<ProducedOutput>  # serde default
@@ -369,12 +357,6 @@ shapes:
   AcceptanceItem:
     number: u32
     text: String
-  UnprovenItem: "{ task: u32, item: u32, text }: an acceptance item no check of its task proves"
-  TaskTier: "{ task: u32, tier: Tier, computed: Tier, chosen: Option<Tier>, reasons: [TierReason] }: tier holds, reasons explain computed and are empty for ordinary"
-  Tier: "words | ordinary | shared | guarded, in that order: how much could go wrong with a task"
-  TierReason: "{ rule: TierRule, path?: String, task?: u32 }: at most 5 per rule"
-  TierRule: "only_words | sensitive | agent_instructions | stored_data | access | money | dependencies | api_contract | whole_project | used_by_task | asked | removed"
-  ChangedFile: "{ path, gone, lines?: the lines added and taken away }: one file of a finished change, for Tier::of_change; no lines when only the name is known"
   Link:
     # `task` waits on `after`; at most one link of each kind between two tasks.
     task: u32
@@ -441,7 +423,7 @@ shapes:
     LinkRemove: "{ task: u32, after: TaskParent, kind: LinkKind }"
     OutcomesLink: "{ outcomes: Vec<OutcomeId> }: ties the plan to roadmap outcomes it serves (Plans::link_plan_outcomes_in, each the project's, an outcome already linked stays) in the edit's own write; the content does not change; an empty list is 'outcomes_link names no outcome'; one per batch; summarized 'linked to N roadmap outcome(s)'. So an external agent, which cannot approve, readies its own draft for the person's approval (Nabd live run, 2026-12-21; a_plan_edit_links_its_draft_to_an_outcome)"
   TaskFields: "{ title?, goal?, reads?, writes?, acceptance?, contract?: TaskContract | null }: serde default and deny_unknown_fields; absent keeps, a value replaces (an empty list empties), null refused except contract, where null removes it; serializing skips absent and writes null for a removal, so the edit's fingerprint tells them apart"
-  PlanSummary: "{ id, plan_id, version, revision, state, plan_state, title, goal, links, blockers, unproven (omitted when empty), tasks: [TaskSummary] }: From<&Plan>"
+  PlanSummary: "{ id, plan_id, version, revision, state, plan_state, title, goal, links, blockers, tasks: [TaskSummary] }: From<&Plan>"
   TaskSummary: "{ number, title, reads, writes, acceptance }: the three counts, never the content"
   Applied:
     # Test-only outside the crate (`testing`): a batch that held.
@@ -500,16 +482,14 @@ functions:
     draft_readiness:
       signature: "(&self, workflow: &WorkflowId) -> Result<DraftReadiness, PlansError>"
       rule: >
-        DraftReadiness { blockers, bindings, missing, unproven } of a draft, read in one snapshot through
+        DraftReadiness { blockers, bindings, missing } of a draft, read in one snapshot through
         draft_readiness_in, the same private method approve calls on its write: blockers are
         the plan's blockers (Rules::approval_problems and the dependency graph's problems),
         bindings the refusal of BindingsRows::validate over the agreement bindings as a
         Problem, missing missing_delivery_requirements over effective_parts and
         plan_outcome_ids_in. Approval keeps its answers in that order (STAGE_BLOCKED for the
         first missing link, the bindings error, PlanInvalid), so the menu never offers an
-        approval approve would refuse. DraftReadiness::ready says those three are empty;
-        unproven is Plan.unproven, which approve never asks about.
-    latest_drafts: "(&self) -> Result<Vec<LatestDraft>, PlansError>; every Active plan whose latest version is a Draft, by project then plan"
+        approval approve would refuse.
     map: "(&self, project: &ProjectId) -> Result<PlanMap, PlansError>"
     list:
       signature: "(&self, project: &ProjectId, archived: bool) -> Result<Vec<PlanListing>, PlansError>"
@@ -766,8 +746,6 @@ shared_in_transaction:
   write_content: Private store entry used within the owner transaction.
   project_event_payload_in: Events projects plan identifiers in its journal read snapshot.
   workflow_in_project_in: "(conn, workflow, project) -> Result<bool, StorageError>; Turns reads focus membership in its snapshot."
-  live_plans_in: "(conn) -> Vec<LivePlan>; Runs' standing read: each Active plan's highest Frozen version, every project's"
-  task_titles_in: "(conn, tasks: &[(WorkflowId, u32)]) -> HashMap<(WorkflowId, u32), String>; Runs' standing read: the named tasks' titles, a divided task's parts included, one gone left out"
   execution_plan_in: "(tx, workflow, version) -> Result<ExecutionPlan, PlansError>; Runs' Start preflight snapshot and its admission write, and an addition's write: the version with its linked tasks (version_in), another version number NotFound, and its refusal checked Archived, then NotFrozen, then Superseded (any next version, Draft or Frozen)."
   version_in: "(conn, workflow) -> Result<Plan, PlansError>; Plans' own execution_plan_in, and Runs' executor choice save (its newest-version and task-id checks, in the pre-check read and again in the write): the workflow's version with its linked tasks, read inside the caller's transaction"
   apply_design_links_in: Owner entry in the caller transaction; design links rules.
@@ -999,40 +977,6 @@ obligations:
 
   - rule: A use without its producer, output or link blocks approval.
     tested_by: a_use_needs_its_producer_its_output_and_a_link
-  - rule: >
-      An acceptance item no check proves is named beside the approval and blocks nothing. A
-      task of the tier `words` has none. No mark says that a person judges an item, so an item
-      only a person can judge is named too.
-    tested_by: an_acceptance_item_no_check_proves_is_named_and_blocks_nothing
-  - rule: >
-      A task's tier is Tier::of_paths over what it writes and works on, `shared` when another
-      task uses an output of it, and then the plan's own raise. The heaviest path decides.
-      An agent never lowers it: its lower `tier` changes nothing. Names decide, not contents,
-      so a dangerous change behind an ordinary name stays `ordinary` until somebody raises it.
-      The person chooses any tier (choose_tier, a user command). The choice is kept beside the
-      versions and holds for the task's copies in later ones and for its parts, until one has
-      its own. A lower choice stops holding when `computed` rises above what they saw.
-    tested_by:
-      - a_persons_choice_of_care_goes_with_the_task_until_its_danger_rises
-      - a_persons_lower_choice_ends_when_the_danger_rises_above_what_they_saw
-      - a_path_says_how_much_could_go_wrong
-      - the_heaviest_path_decides_and_names_itself
-      - an_agent_raises_a_tier_and_never_lowers_one
-      - a_task_whose_output_another_task_uses_is_shared
-  - rule: >
-      Tier::of_change weighs a finished change: Tier::of_paths of the same paths, raised by what
-      became of each file and never lowered. A changed line of code that touches access, money
-      or stored data makes it guarded, and so does a secret in any file. Words a person reads
-      raise nothing: a comment, text in quotes, documentation, a test. A deleted file is
-      ordinary at least and is named; a deleted test is guarded. A reason names the path and
-      never the line. What it finds is a sign, not a proof: a dangerous line in neutral words
-      raises nothing.
-    tested_by:
-      - what_a_change_does_raises_an_ordinary_name
-      - a_deleted_file_weighs_what_it_takes_away
-      - a_change_never_weighs_less_than_its_paths
-      - a_line_touches_what_its_code_does_and_not_what_a_person_reads_in_it
-      - a_secret_is_known_by_its_shape_or_by_its_name
 
 agreements:
   - between: [get_for, summary_for]
@@ -1316,14 +1260,11 @@ tests:
 # WrittenBy Planner provenance reads Harness::invocation_model_in in the caller snapshot.
 
 modules:
-  changed_line.rs: what one changed line touches that the name of its file does not say
   split.rs: "a divided task: its parts refer to pieces of its contract and are numbered 1,000,000 + task * 1,000 + place (TaskLabel, shown T12.1); load_plan lays them over the approved rows, which never change (Plan::approved_content)"
   split_proposal.rs: dividing a task by rule
   store/split.rs: the parts' rows; an approval carries them to each task approved unchanged
-  store/tier.rs: the person's choices of a tier (task_tier_choice), laid over every read of a version
   live_versions.rs: the Active plans' live versions
   store/live_versions.rs: reading live versions in one snapshot
-  store/standing.rs: drafts, live versions and task titles read over every project at once
   store/phase_refs.rs: Exact phase target resolution
   store/phase_projection.rs: Pinned foreign-phase previews
   phases.rs: Ordered phase contracts
@@ -1441,9 +1382,4 @@ checks_contract: >
   TaskContract.checks defaults to empty for stored contracts. Each TaskCheck names a unique
   nonblank id, a program with arguments, a project-relative folder (or dot), a 1..1800 second
   optional timeout (600 by default), and existing acceptance item numbers in proves.
-  shows (the names of the tests that must have run, one line of at most 300 characters each)
-  and tests (the exact files that hold them, each once) are optional, at most 50 of each, and
-  omitted when empty, so a stored contract and its digest read as before
-  (a_check_names_the_tests_it_stands_on,
-  a_contract_from_before_repairs_and_named_tests_is_written_as_it_was).
   ContractRules reports invalid checks with the task's other problems.

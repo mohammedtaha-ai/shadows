@@ -20,7 +20,6 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
-time = { workspace = true }
 utoipa = { workspace = true }
 uuid = { workspace = true }
 
@@ -29,7 +28,5 @@ test-support = ["core-db/test-support"]
 
 [dev-dependencies]
 core-grants = { path = ".", features = ["test-support"] }
-codebase = { path = "../codebase" }
-shadows-agent = { path = "../shadows-agent" }
 tempfile = { workspace = true }
 tokio = { workspace = true }

@@ -19,6 +19,7 @@ pub fn run() {
             commands::hide_main,
             commands::preferences::desktop_preferences,
             commands::preferences::set_desktop_preferences,
+            commands::preferences::set_tray_texts,
             commands::desktop::companion_binding,
             commands::desktop::refresh_companion_appearance,
             commands::desktop::select_companion_agent,
@@ -30,6 +31,7 @@ pub fn run() {
             commands::desktop::desktop_connection_config,
             commands::desktop::save_desktop_connection,
             commands::desktop::retry_desktop_connection,
+            commands::desktop::restart_desktop_connection,
             commands::desktop::found_programs,
             commands::desktop::use_found_programs,
             commands::desktop::install_adapter,
@@ -56,7 +58,10 @@ pub fn run() {
             commands::companion::set_companion_visible,
             commands::companion::set_companion_paused,
             commands::companion::drag_companion,
-            commands::companion::open_main_from_companion
+            commands::companion::open_main_from_companion,
+            commands::live::share_live_call,
+            commands::live::request_live_call,
+            commands::live::show_main
         ])
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,

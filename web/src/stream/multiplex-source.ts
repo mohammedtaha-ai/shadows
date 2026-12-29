@@ -15,26 +15,16 @@ import type { EventSourceLike } from './thread-stream'
 interface Transport { subscribe(kind: Kind, id: string, after: number): EventSourceLike }
 interface Slot { listeners: Set<EventTarget>; remove: () => void }
 
-const transports = new WeakMap<QueryClient, Chosen>()
+const transports = new WeakMap<QueryClient, Transport>()
 const keyOf = (kind: Kind, id: string) => JSON.stringify([kind, id])
 
 /** A key's source: on the shared connection when Core announces `streams`, otherwise the
  * key's own route. Never both for one key. */
 export function connectKey(client: QueryClient, kind: Kind, id: string, after: number, legacy: string): EventSourceLike {
   if (!capabilities(client)?.streams) return new EventSource(legacy)
-  return transportOf(client).subscribe(kind, id, after)
-}
-
-function transportOf(client: QueryClient): Chosen {
   let transport = transports.get(client)
   if (!transport) transports.set(client, transport = new Chosen())
-  return transport
-}
-
-/** Whether a stream may stay open behind a hidden page: only where that takes none of the few connections
- * the browser allows all its tabs together. */
-export function freeWhileHidden(client: QueryClient): boolean {
-  return capabilities(client)?.streams === true && transportOf(client).free
+  return transport.subscribe(kind, id, after)
 }
 
 /** The worker while it runs, this tab's own connection from the first sign that it cannot. */
@@ -43,24 +33,34 @@ class Chosen implements Transport {
   private shared?: PortClient
 
   constructor() {
-    const worker = startWorker()
-    if (!worker) return
-    this.shared = new PortClient(worker.port)
-    const giveUp = () => {
-      if (!this.shared) return
-      // Its keys reconnect, and now find this tab's own connection.
-      this.own ??= new OwnConnection()
-      const gone = this.shared
-      this.shared = undefined
-      gone?.fail()
-    }
-    worker.addEventListener('error', giveUp)
+    this.join()
     globalThis.addEventListener?.('pagehide', () => this.shared?.bye())
+    // Back from the browser's page cache: what was open before is not heard any more.
+    globalThis.addEventListener?.('pageshow', event => {
+      if (!(event as PageTransitionEvent).persisted) return
+      this.own?.restart()
+      const gone = this.shared
+      if (!gone) return
+      // The worker forgot this tab at pagehide: join it again, then let each key subscribe anew.
+      this.shared = undefined
+      this.join()
+      gone.fail()
+    })
   }
 
-  /** Every tab's views are on one connection, or there is no other tab. */
-  get free(): boolean {
-    return this.shared !== undefined || desktop.localCore
+  private join() {
+    const worker = startWorker()
+    if (!worker) return
+    const failed = () => {
+      if (this.shared !== shared) return
+      // Its keys reconnect, and now find this tab's own connection.
+      this.own ??= new OwnConnection()
+      this.shared = undefined
+      shared.fail()
+    }
+    const shared = this.shared = new PortClient(worker.port, failed)
+    // Its script did not load; `failed` over the port is a module it loads later that did not.
+    worker.addEventListener('error', failed)
   }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {
@@ -72,6 +72,9 @@ function startWorker(): SharedWorker | undefined {
   // The desktop is one page, with nobody to share with, and its web view does not start a shared
   // worker from the app's own files, nor say so.
   if (typeof SharedWorker === 'undefined' || desktop.localCore) return undefined
+  // Without Web Locks (a plain http address other than this machine's) the worker could not
+  // learn that a tab is gone.
+  if (!globalThis.navigator?.locks) return undefined
   try {
     // The name carries the daemon origin the page was configured with.
     return new SharedWorker(new URL('./shared-connection.worker.ts', import.meta.url),
@@ -85,6 +88,10 @@ function startWorker(): SharedWorker | undefined {
 class OwnConnection implements Transport {
   private slots = new Map<string, Slot>()
   private connection = new StreamConnection(streamApi(streams, errors))
+
+  restart(): void {
+    this.connection.broken()
+  }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {
     const key = keyOf(kind, id)

@@ -17,14 +17,10 @@ pub struct PromptParts {
     /// The harness's facts: what changed since the session last heard, and the stage line.
     pub changes: Option<String>,
     pub stage: String,
+    /// What was said on a live call since the agent last took a message.
+    pub call: Option<String>,
     pub focus: Option<String>,
     pub continue_plan: Option<String>,
-    /// News that waited for this turn, each as its sender wrote it.
-    pub news: Vec<String>,
-    /// Where the agent's own change stands that the person has not taken in, or what became of it.
-    pub own_work: Option<String>,
-    /// What is asked about files that changed with no reason given.
-    pub unexplained: Option<String>,
 }
 
 /// The blocks of one prompt, in the order they are sent.
@@ -33,15 +29,11 @@ pub struct Prompt {
     /// A command went without the changes or the planning context, so the session has still to
     /// hear them.
     pub withholds: bool,
-    /// It carries the news, the agent's own change and the unexplained files; a command goes
-    /// without.
-    pub tells: bool,
 }
 
 impl Prompt {
     /// Orders the person's text, images, changes since the session last heard,
-    /// the planning context, focus, the selected plan, the news, the agent's own
-    /// change, the unexplained files, then the stage line.
+    /// the planning context, the talk of a call, focus, the selected plan, then the stage line.
     pub fn compose(parts: PromptParts) -> Prompt {
         let PromptParts {
             planning,
@@ -49,34 +41,28 @@ impl Prompt {
             images,
             changes,
             stage,
+            call,
             focus,
             continue_plan,
-            news,
-            own_work,
-            unexplained,
         } = parts;
         if images.is_empty() && Self::is_command(&text) {
             return Prompt {
                 blocks: vec![PromptBlock::Text(text.trim_start().to_string())],
                 withholds: changes.is_some() || planning.is_some(),
-                tells: false,
             };
         }
         let context = changes
             .into_iter()
             .chain(planning)
+            .chain(call)
             .chain(focus)
             .chain(continue_plan)
-            .chain(news)
-            .chain(own_work)
-            .chain(unexplained)
             .chain(std::iter::once(stage))
             .filter(|part| !part.is_empty())
             .collect();
         Prompt {
             blocks: Self::blocks(text, images, context),
             withholds: false,
-            tells: true,
         }
     }
 

@@ -38,15 +38,6 @@ describe('turnBlocks', () => {
     expect(box?.kind === 'turn' && box.summary).toEqual({ notices: [{ card: null, recheck: null, sender: 'Executor' }], tools: 2 })
   })
 
-  it('a_reported_conflict_is_never_folded_away', () => {
-    const conflict = { attempt_id: 'a9', expected: 'one', observed: 'two', evidence: [] }
-    const n: ThreadEntry = { ...notice('n1'), card: { workflow_id: 'w1', version: 1, task: 1, title: 'Login', attempt: 1, attempt_id: 'a9',
-      model: 'sonnet', outcome: 'stopped', commit: null, report: null, reason: null, last_addition: false, conflict } }
-    const t1 = toolEntry('t1', 'Read a.ts')
-    const final = agentEntry('a2', 'I corrected the plan.')
-    expect(shape(turnBlocks([entryRow(n), toolRow(t1), entryRow(final)], null, [n, t1, final]))).toEqual(['n1', 'turn(1)', 'a2'])
-  })
-
   it('the_planner_text_between_tools_stays_outside_and_splits_the_box', () => {
     const n = notice('n1')
     const t1 = toolEntry('t1', 'Read a.ts')
@@ -88,6 +79,14 @@ describe('turnBlocks', () => {
     const answer = agentEntry('a1', 'Here it is.')
     const blocks = turnBlocks([toolRow(t), entryRow(vision), entryRow(answer)], null, [t, vision, answer])
     expect(shape(blocks)).toEqual(['turn(1)', 'v1', 'a1'])
+  })
+
+  it('a_question_stands_last_in_its_turn', () => {
+    const asked = entryOfKind('q1', 'PersonQuestion', 'Which?')
+    const t = toolEntry('t1', 'Read a.ts')
+    const answer = agentEntry('a1', 'Pick one.')
+    const blocks = turnBlocks([entryRow(asked), toolRow(t), entryRow(answer)], null, [asked, t, answer])
+    expect(shape(blocks)).toEqual(['turn(1)', 'a1', 'q1'])
   })
 
   it('the_person_prompt_stays_above_the_box', () => {

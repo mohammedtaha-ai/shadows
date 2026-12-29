@@ -1,6 +1,5 @@
+import { tr } from '@/i18n'
 import type { AttemptFile, DiffHunk } from '@/api/runs'
-import { useMessages } from '@/i18n'
-import { tasksMessages } from '../tasks-messages'
 
 type Mark = 'add' | 'remove' | null
 type Row = { mark: Mark; no: number | null; text: string }
@@ -67,12 +66,11 @@ function LineRow({ row }: { row: Row }) {
 
 /** One file at the attempt's commit, its changed lines marked from Core's hunks. */
 export function FileView({ file, hunks }: { file: AttemptFile; hunks: readonly DiffHunk[] }) {
-  const t = useMessages(tasksMessages)
   return (
     <div dir="ltr" className="overflow-x-auto font-mono text-2xs">
       {file.text === null || file.text === undefined ? (
         <>
-          <p dir="auto" className="px-3 py-1.5 text-muted-foreground">{t('fileNoText')}</p>
+          <p className="px-3 py-1.5 text-muted-foreground">{tr('tasks.noTextToShow')}</p>
           {hunkRows(hunks).map((row, index) =>
             row === 'separator'
               ? <div key={index} className="min-w-max bg-muted/40 px-3 text-muted-foreground">…</div>
@@ -81,7 +79,7 @@ export function FileView({ file, hunks }: { file: AttemptFile; hunks: readonly D
       ) : (
         fileRows(file.text, hunks).map((row, index) => <LineRow key={index} row={row} />)
       )}
-      {file.cut && <p dir="auto" className="px-3 py-1.5 text-muted-foreground">{t('fileCut')}</p>}
+      {file.cut && <p className="px-3 py-1.5 text-muted-foreground">{tr('tasks.coreShortenedThisFileTheRestIs')}</p>}
     </div>
   )
 }

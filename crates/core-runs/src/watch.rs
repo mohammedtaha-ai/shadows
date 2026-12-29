@@ -82,8 +82,6 @@ impl Runs {
                 Err(error) => tracing::error!(%attempt, %error, "runs.finish_failed"),
             }
         }
-        // Before the reads below, so its checks' answer and its notice can tell it.
-        self.note_outside(&attempt).await;
         let now = match self.inner.store.get(&attempt).await {
             Ok(now) => now,
             Err(error) => {
@@ -92,12 +90,22 @@ impl Runs {
                 return;
             }
         };
+        match self.is_repair(&now).await {
+            Ok(true) => {
+                if told || settled_here.is_some() {
+                    self.release_settled(&attempt, &thread).await;
+                    self.after_repair_logged(&now).await;
+                }
+                self.pump(&thread).await;
+                return;
+            }
+            Ok(false) => {}
+            Err(error) => tracing::error!(%attempt, %error, "runs.watch_read_failed"),
+        }
         match now.state {
             // A committed attempt waits, holding its scope, for the Planner's
             // judgment; a cancelled turn was Stop's, which released it.
             AttemptState::Committed => {
-                // Before a question or the person writes there, so each is named for their own.
-                self.keep_left(&now).await;
                 if told {
                     let runs = self.clone();
                     tokio::spawn(async move {
@@ -164,6 +172,12 @@ impl Runs {
             && let Err(error) = self.free_when_checks_end(attempt, thread).await
         {
             tracing::error!(%attempt, %error, "runs.release_failed");
+        }
+    }
+
+    pub(crate) async fn after_repair_logged(&self, attempt: &Attempt) {
+        if let Err(error) = self.after_repair(attempt).await {
+            tracing::warn!(attempt = %attempt.id, %error, "runs.after_repair_failed");
         }
     }
 

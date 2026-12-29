@@ -75,13 +75,9 @@ fn launched(dir: tempfile::TempDir, env: Vec<(String, String)>) -> LiveAdapter {
     )
     .unwrap();
     let adapter = ClaudeAdapter::new(
-        std::env::var_os("SHADOWS_NODE_PATH")
-            .expect("set SHADOWS_NODE_PATH for live tests")
-            .into(),
+        r"C:\Program Files\nodejs\node.exe".into(),
         launcher,
-        std::env::var_os("SHADOWS_HARNESS_PATH")
-            .expect("set SHADOWS_HARNESS_PATH for live tests")
-            .into(),
+        r"C:\Users\Mohammed\.local\bin\claude.exe".into(),
         ADAPTER_VERSION.into(),
         CLAUDE_VERSION.into(),
     );
@@ -120,6 +116,10 @@ async fn subscription_fixture() -> (Fixture, LiveAdapter) {
 }
 
 impl Fixture {
+    async fn start_live(&self, command: &str, task: u32, prompt: &str) -> Attempt {
+        self.start_live_on(PICKED, command, task, prompt).await
+    }
+
     async fn start_live_on(&self, model: &str, command: &str, task: u32, prompt: &str) -> Attempt {
         self.core.runs().set_first_prompt_for_tests(prompt);
         self.core
@@ -263,13 +263,7 @@ async fn live_an_executor_edits_a_file_in_a_subfolder_in_mode_auto_and_its_commi
     let done = f
         .core
         .runs()
-        .report(
-            &grant,
-            &commit,
-            "Edited the routes file.".into(),
-            vec![],
-            Some(vec![]),
-        )
+        .report(&grant, &commit, "Edited the routes file.".into(), vec![])
         .await
         .unwrap();
     assert_eq!(done.state, AttemptState::Committed);
@@ -329,7 +323,7 @@ async fn live_an_addition_continues_the_executor_in_its_session() {
     let sha1 = f.head_after(&base).await;
     f.core
         .runs()
-        .report(&grant, &sha1, "Added A.".into(), vec![], Some(vec![]))
+        .report(&grant, &sha1, "Added A.".into(), vec![])
         .await
         .unwrap();
     f.turn_ended(&first).await;
@@ -348,7 +342,7 @@ async fn live_an_addition_continues_the_executor_in_its_session() {
     let sha2 = f.head_after(&sha1).await;
     f.core
         .runs()
-        .report(&grant, &sha2, "Added B.".into(), vec![], Some(vec![]))
+        .report(&grant, &sha2, "Added B.".into(), vec![])
         .await
         .unwrap();
     f.turn_ended(&second).await;
@@ -394,20 +388,7 @@ async fn live_an_addition_continues_the_executor_in_its_session() {
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_an_executor_turn_in_another_mode_is_refused() {
-    an_executor_turn_in_another_mode_is_refused(live_fixture().await, PICKED).await;
-}
-
-#[tokio::test]
-#[ignore = "live: needs the signed-in Claude Code subscription"]
-async fn subscription_an_executor_turn_in_another_mode_is_refused() {
-    an_executor_turn_in_another_mode_is_refused(subscription_fixture().await, SUBSCRIPTION_MODEL)
-        .await;
-}
-
-async fn an_executor_turn_in_another_mode_is_refused(
-    (f, _live): (Fixture, LiveAdapter),
-    model: &'static str,
-) {
+    let (f, _live) = live_fixture().await;
     let project = f.project.clone();
     let thread = f
         .storage
@@ -431,7 +412,7 @@ async fn an_executor_turn_in_another_mode_is_refused(
     };
     f.core
         .harness()
-        .open_executor(&thread, scope, model.into(), None)
+        .open_executor(&thread, scope, PICKED.into(), None)
         .await
         .unwrap();
     // A mode the project allows, and one Shadows offers no thread.
@@ -445,7 +426,7 @@ async fn an_executor_turn_in_another_mode_is_refused(
                     command_id: format!("mode-{mode}"),
                     prompt: "Use the Write tool to create web/x.txt containing A.".into(),
                     attachments: vec![],
-                    model: model.into(),
+                    model: PICKED.into(),
                     mode: mode.into(),
                     effort: None,
                     focus: None,
@@ -479,20 +460,7 @@ async fn an_executor_turn_in_another_mode_is_refused(
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_stop_while_the_session_opens_sends_no_turn() {
-    stop_while_the_session_opens_sends_no_turn(live_fixture().await, PICKED).await;
-}
-
-#[tokio::test]
-#[ignore = "live: needs the signed-in Claude Code subscription"]
-async fn subscription_stop_while_the_session_opens_sends_no_turn() {
-    stop_while_the_session_opens_sends_no_turn(subscription_fixture().await, SUBSCRIPTION_MODEL)
-        .await;
-}
-
-async fn stop_while_the_session_opens_sends_no_turn(
-    (f, _live): (Fixture, LiveAdapter),
-    model: &'static str,
-) {
+    let (f, _live) = live_fixture().await;
     f.core
         .runs()
         .set_first_prompt_for_tests("Use the Write tool to create web/late.txt containing A.");
@@ -500,7 +468,7 @@ async fn stop_while_the_session_opens_sends_no_turn(
     let workflow = f.workflow.clone();
     let starting = tokio::spawn(async move {
         core.runs()
-            .choose_executor_for_test(&workflow, 5, "claude-code", model, None)
+            .choose_executor_for_test(&workflow, 5, "claude-code", PICKED, None)
             .await
             .unwrap();
         core.runs().start("live-open".into(), &workflow, 1, 5).await
@@ -544,26 +512,9 @@ async fn stop_while_the_session_opens_sends_no_turn(
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_stop_ends_a_running_attempt_and_frees_its_scope() {
-    stop_ends_a_running_attempt_and_frees_its_scope(live_fixture().await, PICKED).await;
-}
-
-#[tokio::test]
-#[ignore = "live: needs the signed-in Claude Code subscription"]
-async fn subscription_stop_ends_a_running_attempt_and_frees_its_scope() {
-    stop_ends_a_running_attempt_and_frees_its_scope(
-        subscription_fixture().await,
-        SUBSCRIPTION_MODEL,
-    )
-    .await;
-}
-
-async fn stop_ends_a_running_attempt_and_frees_its_scope(
-    (f, _live): (Fixture, LiveAdapter),
-    model: &'static str,
-) {
+    let (f, _live) = live_fixture().await;
     let attempt = f
-        .start_live_on(
-            model,
+        .start_live(
             "live-2",
             5,
             "Run the Bash command `sleep 60` and then reply with the word DONE.",
@@ -596,23 +547,7 @@ async fn stop_ends_a_running_attempt_and_frees_its_scope(
 #[tokio::test]
 #[ignore = "live: needs API_KEY_MINIMAX"]
 async fn live_an_executors_first_turn_hears_no_planner_instructions() {
-    an_executors_first_turn_hears_no_planner_instructions(live_fixture().await, PICKED).await;
-}
-
-#[tokio::test]
-#[ignore = "live: needs the signed-in Claude Code subscription"]
-async fn subscription_an_executors_first_turn_hears_no_planner_instructions() {
-    an_executors_first_turn_hears_no_planner_instructions(
-        subscription_fixture().await,
-        SUBSCRIPTION_MODEL,
-    )
-    .await;
-}
-
-async fn an_executors_first_turn_hears_no_planner_instructions(
-    (f, _live): (Fixture, LiveAdapter),
-    model: &'static str,
-) {
+    let (f, _live) = live_fixture().await;
     f.core
         .instructions()
         .save(
@@ -623,8 +558,7 @@ async fn an_executors_first_turn_hears_no_planner_instructions(
         .await
         .unwrap();
     let attempt = f
-        .start_live_on(
-            model,
+        .start_live(
             "live-3",
             1,
             "Reply with the single word OK. Do not use any tool.",
@@ -666,35 +600,18 @@ async fn live_a_stopped_executors_files_come_back() {
             SUBSCRIPTION_MODEL,
             "save-1",
             5,
-            "Use the Write tool to create web/resume.txt with one line: started. \
-             Never create it through a shell command. Do not commit. After Write finishes, \
-             send a short progress message saying the file was written. Then use Bash \
-             only to run sleep 90.",
+            "Create web/resume.txt with one line: started. Do not commit. Then run sleep 90.",
         )
         .await;
     let file = f.root.join(path);
-    // Saving only moves files attributable to completed edit calls. A file
-    // appearing on disk can precede the adapter's completion event.
-    tokio::time::timeout(Duration::from_secs(120), async {
-        loop {
-            let entries = f.entries_of(&first.thread_id).await;
-            if entries.iter().any(|entry| {
-                entry.kind == ThreadEntryKind::ToolCall
-                    && entry.card.as_ref().is_some_and(|card| {
-                        card["wrote"]
-                            .as_array()
-                            .is_some_and(|paths| paths.iter().any(|p| p == path))
-                    })
-            }) {
-                break;
-            }
-            assert_eq!(f.state_of(&first).await.state, AttemptState::Running);
-            tokio::time::sleep(Duration::from_millis(100)).await;
+    for _ in 0..1200 {
+        if std::fs::read_to_string(&file).is_ok_and(|s| s.trim() == "started")
+            || f.state_of(&first).await.state != AttemptState::Running
+        {
+            break;
         }
-    })
-    .await
-    .expect("no completed edit of web/resume.txt");
-    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), "started");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     let stopped = f.core.runs().stop(&first.id).await.unwrap();
     assert_eq!(stopped.state, AttemptState::Stopped, "{:?}", stopped.reason);
     super::saved_work::freed(&f, &first.id).await;
@@ -734,13 +651,7 @@ async fn live_a_stopped_executors_files_come_back() {
     let done = f
         .core
         .runs()
-        .report(
-            &grant,
-            &commit,
-            "Continued the file.".into(),
-            vec![],
-            Some(vec![]),
-        )
+        .report(&grant, &commit, "Continued the file.".into(), vec![])
         .await
         .unwrap();
     assert_eq!(done.state, AttemptState::Committed);

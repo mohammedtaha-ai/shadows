@@ -21,6 +21,14 @@
 # reader that read a file: raising `shadows_index::VERSION` reads every file once
 # more, and a database from before the index fills itself the same way.
 #
+# `code_import` holds what each file imports, by the names it writes, and
+# `code_file.package` the package it declares. Which file a name stands for is
+# found when it is asked (`resolve.rs`, with the project's own settings read by
+# `settings.rs`), since other files decide it; a name nothing places is
+# unresolved, never guessed. `imports`, `imports_of` and `survey` answer from it.
+# Trap: an import is not every use. A class of the same PHP, Java or C# namespace,
+# a Rails constant and a framework's injected class need none and are not seen.
+#
 # Two functions hold the indexing rules and every path that indexes goes
 # through them: `keeps` (the walk's filter) and `read_file` (one file checked,
 # read and parsed). The scan reads four files at a time and writes them in
@@ -48,23 +56,6 @@
 # `save_planner_instructions` is.
 # Trap: a link's replay answers the link as it stands; once that link is
 # removed, the link as the command left it, dated by its command record.
-#
-# The person's own editor: `file` opens one text file, `save_file` saves it
-# (kind ProjectFileSave, event ProjectFileSaved), `folder_git` and
-# `file_difference` ask the person's git. What a file or a folder is instead is an
-# answer (`state`, `outcome`), never an error; only a path outside the project,
-# under `.git` or through a link is refused, INVALID_COMMAND.
-# Trap: a save's file is on disk before its record is; a daemon stopped between
-# the two answers the same command `Saved` again, because the text is there.
-# Trap: another program's write in the moment between a save's last look at the
-# file and its rename is lost; no system call closes that.
-# Trap: a daemon killed in the middle of a save can leave one
-# `.shadows-save-*.tmp` beside the file, which nothing sweeps.
-# A save during a running turn is known to that turn's hold as somebody else's
-# change; one from the person's own editor program is only seen by the watcher.
-# Trap: a status or a difference would start the content filters
-# (`filter.<name>.clean`) a repository's own settings name, so both answer
-# `programs_waiting` until the person accepted them (`Projects::git_programs`).
 
 name: code
 external_connections: Code questions for an external connection use only the selected project's root. Project links do not widen returned locations.
@@ -94,9 +85,6 @@ shapes:
     uses: std::sync::Mutex<Uses>
     # IDLE (10 min) unless a test shortens it.
     idle: std::sync::Mutex<Duration>
-    # Held by the one save that runs, whatever its project: two projects may
-    # share a folder.
-    saves: Arc<tokio::sync::Mutex<()>>
   CodeStore:
     # Private to code/. Domain methods do not extend Storage.
     storage: Arc<Storage>
@@ -255,59 +243,6 @@ shapes:
     path: String
     kind: "&'static str"
     excluded_reason: "Option<&'static str>"
-  ProjectFile:
-    # serde: `state` and its fields beside `path`.
-    path: String             # as the disk writes it, '/'
-    content: FileContent
-  FileContent:
-    # serde internally tagged by `state`, snake_case.
-    # `text` has every line ending as \n and no byte order mark; `hash` is the
-    # SHA-256 of the file's bytes, the base of a save.
-    Text: "{ text, hash, size, line_endings: LineEndings, bom, final_newline, read_only }"
-    Binary: "{ size }"          # a NUL in it, and not UTF-16
-    OtherEncoding: "{ size }"   # UTF-16, or not UTF-8
-    TooLarge: "{ size, limit }" # over MAX_FILE_BYTES (1 048 576)
-    HoldsSecrets: unit          # by its name (`secret_path`); never opened
-    Folder: unit
-    Missing: unit
-    Unreadable: "{ reason: AccessTrouble, message }"  # in_use | no_access | failed
-  LineEndings: lf | crlf | cr | mixed | none
-  FileSave:
-    path: String
-    base: Option<String>     # the hash it was opened with; None makes a new file
-    text: String             # at most MAX_FILE_BYTES once written
-  SaveOutcome:
-    # serde internally tagged by `outcome`, snake_case.
-    Saved: "{ hash }"
-    Changed: "{ current: ProjectFile }"
-    # in_use | read_only | no_access | disk_full | holds_secrets | not_text |
-    # too_large | not_a_folder | failed
-    NotSaved: "{ reason: NotSaved, message }"
-  FolderGit:
-    # serde internally tagged by `state`, snake_case.
-    NoFolder: unit
-    NoRepository: unit
-    # branch null: a commit checked out by itself; commit null: none made yet;
-    # upstream null: none recorded; subfolder null: the repository's top.
-    # under_way: merge | rebase | cherry_pick | revert | bisect | patches.
-    Repository: "{ branch, commit, upstream: Option<Upstream>, under_way, subfolder, changes: Vec<GitChange>, more: u32 }"
-    Unread: "{ reason: GitTrouble, message }"  # no_git | not_trusted | programs_waiting | timed_out | failed
-  Upstream:
-    # As the last fetch left it; null counts when this machine has no copy of it.
-    fields: "{ name, ahead: Option<u32>, behind: Option<u32> }"
-  GitChange:
-    # kind: modified | added | deleted | renamed | untracked | conflicted.
-    fields: "{ path, kind: GitChangeKind, from: Option<String> }"
-  FileDifference:
-    # serde internally tagged by `state`, snake_case. `added` and `removed`
-    # count every line, those `cut` left out too.
-    Changed: "{ added: u32, removed: u32, hunks: Vec<FileHunk>, cut: bool }"
-    others: unchanged | binary | other_encoding | too_large | holds_secrets | missing | no_repository
-    Unreadable: "{ reason: AccessTrouble, message }"  # the file
-    Unread: "{ reason: GitTrouble, message }"         # git
-  FileHunk:
-    # The JSON of an agent's DiffHunk, so one view shows both.
-    fields: "{ path, old_start: u32, new_start: u32, lines: Vec<HunkLine { op: context | add | remove, text }> }"
 
 
 modules:
@@ -317,27 +252,15 @@ modules:
   model.rs: public index values
   active.rs: active project selection
   content.rs: file content digests a turn's hold compares
-  hold.rs: what became of the files while a piece of work ran
   scan.rs: filesystem indexing
   symbols.rs: the questions the symbol index answers
-  definitions.rs: what one file defines as it stands now
   store/symbols.rs: the symbol index's SQL
   scope.rs: question scope validation
   links.rs: reading a project's links
   watch.rs: project indexing worker
   store/: private index SQL
   inventory.rs: the paged file inventory of a project's folder
-  place.rs: what stands on disk at a path, by its real path
-  inputs.rs: refusing a path that is not the project's own file
-  text_file.rs: opening one file for the person to edit
-  save.rs: saving the file the person edited, never over a newer one
-  endings.rs: line endings read and given back
-  replace.rs: putting a whole file in another's place
-  git.rs: asking git about a project's folder
-  folder_git.rs: where the folder stands in git
-  difference.rs: how one file differs from a commit, or between two
-  changed.rs: which of a note's files the project's branch changed after it
-  store/saves.rs: the record of the files a person saved
+  inputs.rs: the real-path check of a project path
   store/inventory.rs: file inventory persistence
   lsp/mod.rs: the language servers a project's files want
   lsp/catalog.rs: the language-server catalog
@@ -348,82 +271,8 @@ dependencies:
   projects: crates/core-projects/contract.yaml
   # A library, not a service: one language server's process and its requests.
   shadows-lsp: crates/shadows-lsp
-  # Runs the person's own git.
-  shadows-process: crates/shadows-process
 
 functions:
-  editor:
-    # An adapter gives these to the person's own surface only.
-    file:
-      signature: "(&self, project: &ProjectId, path: &str) -> Result<ProjectFile, CodebaseError>"
-      # `person_path`, `touch`, then `open` on a blocking thread.
-    save_file:
-      signature: "(&self, command_id: String, asker: Asker<'_>, save: FileSave) -> Result<SaveOutcome, CodebaseError>"
-      # Asker::Person only, else GRANT_SCOPE. One save at a time (`saves`), on its own
-      # task, so a caller gone meanwhile still gets its record. A recorded command
-      # answers its hash and writes nothing; the id with another path, base or text is
-      # COMMAND_CONFLICT. A file already holding the text is `Saved`; one whose hash is
-      # not `base`, or one there with no base, is `Changed` with what is there now. A
-      # new file makes its missing folders and is written as given. Only `Saved` is
-      # recorded, so a refused save may be sent again under its id.
-    folder_git:
-      signature: "(&self, project: &ProjectId) -> Result<FolderGit, CodebaseError>"
-      # `git status` limited to the project's folder: at most 500 changes named,
-      # conflicts first, then changed, then untracked, the rest in `more`. Never
-      # fetches, and is no use of the project.
-    changed_since:
-      signature: "(&self, project: &ProjectId, notes: &[(&str, &[String])]) -> Option<Vec<Vec<String>>>"
-      # For Runs' lessons and what a new draft is told: of each note, the time it was written
-      # and the files it is about, those of its files that came to the checked-out branch
-      # changed after it, by the commits' own times (a merge counts when it was made, and a
-      # commit in the note's own second as before it). A path outside the folder is never
-      # one. `None` when git did not say within two seconds: the caller says that it does
-      # not know, never that nothing changed.
-    file_difference:
-      signature: "(&self, project: &ProjectId, path: &str) -> Result<FileDifference, CodebaseError>"
-      # What `open` finds decides first (a secret, a large or an unreadable file is never
-      # given to git). `git diff HEAD` with three lines around, cut at 2,000 lines or
-      # 200,000 bytes; a file git does not have, or a repository with no commit, is all
-      # lines added.
-    difference_since:
-      signature: "(&self, folder: &Path, commit: &str, path: &str) -> Result<FileDifference, CodebaseError>"
-      # `file_difference` for a folder Core names, against any commit: a work's own folder
-      # against the commit it started from.
-    difference_between:
-      signature: "(&self, folder: &Path, from: &str, to: &str, path: &str) -> Result<FileDifference, CodebaseError>"
-      # Two commits of the repository `folder` is in, nothing on the disk. The name decides
-      # what is a secret, as in `open`.
-    open:
-      signature: "(dir: &Path, path: &str) -> Result<Opened, CodebaseError>"
-      private: true
-      # Blocking. The one reader of a person's file: `secret_path`, `standing_at`,
-      # then the bytes, at most one past the bound.
-    person_path:
-      signature: "(path: &str) -> Result<String, CodebaseError>"
-      private: true
-      # `inside`, then per component: `.git` in any case, with the dots and spaces
-      # Windows drops, and `git~N`; a control character; on Windows a device name, a
-      # trailing dot or space and a character it forbids.
-    standing_at:
-      signature: "(dir: &Path, rel: &str) -> Place"
-      private: true
-      # Blocking. The path, or its nearest existing ancestor, by its real path, which must
-      # be that path inside the folder's real path: a link or junction on the way is
-      # Elsewhere, even for an absent file and even when it leads back inside.
-    draft:
-      signature: "Draft::over(real, bytes) then replace(self, real, hash); Draft::create(target, bytes)"
-      private: true
-      # In replace.rs. A temporary file in the same folder, flushed, then renamed over the
-      # file. Before writing and again before the rename the file is opened for writing
-      # (a read-only, forbidden or held file is named), and its hash read again. The
-      # draft is a copy of the file, so its mode, attributes and streams stay; on Windows
-      # its access list is copied too. `create` never replaces a file.
-    git:
-      signature: "(&self, root: &Path) -> Git"
-      private: true
-      # Every call: `-c core.hooksPath=<data dir>/no-hooks`, `-c core.fsmonitor=false`,
-      # `--no-optional-locks`, `--literal-pathspecs`, no prompt, English words, 20 s, its
-      # process tree ended with it. A difference adds --no-ext-diff --no-textconv.
   servers:
     servers:
       signature: "(&self, asker: Asker<'_>) -> Result<Vec<ServerStatus>, CodebaseError>"
@@ -447,7 +296,8 @@ functions:
       signature: "() -> &'static [CatalogEntry]"
       # `catalog.json`, parsed once: the twelve upstream definitions
       # (LICENSE-claude-plugins-official) with Shadows' install lines. typescript
-      # departs: it runs TypeScript 7's `tsc --lsp --stdio`, since TypeScript 7 ships
+      # departs: it runs TypeScript 7's `tsc --lsp --stdio`, and `typescript-language-server`
+      # where the installed `tsc` is older (`at_least`, `otherwise`), since TypeScript 7 ships
       # no tsserver.js (spec 2026-11-13-language-servers-design, Install lines).
       # A line that installs through a cross-platform toolchain (npm, go, rustup,
       # gem, dotnet) is written for Windows, macOS and Linux alike; Homebrew gives
@@ -489,8 +339,7 @@ functions:
       # path inside the folder's real path, as `names_itself` checks for the
       # index), and all but documentSymbol a one-based line and character. The
       # server reading the file's extension, waited for up to 20 s while it
-      # starts, and not at all when it is switched off or its command is not found;
-      # none running is NoServer with its state and, when not installed,
+      # starts; none running is NoServer with its state and, when not installed,
       # its install line. The file's current text goes with the request
       # (`Server::ask`, 20 s). incomingCalls and outgoingCalls open the document
       # once (`Server::open`) under one 20 s deadline from the question's start,
@@ -501,12 +350,6 @@ functions:
       # `LanguageServer` (LANGUAGE_SERVER_UNAVAILABLE), its text from `unavailable`.
       # Locations become `{ project, path, line, character }`,
       # one-based; one outside the scope is dropped; 100 items, 32 KiB.
-    never_starts:
-      signature: "Wanted::never_starts(&self, off: &HashSet<String>) -> Option<ServerState>"
-      private: true
-      # Off, then NotInstalled; else None. `servers` shows it and `lsp` does not wait
-      # for such a server: its worker says no more of it than of one it has not
-      # reached yet.
     unavailable:
       signature: "(id: &str, error: LspError) -> CodebaseError"
       private: true
@@ -514,29 +357,23 @@ functions:
       # answer in time (20 s)", "failed: it exited, its error line: …" (or "with
       # no error line"), "failed: it refused to initialize: …", "is not installed
       # or could not start: …", "is running and refused this request (<code>): …".
-    definitions:
-      signature: "(&self, project: &ProjectId, path: &str) -> Result<Option<Vec<CodeSymbol>>, CodebaseError>"
-      # What the file defines on disk now, by its grammar and not the stored rows:
-      # `person_path`, then `open` on a blocking thread. None when the index reads no
-      # code in its language (a style sheet included), or the file is absent, past
-      # 1 MiB, not text or a secret. No use of the project. definitions_in asks the
-      # same of a folder that a work has of its own.
     checked_path:
       signature: "(dir: &Path, relative: &str, allow_missing: bool) -> Result<PathBuf, CodebaseError>"
       private: true
-      # In inputs.rs. `inside`, not the folder itself, then `standing_at`. An
-      # existing path must be a regular file, an existing ancestor a folder.
-      # Absent without allow_missing is refused; an IO failure other than absence
-      # is an error. The one containment check of lsp's file, project_file and
-      # missing_inputs.
+      # In inputs.rs. `inside`, not the folder itself; then the nearest existing
+      # ancestor of the path (the path itself when it exists) by its real path,
+      # which must be that path inside the folder's real path: a link or junction
+      # out is refused even for an absent file. An existing path must be a regular
+      # file, an existing ancestor a folder. Absent without allow_missing is
+      # refused; an IO failure other than absence is an error. The one
+      # containment check of lsp's file, project_file and missing_inputs.
     missing_inputs:
       signature: "(&self, asker: Asker<'_>, paths: &[String]) -> Result<Vec<String>, CodebaseError>"
       # In inputs.rs. In the asker's own project: every path through `inside`
-      # and `secret_path` (a secret is refused, never read) before any disk read;
-      # then checked_path with
+      # and the inventory's secret-name rule on each component (a secret is
+      # refused, never read) before any disk read; then checked_path with
       # allow_missing. Answers the absent ones, sorted, each once. An escaping
       # path, a secret, a folder or an unreadable path is an error, never absent.
-      # missing_in asks the same of a folder that a work has of its own.
     located:
       signature: "(value: Value, roots: &[Root], file: &str) -> Value"
       private: true
@@ -586,56 +423,24 @@ functions:
       # 3 s past the check: what a check writes is Shadows' own work.
     hold_comparing:
       signature: "(&self, project: &ProjectId) -> ActiveHold"
-      # `hold` that keeps what each file held when it began (`Snapshot::take`,
-      # blocking, bounded by content.rs `LIMITS`: 20,000 entries looked at,
-      # 64 MiB read and 2 s, a file of at most 1 MiB; a digest is reused from the
-      # project's last snapshot when size and modified time match, and the next
-      # snapshot reads on where one stopped). Nothing stored. A file it did not
-      # read is told by size and time alone: Unsure, never Changed.
-    code:
-      signature: "ActiveHold::code(&self) -> &Codebase"
-      # With `project`, what an owner needs to read the files it held: Turns
-      # weighs a turn's changes with `file_difference`.
-    project:
-      signature: "ActiveHold::project(&self) -> &ProjectId"
-    wrote:
-      signature: "ActiveHold::wrote(&self, paths: &[String])"
-      # The hold's owner wrote these. They are its own and, for every other
-      # living hold of the project, somebody else's (`written`, as an editor
-      # save is, with nobody as its writer). Turns calls it as a call completes.
-    changes:
-      signature: "async ActiveHold::changes(&self, more: bool) -> Changes"
-      # What changed while the hold lived, by writer: `own`, which `wrote` named,
-      # which nobody else is known to have written, and whose content is not what
-      # it was; `unknown`, what nobody can say is the owner's. That is a path only
-      # the watcher saw, answered only when `more` says that the owner did
-      # something that names no file, and, whatever `more` says, one the owner
-      # wrote that somebody else is known to have written too, in either order,
-      # or that was not read before. A path only somebody else is known to have
-      # written is in neither. Trap: a file the owner wrote and the person then
-      # changed in an editor program of their own is still `own`: the watcher
-      # names no writer.
-      # Paths heard: 20,000 of each sort; looked at when it ends: 1,000, the
-      # owner's own first, the rest counted in `unread`.
-      # The files are those `listed_now` holds as files, and those gone now that
-      # the listing or the snapshot held when the hold began. So a folder, a
-      # path git ignores (`Git::ignored` asks git, so a repository around the
-      # project counts), a secret or linked path, `.git/`, target/ and
-      # node_modules/, and a file made and removed meanwhile are left out
-      # (`forward` skips an existing folder modified in place). A path another
-      # living hold claimed never reached it. A change before the watcher
-      # started, or one it lost, is known by `wrote` alone. No folder: empty.
+      # `hold` that keeps each file's content digest when it began
+      # (`snapshot`, blocking: every file the walk keeps, at most 1 MiB, a
+      # digest reused from the project's last snapshot when size and modified
+      # time match, so a project is read in full once). Its `changed` leaves out
+      # a path whose content at the end is that digest again. Nothing stored.
     changed:
       signature: "async ActiveHold::changed(&self) -> Vec<String>"
-      # `changes(true)`, both groups in one sorted list.
-    named_inside:
-      signature: "(dir: &Path, path: &str) -> Option<String>"
-      # A path as a tool names it (absolute or relative to `dir`, either slash,
-      # any case on Windows, /c/ for a drive) as the project's own relative path;
-      # none when it is outside `dir`. Turns reads its agents' calls with it.
-    named_outside:
-      signature: "(dir: &Path, path: &str) -> Option<String>"
-      # The same path in full, with `/`, when it is outside `dir`; none inside it.
+      # The project's files among the paths the watcher reported to this hold
+      # (`forward` tells `saw` every path it keeps, before the pause flag),
+      # sorted: those `listed_now` holds as files, and those gone now whose key
+      # the hold kept when it began. So a folder, an ignored, secret or linked
+      # path, `.git/`, target/ and node_modules/, and a file made and removed
+      # meanwhile are left out; so is no existing folder modified in place
+      # (`forward` skips it). A path another living hold claimed never reached
+      # it. A change before the watcher started, or one it lost, is not among
+      # them. No folder: empty. Turns reads it when a Planner turn settles.
+      # A `hold_comparing` hold also leaves out a path whose content digest now
+      # equals its digest when the hold began (a regenerator's identical rewrite).
     saw:
       signature: "(&self, project: &ProjectId, path: &str)"
       private: true
@@ -772,8 +577,7 @@ functions:
       private: true
       # The listing's one rule, the first that decides: .git is not listed;
       # a never-walked folder is excluded dependencies; a secret name
-      # (`secret_name`, and `secret_file` for what is not a folder) excluded
-      # secret; a link or junction excluded link; a
+      # (`secret_name`) excluded secret; a link or junction excluded link; a
       # key the walk did not yield excluded ignored. Else a folder is a
       # directory, a regular file a file; anything else is not listed.
     listed_now:
@@ -785,19 +589,8 @@ functions:
     secret_name:
       signature: "(name: &str) -> bool"
       private: true
-      # Lower case, a file or a folder: .env, .envrc and .env with a '.', '-' or
-      # '_' after it, not ending .example; *.pem, *.key, *.p12, *.pfx.
-    secret_file:
-      signature: "(name: &str) -> bool"
-      private: true
-      # `secret_name`, and what only a file's name says: `id_*` with no extension
-      # and id_rsa, id_dsa, id_ecdsa, id_ed25519 with any but .pub; `credentials`
-      # alone or as .json, .yml, .yaml, .toml, .ini, .xml, .csv, .txt;
-      # .git-credentials, .netrc, _netrc, .pgpass.
-    secret_path:
-      signature: "(path: &str) -> bool"
-      # The one rule for a whole path: its name by `secret_file`, every folder on
-      # the way by `secret_name`. The person's editor and missing_inputs ask it.
+      # Lower case: .env, .env.* not ending .example, *.pem, *.key, *.p12,
+      # *.pfx, id_rsa, id_ed25519.
   links:
     links:
       signature: "(&self, project: &ProjectId) -> Result<Vec<ProjectLink>, CodebaseError>"
@@ -1149,11 +942,8 @@ called_by_other_services:
   touch: "Turns send records a use of the thread's project without waiting for indexing."
   hold: "Turns holds one per running turn until it settles."
   hold_comparing: "Turns holds one per running Planner turn, so an identical rewrite is no change to explain."
-  wrote: "Turns tells a running turn's hold what its agent's own calls wrote."
-  named_inside: "Turns reads the paths its agents' calls name."
-  named_outside: "Turns reads which of those paths lie outside the agent's folder."
   hold_claiming: "Runs holds one per running attempt, claiming its writes, until it settles, and one around each check it runs, claiming every path."
-  changes: "Turns compares a settled Planner turn's changes with its notes."
+  changed: "Turns compares a settled Planner turn's changes with its notes."
   project_file: "Turns checks project_change_note's paths."
   missing_inputs: "Runs checks a task's required files before Start."
   forget: "ProjectLifecycle removal stops the worker after its committed removal write."
@@ -1188,13 +978,8 @@ obligations:
   - rule: >
       A hold keeps the paths the project's watcher saw change while it lived, git's
       own bookkeeping and a folder modified in place left out.
-    tested_by: [a_file_a_command_may_have_written_has_no_known_writer, a_turn_with_no_change_records_nothing,
+    tested_by: [an_unnoted_shell_change_is_recorded_and_asked_about, a_turn_with_no_change_sends_nothing,
       a_folder_modified_in_place_is_not_a_hold_change, live_a_codex_planner_reads_a_file_and_writes_none]
-  - rule: >
-      A change is a hold's owner's own only when the owner said that it wrote the
-      file and the content is known to differ; every doubt is an unknown writer.
-    tested_by: [a_change_is_the_owners_only_when_it_says_so, a_file_too_large_to_compare_is_nobodys_change,
-      what_a_snapshot_did_not_read_is_never_said_to_have_changed, a_file_ignored_by_the_repository_around_the_project_is_no_change]
   - rule: >
       A hold reports only project files: by the listing's own rule a file now,
       or a file the listing held when the hold began and gone now. A folder, an
@@ -1230,11 +1015,8 @@ obligations:
       language server <id> is running but did not answer in time (20 s)".
     tested_by: a_slow_answer_times_out
   - rule: >
-      A file whose language has no running server is answered NoServer, at once
-      when that server is switched off or not installed.
-    tested_by: [code_lsp_answers_no_server_for_an_unknown_extension, a_server_that_will_not_start_is_not_waited_for]
-  - rule: A file's definitions are read from it as it stands, not from the last scan.
-    tested_by: a_files_definitions_are_read_as_it_stands_now
+      A file whose language has no running server is answered NoServer.
+    tested_by: code_lsp_answers_no_server_for_an_unknown_extension
   - rule: >
       The files choose a project's language servers: while the project is
       active its worker runs each server one of whose extensions its files
@@ -1479,35 +1261,6 @@ obligations:
     tested_by: an_incomplete_listing_deletes_nothing
     note: removing_a_file_removes_its_entry_and_moves_the_generation holds the complete side.
 
-  - rule: >
-      A save changes the edited lines only: the byte order mark, each other line's own
-      ending, a missing final newline, the mode, the attributes and who may use the file
-      stay as they were.
-    tested_by: [a_saved_line_leaves_every_other_byte_as_it_was, a_mixed_file_keeps_each_lines_own_ending,
-      a_saved_file_keeps_its_attributes_its_streams_and_who_may_use_it, a_saved_file_keeps_its_mode]
-  - rule: >
-      A save never covers a file that is not the one it was edited from, another save's
-      included: nothing is written and the answer holds what is there.
-    tested_by: [a_save_over_a_newer_file_writes_nothing_and_answers_it, of_two_saves_at_once_one_is_kept_and_the_other_told,
-      a_file_written_meanwhile_is_not_replaced]
-  - rule: The file holds its old text or its new one, whole, wherever a save is cut.
-    tested_by: a_stop_before_the_rename_leaves_the_file_whole
-  - rule: The same save command again writes nothing and answers the same; another under its id is CommandConflict.
-    tested_by: the_same_save_again_is_the_same_save
-  - rule: >
-      Nothing outside the project, under `.git` or through a link is read, written or
-      compared, however its name is written; a file that holds secrets is never opened.
-    tested_by: [a_path_out_of_the_project_or_into_git_is_refused, nothing_is_read_or_written_through_a_link,
-      what_is_not_text_says_what_it_is_and_is_not_saved]
-  - rule: Only the person saves here; a grant and an external connection are refused.
-    tested_by: an_agent_saves_nothing_here
-  - rule: A file another program holds open, or one marked read-only, is said to be so and left as it is.
-    tested_by: [a_file_another_program_holds_open_is_named_and_left, a_read_only_file_is_left_as_it_is]
-  - rule: >
-      Reading a folder's state or a difference runs none of the hooks, the file watcher and
-      the diff programs the repository names.
-    tested_by: asking_runs_none_of_the_repositorys_own_programs
-
 agreements:
   - between: [scan_project, files]
     must: index a file the same way
@@ -1728,9 +1481,6 @@ tests:
     checks: >
       A unit test in inventory.rs: an incomplete write without b.txt keeps
       it at generation 1, Incomplete; a complete one removes it, generation 2.
-
-  # The editor's tests are tests/save.rs and tests/folder_git.rs, on real folders and
-  # real repositories; their names say what they check.
 
   # Link snapshots are tested in store/reach.rs;
   # transaction rollback in store/links.rs. Each test stays with its rule.

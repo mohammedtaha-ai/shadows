@@ -71,7 +71,6 @@ async fn world() -> World {
                     })
                     .collect(),
             },
-            None,
         )
         .await
         .unwrap();
@@ -111,6 +110,7 @@ fn agent(name: &str) -> AgentInput {
         description: None,
         instructions: None,
         outfit: None,
+        engine: None,
         name: name.into(),
         provider: "test-2".into(),
         default_model: "fake-large".into(),
@@ -267,12 +267,7 @@ async fn usage_snapshot_survives_provider_changes() {
     .unwrap();
     w.core
         .agents()
-        .update_provider(
-            "rename".into(),
-            "test-2",
-            p,
-            Some("synthetic-stored-two".into()),
-        )
+        .update_provider("rename".into(), "test-2", p)
         .await
         .unwrap();
     send(&w, "turn-usage").await;
@@ -373,12 +368,7 @@ async fn usage_costs_require_trusted_turn_delta() {
     .unwrap();
     w.core
         .agents()
-        .update_provider(
-            "anthropic".into(),
-            "test-2",
-            p,
-            Some("synthetic-stored-two".into()),
-        )
+        .update_provider("anthropic".into(), "test-2", p)
         .await
         .unwrap();
     send(&w, "turn-usage").await;
@@ -420,6 +410,7 @@ async fn usage_costs_require_trusted_turn_delta() {
 #[tokio::test]
 async fn usage_periods_group_and_sort() {
     let w = world().await;
+    assert_eq!(report(&w).await, json!({"by_provider":[],"by_model":[]}));
     for (id, slug, name, when) in [
         ("1", "z", "Old", "2026-10-21T00:00:00Z"),
         ("2", "a", "A", "2026-10-21T00:00:00Z"),

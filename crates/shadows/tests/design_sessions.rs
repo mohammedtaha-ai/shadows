@@ -533,18 +533,6 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     app::start_and_finish_on(
         &server.app,
         child_id.as_str(),
-        "report",
-        app::default_settings(),
-    )
-    .await;
-    let response = app::last_agent_entry_on(&server.app, child_id.as_str()).await;
-    let setup: serde_json::Value = serde_json::from_str(&response.body).unwrap();
-    let prompt = setup["append"].as_str().unwrap();
-    assert!(prompt.contains("## Shadows standards (structure "));
-    assert!(prompt.contains("Arabic RTL and English LTR"));
-    app::start_and_finish_on(
-        &server.app,
-        child_id.as_str(),
         "Change the login heading",
         app::default_settings(),
     )

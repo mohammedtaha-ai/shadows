@@ -39,6 +39,8 @@ fn file(path: &str, action: FileAction) -> FileWork {
 fn contract(files: Vec<FileWork>, existing: &[&str]) -> TaskContract {
     TaskContract {
         files,
+        symbols: vec![],
+        produces: vec![],
         uses: existing
             .iter()
             .map(|path| ContractUse {
@@ -49,7 +51,13 @@ fn contract(files: Vec<FileWork>, existing: &[&str]) -> TaskContract {
                 purpose: "it calls this".into(),
             })
             .collect(),
-        ..Default::default()
+        steps: vec![],
+        invariants: vec![],
+        forbidden: vec![],
+        checks: Vec::new(),
+        decisions: vec![],
+        elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 
@@ -256,8 +264,6 @@ impl Fixture {
             )
             .await;
         assert!(seed.is_ok() || matches!(seed, Err(RunsError::NotFound)));
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         self.core
             .runs()
             .start(command.into(), &self.workflow, 1, task)
@@ -273,8 +279,6 @@ impl Fixture {
         tokio::task::JoinHandle<Result<Attempt, RunsError>>,
         tokio::sync::oneshot::Sender<()>,
     ) {
-        let work = (&self.workflow, 1, task);
-        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         let (reached, release) = self.core.runs().gate_admission_for_tests();
         let (core, workflow, command) = (
             self.core.clone(),
@@ -405,34 +409,6 @@ async fn missing_existing_inputs_refuse_start() {
     f.finish().await;
 }
 
-/// An agent in a folder of its own would not have what the person never committed.
-#[tokio::test]
-async fn a_required_file_nobody_committed_refuses_a_folder_of_its_own() {
-    let f = fixture().await;
-    let missing = vec!["core/gone.rs".to_string(), "missing/x.rs".to_string()];
-    for path in &missing {
-        let at = f.root.join(path);
-        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
-        std::fs::write(at, "here\n").unwrap();
-    }
-    let runs = f.core.runs();
-    runs.choose_executor_for_test(&f.workflow, 2, "claude-code", "fake-large", Some("high"))
-        .await
-        .unwrap();
-    let refused = runs.start("apart".into(), &f.workflow, 1, 2).await;
-    assert!(
-        matches!(&refused, Err(RunsError::UncommittedInput { paths }) if paths == &missing),
-        "{refused:?}"
-    );
-    assert_eq!(f.written().await, (0, 0));
-    git(&f.root, &["add", "--", "core/gone.rs", "missing/x.rs"]);
-    git(&f.root, &["commit", "-q", "-m", "what the task needs"]);
-    let started = runs.start("again".into(), &f.workflow, 1, 2).await.unwrap();
-    assert_eq!(started.state, AttemptState::Running);
-    assert!(started.workspace_id.is_some());
-    f.finish().await;
-}
-
 #[tokio::test]
 async fn a_reads_glob_is_not_a_required_file() {
     let f = fixture().await;
@@ -511,13 +487,7 @@ async fn old_work_reports_after_a_corrective_draft() {
     let reported = f
         .core
         .runs()
-        .report(
-            &grant,
-            &sha,
-            "Changed lib/a.rs.".into(),
-            vec![],
-            Some(vec![]),
-        )
+        .report(&grant, &sha, "Changed lib/a.rs.".into(), vec![])
         .await
         .unwrap();
     assert_eq!(reported.state, AttemptState::Committed);

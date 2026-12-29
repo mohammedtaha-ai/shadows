@@ -58,8 +58,7 @@ impl Programs {
         });
         if let (Some(node), Some(harness), Some(adapter)) = (node, harness, adapter) {
             if !lines.is_empty() {
-                // The desktop reads the listening address from stdout's first line.
-                eprintln!("Found on this machine:\n{}", lines.join("\n"));
+                println!("Found on this machine:\n{}", lines.join("\n"));
             }
             return Ok(Complete {
                 harness,

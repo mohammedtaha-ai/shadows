@@ -4,15 +4,10 @@ use crate::{
     AnsweredItem, AnsweredOutcome, DecisionState, Design, DesignError, ProjectId, ProposalStatus,
     Waiting, WaitingItem,
 };
+use core_standards::ExceptionState;
 use std::collections::BTreeMap;
 
 impl Design {
-    /// The projects whose `waiting` may hold something, so a read of every project asks
-    /// only those.
-    pub async fn projects_with_proposals(&self) -> Result<Vec<ProjectId>, DesignError> {
-        self.store.projects_with_open_rows().await
-    }
-
     pub async fn waiting(&self, project: &ProjectId) -> Result<Waiting, DesignError> {
         let rows = self.store.waiting(project).await?;
         let latest: BTreeMap<_, _> = rows
@@ -30,7 +25,7 @@ impl Design {
         }
         for row in rows.map {
             let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
-            waiting.push(WaitingItem::Map(Box::new(row)), outcome);
+            waiting.push(WaitingItem::Map(row), outcome);
         }
         for row in rows.roadmap {
             let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
@@ -47,6 +42,15 @@ impl Design {
                 DecisionState::Declined => Some(AnsweredOutcome::Declined),
             };
             waiting.push(WaitingItem::Decision(row), outcome);
+        }
+        for row in rows.exceptions.into_iter().filter(|e| e.asked()) {
+            let outcome = match row.state {
+                ExceptionState::Asked => None,
+                ExceptionState::Granted => Some(AnsweredOutcome::Approved),
+                ExceptionState::Declined => Some(AnsweredOutcome::Declined),
+                ExceptionState::Withdrawn => Some(AnsweredOutcome::Withdrawn),
+            };
+            waiting.push(WaitingItem::Exception(row), outcome);
         }
         waiting.items.sort_by(|a, b| a.order().cmp(&b.order()));
         waiting
@@ -87,6 +91,7 @@ impl WaitingItem {
             Self::Map(row) => (&row.created_at, &row.id, 0),
             Self::Roadmap(row) => (&row.created_at, &row.id, 0),
             Self::Decision(row) => (&row.created_at, &row.id, row.version),
+            Self::Exception(row) => (&row.created_at, &row.id, 0),
         }
     }
 }

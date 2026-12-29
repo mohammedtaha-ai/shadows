@@ -186,10 +186,8 @@ impl ProjectState {
                         .or_insert_with(|| OutcomeProgress {
                             outcome_id: outcome.outcome_id.clone(),
                             title: outcome.title.clone(),
-                            plans: Vec::new(),
                             tasks: TaskCounts::default(),
                         });
-                entry.plans.push(plan.plan_id.clone());
                 entry.tasks = Self::add(entry.tasks, plan.tasks);
             }
         }
@@ -296,7 +294,7 @@ impl ProjectState {
 
     /// Design's stage, layout and elements; Plans' live versions; Runs' progress of each; then
     /// CodeRecord's element states over the pins of the live tasks not done.
-    pub(super) async fn facts(&self, project: &ProjectId) -> Result<Facts, ProjectStateError> {
+    async fn facts(&self, project: &ProjectId) -> Result<Facts, ProjectStateError> {
         let stage = self.design.stage(project).await?;
         let layout = self.design.layout(project).await?;
         let elements = self.design.elements(project).await?;
@@ -305,16 +303,24 @@ impl ProjectState {
             .live_versions_for_layout(project, &layout)
             .await?;
         let mut progress = Vec::with_capacity(live.len());
+        let mut read =
+            (self.storage.reader().begin().await).map_err(core_db::StorageError::from)?;
         for plan in &live {
             progress.push(match &plan.live {
                 Some(frozen) => {
-                    self.runs
-                        .progress(&frozen.workflow_id, frozen.version)
-                        .await?
+                    let numbers = frozen.tasks.iter().map(|task| task.number);
+                    core_runs::Runs::progress_in(
+                        &mut read,
+                        &frozen.workflow_id,
+                        frozen.version,
+                        numbers,
+                    )
+                    .await?
                 }
                 None => Vec::new(),
             });
         }
+        drop(read);
         let mut planned = Vec::new();
         for (plan, progress) in live.iter().zip(&progress) {
             let Some(frozen) = &plan.live else { continue };
@@ -347,18 +353,29 @@ impl ProjectState {
 
     /// A plan's line: its live version, its Draft, and its live tasks counted.
     fn plan_state(live: &LiveVersion, progress: &[TaskProgress]) -> PlanProgress {
+        let mut tasks = TaskCounts::default();
+        for task in progress {
+            tasks.total += 1;
+            if task.done {
+                tasks.done += 1;
+            } else if task.state.is_some() {
+                tasks.started += 1;
+            } else {
+                tasks.not_started += 1;
+            }
+        }
         PlanProgress {
             plan_id: live.plan_id.clone(),
             title: live.title.clone(),
             workflow_id: live.live.as_ref().map(|f| f.workflow_id.clone()),
             version: live.live.as_ref().map(|f| f.version),
             draft: live.draft.clone(),
-            tasks: TaskCounts::of(progress.iter()),
+            tasks,
         }
     }
 
     /// The elements in gap or unchecked, by their part's map order, then element number.
-    pub(super) fn gaps(facts: &Facts) -> Vec<ElementGap> {
+    fn gaps(facts: &Facts) -> Vec<ElementGap> {
         let order: HashMap<&PartId, usize> = (facts.layout.parts.iter())
             .enumerate()
             .map(|(i, p)| (&p.id, i))
@@ -418,7 +435,6 @@ impl ProjectState {
                     title: live.title.clone(),
                     workflow_id: frozen.workflow_id.clone(),
                     version: frozen.version,
-                    counts: TaskCounts::of(progress.iter()),
                     tasks,
                 }
             })

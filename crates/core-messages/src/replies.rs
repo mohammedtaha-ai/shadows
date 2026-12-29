@@ -189,7 +189,6 @@ impl Messages {
         } else {
             None
         };
-        let person = self.person_name().await?;
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
@@ -198,12 +197,7 @@ impl Messages {
                         let answered = draft.kind == MessageKind::Chat;
                         if answered {
                             let members = Store::group(conn, &group).await?.members;
-                            draft.to = Self::addresses(
-                                &draft.body,
-                                &members,
-                                Some(&delivery.slug),
-                                person.as_deref(),
-                            );
+                            draft.to = Self::addresses(&draft.body, &members, Some(&delivery.slug));
                         }
                         let message = Store::append(
                             conn,

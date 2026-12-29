@@ -123,5 +123,5 @@ it('a missing provider, long Arabic names and a failed detail stay readable and 
   act(() => rowButton(long.key)!.click())
   await until(() => app.text().includes('Extension unavailable'))
   expect(app.button('Retry')).toBeDefined()
-  expect(app.button('Account menu')).toBeDefined()
+  expect(app.button('Settings')).toBeDefined()
 })

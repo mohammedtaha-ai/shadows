@@ -6,6 +6,7 @@ use core_grants::{Grant, GrantKind};
 use core_plans::{DeliveryRequirement, LiveVersion};
 use core_projects::ProjectId;
 use core_runs::{ConfirmationState, ConfirmationWait, ResultPhase, TaskRun, WaitKind};
+use core_standards::StructureProposalStatus;
 use serde_json::{Value, json};
 
 use crate::model::{Actor, NextStep};
@@ -176,6 +177,15 @@ impl ProjectState {
                 ));
             }
         }
+        for proposal in self.standards.structure_proposals(project).await? {
+            if proposal.status == StructureProposalStatus::Pending && proposal.outdated.is_none() {
+                steps.push(NextStep::person(
+                    "conversation",
+                    "approve or decline the proposed structure on its card",
+                    json!({"proposal_id": proposal.id}),
+                ));
+            }
+        }
         if grant.kind == GrantKind::Project {
             let decisions = self.design.decisions(project).await?;
             for (index, decision) in decisions.iter().enumerate() {
@@ -269,8 +279,11 @@ impl ProjectState {
                     .outcomes(project, parent.as_ref(), after.as_ref())
                     .await?;
                 for outcome in page.items {
-                    outcomes
-                        .push(json!({"outcome_id": outcome.id, "title": outcome.content.title}));
+                    let mut row = json!({"outcome_id": outcome.id, "title": outcome.content.title});
+                    if !outcome.content.built_from.is_empty() {
+                        row["works_already"] = json!(true);
+                    }
+                    outcomes.push(row);
                     parents.push_back(Some(outcome.id));
                 }
                 after = page.next;
@@ -314,16 +327,13 @@ impl ProjectState {
             ));
         }
         if readiness.missing.contains(&DeliveryRequirement::Outcome) {
-            steps.push(NextStep::person(
-                "roadmap",
-                "link this plan to an outcome",
+            steps.push(NextStep::tool(
+                "plan_edit",
+                "link this plan to an outcome with the operation outcomes_link",
                 needs.clone(),
             ));
         }
         if steps.is_empty() {
-            if !readiness.unproven.is_empty() {
-                needs["unproven"] = json!(readiness.unproven);
-            }
             steps.push(NextStep::person("plan", "approve the plan", needs));
         }
         Ok(steps)

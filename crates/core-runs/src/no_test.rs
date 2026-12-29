@@ -50,6 +50,13 @@ impl Runner {
             "node" if args.contains(&"--test") => Some(Self::Node),
             "node" | "php" => {
                 let script = args.get(after_flags(args))?;
+                if Self::name(program) == "node" && Self::name(script) == "elon-scratch" {
+                    return match args.get(after_flags(args) + 1).copied() {
+                        Some("web-test") => Some(Self::Vitest),
+                        Some("desktop-test") => Some(Self::Node),
+                        _ => None,
+                    };
+                }
                 Self::named(&Self::name(script))
             }
             "go" if first == Some("test") => Some(Self::Go),
@@ -425,6 +432,14 @@ own harness ran 3 cases
         let summary = vitest("1 skipped (1)", "1 skipped (1)");
         let script = |line: &str| format!("\n> shop@1.0.0 test\n> {line}\n{summary}");
         assert!(none("npm test", &script("vitest run")));
+        assert!(none(
+            "npm test",
+            &script("node ../scripts/elon-scratch.cjs web-test")
+        ));
+        assert!(!none(
+            "npm test",
+            &script("node ../scripts/elon-scratch.cjs web-build")
+        ));
         assert!(none("cmd /c npm test", &script("vitest run")));
         assert!(!none("npm test", &script("tsc --noEmit && vitest run")));
         assert!(!none("npm test", &summary), "nothing says what ran");
@@ -465,7 +480,8 @@ own harness ran 3 cases
         assert!(none(run, "?   \texample.com/shop\t[no test files]\n"));
         assert!(none(
             run,
-            "testing: warning: no tests to run\nPASS\nok  \texample.com/shop\t0.002s [no tests to run]\n"
+            "testing: warning: no tests to run\nPASS\nok  \texample.com/shop\t0.002s [no \
+                tests to run]\n"
         ));
         assert!(!none(
             run,
@@ -483,7 +499,8 @@ own harness ran 3 cases
         ));
         assert!(none(
             run,
-            "Skipped! - Failed:     0, Passed:     0, Skipped:     3, Total:     3, Duration: 9 ms\n"
+            "Skipped! - Failed:     0, Passed:     0, Skipped:     3, Total:     3, \
+                Duration: 9 ms\n"
         ));
         assert!(!none(
             run,

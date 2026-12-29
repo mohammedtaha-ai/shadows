@@ -31,9 +31,6 @@ modules:
   tool_rules.rs: per-agent MCP tool rule commands
   tool_list.rs: bounded MCP tool discovery
   bundled.rs: embedded library import
-  trial.rs: the trial an item carries beside its files, and what one may say
-  trial_run.rs: Run one item's own check in a throwaway folder, for the person who pressed.
-  store/trials.rs: Persist what each content's check answered on this computer.
   ../build.rs: embedded library file index
   ../assets/library/: bundled library source items
   error.rs: library refusals
@@ -74,15 +71,6 @@ shapes:
     note: Item with one agent's enabled switch
   ExtensionLibrary:
     note: Shared library without enabled flags
-  Trial:
-    note: >
-      trial.json in an item's folder, with its example's files in trial/: { example: { input, good },
-      check: { command: [program, argument...], seconds }, limits: [text...] }. Any other key is
-      refused by name. None of it reaches an agent.
-  Tried:
-    note: passed, failed, could_not_run with its reason, or earlier_version when only other content of the item was tried. No answer means not tried here. No score is derived from it.
-  ItemTrial:
-    note: The digest of the content shown, its trial or why that cannot be used, whether its check runs now, and the last answer with the end of what it printed.
   AgentExtensions:
     note: Whole library with per-agent switches
   McpItem:
@@ -116,8 +104,6 @@ functions:
   extensions: List the shared extension library ordered by name and id.
   add_extension: Import a bounded immutable local copy under one replayable command; a replay answers before copying, the copy (staged as .import-<id>, then renamed) runs before the database writer is taken, and one short write records it (its folder is removed if that write refuses).
   import_bundled: First removes .import- folders a crash left mid-copy, then imports embedded items at startup unless present or previously declined; no-op without AYLUL.
-  item_trial: Read one plugin's or skill's trial and what running it here gave. It runs nothing.
-  try_item: "Run the check of the content whose digest the person was shown, as one replayable command: a copy of the item in a temporary folder, no shell, only the start-up variables of LISTING_ENV, its own time limit, and at most the last 8 KiB of what it printed. A command a person sends; no MCP tool reaches it."
   add_mcp: Create replayable MCP configuration with write-only values in the same transaction.
   update_mcp: Replace configuration without changing its id or switches; omitted values are retained.
   opening_snapshot: Resolve the agent's library and only its enabled MCP servers under one retained library guard.
@@ -132,7 +118,7 @@ functions:
   agent_tools: Discover one item's tools over its configured transport, returning stored rules on discovery failure.
   extension_guard: public; the library mutation guard the harness holds while projecting.
   remove_agent_in: public; remove every folder and MCP switch of an agent in the caller's write.
-  copy_tree: public; copy one library item's bounded regular files into a managed snapshot, without its trial.
+  copy_tree: public; copy one library item's bounded regular files into a managed snapshot.
   publish: private; copy a bounded source into the library and answer its metadata and digest.
   retire: private; remove a deleted item's owned folder; failure leaves an inert copy.
 
@@ -163,23 +149,6 @@ obligations:
       sessions open with it. It is given the project values its entry names and no other. One
       whose program this machine lacks is not started, and the agent is told how to install it.
     tested_by: an_add_on_opens_only_for_its_role_with_only_its_own_secret
-  - rule: >
-      A package an add-on starts through npx is named with its exact version, so what runs beside
-      an agent changes only with a reviewed change of add-ons.json.
-    tested_by: npx_runs_an_exact_version_of_an_add_on_never_the_newest
-  - rule: >
-      What trying an item gave is kept against the digest of its whole content, trial included, so
-      changed content is never called tried. Importing, listing or opening an item runs nothing.
-    tested_by: [a_check_passes_the_right_work_and_fails_a_planted_wrong_one, content_changed_where_it_lies_is_an_earlier_version_and_is_not_run]
-    note: An answer outlives its item, so one removed and added again unchanged keeps it.
-  - rule: >
-      A check runs one at a time over the whole library, outside any project. No saved secret is in
-      its environment, and what is kept of its output has lost their values; when those cannot be
-      read, the output is not kept.
-    tested_by: [a_check_runs_in_a_throwaway_folder_and_is_given_no_secret, a_check_that_gives_no_answer_could_not_run_and_says_why, two_presses_run_one_check]
-    note: It is a program of the person's own all the same. It can read their files and reach the network, and the page says so before it runs.
-  - rule: A trial that breaks its form is refused at import with what is wrong, never half used, and no agent is given one.
-    tested_by: [a_trial_is_refused_by_the_name_of_what_is_wrong, an_agent_is_given_the_skill_without_its_trial]
   - rule: Codex changes require the configured profile, an unambiguous reviewed package and version, and a matching installed-state observation to confirm success.
     tested_by: [switched_profile_rejects_reviewed_install, mismatched_codex_success_is_not_a_confirmed_install, missing_codex_success_is_not_a_confirmed_install]
   - rule: A catalog read times out at 15 seconds, except the Codex marketplace read at 120 seconds (Codex pages OpenAI's remote catalog first), a change at 90 seconds, and a timed-out child is terminated and reaped. Each CLI and request holds its own slot, so a stalled Codex read blocks neither Claude, conversations nor the database writer.

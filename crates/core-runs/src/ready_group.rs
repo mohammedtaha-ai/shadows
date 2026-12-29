@@ -30,6 +30,7 @@ impl Runs {
             workflow_id: workflow.clone(),
             version: plan.version,
             tasks: self.ready_group(&plan).await?,
+            branch: self.branch_line(workflow).await?,
         })
     }
 
@@ -56,7 +57,7 @@ impl Runs {
                 .store
                 .mark(&plan.id, plan.version, number)
                 .await?
-                .is_some_and(|m| m.done);
+                .is_some_and(|m| m.0);
             if marked
                 || self.closes_itself(plan, number).await?
                 || !self

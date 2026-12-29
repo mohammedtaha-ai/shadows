@@ -1,135 +1,96 @@
-// One job: the sidebar's projects as groups — each folds open to its
-// conversations and its tools, and opens a new conversation from its heading.
+// One job: every project with its latest conversations, folded until asked for.
 
+import { tr } from '@/i18n'
+import { cn } from 'cn'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight, Clock, Plus } from 'lucide-react'
+import { waitingCount, waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
-import { threadsQuery } from '@/api/threads'
-import { type Day, dayOf, markOf, proposalsOf, StandingMark, useStanding } from '@/app/home'
-import { SkeletonContent } from '@/components/ui/skeleton'
-import { useMessages } from '@/i18n'
 import { useProjectEvents } from '@/stream'
-import { ReadLine } from '../read-line'
-import { sidebarMessages } from './messages'
+import { SkeletonContent } from '@/components/ui/skeleton'
+import { navIcon, navLink } from './nav-row'
 import { useOpenProjects } from './open-projects'
-import { ProjectTools, ProposalsLink } from './project-tools'
-import { SectionHeading } from './section-heading'
 import { ThreadList } from './thread-list'
 
+const LATEST = 5
+
 export function ProjectList({ filter = '' }: { filter?: string }) {
-  const t = useMessages(sidebarMessages)
   // The hidden assistant project belongs to the AYLUL workspace.
   const query = useQuery(projectsQuery)
   const allProjects = query.data?.filter((p) => !p.assistant)
   const q = filter.trim().toLowerCase()
-  // Conversations are searched too, so a folded project's list is read while a search is on.
-  const threads = useQueries({
-    queries: (allProjects ?? []).map((project) => ({ ...threadsQuery(project.id), enabled: q !== '' })),
-  })
-  const found = allProjects?.map((project, index) => {
-    const named = q === '' || project.name.toLowerCase().includes(q) || (project.directory?.toLowerCase().includes(q) ?? false)
-    const talks = !named && threads[index]?.data?.some((thread) => thread.title.toLowerCase().includes(q)) === true
-    return { project, named, talks }
-  }).filter(({ named, talks }) => named || talks)
-  const standing = useStanding().read.data
-  const { projectId, threadId, workflowId } = useParams({ strict: false })
-  const { isOpen, toggle } = useOpenProjects(projectId)
+  const projects = allProjects === undefined || q === ''
+    ? allProjects
+    : allProjects.filter((p) => p.name.toLowerCase().includes(q) || (p.directory?.toLowerCase().includes(q) ?? false))
+  const queues = useQueries({ queries: projects?.map(project => waitingQuery(project.id)) ?? [] })
+  const { isOpen, toggle } = useOpenProjects(undefined)
 
-  if (query.isPending) return <SkeletonContent label={t('loadingProjects')} className="px-2.5" />
-  const unread = <ReadLine read={query} unread={t('projectsUnread')} narrow className="px-2.5 py-1.5" />
-  if (allProjects === undefined || found === undefined) return unread
-  // Until every list is searched, a conversation may still match.
-  const unsearched = q === '' ? [] : threads.filter(list => list.data === undefined)
-  const searching = unsearched.some(list => list.isPending)
-  const search = <>
-    {searching && <EmptyLine>{t('searching')}</EmptyLine>}
-    <ReadLine read={unsearched} unread={t('searchUnread')} narrow className="px-2.5 py-1.5" />
-  </>
-  if (allProjects.length === 0) return <>{unread}<EmptyLine>{t('noProjects')}</EmptyLine></>
-  if (found.length === 0) return <>{unread}{unsearched.length > 0 ? search : <EmptyLine>{t('noMatching')}</EmptyLine>}</>
+  if (query.isPending) return <SkeletonContent label={tr('shell.loadingProjectList')} className="px-2" />
+  if (allProjects === undefined || projects === undefined) return null
+  if (projects.length === 0) {
+    return <p className="px-2 py-1.5 text-xs text-faint-foreground">{allProjects.length === 0 ? tr('shell.noProjectsYet') : tr('shell.noMatchingProjects')}</p>
+  }
 
-  return <>
-    {unread}
-    <ul className="space-y-3">
-      {found.map(({ project, talks }) => {
-        const day = standing && dayOf(standing, project.id)
+  return (
+    <ul className="space-y-0.5">
+      {projects.map((project, index) => {
+        const open = isOpen(project.id)
+        const waiting = waitingCount(queues[index]?.data)
         const sectionId = `project-${project.id}-section`
-        const inUrl = project.id === projectId
-        const open = isOpen(project.id) || talks
         return (
           <li key={project.id}>
-            {/* The heading folds its project and never navigates, so folding the
-                project that holds the open conversation keeps that conversation. */}
-            <SectionHeading
-              label={project.name}
-              title={project.directory ?? undefined}
-              open={open}
-              current={inUrl}
-              controls={sectionId}
-              onToggle={() => toggle(project.id)}
-              mark={day && <StandingMark of={day} />}
-              action={<NewConversationLink project={project} />}
-            />
+            <ProjectRow project={project} open={open} waiting={waiting} sectionId={sectionId} onToggle={() => toggle(project.id)} />
             {/* Always present, so `aria-controls` names an element; filled
                 only while open, so a folded project reads nothing. */}
-            <div id={sectionId} role="group" aria-label={project.name}>
+            <div id={sectionId} className={cn(open && 'ms-[17px] mb-1.5 border-s border-sidebar-border/80 ps-1.5')}>
               {open && (
-                <OpenProject
-                  project={project}
-                  day={day}
-                  match={talks ? q : ''}
-                  thread={inUrl ? threadId : undefined}
-                  workflow={inUrl ? workflowId : undefined}
-                  inUrl={inUrl}
-                />
+                <>
+                  <Follow projectId={project.id} />
+                  {waiting > 0 && <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }} className={navLink}>
+                    <Clock className={cn(navIcon, 'text-warning')} aria-hidden />
+                    {tr('shell.waitingForYou2')}
+                    <span className="ms-auto rounded-full bg-warning/15 px-1.5 text-2xs font-semibold text-warning tabular-nums">{waiting}</span>
+                  </Link>}
+                  <ThreadList projectId={project.id} limit={LATEST} />
+                </>
               )}
             </div>
           </li>
         )
       })}
     </ul>
-    {search}
-  </>
-}
-
-function OpenProject({ project, day, match, thread, workflow, inUrl }: {
-  project: Project
-  day: Day | undefined
-  match: string
-  thread?: string
-  workflow?: string
-  inUrl: boolean
-}) {
-  // Its conversations and plans are not polled: the project's stream refreshes them.
-  useProjectEvents(project.id)
-  const proposed = day !== undefined && markOf(proposalsOf(day)) !== null
-  return (
-    <>
-      {proposed && match === '' && <ProposalsLink projectId={project.id} day={day} />}
-      <ThreadList projectId={project.id} selected={thread} match={match} />
-      {match === '' && <ProjectTools key={String(inUrl)} projectId={project.id} proposals={!proposed} workflow={workflow} startOpen={inUrl} />}
-    </>
   )
 }
 
-function EmptyLine({ children }: { children: string }) {
-  return <p className="px-2.5 py-1.5 text-xs text-muted-foreground">{children}</p>
+/** An open project's list follows the daemon while it shows. */
+function Follow({ projectId }: { projectId: string }) {
+  useProjectEvents(projectId)
+  return null
 }
 
-/** Opens a draft: the conversation exists once its first message is sent. */
-function NewConversationLink({ project }: { project: Project }) {
-  const t = useMessages(sidebarMessages)
+/** The arrow folds; the name goes into the project; the plus starts a conversation there. */
+function ProjectRow({ project, open, waiting, sectionId, onToggle }: {
+  project: Project; open: boolean; waiting: number; sectionId: string; onToggle: () => void
+}) {
   return (
-    <Link
-      to="/projects/$projectId/new"
-      params={{ projectId: project.id }}
-      aria-label={t('newConversationIn', { name: project.name })}
-      title={t('newConversation')}
-      className="rounded-md p-1 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
-    >
-      <Plus aria-hidden className="size-4" />
-    </Link>
+    <div className="group/project flex h-9 items-center rounded-lg pe-1 hover:bg-sidebar-accent">
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={sectionId}
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-faint-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+        <ChevronRight aria-hidden className={cn('size-4 transition-transform', open && 'rotate-90')} />
+        <span className="sr-only">{tr('shell.conversationsIn', { project: project.name })}</span>
+      </button>
+      <Link to="/projects/$projectId" params={{ projectId: project.id }} title={project.directory ?? undefined}
+        className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pe-1 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <bdi className="truncate">{project.name}</bdi>
+        {waiting > 0 && !open && <span role="img" aria-label={tr('shell.waitingForYou2')} className="size-2 shrink-0 rounded-full bg-warning" />}
+      </Link>
+      {/* The conversation exists once its first message is sent. */}
+      <Link to="/projects/$projectId/new" params={{ projectId: project.id }} aria-label={tr('shell.newConversationIn', { project: project.name })} title={tr('shell.newConversation')}
+        className="grid size-6 shrink-0 place-items-center rounded-md text-faint-foreground opacity-0 outline-none group-hover/project:opacity-100 hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:opacity-100">
+        <Plus aria-hidden className="size-3.5" />
+      </Link>
+    </div>
   )
 }

@@ -52,20 +52,15 @@ pub enum ErrorCode {
     ElementStale,
     HarnessStartFailed,
     ProcessSpawnFailed,
-    ProcessTerminated,
     ProcessTerminationFailed,
     RuntimeStopping,
     StorageUnavailable,
-    StorageMigrationFailed,
     StorageConstraintViolation,
     CommandConflict,
-    IdempotencyKeyRequired,
     InvalidCommand,
     InvalidCursor,
     /// The file list changed since the cursor's page; 409.
     InventoryStale,
-    AgentAuthFailed,
-    AgentUnsupportedProfile,
     PathInvalid,
     PathNotFound,
     PathNotADirectory,
@@ -163,7 +158,7 @@ pub enum CoreError {
     SecretUnreadable(String),
     #[error("encrypted environment storage is unavailable")]
     SecretsUnavailable,
-    #[error("AYLUL key is missing: {0}")]
+    #[error("no key is saved for {0}: add it in Settings, Providers")]
     AylulKeyMissing(String),
     #[error("AYLUL is not configured")]
     AylulNotConfigured,
@@ -304,9 +299,6 @@ impl From<core_secrets::SecretsError> for CoreError {
             SecretsError::NameInvalid(name) => Self::SecretNameInvalid(name),
             SecretsError::ValueInvalid(name) => Self::SecretValueInvalid(name),
             SecretsError::Unreadable(name) => Self::SecretUnreadable(name),
-            SecretsError::ProjectUnreadable(name) => {
-                Self::SecretUnreadable(format!("{name}, a secret of this project"))
-            }
             SecretsError::Unavailable | SecretsError::MasterKeyUnavailable(_) => {
                 Self::SecretsUnavailable
             }
@@ -349,6 +341,9 @@ impl From<core_providers::ProvidersError> for CoreError {
                 Self::ProfileInvalidField { field, message }
             }
             ProvidersError::KeyMissing(slug) => Self::AylulKeyMissing(slug),
+            error @ ProvidersError::Unreachable { .. } => {
+                Self::HarnessStartFailed(error.to_string())
+            }
             ProvidersError::Secrets(error) => error.into(),
             ProvidersError::Storage(error) => error.into(),
         }
@@ -404,11 +399,12 @@ impl From<core_standards::StandardsError> for CoreError {
     fn from(error: core_standards::StandardsError) -> Self {
         match error {
             core_standards::StandardsError::InvalidAdditions(message)
+            | core_standards::StandardsError::Invalid(message)
             | core_standards::StandardsError::InvalidException(message) => Self::Refused {
                 code: ErrorCode::InvalidCommand,
                 message,
             },
-            core_standards::StandardsError::Projects(error) => error.into(),
+            core_standards::StandardsError::Grants(error) => error.into(),
             core_standards::StandardsError::Storage(error) => Self::Storage(error),
         }
     }
@@ -465,6 +461,10 @@ impl From<core_extensions::ExtensionsError> for CoreError {
                 code: ErrorCode::InvalidCommand,
                 message,
             },
+            ExtensionsError::ListingMoved => Self::Refused {
+                code: ErrorCode::InvalidCursor,
+                message: error.to_string(),
+            },
             ExtensionsError::NativeConflict => Self::Refused {
                 code: ErrorCode::RevisionConflict,
                 message: error.to_string(),
@@ -484,7 +484,9 @@ impl From<core_speech::SpeechError> for CoreError {
         use core_speech::SpeechError;
         let code = match &error {
             SpeechError::Invalid(_) => ErrorCode::InvalidCommand,
-            SpeechError::NotConfigured => ErrorCode::SpeechNotConfigured,
+            SpeechError::NotConfigured | SpeechError::LiveNotConfigured => {
+                ErrorCode::SpeechNotConfigured
+            }
             SpeechError::Provider(_) => ErrorCode::SpeechProviderFailed,
             SpeechError::Secrets(_) | SpeechError::Storage(_) => {
                 return match error {
@@ -642,7 +644,6 @@ impl From<core_design::DesignError> for CoreError {
                 message,
             },
             DesignError::ReasonMissing => Self::ReasonMissing,
-            DesignError::Secrets(error) => error.into(),
             DesignError::Grants(error) => error.into(),
             DesignError::Storage(error) => error.into(),
         }
@@ -747,6 +748,35 @@ impl From<core_project_lifecycle::ProjectLifecycleError> for CoreError {
     }
 }
 
+impl From<project_intake::ProjectIntakeError> for CoreError {
+    fn from(error: project_intake::ProjectIntakeError) -> Self {
+        use core_intake::IntakeError;
+        use project_intake::ProjectIntakeError as E;
+        let message = error.to_string();
+        match error {
+            E::Invalid(_) | E::Record(IntakeError::Invalid(_)) => Self::Refused {
+                code: ErrorCode::InvalidCommand,
+                message,
+            },
+            E::NotOffered(_) => Self::Refused {
+                code: ErrorCode::SettingNotOffered,
+                message,
+            },
+            E::Record(IntakeError::NotYet(_)) => Self::Refused {
+                code: ErrorCode::StageBlocked,
+                message,
+            },
+            E::Record(IntakeError::Storage(error)) | E::Storage(error) => error.into(),
+            E::Projects(error) => error.into(),
+            E::Code(error) => error.into(),
+            E::CodeRecord(error) => error.into(),
+            E::Standards(error) => error.into(),
+            E::Grants(error) => error.into(),
+            E::Harness(error) => error.into(),
+        }
+    }
+}
+
 /// The state's refusal is its inner owner's; an unknown part is the request's.
 impl From<project_state::ProjectStateError> for CoreError {
     fn from(error: project_state::ProjectStateError) -> Self {
@@ -762,9 +792,10 @@ impl From<project_state::ProjectStateError> for CoreError {
                 message: ProjectStateError::ConflictingSelectors.to_string(),
             },
             ProjectStateError::Storage(error) => error.into(),
-            ProjectStateError::Projects(error) => error.into(),
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
+            ProjectStateError::Standards(error) => error.into(),
+            ProjectStateError::Turns(error) => error.into(),
             ProjectStateError::Runs(RunsError::Storage(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Grants(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Code(error)) => error.into(),
@@ -773,16 +804,6 @@ impl From<project_state::ProjectStateError> for CoreError {
                 message: other.to_string(),
             },
             ProjectStateError::CodeRecord(error) => error.into(),
-            ProjectStateError::Grants(error) => error.into(),
-            ProjectStateError::Threads(error) => error.into(),
-            ProjectStateError::Agents(error) => error.into(),
-            ProjectStateError::Messages(core_messages::MessagesError::Storage(error)) => {
-                error.into()
-            }
-            ProjectStateError::Messages(other) => Self::Refused {
-                code: ErrorCode::InvalidCommand,
-                message: other.to_string(),
-            },
         }
     }
 }
@@ -798,6 +819,7 @@ impl From<code_record::CodeRecordError> for CoreError {
             },
             CodeRecordError::Design(error) => error.into(),
             CodeRecordError::Code(error) => error.into(),
+            CodeRecordError::Standards(error) => error.into(),
             CodeRecordError::Storage(error) => error.into(),
         }
     }

@@ -1,14 +1,11 @@
+import { said, tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, useContext } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { designTargetsQuery, dismissSuggestion, refreshDesignScope, type ScreenScope } from '@/api/design-targets'
 import { threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
-import { useMessages } from '@/i18n'
-import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
-import { ReadLine } from '../read-line'
-import { conversationMessages } from './conversation-messages'
 import { ScopeList } from './design-targets'
 import { DesignerRunning, useScopeBusy, useScopeWrite } from './design-scope'
 
@@ -22,27 +19,21 @@ function isScope(value: unknown): value is ScreenScope {
 function Candidate({ projectId, candidate, checked, toggle }: {
   projectId: string; candidate: ScreenScope; checked: boolean; toggle: () => void
 }) {
-  const t = useMessages(conversationMessages)
-  const core = useCoreWords()
   const { screen, task } = candidate
   const page = useQuery(designTargetsQuery(projectId, { screen_id: screen.id, ...task }))
-  const target = page.data?.items.find(item => item.screen.id === screen.id)
+  const target = page.data?.items.find(t => t.screen.id === screen.id)
   const ready = target?.eligible && target.screen.revision === screen.revision
-  return <div>
-    <label className="flex items-center gap-2 py-1">
-      <input type="checkbox" disabled={!ready && !checked} checked={checked} onChange={toggle} />
-      <bdi>{target?.name}</bdi> {screen.id} · r{screen.revision}{task && ' · T' + task.task}
-      {!ready && page.data !== undefined && <span>{target?.reason == null ? t('reviewScreen') : core.why(target.reason)}</span>}
-    </label>
-    <ReadLine narrow read={page} unread={t('screenUnread')} />
-  </div>
+  return <label className="flex items-center gap-2 py-1">
+    <input type="checkbox" disabled={!ready && !checked} checked={checked} onChange={toggle} />
+    <bdi>{target?.name}</bdi> {screen.id} · r{screen.revision}{task && ' · T' + task.task}
+    {!ready && !page.isPending && <span>{target?.reason ? said(target.reason) : tr('conversation.reviewTheCurrentScreen')}</span>}
+  </label>
 }
 
 export function DesignTargetSuggestion({ entry, projectId }: { entry: ThreadEntry; projectId: string }) {
-  const t = useMessages(conversationMessages)
   const running = useContext(DesignerRunning)
   const card = entry.card
-  const thread = useQuery(threadsQuery(projectId)).data?.find(item => item.id === entry.thread_id)
+  const thread = useQuery(threadsQuery(projectId)).data?.find(t => t.id === entry.thread_id)
   const [checked, setChecked] = useState<string[]>([])
   const [resolved, setResolved] = useState<string>()
   const cache = useQueryClient()
@@ -64,20 +55,20 @@ export function DesignTargetSuggestion({ entry, projectId }: { entry: ThreadEntr
   const status = resolved ?? card.status
   const stale = card.base_scope_revision !== thread.scope_revision
   const pending = save.isPending || dismiss.isPending
-  return <section aria-label={t('suggestedScreens')} className="surface-panel space-y-2 rounded-xl p-3 text-sm">
-    <strong>{t('suggestedScreens')}</strong>
+  return <section aria-label={tr('conversation.suggestedScreens')} className="surface-panel space-y-2 rounded-xl p-3 text-sm">
+    <strong>{tr('conversation.suggestedScreens')}</strong>
     <p dir="auto">{entry.body}</p>
-    {status !== 'pending' ? <p>{t(status === 'dismissed' ? 'suggestionDismissed' : status === 'confirmed' ? 'suggestionConfirmed' : 'suggestionStatus', { status: String(status) })}</p> : <>
+    {status !== 'pending' ? <p>{tr('conversation.suggestion', { status: String(status) })}</p> : <>
       <ScopeList targets={thread.targets} />
-      {stale && <p role="status">{t('selectionChanged')}</p>}
+      {stale && <p role="status">{tr('conversation.selectionChangedReviewTheCurrentTargetsIn')}</p>}
       <fieldset disabled={busy || stale || pending}>
         {candidates.map(c => <Candidate key={c.screen.id} projectId={projectId} candidate={c}
           checked={checked.includes(c.screen.id)}
           toggle={() => setChecked(ids => ids.includes(c.screen.id) ? ids.filter(id => id !== c.screen.id) : [...ids, c.screen.id])} />)}
         <Button size="sm" disabled={!chosen.length} onClick={() =>
           save.mutate({ revision: Number(card.base_scope_revision), targets: [...thread.targets, ...chosen], suggestion: entry.id },
-            { onSuccess: () => setResolved('confirmed') })}>{t('confirmSelection')}</Button>
-        <Button size="sm" variant="ghost" onClick={() => dismiss.mutate()}>{t('dismiss')}</Button>
+            { onSuccess: () => setResolved('confirmed') })}>{tr('conversation.confirmSelection')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => dismiss.mutate()}>{tr('conversation.dismiss')}</Button>
       </fieldset>
       {save.error && <ErrorLine error={save.error} />}
       {dismiss.error && <ErrorLine error={dismiss.error} />}

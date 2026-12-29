@@ -10,13 +10,13 @@ import { PermissionAnswer } from './permission-answer'
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const request: WaitingPermission = {
-  project_id: 'p1', details: {}, thread_id: 'hidden1', request_id: 'r1', agent: 'alpha', title: 'Run a command', asked_at: 'now',
+  thread_id: 'hidden1', request_id: 'r1', agent: 'alpha', title: 'Run a command', asked_at: 'now',
   options: [{ option_id: 'allow', name: 'Allow once', kind: 'allow_once' }, { option_id: 'reject', name: 'Reject', kind: 'reject_once' }],
 }
 let root: Root | undefined
 afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals() })
 
-function render(answer: (call: number) => Response, asked = request) {
+function render(answer: (call: number) => Response) {
   const posts: { path: string; body: unknown }[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: Request) => {
     if (input.method !== 'POST') return Response.json([])
@@ -27,7 +27,7 @@ function render(answer: (call: number) => Response, asked = request) {
   document.body.append(host)
   root = createRoot(host)
   act(() => root!.render(
-    <QueryClientProvider client={new QueryClient()}><PermissionAnswer request={asked} /></QueryClientProvider>,
+    <QueryClientProvider client={new QueryClient()}><PermissionAnswer request={request} /></QueryClientProvider>,
   ))
   const button = (name: string) => [...host.querySelectorAll('button')].find(item => item.textContent === name)
   return { posts, button }
@@ -42,17 +42,6 @@ it('permission answer answers a waiting request', async () => {
     path: '/api/threads/hidden1/session/permissions/r1',
     body: { command_id: expect.any(String), option_id: 'allow' },
   }])
-})
-
-it('shows what the action is really about before the answers', () => {
-  render(() => Response.json({}), { ...request, project_id: 'p1', details: {
-    tool: 'mcp__notes__save', kind: 'edit', description: 'Saves the note', reason: 'The rule asks', server: { name: 'notes', source: '.mcp.json' }, targets: ['C:\\work\\a.md'],
-  } })
-  const said = [...document.querySelectorAll('dl > *')].map(part => part.textContent)
-  expect(said).toEqual([
-    'It says', 'Saves the note', 'Why you are asked', 'The rule asks (in the agent’s own words)', 'Kind', 'Editing files · mcp__notes__save',
-    'From the server', 'notes (.mcp.json)', 'It names', 'C:\\work\\a.md',
-  ])
 })
 
 it('a retry after a lost answer reuses the command id', async () => {

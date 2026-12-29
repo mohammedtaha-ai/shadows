@@ -10,8 +10,11 @@ pub fn allowed_caller(label: &str, command: &str) -> bool {
         | "companion_ready"
         | "companion_failed"
         | "drag_companion"
+        | "request_live_call"
         | "open_main_from_companion" => label == "companion",
-        "set_companion_visible"
+        "share_live_call"
+        | "show_main"
+        | "set_companion_visible"
         | "set_companion_paused"
         | "auth_action"
         | "aylul_call"
@@ -158,9 +161,16 @@ pub async fn set_companion_paused(
     .await
 }
 #[tauri::command]
-pub async fn drag_companion(window: tauri::Webview) -> Result<(), String> {
+pub async fn drag_companion(
+    window: tauri::Webview,
+    desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
+) -> Result<(), String> {
     guard(&window, "drag_companion")?;
-    companion::on_ui(window.app_handle().clone(), companion::drag).await
+    let store = desktop.companion();
+    companion::on_ui(window.app_handle().clone(), move |app| {
+        companion::drag(app, &store)
+    })
+    .await
 }
 #[tauri::command]
 pub async fn open_main_from_companion(
@@ -189,6 +199,9 @@ mod tests {
                 "set_companion_paused",
                 "drag_companion",
                 "open_main_from_companion",
+                "request_live_call",
+                "share_live_call",
+                "show_main",
                 "auth_action",
                 "aylul_call",
                 "cancel_login",
@@ -214,6 +227,7 @@ mod tests {
                     | "companion_ready"
                     | "companion_failed"
                     | "drag_companion"
+                    | "request_live_call"
                     | "open_main_from_companion" => label == "companion",
                     _ => label == "main",
                 };

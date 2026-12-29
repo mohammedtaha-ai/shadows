@@ -67,7 +67,7 @@ test("the companion window draws the state's colour",async({page})=>{
     }).toBeLessThanOrEqual(4);
   }
 });
-test("the companion window draws the state's outfit",{tag:'@exact-pixels'},async({page})=>{
+test("the companion window draws the state's outfit",async({page})=>{
   // Three page loads, each waiting for the first sprite frame; a cold CI runner can take over 5s.
   test.slow();
   await page.emulateMedia({reducedMotion:'reduce'});

@@ -1,33 +1,23 @@
 //! One job: comparing what a task's contract promised with the symbols the
-//! project's language servers find in the folder as it stands, or the symbol
-//! index where no server can be asked. Only a server's answer makes a symbol
-//! missing: a grammar cannot see what is generated.
+//! project's language servers find in the folder as it stands.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 use std::time::{Duration, Instant};
 
-use codebase::{
-    Asker, CodeSymbol, CodebaseError, LspAnswer, LspOperation, LspQuestion, ServerState,
-};
+use codebase::{Asker, Codebase, LspAnswer, LspOperation, LspQuestion, ServerState};
 use core_plans::{FileAction, TaskContract};
 use core_projects::ProjectId;
 use serde_json::Value;
 
-use crate::model::{ABSENT, NOT_INDEXED};
+use crate::model::ABSENT;
 use crate::{
-    CodeRecord, CodeRecordError, IndexedFile, PromisedSymbol, SymbolState, UncheckedFile,
-    Unpromised, Verdict,
+    CodeRecord, CodeRecordError, PromisedSymbol, SymbolState, UncheckedFile, Unpromised, Verdict,
 };
 
 /// How often a server that would read the file but is not running yet is asked again.
 const RETRY_EVERY: Duration = Duration::from_secs(5);
 /// The longest one verification waits for such servers, shared by its files.
 const RETRY_FOR: Duration = Duration::from_secs(120);
-
-/// Why no language server is asked about a work with a folder of its own.
-const NOT_THIS_FOLDER: &str =
-    "the project's language servers read the project's folder, not this work's own";
 
 /// The `documentSymbol` kinds that count: class, method, constructor, enum,
 /// interface, function and struct. Enum, interface and struct are the
@@ -36,19 +26,8 @@ const NOT_THIS_FOLDER: &str =
 const COUNTED: [u64; 7] = [5, 6, 9, 10, 11, 12, 23];
 /// Kind Object, which rust-analyzer gives an `impl` block.
 const IMPL: u64 = 19;
-/// The index's kinds that count, as `COUNTED`. It gives a constant that holds a
-/// function, or the call around one (`memo`, a store), as `function`.
-const INDEXED: [&str; 7] = [
-    "class",
-    "method",
-    "enum",
-    "interface",
-    "trait",
-    "function",
-    "struct",
-];
 
-/// One counted symbol of a file.
+/// One counted symbol of a `documentSymbol` answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     pub(crate) name: String,
@@ -64,15 +43,7 @@ pub(crate) struct Found {
 #[derive(Debug)]
 pub(crate) enum FileAnswer {
     Absent,
-    Symbols {
-        found: Vec<Found>,
-        truncated: bool,
-    },
-    /// The symbol index read it, and why no language server did.
-    Indexed {
-        found: Vec<Found>,
-        why: String,
-    },
+    Symbols { found: Vec<Found>, truncated: bool },
     Unchecked(String),
 }
 
@@ -80,40 +51,16 @@ impl CodeRecord {
     /// Compares `contract`'s promised symbols with the code, stores the verdict
     /// under `key` (an attempt id, or a recheck's key), replacing one stored
     /// before, and answers it. Each distinct file is asked once: whether it
-    /// exists, then `documentSymbol` as a system call made for the project, then
-    /// the symbol index when no server could be asked. Only storage fails it.
+    /// exists, then `documentSymbol` as a system call made for the project.
+    /// Only storage fails it. In a `worktree`, where no language server runs, each file is
+    /// read by its grammar.
     pub async fn verify(
         &self,
         key: &str,
         project: &ProjectId,
         task: u32,
         contract: &TaskContract,
-    ) -> Result<Verdict, CodeRecordError> {
-        self.verify_at(key, project, None, task, contract).await
-    }
-
-    /// `verify` in the `folder` a work has of its own. The project's language servers read the
-    /// project's folder and are not asked, so the symbol index answers alone: what it does not
-    /// find is not checked, never missing.
-    pub async fn verify_in(
-        &self,
-        key: &str,
-        project: &ProjectId,
-        folder: &Path,
-        task: u32,
-        contract: &TaskContract,
-    ) -> Result<Verdict, CodeRecordError> {
-        self.verify_at(key, project, Some(folder), task, contract)
-            .await
-    }
-
-    async fn verify_at(
-        &self,
-        key: &str,
-        project: &ProjectId,
-        apart: Option<&Path>,
-        task: u32,
-        contract: &TaskContract,
+        worktree: Option<&std::path::Path>,
     ) -> Result<Verdict, CodeRecordError> {
         let created: BTreeSet<&str> = contract
             .files
@@ -132,7 +79,10 @@ impl CodeRecord {
         let started = Instant::now();
         let mut answers = BTreeMap::new();
         for path in paths {
-            let answer = self.ask(project, apart, path, started).await;
+            let answer = match worktree {
+                Some(folder) => CodeRecord::read_in(folder, path).await,
+                None => self.ask(project, path, started).await,
+            };
             answers.insert(path.to_string(), answer);
         }
         let verdict = CodeRecord::compare(task, contract, &answers);
@@ -140,74 +90,65 @@ impl CodeRecord {
         Ok(verdict)
     }
 
-    /// One file: absent, its counted symbols and who read them, or why it could
-    /// not be checked.
-    async fn ask(
-        &self,
-        project: &ProjectId,
-        apart: Option<&Path>,
-        path: &str,
-        started: Instant,
-    ) -> FileAnswer {
-        let why = match self.ask_server(project, apart, path, started).await {
-            Ok(answer) => return answer,
-            Err(why) => why,
-        };
-        let defined = match apart {
-            Some(folder) => self.code.definitions_in(folder, path).await,
-            None => self.code.definitions(project, path).await,
-        };
-        match defined {
-            Ok(Some(symbols)) => FileAnswer::Indexed {
-                found: CodeRecord::indexed(symbols),
-                why,
+    /// One file of a worktree, by its grammar.
+    async fn read_in(folder: &std::path::Path, path: &str) -> FileAnswer {
+        const COUNTED: [&str; 7] = [
+            "class",
+            "method",
+            "enum",
+            "interface",
+            "function",
+            "struct",
+            "trait",
+        ];
+        match Codebase::read_symbols(folder, path).await {
+            Ok(None) => FileAnswer::Absent,
+            Ok(Some(_)) if !Codebase::reads_symbols(path) => {
+                FileAnswer::Unchecked("Shadows reads no symbols from this kind of file".into())
+            }
+            Ok(Some(rows)) => FileAnswer::Symbols {
+                found: (rows.into_iter())
+                    .filter(|row| COUNTED.contains(&row.kind.as_str()))
+                    .map(|row| Found {
+                        name: row.name,
+                        top: row.parent.is_none(),
+                        parent: (row.parent)
+                            .map(|p| p.rsplit('.').next().unwrap_or(&p).to_string()),
+                        line: Some(row.line),
+                        character: None,
+                    })
+                    .collect(),
+                truncated: false,
             },
-            Ok(None) => FileAnswer::Unchecked(why),
-            Err(error) => FileAnswer::Unchecked(format!(
-                "{why}, and the symbol index could not read it: {error}"
-            )),
+            Err(error) => FileAnswer::Unchecked(format!("it could not be read: {error}")),
         }
     }
 
-    /// One file as its language server tells it; `Err` holds why none could be asked.
-    async fn ask_server(
-        &self,
-        project: &ProjectId,
-        apart: Option<&Path>,
-        path: &str,
-        started: Instant,
-    ) -> Result<FileAnswer, String> {
+    /// One file: absent, its counted symbols, or why it could not be checked.
+    async fn ask(&self, project: &ProjectId, path: &str, started: Instant) -> FileAnswer {
         #[cfg(feature = "test-support")]
         {
             use crate::RecordedAnswer;
             match self.recorded(path) {
                 Some(RecordedAnswer::Symbols(result)) => {
-                    return Ok(CodeRecord::file_answer(&result, false));
+                    return CodeRecord::file_answer(&result, false);
                 }
                 Some(RecordedAnswer::NoServer) => {
-                    return Err("no language server reads it".into());
+                    return FileAnswer::Unchecked("no language server reads it".into());
                 }
-                Some(RecordedAnswer::Absent) => return Ok(FileAnswer::Absent),
-                Some(RecordedAnswer::Failed(why)) => return Err(why),
+                Some(RecordedAnswer::Absent) => return FileAnswer::Absent,
+                Some(RecordedAnswer::Failed(why)) => return FileAnswer::Unchecked(why),
                 Some(RecordedAnswer::References { .. } | RecordedAnswer::Starting) | None => {}
             }
         }
-        let paths = [path.to_string()];
-        let absent = match apart {
-            Some(folder) => self.code.missing_in(folder, &paths).await,
-            None => {
-                let asker = Asker::Person(project);
-                self.code.missing_inputs(asker, &paths).await
-            }
-        };
-        match absent {
-            Ok(absent) if !absent.is_empty() => return Ok(FileAnswer::Absent),
-            Ok(_) if apart.is_some() => return Err(NOT_THIS_FOLDER.into()),
+        match self
+            .code
+            .missing_inputs(Asker::Person(project), &[path.to_string()])
+            .await
+        {
+            Ok(absent) if !absent.is_empty() => return FileAnswer::Absent,
             Ok(_) => {}
-            Err(error) => {
-                let why = format!("it could not be read: {error}");
-                return Ok(FileAnswer::Unchecked(why));
-            }
+            Err(error) => return FileAnswer::Unchecked(format!("it could not be read: {error}")),
         }
         loop {
             let question = LspQuestion {
@@ -227,27 +168,24 @@ impl CodeRecord {
             } else {
                 match self.code.lsp(Asker::Person(project), question).await {
                     Ok(answer) => Some(answer),
-                    Err(error @ CodebaseError::LanguageServer(_)) => return Err(error.to_string()),
-                    Err(error) => return Ok(FileAnswer::Unchecked(error.to_string())),
+                    Err(error) => return FileAnswer::Unchecked(error.to_string()),
                 }
             };
             let starting = match answer {
                 None => "recorded as starting".to_string(),
                 Some(LspAnswer::Answered {
                     result, truncated, ..
-                }) => return Ok(CodeRecord::file_answer(&result, truncated)),
+                }) => return CodeRecord::file_answer(&result, truncated),
                 Some(LspAnswer::NoServer {
                     server: Some(server),
                     state: None | Some(ServerState::Idle | ServerState::Starting),
                     ..
                 }) => server,
-                Some(LspAnswer::NoServer { server, state, .. }) => {
-                    return Err(CodeRecord::not_running(server.as_deref(), state));
-                }
+                Some(other) => return CodeRecord::not_running(other),
             };
             let (every, total) = self.start_wait();
             if started.elapsed() >= total {
-                return Err(format!(
+                return FileAnswer::Unchecked(format!(
                     "the language server {starting} did not start in time"
                 ));
             }
@@ -264,36 +202,29 @@ impl CodeRecord {
         (RETRY_EVERY, RETRY_FOR)
     }
 
-    /// Why `server`, or none at all, will not answer a file.
-    fn not_running(server: Option<&str>, state: Option<ServerState>) -> String {
-        let Some(server) = server else {
-            return "no language server reads it".into();
-        };
-        let why = match state {
-            Some(ServerState::NotInstalled) => "is not installed".to_string(),
-            Some(ServerState::Off) => "is switched off".to_string(),
-            Some(ServerState::Failed { error: Some(e) }) => format!("failed: {e}"),
-            _ => "failed".to_string(),
-        };
-        format!("the language server {server} {why}")
-    }
-
-    /// The counted symbols among what the index reads in one file. A method's
-    /// parent is the innermost definition it is inside, as a server gives it.
-    fn indexed(symbols: Vec<CodeSymbol>) -> Vec<Found> {
-        symbols
-            .into_iter()
-            .filter(|s| INDEXED.contains(&s.kind.as_str()))
-            .map(|s| Found {
-                name: s.name,
-                top: s.parent.is_none(),
-                parent: s
-                    .parent
-                    .and_then(|p| p.rsplit('.').next().map(str::to_string)),
-                line: Some(s.line),
-                character: None,
-            })
-            .collect()
+    /// Why a file whose server will not answer it is unchecked.
+    fn not_running(answer: LspAnswer) -> FileAnswer {
+        match answer {
+            LspAnswer::NoServer {
+                server: Some(server),
+                state,
+                ..
+            } => {
+                let why = match state {
+                    Some(ServerState::NotInstalled) => "is not installed".to_string(),
+                    Some(ServerState::Off) => "is switched off".to_string(),
+                    Some(ServerState::Failed { error: Some(e) }) => format!("failed: {e}"),
+                    _ => "failed".to_string(),
+                };
+                FileAnswer::Unchecked(format!("the language server {server} {why}"))
+            }
+            LspAnswer::NoServer { server: None, .. } => {
+                FileAnswer::Unchecked("no language server reads it".into())
+            }
+            LspAnswer::Answered {
+                result, truncated, ..
+            } => CodeRecord::file_answer(&result, truncated),
+        }
     }
 
     /// The answer a test recorded under `key`, if any.
@@ -441,19 +372,9 @@ impl CodeRecord {
     ) -> Verdict {
         let mut symbols = Vec::new();
         let mut unchecked = BTreeMap::new();
-        let mut indexed = BTreeMap::new();
         for s in &contract.symbols {
             let (state, why) = match answers.get(&s.path) {
                 Some(FileAnswer::Absent) => (SymbolState::Missing, Some(ABSENT.to_string())),
-                Some(FileAnswer::Indexed { found, why }) => {
-                    indexed.insert(s.path.clone(), why.clone());
-                    if found.iter().any(|f| CodeRecord::matches(&s.name, f)) {
-                        (SymbolState::Found, None)
-                    } else {
-                        unchecked.insert(s.path.clone(), NOT_INDEXED.to_string());
-                        (SymbolState::Unchecked, Some(NOT_INDEXED.to_string()))
-                    }
-                }
                 Some(FileAnswer::Symbols { found, truncated }) => {
                     if found.iter().any(|f| CodeRecord::matches(&s.name, f)) {
                         (SymbolState::Found, None)
@@ -493,9 +414,7 @@ impl CodeRecord {
             .iter()
             .filter(|f| f.action == FileAction::Create)
         {
-            let Some(FileAnswer::Symbols { found, .. } | FileAnswer::Indexed { found, .. }) =
-                answers.get(&f.path)
-            else {
+            let Some(FileAnswer::Symbols { found, .. }) = answers.get(&f.path) else {
                 continue;
             };
             let named = |name: &str| {
@@ -523,10 +442,6 @@ impl CodeRecord {
             unchecked_files: unchecked
                 .into_iter()
                 .map(|(path, why)| UncheckedFile { path, why })
-                .collect(),
-            indexed_files: indexed
-                .into_iter()
-                .map(|(path, why)| IndexedFile { path, why })
                 .collect(),
         }
     }
@@ -569,7 +484,15 @@ mod tests {
                     errors: Vec::new(),
                 })
                 .collect(),
-            ..Default::default()
+            produces: Vec::new(),
+            uses: Vec::new(),
+            steps: Vec::new(),
+            invariants: Vec::new(),
+            forbidden: Vec::new(),
+            checks: Vec::new(),
+            decisions: Vec::new(),
+            elements: Vec::new(),
+            mockups: Vec::new(),
         }
     }
 

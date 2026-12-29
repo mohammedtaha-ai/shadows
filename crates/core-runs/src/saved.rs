@@ -2,21 +2,19 @@
 //! return for the task's next attempt.
 //!
 //! The copy is a commit under `refs/shadows/saved/<attempt id>`, in no branch and not in the
-//! person's stash list. Only the attempt's own files are touched: dirty paths inside its
-//! `writes` that its own tool calls name. Any other may be the person's in the folder they
-//! share, so it stays where it is and is named. Every step is recorded before the next one begins, and a file that changed after it
+//! person's stash list. Only the attempt's own files are touched: dirty paths its `writes`
+//! admit. Every step is recorded before the next one begins, and a file that changed after it
 //! was copied is left as it is. A return is all or nothing: one that cannot finish is undone,
 //! and the copy stays whole.
 use crate::checks::CHECK_CLAIM_AFTER;
 use crate::git::{Git, Standing};
 use crate::model::{Attempt, AttemptId, AttemptState, ClashReason, FileChange};
-use crate::model::{SavedClash, SavedState, SetAside};
+use crate::model::{SavedClash, SavedState};
 use crate::scope::Scope;
 use crate::store::saved::{RecordedSave, Save, SavedEntry};
 use crate::{Runs, RunsError};
-use codebase::Codebase;
-use core_plans::WorkflowId;
-use core_threads::{ThreadEntryKind, ThreadId};
+use core_projects::ProjectId;
+use core_threads::ThreadId;
 use std::collections::HashSet;
 use std::future::Future;
 
@@ -32,31 +30,6 @@ impl Save {
     fn paths(&self) -> Vec<String> {
         self.files.iter().map(|file| file.path.clone()).collect()
     }
-}
-
-/// The changed files inside an ended attempt's writes, and which of them are its work.
-struct Leftovers {
-    git: Git,
-    all: Vec<String>,
-    /// The keys of those shown to be its work.
-    own: HashSet<String>,
-}
-
-impl Leftovers {
-    fn owns(&self, path: &str) -> bool {
-        self.own.contains(&Codebase::path_key(path))
-    }
-}
-
-/// What the card of one tool call, or of a subagent, says it wrote.
-#[derive(serde::Deserialize)]
-pub(crate) struct WroteCard {
-    /// Relative to the folder the attempt works in.
-    #[serde(default)]
-    pub(crate) wrote: Vec<String>,
-    /// Outside that folder, as whole paths.
-    #[serde(default)]
-    pub(crate) wrote_outside: Vec<String>,
 }
 
 /// What a started attempt gets of the files saved from an earlier one.
@@ -89,10 +62,7 @@ impl Runs {
             self.inner.store.release(attempt).await?;
             return Ok(Freed::Done);
         }
-        if now.workspace_id.is_some() {
-            self.free_apart(&now).await?;
-            return Ok(Freed::Done);
-        }
+        self.drop_unfinished_merge(&now).await?;
         let begun = self.inner.store.recorded_save(attempt).await?.is_some();
         if !begun && self.left_by(&now).await.is_none() {
             self.inner.store.release(attempt).await?;
@@ -149,7 +119,6 @@ impl Runs {
 
     /// A startup pass owns only attempts captured by settle_running. Take the locks in
     /// the same order as a deferred save, since Stop may also be trying to free this scope.
-    /// A return the person asked for has no scope to free: it is only taken out again.
     pub(crate) async fn recover_scope(&self, id: &AttemptId) -> Result<(), RunsError> {
         let store = &self.inner.store;
         let attempt = store.get(id).await?;
@@ -157,11 +126,11 @@ impl Runs {
         let _checking = checking.lock().await;
         let lock = self.message_lock(&attempt.thread_id).await;
         let _held = lock.lock().await;
+        if !store.holds_scope(id).await? {
+            return Ok(());
+        }
         let Some(save) = store.restoring(id).await? else {
-            return match store.holds_scope(id).await? {
-                true => self.save_and_free(&attempt).await,
-                false => Ok(()),
-            };
+            return self.save_and_free(&attempt).await;
         };
         if self.readable_git(&attempt).await.is_some() {
             let kept = self.undo_restore(&attempt, &save).await?;
@@ -178,7 +147,7 @@ impl Runs {
 
     /// The project folder's git; `None` when the folder is gone or is no repository.
     async fn readable_git(&self, attempt: &Attempt) -> Option<Git> {
-        let git = Git::at(&self.folder_of(attempt).await.ok()?);
+        let git = Git::at(&self.attempt_folder(attempt).await.ok()?);
         git.prefix().await.map(|_| git)
     }
 
@@ -186,9 +155,7 @@ impl Runs {
     /// taken again: a second copy would hold only what is still in the folder, and replace the
     /// one that holds the files already taken out of it.
     async fn save_and_free(&self, attempt: &Attempt) -> Result<(), RunsError> {
-        if attempt.workspace_id.is_some() {
-            return self.free_apart(attempt).await;
-        }
+        self.drop_unfinished_merge(attempt).await?;
         let recorded = match self.inner.store.recorded_save(&attempt.id).await? {
             Some(row) => {
                 self.finish_save(attempt, row).await?;
@@ -212,9 +179,6 @@ impl Runs {
         let Some(git) = self.readable_git(attempt).await else {
             return Ok(());
         };
-        // While that waits, the save and the scope stay as they are.
-        let folder = self.folder_of(attempt).await?;
-        self.git_on(&attempt.project_id, &folder).await?;
         if row.commit_sha.is_none() {
             let reference = format!("refs/shadows/saved/{}", attempt.id);
             let Some(copy) = git.commit(&reference).await else {
@@ -225,7 +189,7 @@ impl Runs {
         }
         let mut files: Vec<SavedEntry> = serde_json::from_str(&row.files_json)?;
         let paths: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
-        let _claim = self.claim_writes(attempt, &paths).await;
+        let _claim = self.claim_writes(&attempt.project_id, &paths).await;
         let head = git.head().await;
         let read = async {
             let base = git.entries_at(head.as_deref(), &paths).await?;
@@ -245,68 +209,24 @@ impl Runs {
         self.clean(&git, attempt, files).await
     }
 
-    /// The keys of the files the attempt's own completed tool calls wrote.
-    async fn written_by(&self, attempt: &Attempt) -> Result<HashSet<String>, RunsError> {
-        let cards = self.cards_of(attempt).await?;
-        Ok(cards
-            .flat_map(|card| card.wrote)
-            .map(|path| Codebase::path_key(&path))
-            .collect())
-    }
-
-    /// What the attempt's own completed tool calls wrote, call by call, a subagent's too. A
-    /// command names no file, so what one wrote is not among them.
-    pub(crate) async fn cards_of(
-        &self,
-        attempt: &Attempt,
-    ) -> Result<impl Iterator<Item = WroteCard>, RunsError> {
-        let entries = self.inner.threads.entries(&attempt.thread_id).await;
-        let entries = entries.map_err(|error| RunsError::Unavailable(error.to_string()))?;
-        // An attempt that carries on works in the thread of the one before it.
-        let first = attempt.operation_id.as_ref().map(ToString::to_string);
-        Ok(entries
-            .into_iter()
-            .skip_while(move |entry| first.is_some() && entry.operation_id != first)
-            .filter(|entry| {
-                matches!(
-                    entry.kind,
-                    ThreadEntryKind::ToolCall | ThreadEntryKind::Subagent
-                )
-            })
-            .filter_map(|entry| serde_json::from_value(entry.card?).ok()))
-    }
-
-    /// The uncommitted files inside the writes of an attempt with no commit; `None` when there
-    /// are none or they cannot be read. A repository nested in the folder is not a file of the
-    /// attempt's.
-    async fn left_by(&self, attempt: &Attempt) -> Option<Leftovers> {
+    /// The uncommitted files an attempt with no commit left inside its writes, with the folder's
+    /// git; `None` when there are none or they cannot be read. A repository nested in the folder
+    /// is not a file of the attempt's.
+    async fn left_by(&self, attempt: &Attempt) -> Option<(Git, Vec<String>)> {
         if attempt.commit.is_some() || attempt.state == AttemptState::Committed {
             return None;
         }
         let read = async {
-            let folder = self.folder_of(attempt).await?;
-            let git = self.git_on(&attempt.project_id, &folder).await?;
+            let git = Git::at(&self.attempt_folder(attempt).await?);
             let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
             let writes = self.inner.store.writes(&attempt.id).await?;
             let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
             let mut left = self.dirty(&git, &prefix, &scope).await?;
             left.retain(|path| !path.ends_with('/'));
-            let mut own = self.written_by(attempt).await?;
-            // What was put back for it and is as it was left is this task's work as well.
-            let back = self.inner.store.put_back_for(&attempt.id).await?;
-            let paths: Vec<String> = back.iter().map(|file| file.path.clone()).collect();
-            let now = git.standing(&paths).await.map_err(RunsError::Unavailable)?;
-            for (file, _) in (back.iter().zip(&now)).filter(|(file, now)| file.standing == **now) {
-                own.insert(Codebase::path_key(&file.path));
-            }
-            Ok::<_, RunsError>(Leftovers {
-                git,
-                all: left,
-                own,
-            })
+            Ok::<_, RunsError>((git, left))
         };
         match read.await {
-            Ok(left) if !left.all.is_empty() => Some(left),
+            Ok((git, left)) if !left.is_empty() => Some((git, left)),
             Ok(_) => None,
             Err(error) => {
                 tracing::warn!(attempt = %attempt.id, %error, "runs.leftovers_unread");
@@ -315,33 +235,22 @@ impl Runs {
         }
     }
 
-    /// Copies the files `attempt` wrote and left, and puts their paths back as HEAD has them.
-    /// The others changed in its writes are recorded by name and stay as they are: they may be
-    /// the person's. The caller holds the project's checking lock and the session is closed.
-    /// Answers whether a row records them; a copy that cannot be taken changes no file.
+    /// Copies the files `attempt` left and puts their paths back as HEAD has them. The caller
+    /// holds the project's checking lock and the session is closed. Answers whether a row
+    /// records them; a copy that cannot be taken changes no file.
     async fn save_leftovers(&self, attempt: &Attempt) -> bool {
-        let Some(left) = self.left_by(attempt).await else {
+        let Some((git, left)) = self.left_by(attempt).await else {
             return false;
         };
-        let own: Vec<String> = left
-            .all
-            .iter()
-            .filter(|path| left.owns(path))
-            .cloned()
-            .collect();
-        let _claim = self.claim_writes(attempt, &own).await;
-        let files = match self.record_leftovers(attempt, &left).await {
+        let _claim = self.claim_writes(&attempt.project_id, &left).await;
+        let files = match self.record_leftovers(&git, attempt, &left).await {
             Ok(files) => files,
             Err(error) => {
                 tracing::error!(attempt = %attempt.id, %error, "runs.save_failed");
                 return false;
             }
         };
-        let done = match own.is_empty() {
-            true => self.inner.store.save_cleaned(&attempt.id, &files).await,
-            false => self.copy_and_clean(&left.git, attempt, files).await,
-        };
-        if let Err(error) = done {
+        if let Err(error) = self.copy_and_clean(&git, attempt, files).await {
             tracing::error!(attempt = %attempt.id, %error, "runs.save_failed");
         }
         true
@@ -350,10 +259,10 @@ impl Runs {
     /// Each file with both its hashes, written before anything changes.
     async fn record_leftovers(
         &self,
+        git: &Git,
         attempt: &Attempt,
-        leftovers: &Leftovers,
+        left: &[String],
     ) -> Result<Vec<SavedEntry>, RunsError> {
-        let (git, left) = (&leftovers.git, &leftovers.all);
         let standing = git.standing(left).await.map_err(RunsError::Unavailable)?;
         let head = git.head().await;
         let committed = git
@@ -371,10 +280,7 @@ impl Runs {
                     (true, false) => FileChange::Deleted,
                 },
                 standing,
-                state: match leftovers.owns(path) {
-                    true => SavedState::Left,
-                    false => SavedState::Unproven,
-                },
+                state: SavedState::Left,
             })
             .collect();
         self.inner.store.begin_save(&attempt.id, &files).await?;
@@ -387,8 +293,7 @@ impl Runs {
         attempt: &Attempt,
         files: Vec<SavedEntry>,
     ) -> Result<(), RunsError> {
-        let own = files.iter().filter(|file| file.state == SavedState::Left);
-        let paths: Vec<String> = own.map(|file| file.path.clone()).collect();
+        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
         let message = format!(
             "Shadows: files {} attempt {} left uncommitted",
             core_plans::TaskLabel(attempt.task),
@@ -525,95 +430,17 @@ impl Runs {
     async fn bring_back(&self, attempt: &Attempt, without: bool) -> Result<Earlier, RunsError> {
         let store = &self.inner.store;
         let newest = store.newest_save(&attempt.workflow_id, attempt.task);
-        let Some(save) = newest.await? else {
+        let Some(mut save) = newest.await? else {
             return Ok(Earlier::Nothing);
         };
+        let taken = || RunsError::Unavailable("another attempt has taken the saved files".into());
         if without {
             if !store.skip_save(&save, &attempt.id).await? {
-                return Err(Self::taken());
+                return Err(taken());
             }
             return Ok(Earlier::Skipped(save));
         }
-        let (number, paths) = (save.number, save.paths());
-        self.return_to(attempt, save).await?;
-        Ok(Earlier::Back { number, paths })
-    }
-
-    fn taken() -> RunsError {
-        RunsError::Unavailable("another attempt has taken the saved files".into())
-    }
-
-    /// Puts the files set aside from the ended attempt `id` back in the project's folder because
-    /// the person asks, whether or not its task ever starts again. It is the return a Start
-    /// makes, recorded as made for that same attempt: refused by name over a file that changed
-    /// since, and while an attempt that works in the folder may write them. Asked again once
-    /// they are back, it changes nothing.
-    pub async fn put_back_saved(&self, id: &AttemptId) -> Result<Attempt, RunsError> {
-        let store = &self.inner.store;
-        let attempt = store.get(id).await?;
-        let lock = self.message_lock(&attempt.thread_id).await;
-        let _held = lock.lock().await;
-        store.check_folder(&attempt).await?;
-        // Half a return that could not be undone when it failed.
-        if let Some(half) = store.restoring(id).await? {
-            self.undo_restore(&attempt, &half).await?;
-        }
-        let Some(save) = store.save_of(id).await? else {
-            return match store.put_back_by_person(id).await? {
-                true => Ok(attempt),
-                false => Err(RunsError::NothingAside),
-            };
-        };
-        self.return_to(&attempt, save).await?;
-        store.get(id).await
-    }
-
-    /// The files of `task` that lie aside, as its page tells them: the ones its next Start, or
-    /// the person, puts back. Reads only.
-    pub(crate) async fn set_aside(
-        &self,
-        workflow: &WorkflowId,
-        task: u32,
-    ) -> Result<Option<SetAside>, RunsError> {
-        let Some(save) = self.inner.store.newest_save(workflow, task).await? else {
-            return Ok(None);
-        };
-        let look = async {
-            let attempt = self.inner.store.get(&save.attempt).await?;
-            let folder = self.folder_of(&attempt).await?;
-            let git = self.git_on(&attempt.project_id, &folder).await?;
-            let writes = self.inner.store.writes(&save.attempt).await?;
-            let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
-            self.look_at(&git, &save, &scope).await
-        };
-        let mut files = save.paths();
-        let clash = match look.await {
-            Ok((now, clash)) => {
-                let aside = save.files.iter().zip(&now);
-                files = (aside.filter(|(file, now)| !Self::in_place(file, now)))
-                    .map(|(file, _)| file.path.clone())
-                    .collect();
-                clash
-            }
-            Err(error) => {
-                tracing::warn!(attempt = %save.attempt, %error, "runs.set_aside_unread");
-                Vec::new()
-            }
-        };
-        Ok((!files.is_empty()).then_some(SetAside {
-            attempt_id: save.attempt,
-            number: save.number,
-            files,
-            saved_at: save.saved_at,
-            clash,
-        }))
-    }
-
-    /// Puts `save` back in the folder `attempt` works in, for it: every file, or none.
-    async fn return_to(&self, attempt: &Attempt, mut save: Save) -> Result<(), RunsError> {
-        let store = &self.inner.store;
-        let folder = self.folder_of(attempt).await?;
-        let git = self.git_on(&attempt.project_id, &folder).await?;
+        let git = Git::at(&self.attempt_folder(attempt).await?);
         let writes = store.writes(&attempt.id).await?;
         let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
         let (before, files) = self.look_at(&git, &save, &scope).await?;
@@ -626,9 +453,9 @@ impl Runs {
                 file.state = SavedState::Cleaned;
             }
         }
-        let _claim = self.claim_writes(attempt, &save.paths()).await;
+        let _claim = self.claim_writes(&attempt.project_id, &save.paths()).await;
         if !store.begin_restore(&save, &attempt.id).await? {
-            return Err(Self::taken());
+            return Err(taken());
         }
         let done = match Self::put_back(&git, &save, &before).await {
             Ok(()) => store.restored(&save, &attempt.id).await.map(|_| ()),
@@ -642,10 +469,6 @@ impl Runs {
                     "{why}; changed by somebody else meanwhile, so left as they are: {}",
                     kept.join(", ")
                 ),
-                Err(undo) if attempt.id == save.attempt => format!(
-                    "{why}; those already put back could not be taken out again: {undo}. Asking \
-                     again, or a restart of Shadows, takes them out first"
-                ),
                 Err(undo) => format!(
                     "{why}; those already put back could not be taken out again: {undo}. The \
                      task's files stay reserved until this attempt is stopped again or Shadows \
@@ -657,7 +480,10 @@ impl Runs {
         if let Err(error) = git.drop_copy(save.attempt.as_str()).await {
             tracing::warn!(attempt = %save.attempt, %error, "runs.saved_ref_kept");
         }
-        Ok(())
+        Ok(Earlier::Back {
+            number: save.number,
+            paths: save.paths(),
+        })
     }
 
     /// Writes each file of `save` as it was left, the staged content too. A file that is no
@@ -680,9 +506,6 @@ impl Runs {
             }
             if file.standing.in_folder() {
                 git.write_file(&save.commit, path).await?;
-                if let Some(bytes) = file.standing.bytes() {
-                    git.write_bytes(path, bytes).await?;
-                }
             } else {
                 git.remove_file(path).await?;
             }
@@ -702,8 +525,7 @@ impl Runs {
         attempt: &Attempt,
         save: &Save,
     ) -> Result<Vec<String>, RunsError> {
-        let folder = self.folder_of(attempt).await?;
-        let git = self.git_on(&attempt.project_id, &folder).await?;
+        let git = Git::at(&self.attempt_folder(attempt).await?);
         // A file the return found in its place was not put there by it.
         let mut files: Vec<&SavedEntry> = save
             .files
@@ -713,7 +535,7 @@ impl Runs {
         // As in `clean`: an added file may stand where HEAD has a folder.
         files.sort_by_key(|file| file.change != FileChange::Added);
         let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
-        let _claim = self.claim_writes(attempt, &paths).await;
+        let _claim = self.claim_writes(&attempt.project_id, &paths).await;
         let read = async {
             let head = git.head().await;
             let committed = git.entries_at(head.as_deref(), &paths).await?;
@@ -730,8 +552,8 @@ impl Runs {
             if as_head[at] && head_staged {
                 continue;
             }
-            let saved = as_saved[at] || now[at].as_in_folder(&file.standing);
-            let ours = (as_head[at] || saved) && (head_staged || staged == file.standing.staged());
+            let ours =
+                (as_head[at] || as_saved[at]) && (head_staged || staged == file.standing.staged());
             if !ours {
                 kept.push(path.clone());
             } else if let Err(error) = git.back_to_head(path).await {
@@ -766,19 +588,21 @@ impl Runs {
     }
 
     /// Claims `paths` as Shadows' own work while the answer lives and a little after, so no
-    /// Planner is asked to explain what a save wrote. A folder of the attempt's own is no
-    /// Planner's to explain.
-    async fn claim_writes(&self, attempt: &Attempt, paths: &[String]) -> Claim {
-        if attempt.workspace_id.is_some() {
-            return Claim(None);
-        }
+    /// Planner is asked to explain what a save wrote.
+    async fn claim_writes(&self, project: &ProjectId, paths: &[String]) -> Claim {
         let paths: HashSet<String> = paths.iter().cloned().collect();
         let hold = self
             .inner
             .code
-            .hold_claiming(&attempt.project_id, move |path| paths.contains(path))
+            .hold_claiming(project, move |path| paths.contains(path))
             .await;
         Claim(Some(hold))
+    }
+
+    /// Claims whatever changes in the project's folder while the answer lives: a switch of
+    /// branch or a merge is Shadows' own work.
+    pub(crate) async fn claim_all(&self, project: &ProjectId) -> Claim {
+        Claim(Some(self.inner.code.hold_claiming(project, |_| true).await))
     }
 
     /// Holds the next save after its copy and before its cleaning: the receiver hears it
@@ -795,7 +619,7 @@ impl Runs {
 }
 
 /// A claim that outlives its work by the project watcher's pause.
-struct Claim(Option<codebase::ActiveHold>);
+pub(crate) struct Claim(Option<codebase::ActiveHold>);
 
 impl Drop for Claim {
     fn drop(&mut self) {

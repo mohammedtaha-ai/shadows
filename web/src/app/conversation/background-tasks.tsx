@@ -1,17 +1,14 @@
 // One job: the open session's background tasks, each running one with its own stop.
 
+import { tr } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { stopTask } from '@/api/sessions'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import type { BackgroundTask } from '@/stream'
-import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { conversationMessages } from './conversation-messages'
-import { statusText } from './status-text'
 
 export function BackgroundTasks({ threadId, tasks }: { threadId: string; tasks: readonly BackgroundTask[] }) {
-  const t = useMessages(conversationMessages)
   const [now, setNow] = useState(() => Date.now())
   const [pending, setPending] = useState<readonly string[]>([])
   const [error, setError] = useState<Error | null>(null)
@@ -40,12 +37,12 @@ export function BackgroundTasks({ threadId, tasks }: { threadId: string; tasks: 
     return <li key={task.id}>
       <Panel tone="inset" size="sm">
         <p dir="auto" className="text-sm text-foreground">{title}</p>
-        <p className="text-xs text-muted-foreground">{statusText(task.state, t)} · {t('minutesSeconds', { m: Math.floor(seconds / 60), s: seconds % 60 })}</p>
+        <p className="text-xs text-muted-foreground">{task.state} · {Math.floor(seconds / 60)}m {seconds % 60}s</p>
         {task.summary && <p dir="auto" className="text-xs text-muted-foreground">{task.summary}</p>}
         {task.state === 'running' && task.can_stop && (
           <Button type="button" variant="outline" size="xs" className="mt-2" disabled={stopping}
-            aria-label={t('stopTask', { title })} onClick={() => void stop(task.id)}>
-            {stopping ? t('stoppingEllipsis') : t('stop')}
+            aria-label={tr('conversation.stop3', { title })} onClick={() => void stop(task.id)}>
+            {stopping ? tr('conversation.stopping') : tr('conversation.stop2')}
           </Button>
         )}
       </Panel>
@@ -53,12 +50,12 @@ export function BackgroundTasks({ threadId, tasks }: { threadId: string; tasks: 
   }
   return <div className="space-y-3">
     {error && <ErrorLine error={error} />}
-    {running.length > 0 && <section aria-label={t('running')}>
-      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{t('running')}</h4>
+    {running.length > 0 && <section aria-label={tr('conversation.running')}>
+      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{tr('conversation.running')}</h4>
       <ul className="space-y-1.5">{running.map(item)}</ul>
     </section>}
-    {finished.length > 0 && <section aria-label={t('finished')}>
-      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{t('finished')}</h4>
+    {finished.length > 0 && <section aria-label={tr('conversation.finished')}>
+      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{tr('conversation.finished')}</h4>
       <ul className="space-y-1.5">{finished.map(item)}</ul>
     </section>}
   </div>

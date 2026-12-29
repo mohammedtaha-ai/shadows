@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import {invoke} from '@tauri-apps/api/core'
 import {listen} from '@tauri-apps/api/event'
 import {isDesktop,type ConnectionView} from './runtime'
@@ -24,6 +25,7 @@ export const connectionBridge={
 }
 export const connectionConfig=()=>nativeCall<LaunchConfig|null>('desktop_connection_config')
 export const retryConnection=()=>nativeCall<ConnectionView>('retry_desktop_connection')
+export const restartConnection=()=>nativeCall<ConnectionView>('restart_desktop_connection')
 export async function saveConnection(config:LaunchConfig):Promise<void>{
   const changed=await nativeCall<boolean>('save_desktop_connection',{config})
   if(changed){window.location.hash='/settings';window.location.reload()}
@@ -59,13 +61,13 @@ export function connectCompanion(receive:(state:CompanionState)=>void,failed:(me
     try{
       const state=companionState(value)
       if(state.revision>revision){revision=state.revision;receive(state)}
-    }catch{failed('Unable to synchronize AYLUL.')}
+    }catch{failed(tr('desktop.unableToSynchronizeAylul'))}
   }
   void listen<unknown>('companion-state',event=>accept(event.payload)).then(dispose=>{
     if(disposed){dispose();return}
     off=dispose
     return nativeCall('companion_state').then(accept)
-  }).catch(()=>{if(!disposed)failed('Unable to connect to AYLUL.')})
+  }).catch(()=>{if(!disposed)failed(tr('desktop.unableToConnectToAylul'))})
   return ()=>{disposed=true;off?.()}
 }
 export const setCompanionVisible=async(visible:boolean)=>companionState(await nativeCall('set_companion_visible',{visible}))

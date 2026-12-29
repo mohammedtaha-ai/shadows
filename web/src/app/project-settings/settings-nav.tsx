@@ -1,26 +1,22 @@
+import { tr } from '@/i18n'
 import { cn } from 'cn'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
-import { useMessages } from '@/i18n'
-import { projectSettingsMessages } from './messages'
 
 export type SettingsSection = NonNullable<ProjectSettingsSearch['section']>
 
-const SECTIONS: { id: SettingsSection; label: 'sectionAgents' | 'sectionWork' | 'sectionPermissions' | 'sectionEnvironment' | 'sectionStructure' | 'sectionGeneral' | 'sectionModes' | 'sectionCode' }[] = [
-  { id: 'agents', label: 'sectionAgents' },
-  { id: 'work', label: 'sectionWork' },
-  { id: 'permissions', label: 'sectionPermissions' },
-  { id: 'environment', label: 'sectionEnvironment' },
-  { id: 'structure', label: 'sectionStructure' },
-  { id: 'general', label: 'sectionGeneral' },
-  { id: 'modes', label: 'sectionModes' },
-  { id: 'code', label: 'sectionCode' },
+const SECTIONS: { id: SettingsSection; label: string }[] = [
+  { id: 'agents', label: tr('projectSettings.agents') },
+  { id: 'environment', label: tr('projectSettings.environment') },
+  { id: 'branches', label: tr('projectSettings.branches') },
+  { id: 'general', label: tr('projectSettings.general') },
+  { id: 'modes', label: tr('projectSettings.allowedModes') },
+  { id: 'code', label: tr('projectSettings.codeAccess') },
 ]
 
 export function SettingsNav({ section }: { section: SettingsSection }) {
   const change = useChangeProjectSettings()
-  const t = useMessages(projectSettingsMessages)
   return (
-    <nav aria-label={t('navLabel')} className="flex flex-wrap gap-1 border-b border-border">
+    <nav aria-label={tr('projectSettings.projectSettingsSections')} className="flex flex-wrap gap-1 border-b border-border">
       {SECTIONS.map(({ id, label }) => (
         <button
           key={id}
@@ -32,7 +28,7 @@ export function SettingsNav({ section }: { section: SettingsSection }) {
             section === id ? 'border-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
-          {t(label)}
+          {label}
         </button>
       ))}
     </nav>

@@ -1,6 +1,7 @@
 // A link answers slugs only, so each row is joined with the project list for
 // its name, folder and id; the routes that change a link take ids.
 
+import { tr } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, X } from 'lucide-react'
 import { useRef } from 'react'
@@ -17,13 +18,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
-import { useMessages } from '@/i18n'
-import { projectSettingsMessages } from './messages'
 
 export function CodeIndex({ project }: { project: Project }) {
-  const t = useMessages(projectSettingsMessages)
   const links = useQuery(codeLinksQuery(project.id))
   const projects = useQuery(projectsQuery).data ?? []
 
@@ -33,11 +30,10 @@ export function CodeIndex({ project }: { project: Project }) {
   return (
     <section className="space-y-3">
       <div className="space-y-2">
-        <h2 className="text-sm font-medium">{t('readsCodeFrom')}</h2>
-        {links.error !== null && <ErrorLine error={links.error} onRetry={() => void links.refetch()} />}
-        {links.isPending && <SkeletonContent label={t('loadingLinks')} />}
+        <h2 className="text-sm font-medium">{tr('projectSettings.readsCodeFrom')}</h2>
+        {links.error !== null && <ErrorLine error={links.error} />}
         {links.data !== undefined && links.data.length === 0 && (
-          <p className="text-xs text-faint-foreground">{t('onlyThisProject')}</p>
+          <p className="text-xs text-faint-foreground">{tr('projectSettings.onlyThisProject')}</p>
         )}
         <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
           {links.data?.map((l) => (
@@ -50,7 +46,7 @@ export function CodeIndex({ project }: { project: Project }) {
           ))}
         </ul>
         <p className="text-xs text-faint-foreground">
-          {t('linkExplain')}
+          {tr('projectSettings.questionsAskedInThisProjectAlsoSearch')}
         </p>
         <LinkPicker projectId={project.id} candidates={candidates} />
       </div>
@@ -70,7 +66,6 @@ function LinkedRow({
   projectId: string
 }) {
   const queryClient = useQueryClient()
-  const t = useMessages(projectSettingsMessages)
   const pending = useRef<Attempt | null>(null)
   const unlink = useMutation({
     mutationFn: ({ linkedId, commandId }: { linkedId: string; commandId: string }) =>
@@ -93,11 +88,11 @@ function LinkedRow({
     <li data-link={link.linked} className="space-y-1 px-3 py-2">
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1 space-y-0.5">
-          <span dir="auto" className="block w-fit max-w-full truncate text-sm">
+          <span dir="auto" className="block truncate text-start text-sm">
             {name}
           </span>
           {linked?.directory != null && (
-            <span dir="ltr" className="block w-fit max-w-full truncate font-mono text-[11px] text-faint-foreground">
+            <span className="block truncate font-mono text-[11px] text-faint-foreground">
               {linked.directory}
             </span>
           )}
@@ -107,8 +102,8 @@ function LinkedRow({
           variant="ghost"
           onClick={startUnlink}
           disabled={linked === undefined || unlink.isPending}
-          aria-label={t('unlinkNamed', { name })}
-          title={t('unlink')}
+          aria-label={tr('projectSettings.unlink', { name })}
+          title={tr('projectSettings.unlink2')}
         >
           <X />
         </Button>
@@ -121,7 +116,6 @@ function LinkedRow({
 /** "Link a project…": the other projects, not yet linked, to choose one from. */
 function LinkPicker({ projectId, candidates }: { projectId: string; candidates: Project[] }) {
   const queryClient = useQueryClient()
-  const t = useMessages(projectSettingsMessages)
   const pending = useRef<Attempt | null>(null)
   const link = useMutation({
     mutationFn: ({ linkedId, commandId }: { linkedId: string; commandId: string }) =>
@@ -150,18 +144,18 @@ function LinkPicker({ projectId, candidates }: { projectId: string; candidates: 
             />
           }
         >
-          {t('linkProject')}
+          {tr('projectSettings.linkAProject')}
           <ChevronDown aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           {candidates.map((p) => (
             <DropdownMenuItem key={p.id} onClick={() => pick(p.id)}>
               <span className="min-w-0">
-                <span dir="auto" className="block w-fit max-w-full truncate">
+                <span dir="auto" className="block truncate text-start">
                   {p.name}
                 </span>
                 {p.directory != null && (
-                  <span dir="ltr" className="block w-fit max-w-full truncate font-mono text-[11px] text-faint-foreground">
+                  <span className="block truncate font-mono text-[11px] text-faint-foreground">
                     {p.directory}
                   </span>
                 )}

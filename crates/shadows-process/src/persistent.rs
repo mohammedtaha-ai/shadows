@@ -13,10 +13,82 @@ impl ProcessIdentity {
     pub fn is_current(&self) -> io::Result<bool> {
         Ok(inspect_process(self.pid)?.as_ref() == Some(self))
     }
+
+    /// Ends this very process, never another that was given its pid since. On Unix it is asked
+    /// (`SIGTERM`) unless `force`; Windows has no such request, so there it always ends at once.
+    /// `false` when it is already gone.
+    #[cfg(unix)]
+    #[allow(unsafe_code)] // `kill` takes integers and borrows nothing.
+    pub fn end(&self, force: bool) -> io::Result<bool> {
+        let pid = libc::pid_t::try_from(self.pid).map_err(io::Error::other)?;
+        if !self.is_current()? {
+            return Ok(false);
+        }
+        let signal = if force { libc::SIGKILL } else { libc::SIGTERM };
+        // SAFETY: no pointer is passed, and the pid was just found to be this process.
+        if unsafe { libc::kill(pid, signal) } == 0 {
+            Ok(true)
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+
+    #[cfg(windows)]
+    #[allow(unsafe_code)] // The handle is opened, used and closed here.
+    pub fn end(&self, _force: bool) -> io::Result<bool> {
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, PROCESS_TERMINATE, TerminateProcess,
+        };
+        // SAFETY: OpenProcess receives no borrowed pointers; Handle owns the returned handle.
+        let raw = unsafe { OpenProcess(PROCESS_TERMINATE, 0, self.pid) };
+        if raw.is_null() {
+            let error = io::Error::last_os_error();
+            return if self.is_current()? {
+                Err(error)
+            } else {
+                Ok(false)
+            };
+        }
+        let handle = Handle(raw);
+        // While the handle is open the pid is not given out again, so what is checked is what ends.
+        if !self.is_current()? {
+            return Ok(false);
+        }
+        // SAFETY: the handle is open and was opened with PROCESS_TERMINATE.
+        if unsafe { TerminateProcess(handle.0, 1) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(true)
+    }
+}
+
+#[cfg(windows)]
+struct Handle(windows_sys::Win32::Foundation::HANDLE);
+#[cfg(windows)]
+impl Drop for Handle {
+    #[allow(unsafe_code)] // Closes the one handle it owns.
+    fn drop(&mut self) {
+        // SAFETY: this guard owns the handle and closes it exactly once.
+        unsafe {
+            windows_sys::Win32::Foundation::CloseHandle(self.0);
+        }
+    }
 }
 
 /// Start an independent process without pipe or kill-on-owner-close ownership.
 pub fn spawn_persistent(spec: ProcessSpec) -> io::Result<ProcessIdentity> {
+    spawn(spec, None)
+}
+
+/// The same, and what the process says on stderr is written to `log`.
+pub fn spawn_persistent_logged(
+    spec: ProcessSpec,
+    log: std::fs::File,
+) -> io::Result<ProcessIdentity> {
+    spawn(spec, Some(log))
+}
+
+fn spawn(spec: ProcessSpec, log: Option<std::fs::File>) -> io::Result<ProcessIdentity> {
     if spec.capture_stdout
         || spec.pipe_stdin
         || !spec.executable.is_absolute()
@@ -27,7 +99,7 @@ pub fn spawn_persistent(spec: ProcessSpec) -> io::Result<ProcessIdentity> {
             "persistent launch requires absolute paths and closed stdio",
         ));
     }
-    let mut command = crate::launch::Launch::persistent(&spec);
+    let mut command = crate::launch::Launch::persistent(&spec, log);
     let mut child = command.spawn()?;
     let identity = match identify(child.id(), &spec.executable) {
         Ok(Some(identity)) => identity,
@@ -83,21 +155,12 @@ fn identify(pid: u32, executable: &std::path::Path) -> io::Result<Option<Process
 #[allow(unsafe_code)] // OS identity inspection is isolated here; callers use a safe API.
 pub fn inspect_process(pid: u32) -> io::Result<Option<ProcessIdentity>> {
     use windows_sys::Win32::{
-        Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, FILETIME, HANDLE},
+        Foundation::{ERROR_INVALID_PARAMETER, FILETIME},
         System::Threading::{
             GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
             QueryFullProcessImageNameW,
         },
     };
-    struct Handle(HANDLE);
-    impl Drop for Handle {
-        fn drop(&mut self) {
-            // SAFETY: this guard owns the handle and closes it exactly once.
-            unsafe {
-                CloseHandle(self.0);
-            }
-        }
-    }
     // SAFETY: OpenProcess receives no borrowed pointers; Handle owns the returned handle.
     let raw = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if raw.is_null() {
@@ -161,7 +224,15 @@ pub fn inspect_process(pid: u32) -> io::Result<Option<ProcessIdentity>> {
         .and_then(|value| value.parse().ok())
         .ok_or_else(|| io::Error::other("invalid process creation time"))?;
     let executable = match std::fs::read_link(root.join("exe")) {
-        Ok(value) => value,
+        // Linux says so when the file was replaced, as every new build does. The process is still
+        // the one started from that path.
+        Ok(value) => match value
+            .to_str()
+            .and_then(|path| path.strip_suffix(" (deleted)"))
+        {
+            Some(path) => PathBuf::from(path),
+            None => value,
+        },
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };

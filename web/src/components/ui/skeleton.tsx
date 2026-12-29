@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { ComponentProps } from 'react'
 import { cn } from 'cn'
 
@@ -18,7 +19,7 @@ export function SkeletonText({ label, className }: { label: string; className?: 
 }
 
 /** A single announced loading region with non-interactive placeholders. */
-export function SkeletonContent({ label = 'Loading…', layout = 'rows', className }: {
+export function SkeletonContent({ label = tr('common.loading'), layout = 'rows', className }: {
   label?: string
   layout?: Layout
   className?: string

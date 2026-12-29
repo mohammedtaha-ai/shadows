@@ -1,11 +1,9 @@
 mod limits;
-mod permission;
 mod subagent;
 mod tool;
 mod usage;
 
 pub use limits::{AccountLimits, LimitCut, LimitWindow};
-pub use permission::{PermissionDetails, ToolServer};
 pub use subagent::{AgentFacts, SubagentCard, ToolMeta};
 pub use tool::{
     CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, TodoItem, TodoListCard, TodoStatus,
@@ -22,9 +20,6 @@ pub enum HarnessEvent {
     Chunk {
         message_id: Option<String>,
         text: String,
-        /// How much the agent said in the turn, in bytes, up to the end of this text. The turn
-        /// counts it; a harness leaves 0.
-        said: u64,
     },
     ToolCall {
         id: String,

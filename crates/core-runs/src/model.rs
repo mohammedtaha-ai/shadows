@@ -5,7 +5,6 @@ use core_operations::OperationId;
 use core_plans::{TaskParent, WorkflowId};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
-use core_workspaces::{Mode, SetFor, WorkOwner, WorkspaceId};
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
@@ -15,6 +14,8 @@ pub enum Chooser {
     Person,
     Planner,
     External,
+    /// Nobody chose for this task: the default for executors, which is never stored with it.
+    Default,
 }
 
 impl Chooser {
@@ -23,6 +24,7 @@ impl Chooser {
             Self::Person => "person",
             Self::Planner => "planner",
             Self::External => "external",
+            Self::Default => "default",
         }
     }
 }
@@ -91,8 +93,6 @@ pub struct AgentReplyNotice {
     pub message: String,
     pub reply: Option<String>,
     pub reason: Option<String>,
-    /// The person's own Stop left it without a reply: `reason` is then no fault.
-    pub stopped: bool,
 }
 
 /// The executor's account, kept apart from Shadows' own confirmation.
@@ -129,11 +129,8 @@ pub struct ReportedCheck {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum AttemptOrigin {
-    /// A Start, or the person's own words on a finished work, which `addition` then holds.
     Start,
-    /// The Planner's addition.
     Planner,
-    /// Shadows, over checks that did not pass.
     Checks,
 }
 
@@ -149,25 +146,6 @@ pub enum CheckOutcome {
     NotRun,
 }
 
-impl CheckOutcome {
-    /// The outcome a row stores; none while the check has not finished.
-    pub(crate) fn read(stored: Option<String>) -> Result<Option<Self>, serde_json::Error> {
-        stored
-            .map(|text| serde_json::from_value(serde_json::Value::String(text)))
-            .transpose()
-    }
-}
-
-/// Where the project stood while a check of an attempt ran, against the commit it reported.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum CheckedCommit {
-    /// At the reported commit, from the check's start to its end.
-    Same,
-    /// At another commit, or HEAD moved while the check ran.
-    Another,
-}
-
 /// What the executor reported alongside what Shadows independently observed.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct CheckResult {
@@ -181,31 +159,14 @@ pub struct CheckResult {
     pub reported: Option<ReportedOutcome>,
     pub reported_note: Option<String>,
     pub outcome: Option<CheckOutcome>,
-    /// The check judged nothing: its command ended well and ran no test, did not show that the
-    /// tests the plan names ran, or passed without the work as well (`witness`); or it is the
-    /// `contract` check and could not run. Null until it finishes, and for a command recorded
-    /// before Shadows looked.
-    #[schema(required)]
-    pub proved_nothing: Option<bool>,
     pub matches: Option<bool>,
     pub exit_code: Option<i32>,
     pub head_before: Option<String>,
     pub head_after: Option<String>,
-    /// Null until the check finishes, and in a recheck, which asks about the project as it is.
-    #[schema(required)]
-    pub checked_commit: Option<CheckedCommit>,
     pub output: Option<String>,
     pub truncated: bool,
     pub started_at: Option<String>,
     pub finished_at: Option<String>,
-    /// What the result stood on. Null until the check finishes, for one that did not begin, for
-    /// the `contract` check, and for one recorded before Shadows kept it.
-    #[schema(required)]
-    pub basis: Option<crate::Basis>,
-    /// What it says without the work. Null for one that did not pass, for the `contract` check,
-    /// for a recheck, and for one recorded before Shadows tried.
-    #[schema(required)]
-    pub witness: Option<crate::Witness>,
 }
 
 impl AttemptId {
@@ -277,14 +238,6 @@ pub struct Attempt {
     /// with its accepted commit.
     #[schema(required)]
     pub report: Option<String>,
-    /// What the executor said it did not verify; empty when it named nothing, null with no
-    /// report and for a report accepted before it was asked.
-    #[schema(required)]
-    pub not_verified: Option<Vec<String>>,
-    /// The commits since the start beside the reported one; null with no report and for a
-    /// report accepted before Shadows read them.
-    #[schema(required)]
-    pub range: Option<AttemptRange>,
     /// The Planner's addition this attempt carried on with, in the session of
     /// the attempt before it; null for an attempt Start began.
     #[schema(required)]
@@ -300,66 +253,6 @@ pub struct Attempt {
     /// They stay listed after a later attempt got them back.
     #[schema(required)]
     pub saved: Option<SavedWork>,
-    /// The folder of its own it works in; null when it works in the project's folder.
-    #[schema(required)]
-    pub workspace_id: Option<WorkspaceId>,
-    /// The mode it started in, which no later setting changes.
-    pub mode: Mode,
-    /// What that mode was set for; null for an attempt from before there were modes.
-    #[schema(required)]
-    pub mode_from: Option<SetFor>,
-    /// The files inside the task's writes that held uncommitted work of the person when it
-    /// started, which it does not see. Always empty in the project's folder.
-    pub unseen: Vec<String>,
-    /// The files its own tool calls wrote outside the folder it worked in, as whole paths. What a
-    /// command wrote is not known, so an empty list does not say that nothing was written there.
-    pub wrote_outside: Vec<String>,
-}
-
-impl Attempt {
-    /// Whose work its workspace holds: its task's, whichever attempt works in it.
-    pub fn owner(&self) -> WorkOwner {
-        WorkOwner::Task {
-            workflow_id: self.workflow_id.to_string(),
-            version: self.version,
-            task: self.task,
-        }
-    }
-}
-
-/// What the commits after an attempt's start hold, up to the one it reported. An attempt Shadows
-/// sent back over its checks counts from the start of the work it was sent back to.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-pub struct AttemptRange {
-    /// The commit the count begins after; null on a branch that had no commit then.
-    #[schema(required)]
-    pub start: Option<String>,
-    /// False when the repository no longer holds the start: only the reported commit was read.
-    pub whole: bool,
-    /// The commits beside the reported one that no attempt at another task reported, oldest
-    /// first: this task's own earlier ones, or the person's. At most 20, then `more_commits`.
-    pub commits: Vec<RangeCommit>,
-    pub more_commits: u32,
-    /// The tests that stood before the work and that it changed or deleted. New ones are left
-    /// out.
-    pub changed_tests: Vec<ChangedTest>,
-}
-
-/// A commit of an `AttemptRange`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-pub struct RangeCommit {
-    pub commit: String,
-    /// The paths it changes outside the task's writes, or outside the person's permission the
-    /// attempt had, from the repository's top, at most 20, then `more_outside`.
-    pub outside: Vec<String>,
-    pub more_outside: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-pub struct ChangedTest {
-    pub path: String,
-    /// `modified` or `deleted`.
-    pub change: FileChange,
 }
 
 /// What an ended attempt left uncommitted, and what became of it.
@@ -367,24 +260,11 @@ pub struct ChangedTest {
 pub struct SavedWork {
     pub files: Vec<SavedFile>,
     pub saved_at: String,
-    /// When a later attempt, or the person, got the files back.
+    /// When a later attempt got the files back.
     #[schema(required)]
     pub restored_at: Option<String>,
     /// The person started a later attempt without them.
     pub skipped: bool,
-}
-
-/// Files of a task that lie outside the project's folder: an attempt changed them there and
-/// ended without a commit. What the person had written in the same files lies with them.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct SetAside {
-    /// The attempt that left them, whose files `put-back` puts back.
-    pub attempt_id: AttemptId,
-    pub number: u32,
-    pub files: Vec<String>,
-    pub saved_at: String,
-    /// Those that cannot go back as things stand; while there is one, none does.
-    pub clash: Vec<SavedClash>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
@@ -407,9 +287,6 @@ pub enum SavedState {
     Failed,
     /// Not copied: it is still in the folder.
     Left,
-    /// Changed inside the attempt's writes, and no tool call of the attempt names it, so it may
-    /// be the person's: not copied, and left as it is.
-    Unproven,
 }
 
 /// A saved file that cannot be put back as things stand, and why.
@@ -518,6 +395,8 @@ pub enum RecheckBegan {
         version: i64,
         task: u32,
     },
+    /// The plan's branch took in the newest commits of the branch it came from.
+    Branch,
     /// The person asked.
     Person,
     /// A Planner asked from this thread.
@@ -528,8 +407,6 @@ pub enum RecheckBegan {
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct RecheckCounts {
     pub passed: u32,
-    /// Ended well and ran no test; not counted in `passed`.
-    pub proved_nothing: u32,
     pub failed: u32,
     pub timed_out: u32,
     pub inconclusive: u32,
@@ -562,9 +439,6 @@ pub struct RecheckRow {
     /// None until the row finishes.
     #[schema(required)]
     pub outcome: Option<CheckOutcome>,
-    /// As in `CheckResult`.
-    #[schema(required)]
-    pub proved_nothing: Option<bool>,
     #[schema(required)]
     pub started_at: Option<String>,
     #[schema(required)]
@@ -614,16 +488,6 @@ pub struct TaskRun {
     pub done_at: Option<String>,
     #[schema(required)]
     pub done_reason: Option<String>,
-    /// Who marked it done; null while it is not.
-    #[schema(required)]
-    pub done_by: Option<DoneBy>,
-    /// What its done mark stands over; null while it is not done.
-    #[schema(required)]
-    pub stands_over: Option<StandsOver>,
-    /// It is marked done, and a check of it did not pass when the project was last rechecked.
-    /// The mark stays: the Planner or the person decides. A later recheck that passes clears
-    /// it, and so does marking the task again.
-    pub no_longer_holds: bool,
     #[schema(required)]
     pub latest: Option<Attempt>,
     /// In link order.
@@ -642,113 +506,11 @@ pub struct TaskRun {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false)]
     pub closing: Option<ClosingRun>,
-    /// Its files that lie outside the project's folder, whether or not it is done.
-    #[schema(required)]
-    pub set_aside: Option<SetAside>,
-}
-
-/// Who marked a task done.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum DoneBy {
-    Person,
-    Planner,
-    /// An external agent, over its project grant.
-    External,
-    /// Shadows closed a divided task once its parts were done.
-    Shadows,
-    /// An earlier version's mark, on a task this version left unchanged.
-    Carried,
-    /// Marked before Shadows kept who did.
-    Unknown,
-}
-
-impl DoneBy {
-    /// The word a mark stores, which is the one it serves.
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Person => "person",
-            Self::Planner => "planner",
-            Self::External => "external",
-            Self::Shadows => "shadows",
-            Self::Carried => "carried",
-            Self::Unknown => "unknown",
-        }
-    }
-}
-
-impl From<Chooser> for DoneBy {
-    fn from(chooser: Chooser) -> Self {
-        match chooser {
-            Chooser::Person => Self::Person,
-            Chooser::Planner => Self::Planner,
-            Chooser::External => Self::External,
-        }
-    }
-}
-
-/// What stood under a done mark when it was made. A mark made before Shadows had finished its
-/// checks reads what they came to once they end.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum StandsOver {
-    /// Every check passed.
-    Passed,
-    /// Some checks passed and the others proved nothing.
-    PartlyProved,
-    /// No check failed and none proved anything.
-    ProvedNothing,
-    /// A check did not pass.
-    NotPassed,
-    /// Shadows had not finished its checks.
-    Unchecked,
-    /// A commit of a task that names no check.
-    NoChecks,
-    /// No commit an attempt reported.
-    NoCommit,
-    /// The parts of a divided task that kept no check of its own.
-    Parts,
-    /// Marked before Shadows kept it.
-    Unknown,
-}
-
-impl StandsOver {
-    /// The word a mark stores, which is the one it serves.
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Passed => "passed",
-            Self::PartlyProved => "partly_proved",
-            Self::ProvedNothing => "proved_nothing",
-            Self::NotPassed => "not_passed",
-            Self::Unchecked => "unchecked",
-            Self::NoChecks => "no_checks",
-            Self::NoCommit => "no_commit",
-            Self::Parts => "parts",
-            Self::Unknown => "unknown",
-        }
-    }
-}
-
-impl From<ConfirmationState> for StandsOver {
-    fn from(state: ConfirmationState) -> Self {
-        match state {
-            ConfirmationState::None => Self::NoChecks,
-            ConfirmationState::Waiting | ConfirmationState::Running => Self::Unchecked,
-            ConfirmationState::Passed => Self::Passed,
-            ConfirmationState::PartlyProved => Self::PartlyProved,
-            ConfirmationState::ProvedNothing => Self::ProvedNothing,
-            ConfirmationState::NotPassed => Self::NotPassed,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct ClosingRun {
-    /// `waiting` until the last part is done. Any end but `not_passed` marks the task done.
+    /// `waiting` until the last part is done; `passed` marks the task done.
     pub state: ConfirmationState,
     pub checks: Vec<ClosingCheck>,
 }
@@ -759,9 +521,6 @@ pub struct ClosingCheck {
     /// Null while it runs.
     #[schema(required)]
     pub outcome: Option<CheckOutcome>,
-    /// As in `CheckResult`.
-    #[schema(required)]
-    pub proved_nothing: Option<bool>,
     #[schema(required)]
     pub exit_code: Option<i32>,
     #[schema(required)]
@@ -778,35 +537,8 @@ pub enum ConfirmationState {
     None,
     Waiting,
     Running,
-    /// Every check passed.
     Passed,
-    /// No check failed: some passed, and the others proved nothing (`proved_nothing` on their
-    /// rows).
-    PartlyProved,
-    /// No check failed and none proved anything.
-    ProvedNothing,
     NotPassed,
-}
-
-impl ConfirmationState {
-    /// What finished checks add up to, each its outcome and whether it proved nothing. A check
-    /// that proved nothing holds no work back, and never reads as passed.
-    pub(crate) fn of(checks: impl IntoIterator<Item = (Option<CheckOutcome>, bool)>) -> Self {
-        let (mut proved, mut nothing) = (false, false);
-        for (outcome, proved_nothing) in checks {
-            match outcome {
-                _ if proved_nothing => nothing = true,
-                Some(CheckOutcome::Passed) => proved = true,
-                _ => return Self::NotPassed,
-            }
-        }
-        match (proved, nothing) {
-            (false, false) => Self::None,
-            (true, false) => Self::Passed,
-            (true, true) => Self::PartlyProved,
-            (false, true) => Self::ProvedNothing,
-        }
-    }
 }
 
 /// What holds a waiting confirmation back.
@@ -839,9 +571,6 @@ pub struct Confirmation {
     pub waiting_for: Option<ConfirmationWait>,
     #[schema(required)]
     pub head: Option<String>,
-    /// Whether every finished check ran at the reported commit; null until all of them end.
-    #[schema(required)]
-    pub checked_commit: Option<CheckedCommit>,
 }
 
 /// An attempt's check rows with the confirmation they add up to.
@@ -887,14 +616,6 @@ pub struct TaskProgress {
     pub done: bool,
     #[schema(required)]
     pub done_at: Option<String>,
-    /// Who marked it done; null while it is not.
-    #[schema(required)]
-    pub done_by: Option<DoneBy>,
-    /// What its done mark stands over; null while it is not done.
-    #[schema(required)]
-    pub stands_over: Option<StandsOver>,
-    /// As in `TaskRun`.
-    pub no_longer_holds: bool,
     #[schema(required)]
     pub state: Option<AttemptState>,
 }
@@ -911,6 +632,19 @@ pub struct DoneMark {
     /// it still needs is in its `closing` checks or left to an executor.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub whole: Option<TaskRun>,
+    /// With `start_next`, each task of `next` as its Start answered.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub started: Vec<StartedTask>,
+}
+
+/// One start asked with a done mark: its attempt, or why it was refused.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct StartedTask {
+    pub task: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attempt_id: Option<AttemptId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
 }
 
 /// One task of a ready group: it never ran, is not done, and Start allows it now.
@@ -930,6 +664,8 @@ pub struct ReadyGroup {
     pub workflow_id: WorkflowId,
     pub version: i64,
     pub tasks: Vec<ReadyTask>,
+    /// Where the plan's work is, or will be, and what stands in its way.
+    pub branch: String,
 }
 
 /// Whether Start may run now, by the same checks as Start, without writing.
@@ -947,31 +683,6 @@ pub struct StartAnswer {
     pub reason: Option<String>,
     /// With `saved_clash`, each saved file that cannot be put back; empty otherwise.
     pub clash: Vec<SavedClash>,
-    /// With `task_busy` and `overlap`, the attempt it waits for; absent otherwise.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub held_by: Option<HeldBy>,
-}
-
-/// The task whose attempt keeps the files it may write, so that a Start waits for it: another
-/// task, of any plan of the project, or the same one.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct HeldBy {
-    pub workflow_id: WorkflowId,
-    pub version: i64,
-    pub task: u32,
-    pub why: HeldWhy,
-}
-
-/// Why an attempt still keeps the files it may write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum HeldWhy {
-    /// Its agent works now.
-    Working,
-    /// Nobody waits for it: it ended or its task is done, and its files are being put in order.
-    Ending,
-    /// It is finished, and its result waits to be judged.
-    Unjudged,
 }
 
 /// A task this one waits on through a `needs` link: a task of the same
@@ -981,8 +692,12 @@ pub struct Need {
     /// A number for a task of this version; `{ plan_id, task }` for another plan's.
     pub task: TaskParent,
     pub title: String,
-    /// Marked done by the person in the version the link reaches.
+    /// Marked done in the version the link reaches, its commits where this task can see them.
     pub done: bool,
+    /// The branch that holds its finished work, when it is done and waits only to be merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub waits_for_merge: Option<String>,
 }
 
 /// One file of an attempt's commit: its line counts, its patch cut at 2,000
@@ -1008,10 +723,6 @@ pub struct AttemptNotice {
     /// Uncommitted files left by a Stop or interruption; unknown when git failed.
     #[serde(default)]
     pub left_files: Option<Vec<String>>,
-    /// The files its work changed so far, all kept in its own folder, where the next attempt
-    /// goes on; left out of a notice of an attempt in the project's folder.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kept_files: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub checks: Vec<CheckResult>,
     pub workflow_id: WorkflowId,
@@ -1025,12 +736,6 @@ pub struct AttemptNotice {
     pub outcome: AttemptState,
     pub commit: Option<String>,
     pub report: Option<String>,
-    /// As in `Attempt`; left out of a notice of an attempt with no report.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub not_verified: Option<Vec<String>>,
-    /// As in `Attempt`; left out of a notice of an attempt with no report.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub range: Option<AttemptRange>,
     pub reason: Option<String>,
     /// The attempt carried the task's third and last addition.
     pub last_addition: bool,
@@ -1138,7 +843,7 @@ pub struct AttemptFile {
 /// The record a task leaves when it stops on the cap: the chain of attempts
 /// from its Start, the commands its executor ran, and the Planner's account
 /// of what stopped the work. The two Planner fields are `null` until it
-/// writes them. No route serves it; `Lesson` is what is read of it.
+/// writes them. No route serves it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TaskLesson {
     pub workflow_id: WorkflowId,
@@ -1147,49 +852,9 @@ pub struct TaskLesson {
     pub title: String,
     pub attempts: Vec<LessonAttempt>,
     pub commands: Vec<LessonCommand>,
-    /// The project's files the attempts' commits changed; empty in a record made before they
-    /// were kept, and when Git did not say.
-    #[serde(default)]
-    pub files: Vec<String>,
     pub stopped_by: Option<String>,
     pub plan_should_have_said: Option<String>,
     pub recorded_at: String,
-}
-
-/// What a stopped task taught its project, as the person reads it and the next draft is told it.
-/// A task stopped in several versions of its plan has one, from the newest stop.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct Lesson {
-    /// Names the lesson when the person corrects or removes it.
-    pub task_id: core_plans::TaskId,
-    pub workflow_id: WorkflowId,
-    pub version: i64,
-    pub plan_title: String,
-    pub task: u32,
-    pub task_title: String,
-    pub recorded_at: String,
-    /// The person's own words, which stand in place of the Planner's two.
-    #[schema(required)]
-    pub corrected: Option<LessonWords>,
-    /// What stopped the work, as the Planner wrote it; null until it does.
-    #[schema(required)]
-    pub stopped_by: Option<String>,
-    #[schema(required)]
-    pub plan_should_have_said: Option<String>,
-    /// What each addition said was missing, oldest first.
-    pub missing: Vec<String>,
-    /// The project's files the task had changed; empty when they are not known.
-    pub files: Vec<String>,
-    /// Those of `files` a commit changed since the record; null when Git did not say.
-    #[schema(required)]
-    pub files_changed: Option<Vec<String>>,
-}
-
-/// The person's words over a lesson, and when they said them.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
-pub struct LessonWords {
-    pub words: String,
-    pub said_at: String,
 }
 
 /// One attempt of the chain, oldest first; `addition` is what was missing.

@@ -1,7 +1,10 @@
 //! Opening an assistant on the agent's provider configuration.
 use super::sessions::{OpenError, Sessions};
 use crate::HarnessError;
+use core_agents::AgentEngine;
+use core_extensions::AddOnRole;
 use core_threads::TurnContext;
+use shadows_agent::assistant::{Launch, LaunchModel};
 use shadows_agent::{connection::SessionSetup, policy, profile::ClaudeProfile};
 use shadows_process::ProcessSpec;
 use std::path::PathBuf;
@@ -20,11 +23,9 @@ impl Sessions {
             append: None,
             allowed_tools: vec![],
             tools: None,
-            // Claude Code writes "don't ask again" into the home's local file, and without it
-            // asks again. That source also brings the CLAUDE.local.md of every folder above.
-            setting_sources: Some(vec!["user".into(), "local".into()]),
-            without_notes: vec!["**/CLAUDE.local.md"],
+            setting_sources: Some(vec!["user".into()]),
             permissions: vec![],
+            denied: vec![],
             plugins: vec![],
             skills: None,
             ..SessionSetup::default()
@@ -83,11 +84,19 @@ impl Sessions {
 
     pub(super) async fn opening(
         &self,
+        thread: &core_threads::ThreadId,
         context: &TurnContext,
         selected: Option<&str>,
+        provider: Option<core_providers::Provider>,
     ) -> Result<Opening, OpenError> {
         if context.harness != policy::AYLUL {
             let cwd = workspace(context).map_err(OpenError::Workspace)?;
+            if let Some(provider) = provider {
+                let model = selected.map(crate::model_name).ok_or_else(|| {
+                    HarnessError::ProfileInvalid(format!("{} offers no model", provider.name))
+                })?;
+                return self.provider_opening(thread, cwd, provider, model).await;
+            }
             let setup = SessionSetup::default();
             return Ok(Opening {
                 acp_spec: (context.harness != policy::CODEX)
@@ -110,13 +119,7 @@ impl Sessions {
             .as_deref()
             .ok_or(HarnessError::AylulNotConfigured)?;
         let agent = self.owners.agents.agent(slug).await?;
-        // Read as a pair, so a save landing during the opening never sends its key to the
-        // address it replaced.
-        let (provider, token) = self
-            .owners
-            .providers
-            .provider_with_key(&agent.provider)
-            .await?;
+        let provider = self.owners.providers.provider(&agent.provider).await?;
         let home = self.owners.agents.home(slug)?;
         let models: Vec<_> = provider.models.iter().map(|m| m.id.clone()).collect();
         let model = selected
@@ -142,7 +145,11 @@ impl Sessions {
             .as_ref()
             .ok_or(HarnessError::SecretsUnavailable)?;
         let stored = secrets.resolve_env(slug).await?;
-        let token = token.ok_or_else(|| HarnessError::AylulKeyMissing(provider.slug.clone()))?;
+        let token = secrets
+            .resolve_provider_key(&provider.slug)
+            .await?
+            .ok_or_else(|| HarnessError::AylulKeyMissing(provider.slug.clone()))?;
+        let engine = agent.engine;
         let aylul_usage = Some(super::AylulUsageSnapshot {
             agent_slug: slug.into(),
             provider_slug: provider.slug.clone(),
@@ -150,6 +157,49 @@ impl Sessions {
             label: provider.label.clone(),
             preset: provider.preset.clone(),
         });
+        if engine == AgentEngine::Shadows {
+            let mut setup = SessionSetup {
+                mcp,
+                ..SessionSetup::default()
+            };
+            let ours = (self.setups)
+                .assistant_server(thread, &context.project_id)
+                .await?;
+            setup.mcp.extend(ours);
+            // The provider is asked through the daemon, which alone holds the key.
+            let launch = Launch {
+                base_url: self.relay_address()?,
+                pass: self.passes.issue(thread, &provider.slug),
+                home: home.clone(),
+                models: provider
+                    .models
+                    .iter()
+                    .map(|model| LaunchModel {
+                        id: model.id.clone(),
+                        window: model.context_window,
+                    })
+                    .collect(),
+                model: model.to_owned(),
+                anthropic: provider.is_anthropic(),
+            };
+            let spec = self.config.assistant.process_spec(&home, &launch, &stored);
+            // A conversation this engine does not hold (another engine had it, or its first
+            // turn was cut) goes on from its latest messages.
+            let held = (context.harness_session_id.as_ref())
+                .is_some_and(|session| shadows_agent::assistant::holds(&home, session));
+            if !held {
+                setup.append = self.said_before(thread).await?;
+            }
+            self.person_and_add_ons(&mut setup, context, &home).await?;
+            return Ok(Opening {
+                cwd: home,
+                setup,
+                acp_spec: Some(spec),
+                aylul_usage,
+                aylul_models: Some((models, agent.default_model)),
+                window: Some(window),
+            });
+        }
         let mut env = vec![("ANTHROPIC_BASE_URL".into(), provider.base_url)];
         for name in [
             "ANTHROPIC_MODEL",
@@ -159,13 +209,7 @@ impl Sessions {
         ] {
             env.push((name.into(), agent.default_model.clone()));
         }
-        env.push(("CLAUDE_CODE_MAX_CONTEXT_TOKENS".into(), window.to_string()));
-        if window >= 100_000 {
-            env.push((
-                "CLAUDE_CODE_AUTO_COMPACT_WINDOW".into(),
-                window.min(1_000_000).to_string(),
-            ));
-        }
+        env.extend(window_env(window));
         let profile = ClaudeProfile::new(slug.into(), home.clone(), env);
         let spec = self
             .adapter
@@ -173,8 +217,7 @@ impl Sessions {
             .map_err(|_| HarnessError::AylulKeyMissing(provider.slug))?;
         let mut setup = Self::aylul_setup();
         setup.mcp = mcp;
-        self.tell_opening(&mut setup, &context.project_id, &home)
-            .await?;
+        self.person_and_add_ons(&mut setup, context, &home).await?;
         Ok(Opening {
             cwd: home,
             setup,
@@ -184,6 +227,44 @@ impl Sessions {
             window: Some(window),
         })
     }
+}
+
+impl Sessions {
+    /// What both engines are told of the person, and the add-ons they switched on.
+    async fn person_and_add_ons(
+        &self,
+        setup: &mut SessionSetup,
+        context: &TurnContext,
+        home: &std::path::Path,
+    ) -> Result<(), OpenError> {
+        let person = self.owners.person.person().await?;
+        if let Some(name) = person.aylul_calls_me.or(person.name) {
+            let quoted = serde_json::to_string(&name)
+                .map_err(|_| HarnessError::ProfileInvalid("invalid person name".into()))?;
+            let append = setup.append.get_or_insert_default();
+            if !append.is_empty() {
+                append.push_str("\n\n");
+            }
+            append.push_str(&format!("Call the person {quoted}."));
+        }
+        self.setups
+            .add_ons
+            .join(setup, &context.project_id, AddOnRole::Aylul, home)
+            .await;
+        Ok(())
+    }
+}
+
+/// How much the CLI may hold of a model it does not know.
+pub(super) fn window_env(window: u32) -> Vec<(String, String)> {
+    let mut env = vec![("CLAUDE_CODE_MAX_CONTEXT_TOKENS".into(), window.to_string())];
+    if window >= 100_000 {
+        env.push((
+            "CLAUDE_CODE_AUTO_COMPACT_WINDOW".into(),
+            window.min(1_000_000).to_string(),
+        ));
+    }
+    env
 }
 
 impl super::Harness {
@@ -200,22 +281,17 @@ impl super::Harness {
     }
 }
 
-/// Resolve the folder at opening, so a moved or deleted one fails instead of
-/// running in the daemon's own working directory, or in the project's in place
-/// of the thread's own.
-pub(super) fn workspace(context: &TurnContext) -> Result<PathBuf, String> {
-    let Some(dir) = &context.folder else {
+/// Resolve the project's directory at opening, so a moved or deleted directory
+/// fails instead of running in the daemon's own working directory.
+fn workspace(context: &TurnContext) -> Result<PathBuf, String> {
+    let Some(dir) = &context.project_directory else {
         return Err(
             "the project has no directory: it was created before projects owned one".into(),
         );
     };
     if !dir.is_dir() {
-        let whose = match context.apart {
-            true => "this conversation's folder",
-            false => "the project directory",
-        };
         return Err(format!(
-            "{whose} is missing or no longer a directory: {}",
+            "the project directory is missing or no longer a directory: {}",
             dir.display()
         ));
     }

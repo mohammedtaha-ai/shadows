@@ -29,12 +29,13 @@ core-agents = { path = "../core-agents" }
 codebase = { path = "../codebase" }
 code-record = { path = "../code-record" }
 project-environment = { path = "../project-environment" }
+core-intake = { path = "../core-intake" }
+project-intake = { path = "../project-intake" }
 project-state = { path = "../project-state" }
 core-standards = { path = "../core-standards" }
 core-instructions = { path = "../core-instructions" }
 core-person = { path = "../core-person" }
 core-usage = { path = "../core-usage" }
-core-workspaces = { path = "../core-workspaces" }
 core-projects = { path = "../core-projects" }
 core-db = { path = "../core-db" }
 core-runtime = { path = "../core-runtime" }
@@ -67,7 +68,6 @@ test-support = ["core-extensions/test-support", "core-events/test-support", "cor
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-dunce = { workspace = true }
 ignore = { workspace = true }
 notify = { workspace = true }
 sha2 = { workspace = true }
