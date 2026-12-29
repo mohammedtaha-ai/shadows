@@ -132,7 +132,7 @@ pub use core_providers::{
 pub use core_runtime::{RuntimeInstanceId, StopKind};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};
 pub use core_speech::{
-    LiveBriefing, LiveCall, LiveVoice, MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice,
+    LiveBriefing, LiveCall, LiveCut, LiveVoice, MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice,
     SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId, SpeechProviderInput,
     SpeechService, SpeechTest,
 };

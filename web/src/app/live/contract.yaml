@@ -8,3 +8,4 @@ rules:
   - Each utterance is kept as text in its conversation when it is complete, in the order they began; the sound is kept nowhere.
   - The character on the card is drawn by the desktop's renderer (apps/desktop/src/features/companion), with the voice's own loudness on her mouth.
   - On the desktop the character's window starts, mutes and ends the call; it is told of it ten times a second and holds none of it.
+  - When its key's limit cuts a call off, Core opens a new one with the next key in the same conversation. The microphone, the words and the agent's work go on; what the voice had not told to its end is given to the new call as news.

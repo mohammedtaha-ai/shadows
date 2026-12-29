@@ -1,4 +1,6 @@
 //! SQL for the saved speech settings and the person's choice.
+mod live_keys;
+
 use super::{
     SpeechChoice, SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId,
     SpeechProviderInput,

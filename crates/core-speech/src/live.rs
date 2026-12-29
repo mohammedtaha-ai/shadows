@@ -2,13 +2,14 @@
 //! provider's own fast model; the thinking stays with the agent, which the voice asks through
 //! tools the client answers. Core opens the call with the key and gives the client a pass for
 //! that one call; the sound goes between the client and the provider.
-use super::remote::{client, json, unexpected, unreachable_provider};
-use super::{SpeechError, SpeechTest};
+use super::live_keys::{LiveKey, Trouble, blames_key, limit_ends};
+use super::remote::{client, json};
+use serde_json::Value;
+use time::{Duration, OffsetDateTime};
 
-const LABEL: &str = "Gemini";
+pub(super) const LABEL: &str = "Gemini";
 const MODEL: &str = "gemini-live-1";
 const BASE: &str = "https://generativelanguage.googleapis.com/v1beta";
-const SOCKET: &str = "wss://generativelanguage.googleapis.com/v1beta/interactions/live";
 /// How long a pass can open or reopen its call.
 const PASS_HOURS: i64 = 3;
 const MAX_ANSWER_BYTES: usize = 256 * 1024;
@@ -38,8 +39,10 @@ pub struct LiveVoice {
     pub label: String,
     pub voice: String,
     pub voices: Vec<LiveVoiceOption>,
-    /// Without its key no call can open.
+    /// Without a key no call can open.
     pub key_set: bool,
+    /// The person's keys, in the order they are tried.
+    pub keys: Vec<LiveKey>,
 }
 
 /// A call that was opened for one client.
@@ -51,6 +54,8 @@ pub struct LiveCall {
     pub socket: String,
     /// Who the person is talking to.
     pub agent: String,
+    /// The id of the key that opened it, to name when the key's limit cuts the call.
+    pub key: String,
 }
 
 /// What the voice is told before the person speaks.
@@ -60,15 +65,21 @@ pub struct LiveBriefing {
     /// The conversation so far, one line for each message.
     pub said: Vec<String>,
     /// Questions the person has not answered yet, as JSON the voice can answer from.
-    pub open_questions: Vec<serde_json::Value>,
+    pub open_questions: Vec<Value>,
+    /// The call goes on from one that was cut off a moment ago.
+    pub goes_on: bool,
 }
 
-pub(super) fn voice(saved: Option<String>, key_set: bool) -> LiveVoice {
+pub(super) fn chosen(saved: Option<String>) -> String {
+    saved
+        .filter(|voice| known(voice))
+        .unwrap_or_else(|| DEFAULT_VOICE.into())
+}
+
+pub(super) fn voice(saved: Option<String>, key_set: bool, keys: Vec<LiveKey>) -> LiveVoice {
     LiveVoice {
         label: LABEL.into(),
-        voice: saved
-            .filter(|voice| known(voice))
-            .unwrap_or_else(|| DEFAULT_VOICE.into()),
+        voice: chosen(saved),
         voices: VOICES
             .iter()
             .map(|(id, description)| LiveVoiceOption {
@@ -77,6 +88,7 @@ pub(super) fn voice(saved: Option<String>, key_set: bool) -> LiveVoice {
             })
             .collect(),
         key_set,
+        keys,
     }
 }
 
@@ -99,6 +111,12 @@ fn instructions(briefing: &LiveBriefing) -> String {
     if !briefing.open_questions.is_empty() {
         text.push_str("\n\nThese questions of yours still wait for the person's choice:\n");
         text.push_str(&serde_json::Value::from(briefing.open_questions.clone()).to_string());
+    }
+    if briefing.goes_on {
+        text.push_str(
+            "\n\nThis call goes on from one that was cut off a moment ago; for the person it is \
+             the same call. Do not greet them or start over: go on from the last words above.\n",
+        );
     }
     text
 }
@@ -146,73 +164,75 @@ fn tools() -> serde_json::Value {
     ])
 }
 
+/// Where the provider is. Only a test build can be pointed at a stand-in.
+pub(super) fn base() -> String {
+    #[cfg(feature = "test-support")]
+    if let Ok(base) = std::env::var("SHADOWS_TEST_GEMINI") {
+        return base;
+    }
+    BASE.into()
+}
+
 pub(super) struct LiveEndpoint {
     base: String,
     key: String,
 }
 
 impl LiveEndpoint {
-    pub(super) fn new(key: String) -> Self {
-        Self {
-            base: BASE.into(),
-            key,
-        }
+    pub(super) fn new(base: String, key: String) -> Self {
+        Self { base, key }
     }
 
-    async fn send(
-        &self,
-        request: reqwest::RequestBuilder,
-    ) -> Result<serde_json::Value, SpeechError> {
-        let mut key = reqwest::header::HeaderValue::from_str(&self.key).map_err(|_| {
-            SpeechError::Invalid("The key holds characters a header cannot.".into())
-        })?;
+    async fn send(&self, request: reqwest::RequestBuilder) -> Result<Value, Trouble> {
+        // A value no header can carry is no key of the provider's.
+        let mut key =
+            reqwest::header::HeaderValue::from_str(&self.key).map_err(|_| Trouble::Refused)?;
         key.set_sensitive(true);
         let response = request
             .header("x-goog-api-key", key)
             .send()
             .await
-            .map_err(|_| unreachable_provider())?;
+            .map_err(|_| Trouble::Unreachable)?;
         let status = response.status().as_u16();
         if response.status().is_success() {
-            return json(response, MAX_ANSWER_BYTES).await;
+            return json(response, MAX_ANSWER_BYTES)
+                .await
+                .map_err(|_| Trouble::Unexpected);
         }
-        Err(SpeechError::Provider(match status {
-            401 | 403 => format!("{LABEL} refused the key."),
-            // Google answers a mistyped key this way too.
-            400 => format!("{LABEL} did not accept this. Check the key in Settings, under Voice."),
-            429 => format!(
-                "{LABEL} says the limit of calls is reached. The free plan has a small one for \
-                 each day; try again later."
-            ),
-            _ => format!("{LABEL} answered with error {status}."),
-        }))
-    }
-
-    /// Reads the model's own card: it proves the key and spends no call.
-    pub(super) async fn test(&self) -> Result<SpeechTest, SpeechError> {
-        let request = client(10)?.get(format!("{}/models/{MODEL}", self.base));
-        Ok(match self.send(request).await {
-            Ok(_) => SpeechTest {
-                ok: true,
-                message: format!("{LABEL} answers."),
-            },
-            Err(error) => SpeechTest {
-                ok: false,
-                message: error.to_string(),
-            },
+        let retry_after = (response.headers().get(reqwest::header::RETRY_AFTER))
+            .and_then(|value| value.to_str().ok()?.parse::<u32>().ok());
+        let answer = json(response, MAX_ANSWER_BYTES).await.unwrap_or_default();
+        let error = &answer["error"];
+        Err(match status {
+            401 | 403 => Trouble::Refused,
+            400 if blames_key(error) => Trouble::Refused,
+            429 => {
+                let now = OffsetDateTime::now_utc();
+                let after = || Some(now + Duration::seconds(retry_after?.into()));
+                Trouble::Limit(limit_ends(error, now).or_else(after))
+            }
+            500.. => Trouble::Failing(status),
+            _ => Trouble::Rejected(status),
         })
     }
 
+    /// Reads the model's own card: it proves the key and spends no call.
+    pub(super) async fn test(&self) -> Result<(), Trouble> {
+        let request = http(10)?.get(format!("{}/models/{MODEL}", self.base));
+        self.send(request).await.map(drop)
+    }
+
+    /// The new call's id and its socket's address.
     pub(super) async fn open(
         &self,
         voice: &str,
-        briefing: LiveBriefing,
-    ) -> Result<LiveCall, SpeechError> {
+        briefing: &LiveBriefing,
+    ) -> Result<(String, String), Trouble> {
         let body = serde_json::json!({
             "model": MODEL,
             // The provider keeps no copy of the call once it ends.
             "store": false,
-            "system_instruction": instructions(&briefing),
+            "system_instruction": instructions(briefing),
             "tools": tools(),
             "generation_config": {
                 // Below this the voice makes up progress while a tool runs.
@@ -222,19 +242,18 @@ impl LiveEndpoint {
         });
         let opened = self
             .send(
-                client(20)?
+                http(20)?
                     .post(format!("{}/interactions", self.base))
                     .json(&body),
             )
             .await?;
         let id = (opened["id"].as_str())
             .filter(|id| !id.is_empty() && id.chars().all(plain))
-            .ok_or_else(unexpected)?
-            .to_owned();
-        let until = time::OffsetDateTime::now_utc() + time::Duration::hours(PASS_HOURS);
+            .ok_or(Trouble::Unexpected)?;
+        let until = OffsetDateTime::now_utc() + Duration::hours(PASS_HOURS);
         let pass = self
             .send(
-                client(20)?
+                http(20)?
                     .post(format!("{}/interactions/{id}/auth_tokens", self.base))
                     .json(
                         &serde_json::json!({ "expire_time": core_db::Storage::format_time(until) }),
@@ -243,13 +262,18 @@ impl LiveEndpoint {
             .await?;
         let pass = (pass["auth_token"].as_str())
             .filter(|pass| !pass.is_empty() && pass.chars().all(|c| plain(c) || c == '/'))
-            .ok_or_else(unexpected)?;
-        Ok(LiveCall {
-            socket: format!("{SOCKET}?auth_token={pass}"),
-            id,
-            agent: briefing.agent,
-        })
+            .ok_or(Trouble::Unexpected)?;
+        // https becomes wss, and a stand-in's http becomes ws.
+        let socket = self.base.replacen("http", "ws", 1);
+        Ok((
+            id.to_owned(),
+            format!("{socket}/interactions/live?auth_token={pass}"),
+        ))
     }
+}
+
+fn http(seconds: u64) -> Result<reqwest::Client, Trouble> {
+    client(seconds).map_err(|_| Trouble::Unreachable)
 }
 
 /// What an id or a pass is made of, so neither can change the address it is put in.

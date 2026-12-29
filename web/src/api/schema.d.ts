@@ -2755,7 +2755,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/speech/live/key": {
+    "/api/speech/live/key-order": {
         parameters: {
             query?: never;
             header?: never;
@@ -2763,15 +2763,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["set_live_key"];
+        put: operations["order_live_keys"];
         post?: never;
-        delete: operations["remove_live_key"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/speech/live/test": {
+    "/api/speech/live/keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -2780,7 +2780,40 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["test_live"];
+        post: operations["add_live_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/live/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change_live_key"];
+        post?: never;
+        delete: operations["remove_live_key"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/live/keys/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spends no call. What it finds is kept as the key's state. */
+        post: operations["test_live_key"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6337,6 +6370,8 @@ export interface components {
             /** @description Who the person is talking to. */
             agent: string;
             id: string;
+            /** @description The id of the key that opened it, to name when the key's limit cuts the call. */
+            key: string;
             /**
              * @description The socket's address with the pass in it: it opens this one call and nothing else, and
              *     ends by itself.
@@ -6344,12 +6379,51 @@ export interface components {
             socket: string;
         };
         LiveCallRequest: {
+            cut?: null | components["schemas"]["LiveCut"];
             thread_id: components["schemas"]["ThreadId"];
         };
+        /** @description A call that was cut off because its key reached a limit, for the one that goes on with it. */
+        LiveCut: {
+            /** @description The provider's error as the client got it. Only the limit's end is read from it. */
+            error?: unknown;
+            /** @description The key that call was opened with. */
+            key: string;
+            /** @description The keys this interruption has used up before it; none is tried twice. */
+            tried?: string[];
+        };
+        /** @description One of the keys, without its value. */
+        LiveKey: {
+            id: string;
+            /** @description When its limit ends, if the provider said so. */
+            limited_until?: string | null;
+            /** @description The person's own name for it. */
+            name: string;
+            state: components["schemas"]["LiveKeyState"];
+        };
+        LiveKeyChange: {
+            command_id: string;
+            name: string;
+            /** @description Replaces the key; without it only the name changes. */
+            value?: string | null;
+        };
+        LiveKeyNew: {
+            command_id: string;
+            name: string;
+            value: string;
+        };
+        LiveKeyOrder: {
+            command_id: string;
+            /** @description Every key's id once, the first to be tried first. */
+            ids: string[];
+        };
+        /** @enum {string} */
+        LiveKeyState: "untried" | "works" | "limited" | "refused";
         /** @description Who speaks in a live call. */
         LiveVoice: {
-            /** @description Without its key no call can open. */
+            /** @description Without a key no call can open. */
             key_set: boolean;
+            /** @description The person's keys, in the order they are tried. */
+            keys: components["schemas"]["LiveKey"][];
             /** @description The provider's name. */
             label: string;
             voice: string;
@@ -20530,7 +20604,7 @@ export interface operations {
             };
         };
     };
-    set_live_key: {
+    order_live_keys: {
         parameters: {
             query?: never;
             header?: never;
@@ -20539,7 +20613,72 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SpeechKey"];
+                "application/json": components["schemas"]["LiveKeyOrder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Speech"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_live_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveKeyNew"];
             };
         };
         responses: {
@@ -20594,22 +20733,44 @@ export interface operations {
             };
         };
     };
-    remove_live_key: {
+    change_live_key: {
         parameters: {
-            query: {
-                command_id: string;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveKeyChange"];
+            };
+        };
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Speech"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             409: {
                 headers: {
@@ -20646,21 +20807,31 @@ export interface operations {
             };
         };
     };
-    test_live: {
+    remove_live_key: {
         parameters: {
-            query?: never;
+            query: {
+                command_id: string;
+            };
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpeechTest"];
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             409: {
@@ -20679,7 +20850,60 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_live_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechTest"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -16,6 +16,9 @@ export interface LineEvents {
   said: (id: string) => void
   /** The voice asks the client to do something; answer it with `answer`. */
   asks: (callId: string, tool: string, input: Record<string, unknown>) => void
+  /** The limit of the call's key cut it off, with the provider's `error`: it goes on only as a
+   * new call. */
+  limit: (error: object) => void
   /** The call is over. `problem` says why when nobody ended it. */
   ended: (problem: string | null) => void
 }
@@ -30,7 +33,7 @@ interface Frame {
   call_id?: string
   name?: string
   arguments?: Record<string, unknown>
-  error?: { code?: string; message?: string }
+  error?: { code?: string | number; message?: string }
 }
 
 /** The waits before the call is joined again; after the last it is given up. */
@@ -38,7 +41,11 @@ const WAITS = [300, 1_000, 2_000, 4_000, 8_000, 15_000]
 /** A connection counts as good again only after this long, so one that is accepted and closed
  * at once is not joined for ever. */
 const STABLE_MS = 10_000
-const LIMITS = new Set(['rate_limit_exceeded', 'quota_exceeded', 'too_many_requests', 'resource_exhausted'])
+const LIMITS = new Set(['rate_limit_exceeded', 'quota_exceeded', 'too_many_requests', 'resource_exhausted', '429'])
+/** Frames that do not show that the call goes on. */
+const CLOSING = new Set(['error', 'interaction.completed', 'interaction.cancelled'])
+/** The limits in the words a socket is closed with. */
+const LIMIT_WORDS = /quota|rate limit|resource.exhausted/i
 
 export class Line {
   private readonly address: string
@@ -49,6 +56,7 @@ export class Line {
   private over = false
   private tries = 0
   private problem: string | null = null
+  private limit: object | null = null
   private retry: ReturnType<typeof setTimeout> | undefined
   private stable: ReturnType<typeof setTimeout> | undefined
   /** Answers and news written while the call was being joined again. */
@@ -81,10 +89,12 @@ export class Line {
       const text = typeof event.data === 'string' ? event.data : new TextDecoder().decode(event.data)
       if (socket === this.socket && !this.over) this.read(JSON.parse(text) as Frame)
     }
-    socket.onclose = () => {
+    socket.onclose = ({ reason }) => {
       if (socket !== this.socket || this.over) return
       this.open = false
       clearTimeout(this.stable)
+      if (LIMIT_WORDS.test(reason)) this.limit ??= { message: reason }
+      if (this.limit !== null) return this.finish(null)
       if (this.problem !== null || this.tries >= WAITS.length) {
         return this.finish(this.problem ?? tr('live.cutOff'))
       }
@@ -96,7 +106,7 @@ export class Line {
 
   private read(frame: Frame) {
     // An error the call went on after is not why a later call ends.
-    if (frame.event_type !== 'error') this.problem = null
+    if (!CLOSING.has(frame.event_type ?? '')) this.problem = this.limit = null
     switch (frame.event_type) {
       case 'interaction.connected':
         this.open = true
@@ -122,16 +132,15 @@ export class Line {
         return this.on.asks(frame.call_id ?? '', frame.name ?? '', frame.arguments ?? {})
       case 'interaction.completed':
       case 'interaction.cancelled':
-        return this.finish(null)
+        return this.finish(this.problem)
       case 'error':
         // The provider moves the call: the socket closes next and the call is joined again.
         if (frame.error?.code === 'requires_reconnection') {
-          this.problem = null
+          this.problem = this.limit = null
           return
         }
-        this.problem = LIMITS.has(frame.error?.code ?? '')
-          ? tr('live.limitReached')
-          : tr('live.endedBy', { reason: frame.error?.message ?? tr('live.noReason') })
+        if (LIMITS.has(String(frame.error?.code).toLowerCase())) this.limit = frame.error!
+        else this.problem = tr('live.endedBy', { reason: frame.error?.message ?? tr('live.noReason') })
         return
       default:
     }
@@ -159,6 +168,7 @@ export class Line {
   }
 
   hangUp() {
+    this.limit = null
     this.send({ event_type: 'interaction.complete' }, false)
     this.finish(null)
   }
@@ -170,6 +180,7 @@ export class Line {
     clearTimeout(this.stable)
     window.removeEventListener('online', this.atOnce)
     this.socket?.close()
-    this.on.ended(problem)
+    if (this.limit !== null) this.on.limit(this.limit)
+    else this.on.ended(problem)
   }
 }

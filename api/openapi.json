@@ -8930,6 +8930,10 @@
           "id": {
             "type": "string"
           },
+          "key": {
+            "description": "The id of the key that opened it, to name when the key's limit cuts the call.",
+            "type": "string"
+          },
           "socket": {
             "description": "The socket's address with the pass in it: it opens this one call and nothing else, and\nends by itself.",
             "type": "string"
@@ -8938,12 +8942,24 @@
         "required": [
           "id",
           "socket",
-          "agent"
+          "agent",
+          "key"
         ],
         "type": "object"
       },
       "LiveCallRequest": {
         "properties": {
+          "cut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LiveCut",
+                "description": "The call this one goes on from, when its key's limit cut it off."
+              }
+            ]
+          },
           "thread_id": {
             "$ref": "#/components/schemas/ThreadId"
           }
@@ -8953,12 +8969,139 @@
         ],
         "type": "object"
       },
+      "LiveCut": {
+        "description": "A call that was cut off because its key reached a limit, for the one that goes on with it.",
+        "properties": {
+          "error": {
+            "description": "The provider's error as the client got it. Only the limit's end is read from it."
+          },
+          "key": {
+            "description": "The key that call was opened with.",
+            "type": "string"
+          },
+          "tried": {
+            "description": "The keys this interruption has used up before it; none is tried twice.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "LiveKey": {
+        "description": "One of the keys, without its value.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limited_until": {
+            "description": "When its limit ends, if the provider said so.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The person's own name for it.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LiveKeyState"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "LiveKeyChange": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "description": "Replaces the key; without it only the name changes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LiveKeyNew": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "LiveKeyOrder": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "ids": {
+            "description": "Every key's id once, the first to be tried first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "command_id",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "LiveKeyState": {
+        "enum": [
+          "untried",
+          "works",
+          "limited",
+          "refused"
+        ],
+        "type": "string"
+      },
       "LiveVoice": {
         "description": "Who speaks in a live call.",
         "properties": {
           "key_set": {
-            "description": "Without its key no call can open.",
+            "description": "Without a key no call can open.",
             "type": "boolean"
+          },
+          "keys": {
+            "description": "The person's keys, in the order they are tried.",
+            "items": {
+              "$ref": "#/components/schemas/LiveKey"
+            },
+            "type": "array"
           },
           "label": {
             "description": "The provider's name.",
@@ -8978,7 +9121,8 @@
           "label",
           "voice",
           "voices",
-          "key_set"
+          "key_set",
+          "keys"
         ],
         "type": "object"
       },
@@ -20461,7 +20605,7 @@
     "title": "shadows",
     "version": "0.1.0",
     "x-shadows-protocols": {
-      "api": 3,
+      "api": 4,
       "entry_pages": 1,
       "events": 1,
       "external_wait": 1,
@@ -35551,21 +35695,38 @@
         "x-shadows-timeout-ms": 35000
       }
     },
-    "/api/speech/live/key": {
-      "delete": {
-        "operationId": "remove_live_key",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "command_id",
-            "required": true,
-            "schema": {
-              "type": "string"
+    "/api/speech/live/key-order": {
+      "put": {
+        "operationId": "order_live_keys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveKeyOrder"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
             "description": ""
           },
           "409": {
@@ -35596,7 +35757,7 @@
                 }
               }
             },
-            "description": ""
+            "description": "Shadows is busy; retry after Retry-After"
           },
           "504": {
             "content": {
@@ -35613,14 +35774,16 @@
           "speech"
         ],
         "x-shadows-timeout-ms": 35000
-      },
-      "put": {
-        "operationId": "set_live_key",
+      }
+    },
+    "/api/speech/live/keys": {
+      "post": {
+        "operationId": "add_live_key",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SpeechKey"
+                "$ref": "#/components/schemas/LiveKeyNew"
               }
             }
           },
@@ -35694,15 +35857,36 @@
         "x-shadows-timeout-ms": 35000
       }
     },
-    "/api/speech/live/test": {
-      "post": {
-        "operationId": "test_live",
+    "/api/speech/live/keys/{id}": {
+      "delete": {
+        "operationId": "remove_live_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "204": {
+            "description": ""
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpeechTest"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             },
@@ -35736,7 +35920,7 @@
                 }
               }
             },
-            "description": "Shadows is busy; retry after Retry-After"
+            "description": ""
           },
           "504": {
             "content": {
@@ -35749,6 +35933,177 @@
             "description": "The request ran past its deadline"
           }
         },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "change_live_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveKeyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/live/keys/{id}/test": {
+      "post": {
+        "operationId": "test_live_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Spends no call. What it finds is kept as the key's state.",
         "tags": [
           "speech"
         ],
