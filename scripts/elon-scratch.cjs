@@ -1,59 +1,69 @@
-// Only scratch created by this invocation is disposable. Never sweep target/tmp.
 const fs = require('node:fs')
+const { spawn } = require('node:child_process')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
-const root = fs.realpathSync(path.resolve(__dirname, '..'))
+const scratch = require('./elon-recovery.cjs')
 
-function identity(dir) {
-  const stat = fs.lstatSync(dir, { bigint: true })
-  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.realpathSync(dir) !== dir) {
-    throw new Error('Unexpected scratch path: ' + dir)
-  }
-  return [stat.dev, stat.ino, stat.birthtimeNs].join('/')
-}
-
-function execute(commands, env) {
+async function execute(commands, env, job) {
   for (const [file, ...args] of commands) {
-    const child = spawnSync(file, args, { stdio: 'inherit', env })
-    if (child.error) throw child.error
-    if (child.status !== 0) return child.status ?? 1
+    const child = spawn(file,args,{stdio:'inherit',env})
+    const done = new Promise((resolve,reject) => {
+      child.once('error',reject)
+      child.once('close',(code,signal)=>resolve({code,signal}))
+    })
+    if (job && child.pid) {
+      job.record.child = child.pid
+      try { scratch.save(job.file,job.record) }
+      catch (e) { console.warn('Cannot update scratch record:',e.message) }
+    }
+    const {code,signal} = await done
+    if (job && signal) job.record.signal = signal
+    if (code !== 0) return code ?? 1
   }
   return 0
 }
 
-function run(commands) {
-  let base = root
-  for (const segment of ['target', 'tmp']) {
-    base = path.join(base, segment)
-    if (!fs.existsSync(base)) fs.mkdirSync(base, { recursive: true })
-    identity(base)
-  }
-  const dir = fs.mkdtempSync(path.join(base, 'el-'))
-  const id = identity(dir)
+async function run(commands, kind = 'test') {
+  const job = scratch.begin()
+  const {dir,base,record,file} = job
+  record.kind = kind
   let code = 1
   try {
-    code = execute(commands, { ...process.env, TMP: dir, TEMP: dir, TMPDIR: dir,
-      GIT_CEILING_DIRECTORIES: [base, process.env.GIT_CEILING_DIRECTORIES].filter(Boolean).join(path.delimiter) })
+    code = await execute(commands, { ...process.env, TMP: dir, TEMP: dir, TMPDIR: dir,
+      GIT_CEILING_DIRECTORIES: [base, process.env.GIT_CEILING_DIRECTORIES].filter(Boolean).join(path.delimiter) },job)
     return code
+  } catch (e) {
+    record.error = e.code || 'launch'
+    throw e
   } finally {
-    if (code === 0 && process.env.ELON_KEEP_TEMP !== '1') {
-      try {
-        if (identity(dir) !== id) throw new Error('Directory was replaced')
-        fs.rmSync(dir, { recursive: true, maxRetries: 3, retryDelay: 100 })
-      } catch (error) {
-        console.warn('Check retained scratch:', dir, error.message)
+    record.code = code
+    try {
+      if (scratch.identity(dir)!==record.identity) throw new Error('Directory was replaced')
+      if (record.state==='keep') {
+        scratch.save(file,record)
+        console.warn('Retained scratch:',dir)
+      } else if (code===0) {
+        fs.rmSync(dir,{recursive:true,maxRetries:3,retryDelay:100})
+        fs.unlinkSync(file)
+      } else {
+        record.state = 'failed'
+        scratch.save(file,record)
+        scratch.finish(dir,file,record)
       }
-    } else {
-      console.warn('Retained scratch:', dir)
-    }
+    } catch (e) { console.warn('Check retained scratch:',dir,e.message) }
   }
 }
 
+function report(result) {
+  result.then(code=>{process.exitCode=code}).catch(error=>{
+    console.error(error.message)
+    process.exitCode=1
+  })
+}
 function cargo() {
   const cmd = process.argv.slice(1)
   // Windows Cargo test binaries are hashed. Leave cargo run and examples alone.
   const test = /[\\/](?:deps|build[\\/][^\\/]+[\\/](?:[^\\/]+[\\/])?out)[\\/][^\\/]+-[a-f0-9]{16}\.exe$/i.test(cmd[0])
-  process.exitCode = test ? run([cmd]) : execute([cmd], process.env)
+  report(test ? run([cmd], 'cargo-test') : execute([cmd], process.env))
 }
 
 module.exports = { run, cargo }
@@ -68,5 +78,5 @@ if (require.main === module) {
     'companion-build': [[node, 'node_modules/typescript/bin/tsc', '--noEmit'], [node, 'node_modules/vite/bin/vite.js', 'build', '--mode', 'companion', ...args]],
   }
   if (!Object.hasOwn(jobs, mode)) throw new Error('Unknown job')
-  process.exitCode = run(jobs[mode])
+  report(run(jobs[mode], mode))
 }
