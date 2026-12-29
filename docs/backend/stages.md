@@ -36,6 +36,29 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-343 · Usage by day and by assistant, with an estimated cost
+
+- Status: todo. Design approved by Mohammed on 2026-12-30. F-211 (`docs/frontend/stages.md`) shows it.
+- Goal: `GET /api/aylul/usage` answers how much was used, when, and by which assistant.
+- Where: `crates/core-usage` (owner), `crates/shadows-http/src/aylul_usage.rs`. No migration: every figure is in `aylul_usage` already.
+- Request: `from`, `to` as today, and an optional `time_zone`, an IANA name, UTC when absent. An unknown name is refused as an invalid period is. `jiff` is in the workspace already.
+- Answer, in place of `by_provider` and `by_model`, which only the page of F-211 reads:
+  - `totals`.
+  - `days`: `{date, totals}` for every local day the period touches, in order, empty ones too. A day follows the zone's own midnights, also across a clock change.
+  - `agents`: `{agent_slug, totals, models: [{model, provider_slug, provider_name, label, totals}]}`, most tokens first, ties by key. A provider's name and label come from its latest row, as today.
+  - Every `totals`: `turns`, `turns_without_tokens` (all counters zero or missing), `tokens_in` (neither read from nor written to the cache), `cache_read`, `cache_write`, `tokens_out`, and `cost`.
+  - `cost`: null when no turn in the group has a price, else `{amount, currency, estimated, unpriced_turns}`. `estimated` is true once one amount in it is ours. A turn without tokens costs nothing and is not unpriced.
+- Pricing: a cost the provider reported and `trusted_cost` accepts wins. Otherwise a turn of the `anthropic` preset whose model is in the price list is estimated from its four counters. Any other turn is unpriced; never guess a price from a similar name. Strip only the `[1m]` mark before looking a model up.
+- The price list is one small table in `core-usage`, with the date it was read (2026-12-30) and its source, https://platform.claude.com/docs/en/about-claude/pricing. USD for a million tokens, as input / 5-minute cache write / cache read / output:
+  - `claude-fable-5-2` 8 / 10 / 0.20 / 40; `claude-fable-5-1` 10 / 12.50 / 0.25 / 50; `claude-fable-5` 10 / 12.50 / 1 / 50
+  - `claude-opus-5-6` and `claude-opus-5-5` 4 / 5 / 0.20 / 20; `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6` 5 / 6.25 / 0.50 / 25
+  - `claude-sonnet-5-6` and `claude-sonnet-5-5` 2 / 2.50 / 0.10 / 10; `claude-sonnet-5` 2 / 2.50 / 0.20 / 10; `claude-sonnet-4-6` 3 / 3.75 / 0.30 / 15
+  - `claude-haiku-4-5` 1 / 1.25 / 0.10 / 5; `claude-haiku-5-5` 0.10 / 0.125 / 0.01 / 0.50, only when all of the turn's input is at most 100,000 tokens. Over that its price depends on each request, which a turn's row does not hold, so the turn is unpriced.
+- Our engine writes the 5-minute cache (`crates/shadows-assistant/src/model.rs`), so that is the write price.
+- Tests: the approved example (one `claude-opus-5-6` group of 42 in, 178,547 read, 70,242 written and 2,775 out is about 0.4425 USD, estimated); a reported cost beside an estimated one; an unknown model; a turn without tokens; a turn just before and just after local midnight; empty days. Change the tests of `crates/shadows-core/tests/aylul_usage.rs` that assert the old shape.
+- The answer breaks its old shape: raise the API protocol to 5 (`crates/shadows-http/src/version.rs`) with its test, and update `api/openapi.json`. Leave `web/` alone: F-211 regenerates its client.
+- Update `crates/core-usage/contract.yaml` where its cost rule changes.
+
 ### B-330 through B-337 · Wake the Planner less, and continue after a usage limit (L1)
 
 [Approved plan](plans/2026-12-23-l1-wake-the-planner-less.md) (Mohammed, 2026-12-23). Each task's section there is its

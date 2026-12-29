@@ -9,6 +9,22 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 - Status: open. Investigated on 2026-12-21, not reproduced. Its findings and task are in the [L2 plan](../backend/plans/2026-12-21-l2-waiting-for-you.md#f-196--an-assistant-line-is-drawn-once-f23-f29), which stays for it.
 
+### F-211 · The Usage page says how much, when and by whom
+
+- Status: blocked (backend: B-343). Design approved by Mohammed on 2026-12-30 from a mockup of his own figures; this text is the design.
+- Where: `web/src/app/settings/sections/usage.tsx`, `usage-tables.tsx` (replaced), `usage-period.ts`, `web/src/api/usage.ts`, the `settings` texts in the three locales.
+- First regenerate the client: `npm run gen:api`.
+- From top to bottom, in the existing panels, tokens and accent colours:
+  1. The heading with the period as three buttons in a row (7 days, 30 days, This month), the chosen one filled and `aria-pressed`. No drop-down.
+  2. Four small cards: **Tokens** (all of them; under it how many were written by the model), **Turns** (under it how many used no tokens, only when there are any), **Read from cache** (its share of all input; under it "of input, cheaper"), **Estimated cost** ("≈ $0.44"; under it "from list prices"). A cost the provider reported whole is **Cost**, without "≈". With unpriced turns the line under it says how many are not in it. Without any price the card shows "–" and says that the price is not known.
+  3. **Tokens per day**: thin bars, one for each day, an empty day as a hairline. The value stands over the bar when there are at most 7 days; every bar tells its day and value on hover and by keyboard. With 30 days only some days are labelled. Plain elements, no chart library.
+  4. **By assistant**: one row for each: its name, then in quiet text its model and provider ("3 models" when there are more, which opens to one line for each), its tokens at the end, and one bar in three parts, each with a legend: from cache, new input (`tokens_in` and `cache_write` together), written. Bars are drawn against the assistant with the most tokens. Under it its turns and its cost. An assistant without tokens says "N turns, no tokens reported" and has no bar.
+- Large numbers are short (251.6K) in the person's language, with the exact number on hover. An assistant's name comes from the agents the web already reads; a deleted one shows its slug.
+- Send the browser's zone as `time_zone`. A period of 7 or 30 days begins at local midnight, today included, so its bars are whole days.
+- A quiet line at the bottom: the page counts the AYLUL assistants; projects and the voice of a live call are not in it.
+- Loading, the error with Retry and an empty period stay as clear as today.
+- Look at it with stand-in data shaped as B-343's answer, in English and Arabic, dark and light, at the dialog's width and narrow: the approved figures (`claude`, Anthropic, claude-opus-5-6: 6 turns, 42 in, 178,547 read, 70,242 written, 2,775 out, about 0.4425 USD, all on 29 December; `shadows`, provider "m", two MiniMax models: 4 turns without tokens), then 30 busy days with four assistants, then an empty period.
+
 ### F-207 through F-210 · A usage limit, the compaction size and the Planner's cost in the web (L1)
 
 [Approved plan](../backend/plans/2026-12-23-l1-wake-the-planner-less.md), "Web" (Mohammed, 2026-12-23). Each task's section
