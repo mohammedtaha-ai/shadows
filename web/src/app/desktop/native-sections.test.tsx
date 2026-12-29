@@ -5,7 +5,7 @@ import {createRoot,type Root} from 'react-dom/client'
 import {CompanionControls} from './companion-controls'
 import {ApprovalsPanel} from './approvals-panel'
 import {SessionsPanel} from './sessions-panel'
-import type {AylulState} from '@/desktop'
+import type {AylulState,Session} from '@/desktop'
 const {invoke,listen}=vi.hoisted(()=>({invoke:vi.fn(),listen:vi.fn()}))
 vi.mock('./companion-settings',()=>({CompanionSettings:()=>null}))
 vi.mock('@tauri-apps/api/core',()=>({invoke}))
@@ -40,6 +40,29 @@ describe('native sections',()=>{
   await act(async()=>root.render(<ApprovalsPanel state={state} refresh={async()=>{}}/>))
   for(const text of ['C:/work/first','session-one','C:/work/second','session-two'])expect(host.textContent).toContain(text)
   expect(host.textContent).not.toContain('Approve rule')
+ })
+ it('sessions stand waiting first, are told apart in one folder, and read as text',async()=>{
+  const session=(id:string,state:Session['state'],lastMessage:string|null):Session=>({id,agent:'claude_code',project:'C:/work/shadows',state,
+   startedAt:'2026-10-20T08:00:00Z',updatedAt:'2026-10-20T09:00:00Z',lastStep:null,lastMessage})
+  const state:AylulState={pending:[],hooksInstalled:true,sessions:[session('aaaaaaaa-1','ended',null),session('bbbbbbbb-2','running','**Done**, see [this](https://example.com) <b>raw</b>'),
+   session('cccccccc-3','waiting','**تم** الإصلاح')]}
+  await act(async()=>root.render(<SessionsPanel state={state} refresh={async()=>{}}/>))
+  const cards=[...host.querySelectorAll('li')]
+  expect(cards.map(card=>card.querySelector('code')?.textContent)).toEqual(['cccccccc','bbbbbbbb','aaaaaaaa'])
+  expect(cards[1]!.textContent).toContain('Done, see this <b>raw</b>')
+  expect(host.querySelector('a, b')).toBeNull()
+  expect(cards[0]!.querySelector('dd p')?.getAttribute('dir')).toBe('auto')
+ })
+ it('long last words are cut until the person asks for the rest',async()=>{
+  vi.spyOn(HTMLElement.prototype,'scrollHeight','get').mockReturnValue(200)
+  const state:AylulState={pending:[],hooksInstalled:true,sessions:[{id:'one',agent:'claude_code',project:'C:/work/a',state:'waiting',
+   startedAt:'2026-10-20T08:00:00Z',updatedAt:'2026-10-20T09:00:00Z',lastStep:null,lastMessage:'A long answer'}]}
+  await act(async()=>root.render(<SessionsPanel state={state} refresh={async()=>{}}/>))
+  const words=()=>host.querySelector('dd p')!.className
+  expect(words()).toContain('line-clamp-2')
+  await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='Show more')!.click())
+  expect(words()).not.toContain('line-clamp-2')
+  expect(host.textContent).toContain('Show less')
  })
  it('a missing sidecar has a local error without requiring account login',async()=>{
   await act(async()=>root.render(<SessionsPanel state={null} refresh={async()=>{}}/>))

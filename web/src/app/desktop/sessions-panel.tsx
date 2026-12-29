@@ -1,35 +1,47 @@
-import { Rich, tr } from '@/i18n'
+import { tr } from '@/i18n'
 import React from 'react';
 import { aylulMessage, installHooks, previewHooks, type AylulState, type Plan } from '@/desktop';
+import { Button } from '@/components/ui/button'
+import { Panel } from '@/components/ui/panel'
+import { Empty, PlanLines, Sentence } from './activity-parts'
+import { SessionCard } from './session-card'
+import { inOrder } from './session-order'
 
-const LABEL = { running: tr('desktop.working'), waiting: tr('desktop.waitingForYou'), ended: tr('desktop.ended') } as const;
-const projectName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+/** The time, moved on every half minute, so "2 min ago" stays true while nothing else changes. */
+function useNow(): number {
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
 
 export function SessionsPanel({ state, refresh }: { state: AylulState | null; refresh: () => Promise<void> }) {
   const [plan, setPlan] = React.useState<Plan | null>(null);
   const [note, setNote] = React.useState('');
+  const now = useNow();
   const fail = (e: unknown) => setNote(aylulMessage(String(e)));
-  if (!state) return <section aria-labelledby="sessions"><h2 id="sessions">{tr('desktop.sessions')}</h2>
-    <p role="status">{aylulMessage('sidecar_unavailable')}</p></section>;
-  return <section aria-labelledby="sessions"><h2 id="sessions">{tr('desktop.sessions')}</h2>
-    {!state.hooksInstalled && <div>
+  const title = <h2 id="sessions" className="text-sm font-semibold">{tr('desktop.sessions')}</h2>;
+  if (!state) return <section aria-labelledby="sessions" className="space-y-2.5">{title}
+    <Empty role="status">{aylulMessage('sidecar_unavailable')}</Empty></section>;
+  return <section aria-labelledby="sessions" className="space-y-2.5">{title}
+    {!state.hooksInstalled && <Panel className="space-y-3 text-sm">
       <p>{tr('desktop.claudeCodeIsNotConnectedToAylul')}</p>
       {plan ? <>
-        <p><Rich text="desktop.aylulWillChangeABackupIsKept" values={{ path: plan.path }} parts={{ code: <code /> }} /></p>
-        <pre>{plan.lines.join('\n')}</pre>
-        <button onClick={() => void installHooks(plan.before)
-          .then(r => { setPlan(null); setNote(r.backupPath ? `Backup: ${r.backupPath}` : ''); return refresh(); })
-          .catch(fail)}>{tr('desktop.connect')}</button>
-        <button onClick={() => setPlan(null)}>{tr('desktop.cancel')}</button>
-      </> : <button onClick={() => void previewHooks().then(setPlan).catch(fail)}>{tr('desktop.connectClaudeCode')}</button>}
-    </div>}
-    {state.sessions.length === 0 ? <p>{tr('desktop.noSessionsYet')}</p> : <ul>
-      {state.sessions.map(s => <li key={s.id}>
-        <strong>{projectName(s.project)}</strong> · {LABEL[s.state]}
-        {s.lastStep && <div>{tr('desktop.lastStep', { summary: s.lastStep.summary })}</div>}
-        {s.lastMessage && <div>{tr('desktop.claudeSaid', { lastMessage: s.lastMessage })}</div>}
-      </li>)}
+        <p><Sentence text="desktop.aylulWillChangeABackupIsKept" values={{ path: plan.path }} /></p>
+        <PlanLines>{plan.lines.join('\n')}</PlanLines>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void installHooks(plan.before)
+            .then(r => { setPlan(null); setNote(r.backupPath ? `Backup: ${r.backupPath}` : ''); return refresh(); })
+            .catch(fail)}>{tr('desktop.connect')}</Button>
+          <Button variant="outline" onClick={() => setPlan(null)}>{tr('desktop.cancel')}</Button>
+        </div>
+      </> : <Button onClick={() => void previewHooks().then(setPlan).catch(fail)}>{tr('desktop.connectClaudeCode')}</Button>}
+    </Panel>}
+    {state.sessions.length === 0 ? <Empty>{tr('desktop.noSessionsYet')}</Empty> : <ul className="space-y-3">
+      {inOrder(state.sessions).map(s => <li key={s.id}><SessionCard session={s} now={now} /></li>)}
     </ul>}
-    {note && <p role="alert">{note}</p>}
+    {note && <p role="alert" className="text-sm break-words">{note}</p>}
   </section>;
 }

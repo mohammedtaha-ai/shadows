@@ -14,7 +14,7 @@ components:
   CharacterSection: Companion switches followed by companion agent settings in the shared settings dialog.
   CoreSection: Native Core connection settings in the shared settings dialog.
   DesktopSidebarActions: Desktop sidebar action row with native failure feedback, without an extra wrapper.
-  SessionsPanel: Show session state/project; preview hook settings before confirmed installation.
+  SessionsPanel: One card per session, waiting first, then working, then ended; name, short id, folder and times tell two in one folder apart; preview hook settings before confirmed installation.
   ApprovalsPanel: Show project/session; allow once, deny, preview exact rule, approve or dismiss.
   RulePreviewGuard: Invalidate edited or stale previews; approve only the captured rule and settings fingerprint.
   useActivity: Mounted visible-panel sidecar polling through React Query.
@@ -33,6 +33,10 @@ obligations:
     tested_by: web/src/app/desktop/native-sections.test.tsx
   - rule: Rule edits discard in-flight previews; settings_changed and preview_mismatch force a fresh preview.
     tested_by: web/src/app/desktop/rule-preview.test.ts
+  - rule: A session's last words are untrusted; they are shown as plain text, never as markup or a link, two lines until asked for the rest.
+    tested_by:
+      - web/src/app/desktop/plain-words.test.ts
+      - web/src/app/desktop/native-sections.test.tsx
 gaps:
   - at: account and hook installation
     gap: Tests use synthetic native replies; real account surrender and personal hook installation are not part of this acceptance.
