@@ -1443,6 +1443,7 @@
     "hookExeMissing": "aylul-hook.exe was not found. Build it first.",
     "npmMissing": "npm was not found beside Node.js. Reinstall Node.js with npm.",
     "working": "Working",
+    "turnFinished": "Turn finished",
     "ended": "Ended",
     "trayOpen": "Open Shadows",
     "trayShow": "Show AYLUL",

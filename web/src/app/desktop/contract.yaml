@@ -14,7 +14,7 @@ components:
   CharacterSection: Companion switches followed by companion agent settings in the shared settings dialog.
   CoreSection: Native Core connection settings in the shared settings dialog.
   DesktopSidebarActions: Desktop sidebar action row with native failure feedback, without an extra wrapper.
-  SessionsPanel: One card per session, waiting first, then working, then ended; name, short id, folder and times tell two in one folder apart; preview hook settings before confirmed installation.
+  SessionsPanel: One card per session, waiting first (blocked on the person), then working, then finished turns, then ended; name, short id, folder and times tell two in one folder apart; preview hook settings before confirmed installation.
   ApprovalsPanel: Show project/session; allow once, deny, preview exact rule, approve or dismiss.
   RulePreviewGuard: Invalidate edited or stale previews; approve only the captured rule and settings fingerprint.
   useActivity: Mounted visible-panel sidecar polling through React Query.

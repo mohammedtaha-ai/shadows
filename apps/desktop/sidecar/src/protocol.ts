@@ -10,6 +10,10 @@ export type HookEvent = {
   tool_input?: Record<string, unknown>;
   tool_response?: unknown;
   tool_use_id?: string;
+  /** Set when a subagent made the call; absent for the main thread. */
+  agent_id?: string;
+  /** On PostToolUseFailure: the person stopped the tool, and the turn with it. */
+  is_interrupt?: boolean;
   reason?: string;
   notification_type?: string;
   message?: string;

@@ -1,5 +1,5 @@
 import type { HookEvent } from '../protocol.ts';
-import { applyEvent } from './session.ts';
+import { afterAnswer, applyEvent } from './session.ts';
 import type { SessionsStore } from './store.ts';
 
 export class Sessions {
@@ -14,5 +14,10 @@ export class Sessions {
     this.#store.saveSession(session);
     if (step) this.#store.addStep(session.id, step);
     return { step, at };
+  }
+  /** Every request of the session has been answered; the session is not waiting for the person any more. */
+  answered(id: string): void {
+    const session = this.#store.getSession(id);
+    if (session) this.#store.saveSession(afterAnswer(session, this.#now().toISOString()));
   }
 }

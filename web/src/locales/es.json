@@ -1500,6 +1500,7 @@
     "hookExeMissing": "No se encontró aylul-hook.exe. Compílalo primero.",
     "npmMissing": "No se encontró npm junto a Node.js. Reinstala Node.js con npm.",
     "working": "Trabajando",
+    "turnFinished": "Turno terminado",
     "ended": "Terminada",
     "trayOpen": "Abrir Shadows",
     "trayShow": "Mostrar a AYLUL",

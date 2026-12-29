@@ -1581,6 +1581,7 @@
     "hookExeMissing": "لم يُعثر على aylul-hook.exe. ابنِه أولاً.",
     "npmMissing": "لم يُعثر على npm بجانب Node.js. أعد تثبيت Node.js مع npm.",
     "working": "يعمل",
+    "turnFinished": "أنهى دوره",
     "ended": "انتهت",
     "trayOpen": "فتح Shadows",
     "trayShow": "إظهار أيلول",

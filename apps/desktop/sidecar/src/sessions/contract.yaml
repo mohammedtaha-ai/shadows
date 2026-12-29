@@ -6,6 +6,7 @@ responsibility: Own persisted session projections and trimmed steps from hook ev
 public_api:
   Sessions: Composition injects a private SessionsStore on the one connection and the clock.
   Sessions.recordEvent: Apply the event, persist the session and optional capped step, and return the step plus timestamp for domain notifications.
+  Sessions.answered: A waiting session whose last request was answered is running again.
   Sessions.list/steps: Ordered session and step projections for RPC adapters.
   trimStep: Tool, target (path, URL, pattern or one-line Bash/PowerShell command) and a one-line summary. A URL target keeps scheme, host and path only; query, fragment and credentials are dropped.
   oneLine: Collapse whitespace; cut at max with an ellipsis.
@@ -17,8 +18,10 @@ obligations:
     tested_by: sessions are saved, replaced and listed newest first, only the latest steps of a session are kept, in order, the database survives reopening
   - rule: No content, patch or tool output field reaches a step.
     tested_by: a step keeps tool and path and drops every content field, a Bash step is the command on one line with its description
-  - rule: SessionStart/PostToolUse running; PermissionRequest, waiting notices and Stop waiting; SessionEnd ended.
-    tested_by: a session moves through its states and keeps the last step and message, an auth_success notice does not mark the session waiting
+  - rule: SessionStart, a finished or failed tool running; PermissionRequest and permission or question notices waiting; Stop, idle_prompt and an interrupted tool idle; SessionEnd ended. waitingFor is present only while waiting.
+    tested_by: only a permission or a question waits for the person; a finished turn does not, a failed tool leaves the session working, an interrupted one ends the turn, a session moves through its states and keeps the last step and message, an auth_success notice does not mark the session waiting
+  - rule: A waiting record without waitingFor comes from an older version, where a finished turn was waiting too; it loads as idle.
+    tested_by: a waiting record of an older version, which could not say for what, loads as a finished turn
   - rule: A URL target is stored without its query string, fragment or credentials; a value that is not a URL is kept as one line.
     tested_by: a URL step keeps scheme, host and path only, never the query or fragment
   - rule: The last message is kept up to MAX_MESSAGE characters.
@@ -26,5 +29,7 @@ obligations:
   - rule: The session's project is project_dir; cwd only fills in when it never arrived.
     tested_by: the project is the root from aylul-hook, not the folder Claude moved into
 gaps:
+  - at: applyEvent
+    gap: No hook reports a new prompt, so an idle session shows as working only from its first finished tool.
   - at: trimStep
     gap: A Bash or PowerShell command is kept as typed, so a secret written inline in a command is stored on the laptop.

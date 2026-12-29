@@ -16,7 +16,7 @@ phone and no AYLUL brain in this step.
 
 | The person sees in AYLUL | From Claude Code hook |
 | --- | --- |
-| **Sessions:** project folder, state (`running`, `waiting`, `ended`), last step, Claude's last message | `SessionStart`, `PostToolUse`, `Notification`, `Stop`, `SessionEnd` |
+| **Sessions:** project folder, state (`running`; `waiting`, blocked on the person; `idle`, its turn finished; `ended`), last step, Claude's last message | `SessionStart`, `PostToolUse`, `Notification`, `Stop`, `SessionEnd` |
 | **Requests:** a tool call Claude Code is asking about; the person allows or denies it in AYLUL or in the terminal, and the first answer decides | `PermissionRequest` |
 | **Refusals:** a tool call auto mode denied, with its reason and a proposed narrow permission rule; approving the rule writes it into the project's `.claude/settings.local.json` | `PermissionDenied` |
 

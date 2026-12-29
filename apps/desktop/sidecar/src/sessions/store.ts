@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Session } from './session.ts';
+import { readSession, type Session } from './session.ts';
 import type { Step } from './steps.ts';
 export const KEPT_STEPS = 50;
 
@@ -16,12 +16,12 @@ export class SessionsStore {
 
   getSession(id: string): Session | undefined {
     const row = this.#db.prepare('SELECT body FROM sessions WHERE id = ?').get(id) as { body: string } | undefined;
-    return row ? JSON.parse(row.body) as Session : undefined;
+    return row ? readSession(row.body) : undefined;
   }
 
   listSessions(limit = 50): Session[] {
     const rows = this.#db.prepare('SELECT body FROM sessions ORDER BY updated_at DESC, id LIMIT ?').all(limit) as Array<{ body: string }>;
-    return rows.map(r => JSON.parse(r.body) as Session);
+    return rows.map(r => readSession(r.body));
   }
 
   addStep(sessionId: string, step: Step): void {
