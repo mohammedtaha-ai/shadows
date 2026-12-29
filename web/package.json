@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node ../scripts/elon-scratch.cjs web-build",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
-    "test": "vitest run",
+    "test": "node ../scripts/elon-scratch.cjs web-test",
     "gen:api": "openapi-typescript ../api/openapi.json -o src/api/schema.d.ts && node scripts/request-deadlines.mjs && node scripts/protocols.mjs",
     "preview": "vite preview"
   },

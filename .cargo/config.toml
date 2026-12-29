@@ -3,6 +3,11 @@
 # (LNK1180, LNK1318). Linux CI keeps its default linker.
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld.exe"
+runner = ["node", "-e", "require(process.env.ELON_RUNNER).cargo()", "--"]
+
+# Bound the repeated per-workspace incremental cache. Keep compiled dependencies.
+[build]
+incremental = false
 
 # Tests write their throwaway projects, databases and agent homes under the
 # system temp folder. Here they go to target/tmp, which cargo creates for
@@ -10,6 +15,7 @@ linker = "rust-lld.exe"
 # them, and a crashed test's files go with the build cache, not the system's.
 # `force`, because Windows always sets TMP and TEMP.
 [env]
+ELON_RUNNER = { value = "scripts/elon-scratch.cjs", relative = true, force = true }
 TMP = { value = "target/tmp", relative = true, force = true }
 TEMP = { value = "target/tmp", relative = true, force = true }
 TMPDIR = { value = "target/tmp", relative = true, force = true }
