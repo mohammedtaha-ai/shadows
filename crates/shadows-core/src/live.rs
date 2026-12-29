@@ -1,7 +1,7 @@
 //! Opening a live call in a conversation: who the person will be talking to and what was said
 //! there before, for the voice that speaks for that agent.
 use crate::{AppCore, CoreError, ErrorCode, ThreadEntry, ThreadEntryKind, ThreadId};
-use core_speech::{LiveBriefing, LiveCall};
+use core_speech::{LiveBriefing, LiveCall, LiveCut};
 use core_threads::ThreadKind;
 
 /// How much of the conversation the voice hears about, its latest messages first to be kept. The
@@ -11,7 +11,12 @@ const MESSAGE_CHARS: usize = 4_000;
 const BRIEFING_CHARS: usize = 60_000;
 
 impl AppCore {
-    pub async fn open_live_call(&self, thread: &ThreadId) -> Result<LiveCall, CoreError> {
+    /// With `cut` the call goes on from one its key's limit cut off.
+    pub async fn open_live_call(
+        &self,
+        thread: &ThreadId,
+        cut: Option<LiveCut>,
+    ) -> Result<LiveCall, CoreError> {
         let found = self.threads().get(thread).await?;
         if found.kind != ThreadKind::Planning || found.removed_at.is_some() {
             return Err(CoreError::Refused {
@@ -43,12 +48,16 @@ impl AppCore {
             .collect();
         Ok(self
             .speech()
-            .open_live_call(LiveBriefing {
-                agent,
-                project,
-                said,
-                open_questions,
-            })
+            .open_live_call(
+                LiveBriefing {
+                    agent,
+                    project,
+                    said,
+                    open_questions,
+                    goes_on: cut.is_some(),
+                },
+                cut,
+            )
             .await?)
     }
 }

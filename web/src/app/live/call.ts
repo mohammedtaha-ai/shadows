@@ -7,6 +7,8 @@ import { getThread } from '@/api/threads'
 import { endListening, stopSpeaking } from '@/app/voice'
 import { Behind, type Outcome } from './behind'
 import { Line } from './line'
+import { Owed } from './owed'
+import { whyNot } from './problem'
 import { Sound } from './sound'
 import { Talk } from './talk'
 
@@ -37,6 +39,10 @@ export interface LiveCall {
 /** A call nobody speaks in ends by itself, so a microphone is not left open. */
 const SILENCE_MS = 10 * 60_000
 const KEPT = 6
+/** A call that held this long is no longer the interruption it came out of. */
+const HELD_MS = 10_000
+/** How long the words of a call that was cut off may take to be kept before the next one opens. */
+const SETTLE_MS = 2_000
 
 let now: LiveCall | null = null
 let parts: { sound: Sound; line: Line; behind: Behind; talk: Talk } | null = null
@@ -97,37 +103,83 @@ export async function startCall(threadId: string, microphoneOpen?: () => void): 
     })
     if (!current()) return sound.close()
     microphoneOpen?.()
-    const [call, thread] = await Promise.all([openLiveCall(threadId), getThread(threadId)])
+    const [first, thread] = await Promise.all([openLiveCall(threadId), getThread(threadId)])
     if (!current()) return sound.close()
     const voice = sound
-    change({ agent: call.agent, profile: thread.profile, projectId: thread.project_id })
+    const { agent } = first
+    change({ agent, profile: thread.profile, projectId: thread.project_id })
     const talk = new Talk((commandId, by, text) => keepSpoken(threadId, commandId, by, text), () => {
       if (current()) change({ problem: tr('live.wordsNotKept') })
     })
-    line = new Line(call, {
-      ready: () => { change({ phase: 'talking', reconnecting: false }); quiet() },
-      lost: () => change({ reconnecting: true }),
-      audio: pcm => voice.play(pcm),
-      interrupted: () => voice.hush(),
-      words: (id, by, text) => { quiet(); hearWords(id, by, text); talk.hear(id, by, text) },
-      said: id => talk.over(id),
-      asks: (callId, tool, input) => {
-        void perform(tool, input).then(result => line?.answer(callId, tool, result))
-      },
-      ended: problem => { if (current()) finish(problem) },
-    })
-    const behind = new Behind(threadId, call.agent, {
+    const owed = new Owed()
+    let lines = 0
+    /** The keys this interruption has used up, and when the call last became ready. */
+    let used: string[] = []
+    let readyAt = Infinity
+
+    const connect = (call: typeof first): Line => {
+      // Each call counts its utterances afresh.
+      const place = `${++lines}:`
+      const own: Line = new Line(call, {
+        ready: () => { readyAt = Date.now(); change({ phase: 'talking', reconnecting: false }); quiet() },
+        lost: () => change({ reconnecting: true }),
+        audio: pcm => voice.play(pcm),
+        interrupted: () => voice.hush(),
+        words: (id, by, text) => {
+          quiet()
+          hearWords(place + id, by, text)
+          talk.hear(place + id, by, text)
+          if (by === 'voice') owed.speaks(place + id)
+        },
+        said: id => { talk.over(place + id); owed.over(place + id) },
+        asks: (callId, tool, input) => {
+          void perform(tool, input).then(result => {
+            const news = told(agent, tool, input, result)
+            if (news !== null) owed.add(news)
+            // Only the call that asked knows the question; another is told the answer as news.
+            if (line === own) own.answer(callId, tool, result)
+            else if (news !== null) line?.tell(news)
+          })
+        },
+        limit: error => { if (current()) void goOn(call.key, error) },
+        ended: problem => { if (current()) finish(problem) },
+      })
+      return own
+    }
+
+    /** The limit of `key` cut the call off: the next key opens a new one that goes on with it. */
+    const goOn = async (key: string, error: object) => {
+      line = null
+      change({ reconnecting: true })
+      if (Date.now() - readyAt >= HELD_MS) used = []
+      readyAt = Infinity
+      try {
+        await Promise.race([talk.settle(), new Promise(resolve => setTimeout(resolve, SETTLE_MS))])
+        if (!current()) return
+        const next = await openLiveCall(threadId, { key, tried: used, error })
+        if (!current()) return
+        used = [...used, key]
+        line = connect(next)
+        if (parts !== null) parts.line = line
+        for (const news of owed.untold()) line.tell(news)
+      } catch (problem) {
+        if (current()) finish(whyNot(problem))
+      }
+    }
+
+    line = connect(first)
+    const behind = new Behind(threadId, agent, {
       working: working => {
         if (!current() || now?.working === working) return
         change({ working })
         quiet()
       },
-      news: text => line?.tell(text),
+      news: text => { owed.add(text); line?.tell(text) },
     })
     parts = { sound: voice, line, behind, talk }
   } catch (error) {
     sound?.close()
-    if (current()) finish(error instanceof Error ? error.message : tr('live.notOpened'))
+    if (current()) finish(whyNot(error))
   }
 }
 
@@ -205,4 +257,12 @@ async function perform(tool: string, input: Record<string, unknown>): Promise<Ou
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'That did not work.' }
   }
+}
+
+/** The result as news, for a voice that did not ask for it itself; null when it need not hear it. */
+function told(agent: string, tool: string, input: Record<string, unknown>, result: Outcome): string | null {
+  if (tool !== 'ask_agent') return 'error' in result ? `What the person asked for did not work: ${JSON.stringify(result)}` : null
+  // A request that a later one took in has no answer of its own.
+  if ('note' in result) return null
+  return `${agent} has answered the person's request ${JSON.stringify(input.request)}. Tell them what came out, unless they have heard it: ${JSON.stringify(result)}`
 }

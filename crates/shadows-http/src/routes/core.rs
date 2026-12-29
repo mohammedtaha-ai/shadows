@@ -38,11 +38,13 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::speech::test_speech_provider))
         .routes(routes!(crate::speech::choose_speech))
         .routes(routes!(crate::speech::choose_live_voice))
+        .routes(routes!(crate::speech::add_live_key))
         .routes(routes!(
-            crate::speech::set_live_key,
+            crate::speech::change_live_key,
             crate::speech::remove_live_key
         ))
-        .routes(routes!(crate::speech::test_live))
+        .routes(routes!(crate::speech::order_live_keys))
+        .routes(routes!(crate::speech::test_live_key))
         .routes(routes!(crate::speech::open_live_call))
         .routes(routes!(crate::speech::keep_spoken))
 }

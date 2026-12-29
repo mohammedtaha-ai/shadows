@@ -8,17 +8,17 @@ class Socket {
   readyState = 1
   sent: { event_type: string; call_id?: string }[] = []
   onopen = () => {}
-  onclose = () => {}
+  onclose: (event: { reason: string }) => void = () => {}
   onmessage: (event: { data: string | ArrayBuffer }) => void = () => {}
   binaryType = 'blob'
   constructor() { Socket.all.push(this) }
   send(text: string) { this.sent.push(JSON.parse(text)) }
   close() { this.readyState = 3 }
   says(event_type: string, more = {}) { this.onmessage({ data: JSON.stringify({ event_type, ...more }) }) }
-  drops() { this.readyState = 3; this.onclose() }
+  drops(reason = '') { this.readyState = 3; this.onclose({ reason }) }
 }
 
-const on = { ready: vi.fn(), lost: vi.fn(), audio: vi.fn(), interrupted: vi.fn(), words: vi.fn(), said: vi.fn(), asks: vi.fn(), ended: vi.fn() }
+const on = { ready: vi.fn(), lost: vi.fn(), audio: vi.fn(), interrupted: vi.fn(), words: vi.fn(), said: vi.fn(), asks: vi.fn(), limit: vi.fn(), ended: vi.fn() }
 
 beforeEach(() => { Socket.all = []; vi.useFakeTimers(); vi.stubGlobal('WebSocket', Socket); vi.clearAllMocks() })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -43,13 +43,23 @@ it('joins the same call again and delivers the answer written in between', async
   expect(on.ended).not.toHaveBeenCalled()
 })
 
-it('ends with the reason when the limit is reached, and does not call again', async () => {
-  call()
-  Socket.all[0].says('error', { error: { code: 'rate_limit_exceeded', message: 'x' } })
-  Socket.all[0].drops()
-  await vi.advanceTimersByTimeAsync(5_000)
-  expect(on.ended).toHaveBeenCalledWith(expect.stringContaining('limit'))
-  expect(Socket.all).toHaveLength(1)
+it('says that the limit cut the call off, whichever way it is told, and does not call again', async () => {
+  const error = { code: 'rate_limit_exceeded', message: 'x' }
+  const ways: [(socket: Socket) => void, object][] = [
+    [socket => { socket.says('error', { error }); socket.drops() }, error],
+    [socket => { socket.says('error', { error }); socket.says('interaction.cancelled') }, error],
+    [socket => socket.drops('You exceeded your current quota'), { message: 'You exceeded your current quota' }],
+  ]
+  for (const [cut, told] of ways) {
+    Socket.all = []
+    call()
+    cut(Socket.all[0])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(on.limit).toHaveBeenLastCalledWith(told)
+    expect(Socket.all).toHaveLength(1)
+  }
+  expect(on.limit).toHaveBeenCalledTimes(3)
+  expect(on.ended).not.toHaveBeenCalled()
 })
 
 /** Drops the newest socket and lets the next one be made. */

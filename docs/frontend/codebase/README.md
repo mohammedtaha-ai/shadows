@@ -86,7 +86,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `structures` | `app/structures/**` | `app/structures/library-page.tsx, app/structures/structure-page.tsx, app/structures/project-structure.tsx, app/structures/proposal-card.tsx, app/structures/exception-request.tsx` | `-` | `api, ui, shared, conversation, home, workflows` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared` |
 | `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation` |
-| `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, voice` |
+| `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, voice, live` |
 | `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, voice, quote` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements` |
@@ -449,12 +449,15 @@ it is that folder's `contract.yaml`.
 | `web/src/app/desktop/settings-sections.tsx` | Register desktop settings content by capability | `web/src/app/desktop/contract.yaml` |
 | `web/src/app/desktop/sidebar-actions.tsx` | Present desktop sidebar actions | `web/src/app/desktop/contract.yaml` |
 | `web/src/app/settings/sections/providers.tsx` | Provider settings navigation | `web/src/app/settings/contract.yaml` |
-| `web/src/app/settings/sections/live-voice.tsx` | The live call's key and voice | `web/src/app/settings/contract.yaml` |
+| `web/src/app/settings/sections/live-voice.tsx` | The live call's voice and its keys | `web/src/app/settings/contract.yaml` |
+| `web/src/app/settings/sections/live-keys.tsx` | The live call's keys: order, states, adding and testing | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/sections/voice.tsx` | Voice provider settings | `web/src/app/settings/contract.yaml` |
 | `web/src/app/live/index.ts` | Live call public entry | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/call.ts` | The window's one call and what the voice may do | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/talk.ts` | Writes a call's words into its conversation | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/line.ts` | The call's socket, joined again when it drops | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/owed.ts` | What the voice was given to tell and has not told yet | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/problem.ts` | Core's sentences about the keys, in the person's language and time | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/sound.ts` | Microphone pieces out, the voice in | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/capture.worklet.js` | The microphone at 16 kHz | `web/src/app/live/contract.yaml` |
 | `web/src/app/live/behind.ts` | Asking and watching the agent behind the voice | `web/src/app/live/contract.yaml` |
