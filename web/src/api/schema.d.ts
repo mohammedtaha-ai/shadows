@@ -6690,19 +6690,6 @@ export interface components {
             name: string;
             value: string;
         };
-        ModelUsage: {
-            /** Format: double */
-            cost?: number | null;
-            currency?: string | null;
-            model: string;
-            provider_slug: string;
-            /** Format: int64 */
-            requests: number;
-            /** Format: int64 */
-            tokens_in: number;
-            /** Format: int64 */
-            tokens_out: number;
-        };
         /** @description A thing and where it is written. */
         NamedAt: {
             /** @description `path` or `path:line`. */
@@ -7681,20 +7668,6 @@ export interface components {
              *     cursor it gave twice. `models` holds those read.
              */
             truncated?: boolean;
-        };
-        ProviderUsage: {
-            /** Format: double */
-            cost?: number | null;
-            currency?: string | null;
-            label?: string | null;
-            provider_name: string;
-            provider_slug: string;
-            /** Format: int64 */
-            requests: number;
-            /** Format: int64 */
-            tokens_in: number;
-            /** Format: int64 */
-            tokens_out: number;
         };
         /** @description One check of a pull request. */
         PullCheck: {
@@ -9265,9 +9238,64 @@ export interface components {
             /** Format: binary */
             file: string;
         };
+        UsageAgent: {
+            agent_slug: string;
+            /** @description Most tokens first, ties by provider slug, then model. */
+            models: components["schemas"]["UsageAgentModel"][];
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageAgentModel: {
+            label?: string | null;
+            model: string;
+            /** @description The provider's name and label on its latest turn in the period. */
+            provider_name: string;
+            provider_slug: string;
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageCost: {
+            /** Format: double */
+            amount: number;
+            currency: string;
+            /** @description At least one amount in it is Shadows' estimate from list prices. */
+            estimated: boolean;
+            /**
+             * Format: int64
+             * @description Turns that used tokens and are not in `amount`, as their price is not known.
+             */
+            unpriced_turns: number;
+        };
+        UsageDay: {
+            /** @description `YYYY-MM-DD` in the asked time zone. */
+            date: string;
+            totals: components["schemas"]["UsageTotals"];
+        };
         UsageReport: {
-            by_model: components["schemas"]["ModelUsage"][];
-            by_provider: components["schemas"]["ProviderUsage"][];
+            /** @description Most tokens first, ties by slug. */
+            agents: components["schemas"]["UsageAgent"][];
+            /** @description Every local day the period touches, in order, empty ones too. */
+            days: components["schemas"]["UsageDay"][];
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageTotals: {
+            /** Format: int64 */
+            cache_read: number;
+            /** Format: int64 */
+            cache_write: number;
+            cost?: null | components["schemas"]["UsageCost"];
+            /**
+             * Format: int64
+             * @description Input neither read from nor written to the cache.
+             */
+            tokens_in: number;
+            /** Format: int64 */
+            tokens_out: number;
+            /** Format: int64 */
+            turns: number;
+            /**
+             * Format: int64
+             * @description Turns whose counters are all zero or missing.
+             */
+            turns_without_tokens: number;
         };
         UseLine: {
             /** Format: int32 */
@@ -11622,6 +11650,8 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                /** @description The IANA name of the zone whose midnights part the days; UTC when absent. */
+                time_zone?: string;
             };
             header?: never;
             path?: never;

@@ -11,7 +11,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ### F-211 · The Usage page says how much, when and by whom
 
-- Status: blocked (backend: B-343). Design approved by Mohammed on 2026-12-30 from a mockup of his own figures; this text is the design.
+- Status: done. Design approved by Mohammed on 2026-12-30 from a mockup of his own figures; this text is the design.
 - Where: `web/src/app/settings/sections/usage.tsx`, `usage-tables.tsx` (replaced), `usage-period.ts`, `web/src/api/usage.ts`, the `settings` texts in the three locales.
 - First regenerate the client: `npm run gen:api`.
 - From top to bottom, in the existing panels, tokens and accent colours:

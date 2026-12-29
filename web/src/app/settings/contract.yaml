@@ -33,9 +33,9 @@ components:
     note: Issues a named MCP token for the checked projects. The setup panel defaults to manual HTTP instructions and offers Codex and Claude Code commands with the server name shadows. It retains the token only until dismissed or unmounted. The list shows names, scope and revocation and edits a live connection's projects from the captured revision. A live row's Wait hooks panel (project, client, platform) copies the wait address, the Stop-hook script and its settings entry from hookSetup; the text holds no token and a project with no folder shows no hook.
   UsageSection:
     signature: "() => JSX.Element"
-    note: A captured range per opening/period selection; no old rows during a new pending range.
-  UsageTables:
-    signature: "({ report: UsageReport }) => JSX.Element"
+    note: A captured range per opening/period selection, asked in the browser's time zone; no old figures during a new pending range.
+  UsageReportView:
+    signature: "({ report: UsageReport; agents: readonly Agent[] }) => JSX.Element"
   SettingsDialog:
     signature: "() => JSX.Element"
     # One modal in Shell; section availability follows the runtime. The selected section is a
@@ -100,12 +100,12 @@ obligations:
     tested_by: ["the library has tabs and no switches", "Add imports a folder on the daemon", "import retry preserves command identity", "Back discards an unsubmitted import"]
   - rule: Remove requires inline library-wide confirmation, uses a command id in the DELETE query, accepts 204 and preserves retry identity after failure. Library writes call invalidateLibraryViews (library, every agent view, every project view).
     tested_by: ["Remove confirms its library-wide effect", "a failed Remove can be retried", "library removal clears every agent view", "a library removal refreshes the project's switches"]
-  - rule: Usage queries rolling 7/30-day periods or the person's local calendar month, serialized as UTC RFC3339. Exactly at month start the end advances one millisecond. Requests and cache entries stay scoped to their captured range.
-    tested_by: ["periods produce bounded UTC ranges", "Usage opens with Last 7 days", "changing the period fetches its own report"]
-  - rule: Usage preserves historical provider titles, report ordering and per-provider model identities. Bars compare input plus output tokens; zero totals have finite zero widths. Missing cost or currency displays a dash, never estimated zero or mixed-currency totals.
-    tested_by: ["provider snapshots and labelled keys stay distinct", "provider bars compare total tokens", "model rows include their provider", "unknown charges are not zero"]
+  - rule: Usage periods are 7 or 30 local days, today among them, or the calendar month, each from a local midnight and serialized as UTC RFC3339. Exactly at that midnight the end advances one millisecond. Requests and cache entries stay scoped to their captured range.
+    tested_by: ["a period begins at a local midnight, today among its days", "each period asks for its own report in the browser’s zone"]
+  - rule: Usage shows Core's totals, days and order and counts nothing again but the sums it names. A day is written from its own date and never shifted by a zone. A missing cost is a dash, never zero; it says the price is unknown only when turns used tokens.
+    tested_by: ["the cards count every token once and each day keeps its own date", "an assistant without tokens has no bar, and several models open one by one", "unpriced turns are said", "a reported cost is not an estimate", "an unknown price is not zero", "no tokens is not an unknown price"]
   - rule: Loading, empty and error states are distinct; explicit Retry keeps the same range.
-    tested_by: ["empty and failed usage are distinct", "a refused period is shown without invented rows"]
+    tested_by: ["empty and failed usage are distinct, and Retry keeps the period"]
   - rule: You sends only changed, trimmed names; an empty name sends null. Unchanged names disable Save and cannot send an empty patch. Only Save is disabled during a write; newer name edits survive its answer, and untouched names follow saved updates. Names over 64 characters or with line breaks are refused locally. Failed saves retain input; the same patch reuses its command id and a changed patch gets a new one.
     tested_by: ["saving sends only the changed names", "an emptied field saves as null", "both changed names share one patch", "unchanged and whitespace-only name edits cannot send an empty patch", "names typed during a save survive its answer", "editing one name keeps the other name following saved updates", "saved names keep following later answers without becoming edits", "a changed name patch after failure gets a new command", "more than 64 characters is refused before sending", "a failed save keeps the typed values and retries with the same command"]
   - rule: Name and preference patches made from the same earlier snapshot preserve both changes in Core, regardless of save order.

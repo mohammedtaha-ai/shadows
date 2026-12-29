@@ -135,7 +135,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/aylul/agent-template': { instructions: 'Synthetic bundled agent instructions.' },
     'GET /api/aylul/extensions': { plugins: [], skills: [], mcp: [] },
     ...Object.fromEntries(['work', 'aylul', 'agent-a'].map(slug => [`GET /api/aylul/agents/${slug}/extensions`, { plugins: [], skills: [], mcp: [] }])),
-    'GET /api/aylul/usage': o.usage ?? { by_provider: [], by_model: [] },
+    'GET /api/aylul/usage': o.usage ?? { totals: { turns: 0, turns_without_tokens: 0, tokens_in: 0, cache_read: 0, cache_write: 0, tokens_out: 0, cost: null }, days: [], agents: [] },
     // The AYLUL sidebar lists groups on every AYLUL page.
     'GET /api/groups': [],
     'GET /api/me': typeof o.person === 'function' ? o.person : () => Response.json(person),

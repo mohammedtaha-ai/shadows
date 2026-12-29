@@ -2,106 +2,84 @@
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { usageKeys, type UsageReport, type ProviderUsage } from '@/api/usage'
+import type { UsageReport, UsageTotals } from '@/api/usage'
 import { startApp, until, type TestApp, type Answer } from '@/test/test-app'
 
 let app: TestApp | null = null
 afterEach(() => { app?.unmount(); app = null; vi.restoreAllMocks() })
-const provider = (slug: string, label: string, input = 600, output = 400): ProviderUsage => ({ provider_slug: slug, provider_name: 'MiniMax', label, requests: 3, tokens_in: input, tokens_out: output, cost: null, currency: null })
-const report = (): UsageReport => ({ by_provider: [provider('work', 'Work'), provider('home', 'Home', 300, 200)], by_model: [
-  { model: 'm1', provider_slug: 'work', requests: 2, tokens_in: 100, tokens_out: 10 },
-  { model: 'm1', provider_slug: 'home', requests: 1, tokens_in: 200, tokens_out: 20 },
-  { model: 'm2', provider_slug: 'gone', requests: 1, tokens_in: 0, tokens_out: 0 },
-] })
-const table = (name: string) => [...document.querySelectorAll('table')].find(element => element.querySelector('caption')?.textContent === name)!
-const period = () => document.querySelector<HTMLSelectElement>('select[aria-label="Period"]')!
+
+const totals = (over: Partial<UsageTotals> = {}): UsageTotals => ({ turns: 0, turns_without_tokens: 0, tokens_in: 0, cache_read: 0, cache_write: 0, tokens_out: 0, cost: null, ...over })
+const cost = { amount: 0.44258739999999996, currency: 'USD', estimated: true, unpriced_turns: 0 }
+const spent = { turns: 6, tokens_in: 42, cache_read: 178547, cache_write: 70242, tokens_out: 2775, cost }
+const model = (name: string, over: Partial<UsageTotals>) => ({ model: name, provider_slug: 'm', provider_name: 'm', totals: totals(over) })
+const report = (): UsageReport => ({
+  totals: totals({ ...spent, turns: 10, turns_without_tokens: 4 }),
+  days: [{ date: '2026-12-28', totals: totals() }, { date: '2026-12-29', totals: totals(spent) }],
+  agents: [
+    { agent_slug: 'claude', totals: totals(spent), models: [model('claude-opus-5-6', spent)] },
+    { agent_slug: 'shadows', totals: totals({ turns: 4, turns_without_tokens: 4 }),
+      models: [model('MiniMax-M2.5', { turns: 2, turns_without_tokens: 2 }), model('MiniMax-M3', { turns: 2, turns_without_tokens: 2 })] },
+  ],
+})
+const nothing: UsageReport = { totals: totals(), days: [], agents: [] }
 async function open(usage: Answer = report()) {
   const a = app = await startApp('/?settings=usage', { ...answers(), 'GET /api/aylul/usage': usage })
   return a
 }
-function select(value: string) {
-  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-21T12:00:00.000Z'))
-  try { act(() => { period().value = value; period().dispatchEvent(new Event('change', { bubbles: true })) }) }
-  finally { clock.mockRestore() }
-}
-it('Usage opens with Last 7 days', async () => {
-  let request!: Request
-  const a = await open((incoming: Request) => { request = incoming; return Response.json(report()) })
-  await until(() => table('By provider') !== undefined)
-  expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Usage')
-  expect(period().value).toBe('7d'); expect(table('By model')).toBeDefined()
-  const query = new URL(request.url).searchParams
-  expect(new Date(query.get('to')!).getTime() - new Date(query.get('from')!).getTime()).toBe(7 * 86400000)
-  expect(query.has('command_id')).toBe(false); expect(await request.text()).toBe('')
-  expect(a.calls.filter(call => /^(PUT|POST|DELETE)/.test(call))).toEqual([])
-})
-it('changing the period fetches its own report', async () => {
+const figures = () => [...document.querySelectorAll('h3 + p')].map(value => value.textContent)
+const card = (name: string) => [...document.querySelectorAll('h3')].find(heading => heading.textContent === name)?.parentElement?.textContent
+
+it('each period asks for its own report in the browser’s zone', async () => {
   const requests: URL[] = []
-  const replies: ((response: Response) => void)[] = []
-  const a = await open((request: Request) => {
-    requests.push(new URL(request.url))
-    if (requests.length === 1) return Response.json(report())
-    return new Promise<Response>(resolve => { replies.push(resolve) })
-  })
-  await until(() => table('By provider') !== undefined)
-  select('30d'); await until(() => replies.length === 1)
-  select('month'); await until(() => replies.length === 2)
-  expect(a.text()).toContain('Loading usage…'); expect(table('By provider')).toBeUndefined()
-  const end = '2026-10-21T12:00:00.000Z'
-  expect(requests[1].searchParams.get('from')).toBe('2026-09-21T12:00:00.000Z')
-  expect(requests[2].searchParams.get('from')).toBe(new Date(2026, 9, 1).toISOString())
-  expect(requests[2].searchParams.get('to')).toBe(end)
-  await act(async () => replies[1](Response.json({ by_provider: [provider('new', 'Month')], by_model: [] })))
-  await until(() => a.text().includes('MiniMax (Month)'))
-  await act(async () => replies[0](Response.json({ by_provider: [provider('old', 'Old')], by_model: [] })))
-  expect(a.text()).not.toContain('MiniMax (Old)')
-  expect(a.queryClient.getQueryCache().findAll({ queryKey: usageKeys.all() })).toHaveLength(3)
+  const a = await open((request: Request) => { requests.push(new URL(request.url)); return Response.json(report()) })
+  await until(() => card('Tokens') !== undefined)
+  expect(a.button('7 days')?.getAttribute('aria-pressed')).toBe('true')
+  act(() => a.button('30 days')!.click())
+  await until(() => requests.length === 2 && card('Tokens') !== undefined)
+  expect(a.button('30 days')?.getAttribute('aria-pressed')).toBe('true')
+  expect(a.button('7 days')?.getAttribute('aria-pressed')).toBe('false')
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  expect(requests.map(url => url.searchParams.get('time_zone'))).toEqual([zone, zone])
+  expect(requests.map(url => new Date(url.searchParams.get('from')!).getHours())).toEqual([0, 0])
+  expect(requests[1].searchParams.get('from')! < requests[0].searchParams.get('from')!).toBe(true)
 })
-it('provider snapshots and labelled keys stay distinct', async () => {
-  const a = await open(); await until(() => table('By provider') !== undefined)
-  expect([...table('By provider').querySelectorAll('tbody tr')].map(row => row.querySelector('th')?.textContent)).toEqual(['MiniMax (Work)', 'MiniMax (Home)'])
-  expect(a.calls).not.toContain('GET /api/aylul/providers')
+it('the cards count every token once and each day keeps its own date', async () => {
+  await open(); await until(() => card('Tokens') !== undefined)
+  expect(figures()).toEqual(['251.6K', '10', '72%', '≈ $0.44'])
+  expect(card('Tokens')).toContain('2.8K written by the model')
+  expect(card('Turns')).toContain('4 used no tokens')
+  expect(card('Estimated cost')).toContain('from list prices')
+  expect([...document.querySelectorAll('ol button')].map(bar => bar.getAttribute('aria-label')))
+    .toEqual(['Dec 28: 0 tokens', 'Dec 29: 251,606 tokens'])
 })
-it('provider bars compare total tokens', async () => {
-  await open(); await until(() => document.querySelector('[role="meter"]') !== null)
-  const meters = [...document.querySelectorAll<HTMLElement>('[role="meter"]')]
-  expect(meters.map(meter => meter.getAttribute('aria-valuenow'))).toEqual(['1000', '500'])
-  expect(meters.map(meter => meter.getAttribute('aria-valuemax'))).toEqual(['1000', '1000'])
-  expect(meters.map(meter => (meter.firstElementChild as HTMLElement).style.width)).toEqual(['100%', '50%'])
-  app!.unmount(); app = null
-  await open({ by_provider: [provider('zero', 'Zero', 0, 0)], by_model: [] })
-  await until(() => document.querySelector('[role="meter"]') !== null)
-  expect(document.querySelector('[role="meter"]')?.getAttribute('aria-valuemax')).toBe('1')
-  expect(document.querySelector<HTMLElement>('[role="meter"] > *')?.style.width).toBe('0%')
+it('an assistant without tokens has no bar, and several models open one by one', async () => {
+  const a = await open(); await until(() => card('Tokens') !== undefined)
+  const rows = [...document.querySelectorAll('h4')].map(heading => heading.closest('li')!)
+  expect(rows[0].querySelector('[data-bar]')).not.toBeNull()
+  expect(rows[1].textContent).toContain('4 turns, no tokens reported')
+  expect(rows[1].querySelector('[data-bar]')).toBeNull()
+  expect(a.text()).not.toContain('MiniMax-M3')
+  act(() => a.button('2 models')!.click())
+  expect(rows[1].textContent).toContain('MiniMax-M3')
 })
-it('model rows include their provider', async () => {
-  await open(); await until(() => table('By model') !== undefined)
-  const rows = [...table('By model').querySelectorAll('tbody tr')]
-  expect(rows).toHaveLength(3)
-  expect(rows[0].textContent).toContain('MiniMax (Work)'); expect(rows[1].textContent).toContain('MiniMax (Home)')
-  expect(rows[2].textContent).toContain('gone')
+it.each<[string, Partial<UsageTotals>, string, string]>([
+  ['unpriced turns are said', { turns: 3, tokens_in: 5, cost: { ...cost, unpriced_turns: 2 } }, 'Estimated cost', '2 turns without a price are not in it'],
+  ['a reported cost is not an estimate', { turns: 1, tokens_in: 5, cost: { ...cost, estimated: false } }, 'Cost', '$0.44as the provider reported'],
+  ['an unknown price is not zero', { turns: 1, tokens_in: 5 }, 'Estimated cost', '–price not known'],
+  ['no tokens is not an unknown price', { turns: 1, turns_without_tokens: 1 }, 'Estimated cost', '–no tokens to price'],
+])('%s', async (_, over, name, said) => {
+  await open({ ...nothing, totals: totals(over) })
+  await until(() => card(name) !== undefined)
+  expect(card(name)).toContain(said)
+  expect(card(name)?.includes('≈')).toBe(over.cost?.estimated === true)
 })
-it('unknown charges are not zero', async () => {
-  await open({ by_provider: [provider('null', 'Null'), { ...provider('zero', 'Zero'), cost: 0, currency: 'USD' },
-    { ...provider('usd', 'Usd'), cost: 0.25, currency: 'USD' }, { ...provider('missing', 'Missing'), cost: 1, currency: null },
-    { ...provider('eur', 'Eur'), cost: 2, currency: 'EUR' }], by_model: [] })
-  await until(() => table('By provider') !== undefined)
-  const costs = [...table('By provider').querySelectorAll('tbody tr')].map(row => row.querySelector('[data-usage-cost]')?.textContent)
-  expect(costs).toEqual(['–', '0 USD', '0.25 USD', '–', '2 EUR'])
-  expect(table('By provider').querySelector('tfoot')).toBeNull()
-})
-it('empty and failed usage are distinct', async () => {
+it('empty and failed usage are distinct, and Retry keeps the period', async () => {
   let fail = true
   const ranges: string[] = []
-  const a = await open((request: Request) => { ranges.push(request.url); return fail ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Usage unavailable.' }, { status: 500 }) : Response.json({ by_provider: [], by_model: [] }) })
+  const a = await open((request: Request) => { ranges.push(request.url); return fail ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Usage unavailable.' }, { status: 500 }) : Response.json(nothing) })
   await until(() => a.text().includes('Usage unavailable.'))
   expect(a.text()).not.toContain('No usage in this period.')
   fail = false; act(() => a.button('Retry')!.click())
   await until(() => a.text().includes('No usage in this period.'))
   expect(ranges[1]).toBe(ranges[0])
-})
-it('a refused period is shown without invented rows', async () => {
-  const a = await open(() => Response.json({ code: 'PROFILE_INVALID', message: 'Invalid period.' }, { status: 400 }))
-  await until(() => a.text().includes('Invalid period.'))
-  expect(table('By provider')).toBeUndefined()
 })
