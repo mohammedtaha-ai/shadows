@@ -5,8 +5,8 @@ use anthropic::types::beta::messages::{BetaTool, BetaToolInputSchema, BetaToolUn
 use rmcp::RoleClient;
 use rmcp::ServiceExt;
 use rmcp::model::{
-    CallToolRequestParams, ContentBlock as McpContent, ResourceContents, Tool as McpTool,
-    ToolAnnotations,
+    CallToolRequestParams, ClientCapabilities, ClientConfig, ContentBlock as McpContent,
+    Implementation, ResourceContents, Tool as McpTool, ToolAnnotations,
 };
 use rmcp::service::RunningService;
 use rmcp::transport::StreamableHttpClientTransport;
@@ -39,7 +39,7 @@ struct Server {
     name: String,
     /// Each by the name the model calls it.
     tools: Vec<(String, McpTool)>,
-    running: RunningService<RoleClient, ()>,
+    running: RunningService<RoleClient, ClientConfig>,
     /// Ends the server's process with the session.
     _process: Option<shadows_process::ProcessHandle>,
 }
@@ -352,10 +352,16 @@ async fn join(
 }
 
 type Opened = (
-    RunningService<RoleClient, ()>,
+    RunningService<RoleClient, ClientConfig>,
     Option<shadows_process::ProcessHandle>,
     Vec<McpTool>,
 );
+
+/// Who asks, for a server that shows it to the person.
+fn this_client() -> ClientConfig {
+    let shadows = Implementation::new("shadows", env!("CARGO_PKG_VERSION")).with_title("Shadows");
+    ClientConfig::new(ClientCapabilities::default(), shadows)
+}
 
 async fn start(server: &McpServer, home: &Path) -> Result<Opened, String> {
     let (running, process) = match server {
@@ -376,7 +382,7 @@ async fn start(server: &McpServer, home: &Path) -> Result<Opened, String> {
             let config = StreamableHttpClientTransportConfig::with_uri(server.url.clone())
                 .custom_headers(headers);
             let transport = StreamableHttpClientTransport::with_client(client, config);
-            let running = ().serve(transport).await;
+            let running = this_client().serve(transport).await;
             (running.map_err(|_| "it refused the connection")?, None)
         }
         McpServer::Stdio(server) => {
@@ -398,7 +404,7 @@ async fn start(server: &McpServer, home: &Path) -> Result<Opened, String> {
             tokio::spawn(async move {
                 let _ = tokio::io::copy(&mut stderr, &mut tokio::io::sink()).await;
             });
-            let running = ().serve((stdout, stdin)).await;
+            let running = this_client().serve((stdout, stdin)).await;
             (running.map_err(|_| "it does not speak MCP")?, Some(handle))
         }
         _ => return Err("its transport is not supported".into()),
