@@ -52,6 +52,16 @@ test('hooksInstalled is false for a missing, partial or invalid file', () => {
   assert.equal(hooksInstalled(path, exe), false);
 });
 
+test('hooks installed before the failure event was added still count as installed', () => {
+  const path = fresh();
+  writePlan(planHookInstall(path, exe), join(path, '..', 'backups'), now);
+  const settings = JSON.parse(readFileSync(path, 'utf8'));
+  assert.ok(settings.hooks.PostToolUseFailure);
+  delete settings.hooks.PostToolUseFailure;
+  writeFileSync(path, JSON.stringify(settings));
+  assert.equal(hooksInstalled(path, exe), true);
+});
+
 test('a hooks value of the wrong shape is refused', () => {
   const path = fresh();
   writeFileSync(path, JSON.stringify({ hooks: [] }));

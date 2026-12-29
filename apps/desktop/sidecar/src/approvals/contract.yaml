@@ -8,7 +8,9 @@ private_persistence:
 public_api:
   Approvals: Composition injects its private ApprovalsStore, which is the only place every outcome is recorded.
   observeStep: Mark the latest matching terminal answer allowed through the private approval store.
-  request: Hold until answer, hang-up (answered in terminal) or requestHoldMs (timed out); reply allow, deny or {}.
+  observe: Settle the requests an event proves are over. A finished or failed call settles its own request (same session, agent, tool and input); Stop settles the main thread's, SessionEnd the session's (after clear or resume, the main thread's only).
+  asks: Whether a session still has an open request.
+  request: Hold until answer, settlement by observe, hang-up (answered in terminal) or requestHoldMs (timed out); reply allow, deny or {}.
   refusal: Propose a rule; hold up to refusalHoldMs; stays listed after the hold.
   answer: allow or deny one held request; not_pending otherwise.
   previewRule: Validate a current refusal, its project and a narrow rule; return path, changed lines and file fingerprint; retain the latest preview per item.
@@ -16,6 +18,8 @@ public_api:
   dismiss: Remove a refusal and its preview; a held hook gets {}.
   pending: Current items, oldest first.
 obligations:
+  - rule: A request settled elsewhere leaves without a decision, and one the event does not prove settled stays; identical requests leave together once as many calls finished, and a call that left the list earlier never settles a newer request.
+    tested_by: a request leaves when its own call finished, and the other request of the same tool stays, a request leaves when its call ended with an error, the end of the turn settles its requests, not those of another session or a background agent, one of two identical calls finishing hides neither request, for which one it was is unknown, the late finish of an allowed call does not hide a new request for the same thing
   - rule: A terminal answer is marked allowed once by its matching step.
     tested_by: a terminal answer is marked allowed by the matching step
   - rule: Nothing is allowed without answer or approvePreview.
@@ -43,5 +47,7 @@ obligations:
   - rule: An approval after the settings file changed writes nothing and retains its preview for retry.
     tested_by: an approval after the settings file changed since the preview writes nothing, refusal.approve RPC preserves changed settings and permits retry after restoration
 gaps:
+  - at: observe
+    gap: A call whose input was changed while it was approved does not match its request, and a denial elsewhere sends no event; both leave at the end of the turn, when the hook closes, or at requestHoldMs.
   - at: Approvals
     gap: Items live in memory; a sidecar restart drops listed refusals (their records stay in the store).

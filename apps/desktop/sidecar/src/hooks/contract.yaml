@@ -4,11 +4,13 @@ status: current
 source: apps/desktop/sidecar/src/hooks
 responsibility: Accept aylul-hook connections on a per-run pipe and hand each event to a route.
 public_api:
-  makeRoute: Call Sessions to persist each event, notify Approvals and AgentSettings of a step, then hand PermissionRequest and PermissionDenied to Approvals; {} otherwise. Receives service objects only.
+  makeRoute: Let Approvals settle what the event proves is over, call Sessions to persist each event, notify Approvals and AgentSettings of a step, then hand PermissionRequest and PermissionDenied to Approvals; {} otherwise. Receives service objects only.
   createEndpoint: New random pipe name and 32-byte token, written to hook.json under the given directory.
   removeEndpoint: Delete hook.json.
   startHookServer: Listen on the pipe; first line must carry the token, and v equal to HOOK_PROTOCOL (1) or it is answered {} and hook_protocol_unsupported is written to stderr once per process; set event.project_dir from the line's project_dir; reply one line with the route's answer.
 obligations:
+  - rule: A session stops waiting once its last open request is answered in AYLUL or its hook closes.
+    tested_by: a session stops waiting once its last request is answered, here or in the terminal
   - rule: Steps are stored trimmed; a covered call becomes a grant use; a step after a terminal answer marks it allowed.
     tested_by: a PostToolUse event saves the session and a trimmed step, and answers at once, a call covered by a recorded rule is noted as a grant use, a step after a terminal answer marks it allowed
   - rule: A line without the right token, or malformed, is dropped unanswered.
