@@ -89,6 +89,8 @@ obligations:
     tested_by: [terminal_before_final_entry_waits, fork_provenance_is_not_a_new_reply, greatest_matching_durable_ordinal_wins_and_disabled_previews_stay_empty]
   - rule: Preview is at most 240 scalars, expires after eight seconds and repeated IDs cannot extend it; success lasts two seconds.
     tested_by: [unicode_preview_is_bounded, hidden_expiry_does_not_revive_and_repeat_id_cannot_extend_it, state_table_uses_actual_operation_status_and_terminal_precedence]
+  - rule: A failed or interrupted turn shows only while it is news. One already failed when the app first read its conversation, or followed by the words of a live call, leaves the companion ready.
+    tested_by: [a_failure_from_before_the_app_opened_is_not_shown_again, a_call_after_a_failure_clears_it]
   - rule: A waiting request on the bound thread blocks the expression, answers go once per call to the one Core route, and the project feed recovers and stays bounded.
     tested_by: [a_waiting_request_blocks_the_expression_and_its_end_restores_the_actual_status, waiting_permissions_are_read_at_start_and_reread_on_a_project_frame, lagged_project_feed_recovers_like_the_thread_feed, waiting_lists_are_bounded, permission_answers_post_once_with_the_command_id_and_map_core_errors_to_fixed_codes, oldest_waiting_resolves_the_first_entry_and_falls_back_when_it_does_not_resolve]
   - rule: Waiting groups are deduplicated across member requests and calls, sorted by their earliest open item, and audible only for new identities after startup.

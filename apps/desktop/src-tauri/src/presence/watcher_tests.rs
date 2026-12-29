@@ -701,3 +701,44 @@ async fn waiting_lists_are_bounded() {
     assert_eq!(update.waiting.bound[0].options[0].name.chars().count(), 80);
     watcher.stop();
 }
+
+#[tokio::test]
+async fn a_failure_from_before_the_app_opened_is_not_shown_again() {
+    let api = Fixture::new().await;
+    api.finish(THREAD_A, "old", "Failed", "2026-12-28T22:32:21.898425300Z");
+    let (watcher, mut rx, connection) = watch(&api);
+    watcher.replace(binding(1, THREAD_A, "agent-a"), connection.clone());
+    wait(&mut rx, |update| update.projection.status == "Ready").await;
+    // A turn that fails while the app is open is news, also after the conversation is left and
+    // opened again.
+    api.finish(THREAD_A, "new", "Failed", "2026-12-29T17:00:00Z");
+    api.durable(THREAD_A, "new", "OperationFailed");
+    let failed = |update: &Update| update.projection.status.starts_with("Turn failed");
+    wait(&mut rx, failed).await;
+    watcher.replace(binding(2, THREAD_B, "agent-b"), connection.clone());
+    wait(&mut rx, |update| update.projection.status == "Ready").await;
+    watcher.replace(binding(3, THREAD_A, "agent-a"), connection);
+    wait(&mut rx, failed).await;
+    watcher.stop();
+}
+
+#[tokio::test]
+async fn a_call_after_a_failure_clears_it() {
+    let api = Fixture::new().await;
+    let (watcher, mut rx, connection) = watch(&api);
+    watcher.replace(binding(1, THREAD_A, "agent-a"), connection);
+    wait(&mut rx, |update| update.projection.status == "Ready").await;
+    // Words said while the turn still ran do not hide its failure.
+    api.spoken(THREAD_A, "2026-12-29T16:59:59.9Z");
+    api.finish(THREAD_A, "new", "Failed", "2026-12-29T17:00:00.5Z");
+    api.durable(THREAD_A, "new", "OperationFailed");
+    wait(&mut rx, |update| {
+        update.projection.status.starts_with("Turn failed")
+    })
+    .await;
+    api.spoken(THREAD_A, "2026-12-29T17:00:04.25Z");
+    api.durable(THREAD_A, "new", "ThreadEntryAppended");
+    let after = wait(&mut rx, |update| update.projection.status == "Ready").await;
+    assert_eq!(after.projection.expression, "idle");
+    watcher.stop();
+}
