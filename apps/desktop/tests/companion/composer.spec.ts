@@ -34,3 +34,17 @@ test('pending send retains keyboard focus so Escape can close the editor',async(
 test('no agent opens existing settings navigation',async({page})=>{await page.evaluate(()=>(window as any).__composerFx.publish({composer:{open:false,revision:2,scope:null,context:null,agent:null}}));await toggle(page).click();await expect(field(page)).toHaveCount(0);await page.getByRole('button',{name:'Choose an agent',exact:true}).click();expect(await page.evaluate(()=>(window as any).__composerFx.calls.at(-1).command)).toBe('open_main_from_companion');});
 test('draft survives close and hide; switching conversation clears it',async({page})=>{await toggle(page).click();await field(page).fill('old draft');await field(page).press('Escape');await expect(field(page)).toHaveCount(0);await toggle(page).click();await expect(field(page)).toHaveValue('old draft');await page.evaluate(()=>(window as any).__composerFx.publish({visible:false,renderAllowed:false,composer:{open:false,revision:4,scope:'one',context:'ctx',agent:'agent-a'}}));await page.evaluate(()=>(window as any).__composerFx.publish({visible:true,renderAllowed:true}));await toggle(page).click();await expect(field(page)).toHaveValue('old draft');await page.evaluate(()=>(window as any).__composerFx.publish({composer:{open:false,revision:5,scope:'two',context:'ctx-two',agent:'agent-a'}}));await expect(field(page)).toHaveCount(0);await toggle(page).click();await expect(field(page)).toHaveValue('');});
 test('pause does not disable typing or sending and outside click does not close',async({page})=>{await page.evaluate(()=>(window as any).__composerFx.publish({paused:true}));await toggle(page).click();await field(page).fill('Paused');await page.mouse.click(2,2);await expect(field(page)).toBeVisible();await field(page).press('Enter');expect(await sends(page)).toHaveLength(1);await page.screenshot({path:'test-results/companion-text-input.png',omitBackground:true});});
+const calls=(page:any,command:string)=>page.evaluate((name:string)=>(window as any).__composerFx.calls.filter((c:any)=>c.command===name),command);
+test('the phone beside the status asks for one call and gives the row to the call',async({page})=>{
+ const phone=page.getByRole('button',{name:'Call the assistant',exact:true});
+ await toggle(page).focus();await page.keyboard.press('Tab');await expect(phone).toBeFocused();await page.keyboard.press('Enter');
+ await expect(page.getByRole('group',{name:'Live call',exact:true})).toContainText('Calling');
+ await expect(phone).toHaveCount(0);await expect(field(page)).toHaveCount(0);
+ expect((await calls(page,'request_live_call')).map((c:any)=>c.args.request)).toEqual(['start']);
+});
+test('without a bound assistant the phone leads to choosing one and calls nobody',async({page})=>{
+ await page.evaluate(()=>(window as any).__composerFx.publish({composer:{open:false,revision:2,scope:null,context:null,agent:null}}));
+ await page.getByRole('button',{name:'Choose an agent to call',exact:true}).click();
+ expect(await calls(page,'open_main_from_companion')).toHaveLength(1);
+ expect(await calls(page,'request_live_call')).toHaveLength(0);
+});

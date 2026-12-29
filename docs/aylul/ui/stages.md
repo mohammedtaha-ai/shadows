@@ -15,7 +15,7 @@ the shared dashboard, U-W1 to U-W3 and H-2 at `8580306`.
 
 ### U-11 · Call the assistant from beside the character's status
 
-- Status: todo. Asked for by Mohammed on 2026-12-30. The part of `features/companion/` named here is open to this task.
+- Status: done. Asked for by Mohammed on 2026-12-30. The part of `features/companion/` named here is open to this task.
 - Why: a live call can be started only from the panel behind a click on the character; from the status and the message box there is no way to it.
 - Where: `apps/desktop/src/features/companion/DesktopCompanion.tsx` (`callAgent` exists), `desktop.css`, the texts in `src/platform/language.ts`' source.
 - A small phone button at the end of the status row ("Ready"), there whether the message box is open or closed. One press calls the bound assistant through `callAgent`; the status itself still opens and closes the message box. The two are separate buttons, each reached by keyboard, with a name in the three languages.
