@@ -216,15 +216,47 @@ async fn the_assistant_looks_at_the_projects_and_remembers_the_conversation() {
     assert_eq!(read().await, before + 100);
 
     // The conversation goes on in a new process, from what is on disk.
+    // What was said on a call since is told to it once, as background.
     core.harness().close_session(&thread).await.unwrap();
+    for (by, text) in [
+        ("person", "The harbour is closed."),
+        ("voice", "I will keep it in mind."),
+    ] {
+        let words = json!({"command_id": format!("said-{by}"), "by": by, "text": text});
+        for _ in 0..2 {
+            let (status, answer) = app::post(
+                &l.app,
+                &format!("/api/threads/{thread}/spoken"),
+                words.clone(),
+            )
+            .await;
+            assert_eq!(status, 204, "{answer}");
+        }
+    }
     script.lock().unwrap().asked.clear();
-    script.lock().unwrap().answers =
-        VecDeque::from([vec![json!({"type": "text", "text": "Aye."})]]);
-    let op = app::start_on(&l.app, thread.as_str(), "Sure?", settings).await;
+    script.lock().unwrap().answers = VecDeque::from([
+        vec![json!({"type": "text", "text": "Aye."})],
+        vec![json!({"type": "text", "text": "Aye again."})],
+    ]);
+    let op = app::start_on(&l.app, thread.as_str(), "Sure?", settings.clone()).await;
     let turn = ended(&l.app, &thread, &op).await;
     assert!(turn.starts_with("Completed"), "{turn}");
     let request = script.lock().unwrap().asked[0].1.clone();
     let messages = request["messages"].to_string();
     assert!(messages.contains("What is going on?") && messages.contains("Nothing waits"));
     assert!(!messages.contains("This one fails"), "{messages}");
+    assert!(
+        messages.contains("The person, aloud on a call: The harbour is closed.")
+            && messages.contains("Your voice on the call: I will keep it in mind."),
+        "{messages}"
+    );
+    let op = app::start_on(&l.app, thread.as_str(), "Still sure?", settings).await;
+    ended(&l.app, &thread, &op).await;
+    let messages = script.lock().unwrap().asked[1].1["messages"].to_string();
+    assert_eq!(messages.matches("The harbour is closed.").count(), 1);
+    // The same command said twice is kept once.
+    let entries = app::entries_on(&l.app, &thread).await;
+    let spoken =
+        |entry: &&shadows_core::ThreadEntry| entry.kind == shadows_core::ThreadEntryKind::Spoken;
+    assert_eq!(entries.iter().filter(spoken).count(), 2);
 }

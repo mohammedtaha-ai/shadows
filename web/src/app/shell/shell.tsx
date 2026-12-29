@@ -9,6 +9,7 @@ import { useProjectEvents } from '@/stream'
 import { ActivityPresenceProvider } from '@/app/activity-presence'
 import { CommandPalette, CommandPaletteProvider } from '@/app/command-palette'
 import { NewProjectProvider } from '@/app/new-project'
+import { CallDock } from '@/app/live'
 import { PanelDock, PanelsProvider, usePanels } from '@/app/panels'
 import { Sidebar, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
@@ -54,6 +55,7 @@ export function Shell() {
             <PanelDock available={width} />
           </div>
         </div>
+        <CallDock />
         <SettingsDialog />
         <CommandPalette />
         </SidebarShownContext.Provider>

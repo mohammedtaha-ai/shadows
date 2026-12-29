@@ -7,6 +7,8 @@ pub enum SpeechError {
     Invalid(String),
     #[error("No speech provider is set up. Add one in Settings, under Voice.")]
     NotConfigured,
+    #[error("Talking live needs a Gemini key. Add one in Settings, under Voice.")]
+    LiveNotConfigured,
     /// What the provider or the network did, in words safe to show.
     #[error("{0}")]
     Provider(String),

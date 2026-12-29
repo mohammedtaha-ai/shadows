@@ -2,9 +2,6 @@ import { paletteFor, rgba, type Palette } from "./palette.ts";
 import type {
   CharacterFrame,
   CompanionSettings,
-  Expression,
-  OutfitId,
-  SleepingMark,
 } from "../types.ts";
 import { drawTrue3DCrystal } from "./crystals.ts";
 import { drawExpressiveEye3D } from "./eyes.ts";
@@ -569,7 +566,10 @@ export function renderCharacter(
 
   // Speaking State Cute Little Glowing Mouth Pulse
   if (state === "speaking") {
-    const mouthOpen = 3.5 + Math.abs(Math.sin(time * 12)) * 4.5;
+    const mouthOpen =
+      frame.voice === undefined
+        ? 3.5 + Math.abs(Math.sin(time * 12)) * 4.5
+        : 1.4 + frame.voice * 9;
     ctx.save();
     ctx.translate(eyeBaseX, eyeBaseY + 13);
     ctx.fillStyle = palette.sparkPale;

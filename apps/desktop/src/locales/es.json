@@ -71,5 +71,21 @@
   "status.Unavailable": "No disponible",
   "status.Turn failed. Open the conversation.": "El turno falló. Abre la conversación.",
   "status.Turn interrupted. Open the conversation.": "El turno se interrumpió. Abre la conversación.",
-  "status.Unavailable. Retry local Core in Settings.": "No disponible. Reintenta el servicio local en Ajustes."
+  "status.Unavailable. Retry local Core in Settings.": "No disponible. Reintenta el servicio local en Ajustes.",
+  "panel.call": "Llamar",
+  "panel.write": "Escribir",
+  "call.region": "Llamada en vivo",
+  "call.unmute": "Encender el micrófono",
+  "call.mute": "Silenciar",
+  "call.dismiss": "Descartar",
+  "call.end": "Terminar la llamada",
+  "call.calling": "Llamando…",
+  "call.ended": "La llamada terminó",
+  "call.muted": "Micrófono apagado",
+  "call.working": "Trabajando. Sigue hablando",
+  "call.listening": "Escuchando",
+  "call.noAnswer": "Shadows no respondió. Ábrelo e inténtalo de nuevo.",
+  "call.startFailed": "No se pudo iniciar la llamada. Abre Shadows e inténtalo de nuevo.",
+  "call.endFailed": "No se pudo terminar la llamada. Abre Shadows para terminarla.",
+  "call.muteFailed": "No se pudo silenciar la llamada."
 }

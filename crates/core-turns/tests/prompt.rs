@@ -15,6 +15,7 @@ fn parts(text: &str) -> PromptParts {
         text: text.into(),
         changes: Some("changed".into()),
         stage: "stage".into(),
+        call: Some("call".into()),
         focus: Some("focus".into()),
         continue_plan: Some("plan".into()),
     }
@@ -46,7 +47,7 @@ fn a_normal_turn_orders_its_blocks_and_withholds_nothing() {
     let prompt = Prompt::compose(parts("hello"));
     assert_eq!(
         prompt.blocks,
-        texts(&["hello", "changed", "focus", "plan", "stage"])
+        texts(&["hello", "changed", "call", "focus", "plan", "stage"])
     );
     assert!(!prompt.withholds);
     assert_eq!(Prompt::steered("hello", "stage"), "hello\n\nstage");
@@ -63,6 +64,7 @@ fn a_normal_turn_orders_its_blocks_and_withholds_nothing() {
         texts(&[
             "read src/main.rs and a/b",
             "changed",
+            "call",
             "focus",
             "plan",
             "stage"
@@ -73,7 +75,7 @@ fn a_normal_turn_orders_its_blocks_and_withholds_nothing() {
     let empty = Prompt::compose(parts(""));
     assert_eq!(
         empty.blocks,
-        texts(&["", "changed", "focus", "plan", "stage"])
+        texts(&["", "changed", "call", "focus", "plan", "stage"])
     );
     assert_eq!(Prompt::steered("", ""), "");
 }

@@ -1,13 +1,17 @@
-import { Rich, tr } from '@/i18n'
+import { tr } from '@/i18n'
 import React from 'react';
 import { aylulMessage, answerRequest, approveRule, dismissRefusal, previewRule,
   type AylulState, type Pending } from '@/desktop';
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Panel } from '@/components/ui/panel'
+import { Empty, PlanLines, Sentence } from './activity-parts'
 import { RulePreviewGuard, type RulePreview } from './rule-preview';
 
 export function ApprovalsPanel({ state, refresh }: { state: AylulState | null; refresh: () => Promise<void> }) {
   if (!state) return null;
-  return <section aria-labelledby="requests"><h2 id="requests">{tr('desktop.requests')}</h2>
-    {state.pending.length === 0 ? <p>{tr('desktop.nothingIsWaitingForYou')}</p> : <ul>
+  return <section aria-labelledby="requests" className="space-y-2.5"><h2 id="requests" className="text-sm font-semibold">{tr('desktop.requests')}</h2>
+    {state.pending.length === 0 ? <Empty>{tr('desktop.nothingIsWaitingForYou')}</Empty> : <ul className="space-y-3">
       {state.pending.map(p => <li key={p.id}>{p.kind === 'request'
         ? <RequestItem item={p} refresh={refresh} />
         : <RefusalItem item={p} refresh={refresh} />}</li>)}
@@ -19,13 +23,15 @@ function RequestItem({ item, refresh }: { item: Pending; refresh: () => Promise<
   const [note, setNote] = React.useState('');
   const answer = (behavior: 'allow' | 'deny') =>
     void answerRequest(item.id, behavior).then(refresh).catch(e => setNote(aylulMessage(String(e))));
-  return <div>
+  return <Panel tone="glow" className="space-y-3 text-sm">
     <ItemContext item={item} />
-    <p><Rich text="desktop.claudeCodeAsksToRun" values={{ tool: item.tool, target: item.target }} parts={{ strong: <strong />, code: <code /> }} /></p>
-    <button onClick={() => answer('allow')}>{tr('desktop.allowOnce')}</button>
-    <button onClick={() => answer('deny')}>{tr('desktop.deny')}</button>
+    <p><Sentence text="desktop.claudeCodeAsksToRun" values={{ tool: item.tool, target: item.target }} /></p>
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => answer('allow')}>{tr('desktop.allowOnce')}</Button>
+      <Button variant="outline" onClick={() => answer('deny')}>{tr('desktop.deny')}</Button>
+    </div>
     {note && <p role="alert">{note}</p>}
-  </div>;
+  </Panel>;
 }
 
 function RefusalItem({ item, refresh }: { item: Pending; refresh: () => Promise<void> }) {
@@ -37,29 +43,33 @@ function RefusalItem({ item, refresh }: { item: Pending; refresh: () => Promise<
     if (guard.shouldClear(e)) setPlan(null);
     setNote(aylulMessage(String(e)));
   };
-  return <div>
+  return <Panel tone="glow" className="space-y-3 text-sm">
     <ItemContext item={item} />
-    <p><Rich text="desktop.autoModeRefused" values={{ tool: item.tool, target: item.target }} parts={{ strong: <strong />, code: <code /> }} /></p>
+    <p><Sentence text="desktop.autoModeRefused" values={{ tool: item.tool, target: item.target }} /></p>
     {item.reason && <p>{tr('desktop.reason', { reason: item.reason })}</p>}
-    <label>{tr('desktop.ruleToAllowItInThisProject')}
-      <input value={rule} onChange={e => { guard.invalidate(); setRule(e.target.value); setPlan(null); }} /></label>
+    <label className="block space-y-1.5">
+      <span className="block text-xs text-muted-foreground">{tr('desktop.ruleToAllowItInThisProject')}</span>
+      <Input dir="auto" className="font-mono text-xs" value={rule} onChange={e => { guard.invalidate(); setRule(e.target.value); setPlan(null); }} /></label>
     {!item.proposedRule && <p>{tr('desktop.aylulCouldNotProposeANarrowRule')}</p>}
-    {plan ? <>
-      <p><Rich text="desktop.aylulWillChangeABackupIsKept" values={{ path: plan.path }} parts={{ code: <code /> }} /></p>
-      <pre>{plan.lines.join('\n') || tr('desktop.theRuleIsAlreadyThere')}</pre>
-      <button onClick={() => {
+    {plan && <>
+      <p><Sentence text="desktop.aylulWillChangeABackupIsKept" values={{ path: plan.path }} /></p>
+      <PlanLines>{plan.lines.join('\n') || tr('desktop.theRuleIsAlreadyThere')}</PlanLines>
+    </>}
+    <div className="flex flex-wrap gap-2">
+      {plan ? <Button onClick={() => {
         const approved = guard.approval(plan);
         void approveRule(item.id, approved.rule, approved.before).then(refresh).catch(fail);
-      }}>{tr('desktop.approveRule')}</button>
-    </> : <button disabled={!rule.trim()} onClick={() => void guard.load(rule, value => previewRule(item.id, value))
-      .then(next => { if (next) setPlan(next); }).catch(fail)}>{tr('desktop.preview')}</button>}
-    <button onClick={() => void dismissRefusal(item.id).then(refresh).catch(fail)}>{tr('desktop.dismiss')}</button>
-    {item.held ? <p>{tr('desktop.claudeIsWaitingAfterApprovalItTries')}</p>
-      : <p>{tr('desktop.afterApprovalAskClaudeToTryAgain')}</p>}
+      }}>{tr('desktop.approveRule')}</Button>
+      : <Button disabled={!rule.trim()} onClick={() => void guard.load(rule, value => previewRule(item.id, value))
+        .then(next => { if (next) setPlan(next); }).catch(fail)}>{tr('desktop.preview')}</Button>}
+      <Button variant="outline" onClick={() => void dismissRefusal(item.id).then(refresh).catch(fail)}>{tr('desktop.dismiss')}</Button>
+    </div>
+    <p className="text-xs text-muted-foreground">{item.held ? tr('desktop.claudeIsWaitingAfterApprovalItTries')
+      : tr('desktop.afterApprovalAskClaudeToTryAgain')}</p>
     {note && <p role="alert">{note}</p>}
-  </div>;
+  </Panel>;
 }
 
 function ItemContext({ item }: { item: Pending }) {
-  return <p><Rich text="desktop.projectSession" values={{ project: item.project || tr('desktop.unknownProject'), sessionId: item.sessionId }} parts={{ code: <code />, code2: <code /> }} /></p>;
+  return <p className="text-xs text-muted-foreground"><Sentence text="desktop.projectSession" values={{ project: item.project || tr('desktop.unknownProject'), sessionId: item.sessionId }} /></p>;
 }

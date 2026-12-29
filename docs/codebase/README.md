@@ -139,6 +139,8 @@ pattern to follow, not merely an example.
 | `crates/core-speech/src/` | speech in and out | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/model.rs` | speech types with their preset rules | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/remote.rs` | bounded requests to a speech provider | `crates/core-speech/contract.yaml` |
+| `crates/core-speech/src/live.rs` | opening a live call: its voice, instructions and pass | `crates/core-speech/contract.yaml` |
+| `crates/core-speech/src/live_keys.rs` | the live call's keys: their order, states and limits | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/error.rs` | speech refusals | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/store/` | speech settings SQL | `crates/core-speech/contract.yaml` |
 | `crates/core-secrets/src/crypto.rs` | authenticated environment encryption | `crates/core-secrets/src/crypto.rs` |
@@ -732,6 +734,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-turns/src/shutdown.rs` | live shutdown orchestration | `crates/core-turns/contract.yaml` |
 
+| `crates/core-turns/src/call.rs` | a call's talk as background for the next turn | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/spawn.rs` | live registration | `crates/core-turns/contract.yaml` |
 
 | `crates/core-events/src/error.rs` | event subscription failures | `crates/core-events/contract.yaml` |

@@ -8,7 +8,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use shadows_core::{
-    CoreError, ErrorCode, Speech, SpeechChoice, SpeechProviderId, SpeechProviderInput, SpeechTest,
+    CallSpeaker, CoreError, ErrorCode, LiveCall, LiveCut, Speech, SpeechChoice, SpeechProviderId,
+    SpeechProviderInput, SpeechTest, ThreadId,
 };
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -166,4 +167,156 @@ pub(super) async fn speak_text(
         Body::from_stream(audio.chunks),
     )
         .into_response())
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveVoiceChoice {
+    command_id: String,
+    voice: String,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveCallRequest {
+    thread_id: ThreadId,
+    /// The call this one goes on from, when its key's limit cut it off.
+    cut: Option<LiveCut>,
+}
+
+#[utoipa::path(put, path="/api/speech/live/voice", tag="speech", request_body=LiveVoiceChoice,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn choose_live_voice(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<LiveVoiceChoice>,
+) -> Result<Json<Speech>, Failure> {
+    Ok(Json(
+        s.core
+            .speech()
+            .choose_live_voice(b.command_id, b.voice)
+            .await?,
+    ))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveKeyNew {
+    command_id: String,
+    name: String,
+    value: String,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveKeyChange {
+    command_id: String,
+    name: String,
+    /// Replaces the key; without it only the name changes.
+    value: Option<String>,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveKeyOrder {
+    command_id: String,
+    /// Every key's id once, the first to be tried first.
+    ids: Vec<String>,
+}
+
+#[utoipa::path(post, path="/api/speech/live/keys", tag="speech", request_body=LiveKeyNew,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn add_live_key(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<LiveKeyNew>,
+) -> Result<Json<Speech>, Failure> {
+    let speech = s.core.speech();
+    Ok(Json(
+        speech.add_live_key(b.command_id, &b.name, &b.value).await?,
+    ))
+}
+
+#[utoipa::path(put, path="/api/speech/live/keys/{id}", tag="speech", request_body=LiveKeyChange,
+    params(("id"=String,Path)),
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn change_live_key(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    EnvJson(b): EnvJson<LiveKeyChange>,
+) -> Result<Json<Speech>, Failure> {
+    let speech = s.core.speech();
+    Ok(Json(
+        speech
+            .change_live_key(b.command_id, id, &b.name, b.value.as_deref())
+            .await?,
+    ))
+}
+
+#[utoipa::path(delete, path="/api/speech/live/keys/{id}", tag="speech",
+    params(("id"=String,Path),SpeechKeyRemoval),
+    responses((status=204),(status=404,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn remove_live_key(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<SpeechKeyRemoval>,
+) -> Result<StatusCode, Failure> {
+    s.core.speech().remove_live_key(q.command_id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(put, path="/api/speech/live/key-order", tag="speech", request_body=LiveKeyOrder,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn order_live_keys(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<LiveKeyOrder>,
+) -> Result<Json<Speech>, Failure> {
+    let speech = s.core.speech();
+    Ok(Json(speech.order_live_keys(b.command_id, b.ids).await?))
+}
+
+/// Spends no call. What it finds is kept as the key's state.
+#[utoipa::path(post, path="/api/speech/live/keys/{id}/test", tag="speech",
+    params(("id"=String,Path)),
+    responses((status=200,body=SpeechTest),(status=404,body=ErrorBody),
+        (status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn test_live_key(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<SpeechTest>, Failure> {
+    Ok(Json(s.core.speech().test_live_key(&id).await?))
+}
+
+/// The answer holds a pass for this one call, so it is never cached.
+#[utoipa::path(post, path="/api/speech/live/calls", tag="speech", request_body=LiveCallRequest,
+    responses((status=200,body=LiveCall),(status=400,body=ErrorBody),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=502,body=ErrorBody)))]
+pub(super) async fn open_live_call(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<LiveCallRequest>,
+) -> Result<Response, Failure> {
+    let call = s.core.open_live_call(&b.thread_id, b.cut).await?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(call)).into_response())
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SpokenWords {
+    command_id: String,
+    by: CallSpeaker,
+    text: String,
+}
+
+/// Keeps one utterance of a live call in its conversation. It starts no turn.
+#[utoipa::path(post, path="/api/threads/{id}/spoken", tag="speech", request_body=SpokenWords,
+    params(("id" = ThreadId, Path, description = "The thread")),
+    responses((status=204),(status=400,body=ErrorBody),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn keep_spoken(
+    State(s): State<AppState>,
+    Path(thread): Path<ThreadId>,
+    EnvJson(b): EnvJson<SpokenWords>,
+) -> Result<StatusCode, Failure> {
+    let threads = s.core.threads();
+    threads
+        .keep_spoken(b.command_id, &thread, b.by, &b.text)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

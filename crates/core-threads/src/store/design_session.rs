@@ -131,7 +131,18 @@ impl Threads {
             .collect()
     }
 
-    /// The newest `limit` messages anyone wrote in the conversation, oldest first.
+    /// [`Self::latest_messages_in`], in a read of its own.
+    pub async fn latest_messages(
+        &self,
+        thread: &ThreadId,
+        limit: u32,
+    ) -> Result<Vec<crate::ThreadEntry>, crate::ThreadsError> {
+        let mut read = self.store.storage.reader().begin().await?;
+        Ok(Self::latest_messages_in(&mut read, thread, limit).await?)
+    }
+
+    /// The newest `limit` messages anyone wrote in the conversation or said on a call in it,
+    /// oldest first.
     pub async fn latest_messages_in(
         conn: &mut Tx,
         thread: &ThreadId,
@@ -141,7 +152,7 @@ impl Threads {
             "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
                     created_at, operation_id, card_json, attachments_json
              FROM thread_entry WHERE thread_id=?
-               AND kind IN ('DesignSessionMessage','UserMessage','AgentMessage')
+               AND kind IN ('DesignSessionMessage','UserMessage','AgentMessage','Spoken')
              ORDER BY ordinal DESC LIMIT ?",
         )
         .bind(thread.as_str())

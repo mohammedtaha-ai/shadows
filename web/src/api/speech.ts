@@ -48,3 +48,42 @@ export function speak(text: string, provider: SpeechProviderId | null, signal?: 
     body: { text, provider }, parseAs: 'blob', signal,
   })) as Promise<Blob>
 }
+
+export type LiveVoice = components['schemas']['LiveVoice']
+
+export function chooseLiveVoice(voice: string) {
+  return unwrap(client.PUT('/api/speech/live/voice', { body: { command_id: crypto.randomUUID(), voice } }))
+}
+export type LiveKey = components['schemas']['LiveKey']
+
+export function addLiveKey(name: string, value: string) {
+  return unwrap(client.POST('/api/speech/live/keys', { body: { command_id: crypto.randomUUID(), name, value } }))
+}
+/** Renames a key and, with `value`, replaces it. */
+export function changeLiveKey(id: string, name: string, value: string | null) {
+  return unwrap(client.PUT('/api/speech/live/keys/{id}', {
+    params: { path: { id } }, body: { command_id: crypto.randomUUID(), name, value },
+  }))
+}
+export function removeLiveKey(id: string) {
+  return unwrapEmpty(client.DELETE('/api/speech/live/keys/{id}', {
+    params: { path: { id }, query: { command_id: crypto.randomUUID() } },
+  }))
+}
+export function orderLiveKeys(ids: string[]) {
+  return unwrap(client.PUT('/api/speech/live/key-order', { body: { command_id: crypto.randomUUID(), ids } }))
+}
+export function testLiveKey(id: string) {
+  return unwrap(client.POST('/api/speech/live/keys/{id}/test', { params: { path: { id } } }))
+}
+/** Opens a call in the conversation; the answer holds a pass for this one call. `cut` is the
+ * call it goes on from, when its key's limit cut that one off. */
+export function openLiveCall(threadId: string, cut: components['schemas']['LiveCut'] | null = null) {
+  return unwrap(client.POST('/api/speech/live/calls', { body: { thread_id: threadId, cut } }))
+}
+/** Keeps one utterance of a call in its conversation; it starts no turn. */
+export function keepSpoken(threadId: string, commandId: string, by: components['schemas']['CallSpeaker'], text: string): Promise<void> {
+  return unwrapEmpty(client.POST('/api/threads/{id}/spoken', {
+    params: { path: { id: threadId } }, body: { command_id: commandId, by, text },
+  }))
+}

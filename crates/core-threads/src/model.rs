@@ -289,6 +289,33 @@ pub enum ThreadEntryKind {
     MockupSaved,
     DesignHandoff,
     DesignTargetSuggestion,
+    /// Words said aloud on a live call, as they were transcribed: the person's, or those of the
+    /// voice that spoke for the agent (author kind `Voice`). No turn wrote them, and none runs
+    /// because of them.
+    Spoken,
+}
+
+/// Who said the words of a live call.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum CallSpeaker {
+    Person,
+    Voice,
+}
+
+impl ThreadEntry {
+    /// Who said this, as the conversation is told to the agent it belongs to.
+    pub fn told_as(&self) -> &'static str {
+        match (self.kind, self.author.kind.as_str()) {
+            (ThreadEntryKind::Spoken, "User") => "The person, aloud on a call",
+            (ThreadEntryKind::Spoken, _) => "Your voice on the call",
+            (_, "User") => "The person",
+            (ThreadEntryKind::AgentMessage, _) => "You",
+            _ => "Another agent",
+        }
+    }
 }
 
 impl ThreadEntryKind {
@@ -317,6 +344,7 @@ impl ThreadEntryKind {
             Self::MockupSaved => "MockupSaved",
             Self::DesignHandoff => "DesignHandoff",
             Self::DesignTargetSuggestion => "DesignTargetSuggestion",
+            Self::Spoken => "Spoken",
         }
     }
 
@@ -345,6 +373,7 @@ impl ThreadEntryKind {
             Self::MockupSaved,
             Self::DesignHandoff,
             Self::DesignTargetSuggestion,
+            Self::Spoken,
         ]
         .into_iter()
         .find(|kind| kind.as_str() == s)

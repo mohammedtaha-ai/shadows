@@ -15,12 +15,13 @@ export function Activity(){
 function LocalActivity(){
   const {state,refresh}=useActivity()
   return (
-    <div
-      className="space-y-8 overflow-y-auto p-8 [&_button]:rounded-lg [&_button]:border [&_button]:border-accent-line/25 [&_button]:bg-accent-line/10 [&_button]:px-3 [&_button]:py-2 [&_h2]:mb-3 [&_h2]:font-semibold"
-    >
+    <div className="flex-1 overflow-y-auto">
+     <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-8">
       <h1 className="text-lg font-semibold tracking-tight text-foreground">{tr('desktop.localActivity')}</h1>
-      <SessionsPanel state={state} refresh={refresh}/>
+      {/* A request holds Claude until it is answered, so it stands above however many sessions there are. */}
       <ApprovalsPanel state={state} refresh={refresh}/>
+      <SessionsPanel state={state} refresh={refresh}/>
+     </div>
     </div>
   )
 }

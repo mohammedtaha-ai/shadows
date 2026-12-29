@@ -23,15 +23,6 @@ impl Endpoint {
         Self { settings, key }
     }
 
-    fn client(seconds: u64) -> Result<reqwest::Client, SpeechError> {
-        reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(seconds))
-            .build()
-            .map_err(|_| unreachable_provider())
-    }
-
     fn authorized(
         &self,
         request: reqwest::RequestBuilder,
@@ -83,7 +74,7 @@ impl Endpoint {
             }
             _ => format!("{base}/models"),
         };
-        let answer = match Self::client(10) {
+        let answer = match client(10) {
             Ok(client) => self.send(client.get(url)).await,
             Err(error) => Err(error),
         };
@@ -166,7 +157,7 @@ impl Endpoint {
         } else {
             60
         };
-        let mut request = Self::client(seconds)?.post(url).multipart(form);
+        let mut request = client(seconds)?.post(url).multipart(form);
         if minimax && self.settings.language != super::SpeechLanguage::Auto {
             request = request.header("language", self.settings.language.as_str());
         }
@@ -195,7 +186,7 @@ impl Endpoint {
                 if s.language != super::SpeechLanguage::Auto {
                     body["language_code"] = s.language.as_str().into();
                 }
-                Self::client(60)?
+                client(60)?
                     .post(format!(
                         "{}/text-to-speech/{}/stream?output_format=mp3_44100_128",
                         s.base_url, s.voice
@@ -220,7 +211,7 @@ impl Endpoint {
                 } else {
                     "wav"
                 };
-                Self::client(60)?
+                client(60)?
                     .post(format!("{}/audio/speech", s.base_url))
                     .json(&serde_json::json!({
                         "model": model, "voice": voice, "input": text,
@@ -260,7 +251,7 @@ impl Endpoint {
             super::SpeechLanguage::En => "English",
             super::SpeechLanguage::Auto => "auto",
         };
-        let request = Self::client(60)?
+        let request = client(60)?
             .post(format!("{}/t2a_v2", s.base_url))
             .json(&serde_json::json!({
                 "model": s.tts_model, "text": text, "stream": false,
@@ -293,8 +284,17 @@ impl Endpoint {
     }
 }
 
+pub(super) fn client(seconds: u64) -> Result<reqwest::Client, SpeechError> {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(seconds))
+        .build()
+        .map_err(|_| unreachable_provider())
+}
+
 /// A provider's JSON answer, refused past `most` bytes.
-async fn json(
+pub(super) async fn json(
     mut response: reqwest::Response,
     most: usize,
 ) -> Result<serde_json::Value, SpeechError> {
@@ -331,11 +331,11 @@ fn or_auto<'a>(chosen: &'a str, fallback: &'a str) -> &'a str {
     if chosen == "auto" { fallback } else { chosen }
 }
 
-fn unreachable_provider() -> SpeechError {
+pub(super) fn unreachable_provider() -> SpeechError {
     SpeechError::Provider("Could not reach the speech provider.".into())
 }
 
-fn unexpected() -> SpeechError {
+pub(super) fn unexpected() -> SpeechError {
     SpeechError::Provider("The speech provider returned an unexpected response.".into())
 }
 

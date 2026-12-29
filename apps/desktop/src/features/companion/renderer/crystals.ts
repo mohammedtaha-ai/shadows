@@ -1,11 +1,4 @@
 import { paletteFor, rgba, type Palette } from "./palette.ts";
-import type {
-  CharacterFrame,
-  CompanionSettings,
-  Expression,
-  OutfitId,
-  SleepingMark,
-} from "../types.ts";
 export function drawTrue3DCrystal(
   ctx: CanvasRenderingContext2D,
   x: number,

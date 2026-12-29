@@ -14,6 +14,7 @@ fn operation(id: &str, status: &str) -> Operation {
         kind: "PlannerTurn".into(),
         thread_id: Some("thread-a".into()),
         status_kind: status.into(),
+        finished_at: None,
     }
 }
 fn entry(id: &str, op: &str, ordinal: i64, body: &str) -> Entry {
@@ -24,6 +25,7 @@ fn entry(id: &str, op: &str, ordinal: i64, body: &str) -> Entry {
         ordinal,
         kind: "AgentMessage".into(),
         body: body.into(),
+        created_at: String::new(),
     }
 }
 fn apply(state: &mut Projection, observation: Observation, now: u64) -> PresenceProjection {
@@ -56,6 +58,7 @@ fn snapshot(
             operations: vec![operation(id, status)],
             entries,
             live_completed: completed.map(str::to_owned),
+            old_failure: None,
         },
         now,
     )

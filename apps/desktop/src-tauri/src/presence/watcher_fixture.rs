@@ -108,6 +108,16 @@ impl Fixture {
         let ordinal = items.len() + 1;
         items.push(serde_json::json!({"id":format!("entry-{ordinal}"),"thread_id":thread,"operation_id":id,"kind":"AgentMessage","ordinal":ordinal,"body":body}));
     }
+    pub fn finish(&self, thread: &str, id: &str, status: &str, at: &str) {
+        self.data.operations.lock().unwrap().insert(thread.into(),vec![serde_json::json!({"id":id,"kind":"PlannerTurn","status_kind":status,"thread_id":thread,"finished_at":at})]);
+    }
+    /// Words of a live call: an entry of the conversation that belongs to no turn.
+    pub fn spoken(&self, thread: &str, at: &str) {
+        let mut entries = self.data.entries.lock().unwrap();
+        let items = entries.entry(thread.into()).or_default();
+        let ordinal = items.len() + 1;
+        items.push(serde_json::json!({"id":format!("entry-{ordinal}"),"thread_id":thread,"operation_id":null,"kind":"Spoken","ordinal":ordinal,"body":"Hello","created_at":at}));
+    }
     pub fn emit(&self, name: &str, data: serde_json::Value) {
         let _ = self.data.events.send((name.into(), data.to_string()));
     }

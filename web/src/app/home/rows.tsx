@@ -7,7 +7,7 @@ import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, GitMerge, Gav
 import type { WaitingItem, WaitingWork } from '@/api/design'
 import type { AttemptState } from '@/api/runs'
 import { waitingLabel } from '@/app/design/waiting-item'
-import { ago } from './ago'
+import { ago } from '@/app/ago'
 import type { InProject } from './feed'
 import type { ProjectExecution } from '@/api/runs'
 import { rowClass } from './section'

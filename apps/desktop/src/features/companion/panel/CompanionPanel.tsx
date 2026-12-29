@@ -4,9 +4,9 @@ import {AgentPreview,AgentTile} from './AgentTile';
 import {PermissionPrompt} from './PermissionPrompt';
 import './panel.css';
 
-export function CompanionPanel({panel,status,onClose,onNavigate,onChat,onSelect,selecting,sound,soundPending,onSound,error}:{
+export function CompanionPanel({panel,status,onClose,onNavigate,onChat,onCall,inCall,onSelect,selecting,sound,soundPending,onSound,error}:{
   panel:CompanionState['panel'];status:string;onClose:()=>void;onNavigate:(target:MainTarget)=>void;
-  onChat:()=>void;onSelect:(slug:string)=>void;selecting:boolean;sound:boolean;soundPending:boolean;
+  onChat:()=>void;onCall:()=>void;inCall:boolean;onSelect:(slug:string)=>void;selecting:boolean;sound:boolean;soundPending:boolean;
   onSound:()=>void;error:string;
 }){
   const bound=panel.agents.find(agent=>agent.bound);
@@ -33,7 +33,8 @@ export function CompanionPanel({panel,status,onClose,onNavigate,onChat,onSelect,
           <span className="aylul-panel-status">{status}</span>
           {requests[0]&&<PermissionPrompt request={requests[0]}/>}
           <div className="aylul-bound-actions">
-            <button type="button" className="aylul-panel-primary" onClick={onChat}>{text('panel.talk')}</button>
+            <button type="button" className="aylul-panel-primary" disabled={inCall} onClick={onCall}>{text('panel.call')}</button>
+            <button type="button" onClick={onChat}>{text('panel.write')}</button>
             <button type="button" aria-label={text('panel.agentSettings')} onClick={()=>onNavigate('agentSettings')}>{text('panel.settings')}</button>
             <button type="button" onClick={()=>onNavigate('bound')}>{text('panel.open')}</button>
           </div>

@@ -17,6 +17,8 @@ pub struct PromptParts {
     /// The harness's facts: what changed since the session last heard, and the stage line.
     pub changes: Option<String>,
     pub stage: String,
+    /// What was said on a live call since the agent last took a message.
+    pub call: Option<String>,
     pub focus: Option<String>,
     pub continue_plan: Option<String>,
 }
@@ -31,7 +33,7 @@ pub struct Prompt {
 
 impl Prompt {
     /// Orders the person's text, images, changes since the session last heard,
-    /// the planning context, focus, the selected plan, then the stage line.
+    /// the planning context, the talk of a call, focus, the selected plan, then the stage line.
     pub fn compose(parts: PromptParts) -> Prompt {
         let PromptParts {
             planning,
@@ -39,6 +41,7 @@ impl Prompt {
             images,
             changes,
             stage,
+            call,
             focus,
             continue_plan,
         } = parts;
@@ -51,6 +54,7 @@ impl Prompt {
         let context = changes
             .into_iter()
             .chain(planning)
+            .chain(call)
             .chain(focus)
             .chain(continue_plan)
             .chain(std::iter::once(stage))

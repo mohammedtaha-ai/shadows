@@ -24,6 +24,7 @@ import { TodoCard } from './todo-card'
 import { NoticeItem, ProjectChangeLine } from './notice-item'
 import { noticeOf, subagentOf } from './tool-text'
 import { PermissionCard } from './permission-card'
+import { SpokenWords } from './spoken-words'
 import { PersonQuestionCard } from './person-question-card'
 import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
 import { Button } from '@/components/ui/button'
@@ -102,6 +103,7 @@ export function Entry({
     )
   }
   if (entry.kind === 'AgentMessage') return readOnly ? <ReplyText text={entry.body} /> : <Quotable><ReplyText text={entry.body} /></Quotable>
+  if (entry.kind === 'Spoken') return <SpokenWords entry={entry} />
   if (entry.kind === 'DesignSessionOffer') {
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }

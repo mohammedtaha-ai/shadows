@@ -30,6 +30,12 @@ pub(super) fn build(
                 || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost")))
                 && matches!(url.path(), "/" | "/index.html")
         })
+        // This page is Shadows itself, and it listens only after the person pressed for it. A
+        // question here would go unseen: a call can start while this window is hidden.
+        .on_permission_request(|_, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+            _ => tauri::webview::PermissionResponse::Default,
+        })
         .on_web_resource_request(move |request, response| {
             reject_html_fallback(request.uri().path(), "/index.html", response);
             if let Some(header) = response.headers_mut().get_mut("Content-Security-Policy") {
@@ -44,6 +50,8 @@ pub(super) fn build(
                     also("img-src", "data:");
                     // A reply read aloud plays from memory.
                     also("media-src", "blob:");
+                    // A live call's sound goes straight to the provider.
+                    also("connect-src", "wss://generativelanguage.googleapis.com");
                     if let Some(origin) = configured_origin() {
                         // A terminal's socket goes to the same daemon.
                         also("connect-src", &origin.replacen("http", "ws", 1));

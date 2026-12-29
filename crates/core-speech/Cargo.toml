@@ -15,15 +15,19 @@ workspace = true
 core-db = { path = "../core-db" }
 core-secrets = { path = "../core-secrets" }
 futures-core = { workspace = true }
+jiff = "0.2"
 reqwest = { workspace = true, features = ["rustls", "multipart", "stream"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
 utoipa = { workspace = true }
 
 [features]
 test-support = ["core-db/test-support", "core-secrets/test-support"]
 
 [dev-dependencies]
-tokio = { workspace = true }
+tempfile = { workspace = true }

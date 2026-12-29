@@ -1,10 +1,7 @@
 import { paletteFor, rgba, type Palette } from "./palette.ts";
 import type {
-  CharacterFrame,
   CompanionSettings,
   Expression,
-  OutfitId,
-  SleepingMark,
 } from "../types.ts";
 import type { SceneFrame } from "../types.ts";
 import { renderCharacter } from "./character.ts";

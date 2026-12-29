@@ -6,7 +6,10 @@ use crate::{
     presence::{
         binding::BindingView,
         core_client::{Client, Feed, Problem, WaitingGroup, WaitingPermission},
-        projection::{Observation, PresenceInput, PresenceProjection, Projection, Scope},
+        projection::{
+            failed_turn, Observation, Operation, PresenceInput, PresenceProjection, Projection,
+            Scope,
+        },
         waiting_items,
     },
 };
@@ -159,11 +162,16 @@ impl Session<'_> {
         live_completed: Option<String>,
     ) -> Result<(), Problem> {
         let snapshot = client.snapshot(thread).await?;
+        let old_failure = self
+            .waiting
+            .history
+            .old_failure(thread, &snapshot.operations);
         self.apply(Observation::Snapshot {
             cursor,
             operations: snapshot.operations,
             entries: snapshot.entries,
             live_completed,
+            old_failure,
         });
         Ok(())
     }
@@ -178,8 +186,16 @@ pub(super) struct AlertHistory {
     calls: HashMap<String, i64>,
     pending_tone: bool,
     revision: u64,
+    /// Each conversation this app has read, with the turn that had already failed by then.
+    read: HashMap<String, Option<String>>,
 }
 impl AlertHistory {
+    fn old_failure(&mut self, thread: &str, operations: &[Operation]) -> Option<String> {
+        self.read
+            .entry(thread.to_owned())
+            .or_insert_with(|| failed_turn(operations, thread))
+            .clone()
+    }
     fn scope(&mut self, configuration: &str) {
         if self.configuration != configuration {
             *self = Self {

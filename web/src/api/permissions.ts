@@ -5,9 +5,10 @@ import type { components } from './schema'
 export type WaitingPermission = components['schemas']['WaitingPermission']
 type PermissionAnswer = components['schemas']['PermissionAnswer']
 const permissionKeys = { waiting: () => ['aylul-permissions'] }
+export const listWaitingPermissions = () => unwrap(client.GET('/api/aylul/permissions'))
 export const waitingPermissionsQuery = queryOptions({
   queryKey: permissionKeys.waiting(), retry: false,
-  queryFn: () => unwrap(client.GET('/api/aylul/permissions')),
+  queryFn: listWaitingPermissions,
 })
 export function answerPermission(threadId: string, requestId: string, optionId: string, commandId: string): Promise<PermissionAnswer> {
   return unwrap(client.POST('/api/threads/{id}/session/permissions/{request_id}', {

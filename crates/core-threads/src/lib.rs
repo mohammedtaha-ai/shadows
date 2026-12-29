@@ -26,9 +26,9 @@ use shadows_agent::policy;
 
 pub use attachment::{Attachment, AttachmentId, AttachmentRef, MAX_IMAGE_BYTES};
 pub use model::{
-    DesignOfferId, DesignOrigin, DesignScreenRef, DesignSessionOffer, DesignTaskRef, EntryRef,
-    NewThreadEntry, OfferedScreen, OperationRef, PlanningThread, ScreenScope, TaskRef, ThreadEntry,
-    ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, TurnContext, WorkflowRef,
+    CallSpeaker, DesignOfferId, DesignOrigin, DesignScreenRef, DesignSessionOffer, DesignTaskRef,
+    EntryRef, NewThreadEntry, OfferedScreen, OperationRef, PlanningThread, ScreenScope, TaskRef,
+    ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, ThreadKind, TurnContext, WorkflowRef,
 };
 
 use core_db::{CommandContext, Storage};

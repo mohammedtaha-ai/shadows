@@ -103,9 +103,11 @@ impl PlannerTurn {
             }
             Err(error) => Err(error.into()),
         };
+        let call = super::Turns::call_talk(&storage, &thread_id, &op_id).await;
         let prepared: Result<Prompt, String> = async {
             let facts = facts.map_err(|error| error.to_string())?;
             let planning = planning?;
+            let call = call.map_err(|error| error.to_string())?;
             let heard = sessions
                 .heard_context_digest(&opened.session_id)
                 .await
@@ -119,6 +121,7 @@ impl PlannerTurn {
                 images,
                 changes: facts.changes,
                 stage: facts.stage,
+                call,
                 focus,
                 continue_plan,
                 planning: planning.as_ref().map(|context| context.text.clone()),

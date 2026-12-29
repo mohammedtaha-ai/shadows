@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { say, stopSpeaking, useSpeaking } from '@/app/voice'
 import { ErrorLine } from '../../error-line'
+import { LiveVoiceSettings } from './live-voice'
 
 const HINTS: Record<SpeechProviderId, string> = {
   groq: tr('settings.fastAndInexpensiveGetAKeyAt'),
@@ -39,10 +40,12 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
   const ready = providers.filter(provider => provider.ready)
   return (
     <div className="space-y-5">
+      {/* An older service answers without the live voice. */}
+      {speech.data.live && <LiveVoiceSettings live={speech.data.live} select={select} onSpeech={put} onUnsavedChange={open === null ? onUnsavedChange : undefined} />}
       {ready.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-accent-line/35 bg-accent/10 p-4 text-sm">
-          <p className="font-medium">{tr('settings.speakingToShadowsNeedsASpeechProvider')}</p>
-          <p className="text-muted-foreground">{tr('settings.repliesCanAlreadyBeReadAloudWith')}</p>
+          <p className="font-medium">{tr('settings.dictationNeedsASpeechProvider')}</p>
+          <p className="text-muted-foreground">{tr('settings.repliesCanAlreadyBeReadAloudWith2')}</p>
           <ol className="list-decimal space-y-1 ps-5 text-muted-foreground">
             <li>{tr('settings.pasteAGroqKeyConsoleGroqCom')}</li>
             <li><Rich text="settings.orRunALocalServerThenSave" parts={{ code: <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground" /> }} /></li>

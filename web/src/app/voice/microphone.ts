@@ -1,6 +1,19 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
+import { isDesktop } from '@/desktop'
 import { tr } from '@/i18n'
 import { toWav } from './wav'
+
+/** Why the microphone did not open, in words that say what to do. `next` is what the person
+ * does then. */
+export function microphoneError(error: unknown, next: 'press' | 'call'): Error {
+  const name = error instanceof DOMException ? error.name : ''
+  const windowsApp = isDesktop() && navigator.userAgent.includes('Windows')
+  return new Error(name === 'NotFoundError' ? tr('voice.noMicrophone')
+    : name === 'NotReadableError' ? tr('voice.microphoneBusy')
+    : name === 'NotAllowedError' && windowsApp
+      ? next === 'press' ? tr('voice.windowsBlockedThenPress') : tr('voice.windowsBlockedThenCall')
+      : next === 'press' ? tr('voice.blockedThenPress') : tr('voice.blockedThenCall'), { cause: error })
+}
 
 export class Microphone {
   private readonly stream: MediaStream
@@ -28,9 +41,7 @@ export class Microphone {
         audio: { echoCancellation: true, noiseSuppression: true },
       }))
     } catch (error) {
-      const name = error instanceof DOMException ? error.name : ''
-      throw new Error(name === 'NotFoundError' ? tr('voice.noMicrophone')
-        : tr('voice.microphoneBlocked'), { cause: error })
+      throw microphoneError(error, 'press')
     }
   }
 

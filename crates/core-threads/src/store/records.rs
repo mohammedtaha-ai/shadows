@@ -253,17 +253,26 @@ impl Threads {
 }
 
 impl Threads {
+    /// The turn that wrote the entry `at`; for words said aloud on a call, which no turn wrote,
+    /// the one before them.
     pub async fn fork_operation_in(
         conn: &mut SqliteConnection,
         source: &ThreadId,
         at: &ThreadEntryId,
     ) -> Result<Option<String>, StorageError> {
-        sqlx::query_scalar("SELECT operation_id FROM thread_entry WHERE id=? AND thread_id=?")
-            .bind(at.as_str())
-            .bind(source.as_str())
-            .fetch_optional(conn)
-            .await?
-            .ok_or(StorageError::NotFound("thread_entry"))
+        sqlx::query_scalar(
+            "SELECT CASE at.kind WHEN 'Spoken' THEN
+                        (SELECT e.operation_id FROM thread_entry e
+                          WHERE e.thread_id=at.thread_id AND e.ordinal<at.ordinal
+                            AND e.kind<>'Spoken' ORDER BY e.ordinal DESC LIMIT 1)
+                    ELSE at.operation_id END
+               FROM thread_entry at WHERE at.id=? AND at.thread_id=?",
+        )
+        .bind(at.as_str())
+        .bind(source.as_str())
+        .fetch_optional(conn)
+        .await?
+        .ok_or(StorageError::NotFound("thread_entry"))
     }
 }
 

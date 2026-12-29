@@ -18,14 +18,25 @@ const SAYS: Record<TalkPhase, string> = {
   failed: '',
 }
 
-export function TalkButton({ on, onStart, onStop }: { on: boolean; onStart: () => void; onStop: () => void }) {
+/** Starts a live call where its key is set, else the talk mode of a listening provider; with
+ * neither it opens the settings that offer both. */
+export function TalkButton({ on, disabled = false, onCall, onStart, onStop }: {
+  on: boolean
+  disabled?: boolean
+  onCall: () => void
+  /** Absent where there is no conversation yet for the talk mode to listen to. */
+  onStart?: () => void
+  onStop: () => void
+}) {
   const speech = useQuery(speechQuery)
   const openSettings = useOpenSettings()
   const label = on ? tr('voice.endTheVoiceConversation') : tr('voice.talk')
+  const live = speech.data?.live?.key_set === true
+  if (!live && !on && onStart === undefined && speech.data?.listen != null) return null
   return (
     <Button type="button" size="icon" variant={on ? 'secondary' : 'ghost'} className="rounded-xl"
-      aria-label={label} title={on ? label : tr('voice.talkSpeakAndHearTheAnswers')} aria-pressed={on}
-      onClick={() => on ? onStop() : speech.data?.listen == null ? openSettings('voice') : onStart()}>
+      aria-label={label} title={on ? label : live ? tr('voice.talkLive') : tr('voice.talkSpeakAndHearTheAnswers')} aria-pressed={on} disabled={disabled && live}
+      onClick={() => on ? onStop() : live ? onCall() : speech.data?.listen == null ? openSettings('voice') : onStart?.()}>
       <AudioLines aria-hidden />
     </Button>
   )

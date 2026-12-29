@@ -91,6 +91,32 @@ async fn fork_copies_entries_keeps_their_operation_and_leaves_the_source_alone()
         .unwrap();
 }
 
+/// Words said on a call are written by no turn: a conversation that ends with them forks like
+/// any other, and a call names a conversation nobody has written in.
+#[tokio::test]
+async fn a_conversation_that_ends_with_a_call_forks_and_a_call_names_a_new_one() {
+    let app = test_app().await;
+    let words = |id: &str| json!({ "command_id": id, "by": "person", "text": "Fix the login" });
+    let new = app::create_thread(&app, json!({ "command_id": "new", "title": "x" })).await;
+    let path = format!("/api/threads/{}/spoken", new["id"].as_str().unwrap());
+    assert_eq!(post(&app, &path, words("s1")).await.0, 204);
+    let listed: Vec<Value> =
+        get_json(&app, &format!("/api/projects/{}/threads", app.project)).await;
+    assert!(listed.iter().any(|t| t["title"] == "Fix the login"));
+
+    start_and_finish(&app, "hello", default_settings()).await;
+    let path = format!("/api/threads/{}/spoken", app.thread);
+    assert_eq!(post(&app, &path, words("s2")).await.0, 204);
+    let fork = fork_last(&app).await;
+    let copied = entries_json(&app, fork["id"].as_str().unwrap()).await;
+    assert_eq!(copied.last().unwrap()["kind"], "Spoken");
+
+    app.core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
 /// A subagent card is its own kind with its card in a column; a fork
 /// copies both.
 #[tokio::test]

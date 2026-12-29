@@ -162,7 +162,7 @@ export function Messages({
     entry.operation_id == null ? undefined : operationsById.get(entry.operation_id)?.invocation
 
   // A Planner turn's notice, tools and in-between text fold into one box; AYLUL's do not.
-  const runningOp = running ? (turnOp ?? shown.at(-1)?.operation_id ?? null) : null
+  const runningOp = running ? (turnOp ?? shown.findLast((entry) => entry.operation_id !== null)?.operation_id ?? null) : null
   const blocks = useMemo<Block[]>(
     () => harness === AYLUL_HARNESS
       ? rows.map((row) => ({ kind: 'row', row }))
@@ -438,7 +438,8 @@ const EntryRow = memo(function EntryRow({
       ? undefined
       : { projectId: forkProjectId, threadId: forkThreadId, entryId: forkEntryId }
   const operationId = entry.operation_id
-  const fromPerson = entry.kind === 'UserMessage' && noticeOf(entry) === null
+  const fromPerson = (entry.kind === 'UserMessage' && noticeOf(entry) === null) ||
+    (entry.kind === 'Spoken' && entry.author.kind === 'User')
   return (
     <Wrap inTurn={inTurn} id={`entry-${entry.ordinal}`} data-entry-kind={entry.kind} className="group space-y-1.5">
       <Entry

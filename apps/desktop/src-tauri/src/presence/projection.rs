@@ -14,6 +14,7 @@ pub struct Operation {
     pub kind: String,
     pub status_kind: String,
     pub thread_id: Option<String>,
+    pub finished_at: Option<String>,
 }
 #[derive(Clone, Debug, Deserialize)]
 pub struct Entry {
@@ -23,6 +24,8 @@ pub struct Entry {
     pub ordinal: i64,
     pub kind: String,
     pub body: String,
+    #[serde(default)]
+    pub created_at: String,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,6 +87,8 @@ pub enum Observation {
         operations: Vec<Operation>,
         entries: Vec<Entry>,
         live_completed: Option<String>,
+        /// The turn that had already failed when this app first read the conversation.
+        old_failure: Option<String>,
     },
 }
 pub struct PresenceInput {
@@ -99,12 +104,31 @@ pub struct Projection {
     fault: Option<&'static str>,
     cursor: i64,
     operation: Option<Operation>,
+    /// The latest turn's failure is no longer news: it was there before the app opened, or a
+    /// call came after it.
+    settled: bool,
     delta_at: Option<u64>,
     tool: bool,
     completed: Option<(String, u64)>,
     pending_until: Option<u64>,
     preview: Option<Preview>,
     output: PresenceProjection,
+}
+/// The latest turn of `thread`, when it failed or was interrupted.
+pub fn failed_turn(operations: &[Operation], thread: &str) -> Option<String> {
+    latest_turn(operations, Some(thread))
+        .filter(|turn| matches!(turn.status_kind.as_str(), "Failed" | "Interrupted"))
+        .map(|turn| turn.id.clone())
+}
+fn latest_turn<'a>(operations: &'a [Operation], thread: Option<&str>) -> Option<&'a Operation> {
+    operations
+        .iter()
+        .find(|turn| turn.kind == "PlannerTurn" && turn.thread_id.as_deref() == thread)
+}
+/// Whether `later` comes after `earlier`. Core writes both in UTC and may drop trailing digits of
+/// the second, which sorts right only without the final `Z`.
+fn after(later: &str, earlier: &str) -> bool {
+    later.trim_end_matches('Z') > earlier.trim_end_matches('Z')
 }
 fn terminal(status: &str) -> bool {
     matches!(status, "Completed" | "Failed" | "Interrupted" | "Cancelled")
@@ -125,6 +149,7 @@ impl Projection {
             fault: Some("Connecting"),
             cursor: 0,
             operation: None,
+            settled: false,
             delta_at: None,
             tool: false,
             completed: None,
@@ -185,14 +210,13 @@ impl Projection {
                 operations,
                 entries,
                 live_completed,
+                old_failure,
             } => {
                 if cursor < self.cursor {
                     return self.output.clone();
                 }
                 self.cursor = cursor;
-                let latest = operations.into_iter().find(|operation| {
-                    operation.kind == "PlannerTurn" && operation.thread_id == self.scope.thread_id
-                });
+                let latest = latest_turn(&operations, self.scope.thread_id.as_deref()).cloned();
                 let changed = self.operation.as_ref().map(|operation| &operation.id)
                     != latest.as_ref().map(|operation| &operation.id);
                 if changed {
@@ -209,6 +233,14 @@ impl Projection {
                     (_, latest) => latest,
                 };
                 self.operation = latest;
+                self.settled = self.operation.as_ref().is_some_and(|turn| {
+                    old_failure.as_ref() == Some(&turn.id)
+                        || turn.finished_at.as_ref().is_some_and(|finished| {
+                            entries.iter().any(|entry| {
+                                entry.kind == "Spoken" && after(&entry.created_at, finished)
+                            })
+                        })
+                });
                 if let Some(operation) = self.operation.as_ref() {
                     let id = operation.id.clone();
                     if self.live
@@ -324,6 +356,7 @@ impl Projection {
                 ("success", "Reply ready")
             }
             Some("Completed") | None => ("idle", "Ready"),
+            Some("Failed" | "Interrupted") if self.settled => ("idle", "Ready"),
             Some("Failed") => ("blocked", "Turn failed. Open the conversation."),
             Some("Interrupted") => ("blocked", "Turn interrupted. Open the conversation."),
             Some("Cancelled") => ("idle", "Stopped"),

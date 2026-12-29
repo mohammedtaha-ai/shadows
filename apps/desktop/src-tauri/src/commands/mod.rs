@@ -1,6 +1,7 @@
 pub mod browser;
 pub mod companion;
 pub mod desktop;
+pub mod live;
 pub mod preferences;
 #[tauri::command]
 pub fn hide_main(window: tauri::Webview) -> Result<(), String> {

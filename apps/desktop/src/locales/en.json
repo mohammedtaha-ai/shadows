@@ -71,5 +71,21 @@
   "status.Unavailable": "Unavailable",
   "status.Turn failed. Open the conversation.": "Turn failed. Open the conversation.",
   "status.Turn interrupted. Open the conversation.": "Turn interrupted. Open the conversation.",
-  "status.Unavailable. Retry local Core in Settings.": "Unavailable. Retry local Core in Settings."
+  "status.Unavailable. Retry local Core in Settings.": "Unavailable. Retry local Core in Settings.",
+  "panel.call": "Call",
+  "panel.write": "Write",
+  "call.region": "Live call",
+  "call.unmute": "Turn the microphone on",
+  "call.mute": "Mute",
+  "call.dismiss": "Dismiss",
+  "call.end": "End the call",
+  "call.calling": "Calling…",
+  "call.ended": "The call ended",
+  "call.muted": "Microphone off",
+  "call.working": "Working. Keep talking",
+  "call.listening": "Listening",
+  "call.noAnswer": "Shadows did not answer. Open it and try again.",
+  "call.startFailed": "Unable to start the call. Open Shadows and try again.",
+  "call.endFailed": "Unable to end the call. Open Shadows to end it.",
+  "call.muteFailed": "Unable to mute the call."
 }

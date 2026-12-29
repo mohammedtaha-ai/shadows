@@ -129,7 +129,8 @@ impl super::ThreadsStore {
         project_id: &ProjectId,
     ) -> Result<Vec<PlanningThread>, StorageError> {
         // Journal sequence records reply arrival even when timestamp text has
-        // varying precision. Other entries must not promote a conversation.
+        // varying precision. A call is activity too; other entries must not promote
+        // a conversation.
         let rows: Vec<ThreadRow> = sqlx::query_as(
             "SELECT t.id, t.project_id, t.title, t.status, t.created_at, t.harness_kind,
                     t.forked_from_thread, t.removed_at, t.profile, t.kind,
@@ -144,7 +145,8 @@ impl super::ThreadsStore {
               ORDER BY (
                   SELECT MAX(reply.seq) FROM durable_event reply
                    WHERE reply.thread_id = t.id AND reply.kind = 'ThreadEntryAppended'
-                     AND json_extract(reply.payload_json, '$.kind') = 'AgentMessage'
+                     AND json_extract(reply.payload_json, '$.kind')
+                         IN ('AgentMessage', 'Spoken')
               ) DESC, e.seq DESC, t.id",
         )
         .bind(project_id.as_str())

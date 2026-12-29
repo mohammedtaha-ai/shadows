@@ -71,5 +71,21 @@
   "status.Unavailable": "غير متاحة",
   "status.Turn failed. Open the conversation.": "فشل الدور. افتح المحادثة.",
   "status.Turn interrupted. Open the conversation.": "انقطع الدور. افتح المحادثة.",
-  "status.Unavailable. Retry local Core in Settings.": "غير متاحة. أعد محاولة الخدمة المحلية من الإعدادات."
+  "status.Unavailable. Retry local Core in Settings.": "غير متاحة. أعد محاولة الخدمة المحلية من الإعدادات.",
+  "panel.call": "اتصال",
+  "panel.write": "كتابة",
+  "call.region": "مكالمة حية",
+  "call.unmute": "تشغيل الميكروفون",
+  "call.mute": "كتم الصوت",
+  "call.dismiss": "إغلاق",
+  "call.end": "إنهاء المكالمة",
+  "call.calling": "جارٍ الاتصال…",
+  "call.ended": "انتهت المكالمة",
+  "call.muted": "الميكروفون مغلق",
+  "call.working": "تعمل. تابع الكلام",
+  "call.listening": "تستمع",
+  "call.noAnswer": "لم يُجب Shadows. افتحه وحاول مجدداً.",
+  "call.startFailed": "تعذّر بدء المكالمة. افتح Shadows وحاول مجدداً.",
+  "call.endFailed": "تعذّر إنهاء المكالمة. افتح Shadows لإنهائها.",
+  "call.muteFailed": "تعذّر كتم المكالمة."
 }

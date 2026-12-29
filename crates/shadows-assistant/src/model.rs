@@ -105,9 +105,9 @@ impl Brain {
                     .into(),
             );
         }
+        let room = i64::from(room.min(MAX_OUTPUT));
         let mut params =
-            MessageCreateParams::new(ask.model, ask.messages, i64::from(room.min(MAX_OUTPUT)))
-                .system([system]);
+            MessageCreateParams::new(sent_name(ask.model), ask.messages, room).system([system]);
         if !tools.is_empty() {
             params = params.tools(tools);
         }
@@ -164,6 +164,13 @@ impl Brain {
         keep_sendable(&mut message.content);
         Ok(message)
     }
+}
+
+/// The name the provider knows. `[1m]` at its end is Claude Code's own mark for a window of a
+/// million, which it takes off before it asks; a saved model keeps it for the agents on
+/// Claude Code, and its window is saved beside it.
+fn sent_name(model: &str) -> &str {
+    model.strip_suffix("[1m]").unwrap_or(model)
 }
 
 /// The version in a model's name after `claude-`: `opus-4-1-20250805` is 4.1, `sonnet-4-20250514`
@@ -301,5 +308,13 @@ mod tests {
             assert!(other.get(only).is_none(), "{only}: {other}");
         }
         assert_eq!(other["tools"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn claude_codes_mark_for_a_long_window_is_not_sent() {
+        let marked = sent(false, "MiniMax-M3[1m]");
+        assert_eq!(marked["model"], "MiniMax-M3");
+        // The window is still the one saved for the marked name.
+        assert_eq!(marked["max_tokens"], 10_000);
     }
 }
