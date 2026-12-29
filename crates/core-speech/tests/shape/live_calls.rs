@@ -319,12 +319,12 @@ async fn the_key_saved_before_there_were_several_becomes_the_first() {
         .await
         .unwrap();
     let path = w._folder.path().join("t.db");
-    // Back to how the database was before this migration, with the key in it.
+    // Undo only the live-key migration. Later independent tables remain migrated.
     w.storage
         .write_txn(|conn| {
             Box::pin(async move {
                 sqlx::raw_sql(
-                    "DROP TABLE live_key; DELETE FROM _sqlx_migrations WHERE version >= 134;",
+                    "DROP TABLE live_key; DELETE FROM _sqlx_migrations WHERE version = 134;",
                 )
                 .execute(conn)
                 .await?;

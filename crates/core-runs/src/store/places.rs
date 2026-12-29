@@ -215,6 +215,36 @@ impl RunsStore {
         Ok(attempts)
     }
 
+    /// A task commit alone does not establish that a command ran at this head.
+    pub(crate) async fn passed_at(&self, place: &Place, head: &str) -> Result<bool, RunsError> {
+        Ok(sqlx::query_scalar(
+            "WITH latest AS (SELECT id FROM run_rechecks WHERE plan_id=?1 AND created_at>=?2
+                ORDER BY created_at DESC,id DESC LIMIT 1)
+            SELECT CASE WHEN EXISTS(SELECT 1 FROM latest) THEN
+                EXISTS(SELECT 1 FROM run_recheck_results WHERE recheck_id IN latest AND head=?3
+                    AND check_id<>'contract' AND outcome='passed' AND clean_tree=1)
+                  AND NOT EXISTS(SELECT 1 FROM run_recheck_results WHERE recheck_id IN latest
+                    AND check_id<>'contract' AND (head IS NOT ?3 OR clean_tree=0
+                      OR COALESCE(outcome,'')<>'passed'))
+            ELSE EXISTS(SELECT 1 FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
+                WHERE a.place_id=?4 AND c.head_before=?3 AND c.head_after=?3
+                AND c.check_id<>'contract' AND c.outcome='passed' AND c.foreign_leftovers=0
+                  AND c.clean_tree=1
+                  AND a.commit_sha=?3 AND a.repair IS NULL
+                  AND NOT EXISTS(SELECT 1 FROM run_checks other WHERE other.attempt_id=a.id
+                    AND (COALESCE(other.outcome,'') <> 'passed'
+                    OR (other.check_id<>'contract' AND (other.clean_tree=0
+                      OR other.head_before IS NOT ?3 OR other.head_after IS NOT ?3)))))
+            END",
+        )
+        .bind(&place.plan_id)
+        .bind(&place.created_at)
+        .bind(head)
+        .bind(&place.id)
+        .fetch_one(self.storage.reader())
+        .await?)
+    }
+
     /// Whether `commit` is a task's own work, which its checks ran on.
     pub async fn task_commit(&self, place: &Place, commit: &str) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(

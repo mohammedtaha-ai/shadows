@@ -6,6 +6,31 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+// Only ignored descendants of conventional build directories are disposable.
+// Keep names we cannot read, credentials, explicit keep markers and local databases.
+fn build_file(raw: &[u8]) -> bool {
+    let Ok(path) = std::str::from_utf8(raw) else {
+        return false;
+    };
+    let Some((parent, _)) = path.rsplit_once('/') else {
+        return false;
+    };
+    parent
+        .split('/')
+        .any(|p| matches!(p, "target" | "node_modules"))
+        && !path.split('/').any(|part| {
+            let name = part.to_ascii_lowercase();
+            name.starts_with(".env")
+                || matches!(
+                    name.as_str(),
+                    "keep" | ".keep" | ".git" | ".npmrc" | "credentials" | "id_rsa"
+                )
+                || [".pem", ".key", ".db", ".sqlite", ".sqlite3"]
+                    .iter()
+                    .any(|s| name.ends_with(s))
+        })
+}
+
 pub(crate) struct Git {
     root: PathBuf,
 }
@@ -225,7 +250,12 @@ impl Git {
     /// Whether the whole working tree is as HEAD has it, with no untracked file either.
     pub(crate) async fn untouched(&self) -> Result<bool, String> {
         let out = self
-            .run(&["status", "--porcelain=v1", "--ignore-submodules=dirty"])
+            .run(&[
+                "status",
+                "--porcelain=v1",
+                "--untracked-files=normal",
+                "--ignore-submodules=none",
+            ])
             .await?;
         Ok(out.trim_ascii().is_empty())
     }
@@ -449,7 +479,28 @@ impl Git {
     }
 
     /// Removes a worktree with nothing uncommitted in it; Git refuses any other.
-    pub(crate) async fn remove_worktree(&self, at: &str) -> Result<(), String> {
+    pub(crate) async fn remove_worktree(&self, at: &str, expected: &str) -> Result<(), String> {
+        let tree = Self::at(std::path::Path::new(at));
+        // A collapsed ignored directory may hide .env alongside build output.
+        let ignored = tree
+            .run(&[
+                "ls-files",
+                "-z",
+                "--others",
+                "--ignored",
+                "--exclude-standard",
+            ])
+            .await?;
+        if ignored.len() as u64 >= crate::command::OUTPUT_MAX
+            || !ignored
+                .split(|b| *b == 0)
+                .filter(|p| !p.is_empty())
+                .all(build_file)
+            || !tree.untouched().await?
+            || tree.branch().await.as_deref() != Some(expected)
+        {
+            return Err("Worktree changed or contains local files".into());
+        }
         self.run(&["worktree", "remove", at]).await.map(|_| ())
     }
 

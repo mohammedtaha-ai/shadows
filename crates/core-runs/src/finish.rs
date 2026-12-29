@@ -157,14 +157,8 @@ impl Runs {
         if !asked && !by_itself {
             return Ok(());
         }
-        let place = match asked {
-            true => place.clone(),
-            false => {
-                let merging = PlaceChange::Merging { anyway: false };
-                self.inner.store.change_place(place, merging).await?
-            }
-        };
-        self.merge(&place).await
+        // A restart while rechecking an automatic merge must not imply human consent.
+        self.merge(place).await
     }
 
     pub(crate) async fn merges_itself(&self, place: &Place) -> Result<bool, RunsError> {
@@ -206,6 +200,10 @@ impl Runs {
         if !git.reaches(&tip, &base).await {
             drop((claim, held));
             return Box::pin(self.merge(place)).await;
+        }
+        if place.state() != PlaceState::Merging && tip != base {
+            self.check_automatic(place, &git, &base, &tip, false)
+                .await?;
         }
         let title = &standing.plan.title;
         let landed = if tip == base {
@@ -423,7 +421,7 @@ impl Runs {
         let clean = there.untouched().await.unwrap_or(false);
         let left = match &place.worktree {
             // Somebody took the folder away, or put another branch in it.
-            Some(top) if !Path::new(top).exists() => own.prune_worktrees().await,
+            Some(top) if !Path::new(top).exists() => Err("Missing worktree".into()),
             None if there.branch().await.as_deref() != Some(&place.branch) => Ok(()),
             // The merged base holds the same files, so what is uncommitted here stays as it is;
             // Git refuses where it would not.
@@ -432,7 +430,7 @@ impl Runs {
                 kept = Some(place.folder.clone());
                 Ok(())
             }
-            Some(top) => own.remove_worktree(top).await,
+            Some(top) => own.remove_worktree(top, &place.branch).await,
             None => there.switch(&place.base).await,
         };
         if let Err(error) = left {
@@ -445,8 +443,7 @@ impl Runs {
                 let name = format!("refs/shadows/merged/{}", place.id);
                 if let Err(error) = own.run(&["update-ref", &name, &tip]).await {
                     tracing::warn!(place = %place.id, %error, "runs.merged_ref_lost");
-                }
-                if kept.is_none()
+                } else if kept.is_none()
                     && let Err(error) = own.run(&["branch", "-D", &place.branch]).await
                 {
                     tracing::warn!(place = %place.id, %error, "runs.branch_kept");

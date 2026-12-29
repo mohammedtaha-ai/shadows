@@ -145,6 +145,15 @@ async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
     assert_eq!((review.added, review.commit_count), (1, 1), "{review:?}");
     assert_eq!(f.git(&["branch", "--show-current"]).trim(), "main");
     assert!(!f.root.join("backend").exists());
+    std::fs::write(
+        f.root.join(".git/info/exclude"),
+        "release\ntarget/\nnode_modules/\n",
+    )
+    .unwrap();
+    for dir in ["target/debug", "web/node_modules/example"] {
+        std::fs::create_dir_all(folder.join(dir)).unwrap();
+        std::fs::write(folder.join(dir).join("cache"), "generated").unwrap();
+    }
 
     f.act(3, BranchAct::Merge).await.unwrap();
     let merged = f.branch_in(3, BranchState::Merged).await;
@@ -367,4 +376,66 @@ async fn a_stopped_task_and_a_finished_branch_wait_for_the_person() {
     let work = waiting().await;
     assert!(!work.iter().any(|w| matches!(w, Merge { .. })), "{work:?}");
     f.finish().await;
+}
+
+#[tokio::test]
+async fn hidden_untracked_files_force_isolation_and_ignored_evidence_survives_merge() {
+    let f = with_own_tasks(&[3]).await;
+    f.git(&["config", "status.showUntrackedFiles", "no"]);
+    std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
+    assert!(f.branch(3).await.separate_folder);
+    f.git(&["config", "status.showUntrackedFiles", "normal"]);
+    f.builds(3, "backend/app/a.php", "one\n").await;
+    let review = f.branch_in(3, BranchState::Review).await;
+    let folder = PathBuf::from(review.folder.unwrap());
+    std::fs::write(f.root.join(".git/info/exclude"), "release\n.env\ntarget/\n").unwrap();
+    std::fs::create_dir_all(folder.join("target")).unwrap();
+    std::fs::write(folder.join("target/cache"), "rebuilt").unwrap();
+    let proof = folder.join(".env");
+    std::fs::write(&proof, "evidence").unwrap();
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    assert_eq!(std::fs::read_to_string(proof).unwrap(), "evidence");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn auto_merge_requires_evidence_and_respects_review_paths() {
+    for (path, reason) in [
+        ("backend/app/a.php", "No passing command"),
+        ("backend/app/auth.php", "Review this change"),
+    ] {
+        let f = with_own_tasks(&[3]).await;
+        f.core
+            .runs()
+            .set_project_branching(
+                &f.project,
+                ProjectBranching {
+                    plan_branches: true,
+                    merge: core_runs::MergeHow::Merge,
+                    pull_requests: false,
+                    auto_merge: true,
+                },
+            )
+            .await
+            .unwrap();
+        let before = f.git(&["rev-parse", "main"]);
+        f.builds(3, path, "one\n").await;
+        let mut branch = f.branch(3).await;
+        for _ in 0..50 {
+            if branch.note.is_some() || branch.state == BranchState::Merged {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            branch = f.branch(3).await;
+        }
+        assert!(
+            branch.note.as_deref().is_some_and(|s| s.contains(reason)),
+            "{branch:?}"
+        );
+        assert_eq!(before, f.git(&["rev-parse", "main"]));
+        f.act(3, BranchAct::Merge).await.unwrap();
+        f.branch_in(3, BranchState::Merged).await;
+        f.finish().await;
+    }
 }

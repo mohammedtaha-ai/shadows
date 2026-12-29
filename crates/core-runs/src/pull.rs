@@ -134,9 +134,23 @@ impl Runs {
             return Ok(());
         }
         if !asked {
-            (self.inner.store)
-                .change_place(&place, PlaceChange::Merging { anyway: false })
-                .await?;
+            if standing.recheck != Recheck::Passed {
+                return Ok(());
+            }
+            github.fetch(&place.base).await.map_err(refused)?;
+            let target = format!("refs/remotes/{}/{}", github.remote, place.base);
+            self.check_automatic(
+                &place,
+                &git,
+                &target,
+                &tip,
+                read.checks_state == ChecksState::Passed
+                    && read
+                        .checks
+                        .iter()
+                        .any(|check| check.state == CheckState::Passed),
+            )
+            .await?;
         }
         let squash = self.settings(&place.project()).await?.merge == MergeHow::Squash;
         (github.merge(read.number, squash, &tip).await).map_err(refused)?;

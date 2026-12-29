@@ -55,9 +55,15 @@ The Planner hears of a merge only when tasks waited for it.
 5. New review comments are shown, and sent to an executor only when the person says so: anyone can write them.
 6. Merge by the person, or by Shadows where they turned that on and every check passed. A conflict with the base
    branch is an executor's task on the plan's branch, never a forced push.
+   Automatic merging requires a passing GitHub check on the pushed head or a command verified
+   on that revision with a clean checkout. Skipped checks alone and recognised empty test runs
+   do not qualify. Sensitive paths, deletions, binary or unmeasurable changes and changes over
+   30 files or 1,000 added and removed lines go to the person.
 7. After it: the base branch is brought up to date and opened in the project's folder where Git can do that without
    losing an uncommitted change, and the worktree and the merged local branch are removed. A worktree with
-   uncommitted files is kept and named. The branch on GitHub stays; the merged commits stay readable under
+   uncommitted files is kept and named. Ignored files also keep it, except for disposable
+   output under target/ and node_modules/. Credentials, local databases and keep markers
+   still prevent removal there. The branch on GitHub stays and the merged commits stay readable under
    `refs/shadows/merged/`.
 8. The person may set a branch aside without a merge: it is kept, and the plan's next Start takes it up again.
 

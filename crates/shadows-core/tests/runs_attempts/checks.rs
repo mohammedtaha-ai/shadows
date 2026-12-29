@@ -803,6 +803,28 @@ async fn results(f: &Fixture, id: &AttemptId, count: usize) -> Vec<CheckResult> 
 }
 
 #[tokio::test]
+async fn a_local_helper_cannot_supply_automatic_merge_evidence() {
+    for clean in [true, false] {
+        let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+        if !clean {
+            f.put("tools/helper.sh", "local fix");
+        }
+        f.core.runs().recover().await.unwrap();
+        let rows = results(&f, &id, 1).await;
+        assert_eq!(rows[0].outcome, Some(CheckOutcome::Passed));
+        let recorded: bool = sqlx::query_scalar(
+            "SELECT clean_tree FROM run_checks WHERE attempt_id=? AND check_id='c1'",
+        )
+        .bind(id.as_str())
+        .fetch_one(f.storage.reader())
+        .await
+        .unwrap();
+        assert_eq!(recorded, clean);
+        f.finish().await;
+    }
+}
+
+#[tokio::test]
 async fn passed_and_failed_checks_are_recorded() {
     let (f, id, _, sha) = candidate(vec![
         cmd(&["git", "--version"]),
