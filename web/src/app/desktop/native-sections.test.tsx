@@ -74,7 +74,7 @@ describe('native sections',()=>{
   expect(host.textContent).toContain('Show less')
  })
  it('a missing sidecar has a local error without requiring account login',async()=>{
-  await act(async()=>root.render(<SessionsPanel state={null} refresh={async()=>{}}/>))
+  await act(async()=>root.render(<SessionsPanel state={null} failure="sidecar_unavailable" refresh={async()=>{}}/>))
   expect(host.textContent).toContain('local service is not running')
   expect(invoke).not.toHaveBeenCalled()
  })

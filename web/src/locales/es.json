@@ -1501,6 +1501,7 @@
     "npmMissing": "No se encontró npm junto a Node.js. Reinstala Node.js con npm.",
     "working": "Trabajando",
     "turnFinished": "Turno terminado",
+    "thisIsTheLastAnswer": "Abajo está su última respuesta.",
     "ended": "Terminada",
     "trayOpen": "Abrir Shadows",
     "trayShow": "Mostrar a AYLUL",

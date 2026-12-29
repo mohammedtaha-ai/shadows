@@ -1444,6 +1444,7 @@
     "npmMissing": "npm was not found beside Node.js. Reinstall Node.js with npm.",
     "working": "Working",
     "turnFinished": "Turn finished",
+    "thisIsTheLastAnswer": "Below is the last answer it gave.",
     "ended": "Ended",
     "trayOpen": "Open Shadows",
     "trayShow": "Show AYLUL",

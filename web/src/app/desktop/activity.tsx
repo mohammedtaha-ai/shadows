@@ -1,5 +1,6 @@
 import { tr } from '@/i18n'
-import {capabilities} from '@/desktop'
+import {aylulMessage,capabilities} from '@/desktop'
+import {Alert,AlertDescription,AlertTitle} from '@/components/ui/alert'
 import {SessionsPanel} from './sessions-panel'
 import {ApprovalsPanel} from './approvals-panel'
 import {useActivity} from './use-activity'
@@ -13,14 +14,18 @@ export function Activity(){
   )
 }
 function LocalActivity(){
-  const {state,refresh}=useActivity()
+  const {state,failure,refresh}=useActivity()
   return (
     <div className="flex-1 overflow-y-auto">
      <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-8">
       <h1 className="text-lg font-semibold tracking-tight text-foreground">{tr('desktop.localActivity')}</h1>
+      {state!==null&&failure!==null&&<Alert>
+        <AlertTitle>{aylulMessage(failure)}</AlertTitle>
+        <AlertDescription>{tr('desktop.thisIsTheLastAnswer')}</AlertDescription>
+      </Alert>}
       {/* A request holds Claude until it is answered, so it stands above however many sessions there are. */}
       <ApprovalsPanel state={state} refresh={refresh}/>
-      <SessionsPanel state={state} refresh={refresh}/>
+      <SessionsPanel state={state} failure={failure} refresh={refresh}/>
      </div>
     </div>
   )

@@ -1582,6 +1582,7 @@
     "npmMissing": "لم يُعثر على npm بجانب Node.js. أعد تثبيت Node.js مع npm.",
     "working": "يعمل",
     "turnFinished": "أنهى دوره",
+    "thisIsTheLastAnswer": "ما يظهر أدناه هو آخر ما أجابت به.",
     "ended": "انتهت",
     "trayOpen": "فتح Shadows",
     "trayShow": "إظهار أيلول",
