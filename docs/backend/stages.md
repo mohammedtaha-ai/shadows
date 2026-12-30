@@ -134,6 +134,45 @@ or migration changes. For each: `cargo test -p core-runs`,
 - Correct `crates/shadows-agent/contract.yaml` or `crates/core-harness/contract.yaml` only where a line there becomes wrong.
 - Done when these pass.
 
+### B-348 · What a designer is told is true, short and useful
+
+- Status: todo. Found by a designer in the rasid project, checked and approved by Mohammed on 2026-12-31. For the backend fixer.
+- Four faults, each its own fix. Nothing here changes a route, a served type, a table or the web.
+
+**1. "No identity yet: propose directions", while an accepted decision fixes the style**
+
+- Cause: `StageRules::designer_line` in `crates/core-design/src/stage.rs` looks only at the identity. In rasid, decision D7 (accepted) already fixed the colours and the font, and the designer was asked to propose others.
+- Fix: when there is no identity and there are accepted decisions, the line says: `No identity yet. Accepted decisions: D1 <title>; D7 <title>. If one of them fixes the style, read it with decision_list and record it with identity_put; if none does, propose directions with identity_put, one version each, and the person picks one.` With no accepted decision the line stays as it is today. The code does not guess which decision is about style.
+- `Decisions` in `analysis.rs` keeps the id and title of each accepted decision (the latest accepted version of an id) in place of the bare id, and `Analysis` carries them in a field that is not served (`#[serde(skip)]`). At most the 20 latest are named.
+
+**2. The opening message carries finished tasks in full, each several times**
+
+- Cause: `screens_brief` in `crates/core-turns/src/design_brief.rs` writes title, goal and acceptance of every bound task under every Screen. A task finished in version 2 of a plan is bound in version 1 too, so it comes twice. In rasid 27,000 of 29,000 characters were tasks, 7,500 of them distinct, and all of them were finished.
+- Fix, in `screens_brief` only; `Evidence::matches` stays, because saved mockups keep its evidence:
+  - A finished task (`TaskEvidence.completed`) is `{"title", "done": true}`, without goal and acceptance.
+  - Under one Screen, two tasks that come out equal are written once.
+  - An unfinished task is written in full under the first Screen that has it. Under a later Screen it is `{"title", "same_as": "<id of that first Screen>"}`.
+- The tool that calls `mockup_targets_for` gives the same list. If its description says what a task holds, correct it.
+
+**3. "7 screens (0 approved)" after the person approved five designs**
+
+- Cause: `Analysis::summary` counts approvals of the Screen's description. An approved mockup is counted nowhere in that line.
+- Fix: the part for screens reads `7 screens (0 descriptions approved, 5 designs approved)`. The number of designs is the live Screens that are in `drawn`, which `analysis_in` already loads. Keep it in a field that is not served. The other areas keep their wording, and `AreaReadiness.approved` keeps its meaning.
+
+**4. Warnings about files the preview never loads**
+
+- Cause: `Bundle::check` in `crates/core-design/src/mockup_bundle.rs` runs `check_page` and `check_css` on `source/` too. Those files are for the builders to read, and the preview never loads them, so `@import "tailwindcss"` there warns on every save.
+- Fix: that loop skips paths that start with `source/`. The size and image checks before it still cover them.
+
+- Tests, each seen failing first:
+  - `crates/core-design/tests/mockup_preview.rs`: a page with a `source/index.css` that imports `tailwindcss` gives no warning, and the same import in `css/main.css` still does.
+  - `core-design`, in a `mod tests` beside the code: the designer's line with an accepted decision and no identity names it; without one it keeps today's words; an approved design is counted in the screens part.
+  - `crates/core-turns/src/design_brief.rs`: move the choice of what is written for a task into a small pure function and test it there: a finished task twice gives one short entry, and an unfinished task under two Screens is full once.
+  - No test compares a whole prompt text, and there is no `fake-acp` scenario.
+- Run: `cargo test -p core-design`, `cargo test -p core-turns`, `cargo test -p shadows --test all design_sessions::`, the same for `design_routes::` and `openapi::`, `cargo fmt --all --check`, and `cargo clippy --workspace --all-targets --features fake-acp/test-support -- -D warnings`. `api/openapi.json` must not change.
+- Correct a contract or spec line only where it becomes wrong.
+- Done when these pass.
+
 ### B-330 through B-337 · Wake the Planner less, and continue after a usage limit (L1)
 
 [Approved plan](plans/2026-12-23-l1-wake-the-planner-less.md) (Mohammed, 2026-12-23). Each task's section there is its
