@@ -25,6 +25,22 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 - Loading, the error with Retry and an empty period stay as clear as today.
 - Look at it with stand-in data shaped as B-343's answer, in English and Arabic, dark and light, at the dialog's width and narrow: the approved figures (`claude`, Anthropic, claude-opus-5-6: 6 turns, 42 in, 178,547 read, 70,242 written, 2,775 out, about 0.4425 USD, all on 29 December; `shadows`, provider "m", two MiniMax models: 4 turns without tokens), then 30 busy days with four assistants, then an empty period.
 
+### F-215 · A sent page mark is a card, not a wall of text
+
+- Status: todo. Asked for by Mohammed on 2026-12-30.
+- Plan: [page marks](plans/2026-12-30-page-marks.md#f-215--a-sent-mark-is-a-card-not-a-wall-of-text). It is the whole design: files, reader, layout, texts, tests and what to look at.
+- Start at: `web/src/app/page-marks/`, `web/src/app/conversation/entry.tsx`
+- Needs: none
+- Done when: a message with marks shows the person's words, then a card with the page, its picture and each comment; the agent's text is behind Details; an old message and a waiting one read the same way.
+
+### F-216 · The agent hears a mark's source line and where the component is used
+
+- Status: todo. After F-215, by the same builder.
+- Plan: [page marks](plans/2026-12-30-page-marks.md#f-216--the-agent-hears-the-line-and-the-place-of-use)
+- Start at: `web/src/desktop/browser.ts`, `web/src/app/page-marks/describe.ts`
+- Needs: N-26 (`docs/aylul/native/stages.md`)
+- Done when: the message names both places and the card's Details shows them.
+
 ### F-207 through F-210 · A usage limit, the compaction size and the Planner's cost in the web (L1)
 
 [Approved plan](../backend/plans/2026-12-23-l1-wake-the-planner-less.md), "Web" (Mohammed, 2026-12-23). Each task's section

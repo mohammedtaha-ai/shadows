@@ -59,6 +59,59 @@ at `627a0e94`.
 - The answer breaks its old shape: raise the API protocol to 5 (`crates/shadows-http/src/version.rs`) with its test, and update `api/openapi.json`. Leave `web/` alone: F-211 regenerates its client.
 - Update `crates/core-usage/contract.yaml` where its cost rule changes.
 
+### B-344 to B-346 · What the review of PR #93 left
+
+Three separate faults in `crates/core-runs`, found by reading PR #93 after its merge and approved by
+Mohammed on 2026-12-30. One builder takes them in this order, one commit each. No route, served type
+or migration changes. For each: `cargo test -p core-runs`,
+`cargo test -p shadows-core --test all runs_attempts::branches`, `cargo fmt --all --check`, and
+`cargo clippy -p core-runs -p shadows-core --all-targets -- -D warnings`.
+
+#### B-344 · An automatic merge stops at every sensitive file, however it is named
+
+- Status: todo
+- Start at: `crates/core-runs/src/risk.rs`, `sensitive`. Only `check_automatic` calls it, so a person's own merge is never refused by it. Keep it so.
+- Fault: the path is made lower case before it is split, so `AuthController.php` is the one word `authcontroller` and passes. Dependency files of Python, Ruby, Gradle, Maven, Docker and Bun pass too.
+- Words: split the path **as it is written** at every character that is not a letter, and inside a run of letters before a capital that follows a small letter, and before the last capital of a run of capitals that a small letter follows (`APIAuth` is `API`, `Auth`; `OAuth2Service` is `O`, `Auth`, `Service`). Then compare whole words in lower case. A digit parts words. Use a plain function over `char`s; no `regex` dependency.
+- The words: those of today, and `authenticate`, `authorize`, `oauth`, `permission`, `secret`, `credential`, `credentials`, `password`, `passwords`, `deployment`. Not `token` (design tokens, tokenizers) and not `login`.
+- Files and folders, by a path part in lower case. Those of today, and:
+  - JavaScript: `npm-shrinkwrap.json`, `pnpm-workspace.yaml`, `bun.lock`, `bun.lockb`, `deno.json`, `deno.lock`, `.npmrc`
+  - Rust: `.cargo`, `rust-toolchain`, `rust-toolchain.toml`
+  - Python: `pyproject.toml`, `uv.lock`, `poetry.lock`, `pdm.lock`, `pipfile`, `pipfile.lock`, `setup.py`, `setup.cfg`, and a name that starts with `requirements` and ends with `.txt`
+  - Ruby: `gemfile`, `gemfile.lock`
+  - JVM: `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `gradle.properties`, `gradle.lockfile`, `libs.versions.toml`, `gradle-wrapper.properties`
+  - .NET and Apple: a name that ends with `.csproj`, `packages.lock.json`, `nuget.config`, `podfile`, `podfile.lock`, `package.swift`, `package.resolved`
+  - Containers and CI: `dockerfile`, a name that starts with `dockerfile.` or ends with `.dockerfile`, a name that starts with `compose.` or `docker-compose` and ends with `.yml` or `.yaml`, `.gitlab-ci.yml`
+- Test: more cases in `distinguishes_review_paths_from_ordinary_edits`. Stopped: `app/Http/Controllers/AuthController.php`, `src/PaymentService.ts`, `src/APIAuth.kt`, `src/OAuth2Service.java`, `lib/userPermissions.dart`, `backend/requirements-dev.txt`, `Dockerfile`, `docker-compose.prod.yml`, `Gemfile.lock`. Let through: `src/author.rs`, `src/AuthorCard.tsx`, `src/authoring/Page.tsx`, `src/tokens.css`, `docs/requirements.md`. Test cases by behaviour, not one for each name in the list.
+- Known and accepted: a name in small letters without a separator (`authcontroller.php`) still passes.
+- Done when the cases pass and `auto_merge_requires_evidence_and_respects_review_paths` still does.
+
+#### B-345 · A finished plan's folder goes when only rebuilt files are left in it
+
+- Status: todo
+- Start at: `crates/core-runs/src/git.rs`, `build_file`, read by `remove_worktree`.
+- Fault, in two halves. Only `target` and `node_modules` count as rebuilt, so `dist/` or `test-results/` keeps the folder for ever: the folder of a `models_proxy` plan was kept by 239 such files. And the names a person's own file may have (`.env*`, `credentials`, `*.pem`, `*.db`, …) are looked for inside packages too, where they are the package's own.
+- The function sees only files Git ignores; a file Git does not know, or a change, still keeps the folder through `untouched()`. Compare names in lower case, in this order:
+  1. A path that is not UTF-8: keep the folder, as today.
+  2. A folder above the file is one of these: rebuilt, whatever the file is called. `node_modules`, `target`, `vendor`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.gradle`, `.dart_tool`, `.turbo`, `.parcel-cache`, `.pnpm-store`.
+  3. The file is one of these, anywhere: rebuilt. `.ds_store`, `thumbs.db`, `desktop.ini`, `.eslintcache`, `.stylelintcache`, `.phpunit.result.cache`, `.coverage`, and names that end with `.pyc` or `.tsbuildinfo`.
+  4. A folder above it is one of these: rebuilt, unless a part of the path has a personal name (the list of today, unchanged) or the path ends with `/`, which is a repository of its own. `dist`, `build`, `.next`, `.nuxt`, `.svelte-kit`, `coverage`, `test-results`, `playwright-report`, `.vite`, `.cache`.
+  5. Anything else: keep the folder.
+- Not in the lists, on purpose: `bin`, `obj`, `out`, `tmp`, `logs`, `storage`, `data`. People keep files of their own there.
+- Correct the comment above the function: it says what this rule now is, in two or three lines.
+- Checked on this machine on 2026-12-30 with these exact lists: `models_proxy` (31,201 ignored files) would be kept by none, down from 239; another real project (20,640) only by its `.env`.
+- Tests: a table in a new `mod tests` of `git.rs`. Rebuilt: `target/debug/x`, `web/node_modules/sdk/lib/credentials/a.js`, `node_modules/p/.env.example`, `.venv/lib/cacert.pem`, `frontend/dist/app.js`, `a/__pycache__/m.pyc`, `web/tsconfig.tsbuildinfo`. Kept: `.env`, `web/.env.local`, `data/app.sqlite3`, `dist/.env`, `build/server.key`, `build/other/`, `dist`, `notes/todo.txt`. In `crates/shadows-core/tests/runs_attempts/branches.rs`, add `frontend/dist` to the folders of `uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays` (and to its exclude file), and leave `hidden_untracked_files_force_isolation_and_ignored_evidence_survives_merge` as it is: its `.env` must still keep the folder.
+- Done when both pass.
+
+#### B-346 · A plan's folder somebody removed is forgotten, not reported as kept
+
+- Status: todo
+- Start at: `crates/core-runs/src/finish.rs`, `end_place`, the arm `Some(top) if !Path::new(top).exists()`.
+- Fault: since PR #93 it answers `Err("Missing worktree")`. The page then says that files are kept in a folder that does not exist, Git keeps a stale worktree entry, and a branch merged on GitHub is not removed, because `kept` is set.
+- Fix: that arm is `own.prune_worktrees().await` again, as it was before. A prune that fails is reported as every other failure there is. Keep the rest of PR #93's change: the merged branch goes only when nothing was kept and its commits are held by `refs/shadows/merged/<id>`.
+- Test, in `branches.rs`: **close** the branch, do not merge it. A local merge calls `on_branch` first, which makes a missing folder again, so a test with `Merge` passes with the fault in place. Take task 3 to `Review` with a folder of its own (as `uncommitted_work_…` does: a draft in the project's folder), remove that folder with `std::fs::remove_dir_all`, then `act(3, BranchAct::Close)`. Expect `BranchState::Closed`, `kept_folder` of `None`, no line of `git worktree list --porcelain` with that folder, and the branch still there: closing never deletes it. See it fail before the fix.
+- Done when that test passes.
+
 ### B-330 through B-337 · Wake the Planner less, and continue after a usage limit (L1)
 
 [Approved plan](plans/2026-12-23-l1-wake-the-planner-less.md) (Mohammed, 2026-12-23). Each task's section there is its
