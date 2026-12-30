@@ -112,6 +112,28 @@ or migration changes. For each: `cargo test -p core-runs`,
 - Test, in `branches.rs`: **close** the branch, do not merge it. A local merge calls `on_branch` first, which makes a missing folder again, so a test with `Merge` passes with the fault in place. Take task 3 to `Review` with a folder of its own (as `uncommitted_work_…` does: a draft in the project's folder), remove that folder with `std::fs::remove_dir_all`, then `act(3, BranchAct::Close)`. Expect `BranchState::Closed`, `kept_folder` of `None`, no line of `git worktree list --porcelain` with that folder, and the branch still there: closing never deletes it. See it fail before the fix.
 - Done when that test passes.
 
+### B-347 · What Claude says between two steps reaches the conversation
+
+- Status: todo. Found and approved by Mohammed on 2026-12-31.
+- Fault: he asked a working designer what it was doing. Claude answered seven seconds later, and Shadows showed and kept nothing. The models of today send some of their words between two tool calls as a thought (`agent_thought_chunk`), and `Mapping::forward` in `crates/shadows-agent/src/acp/mapping.rs` drops that kind in its last arm.
+- Checked on 2026-12-31 through our own adapter, on the account: Opus 5.6 and Sonnet 5.6 send whole sentences meant for the person this way, with a `message_id`, in deltas, ended by an empty line. Haiku 5.5, Haiku 4.5 and Opus 4.6 sent none. Reasoning itself comes empty, and the adapter sends no chunk for it. Another company's model on Claude Code (MiniMax) sends its **whole reasoning** as thoughts: that must never be shown.
+- Build:
+  1. `crates/shadows-agent/src/events.rs`: a new `HarnessEvent::Note { message_id: Option<String>, text: String }`, next to `Chunk`. Its comment says what it is: words the harness sent as a thought, which are the agent's to the person only on Claude's own models.
+  2. `mapping.rs`: `SessionUpdate::AgentThoughtChunk` with text becomes `Note`, as `AgentMessageChunk` becomes `Chunk`. Other content is dropped.
+  3. `crates/core-harness/src/route.rs`, beside `without_auto_notice` and in its shape: `notes_as_words(claude: bool, next)`. A `Note` becomes a `Chunk` with the same id and text when `claude` is true, and is dropped when it is not. Every other event passes. So nothing past the session ever sees a `Note`.
+  4. `crates/core-harness/src/live.rs`, where `without_auto_notice` is put on: `claude` is `context.harness == policy::CLAUDE_CODE && aylul_usage.is_none()`, a Claude Code session on the account its CLI is signed in to. Work it out there, before `aylul_usage` moves into `OpenSession`.
+  5. Matches that must be whole (`Collector::push` in `crates/core-turns/src/entries.rs`) list `Note` with the events that write nothing.
+- So a note is an ordinary message of the agent: it streams, is kept in its place between the tools, and is there after a reload. No new entry kind, route, served type, migration or web change.
+- Not in this task: a provider's session, even one that runs a Claude model; Codex; AYLUL's own engine; words lost before this change.
+- Tests:
+  - `crates/shadows-agent/src/acp_tests.rs`, with its `mapped` helper: a thought chunk with text and a `messageId` gives a `Note` with both.
+  - `route.rs`, in a `mod tests`: on the account a `Note` comes out as a `Chunk` with its id; on a provider nothing comes out, and a `Chunk` passes in both.
+  - `crates/core-turns/tests/entries.rs`: words, a tool, words of another message, a tool: two messages, each before its tool. Only when no test there says it already.
+  - No `fake-acp` scenario: the live look is done by hand after the build.
+- Run: `cargo test -p shadows-agent`, `cargo test -p core-harness`, `cargo test -p core-turns`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --features fake-acp/test-support -- -D warnings`.
+- Correct `crates/shadows-agent/contract.yaml` or `crates/core-harness/contract.yaml` only where a line there becomes wrong.
+- Done when these pass.
+
 ### B-330 through B-337 · Wake the Planner less, and continue after a usage limit (L1)
 
 [Approved plan](plans/2026-12-23-l1-wake-the-planner-less.md) (Mohammed, 2026-12-23). Each task's section there is its
