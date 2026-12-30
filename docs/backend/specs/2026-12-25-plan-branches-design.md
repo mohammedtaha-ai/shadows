@@ -61,9 +61,10 @@ The Planner hears of a merge only when tasks waited for it.
    30 files or 1,000 added and removed lines go to the person.
 7. After it: the base branch is brought up to date and opened in the project's folder where Git can do that without
    losing an uncommitted change, and the worktree and the merged local branch are removed. A worktree with
-   uncommitted files is kept and named. Ignored files also keep it, except for disposable
-   output under target/ and node_modules/. Credentials, local databases and keep markers
-   still prevent removal there. The branch on GitHub stays and the merged commits stay readable under
+   uncommitted files is kept and named. Ignored files also keep it, except for what
+   the project's tools make again: whatever stands in a folder of packages or caches (`node_modules/`, `target/`),
+   and build output (`dist/`), where credentials, local databases and keep markers still prevent removal.
+   The branch on GitHub stays and the merged commits stay readable under
    `refs/shadows/merged/`.
 8. The person may set a branch aside without a merge: it is kept, and the plan's next Start takes it up again.
 

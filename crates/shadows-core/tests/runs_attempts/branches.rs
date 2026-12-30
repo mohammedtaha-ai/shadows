@@ -147,10 +147,10 @@ async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
     assert!(!f.root.join("backend").exists());
     std::fs::write(
         f.root.join(".git/info/exclude"),
-        "release\ntarget/\nnode_modules/\n",
+        "release\ntarget/\nnode_modules/\ndist/\n",
     )
     .unwrap();
-    for dir in ["target/debug", "web/node_modules/example"] {
+    for dir in ["target/debug", "web/node_modules/example", "frontend/dist"] {
         std::fs::create_dir_all(folder.join(dir)).unwrap();
         std::fs::write(folder.join(dir).join("cache"), "generated").unwrap();
     }

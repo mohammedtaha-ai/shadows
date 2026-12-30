@@ -88,7 +88,7 @@ or migration changes. For each: `cargo test -p core-runs`,
 
 #### B-345 · A finished plan's folder goes when only rebuilt files are left in it
 
-- Status: todo
+- Status: done
 - Start at: `crates/core-runs/src/git.rs`, `build_file`, read by `remove_worktree`.
 - Fault, in two halves. Only `target` and `node_modules` count as rebuilt, so `dist/` or `test-results/` keeps the folder for ever: the folder of a `models_proxy` plan was kept by 239 such files. And the names a person's own file may have (`.env*`, `credentials`, `*.pem`, `*.db`, …) are looked for inside packages too, where they are the package's own.
 - The function sees only files Git ignores; a file Git does not know, or a change, still keeps the folder through `untouched()`. Compare names in lower case, in this order:
