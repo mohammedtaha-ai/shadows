@@ -2318,7 +2318,8 @@
     "noComment": "بلا تعليق",
     "removeMark": "إزالة العلامة {{markId}}",
     "drawing": "رسم",
-    "rectangle": "مستطيل"
+    "rectangle": "مستطيل",
+    "details": "التفاصيل"
   },
   "panels": {
     "changes": "التغييرات",

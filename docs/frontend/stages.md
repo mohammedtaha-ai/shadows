@@ -27,7 +27,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ### F-215 · A sent page mark is a card, not a wall of text
 
-- Status: todo. Asked for by Mohammed on 2026-12-30.
+- Status: done. Asked for by Mohammed on 2026-12-30.
 - Plan: [page marks](plans/2026-12-30-page-marks.md#f-215--a-sent-mark-is-a-card-not-a-wall-of-text). It is the whole design: files, reader, layout, texts, tests and what to look at.
 - Start at: `web/src/app/page-marks/`, `web/src/app/conversation/entry.tsx`
 - Needs: none

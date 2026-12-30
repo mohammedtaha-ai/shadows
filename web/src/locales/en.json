@@ -2078,7 +2078,8 @@
     "noComment": "No comment",
     "removeMark": "Remove mark {{markId}}",
     "drawing": "Drawing",
-    "rectangle": "Rectangle"
+    "rectangle": "Rectangle",
+    "details": "Details"
   },
   "panels": {
     "changes": "Changes",

@@ -1,5 +1,6 @@
 import { Rich, tr, said } from '@/i18n'
 import { Quotable, QuotedText } from '@/app/quote'
+import { MarkedPages, pagePictures, readMarked } from '@/app/page-marks'
 import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
 // One job: how one durable thread entry reads in the conversation — a
@@ -78,11 +79,14 @@ export function Entry({
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
     if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} intake={notice.intake} merged={notice.merged} projectId={projectId} sender={notice.sender} />
+    const marked = readMarked(entry.body)
+    const { own, ofPages } = pagePictures(entry.attachments, marked?.pages.length ?? 0)
+    const words = marked === null ? entry.body : marked.words
     return (
       <div className="flex justify-end">
-        <div className="flex max-w-[82%] flex-col items-end gap-2">
-          {entry.attachments.length > 0 && <div className="flex flex-wrap justify-end gap-2">
-            {entry.attachments.map(image => (
+        <div className="flex max-w-[82%] min-w-0 flex-col items-end gap-2">
+          {own.length > 0 && <div className="flex flex-wrap justify-end gap-2">
+            {own.map(image => (
               <ImageZoom
                 key={image.id}
                 src={attachmentUrl(entry.thread_id, image.id)}
@@ -92,12 +96,13 @@ export function Entry({
               />
             ))}
           </div>}
-          {entry.body !== '' && <div
+          {words !== '' && <div
             dir="auto"
             className="max-w-full rounded-2xl rounded-ee-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
           >
-            <QuotedText text={entry.body} />
+            <QuotedText text={words} />
           </div>}
+          {marked !== null && <MarkedPages pages={marked.pages} pictures={ofPages?.map(image => attachmentUrl(entry.thread_id, image.id)) ?? null} />}
         </div>
       </div>
     )
