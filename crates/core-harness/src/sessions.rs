@@ -200,7 +200,7 @@ impl Sessions {
                 let Some(sessions) = reaper.upgrade() else {
                     break;
                 };
-                sessions.reap_idle().await;
+                sessions.reap_idle(sessions.config.idle_after).await;
             }
         });
         sessions
@@ -382,7 +382,7 @@ impl Sessions {
         }
     }
 
-    async fn reap_idle(&self) {
+    pub(super) async fn reap_idle(&self, idle_after: Duration) {
         for (id, slot) in self.slots().await {
             // A slot someone holds is in use, so it is not idle.
             let Ok(mut live) = slot.try_lock() else {
@@ -391,7 +391,7 @@ impl Sessions {
             let Some(item) = live.as_mut().filter(|item| {
                 item.events.is_some()
                     && item.opened.connection.held_permissions().is_empty()
-                    && item.last_used.elapsed() >= self.config.idle_after
+                    && item.last_used.elapsed() >= idle_after
             }) else {
                 continue;
             };

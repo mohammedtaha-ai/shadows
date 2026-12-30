@@ -62,3 +62,29 @@ fn a_folder_modified_in_place_is_not_a_hold_change() {
     }
     assert_eq!(*told.lock().unwrap(), ["notes", "notes"]);
 }
+
+/// A worker can finish startup after replying to a lookup with no handle
+/// but before the caller reads the shared state.
+#[tokio::test]
+async fn a_missed_lookup_retries_when_the_server_just_started() {
+    use super::{ServerState, Worker};
+
+    let worker = Worker {
+        jobs: mpsc::channel(1).0,
+        shared: Default::default(),
+        task: tokio::spawn(async {}),
+    };
+    assert!(worker.server_coming("hierarchy"));
+    worker.shared.servers_known.store(true, Ordering::Release);
+    assert!(!worker.server_coming("hierarchy"));
+    for (state, retry) in [
+        (ServerState::Starting, true),
+        (ServerState::Running, true),
+        (ServerState::Failed { error: None }, false),
+        (ServerState::Off, false),
+    ] {
+        let servers = &worker.shared.servers;
+        servers.lock().unwrap().insert("hierarchy".into(), state);
+        assert_eq!(worker.server_coming("hierarchy"), retry);
+    }
+}

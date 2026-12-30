@@ -171,11 +171,14 @@ impl Worker {
         }
     }
 
-    /// Whether server `id` may still come up by itself.
+    /// Whether to retry a lookup that returned no handle. The worker can
+    /// finish startup between the lookup and this check.
     pub(super) fn server_coming(&self, id: &str) -> bool {
+        // Read the publication flag before the map it describes.
+        let known = self.shared.servers_known.load(Ordering::Acquire);
         match self.server_state(id) {
-            Some(state) => matches!(state, ServerState::Starting),
-            None => !(self.shared.servers_known).load(std::sync::atomic::Ordering::Acquire),
+            Some(state) => matches!(state, ServerState::Starting | ServerState::Running),
+            None => !known,
         }
     }
 

@@ -20,10 +20,12 @@ impl DatabaseWrites {
     }
 }
 
-/// Test-only: the next serialized write stops for good right after its commit, before it
-/// is announced, so a test can drop its caller in exactly that gap.
+/// Pauses the next serialized write between commit and announcement, still holding
+/// the write lock. The test can cancel the writer in that gap or let it continue.
+#[derive(Clone, Default)]
 pub struct CommitPause {
     committed: std::sync::Arc<tokio::sync::Notify>,
+    resume: std::sync::Arc<tokio::sync::Notify>,
 }
 
 impl CommitPause {
@@ -31,21 +33,24 @@ impl CommitPause {
     pub async fn committed(&self) {
         self.committed.notified().await;
     }
+
+    pub fn resume(self) {
+        self.resume.notify_one();
+    }
 }
 
 impl Storage {
     pub fn pause_after_commit(&self) -> CommitPause {
-        let committed = std::sync::Arc::new(tokio::sync::Notify::new());
-        *self.pause.lock().expect("commit pause") = Some(committed.clone());
-        CommitPause { committed }
+        let pause = CommitPause::default();
+        *self.pause.lock().expect("commit pause") = Some(pause.clone());
+        pause
     }
 
-    /// Holds a paused write after its commit until its caller is dropped.
     pub(crate) async fn hold_if_paused(&self) {
         let paused = self.pause.lock().expect("commit pause").take();
-        if let Some(committed) = paused {
-            committed.notify_one();
-            std::future::pending::<()>().await;
+        if let Some(pause) = paused {
+            pause.committed.notify_one();
+            pause.resume.notified().await;
         }
     }
 }

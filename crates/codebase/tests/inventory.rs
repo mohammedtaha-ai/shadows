@@ -249,54 +249,53 @@ async fn other_writes_go_on_while_a_big_listing_is_written() {
         }
     }
     let (storage, code, project, _db) = project_on(dir.path()).await;
-    let listing = {
-        let (code, project) = (code.clone(), project.clone());
+    let pause = storage.pause_after_commit();
+    let mut listing = {
+        let project = project.clone();
         tokio::spawn(async move { code.refresh_inventory(Asker::Person(&project)).await })
     };
-    // Each of these writes takes Shadows' one write lock; one that lands while
-    // the listing's rows are only partly written shows the lock was let go.
-    let mut during = false;
-    for _ in 0..10_000 {
-        let p = project.as_str().to_string();
-        let (rows, scanned): (i64, bool) = storage
-            .write_txn(move |conn| {
-                Box::pin(async move {
-                    let rows: i64 = sqlx::query_scalar(
-                        "SELECT COUNT(*) FROM code_inventory WHERE project_id = ?",
-                    )
-                    .bind(&p)
-                    .fetch_one(&mut *conn)
-                    .await?;
-                    let scanned: bool = sqlx::query_scalar(
-                        "SELECT EXISTS (SELECT 1 FROM code_inventory_scan WHERE project_id = ?)",
-                    )
-                    .bind(&p)
-                    .fetch_one(&mut *conn)
-                    .await?;
-                    Ok((rows, scanned))
-                })
-            })
-            .await
-            .unwrap();
-        if rows > 0 && !scanned {
-            during = true;
-        }
-        if scanned {
-            break;
-        }
-        tokio::task::yield_now().await;
+    tokio::select! {
+        () = pause.committed() => {}
+        result = &mut listing => panic!("listing ended before its first commit: {result:?}"),
     }
-    let page = listing.await.unwrap().unwrap();
-    assert!(
-        during,
-        "no write landed while the listing was being written"
+
+    // Poll the competing writer first so it queues on the FIFO lock before
+    // the listing can request its next batch, however long the walk took.
+    let p = project.as_str().to_string();
+    let (observed, ()) = tokio::join!(
+        biased;
+        storage.write_txn(move |conn| {
+            Box::pin(async move {
+                let rows: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM code_inventory WHERE project_id = ?",
+                )
+                .bind(&p)
+                .fetch_one(&mut *conn)
+                .await?;
+                let scanned: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM code_inventory_scan WHERE project_id = ?)",
+                )
+                .bind(&p)
+                .fetch_one(&mut *conn)
+                .await?;
+                Ok((rows, scanned))
+            })
+        }),
+        async { pause.resume() },
     );
+    let (rows, scanned) = observed.unwrap();
+    let page = listing.await.unwrap().unwrap();
+    assert!(!scanned);
     assert_eq!((page.state, page.generation), (InventoryState::Ready, 1));
     let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM code_inventory WHERE project_id = ?")
         .bind(project.as_str())
         .fetch_one(storage.reader())
         .await
         .unwrap();
+    assert!(
+        0 < rows && rows < total,
+        "writer saw {rows} of {total} rows"
+    );
     assert_eq!(total, 30 + 30_000);
 }
 
