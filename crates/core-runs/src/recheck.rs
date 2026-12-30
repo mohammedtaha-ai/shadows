@@ -306,6 +306,7 @@ impl Runs {
             head: Git::at(&site.folder).head().await,
             output: verdict.lines(),
             truncated: false,
+            clean_tree: false,
             foreign_leftovers: false,
         })
     }

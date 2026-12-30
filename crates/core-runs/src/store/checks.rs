@@ -17,6 +17,8 @@ pub(crate) struct Finished {
     pub truncated: bool,
     /// Inconclusive only because of uncommitted files in another attempt's writes.
     pub foreign_leftovers: bool,
+    /// Only a command run on a clean checkout may justify automatic landing.
+    pub clean_tree: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -294,7 +296,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_checks SET outcome=?,exit_code=?,head_after=?,output=?,
-                truncated=?,foreign_leftovers=?,finished_at=?
+                truncated=?,foreign_leftovers=?,clean_tree=?,finished_at=?
                 WHERE attempt_id=? AND for_task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -303,6 +305,7 @@ impl RunsStore {
                     .bind(result.output)
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
+                    .bind(result.clean_tree)
                     .bind(Storage::now())
                     .bind(id.as_str())
                     .bind(i64::from(task))
