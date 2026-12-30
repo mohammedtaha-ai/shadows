@@ -171,6 +171,29 @@ async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
 }
 
 #[tokio::test]
+async fn a_folder_somebody_removed_is_forgotten_when_its_branch_is_closed() {
+    let f = with_own_tasks(&[3]).await;
+    std::fs::write(f.root.join("README.md"), "my draft\n").unwrap();
+    f.builds(3, "backend/app/a.php", "one\n").await;
+    let review = f.branch_in(3, BranchState::Review).await;
+    let folder = review.folder.unwrap().replace('\\', "/");
+    // Git writes every path with `/`.
+    let known = || {
+        f.git(&["worktree", "list", "--porcelain"])
+            .contains(&folder)
+    };
+    assert!(known(), "{folder}");
+    std::fs::remove_dir_all(&folder).unwrap();
+
+    f.act(3, BranchAct::Close).await.unwrap();
+    let closed = f.branch_in(3, BranchState::Closed).await;
+    assert_eq!(closed.kept_folder, None);
+    assert!(!known(), "{folder}");
+    assert_ne!(f.git(&["branch", "--list", "shadows/*"]), "");
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn two_plans_work_at_once_and_their_conflict_goes_to_an_executor() {
     let f = with_own_tasks(&[3, 4]).await;
     let first = f.start("start-3", 3).await.unwrap();

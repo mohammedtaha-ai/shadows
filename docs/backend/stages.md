@@ -105,7 +105,7 @@ or migration changes. For each: `cargo test -p core-runs`,
 
 #### B-346 · A plan's folder somebody removed is forgotten, not reported as kept
 
-- Status: todo
+- Status: done
 - Start at: `crates/core-runs/src/finish.rs`, `end_place`, the arm `Some(top) if !Path::new(top).exists()`.
 - Fault: since PR #93 it answers `Err("Missing worktree")`. The page then says that files are kept in a folder that does not exist, Git keeps a stale worktree entry, and a branch merged on GitHub is not removed, because `kept` is set.
 - Fix: that arm is `own.prune_worktrees().await` again, as it was before. A prune that fails is reported as every other failure there is. Keep the rest of PR #93's change: the merged branch goes only when nothing was kept and its commits are held by `refs/shadows/merged/<id>`.
