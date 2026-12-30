@@ -37,7 +37,7 @@ pub struct Storage {
     write: Arc<Mutex<Option<SqliteConnection>>>,
     committed: Arc<watch::Sender<i64>>,
     #[cfg(feature = "test-support")]
-    pause: std::sync::Mutex<Option<std::sync::Arc<tokio::sync::Notify>>>,
+    pause: std::sync::Mutex<Option<CommitPause>>,
 }
 
 impl Storage {
