@@ -2139,6 +2139,160 @@
         ],
         "type": "object"
       },
+      "AudioModel": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AudioModelKind"
+          },
+          "rate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AudioRate"
+              }
+            ]
+          },
+          "reference": {
+            "description": "A documented option rather than an ID in the provider's response.",
+            "type": "boolean"
+          },
+          "selectable": {
+            "description": "The existing transcription or speech endpoint accepts this model.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reference",
+          "selectable"
+        ],
+        "type": "object"
+      },
+      "AudioModelKind": {
+        "enum": [
+          "live",
+          "transcription",
+          "synthesis",
+          "audio"
+        ],
+        "type": "string"
+      },
+      "AudioRate": {
+        "description": "Published standard USD rates, independent of subscription and account credits.",
+        "oneOf": [
+          {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "minute"
+                ],
+                "type": "string"
+              },
+              "usd": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usd",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "hour"
+                ],
+                "type": "string"
+              },
+              "usd": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usd",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "million_characters"
+                ],
+                "type": "string"
+              },
+              "usd": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usd",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "input": {
+                "format": "double",
+                "type": "number"
+              },
+              "output": {
+                "format": "double",
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "million_audio_tokens"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "input",
+              "output",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "audio": {
+                "format": "double",
+                "type": "number"
+              },
+              "text": {
+                "format": "double",
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "million_tts_tokens"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "audio",
+              "unit"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AuthorReport": {
         "description": "One report kept for an external author, as a wait answers it.",
         "properties": {
@@ -15969,6 +16123,32 @@
           "providers",
           "listen_wav",
           "live"
+        ],
+        "type": "object"
+      },
+      "SpeechCatalog": {
+        "properties": {
+          "call_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AudioModel"
+            },
+            "type": "array"
+          },
+          "pricing_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "models"
         ],
         "type": "object"
       },
@@ -36180,6 +36360,88 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/speech/live/models": {
+      "get": {
+        "operationId": "live_models",
+        "parameters": [
+          {
+            "description": "The identifier of a saved live key.",
+            "in": "query",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechCatalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/speech/live/voice": {
       "put": {
         "operationId": "choose_live_voice",
@@ -36487,6 +36749,77 @@
             "description": ""
           },
           "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}/models": {
+      "get": {
+        "operationId": "speech_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechCatalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
             "content": {
               "application/json": {
                 "schema": {

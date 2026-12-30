@@ -132,9 +132,9 @@ pub use core_providers::{
 pub use core_runtime::{RuntimeInstanceId, StopKind};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};
 pub use core_speech::{
-    LiveBriefing, LiveCall, LiveCut, LiveVoice, MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice,
-    SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId, SpeechProviderInput,
-    SpeechService, SpeechTest,
+    LiveBriefing, LiveCall, LiveCut, LiveVoice, MAX_AUDIO_BYTES, Speech, SpeechAudio,
+    SpeechCatalog, SpeechChoice, SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId,
+    SpeechProviderInput, SpeechService, SpeechTest,
 };
 pub use core_threads::{
     Attachment, AttachmentId, AttachmentRef, CallSpeaker, DesignOfferId, DesignScreenRef,

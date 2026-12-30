@@ -20,6 +20,7 @@ it('shows each key with its state, moves one, and adds one that is tested at onc
   ]
   app = await startApp('/projects/p1/new?settings=voice', { ...answers(),
     'GET /api/speech': () => Response.json(speech(keys)),
+    'GET /api/speech/live/models': { models: [] },
     'PUT /api/speech/live/key-order': () => { keys = keys.toReversed(); return Response.json(speech(keys)) },
     'POST /api/speech/live/keys': () => {
       keys = [...keys, { id: 'c', name: 'Third', state: 'untried', limited_until: null }]
@@ -44,4 +45,39 @@ it('shows each key with its state, moves one, and adds one that is tested at onc
   await until(() => rows()[2]?.includes('Refused') === true)
   expect(rows()[2]).toContain('Gemini refused the key “Third”.')
   expect(field('Gemini API key').value).toBe('')
+})
+
+it('loads rates only after saving a live key and hides them after its removal', async () => {
+  let keys: LiveKey[] = []
+  const models = 'GET /api/speech/live/models'
+  app = await startApp('/projects/p1/new?settings=voice', { ...answers(),
+    'GET /api/speech': () => Response.json(speech(keys)),
+    'POST /api/speech/live/keys': () => {
+      keys = [{ id: 'first', name: 'Work', state: 'works', limited_until: null }]
+      return Response.json(speech(keys))
+    },
+    'POST /api/speech/live/keys/first/test': { ok: true, message: 'OK' },
+    'DELETE /api/speech/live/keys/first': () => {
+      keys = []
+      return new Response(null, { status: 204 })
+    },
+    [models]: { call_model: 'example-live', models: [
+      { id: 'example-live', kind: 'live', rate: { unit: 'minute', usd: 0.0045 } },
+      { id: 'example-tts', kind: 'synthesis', rate: null },
+    ] },
+  })
+  await until(() => app!.button('Add key') !== undefined)
+  const field = (label: string) => [...document.querySelectorAll('label')].find(one => one.textContent!.startsWith(label))!.querySelector('input')!
+  act(() => { typeInto(field('Name'), 'Work'); typeInto(field('Gemini API key'), 'test-only') })
+  expect(app.calls).not.toContain(models)
+  expect(app.text()).not.toContain('Audio models')
+  act(() => app!.button('Add key')!.click())
+  await until(() => app!.text().includes('example-tts'))
+  expect(app.urls).toContain(models + '?key_id=first')
+  expect(app.text()).toContain('$0.0045 / minute')
+  expect(app.text()).toContain('Price unavailable')
+  act(() => app!.button('Edit')!.click())
+  act(() => app!.button('Remove key')!.click())
+  await until(() => !app!.text().includes('Audio models'))
+  expect(app.text()).not.toContain('example-live')
 })

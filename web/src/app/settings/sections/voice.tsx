@@ -3,7 +3,7 @@ import { Rich, tr, shipped } from '@/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import {
-  chooseSpeech, removeSpeechKey, saveSpeechProvider, setSpeechKey, type Speech, speechQuery,
+  audioModelsQuery, chooseSpeech, removeSpeechKey, saveSpeechProvider, setSpeechKey, type Speech, speechQuery,
   type SpeechProvider, type SpeechProviderId, testSpeechProvider,
 } from '@/api/speech'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { say, stopSpeaking, useSpeaking } from '@/app/voice'
 import { ErrorLine } from '../../error-line'
 import { LiveVoiceSettings } from './live-voice'
+import { AudioModels } from './audio-models'
 
 const HINTS: Record<SpeechProviderId, string> = {
   groq: tr('settings.fastAndInexpensiveGetAKeyAt'),
@@ -121,6 +122,9 @@ function ProviderSettings({ provider, onSpeech, onUnsavedChange }: {
       return next
     },
     onSuccess: next => {
+      if (key !== '' || form.base_url !== provider.base_url) {
+        void client.resetQueries({ queryKey: audioModelsQuery({ provider: provider.id }).queryKey })
+      }
       setKey('')
       onSpeech(next)
       const saved = next.providers.find(item => item.id === provider.id)
@@ -158,9 +162,15 @@ function ProviderSettings({ provider, onSpeech, onUnsavedChange }: {
             placeholder={provider.key_set ? tr('settings.savedPasteANewOneToReplace') : tr('settings.pasteTheKey')} />
         </label>
       )}
+      {provider.ready && key === '' && form.base_url === provider.base_url && (
+        <AudioModels source={{ provider: provider.id }} selected={form}
+          onPick={(field, id) => setForm(current => ({ ...current, [field]: id }))} />
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {field('stt_model', tr('settings.listeningModel'))}
-        {field('tts_model', tr('settings.speakingModel'))}
+        {(!provider.needs_key || provider.key_set) && <>
+          {field('stt_model', tr('settings.listeningModel'))}
+          {field('tts_model', tr('settings.speakingModel'))}
+        </>}
         {field('voice', tr('settings.voice'))}
         <label className="space-y-1.5 text-sm">
           <span className="font-medium">{tr('settings.language')}</span>

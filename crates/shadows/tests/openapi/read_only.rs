@@ -254,6 +254,7 @@ async fn no_get_route_changes_state() {
                 "id" if template.starts_with("/api/groups/") => group.id.to_string(),
                 "id" if template.starts_with("/api/operations/") => op.to_string(),
                 "id" if template.starts_with("/api/attempts/") => "read-attempt".into(),
+                "id" if template.starts_with("/api/speech/providers/") => "groq".into(),
                 "workflow" => workflow.to_string(),
                 "kind" if template.starts_with("/api/harnesses/") => "claude-code".into(),
                 "cli" => "claude-code".into(),
@@ -280,6 +281,8 @@ async fn no_get_route_changes_state() {
         }
         if template == "/api/extensions/native/{cli}" {
             path.push_str("?tab=marketplace");
+        } else if template == "/api/speech/live/models" {
+            path.push_str("?key_id=missing");
         } else if template == "/api/aylul/usage" {
             path.push_str("?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z");
         } else if template.ends_with("/code-where") {
@@ -342,6 +345,9 @@ async fn no_get_route_changes_state() {
         // brief is refused as not recorded. The project has no element, so its revisions are
         // not found. The project has had no recheck, so its batch is not found.
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
+            // Neither provider has a saved speech key.
+            || (template.starts_with("/api/speech/") && template.ends_with("/models")
+                && status == 409 && body["code"] == "SPEECH_NOT_CONFIGURED")
             || (template.ends_with("/items/{item}") && status == 404)
             || (template.ends_with("/structure/proposals/{proposal_id}") && status == 404)
             || (template.ends_with("/changes/{command_id}") && status == 404)

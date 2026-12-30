@@ -30,6 +30,8 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .merge(audio)
         .routes(routes!(crate::speech::speak_text))
         .routes(routes!(crate::speech::speech_state))
+        .routes(routes!(crate::speech::speech_models))
+        .routes(routes!(crate::speech::live_models))
         .routes(routes!(crate::speech::save_speech_provider))
         .routes(routes!(
             crate::speech::set_speech_key,

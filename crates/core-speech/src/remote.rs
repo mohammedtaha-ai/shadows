@@ -63,6 +63,19 @@ impl Endpoint {
         }))
     }
 
+    pub(super) async fn models(&self) -> Result<serde_json::Value, SpeechError> {
+        let base = &self.settings.base_url;
+        let url = if self.settings.id == SpeechProviderId::Minimax {
+            format!(
+                "{}/anthropic/v1/models?limit=100",
+                base.trim_end_matches("/v1")
+            )
+        } else {
+            format!("{base}/models")
+        };
+        json(self.send(client(8)?.get(url)).await?, 2 * 1024 * 1024).await
+    }
+
     pub(super) async fn test(&self) -> SpeechTest {
         let base = &self.settings.base_url;
         let url = match self.settings.id {
@@ -196,14 +209,13 @@ impl Endpoint {
             id => {
                 // Groq has one model and its own voices for each language.
                 let (model, voice) = match id {
-                    SpeechProviderId::Groq if arabic => (
-                        or_auto(&s.tts_model, "canopylabs/orpheus-arabic-saudi"),
-                        or_auto(&s.voice, "lulwa"),
-                    ),
-                    SpeechProviderId::Groq => (
-                        or_auto(&s.tts_model, "canopylabs/orpheus-v1-english"),
-                        or_auto(&s.voice, "hannah"),
-                    ),
+                    SpeechProviderId::Groq => {
+                        let saudi = "canopylabs/orpheus-arabic-saudi";
+                        let english = "canopylabs/orpheus-v1-english";
+                        let model = or_auto(&s.tts_model, if arabic { saudi } else { english });
+                        let voice = if model == saudi { "lulwa" } else { "hannah" };
+                        (model, or_auto(&s.voice, voice))
+                    }
                     _ => (s.tts_model.as_str(), s.voice.as_str()),
                 };
                 let format = if id == SpeechProviderId::Openai {

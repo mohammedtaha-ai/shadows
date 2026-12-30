@@ -113,6 +113,8 @@ export const deadlines: [string,string,number|null][] = [
   ["GET","/api/role-models",35000],
   ["GET","/api/runtime",35000],
   ["GET","/api/speech",35000],
+  ["GET","/api/speech/live/models",35000],
+  ["GET","/api/speech/providers/{id}/models",35000],
   ["GET","/api/streams",null],
   ["GET","/api/structures",35000],
   ["GET","/api/structures/{id}",35000],

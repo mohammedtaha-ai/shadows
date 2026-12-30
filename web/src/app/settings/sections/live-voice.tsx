@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { chooseLiveVoice, type LiveVoice, type Speech } from '@/api/speech'
 import { ErrorLine } from '../../error-line'
 import { LiveKeys } from './live-keys'
+import { LiveModels } from './audio-models'
 
 export function LiveVoiceSettings({ live, select, onSpeech, onUnsavedChange }: {
   live: LiveVoice
@@ -27,6 +28,7 @@ export function LiveVoiceSettings({ live, select, onSpeech, onUnsavedChange }: {
         {ready && <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-semibold text-success">{tr('settings.ready')}</span>}
       </div>
       <LiveKeys live={live} onSpeech={onSpeech} onUnsavedChange={onUnsavedChange} />
+      {live.key_set && live.keys.length > 0 && <LiveModels keys={live.keys} />}
       <p className="text-xs text-muted-foreground">{tr('settings.theFirstKeyIsTriedFirst')}</p>
       <label className="block space-y-1.5 text-sm">
         <span className="block font-medium">{tr('settings.voice')}</span>
@@ -36,7 +38,7 @@ export function LiveVoiceSettings({ live, select, onSpeech, onUnsavedChange }: {
       </label>
       {choose.error !== null && <ErrorLine error={choose.error} />}
       <p className="text-xs text-muted-foreground">
-        {tr('settings.aKeyIsFreeAtAistudioGoogle')}
+        {tr('settings.livePrivacy')}
       </p>
     </section>
   )

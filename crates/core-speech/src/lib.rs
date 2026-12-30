@@ -1,5 +1,6 @@
 //! Speech: which provider hears the person and which one speaks to them. Audio passes
 //! through in memory only: it is never stored and never logged.
+mod catalog;
 mod error;
 mod live;
 mod live_keys;
@@ -7,6 +8,7 @@ mod model;
 mod remote;
 mod store;
 
+pub use catalog::{AudioModel, AudioModelKind, AudioRate, SpeechCatalog};
 pub use error::SpeechError;
 pub use live::{LiveBriefing, LiveCall, LiveVoice, LiveVoiceOption};
 pub use live_keys::{LiveCut, LiveKey, LiveKeyState};
