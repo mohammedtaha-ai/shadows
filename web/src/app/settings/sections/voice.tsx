@@ -163,7 +163,7 @@ function ProviderSettings({ provider, onSpeech, onUnsavedChange }: {
         </label>
       )}
       {provider.ready && key === '' && form.base_url === provider.base_url && (
-        <AudioModels source={{ provider: provider.id }} selected={form}
+        <AudioModels source={{ provider: provider.id }} selected={form} saved={provider}
           onPick={(field, id) => setForm(current => ({ ...current, [field]: id }))} />
       )}
       <div className="grid gap-3 sm:grid-cols-2">

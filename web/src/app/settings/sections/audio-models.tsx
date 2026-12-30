@@ -41,10 +41,14 @@ export function LiveModels({ keys }: { keys: LiveKey[] }) {
   </div>
 }
 
-export function AudioModels({ source, selected, onPick }: {
+type Choice = { stt_model: string; tts_model: string }
+
+export function AudioModels({ source, selected, saved, onPick }: {
   source: ModelSource
-  selected?: { stt_model: string; tts_model: string }
-  onPick?: (field: 'stt_model' | 'tts_model', id: string) => void
+  selected?: Choice
+  /** What the server holds: a choice that differs is not in use yet. */
+  saved?: Choice
+  onPick?: (field: keyof Choice, id: string) => void
 }) {
   const { data, isFetching, isError, refetch } = useQuery(audioModelsQuery(source))
   const local = 'provider' in source && source.provider === 'local'
@@ -77,7 +81,7 @@ export function AudioModels({ source, selected, onPick }: {
               {!local && <span className="text-muted-foreground tabular-nums">{price(model.rate)}</span>}
               {onPick && field && model.selectable && <Button type="button" size="sm" variant="outline"
                 disabled={Boolean(active)} onClick={() => onPick(field, model.id)}>
-                {tr(active ? 'settings.audioSelected' : 'settings.audioSelect')}
+                {tr(!active ? 'settings.audioSelect' : saved?.[field] === model.id ? 'settings.audioSelected' : 'settings.audioUnsaved')}
               </Button>}
             </li>
           })}
