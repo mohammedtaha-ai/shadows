@@ -182,7 +182,8 @@ impl Collector {
                 }
             }
             HarnessEvent::Todos(items) => self.todos = Some(items.clone()),
-            HarnessEvent::Usage { .. }
+            HarnessEvent::Note { .. }
+            | HarnessEvent::Usage { .. }
             | HarnessEvent::Options(_)
             | HarnessEvent::Commands(_)
             | HarnessEvent::SessionTitle { .. }

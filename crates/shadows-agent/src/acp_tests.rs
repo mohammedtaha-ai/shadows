@@ -263,6 +263,19 @@ fn mapped(update: serde_json::Value) -> HarnessEvent {
 }
 
 #[test]
+fn a_thought_becomes_a_note_with_its_message() {
+    let event = mapped(serde_json::json!({
+        "sessionUpdate": "agent_thought_chunk", "messageId": "m1",
+        "content": {"type": "text", "text": "I read it first."}
+    }));
+    let HarnessEvent::Note { message_id, text } = event else {
+        panic!("expected note")
+    };
+    assert_eq!(message_id.as_deref(), Some("m1"));
+    assert_eq!(text, "I read it first.");
+}
+
+#[test]
 fn a_tool_call_carries_its_kind_locations_input_and_diffs() {
     use crate::events::{CallKind, ToolDiff, ToolLocation};
     let event = mapped(serde_json::json!({

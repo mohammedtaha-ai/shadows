@@ -114,7 +114,7 @@ or migration changes. For each: `cargo test -p core-runs`,
 
 ### B-347 · What Claude says between two steps reaches the conversation
 
-- Status: todo. Found and approved by Mohammed on 2026-12-31.
+- Status: done. Found and approved by Mohammed on 2026-12-31.
 - Fault: he asked a working designer what it was doing. Claude answered seven seconds later, and Shadows showed and kept nothing. The models of today send some of their words between two tool calls as a thought (`agent_thought_chunk`), and `Mapping::forward` in `crates/shadows-agent/src/acp/mapping.rs` drops that kind in its last arm.
 - Checked on 2026-12-31 through our own adapter, on the account: Opus 5.6 and Sonnet 5.6 send whole sentences meant for the person this way, with a `message_id`, in deltas, ended by an empty line. Haiku 5.5, Haiku 4.5 and Opus 4.6 sent none. Reasoning itself comes empty, and the adapter sends no chunk for it. Another company's model on Claude Code (MiniMax) sends its **whole reasoning** as thoughts: that must never be shown.
 - Build:

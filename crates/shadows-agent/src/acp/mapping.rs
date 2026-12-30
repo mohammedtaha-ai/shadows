@@ -30,6 +30,13 @@ impl Mapping {
                 }),
                 _ => None,
             },
+            SessionUpdate::AgentThoughtChunk(c) => match c.content {
+                ContentBlock::Text(t) => Some(HarnessEvent::Note {
+                    message_id: c.message_id.map(|id| id.to_string()),
+                    text: t.text,
+                }),
+                _ => None,
+            },
             SessionUpdate::ToolCall(t) => {
                 let m = ToolMeta::from_update(t.meta.as_ref(), t.raw_input.as_ref());
                 Some(HarnessEvent::ToolCall {

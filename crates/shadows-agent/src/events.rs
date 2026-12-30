@@ -21,6 +21,12 @@ pub enum HarnessEvent {
         message_id: Option<String>,
         text: String,
     },
+    /// Words the harness sent as a thought. On Claude's own models they are the agent's to the
+    /// person; another company's model may send its whole reasoning this way.
+    Note {
+        message_id: Option<String>,
+        text: String,
+    },
     ToolCall {
         id: String,
         title: Option<String>,
