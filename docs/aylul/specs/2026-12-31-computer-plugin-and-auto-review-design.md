@@ -1,8 +1,7 @@
 # Computer control as a plugin, and an Auto that reviews
 
-Date: 2026-12-31. **Status: planned, nothing built.** Mohammed approved the
-`shadows-plugins` repository and put the work on the future list for whoever takes it. He asked:
-Auto should not ask at every step, and the computer control should be our own,
+Date: 2026-12-31. **Status: approved by Mohammed, nothing built.** The computer plugin comes first.
+He asked: Auto should not ask at every step, and the computer control should be our own,
 apart from the app, added without rebuilding it.
 
 ## What was found
@@ -65,26 +64,72 @@ it to the agents the person chooses. It speaks MCP over `stdio`, which agents al
 
 ## Part 3: the computer plugin
 
-Our own version, from Mohammed's fork of Wingmode, in `computer/` of `shadows-plugins`.
+Our own version, from Mohammed's fork of Wingmode, in `computer/` of `shadows-plugins`. Speed is its
+first aim: the measure to come near is OpenAI's Skydive, which acts while the person talks and
+stops when they move the mouse.
+
+**What was measured** (2026-12-29, "play another song"): 191 seconds, of which the model thought for
+148, the mouse, keyboard and waits took 23, and the person's four Allows took 20. A shorter request
+on 2026-12-30 took 16 seconds.
 
 - **Taken:** the screen, the controls, the mouse and keyboard, the safety rules, the marks on the
-  screen, and the MCP side.
-- **Left:** its app, voice, model providers, flight log and `fly`. AYLUL is the pilot.
+  screen, the MCP side, and the loop that flies a whole task (`fly`).
+- **Left:** its app and its own voice. AYLUL has a live call, dictation and reading aloud, also from
+  a speech server on the person's computer; writing always works. A better free voice belongs in
+  AYLUL, where everything uses it.
 - **Licence:** Wingmode is Apache-2.0 and MIT. Their texts and notices stay. Its name and logo may
   not be used for a changed version, so ours is named **Shadows Computer**, "based on Wingmode".
-- **Better than today:**
-  1. `look`, `act` and waiting become separate tools, so a wait never counts as an action.
-  2. A held step tells AYLUL's conversation, the character and a live call that it waits. The yes
-     is still a real press on the computer.
-  3. Old screen pictures leave the conversation's context.
-  4. Arabic buttons and staying out of AYLUL's window, already in the fork, stay.
+
+### The right window
+
+On 2026-12-30 it typed a search address into another app's chat. `act` was called with `key` and
+`type` alone; between two requests the person had changed windows, and the keys went to the window
+in front. So: when the window in front is not the one of the last view, `act` does nothing before a
+`focus` or `open` line, says so, and returns the new view.
+
+### The fast pilot
+
+AYLUL gives the plugin a whole task in a sentence. A small, fast model there looks, writes action
+lines and goes on, and each line runs as soon as it arrives. AYLUL hears the end, or a question.
+
+- The model is reached through the daemon's relay with a pass, as AYLUL's own engine does. The
+  plugin holds no key.
+- `look` and `act` stay, for a step AYLUL wants to do herself.
+- Waiting is a tool of its own that says it only reads. Old pictures leave the context.
+
+### The character is its face
+
+| Today, in Wingmode's bar | Ours |
+|---|---|
+| What it is doing | The character's bubble |
+| Stop | A button beside the character |
+| The card that asks | A card beside the character |
+| The frame round the screen, Esc twice | Stay as they are |
+
+When the character is hidden or the desktop app is closed, the plugin shows its own small bar.
+
+- **The way there** is MCP's own: progress for what it is doing, elicitation for a question. Our
+  engine declares and answers both; the person sees the question where permission requests already
+  are.
+- **The yes stays a real press.** The plugin itself sees whether a hand pressed after the card was
+  shown, and only then takes the answer. An answer alone, from a program, a page or a voice, is not
+  enough. With no such press it asks again in its own bar.
+- The character, its bubble and its card are left out of the plugin's pictures, and it never clicks
+  on them.
+
+### What it asks
+
+1. The first time: may AYLUL use this computer? The yes ends after half an hour without use.
+2. Ordinary steps in Auto: nothing.
+3. Sending, paying, deleting, running a command, passwords: every time.
 
 Done when: a person installs it in Settings, asks AYLUL to open YouTube and play something, and is
-asked nothing; then asks her to send an email, and is asked once.
+asked nothing but the first question; then asks her to send an email, and is asked once.
 
 ## Tasks
 
-Each is one pull request. 1 to 4 and 5 to 7 can be done at the same time by two people.
+Each is one pull request unless it says otherwise. Mohammed starts with 5 (2026-12-31). 1 to 4 can be done
+beside 5 to 9 by another person.
 
 **Auto reviews (Shadows, `crates/shadows-assistant`)**
 
@@ -101,21 +146,26 @@ Each is one pull request. 1 to 4 and 5 to 7 can be done at the same time by two 
 4. **Live.** Repeat the nine requests, then an unasked deletion. Measure what a review costs and how
    long it adds, and write both here.
 
-**Shadows Computer (`shadows-plugins`)**
+**Shadows Computer (`shadows-plugins`, and AYLUL where it says so)**
 
-5. **The workspace.** `computer/` with the parts named in part 3, the licences and notices, our name,
-   and checks on Windows. It runs by hand as an MCP server in AYLUL, as Wingmode does today.
-6. **Its tools.** Waiting becomes its own tool that says it only reads. Old pictures leave the
-   context (this half is in `shadows-assistant`).
-7. **A held step is heard.** The conversation, the character and a live call say that it waits.
+5. **The code moves in.** [Step 1](../plans/2026-12-31-shadows-computer-step-1.md): it does what
+   Wingmode does today for AYLUL, under our name.
+6. **The right window, and waiting.** As in part 3. Test: the window changes between two calls, and
+   nothing is typed.
+7. **The character is its face.** Progress and elicitation in `shadows-assistant`; the bubble, Stop
+   and the card in `apps/desktop`; the check of the press in the plugin. In two pull requests: the
+   engine and the plugin, then the desktop.
+8. **The fast pilot.** `fly` through the relay. Repeat the measured request and write the time here.
+9. **While talking.** A task given in a live call starts at once, and speaking or moving the mouse
+   stops it.
 
 **Plugins in the app**
 
-8. **The release.** `shadows-plugins` builds, signs and lists a package. Needs Mohammed's key.
-9. **Core.** `core-extensions` reads the index, checks the signature and checksum, installs, updates
-   and removes, and starts the older version again when a new one does not start. Tests: a changed
-   file, a wrong signature and a cut download are refused and leave nothing behind.
-10. **Settings › Library.** The *Shadows plugins* list, with install, update, remove and the agents
+10. **The release.** `shadows-plugins` builds, signs and lists a package. Needs Mohammed's key.
+11. **Core.** `core-extensions` reads the index, checks the signature and checksum, installs, updates
+    and removes, and starts the older version again when a new one does not start. Tests: a changed
+    file, a wrong signature and a cut download are refused and leave nothing behind.
+12. **Settings › Library.** The *Shadows plugins* list, with install, update, remove and the agents
     that have each.
 
 ## Open
