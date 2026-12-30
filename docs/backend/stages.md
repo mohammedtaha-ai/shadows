@@ -69,7 +69,7 @@ or migration changes. For each: `cargo test -p core-runs`,
 
 #### B-344 · An automatic merge stops at every sensitive file, however it is named
 
-- Status: todo
+- Status: done
 - Start at: `crates/core-runs/src/risk.rs`, `sensitive`. Only `check_automatic` calls it, so a person's own merge is never refused by it. Keep it so.
 - Fault: the path is made lower case before it is split, so `AuthController.php` is the one word `authcontroller` and passes. Dependency files of Python, Ruby, Gradle, Maven, Docker and Bun pass too.
 - Words: split the path **as it is written** at every character that is not a letter, and inside a run of letters before a capital that follows a small letter, and before the last capital of a run of capitals that a small letter follows (`APIAuth` is `API`, `Auth`; `OAuth2Service` is `O`, `Auth`, `Service`). Then compare whole words in lower case. A digit parts words. Use a plain function over `char`s; no `regex` dependency.
