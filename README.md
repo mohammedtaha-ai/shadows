@@ -84,4 +84,4 @@ lists: [Shadows](docs/core/future.md) and [AYLUL](docs/aylul/future.md).
 ## Taking part
 
 People start with [CONTRIBUTING.md](CONTRIBUTING.md). AI agents start with
-[docs/AGENTS.md](docs/AGENTS.md).
+[README_FOR_AGENTS.md](README_FOR_AGENTS.md).

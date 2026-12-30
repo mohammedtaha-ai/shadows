@@ -1,7 +1,8 @@
 # Computer control as a plugin, and an Auto that reviews
 
-Date: 2026-12-31. **Status: proposed. Nothing here is approved or built.** Asked for by Mohammed
-on 2026-12-31: Auto should not ask at every step, and the computer control should be our own,
+Date: 2026-12-31. **Status: planned, nothing built.** Mohammed approved the
+`shadows-plugins` repository and put the work on the future list for whoever takes it. He asked:
+Auto should not ask at every step, and the computer control should be our own,
 apart from the app, added without rebuilding it.
 
 ## What was found
@@ -48,13 +49,15 @@ message", when nobody asked for it, brings one.
 A plugin is a program with a manifest, outside the app. The app downloads it, checks it, and gives
 it to the agents the person chooses. It speaks MCP over `stdio`, which agents already use.
 
-- **Home:** `plugins/` at the repository root. Each plugin is a workspace of its own: its lockfile,
-  `target/`, checks and version. The app never reaches into its source.
-- **Package:** one file for each platform, with `plugin.json`: name, version, platform, program,
+- **Home:** the public repository `mohammedtaha-ai/shadows-plugins`, both source and releases
+  (Mohammed, 2026-12-31). Each plugin is a workspace of its own there: its lockfile, `target/`,
+  checks and version. Shadows holds only the installing, the check of the signature and the reviewer.
+- **Package:** one file for each platform, with `plugin.json`: the
+  number of its own format, name, version, platform, program,
   arguments, what it can reach, and whether it has its own gate.
-- **Source:** releases of this repository, listed in one signed index.
-- **Safety:** the app installs only what our key signed and whose checksum matches. The private key
-  is never in the repository.
+- **Source:** the releases of `shadows-plugins`, listed in one signed index.
+- **Safety:** the app installs only what our key signed and whose checksum matches. Mohammed makes
+  and keeps the private key; it is never in a repository.
 - **In the app:** Settings › Library gets *Shadows plugins*: install, update, remove, and which
   agents have it. An update keeps the older version until the new one starts.
 - **Owner:** `core-extensions`, which already keeps the library and the MCP servers. It needs new
@@ -62,7 +65,7 @@ it to the agents the person chooses. It speaks MCP over `stdio`, which agents al
 
 ## Part 3: the computer plugin
 
-Our own version, from Mohammed's fork of Wingmode, in `plugins/computer/`.
+Our own version, from Mohammed's fork of Wingmode, in `computer/` of `shadows-plugins`.
 
 - **Taken:** the screen, the controls, the mouse and keyboard, the safety rules, the marks on the
   screen, and the MCP side.
@@ -79,14 +82,43 @@ Our own version, from Mohammed's fork of Wingmode, in `plugins/computer/`.
 Done when: a person installs it in Settings, asks AYLUL to open YouTube and play something, and is
 asked nothing; then asks her to send an email, and is asked once.
 
-## Order
+## Tasks
 
-1. Part 1, alone. It helps every tool and needs neither of the others.
-2. Part 3's workspace, building the program and running it as Wingmode runs today.
-3. Part 2, with that program as the first plugin.
+Each is one pull request. 1 to 4 and 5 to 7 can be done at the same time by two people.
 
-## For Mohammed to decide
+**Auto reviews (Shadows, `crates/shadows-assistant`)**
 
-- `plugins/` in this repository (proposed: one place, one review, separate builds), or a repository
-  of its own.
-- The reviewer's cost is his provider's: one small request for each reviewed call.
+1. **The reviewer.** A new `review.rs`. It asks through `Brain::answer` (`model.rs`), as `sum_up` in
+   `turn.rs` does, but offers no tools and sends none of the conversation's tool results. It returns
+   *run* or *ask* with a reason; everything else is *ask*. It stops when the person stops the turn,
+   and its tokens are added to the turn's usage.
+2. **Its place.** `Tools::leave` (`tools.rs`) gains an answer beside Run, Ask and Refuse: *Review*,
+   for a tool that says it destroys, in Auto, when no rule of the person's names it. `allowed_call`
+   (`turn.rs`) then asks the reviewer. "Allow in this conversation" still ends the questions.
+   Tests: a rule wins over the reviewer; a failed or unclear review asks; "Ask first" is unchanged.
+3. **The reason on the card.** `ask_person` sends the reason with the request, and the web and the
+   companion show it. A new text goes into every language file.
+4. **Live.** Repeat the nine requests, then an unasked deletion. Measure what a review costs and how
+   long it adds, and write both here.
+
+**Shadows Computer (`shadows-plugins`)**
+
+5. **The workspace.** `computer/` with the parts named in part 3, the licences and notices, our name,
+   and checks on Windows. It runs by hand as an MCP server in AYLUL, as Wingmode does today.
+6. **Its tools.** Waiting becomes its own tool that says it only reads. Old pictures leave the
+   context (this half is in `shadows-assistant`).
+7. **A held step is heard.** The conversation, the character and a live call say that it waits.
+
+**Plugins in the app**
+
+8. **The release.** `shadows-plugins` builds, signs and lists a package. Needs Mohammed's key.
+9. **Core.** `core-extensions` reads the index, checks the signature and checksum, installs, updates
+   and removes, and starts the older version again when a new one does not start. Tests: a changed
+   file, a wrong signature and a cut download are refused and leave nothing behind.
+10. **Settings › Library.** The *Shadows plugins* list, with install, update, remove and the agents
+    that have each.
+
+## Open
+
+- The reviewer's cost is the person's provider's: one small request for each reviewed call. Task 4
+  measures it.

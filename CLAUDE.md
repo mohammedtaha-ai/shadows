@@ -8,7 +8,7 @@ Rust 1.94+, SQLx 0.9, SQLite.
 
 | Read | For |
 |---|---|
-| [docs/AGENTS.md](./docs/AGENTS.md) | One page for agents: what is next, what needs fixing, how work moves |
+| [README_FOR_AGENTS.md](./README_FOR_AGENTS.md) | One page for agents: what is next, what needs fixing, how work moves |
 | [docs/README.md](./docs/README.md) | Which folder holds which product's docs: Core, AYLUL, code intelligence |
 | [docs/codebase/README.md](./docs/codebase/README.md) | The code map: what each crate and module owns |
 | [docs/frontend/codebase/README.md](./docs/frontend/codebase/README.md) | The `web/src` code map |

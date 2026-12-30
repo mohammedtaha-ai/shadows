@@ -13,9 +13,9 @@ written beyond the vision). A feature leaves this list when it is delivered.
 
 | Feature | What it gives Mohammed | Status | Why |
 |---|---|---|---|
-| Auto that reviews | In Auto, ordinary steps run and only what goes beyond his request asks him | next: [design](specs/2026-12-31-computer-plugin-and-auto-review-design.md) waits for his approval | [using the computer](./vision.md#using-the-computer-2026-12-31) |
-| Shadows plugins | Adds a tool to the app from Settings without rebuilding it | next: [design](specs/2026-12-31-computer-plugin-and-auto-review-design.md) waits for his approval | [using the computer](./vision.md#using-the-computer-2026-12-31) |
-| Computer control | AYLUL uses his mouse, keyboard and screen through our own plugin | next: [design](specs/2026-12-31-computer-plugin-and-auto-review-design.md) waits for his approval | [using the computer](./vision.md#using-the-computer-2026-12-31) |
+| Auto that reviews | In Auto, ordinary steps run and only what goes beyond his request asks him | next, free to take: [tasks](specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) | [using the computer](./vision.md#using-the-computer-2026-12-31) |
+| Shadows plugins | Adds a tool to the app from Settings without rebuilding it | next, free to take: [tasks](specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) | [using the computer](./vision.md#using-the-computer-2026-12-31) |
+| Computer control | AYLUL uses his mouse, keyboard and screen through our own plugin, in the `shadows-plugins` repository | next, free to take: [tasks](specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) | [using the computer](./vision.md#using-the-computer-2026-12-31) |
 | [Embedded desktop browser](#embedded-desktop-browser) | After interactive Mockups, test a running project beside the conversation and compare it with the approved design. | next: the browser panel is built (`web/src/app/browser/`); inspection and agent control are not | [current direction](./vision.md#current-direction-2026-10-19) |
 | Work profile | Watches the agents through hooks, explains their work, alerts. Sessions, requests and refusal rules for Claude Code are built ([hook design](native/specs/2026-10-13-aylul-hook-laptop-design.md)); explaining and alerting are not | next | [current direction](./vision.md#current-direction-2026-10-19) |
 | Personal profile | Email, YouTube and personal preferences | idea | [current direction](./vision.md#current-direction-2026-10-19) |
