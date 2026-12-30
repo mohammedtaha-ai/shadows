@@ -8,7 +8,6 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use shadows_core::testing::SessionsConfig;
 use shadows_core::testing::Storage;
 use shadows_core::{PlanId, ThreadId, WorkflowId, WrittenBy};
 
@@ -22,7 +21,7 @@ use app::{
     App, call, default_settings, last_agent_entry, last_agent_entry_on, post, shut_down_app,
     start_and_finish, start_and_finish_on, start_settled, wait_terminal,
 };
-use listening::{listening_app, listening_at, listening_with};
+use listening::{listening_app, listening_at};
 use plan::{add, events, issue_grant, tie_to_part};
 use serve::serve;
 
@@ -321,21 +320,13 @@ async fn a_second_conversation_carries_the_plan_on() {
 
 #[tokio::test]
 async fn reopening_after_idle_issues_a_new_grant_and_revokes_the_old() {
-    let l = listening_with(SessionsConfig {
-        idle_after: Duration::from_millis(300),
-        ..acp::test_config()
-    })
-    .await;
+    let l = listening_app().await;
     let first = report(&l.app).await;
     let started = reply(&l.app, r#"mcp draft_start {"title":"Login","goal":"g"}"#).await;
     assert!(started.contains("workflow_id"), "{started}");
 
-    for _ in 0..200 {
-        if l.app.sessions.live_count().await == 0 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
+    assert!(live(&l.app.storage, &first["bearer_hash"]).await);
+    l.app.sessions.reap_idle_for_test().await;
     assert_eq!(l.app.sessions.live_count().await, 0, "the idle close ran");
     assert!(
         !live(&l.app.storage, &first["bearer_hash"]).await,

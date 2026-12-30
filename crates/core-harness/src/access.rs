@@ -82,6 +82,12 @@ impl Harness {
     ) -> Result<(), String> {
         self.sessions.prepare_turn(thread, opened, settings).await
     }
+    /// Run one idle sweep with no grace period, after the test has finished setup.
+    #[cfg(feature = "test-support")]
+    pub async fn reap_idle_for_test(&self) {
+        self.sessions.reap_idle(Duration::ZERO).await;
+    }
+
     #[cfg(feature = "test-support")]
     pub async fn live_count(&self) -> usize {
         self.sessions.live_count().await
