@@ -7,6 +7,18 @@ export type Speech = components['schemas']['Speech']
 export type SpeechProvider = components['schemas']['SpeechProvider']
 export type SpeechProviderId = components['schemas']['SpeechProviderId']
 export type SpeechProviderInput = components['schemas']['SpeechProviderInput']
+export type AudioModel = components['schemas']['AudioModel']
+export type ModelSource = { keyId: string } | { provider: SpeechProviderId }
+
+export function audioModelsQuery(source: ModelSource) {
+  return queryOptions({
+    queryKey: ['audio-models', source],
+    queryFn: ({ signal }) => 'keyId' in source
+      ? unwrap(client.GET('/api/speech/live/models', { params: { query: { key_id: source.keyId } }, signal }))
+      : unwrap(client.GET('/api/speech/providers/{id}/models', { params: { path: { id: source.provider } }, signal })),
+    retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: 0,
+  })
+}
 
 export const speechQuery = queryOptions({
   queryKey: ['speech'], queryFn: () => unwrap(client.GET('/api/speech')),

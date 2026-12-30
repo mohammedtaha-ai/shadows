@@ -147,10 +147,10 @@ async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
     assert!(!f.root.join("backend").exists());
     std::fs::write(
         f.root.join(".git/info/exclude"),
-        "release\ntarget/\nnode_modules/\n",
+        "release\ntarget/\nnode_modules/\ndist/\n",
     )
     .unwrap();
-    for dir in ["target/debug", "web/node_modules/example"] {
+    for dir in ["target/debug", "web/node_modules/example", "frontend/dist"] {
         std::fs::create_dir_all(folder.join(dir)).unwrap();
         std::fs::write(folder.join(dir).join("cache"), "generated").unwrap();
     }
@@ -167,6 +167,29 @@ async fn uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays() {
     assert_eq!(draft, "my draft\n");
     assert!(!folder.exists());
     assert_eq!(f.git(&["branch", "--list", "shadows/*"]), "");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_folder_somebody_removed_is_forgotten_when_its_branch_is_closed() {
+    let f = with_own_tasks(&[3]).await;
+    std::fs::write(f.root.join("README.md"), "my draft\n").unwrap();
+    f.builds(3, "backend/app/a.php", "one\n").await;
+    let review = f.branch_in(3, BranchState::Review).await;
+    let folder = review.folder.unwrap().replace('\\', "/");
+    // Git writes every path with `/`.
+    let known = || {
+        f.git(&["worktree", "list", "--porcelain"])
+            .contains(&folder)
+    };
+    assert!(known(), "{folder}");
+    std::fs::remove_dir_all(&folder).unwrap();
+
+    f.act(3, BranchAct::Close).await.unwrap();
+    let closed = f.branch_in(3, BranchState::Closed).await;
+    assert_eq!(closed.kept_folder, None);
+    assert!(!known(), "{folder}");
+    assert_ne!(f.git(&["branch", "--list", "shadows/*"]), "");
     f.finish().await;
 }
 

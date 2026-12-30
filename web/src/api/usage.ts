@@ -3,14 +3,16 @@ import { client, unwrap } from './transport'
 import type { components } from './schema'
 
 export type UsageReport = components['schemas']['UsageReport']
-export type ProviderUsage = components['schemas']['ProviderUsage']
-export type ModelUsage = components['schemas']['ModelUsage']
+export type UsageTotals = components['schemas']['UsageTotals']
+export type UsageDay = components['schemas']['UsageDay']
+export type UsageAgent = components['schemas']['UsageAgent']
 export const usageKeys = {
   all: () => ['aylul-usage'],
-  report: (from: string, to: string) => ['aylul-usage', from, to],
+  report: (from: string, to: string, timeZone: string) => ['aylul-usage', from, to, timeZone],
 }
-export function usageQuery(from: string, to: string) {
-  return queryOptions({ queryKey: usageKeys.report(from, to), retry: false,
-    queryFn: () => unwrap(client.GET('/api/aylul/usage', { params: { query: { from, to } } })),
+/** `timeZone` is the IANA zone whose midnights part the report's days. */
+export function usageQuery(from: string, to: string, timeZone: string) {
+  return queryOptions({ queryKey: usageKeys.report(from, to, timeZone), retry: false,
+    queryFn: () => unwrap(client.GET('/api/aylul/usage', { params: { query: { from, to, time_zone: timeZone } } })),
   })
 }

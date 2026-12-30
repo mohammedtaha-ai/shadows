@@ -2,8 +2,9 @@ import { tr } from '@/i18n'
 import {nativeCall as invoke} from './native';
 
 type Step = { at: string; tool: string; target: string; summary: string };
+/** `waiting`: blocked on the person. `idle`: finished its turn and needs nothing. */
 export type Session = {
-  id: string; agent: 'claude_code'; project: string; state: 'running' | 'waiting' | 'ended';
+  id: string; agent: 'claude_code'; project: string; state: 'running' | 'waiting' | 'idle' | 'ended';
   startedAt: string; updatedAt: string; lastStep: Step | null; lastMessage: string | null;
 };
 export type Pending = {

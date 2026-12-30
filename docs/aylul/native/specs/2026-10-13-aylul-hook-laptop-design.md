@@ -16,7 +16,7 @@ phone and no AYLUL brain in this step.
 
 | The person sees in AYLUL | From Claude Code hook |
 | --- | --- |
-| **Sessions:** project folder, state (`running`, `waiting`, `ended`), last step, Claude's last message | `SessionStart`, `PostToolUse`, `Notification`, `Stop`, `SessionEnd` |
+| **Sessions:** project folder, state (`running`; `waiting`, blocked on the person; `idle`, its turn finished; `ended`), last step, Claude's last message | `SessionStart`, `PostToolUse`, `Notification`, `Stop`, `SessionEnd` |
 | **Requests:** a tool call Claude Code is asking about; the person allows or denies it in AYLUL or in the terminal, and the first answer decides | `PermissionRequest` |
 | **Refusals:** a tool call auto mode denied, with its reason and a proposed narrow permission rule; approving the rule writes it into the project's `.claude/settings.local.json` | `PermissionDenied` |
 
@@ -68,15 +68,16 @@ seen the change. Hook entries use exec form with the absolute path of
   `PostToolUse`.
 - **Keys.** Events are keyed by `session_id`; `Notification` arrives from idle
   sessions too. `PermissionRequest` has no `tool_use_id`, so a request is
-  matched to its later `PostToolUse` by session, tool name and trimmed target
-  (the latest unmatched one wins).
+  matched to its later `PostToolUse` or `PostToolUseFailure` by session, agent,
+  tool name and whole input. Identical requests cannot be told apart: they leave
+  the list together, once as many calls have finished.
 
 ## 4. Answers
 
 | Event | Sidecar reply |
 | --- | --- |
 | Sessions, steps, last message | `{}` at once |
-| `PermissionRequest` | Held until the person answers in AYLUL: `allow` or `deny` in `decision.behavior`. If the person answers in the terminal first, Claude Code ends the hook, the pipe closes, and the request is recorded as answered in the terminal; a following matching `PostToolUse` shows it was allowed |
+| `PermissionRequest` | Held until the person answers in AYLUL: `allow` or `deny` in `decision.behavior`. If the person answers in the terminal first, Claude Code ends the hook, the pipe closes, and the request is recorded as answered in the terminal; a following matching `PostToolUse` shows it was allowed. The hook can also stay open after an answer elsewhere; then the finish of its call, or the end of the turn, settles the request |
 | `PermissionDenied` | Held for two minutes. If the person approves the proposed rule within that time, the rule is written first, then `{"retry": true}` is returned so Claude tries again by itself. Otherwise `{}`: the refusal stays listed and the rule can be approved later, after which the person asks Claude to retry |
 
 ## 5. Rules

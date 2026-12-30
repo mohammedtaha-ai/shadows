@@ -14,10 +14,10 @@ components:
   CharacterSection: Companion switches followed by companion agent settings in the shared settings dialog.
   CoreSection: Native Core connection settings in the shared settings dialog.
   DesktopSidebarActions: Desktop sidebar action row with native failure feedback, without an extra wrapper.
-  SessionsPanel: One card per session, waiting first, then working, then ended; name, short id, folder and times tell two in one folder apart; preview hook settings before confirmed installation.
+  SessionsPanel: One card per session, waiting first (blocked on the person), then working, then finished turns, then ended; name, short id, folder and times tell two in one folder apart; preview hook settings before confirmed installation.
   ApprovalsPanel: Show project/session; allow once, deny, preview exact rule, approve or dismiss.
   RulePreviewGuard: Invalidate edited or stale previews; approve only the captured rule and settings fingerprint.
-  useActivity: Mounted visible-panel sidecar polling through React Query.
+  useActivity: Mounted visible-panel sidecar polling through React Query; the last answer and, apart from it, why the last finished read failed.
 obligations:
   - rule: A bound live agent's resolved character colour appears under the companion selector; absent binding shows no colour line.
     tested_by: web/src/app/desktop/companion-binding.test.tsx
@@ -31,6 +31,8 @@ obligations:
       - web/src/app/settings/core.test.tsx
   - rule: Project and session context precede approval; a missing sidecar needs no login.
     tested_by: web/src/app/desktop/native-sections.test.tsx
+  - rule: Local activity shows loading until the first read ends, names the reason when a read failed, and keeps the last answer beside that reason.
+    tested_by: web/src/app/desktop/activity.test.tsx
   - rule: Rule edits discard in-flight previews; settings_changed and preview_mismatch force a fresh preview.
     tested_by: web/src/app/desktop/rule-preview.test.ts
   - rule: A session's last words are untrusted; they are shown as plain text, never as markup or a link, two lines until asked for the rest.

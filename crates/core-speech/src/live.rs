@@ -8,7 +8,7 @@ use serde_json::Value;
 use time::{Duration, OffsetDateTime};
 
 pub(super) const LABEL: &str = "Gemini";
-const MODEL: &str = "gemini-live-1";
+pub(super) const MODEL: &str = "gemini-live-1";
 const BASE: &str = "https://generativelanguage.googleapis.com/v1beta";
 /// How long a pass can open or reopen its call.
 const PASS_HOURS: i64 = 3;
@@ -214,6 +214,27 @@ impl LiveEndpoint {
             500.. => Trouble::Failing(status),
             _ => Trouble::Rejected(status),
         })
+    }
+
+    pub(super) async fn models(&self) -> Option<Vec<Value>> {
+        let client = http(8).ok()?;
+        let mut models = Vec::new();
+        let mut token = String::new();
+        for _ in 0..10 {
+            let mut url = reqwest::Url::parse(&format!("{}/models", self.base)).ok()?;
+            url.query_pairs_mut().append_pair("pageSize", "100");
+            if !token.is_empty() {
+                url.query_pairs_mut().append_pair("pageToken", &token);
+            }
+            let mut page = self.send(client.get(url)).await.ok()?;
+            models.append(page["models"].as_array_mut()?);
+            match page["nextPageToken"].as_str() {
+                Some(next) if !next.is_empty() && next != token => token = next.into(),
+                Some("") | None => return Some(models),
+                _ => return None,
+            }
+        }
+        None
     }
 
     /// Reads the model's own card: it proves the key and spends no call.

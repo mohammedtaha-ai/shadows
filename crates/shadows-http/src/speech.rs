@@ -8,8 +8,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use shadows_core::{
-    CallSpeaker, CoreError, ErrorCode, LiveCall, LiveCut, Speech, SpeechChoice, SpeechProviderId,
-    SpeechProviderInput, SpeechTest, ThreadId,
+    CallSpeaker, CoreError, ErrorCode, LiveCall, LiveCut, Speech, SpeechCatalog, SpeechChoice,
+    SpeechProviderId, SpeechProviderInput, SpeechTest, ThreadId,
 };
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -61,6 +61,34 @@ pub(super) struct Recording {
     responses((status=200,body=Speech),(status=500,body=ErrorBody)))]
 pub(super) async fn speech_state(State(s): State<AppState>) -> Result<Json<Speech>, Failure> {
     Ok(Json(s.core.speech().speech().await?))
+}
+
+#[utoipa::path(get, path="/api/speech/providers/{id}/models", tag="speech",
+    params(("id"=SpeechProviderId,Path)),
+    responses((status=200,body=SpeechCatalog),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody),(status=502,body=ErrorBody)))]
+pub(super) async fn speech_models(
+    State(s): State<AppState>,
+    Path(id): Path<SpeechProviderId>,
+) -> Result<Json<SpeechCatalog>, Failure> {
+    Ok(Json(s.core.speech().models(id).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct LiveModels {
+    /// The identifier of a saved live key.
+    key_id: String,
+}
+
+#[utoipa::path(get, path="/api/speech/live/models", tag="speech", params(LiveModels),
+    responses((status=200,body=SpeechCatalog),(status=400,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=500,body=ErrorBody),(status=502,body=ErrorBody)))]
+pub(super) async fn live_models(
+    State(s): State<AppState>,
+    Query(q): Query<LiveModels>,
+) -> Result<Json<SpeechCatalog>, Failure> {
+    Ok(Json(s.core.speech().live_models(&q.key_id).await?))
 }
 
 #[utoipa::path(put, path="/api/speech/providers/{id}", tag="speech",

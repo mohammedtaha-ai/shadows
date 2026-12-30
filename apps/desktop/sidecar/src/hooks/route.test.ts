@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoute } from './route.ts';
+import type { HookEvent } from '../protocol.ts';
 import { createActivityApp } from '../app.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync } from 'node:fs';
@@ -68,4 +69,81 @@ test('a step after a terminal answer marks it allowed', async () => {
   await route({ session_id: 's1', hook_event_name: 'PostToolUse', cwd: 'C:\\p', tool_name: 'Bash',
     tool_input: { command: 'npm test' }, tool_use_id: 't1' }, never);
   assert.equal(store.decisions()[0].outcome, 'answered_in_terminal_allowed');
+});
+
+/** A live session: each call opens a request as Claude Code does, and `send` is any later event of it. */
+function live() {
+  let n = 0;
+  const home = mkdtempSync(join(tmpdir(), 'aylul-live-'));
+  const app = createActivityApp(join(home, 'aylul.db'), { now: () => new Date('2026-10-13T19:00:00.000Z'), newId: () => `id${++n}`,
+    claudeSettings: join(home, 'settings.json'), hookExe: undefined, backupDir: join(home, 'b'), requestHoldMs: 2000, refusalHoldMs: 2000 });
+  const route = makeRoute(app);
+  const send = (name: string, more: object = {}, closed: AbortSignal = never) =>
+    route({ session_id: 's1', hook_event_name: name, ...more } as HookEvent, closed);
+  return { app, send, open: () => app.approvals.pending().map(p => p.id), state: () => app.sessions.list()[0].state };
+}
+const access = (app: string, more: object = {}) => ({ tool_name: 'mcp__computer-use__request_access', tool_input: { apps: [app] }, ...more });
+
+test('a request leaves when its own call finished, and the other request of the same tool stays', async () => {
+  const { send, open } = live();
+  const first = send('PermissionRequest', access('Notepad'));
+  void send('PermissionRequest', access('Paint'));
+  await send('PostToolUse', access('Notepad', { tool_use_id: 't1' }));
+  assert.deepEqual(open(), ['id2']);
+  assert.deepEqual(await first, {});
+});
+
+test('a request leaves when its call ended with an error', async () => {
+  const { send, open } = live();
+  void send('PermissionRequest', access('Notepad'));
+  void send('PermissionRequest', access('Paint'));
+  await send('PostToolUseFailure', access('Paint', { tool_use_id: 't2' }));
+  assert.deepEqual(open(), ['id1']);
+});
+
+test('the end of the turn settles its requests, not those of another session or a background agent', async () => {
+  const { send, open } = live();
+  void send('PermissionRequest', access('Notepad'));
+  void send('PermissionRequest', access('Notepad', { agent_id: 'a1' }));
+  void send('PermissionRequest', access('Notepad', { session_id: 's2' }));
+  await send('Stop');
+  assert.deepEqual(open(), ['id2', 'id3']);
+  await send('SessionEnd', { reason: 'clear' });
+  assert.deepEqual(open(), ['id2', 'id3']);
+  await send('SessionEnd', { reason: 'other' });
+  assert.deepEqual(open(), ['id3']);
+});
+
+test('one of two identical calls finishing hides neither request, for which one it was is unknown', async () => {
+  const { send, open } = live();
+  void send('PermissionRequest', access('Notepad'));
+  void send('PermissionRequest', access('Notepad'));
+  await send('PostToolUse', access('Notepad', { tool_use_id: 't1' }));
+  assert.deepEqual(open(), ['id1', 'id2']);
+  await send('PostToolUse', access('Notepad', { tool_use_id: 't2' }));
+  assert.deepEqual(open(), []);
+});
+
+test('the late finish of an allowed call does not hide a new request for the same thing', async () => {
+  const { app, send, open } = live();
+  void send('PermissionRequest', access('Notepad'));
+  app.approvals.answer('id1', 'allow');
+  void send('PermissionRequest', access('Notepad'));
+  await send('PostToolUse', access('Notepad', { tool_use_id: 't1' }));
+  assert.deepEqual(open(), ['id2']);
+  await send('PostToolUse', access('Notepad', { tool_use_id: 't2' }));
+  assert.deepEqual(open(), []);
+});
+
+test('a session stops waiting once its last request is answered, here or in the terminal', async () => {
+  const { app, send, state } = live();
+  const hook = new AbortController();
+  const here = send('PermissionRequest', access('Notepad'));
+  const there = send('PermissionRequest', access('Paint'), hook.signal);
+  app.approvals.answer('id1', 'allow');
+  await here;
+  assert.equal(state(), 'waiting');
+  hook.abort();
+  await there;
+  assert.equal(state(), 'running');
 });

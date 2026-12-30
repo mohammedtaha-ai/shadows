@@ -61,6 +61,16 @@ fn what_the_preview_only_misses_is_a_warning() {
 }
 
 #[test]
+fn the_source_the_preview_never_loads_is_not_warned_about() {
+    let css = "@import \"tailwindcss\";";
+    let page = ("index.html", "<main>a</main>");
+    let (_, _, warnings) = save(&[page, ("source/index.css", css)]).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let (_, _, warnings) = save(&[page, ("css/main.css", css)]).unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+}
+
+#[test]
 fn a_page_starts_with_its_storage_and_keeps_its_doctype_first() {
     for (page, start) in [
         (

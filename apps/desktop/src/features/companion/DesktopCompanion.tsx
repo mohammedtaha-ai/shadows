@@ -10,7 +10,7 @@ import {createNativePresentation} from './native-presentation.ts';
 import {CompanionComposer} from './CompanionComposer';
 import {CompanionPanel} from './panel/CompanionPanel';
 import {createTones} from './audio.ts';
-import {LiveControls} from './LiveControls';
+import {LiveControls,phoneIcon} from './LiveControls';
 import {presentLive} from './live-presentation.ts';
 import {connectLive,requestLive,type LiveCallView} from '../../platform/companion-live.ts';
 import './desktop.css';
@@ -85,16 +85,24 @@ export function DesktopCompanion():React.JSX.Element {
   };
   const endCall=()=>{clearTimeout(unanswered.current);setCall(null);void requestLive('end').catch(()=>setError(text('call.endFailed')));};
   const muteCall=()=>{void requestLive('mute').catch(()=>setError(text('call.muteFailed')));};
+  // The same test the message box makes: without an assistant there is nobody to call.
+  const bound=Boolean(composer?.scope&&composer.context);
+  const callName=bound?text('desktop.call'):text('desktop.callChoose');
+  const status=named('status',presentation.statusText,presentation.statusText);
+  const chooseAgent=()=>{void openMainFromCompanion().catch(()=>setError(text('desktop.mainFailed')));};
   const toggleSound=()=>{if(sound){tones.current?.disable();setSound(false);return;}setSoundPending(true);void tones.current?.enable().then(()=>setSound(true)).catch(()=>setError(text('desktop.soundFailed'))).finally(()=>setSoundPending(false));};
   return <div className={`aylul-desktop${composer?.open?' aylul-input-open':''}${panel?.open?' aylul-panel-open':''}`}>
    <div className="aylul-artwork" onPointerDown={event=>{if(event.button===0){event.currentTarget.setPointerCapture(event.pointerId);gestures.down(point(event));}}} onPointerMove={event=>gestures.move(point(event))} onPointerUp={event=>gestures.up(point(event))} onPointerCancel={()=>gestures.cancel()} onLostPointerCapture={()=>gestures.cancel()} onClickCapture={event=>{event.preventDefault();event.stopPropagation();}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();void setCompanionPanel(true).catch(()=>setError(text('desktop.openFailed')));}}}>
     {canvasError?<p role="alert">{canvasError}</p>:<CompanionCanvas input={input} paused={state?.paused??false} renderAllowed={state?.renderAllowed??false} onReady={()=>setReady(true)} onFailure={setCanvasError} actionLabel={text('desktop.canvas')}/>}
    </div>
     {!canvasError&&<><SpeechBubble message={shown.message} compact/>
-     {call?<LiveControls call={call} status={shown.statusText} onMute={muteCall} onEnd={endCall}/>:<button type="button" className="aylul-live-status" aria-label={text('desktop.talk')} aria-expanded={composer?.open??false} onClick={()=>setInput(!composer?.open)}><span role="status" aria-label={text('desktop.status')}>{named('status',presentation.statusText,presentation.statusText)}</span></button>}
+     {call?<LiveControls call={call} status={shown.statusText} onMute={muteCall} onEnd={endCall}/>:<div className="aylul-status-row">
+       <button type="button" className="aylul-live-status" aria-label={text('desktop.talk')} aria-expanded={composer?.open??false} onClick={()=>setInput(!composer?.open)}><span role="status" aria-label={text('desktop.status')} title={status}>{status}</span></button>
+       {composer&&<button type="button" className="aylul-status-call" aria-label={callName} title={callName} onClick={bound?callAgent:chooseAgent}>{phoneIcon()}</button>}
+     </div>}
      {composer&&<CompanionComposer key={composer.scope??'unbound'} view={composer} busy={['thinking','working','speaking'].includes(presentation.expression)} onClose={()=>setInput(false)}/>}
     </>}
-    {!canvasError&&panel?.open&&<CompanionPanel panel={panel} status={named('status',presentation.statusText,presentation.statusText)} onClose={()=>{void setCompanionPanel(false).catch(()=>setError(text('desktop.closeFailed')));}} onNavigate={navigate} onChat={()=>setInput(true)} onCall={callAgent} inCall={call!==null} onSelect={select} selecting={selecting} sound={sound} soundPending={soundPending} onSound={toggleSound} error={error}/>}
+    {!canvasError&&panel?.open&&<CompanionPanel panel={panel} status={status} onClose={()=>{void setCompanionPanel(false).catch(()=>setError(text('desktop.closeFailed')));}} onNavigate={navigate} onChat={()=>setInput(true)} onCall={callAgent} inCall={call!==null} onSelect={select} selecting={selecting} sound={sound} soundPending={soundPending} onSound={toggleSound} error={error}/>}
     {!canvasError&&!panel?.open&&error&&<p className="aylul-operation-error" role="alert">{error}</p>}
   </div>;
 }

@@ -6,29 +6,79 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-// Only ignored descendants of conventional build directories are disposable.
-// Keep names we cannot read, credentials, explicit keep markers and local databases.
+/// Whether an ignored file is one the project's tools make again. Whatever stands in a folder of
+/// packages or caches is; in a folder of build output a personal name, or a repository of its own,
+/// still counts as the person's. Anything else keeps the folder, and so does a name we cannot read.
 fn build_file(raw: &[u8]) -> bool {
     let Ok(path) = std::str::from_utf8(raw) else {
         return false;
     };
-    let Some((parent, _)) = path.rsplit_once('/') else {
-        return false;
-    };
-    parent
-        .split('/')
-        .any(|p| matches!(p, "target" | "node_modules"))
-        && !path.split('/').any(|part| {
-            let name = part.to_ascii_lowercase();
-            name.starts_with(".env")
-                || matches!(
-                    name.as_str(),
-                    "keep" | ".keep" | ".git" | ".npmrc" | "credentials" | "id_rsa"
-                )
-                || [".pem", ".key", ".db", ".sqlite", ".sqlite3"]
-                    .iter()
-                    .any(|s| name.ends_with(s))
-        })
+    let path = path.to_lowercase();
+    // Git ends a repository inside this one with a slash.
+    let entry = path.trim_end_matches('/');
+    let (above, name) = entry.rsplit_once('/').unwrap_or(("", entry));
+    let packages = above.split('/').any(|folder| {
+        matches!(
+            folder,
+            "node_modules"
+                | "target"
+                | "vendor"
+                | ".venv"
+                | "venv"
+                | "__pycache__"
+                | ".pytest_cache"
+                | ".mypy_cache"
+                | ".ruff_cache"
+                | ".tox"
+                | ".gradle"
+                | ".dart_tool"
+                | ".turbo"
+                | ".parcel-cache"
+                | ".pnpm-store"
+        )
+    });
+    let remade = matches!(
+        name,
+        ".ds_store"
+            | "thumbs.db"
+            | "desktop.ini"
+            | ".eslintcache"
+            | ".stylelintcache"
+            | ".phpunit.result.cache"
+            | ".coverage"
+    ) || name.ends_with(".pyc")
+        || name.ends_with(".tsbuildinfo");
+    if packages || remade {
+        return true;
+    }
+    let output = above.split('/').any(|folder| {
+        matches!(
+            folder,
+            "dist"
+                | "build"
+                | ".next"
+                | ".nuxt"
+                | ".svelte-kit"
+                | "coverage"
+                | "test-results"
+                | "playwright-report"
+                | ".vite"
+                | ".cache"
+        )
+    });
+    output && !path.ends_with('/') && !path.split('/').any(personal)
+}
+
+/// A name a person's own file may have: a secret, a local database or a keep marker.
+fn personal(name: &str) -> bool {
+    name.starts_with(".env")
+        || matches!(
+            name,
+            "keep" | ".keep" | ".git" | ".npmrc" | "credentials" | "id_rsa"
+        )
+        || [".pem", ".key", ".db", ".sqlite", ".sqlite3"]
+            .iter()
+            .any(|end| name.ends_with(end))
 }
 
 pub(crate) struct Git {
@@ -1013,5 +1063,37 @@ impl Git {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::build_file;
+
+    #[test]
+    fn a_folder_goes_with_rebuilt_files_and_stays_for_the_persons_own() {
+        for rebuilt in [
+            "target/debug/x",
+            "web/node_modules/sdk/lib/credentials/a.js",
+            "node_modules/p/.env.example",
+            ".venv/lib/cacert.pem",
+            "frontend/dist/app.js",
+            "a/__pycache__/m.pyc",
+            "web/tsconfig.tsbuildinfo",
+        ] {
+            assert!(build_file(rebuilt.as_bytes()), "{rebuilt}");
+        }
+        for kept in [
+            ".env",
+            "web/.env.local",
+            "data/app.sqlite3",
+            "dist/.env",
+            "build/server.key",
+            "build/other/",
+            "dist",
+            "notes/todo.txt",
+        ] {
+            assert!(!build_file(kept.as_bytes()), "{kept}");
+        }
     }
 }

@@ -103,6 +103,15 @@ async fn groq_speaks_arabic_with_its_arabic_model_and_refuses_long_text() {
 }
 
 #[tokio::test]
+async fn an_explicit_groq_model_gets_its_own_default_voice_even_for_mixed_text() {
+    let (url, seen) = server("audio/wav", "riff").await;
+    let mut groq = endpoint(SpeechProviderId::Groq, url, "k");
+    groq.settings.tts_model = "canopylabs/orpheus-v1-english".into();
+    groq.speak("Hello محمد").await.unwrap();
+    assert!(seen.await.unwrap().contains(r#""voice":"hannah""#));
+}
+
+#[tokio::test]
 async fn minimax_gets_wav_and_answers_audio_inside_json() {
     let (url, seen) = server("application/json", r#"{"text":"مرحبا"}"#).await;
     let minimax = endpoint(SpeechProviderId::Minimax, url, "k");

@@ -18,6 +18,14 @@ test('sessions are saved, replaced and listed newest first', () => {
   assert.equal(store.getSession('missing'), undefined);
 });
 
+test('a waiting record of an older version, which could not say for what, loads as a finished turn', () => {
+  const store = new SessionsStore(openDatabase(':memory:'));
+  store.saveSession({ ...session('old', '2026-10-13T19:00:00.000Z'), state: 'waiting' });
+  store.saveSession({ ...session('new', '2026-10-13T19:01:00.000Z'), state: 'waiting', waitingFor: 'permission' });
+  assert.deepEqual(store.listSessions().map(s => [s.id, s.state]), [['new', 'waiting'], ['old', 'idle']]);
+  assert.equal(store.getSession('old')?.state, 'idle');
+});
+
 test('only the latest steps of a session are kept, in order', () => {
   const store = new SessionsStore(openDatabase(':memory:'));
   for (let i = 0; i < KEPT_STEPS + 5; i++) store.addStep('s1', { at: String(i), tool: 'Bash', target: `c${i}`, summary: `c${i}` });

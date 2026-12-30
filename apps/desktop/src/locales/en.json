@@ -56,6 +56,8 @@
   "desktop.soundFailed": "Sound is unavailable.",
   "desktop.canvas": "Open AYLUL panel or drag AYLUL",
   "desktop.talk": "Talk to AYLUL",
+  "desktop.call": "Call the assistant",
+  "desktop.callChoose": "Choose an agent to call",
   "desktop.status": "AYLUL status",
   "desktop.syncFailed": "Unable to synchronize AYLUL.",
   "status.Choose an agent": "Choose an agent",

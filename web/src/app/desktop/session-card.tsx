@@ -1,7 +1,7 @@
 // One job: one Claude Code session: whose turn it is, which session it is, its last step and last words.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { CircleStop, Hourglass, LoaderCircle } from 'lucide-react'
+import { CircleCheck, CircleStop, Hourglass, LoaderCircle } from 'lucide-react'
 import { ago } from '@/app/ago'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
@@ -12,6 +12,7 @@ import { plainWords } from './plain-words'
 const STATES = {
   waiting: { label: tr('desktop.waitingForYou'), Icon: Hourglass, tone: 'glow', badge: 'bg-warning/15 text-warning', icon: '' },
   running: { label: tr('desktop.working'), Icon: LoaderCircle, tone: 'panel', badge: 'bg-accent text-accent-foreground', icon: 'motion-safe:animate-spin' },
+  idle: { label: tr('desktop.turnFinished'), Icon: CircleCheck, tone: 'panel', badge: 'bg-muted text-muted-foreground', icon: '' },
   ended: { label: tr('desktop.ended'), Icon: CircleStop, tone: 'inset', badge: 'text-muted-foreground', icon: '' },
 } as const
 

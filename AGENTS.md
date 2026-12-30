@@ -8,6 +8,7 @@ Rust 1.94+, SQLx 0.9, SQLite.
 
 | Read | For |
 |---|---|
+| [README_FOR_AGENTS.md](./README_FOR_AGENTS.md) | One page for agents: what is next, what needs fixing, how work moves |
 | [docs/README.md](./docs/README.md) | Which folder holds which product's docs: Core, AYLUL, code intelligence |
 | [docs/codebase/README.md](./docs/codebase/README.md) | The code map: what each crate and module owns |
 | [docs/frontend/codebase/README.md](./docs/frontend/codebase/README.md) | The `web/src` code map |
@@ -39,13 +40,14 @@ never reaches into another's source; it depends on it as a library.
 ```text
 shadows ─┬─► shadows-http ─┐                 ┌─► shadows-agent ─────────────► shadows-process
          ├─► shadows-mcp  ─┼─► shadows-core ─┤                                     ▲
-         └────────────────►┘                 └─► codebase ───► shadows-lsp ─────────┘
+         └────────────────►┘                 └─► codebase ─┬─► shadows-lsp ─────────┘
+                                                              └─► shadows-index
 ```
 
 Dependencies point one way. An adapter (`shadows-http`, `shadows-mcp`, the binary)
 depends on `shadows-core` only. `codebase`, the code service, reaches the language
-servers through `shadows-lsp`: code intelligence is `codebase` asking the
-project's language servers.
+servers through `shadows-lsp`, and what each file defines through `shadows-index`
+(tree-sitter): the index finds a thing in any language, the servers say who uses it.
 
 | Crate | Sole owner of |
 |---|---|
@@ -54,9 +56,12 @@ project's language servers.
 | `shadows-mcp` | Shadows' MCP server at `/mcp` |
 | `shadows-core` | The application. SQLite lives here only, in `db/` and the stores. |
 | `shadows-agent` | The AI subprocess harness (the ACP `Connection`) |
-| `codebase` | The code service: a project's file list and language servers |
+| `shadows-assistant` | AYLUL's own engine: an ACP agent the daemon starts as `shadows assistant` |
+| `codebase` | The code service: a project's file list, symbol index and language servers |
+| `shadows-index` | What one source file defines, by grammar. No database, no project. |
 | `shadows-lsp` | One language server's process and its requests (through `shadows-process`) |
 | `shadows-process` | `tokio::process` / `process-wrap` |
+| `shadows-setup` | Finding Node, Claude Code, Codex and the adapter on this machine; the desktop uses it too |
 
 ## Code structure
 

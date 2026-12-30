@@ -56,6 +56,8 @@
   "desktop.soundFailed": "الصوت غير متاح.",
   "desktop.canvas": "فتح لوحة أيلول أو سحبها",
   "desktop.talk": "التحدث إلى أيلول",
+  "desktop.call": "اتصل بالمساعد",
+  "desktop.callChoose": "اختر وكيلاً للاتصال به",
   "desktop.status": "حالة أيلول",
   "desktop.syncFailed": "تعذّرت مزامنة أيلول.",
   "status.Choose an agent": "اختر وكيلاً",

@@ -2820,6 +2820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/speech/live/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["live_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/speech/live/voice": {
         parameters: {
             query?: never;
@@ -2863,6 +2879,22 @@ export interface paths {
         put: operations["set_speech_key"];
         post?: never;
         delete: operations["remove_speech_key"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/providers/{id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["speech_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4443,6 +4475,48 @@ export interface components {
             spent: components["schemas"]["Spent"];
             /** Format: int64 */
             work_seconds: number | null;
+        };
+        AudioModel: {
+            id: string;
+            kind: components["schemas"]["AudioModelKind"];
+            rate?: null | components["schemas"]["AudioRate"];
+            /** @description A documented option rather than an ID in the provider's response. */
+            reference: boolean;
+            /** @description The existing transcription or speech endpoint accepts this model. */
+            selectable: boolean;
+        };
+        /** @enum {string} */
+        AudioModelKind: "live" | "transcription" | "synthesis" | "audio";
+        /** @description Published standard USD rates, independent of subscription and account credits. */
+        AudioRate: {
+            /** @enum {string} */
+            unit: "minute";
+            /** Format: double */
+            usd: number;
+        } | {
+            /** @enum {string} */
+            unit: "hour";
+            /** Format: double */
+            usd: number;
+        } | {
+            /** @enum {string} */
+            unit: "million_characters";
+            /** Format: double */
+            usd: number;
+        } | {
+            /** Format: double */
+            input: number;
+            /** Format: double */
+            output: number;
+            /** @enum {string} */
+            unit: "million_audio_tokens";
+        } | {
+            /** Format: double */
+            audio: number;
+            /** Format: double */
+            text: number;
+            /** @enum {string} */
+            unit: "million_tts_tokens";
         };
         /** @description One report kept for an external author, as a wait answers it. */
         AuthorReport: {
@@ -6690,19 +6764,6 @@ export interface components {
             name: string;
             value: string;
         };
-        ModelUsage: {
-            /** Format: double */
-            cost?: number | null;
-            currency?: string | null;
-            model: string;
-            provider_slug: string;
-            /** Format: int64 */
-            requests: number;
-            /** Format: int64 */
-            tokens_in: number;
-            /** Format: int64 */
-            tokens_out: number;
-        };
         /** @description A thing and where it is written. */
         NamedAt: {
             /** @description `path` or `path:line`. */
@@ -7682,20 +7743,6 @@ export interface components {
              */
             truncated?: boolean;
         };
-        ProviderUsage: {
-            /** Format: double */
-            cost?: number | null;
-            currency?: string | null;
-            label?: string | null;
-            provider_name: string;
-            provider_slug: string;
-            /** Format: int64 */
-            requests: number;
-            /** Format: int64 */
-            tokens_in: number;
-            /** Format: int64 */
-            tokens_out: number;
-        };
         /** @description One check of a pull request. */
         PullCheck: {
             name: string;
@@ -8265,6 +8312,11 @@ export interface components {
             live: components["schemas"]["LiveVoice"];
             providers: components["schemas"]["SpeechProvider"][];
             speak?: null | components["schemas"]["SpeechProviderId"];
+        };
+        SpeechCatalog: {
+            call_model?: string | null;
+            models: components["schemas"]["AudioModel"][];
+            pricing_url?: string | null;
         };
         SpeechChoice: {
             listen?: null | components["schemas"]["SpeechProviderId"];
@@ -9265,9 +9317,64 @@ export interface components {
             /** Format: binary */
             file: string;
         };
+        UsageAgent: {
+            agent_slug: string;
+            /** @description Most tokens first, ties by provider slug, then model. */
+            models: components["schemas"]["UsageAgentModel"][];
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageAgentModel: {
+            label?: string | null;
+            model: string;
+            /** @description The provider's name and label on its latest turn in the period. */
+            provider_name: string;
+            provider_slug: string;
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageCost: {
+            /** Format: double */
+            amount: number;
+            currency: string;
+            /** @description At least one amount in it is Shadows' estimate from list prices. */
+            estimated: boolean;
+            /**
+             * Format: int64
+             * @description Turns that used tokens and are not in `amount`, as their price is not known.
+             */
+            unpriced_turns: number;
+        };
+        UsageDay: {
+            /** @description `YYYY-MM-DD` in the asked time zone. */
+            date: string;
+            totals: components["schemas"]["UsageTotals"];
+        };
         UsageReport: {
-            by_model: components["schemas"]["ModelUsage"][];
-            by_provider: components["schemas"]["ProviderUsage"][];
+            /** @description Most tokens first, ties by slug. */
+            agents: components["schemas"]["UsageAgent"][];
+            /** @description Every local day the period touches, in order, empty ones too. */
+            days: components["schemas"]["UsageDay"][];
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageTotals: {
+            /** Format: int64 */
+            cache_read: number;
+            /** Format: int64 */
+            cache_write: number;
+            cost?: null | components["schemas"]["UsageCost"];
+            /**
+             * Format: int64
+             * @description Input neither read from nor written to the cache.
+             */
+            tokens_in: number;
+            /** Format: int64 */
+            tokens_out: number;
+            /** Format: int64 */
+            turns: number;
+            /**
+             * Format: int64
+             * @description Turns whose counters are all zero or missing.
+             */
+            turns_without_tokens: number;
         };
         UseLine: {
             /** Format: int32 */
@@ -11622,6 +11729,8 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                /** @description The IANA name of the zone whose midnights part the days; UTC when absent. */
+                time_zone?: string;
             };
             header?: never;
             path?: never;
@@ -20923,6 +21032,69 @@ export interface operations {
             };
         };
     };
+    live_models: {
+        parameters: {
+            query: {
+                /** @description The identifier of a saved live key. */
+                key_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechCatalog"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     choose_live_voice: {
         parameters: {
             query?: never;
@@ -21157,6 +21329,60 @@ export interface operations {
                 };
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    speech_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["SpeechProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechCatalog"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

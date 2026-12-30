@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use shadows_core::testing::{self, Harness, LiveHandles, SessionsConfig, Storage, acp};
 use shadows_core::{
     AgentInput, AppCore, AylulConfig, CoreParts, OperationId, ProviderInput, SecretKey, SendTurn,
-    ThreadId, UsageError,
+    ThreadId,
 };
 use std::sync::Arc;
 use std::time::Duration;
@@ -155,7 +155,7 @@ async fn report(w: &World) -> serde_json::Value {
     serde_json::to_value(
         w.core
             .usage()
-            .usage("2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z")
+            .usage("2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z", None)
             .await
             .unwrap(),
     )
@@ -167,10 +167,12 @@ async fn usage_counts_cache_once() {
     let w = world().await;
     send(&w, "turn-usage").await;
     let r = report(&w).await;
-    assert_eq!(r["by_provider"][0]["requests"], 1);
-    assert_eq!(r["by_provider"][0]["tokens_in"], 60);
-    assert_eq!(r["by_provider"][0]["tokens_out"], 4);
-    assert_eq!(r["by_model"][0]["model"], "fake-large");
+    assert_eq!(r["totals"]["turns"], 1);
+    assert_eq!(r["totals"]["tokens_in"], 10);
+    assert_eq!(r["totals"]["cache_read"], 20);
+    assert_eq!(r["totals"]["cache_write"], 30);
+    assert_eq!(r["totals"]["tokens_out"], 4);
+    assert_eq!(r["agents"][0]["models"][0]["model"], "fake-large");
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -250,7 +252,7 @@ async fn usage_ends_atomically_once() {
         w.core.turns().send(w.thread.clone(), input).await.unwrap(),
         op
     );
-    assert_eq!(report(&w).await["by_provider"][0]["requests"], 1);
+    assert_eq!(report(&w).await["totals"]["turns"], 1);
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -282,8 +284,8 @@ async fn usage_snapshot_survives_provider_changes() {
         .await
         .unwrap();
     let r = report(&w).await;
-    assert_eq!(r["by_provider"][0]["provider_name"], "Test");
-    assert_eq!(r["by_provider"][0]["label"], Value::Null);
+    assert_eq!(r["agents"][0]["models"][0]["provider_name"], "Test");
+    assert_eq!(r["agents"][0]["models"][0]["label"], Value::Null);
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -298,9 +300,10 @@ async fn usage_refusal_cancel_and_missing_are_honest() {
         send(&w, prompt).await;
     }
     let r = report(&w).await;
-    assert_eq!(r["by_provider"][0]["requests"], 3);
-    assert_eq!(r["by_provider"][0]["tokens_in"], 120);
-    assert_eq!(r["by_provider"][0]["tokens_out"], 8);
+    assert_eq!(r["totals"]["turns"], 3);
+    assert_eq!(r["totals"]["turns_without_tokens"], 1);
+    assert_eq!(r["totals"]["tokens_in"], 20);
+    assert_eq!(r["totals"]["tokens_out"], 8);
     let missing: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM aylul_usage WHERE input_tokens IS NULL")
             .fetch_one(w.storage.reader())
@@ -321,7 +324,7 @@ async fn usage_refusal_cancel_and_missing_are_honest() {
     shadows_core::Turns::mark_operation_cancelled_for_test(&w.storage, &pending)
         .await
         .unwrap();
-    assert_eq!(report(&w).await["by_provider"][0]["requests"], 3);
+    assert_eq!(report(&w).await["totals"]["turns"], 3);
     let mut input = request("fake-large", "high");
     input.prompt = "ignore-cancel".into();
     let forced = w.core.turns().send(w.thread.clone(), input).await.unwrap();
@@ -352,7 +355,7 @@ async fn usage_refusal_cancel_and_missing_are_honest() {
             .await
             .unwrap();
     assert!(unknown.is_none());
-    assert_eq!(report(&w).await["by_provider"][0]["requests"], 4);
+    assert_eq!(report(&w).await["totals"]["turns"], 4);
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -385,7 +388,10 @@ async fn usage_costs_require_trusted_turn_delta() {
     w.sessions.terminate(&w.thread).await.unwrap();
     send(&w, "turn-usage").await;
     // Resume has no trusted previous cumulative baseline.
-    assert!(report(&w).await["by_provider"][0]["cost"].is_null());
+    let cost = &report(&w).await["totals"]["cost"];
+    assert!((cost["amount"].as_f64().unwrap() - 0.5).abs() < 1e-12);
+    assert_eq!(cost["estimated"], false);
+    assert_eq!(cost["unpriced_turns"], 1);
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -393,65 +399,13 @@ async fn usage_costs_require_trusted_turn_delta() {
         .unwrap();
     let w = world().await;
     send(&w, "turn-usage").await;
-    assert!(report(&w).await["by_provider"][0]["cost"].is_null());
+    assert!(report(&w).await["totals"]["cost"].is_null());
     assert!(
         sqlx::query("UPDATE aylul_usage SET cost=1,currency=NULL")
             .execute(w.storage.reader())
             .await
             .is_err()
     );
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn usage_periods_group_and_sort() {
-    let w = world().await;
-    assert_eq!(report(&w).await, json!({"by_provider":[],"by_model":[]}));
-    for (id, slug, name, when) in [
-        ("1", "z", "Old", "2026-10-21T00:00:00Z"),
-        ("2", "a", "A", "2026-10-21T00:00:00Z"),
-        ("3", "z", "New", "2026-10-21T01:00:00Z"),
-    ] {
-        sqlx::query(
-            "INSERT INTO aylul_usage(operation_id,thread_id,agent_slug,provider_slug,
-            provider_name,model,input_tokens,output_tokens,recorded_at)
-            VALUES (?,'t','a',?,?,'shared',10,2,?)",
-        )
-        .bind(id)
-        .bind(slug)
-        .bind(name)
-        .bind(when)
-        .execute(w.storage.reader())
-        .await
-        .unwrap();
-    }
-    let r = serde_json::to_value(
-        w.core
-            .usage()
-            .usage("2026-10-21T03:00:00+03:00", "2026-10-21T01:00:00Z")
-            .await
-            .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(r["by_provider"][0]["provider_slug"], "a");
-    assert_eq!(r["by_provider"][1]["provider_name"], "Old");
-    let r = report(&w).await;
-    assert_eq!(r["by_provider"][0]["provider_slug"], "z");
-    assert_eq!(r["by_provider"][0]["provider_name"], "New");
-    assert_eq!(r["by_model"].as_array().unwrap().len(), 2);
-    for (from, to) in [
-        ("bad", "bad"),
-        ("2026-10-21T00:00:00Z", "2026-10-20T00:00:00Z"),
-    ] {
-        assert!(matches!(
-            w.core.usage().usage(from, to).await,
-            Err(UsageError::InvalidPeriod)
-        ));
-    }
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

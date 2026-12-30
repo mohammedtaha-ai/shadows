@@ -263,7 +263,8 @@ impl Bundle {
                 .map_err(|_| invalid(format!("invalid or oversized raster image {path}")))?;
         }
         let mut warnings = Vec::new();
-        for path in self.files.keys() {
+        // The preview never loads `source/`: those files are for the builders to read.
+        for path in self.files.keys().filter(|p| !p.starts_with("source/")) {
             match Self::media(path) {
                 "text/html" => self.check_page(path, &mut warnings)?,
                 "text/css" => self.check_css(path, self.text(path)?, &mut warnings),

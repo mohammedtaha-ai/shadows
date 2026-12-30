@@ -41,6 +41,15 @@ describe('native sections',()=>{
   for(const text of ['C:/work/first','session-one','C:/work/second','session-two'])expect(host.textContent).toContain(text)
   expect(host.textContent).not.toContain('Approve rule')
  })
+ it('a finished turn does not ask for the person, and stands between the working and the ended',async()=>{
+  const session=(id:string,state:Session['state']):Session=>({id,agent:'claude_code',project:'C:/work/shadows',state,
+   startedAt:'2026-10-20T08:00:00Z',updatedAt:'2026-10-20T09:00:00Z',lastStep:null,lastMessage:null})
+  const state:AylulState={pending:[],hooksInstalled:true,sessions:(['ended','idle','running','waiting'] as const).map(value=>session(value,value))}
+  await act(async()=>root.render(<SessionsPanel state={state} refresh={async()=>{}}/>))
+  const cards=[...host.querySelectorAll('li')]
+  expect(cards.map(card=>card.querySelector('code')?.title)).toEqual(['waiting','running','idle','ended'])
+  expect(cards.map(card=>card.textContent!.includes('Waiting for you'))).toEqual([true,false,false,false])
+ })
  it('sessions stand waiting first, are told apart in one folder, and read as text',async()=>{
   const session=(id:string,state:Session['state'],lastMessage:string|null):Session=>({id,agent:'claude_code',project:'C:/work/shadows',state,
    startedAt:'2026-10-20T08:00:00Z',updatedAt:'2026-10-20T09:00:00Z',lastStep:null,lastMessage})
@@ -65,7 +74,7 @@ describe('native sections',()=>{
   expect(host.textContent).toContain('Show less')
  })
  it('a missing sidecar has a local error without requiring account login',async()=>{
-  await act(async()=>root.render(<SessionsPanel state={null} refresh={async()=>{}}/>))
+  await act(async()=>root.render(<SessionsPanel state={null} failure="sidecar_unavailable" refresh={async()=>{}}/>))
   expect(host.textContent).toContain('local service is not running')
   expect(invoke).not.toHaveBeenCalled()
  })

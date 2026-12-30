@@ -56,6 +56,8 @@
   "desktop.soundFailed": "El sonido no está disponible.",
   "desktop.canvas": "Abrir el panel de AYLUL o arrastrarla",
   "desktop.talk": "Hablar con AYLUL",
+  "desktop.call": "Llamar al asistente",
+  "desktop.callChoose": "Elige un agente para llamar",
   "desktop.status": "Estado de AYLUL",
   "desktop.syncFailed": "No se pudo sincronizar AYLUL.",
   "status.Choose an agent": "Elige un agente",

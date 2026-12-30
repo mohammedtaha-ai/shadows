@@ -3,6 +3,7 @@ import React from 'react';
 import { aylulMessage, installHooks, previewHooks, type AylulState, type Plan } from '@/desktop';
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { Empty, PlanLines, Sentence } from './activity-parts'
 import { SessionCard } from './session-card'
 import { inOrder } from './session-order'
@@ -17,14 +18,14 @@ function useNow(): number {
   return now;
 }
 
-export function SessionsPanel({ state, refresh }: { state: AylulState | null; refresh: () => Promise<void> }) {
+export function SessionsPanel({ state, failure = null, refresh }: { state: AylulState | null; failure?: string | null; refresh: () => Promise<void> }) {
   const [plan, setPlan] = React.useState<Plan | null>(null);
   const [note, setNote] = React.useState('');
   const now = useNow();
   const fail = (e: unknown) => setNote(aylulMessage(String(e)));
   const title = <h2 id="sessions" className="text-sm font-semibold">{tr('desktop.sessions')}</h2>;
   if (!state) return <section aria-labelledby="sessions" className="space-y-2.5">{title}
-    <Empty role="status">{aylulMessage('sidecar_unavailable')}</Empty></section>;
+    {failure === null ? <SkeletonContent /> : <Empty role="status">{aylulMessage(failure)}</Empty>}</section>;
   return <section aria-labelledby="sessions" className="space-y-2.5">{title}
     {!state.hooksInstalled && <Panel className="space-y-3 text-sm">
       <p>{tr('desktop.claudeCodeIsNotConnectedToAylul')}</p>

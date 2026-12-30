@@ -45,9 +45,24 @@ test('a session moves through its states and keeps the last step and message', (
   assert.equal(session.state, 'waiting');
   session = applyEvent(session, { session_id: 's1', hook_event_name: 'Stop', last_assistant_message: 'Done.' }, at).session;
   assert.equal(session.lastMessage, 'Done.');
-  assert.equal(session.state, 'waiting');
+  assert.equal(session.state, 'idle');
   session = applyEvent(session, { session_id: 's1', hook_event_name: 'SessionEnd' }, at).session;
   assert.equal(session.state, 'ended');
+});
+
+test('only a permission or a question waits for the person; a finished turn does not', () => {
+  const after = (event: object) => applyEvent(undefined, { session_id: 's1', hook_event_name: 'Notification', ...event }, at).session.state;
+  for (const type of ['permission_prompt', 'elicitation_dialog', 'agent_needs_input']) assert.equal(after({ notification_type: type }), 'waiting', type);
+  assert.equal(after({ hook_event_name: 'PermissionRequest' }), 'waiting');
+  assert.equal(after({ notification_type: 'idle_prompt' }), 'idle');
+  assert.equal(after({ hook_event_name: 'Stop' }), 'idle');
+});
+
+test('a failed tool leaves the session working, an interrupted one ends the turn', () => {
+  const waiting = applyEvent(undefined, { session_id: 's1', hook_event_name: 'PermissionRequest' }, at).session;
+  const failed = { ...write, hook_event_name: 'PostToolUseFailure' };
+  assert.equal(applyEvent(waiting, failed, at).session.state, 'running');
+  assert.equal(applyEvent(waiting, { ...failed, is_interrupt: true }, at).session.state, 'idle');
 });
 
 test('an auth_success notice does not mark the session waiting', () => {

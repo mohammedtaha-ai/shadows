@@ -11,6 +11,7 @@ import { queuedQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { QuotedText } from '@/app/quote'
+import { MarkedPages, readMarked } from '@/app/page-marks'
 import { ImageZoom } from './image-zoom'
 
 export function WaitingMessages({ threadId, running }: { threadId: string; running: boolean }) {
@@ -69,7 +70,7 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
             className="ms-auto max-w-[80%] rounded-xl border border-border/60 bg-muted/40 px-3 py-2 opacity-70"
           >
             {(m.attachments ?? []).map(id => <ImageZoom key={id} src={attachmentUrl(threadId, id)} alt={tr('conversation.queuedImage')} className="size-24 rounded object-cover" />)}
-            <div className="text-sm text-foreground"><QuotedText text={m.prompt} /></div>
+            <Prompt text={m.prompt} />
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <span>{tr('conversation.waiting')}</span>
               {m.last_error != null && (
@@ -96,6 +97,18 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
         ))}
       </ul>
       {error !== null && <ErrorLine error={error} />}
+    </div>
+  )
+}
+
+/** A waiting message's words, and its marks as their cards. Its pictures stay above: the queue names none. */
+function Prompt({ text }: { text: string }) {
+  const marked = readMarked(text)
+  if (marked === null) return <div className="text-sm text-foreground"><QuotedText text={text} /></div>
+  return (
+    <div className="space-y-2 text-sm text-foreground">
+      {marked.words !== '' && <QuotedText text={marked.words} />}
+      <MarkedPages pages={marked.pages} pictures={null} />
     </div>
   )
 }

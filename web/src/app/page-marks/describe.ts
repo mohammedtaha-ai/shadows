@@ -1,4 +1,5 @@
 // One job: marks as the words an agent reads beside the picture.
+// `read.ts` reads them back from a sent message: the two change together.
 import { tr } from '@/i18n'
 import type { PageMark } from '@/desktop'
 
@@ -9,10 +10,15 @@ const DRAWN = { element: '', pencil: 'a pencil drawing over ', rectangle: 'a rec
 const quoted = (text: string) => `"${text.replace(/\s+/g, ' ').replaceAll('"', "'")}"`
 const plain = (text: string) => text.replace(/\s+/g, ' ').replaceAll('`', "'")
 
+/** What a mark is called, live or sent. `component` is its first name; `last`, when nothing else names it. */
+export function chosenName({ kind, name, words, component, role, last }: { kind: PageMark['kind']; name: string; words: string; component: string; role: string; last: string }): string {
+  if (kind !== 'element') return { pencil: tr('pageMarks.drawing'), rectangle: tr('pageMarks.rectangle'), text: tr('pageMarks.text') }[kind]
+  return name || words.slice(0, 60) || component || role || last
+}
+
 /** What a chip calls the thing marked. */
 export function markName(mark: PageMark): string {
-  if (mark.kind !== 'element') return { pencil: tr('pageMarks.drawing'), rectangle: tr('pageMarks.rectangle'), text: tr('pageMarks.text') }[mark.kind]
-  return mark.name || mark.words.slice(0, 60) || mark.component?.names[0] || mark.role || mark.tag
+  return chosenName({ ...mark, component: mark.component?.names[0] ?? '', last: mark.tag })
 }
 
 export function describePages(pages: readonly MarkedPage[]): string {
@@ -23,6 +29,12 @@ export function describePages(pages: readonly MarkedPage[]): string {
   }).join('\n\n')
 }
 
+/** Where the element is written, and where its component is used. */
+function places({ source, used }: NonNullable<PageMark['component']>): string {
+  if (!source) return ''
+  return ` (${plain(source)}${used ? `, used at ${plain(used)}` : ''})`
+}
+
 function describe(mark: PageMark): string {
   const { area, component } = mark
   const what = `${DRAWN[mark.kind]}\`${plain(mark.selector)}\``
@@ -31,7 +43,7 @@ function describe(mark: PageMark): string {
     mark.role && mark.role !== mark.tag ? plain(mark.role) : '',
     mark.name && `named ${quoted(mark.name)}`,
     mark.words && mark.words !== mark.name && `reads ${quoted(mark.words)}`,
-    component && `component ${plain(component.names.join(' in '))}${component.source ? ` (${plain(component.source)})` : ''}`,
+    component && `component ${plain(component.names.join(' in '))}${places(component)}`,
     area === null ? 'no longer in the page' : `${mark.kind === 'text' ? '' : `${Math.round(area.width)} × ${Math.round(area.height)} px `}at ${Math.round(area.x)}, ${Math.round(area.y)}`,
     area !== null && !mark.seen && 'scrolled out of the picture',
   ]

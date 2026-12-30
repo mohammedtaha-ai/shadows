@@ -48,6 +48,7 @@ impl UsageStore {
             each(UsageRow {
                 recorded_at: row.try_get("recorded_at")?,
                 operation_id: row.try_get("operation_id")?,
+                agent_slug: row.try_get("agent_slug")?,
                 provider_slug: row.try_get("provider_slug")?,
                 provider_name: row.try_get("provider_name")?,
                 label: row.try_get("label")?,

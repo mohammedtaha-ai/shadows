@@ -2139,6 +2139,160 @@
         ],
         "type": "object"
       },
+      "AudioModel": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AudioModelKind"
+          },
+          "rate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AudioRate"
+              }
+            ]
+          },
+          "reference": {
+            "description": "A documented option rather than an ID in the provider's response.",
+            "type": "boolean"
+          },
+          "selectable": {
+            "description": "The existing transcription or speech endpoint accepts this model.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reference",
+          "selectable"
+        ],
+        "type": "object"
+      },
+      "AudioModelKind": {
+        "enum": [
+          "live",
+          "transcription",
+          "synthesis",
+          "audio"
+        ],
+        "type": "string"
+      },
+      "AudioRate": {
+        "description": "Published standard USD rates, independent of subscription and account credits.",
+        "oneOf": [
+          {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "minute"
+                ],
+                "type": "string"
+              },
+              "usd": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usd",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "hour"
+                ],
+                "type": "string"
+              },
+              "usd": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usd",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "million_characters"
+                ],
+                "type": "string"
+              },
+              "usd": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usd",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "input": {
+                "format": "double",
+                "type": "number"
+              },
+              "output": {
+                "format": "double",
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "million_audio_tokens"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "input",
+              "output",
+              "unit"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "audio": {
+                "format": "double",
+                "type": "number"
+              },
+              "text": {
+                "format": "double",
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "million_tts_tokens"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "audio",
+              "unit"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AuthorReport": {
         "description": "One report kept for an external author, as a wait answers it.",
         "properties": {
@@ -10097,52 +10251,6 @@
         ],
         "type": "object"
       },
-      "ModelUsage": {
-        "properties": {
-          "cost": {
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "currency": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "model": {
-            "type": "string"
-          },
-          "provider_slug": {
-            "type": "string"
-          },
-          "requests": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "tokens_in": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "tokens_out": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "model",
-          "provider_slug",
-          "requests",
-          "tokens_in",
-          "tokens_out"
-        ],
-        "type": "object"
-      },
       "NamedAt": {
         "description": "A thing and where it is written.",
         "properties": {
@@ -13885,58 +13993,6 @@
         ],
         "type": "object"
       },
-      "ProviderUsage": {
-        "properties": {
-          "cost": {
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "currency": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "provider_name": {
-            "type": "string"
-          },
-          "provider_slug": {
-            "type": "string"
-          },
-          "requests": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "tokens_in": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "tokens_out": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "provider_slug",
-          "provider_name",
-          "requests",
-          "tokens_in",
-          "tokens_out"
-        ],
-        "type": "object"
-      },
       "PullCheck": {
         "description": "One check of a pull request.",
         "properties": {
@@ -16067,6 +16123,32 @@
           "providers",
           "listen_wav",
           "live"
+        ],
+        "type": "object"
+      },
+      "SpeechCatalog": {
+        "properties": {
+          "call_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AudioModel"
+            },
+            "type": "array"
+          },
+          "pricing_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "models"
         ],
         "type": "object"
       },
@@ -19490,24 +19572,183 @@
         ],
         "type": "object"
       },
-      "UsageReport": {
+      "UsageAgent": {
         "properties": {
-          "by_model": {
+          "agent_slug": {
+            "type": "string"
+          },
+          "models": {
+            "description": "Most tokens first, ties by provider slug, then model.",
             "items": {
-              "$ref": "#/components/schemas/ModelUsage"
+              "$ref": "#/components/schemas/UsageAgentModel"
             },
             "type": "array"
           },
-          "by_provider": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderUsage"
-            },
-            "type": "array"
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
           }
         },
         "required": [
-          "by_provider",
-          "by_model"
+          "agent_slug",
+          "totals",
+          "models"
+        ],
+        "type": "object"
+      },
+      "UsageAgentModel": {
+        "properties": {
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider_name": {
+            "description": "The provider's name and label on its latest turn in the period.",
+            "type": "string"
+          },
+          "provider_slug": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        },
+        "required": [
+          "model",
+          "provider_slug",
+          "provider_name",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "UsageCost": {
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "estimated": {
+            "description": "At least one amount in it is Shadows' estimate from list prices.",
+            "type": "boolean"
+          },
+          "unpriced_turns": {
+            "description": "Turns that used tokens and are not in `amount`, as their price is not known.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "estimated",
+          "unpriced_turns"
+        ],
+        "type": "object"
+      },
+      "UsageDay": {
+        "properties": {
+          "date": {
+            "description": "`YYYY-MM-DD` in the asked time zone.",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        },
+        "required": [
+          "date",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "UsageReport": {
+        "properties": {
+          "agents": {
+            "description": "Most tokens first, ties by slug.",
+            "items": {
+              "$ref": "#/components/schemas/UsageAgent"
+            },
+            "type": "array"
+          },
+          "days": {
+            "description": "Every local day the period touches, in order, empty ones too.",
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        },
+        "required": [
+          "totals",
+          "days",
+          "agents"
+        ],
+        "type": "object"
+      },
+      "UsageTotals": {
+        "properties": {
+          "cache_read": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cache_write": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UsageCost",
+                "description": "Null when no turn here has a price."
+              }
+            ]
+          },
+          "tokens_in": {
+            "description": "Input neither read from nor written to the cache.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokens_out": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "turns": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "turns_without_tokens": {
+            "description": "Turns whose counters are all zero or missing.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turns",
+          "turns_without_tokens",
+          "tokens_in",
+          "cache_read",
+          "cache_write",
+          "tokens_out"
         ],
         "type": "object"
       },
@@ -20605,7 +20846,7 @@
     "title": "shadows",
     "version": "0.1.0",
     "x-shadows-protocols": {
-      "api": 4,
+      "api": 5,
       "entry_pages": 1,
       "events": 1,
       "external_wait": 1,
@@ -23356,6 +23597,15 @@
             "in": "query",
             "name": "to",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The IANA name of the zone whose midnights part the days; UTC when absent.",
+            "in": "query",
+            "name": "time_zone",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -36110,6 +36360,88 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/speech/live/models": {
+      "get": {
+        "operationId": "live_models",
+        "parameters": [
+          {
+            "description": "The identifier of a saved live key.",
+            "in": "query",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechCatalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/speech/live/voice": {
       "put": {
         "operationId": "choose_live_voice",
@@ -36417,6 +36749,77 @@
             "description": ""
           },
           "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}/models": {
+      "get": {
+        "operationId": "speech_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechCatalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
             "content": {
               "application/json": {
                 "schema": {

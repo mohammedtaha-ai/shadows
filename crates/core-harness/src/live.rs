@@ -306,6 +306,8 @@ impl Sessions {
             let events = super::tasks::Tasks::intercept(self.tasks.clone(), thread.clone(), events);
             // Only a session on a provider is ever told it, so every session passes here.
             let events = super::route::without_auto_notice(events);
+            let claude = context.harness == policy::CLAUDE_CODE && aylul_usage.is_none();
+            let events = super::route::notes_as_words(claude, events);
             let mut image_refusal = None;
             let mut expired: Option<String> = None;
             let deadline = Instant::now() + self.config.setup_wait;

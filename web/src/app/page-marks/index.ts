@@ -1,3 +1,5 @@
 export { MarkChips } from './mark-chips'
+export { MarkedPages } from './marked-pages'
+export { pagePictures, readMarked } from './read'
 export { closedTabs, dropMarks, marksSent, nextMark, prepareMarks, useMarkEvents, usePageMarks, type PreparedMarks } from './store'
 export { pictureBytes, pictureFile } from './picture'

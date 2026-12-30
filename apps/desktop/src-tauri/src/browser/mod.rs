@@ -3,6 +3,7 @@
 mod address;
 mod agent;
 mod marks;
+mod source;
 mod view;
 
 pub use marks::Change as MarkChange;

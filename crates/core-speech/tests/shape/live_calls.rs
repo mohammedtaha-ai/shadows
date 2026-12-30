@@ -171,6 +171,32 @@ impl World {
 use LiveKeyState::{Limited, Refused, Untried, Works};
 
 #[tokio::test]
+async fn discovery_uses_only_the_requested_key_and_never_spends_a_call_or_changes_failover() {
+    let w = world(&["First", "Second"]).await;
+    let id = w.id("Second").await;
+    let models = r#"{"models":[{"name":"models/gemini-live-1"},
+        {"name":"models/ordinary"},{"name":"models/new-voice",
+        "supportedGenerationMethods":["bidiGenerateContent"]}]}"#;
+    w.google.answer(&[("k-Second", 200, models)]);
+    let catalog = w.speech.live_models(&id).await.unwrap();
+    assert_eq!(catalog.models.len(), 2);
+    assert!(catalog.models[0].rate.is_some());
+    assert!(catalog.models[1].rate.is_none());
+    assert!(w.google.seen()[0].starts_with("GET /models?"));
+    assert_eq!(w.google.asked(), ["k-Second"]);
+    w.google.answer(&[("k-Second", 403, "{}")]);
+    assert!(w.speech.live_models(&id).await.is_err());
+    assert_eq!(w.google.asked(), ["k-Second"]);
+    assert_eq!(w.states().await, [LiveKeyState::Untried; 2]);
+    assert!(w.speech.live_models("unknown").await.is_err());
+    assert!(matches!(
+        w.speech.models(SpeechProviderId::Openai).await,
+        Err(SpeechError::NotConfigured)
+    ));
+    assert!(w.google.seen().is_empty());
+}
+
+#[tokio::test]
 async fn a_call_opens_with_the_next_key_and_a_used_up_or_refused_one_is_not_asked_again() {
     let w = world(&["Free", "Old", "Down", "Paid"]).await;
     (w.google).answer(&[

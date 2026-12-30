@@ -369,6 +369,21 @@ pub(super) fn without_auto_notice(
     }
 }
 
+/// What Claude's own models say between two steps comes as a thought: on the account (`claude`) it
+/// is an ordinary message. Anywhere else a thought may be the model's reasoning, never shown.
+pub(super) fn notes_as_words(
+    claude: bool,
+    next: impl Fn(HarnessEvent) + Clone + Send + Sync + 'static,
+) -> impl Fn(HarnessEvent) + Clone + Send + Sync + 'static {
+    move |event| match event {
+        HarnessEvent::Note { message_id, text } if claude => {
+            next(HarnessEvent::Chunk { message_id, text });
+        }
+        HarnessEvent::Note { .. } => {}
+        _ => next(event),
+    }
+}
+
 impl Sessions {
     /// What was said in `thread`, for a session that takes its conversation over.
     pub(super) async fn said_before(
@@ -420,5 +435,40 @@ impl super::Role {
             _ if designer => Self::Designer,
             _ => Self::Planner,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// What leaves a session that sent a note and then words, as (message id, text).
+    fn leaves(claude: bool) -> Vec<(Option<String>, String)> {
+        let out = Arc::new(Mutex::new(Vec::new()));
+        let kept = out.clone();
+        let events = notes_as_words(claude, move |event| match event {
+            HarnessEvent::Chunk { message_id, text } => {
+                kept.lock().unwrap().push((message_id, text));
+            }
+            other => panic!("only words leave: {other:?}"),
+        });
+        events(HarnessEvent::Note {
+            message_id: Some("m1".into()),
+            text: "I read it first.".into(),
+        });
+        events(HarnessEvent::Chunk {
+            message_id: Some("m2".into()),
+            text: "Done.".into(),
+        });
+        out.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_note_is_a_message_on_the_account_and_never_leaves_a_provider() {
+        let note = (Some("m1".into()), "I read it first.".into());
+        let words = (Some("m2".into()), "Done.".into());
+        assert_eq!(leaves(true), [note, words.clone()]);
+        assert_eq!(leaves(false), [words]);
     }
 }

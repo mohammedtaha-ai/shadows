@@ -190,10 +190,12 @@ reaches Core is ACP: `UsageUpdate.cost` (dropped today) and, behind an unstable
 feature, the turn's `PromptResponse.usage` token counts. Usage is recorded per
 turn, in the turn's ending transaction, as `{ thread, agent, provider_slug,
 model, tokens_in, tokens_out, cost, currency, recorded_at }`, and reported by
-period grouped by provider and by model. `cost` is `null` unless the adapter
-sent one and it is trusted for that preset: `anthropic` only (Claude Code
-prices by Anthropic model name; B-6 below). The report is
-`GET /api/aylul/usage?from&to`, each row with its `currency`. Mohammed (2026-10-21) set no spending limit on
+period, by local day and by assistant. The stored `cost` is `null` unless the
+adapter sent one and it is trusted for that preset: `anthropic` only (Claude
+Code prices by Anthropic model name; B-6 below). The report is
+`GET /api/aylul/usage?from&to&time_zone`. Since 2026-12-30 it estimates an
+`anthropic` turn without a stored cost from Anthropic's list prices and marks
+the sum `estimated` (`crates/core-usage/contract.yaml`). Mohammed (2026-10-21) set no spending limit on
 probes and live tests.
 
 > **CLOSED by B-6, 2026-10-21.** The pinned adapter sends end-turn

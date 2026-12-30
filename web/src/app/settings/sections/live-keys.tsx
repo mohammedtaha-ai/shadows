@@ -3,7 +3,7 @@ import { tr } from '@/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { addLiveKey, changeLiveKey, type LiveKey, type LiveVoice, orderLiveKeys, removeLiveKey, type Speech, speechQuery, testLiveKey } from '@/api/speech'
+import { addLiveKey, audioModelsQuery, changeLiveKey, type LiveKey, type LiveVoice, orderLiveKeys, removeLiveKey, type Speech, speechQuery, testLiveKey } from '@/api/speech'
 import { clock, sentences } from '@/app/live'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -117,12 +117,17 @@ function KeyForm({ held, onEdited, onSpeech, onRemoved, onClose }: {
   onClose: () => void
 }) {
   const [name, setName] = useState(held.name)
+  const client = useQueryClient()
   const [value, setValue] = useState('')
   const edited = name.trim() !== held.name || value.trim() !== ''
   useEffect(() => { onEdited(edited) }, [edited, onEdited])
   const save = useMutation({
     mutationFn: () => changeLiveKey(held.id, name.trim(), value.trim() === '' ? null : value.trim()),
-    onSuccess: speech => { onSpeech(speech); onClose() },
+    onSuccess: speech => {
+      if (value !== '') void client.resetQueries({ queryKey: audioModelsQuery({ keyId: held.id }).queryKey })
+      onSpeech(speech)
+      onClose()
+    },
   })
   const remove = useMutation({
     mutationFn: () => removeLiveKey(held.id),

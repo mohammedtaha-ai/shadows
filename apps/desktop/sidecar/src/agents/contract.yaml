@@ -20,7 +20,7 @@ public_api:
   writePlan: settings_changed if the file differs from the plan; timestamped backup; write temp then rename, retrying a locked file.
   diffLines: Changed lines with + and - prefixes.
   planHookInstall: Replace entries whose command ends in aylul-hook.exe with one exec-form entry per HOOK_EVENTS; keep all other hooks and settings.
-  hooksInstalled: Every HOOK_EVENTS event has an entry with exactly this executable.
+  hooksInstalled: Every HOOK_EVENTS event except PostToolUseFailure, which was added later, has an entry with exactly this executable.
 obligations:
   - rule: Hook installation retains executable/plan/parameter error precedence and writes the exact previous settings backup against the preview fingerprint.
     tested_by: hooks.install preserves executable, plan and parameter error precedence, hooks.install keeps the preview fingerprint and returns its exact settings backup
@@ -40,7 +40,9 @@ obligations:
     tested_by: a file changed after the preview is not overwritten, approving against a preview of a file that changed since is refused
   - rule: The person's own hooks survive; AYLUL's entry appears once per event after repeated installs.
     tested_by: "the person's own hooks and settings are kept; AYLUL's are replaced, not repeated"
-  - rule: Entries use exec form, async PostToolUse, 600 s PermissionRequest and 130 s PermissionDenied.
+  - rule: Hooks installed before PostToolUseFailure was added still count as installed.
+    tested_by: hooks installed before the failure event was added still count as installed
+  - rule: Entries use exec form, async PostToolUse and PostToolUseFailure, 600 s PermissionRequest and 130 s PermissionDenied.
     tested_by: every event gets one exec-form entry with its options
 gaps:
   - at: proposeRule

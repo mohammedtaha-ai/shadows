@@ -36,6 +36,143 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-343 · Usage by day and by assistant, with an estimated cost
+
+- Status: done. Design approved by Mohammed on 2026-12-30. F-211 (`docs/frontend/stages.md`) shows it.
+- Goal: `GET /api/aylul/usage` answers how much was used, when, and by which assistant.
+- Where: `crates/core-usage` (owner), `crates/shadows-http/src/aylul_usage.rs`. No migration: every figure is in `aylul_usage` already.
+- Request: `from`, `to` as today, and an optional `time_zone`, an IANA name, UTC when absent. An unknown name is refused as an invalid period is. `jiff` is in the workspace already.
+- Answer, in place of `by_provider` and `by_model`, which only the page of F-211 reads:
+  - `totals`.
+  - `days`: `{date, totals}` for every local day the period touches, in order, empty ones too. A day follows the zone's own midnights, also across a clock change.
+  - `agents`: `{agent_slug, totals, models: [{model, provider_slug, provider_name, label, totals}]}`, most tokens first, ties by key. A provider's name and label come from its latest row, as today.
+  - Every `totals`: `turns`, `turns_without_tokens` (all counters zero or missing), `tokens_in` (neither read from nor written to the cache), `cache_read`, `cache_write`, `tokens_out`, and `cost`.
+  - `cost`: null when no turn in the group has a price, else `{amount, currency, estimated, unpriced_turns}`. `estimated` is true once one amount in it is ours. A turn without tokens costs nothing and is not unpriced.
+- Pricing: a cost the provider reported and `trusted_cost` accepts wins. Otherwise a turn of the `anthropic` preset whose model is in the price list is estimated from its four counters. Any other turn is unpriced; never guess a price from a similar name. Strip only the `[1m]` mark before looking a model up.
+- The price list is one small table in `core-usage`, with the date it was read (2026-12-30) and its source, https://platform.claude.com/docs/en/about-claude/pricing. USD for a million tokens, as input / 5-minute cache write / cache read / output:
+  - `claude-fable-5-2` 8 / 10 / 0.20 / 40; `claude-fable-5-1` 10 / 12.50 / 0.25 / 50; `claude-fable-5` 10 / 12.50 / 1 / 50
+  - `claude-opus-5-6` and `claude-opus-5-5` 4 / 5 / 0.20 / 20; `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6` 5 / 6.25 / 0.50 / 25
+  - `claude-sonnet-5-6` and `claude-sonnet-5-5` 2 / 2.50 / 0.10 / 10; `claude-sonnet-5` 2 / 2.50 / 0.20 / 10; `claude-sonnet-4-6` 3 / 3.75 / 0.30 / 15
+  - `claude-haiku-4-5` 1 / 1.25 / 0.10 / 5; `claude-haiku-5-5` 0.10 / 0.125 / 0.01 / 0.50, only when all of the turn's input is at most 100,000 tokens. Over that its price depends on each request, which a turn's row does not hold, so the turn is unpriced.
+- Our engine writes the 5-minute cache (`crates/shadows-assistant/src/model.rs`), so that is the write price.
+- Tests: the approved example (one `claude-opus-5-6` group of 42 in, 178,547 read, 70,242 written and 2,775 out is about 0.4425 USD, estimated); a reported cost beside an estimated one; an unknown model; a turn without tokens; a turn just before and just after local midnight; empty days. Change the tests of `crates/shadows-core/tests/aylul_usage.rs` that assert the old shape.
+- The answer breaks its old shape: raise the API protocol to 5 (`crates/shadows-http/src/version.rs`) with its test, and update `api/openapi.json`. Leave `web/` alone: F-211 regenerates its client.
+- Update `crates/core-usage/contract.yaml` where its cost rule changes.
+
+### B-344 to B-346 · What the review of PR #93 left
+
+Three separate faults in `crates/core-runs`, found by reading PR #93 after its merge and approved by
+Mohammed on 2026-12-30. One builder takes them in this order, one commit each. No route, served type
+or migration changes. For each: `cargo test -p core-runs`,
+`cargo test -p shadows-core --test all runs_attempts::branches`, `cargo fmt --all --check`, and
+`cargo clippy -p core-runs -p shadows-core --all-targets -- -D warnings`.
+
+#### B-344 · An automatic merge stops at every sensitive file, however it is named
+
+- Status: done
+- Start at: `crates/core-runs/src/risk.rs`, `sensitive`. Only `check_automatic` calls it, so a person's own merge is never refused by it. Keep it so.
+- Fault: the path is made lower case before it is split, so `AuthController.php` is the one word `authcontroller` and passes. Dependency files of Python, Ruby, Gradle, Maven, Docker and Bun pass too.
+- Words: split the path **as it is written** at every character that is not a letter, and inside a run of letters before a capital that follows a small letter, and before the last capital of a run of capitals that a small letter follows (`APIAuth` is `API`, `Auth`; `OAuth2Service` is `O`, `Auth`, `Service`). Then compare whole words in lower case. A digit parts words. Use a plain function over `char`s; no `regex` dependency.
+- The words: those of today, and `authenticate`, `authorize`, `oauth`, `permission`, `secret`, `credential`, `credentials`, `password`, `passwords`, `deployment`. Not `token` (design tokens, tokenizers) and not `login`.
+- Files and folders, by a path part in lower case. Those of today, and:
+  - JavaScript: `npm-shrinkwrap.json`, `pnpm-workspace.yaml`, `bun.lock`, `bun.lockb`, `deno.json`, `deno.lock`, `.npmrc`
+  - Rust: `.cargo`, `rust-toolchain`, `rust-toolchain.toml`
+  - Python: `pyproject.toml`, `uv.lock`, `poetry.lock`, `pdm.lock`, `pipfile`, `pipfile.lock`, `setup.py`, `setup.cfg`, and a name that starts with `requirements` and ends with `.txt`
+  - Ruby: `gemfile`, `gemfile.lock`
+  - JVM: `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `gradle.properties`, `gradle.lockfile`, `libs.versions.toml`, `gradle-wrapper.properties`
+  - .NET and Apple: a name that ends with `.csproj`, `packages.lock.json`, `nuget.config`, `podfile`, `podfile.lock`, `package.swift`, `package.resolved`
+  - Containers and CI: `dockerfile`, a name that starts with `dockerfile.` or ends with `.dockerfile`, a name that starts with `compose.` or `docker-compose` and ends with `.yml` or `.yaml`, `.gitlab-ci.yml`
+- Test: more cases in `distinguishes_review_paths_from_ordinary_edits`. Stopped: `app/Http/Controllers/AuthController.php`, `src/PaymentService.ts`, `src/APIAuth.kt`, `src/OAuth2Service.java`, `lib/userPermissions.dart`, `backend/requirements-dev.txt`, `Dockerfile`, `docker-compose.prod.yml`, `Gemfile.lock`. Let through: `src/author.rs`, `src/AuthorCard.tsx`, `src/authoring/Page.tsx`, `src/tokens.css`, `docs/requirements.md`. Test cases by behaviour, not one for each name in the list.
+- Known and accepted: a name in small letters without a separator (`authcontroller.php`) still passes.
+- Done when the cases pass and `auto_merge_requires_evidence_and_respects_review_paths` still does.
+
+#### B-345 · A finished plan's folder goes when only rebuilt files are left in it
+
+- Status: done
+- Start at: `crates/core-runs/src/git.rs`, `build_file`, read by `remove_worktree`.
+- Fault, in two halves. Only `target` and `node_modules` count as rebuilt, so `dist/` or `test-results/` keeps the folder for ever: the folder of a `models_proxy` plan was kept by 239 such files. And the names a person's own file may have (`.env*`, `credentials`, `*.pem`, `*.db`, …) are looked for inside packages too, where they are the package's own.
+- The function sees only files Git ignores; a file Git does not know, or a change, still keeps the folder through `untouched()`. Compare names in lower case, in this order:
+  1. A path that is not UTF-8: keep the folder, as today.
+  2. A folder above the file is one of these: rebuilt, whatever the file is called. `node_modules`, `target`, `vendor`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.gradle`, `.dart_tool`, `.turbo`, `.parcel-cache`, `.pnpm-store`.
+  3. The file is one of these, anywhere: rebuilt. `.ds_store`, `thumbs.db`, `desktop.ini`, `.eslintcache`, `.stylelintcache`, `.phpunit.result.cache`, `.coverage`, and names that end with `.pyc` or `.tsbuildinfo`.
+  4. A folder above it is one of these: rebuilt, unless a part of the path has a personal name (the list of today, unchanged) or the path ends with `/`, which is a repository of its own. `dist`, `build`, `.next`, `.nuxt`, `.svelte-kit`, `coverage`, `test-results`, `playwright-report`, `.vite`, `.cache`.
+  5. Anything else: keep the folder.
+- Not in the lists, on purpose: `bin`, `obj`, `out`, `tmp`, `logs`, `storage`, `data`. People keep files of their own there.
+- Correct the comment above the function: it says what this rule now is, in two or three lines.
+- Checked on this machine on 2026-12-30 with these exact lists: `models_proxy` (31,201 ignored files) would be kept by none, down from 239; another real project (20,640) only by its `.env`.
+- Tests: a table in a new `mod tests` of `git.rs`. Rebuilt: `target/debug/x`, `web/node_modules/sdk/lib/credentials/a.js`, `node_modules/p/.env.example`, `.venv/lib/cacert.pem`, `frontend/dist/app.js`, `a/__pycache__/m.pyc`, `web/tsconfig.tsbuildinfo`. Kept: `.env`, `web/.env.local`, `data/app.sqlite3`, `dist/.env`, `build/server.key`, `build/other/`, `dist`, `notes/todo.txt`. In `crates/shadows-core/tests/runs_attempts/branches.rs`, add `frontend/dist` to the folders of `uncommitted_work_sends_the_plan_to_a_folder_of_its_own_and_stays` (and to its exclude file), and leave `hidden_untracked_files_force_isolation_and_ignored_evidence_survives_merge` as it is: its `.env` must still keep the folder.
+- Done when both pass.
+
+#### B-346 · A plan's folder somebody removed is forgotten, not reported as kept
+
+- Status: done
+- Start at: `crates/core-runs/src/finish.rs`, `end_place`, the arm `Some(top) if !Path::new(top).exists()`.
+- Fault: since PR #93 it answers `Err("Missing worktree")`. The page then says that files are kept in a folder that does not exist, Git keeps a stale worktree entry, and a branch merged on GitHub is not removed, because `kept` is set.
+- Fix: that arm is `own.prune_worktrees().await` again, as it was before. A prune that fails is reported as every other failure there is. Keep the rest of PR #93's change: the merged branch goes only when nothing was kept and its commits are held by `refs/shadows/merged/<id>`.
+- Test, in `branches.rs`: **close** the branch, do not merge it. A local merge calls `on_branch` first, which makes a missing folder again, so a test with `Merge` passes with the fault in place. Take task 3 to `Review` with a folder of its own (as `uncommitted_work_…` does: a draft in the project's folder), remove that folder with `std::fs::remove_dir_all`, then `act(3, BranchAct::Close)`. Expect `BranchState::Closed`, `kept_folder` of `None`, no line of `git worktree list --porcelain` with that folder, and the branch still there: closing never deletes it. See it fail before the fix.
+- Done when that test passes.
+
+### B-347 · What Claude says between two steps reaches the conversation
+
+- Status: done. Found and approved by Mohammed on 2026-12-31.
+- Fault: he asked a working designer what it was doing. Claude answered seven seconds later, and Shadows showed and kept nothing. The models of today send some of their words between two tool calls as a thought (`agent_thought_chunk`), and `Mapping::forward` in `crates/shadows-agent/src/acp/mapping.rs` drops that kind in its last arm.
+- Checked on 2026-12-31 through our own adapter, on the account: Opus 5.6 and Sonnet 5.6 send whole sentences meant for the person this way, with a `message_id`, in deltas, ended by an empty line. Haiku 5.5, Haiku 4.5 and Opus 4.6 sent none. Reasoning itself comes empty, and the adapter sends no chunk for it. Another company's model on Claude Code (MiniMax) sends its **whole reasoning** as thoughts: that must never be shown.
+- Build:
+  1. `crates/shadows-agent/src/events.rs`: a new `HarnessEvent::Note { message_id: Option<String>, text: String }`, next to `Chunk`. Its comment says what it is: words the harness sent as a thought, which are the agent's to the person only on Claude's own models.
+  2. `mapping.rs`: `SessionUpdate::AgentThoughtChunk` with text becomes `Note`, as `AgentMessageChunk` becomes `Chunk`. Other content is dropped.
+  3. `crates/core-harness/src/route.rs`, beside `without_auto_notice` and in its shape: `notes_as_words(claude: bool, next)`. A `Note` becomes a `Chunk` with the same id and text when `claude` is true, and is dropped when it is not. Every other event passes. So nothing past the session ever sees a `Note`.
+  4. `crates/core-harness/src/live.rs`, where `without_auto_notice` is put on: `claude` is `context.harness == policy::CLAUDE_CODE && aylul_usage.is_none()`, a Claude Code session on the account its CLI is signed in to. Work it out there, before `aylul_usage` moves into `OpenSession`.
+  5. Matches that must be whole (`Collector::push` in `crates/core-turns/src/entries.rs`) list `Note` with the events that write nothing.
+- So a note is an ordinary message of the agent: it streams, is kept in its place between the tools, and is there after a reload. No new entry kind, route, served type, migration or web change.
+- Not in this task: a provider's session, even one that runs a Claude model; Codex; AYLUL's own engine; words lost before this change.
+- Tests:
+  - `crates/shadows-agent/src/acp_tests.rs`, with its `mapped` helper: a thought chunk with text and a `messageId` gives a `Note` with both.
+  - `route.rs`, in a `mod tests`: on the account a `Note` comes out as a `Chunk` with its id; on a provider nothing comes out, and a `Chunk` passes in both.
+  - `crates/core-turns/tests/entries.rs`: words, a tool, words of another message, a tool: two messages, each before its tool. Only when no test there says it already.
+  - No `fake-acp` scenario: the live look is done by hand after the build.
+- Run: `cargo test -p shadows-agent`, `cargo test -p core-harness`, `cargo test -p core-turns`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --features fake-acp/test-support -- -D warnings`.
+- Correct `crates/shadows-agent/contract.yaml` or `crates/core-harness/contract.yaml` only where a line there becomes wrong.
+- Done when these pass.
+
+### B-348 · What a designer is told is true, short and useful
+
+- Status: done. Found by a designer in the rasid project, checked and approved by Mohammed on 2026-12-31. For the backend fixer.
+- Four faults, each its own fix. Nothing here changes a route, a served type, a table or the web.
+
+**1. "No identity yet: propose directions", while an accepted decision fixes the style**
+
+- Cause: `StageRules::designer_line` in `crates/core-design/src/stage.rs` looks only at the identity. In rasid, decision D7 (accepted) already fixed the colours and the font, and the designer was asked to propose others.
+- Fix: when there is no identity and there are accepted decisions, the line says: `No identity yet. Accepted decisions: D1 <title>; D7 <title>. If one of them fixes the style, read it with decision_list and record it with identity_put; if none does, propose directions with identity_put, one version each, and the person picks one.` With no accepted decision the line stays as it is today. The code does not guess which decision is about style.
+- `Decisions` in `analysis.rs` keeps the id and title of each accepted decision (the latest accepted version of an id) in place of the bare id, and `Analysis` carries them in a field that is not served (`#[serde(skip)]`). At most the 20 latest are named.
+
+**2. The opening message carries finished tasks in full, each several times**
+
+- Cause: `screens_brief` in `crates/core-turns/src/design_brief.rs` writes title, goal and acceptance of every bound task under every Screen. A task finished in version 2 of a plan is bound in version 1 too, so it comes twice. In rasid 27,000 of 29,000 characters were tasks, 7,500 of them distinct, and all of them were finished.
+- Fix, in `screens_brief` only; `Evidence::matches` stays, because saved mockups keep its evidence:
+  - A finished task (`TaskEvidence.completed`) is `{"title", "done": true}`, without goal and acceptance.
+  - Under one Screen, two tasks that come out equal are written once.
+  - An unfinished task is written in full under the first Screen that has it. Under a later Screen it is `{"title", "same_as": "<id of that first Screen>"}`.
+- The tool that calls `mockup_targets_for` gives the same list. If its description says what a task holds, correct it.
+
+**3. "7 screens (0 approved)" after the person approved five designs**
+
+- Cause: `Analysis::summary` counts approvals of the Screen's description. An approved mockup is counted nowhere in that line.
+- Fix: the part for screens reads `7 screens (0 descriptions approved, 5 designs approved)`. The number of designs is the live Screens that are in `drawn`, which `analysis_in` already loads. Keep it in a field that is not served. The other areas keep their wording, and `AreaReadiness.approved` keeps its meaning.
+
+**4. Warnings about files the preview never loads**
+
+- Cause: `Bundle::check` in `crates/core-design/src/mockup_bundle.rs` runs `check_page` and `check_css` on `source/` too. Those files are for the builders to read, and the preview never loads them, so `@import "tailwindcss"` there warns on every save.
+- Fix: that loop skips paths that start with `source/`. The size and image checks before it still cover them.
+
+- Tests, each seen failing first:
+  - `crates/core-design/tests/mockup_preview.rs`: a page with a `source/index.css` that imports `tailwindcss` gives no warning, and the same import in `css/main.css` still does.
+  - `core-design`, in a `mod tests` beside the code: the designer's line with an accepted decision and no identity names it; without one it keeps today's words; an approved design is counted in the screens part.
+  - `crates/core-turns/src/design_brief.rs`: move the choice of what is written for a task into a small pure function and test it there: a finished task twice gives one short entry, and an unfinished task under two Screens is full once.
+  - No test compares a whole prompt text, and there is no `fake-acp` scenario.
+- Run: `cargo test -p core-design`, `cargo test -p core-turns`, `cargo test -p shadows --test all design_sessions::`, the same for `design_routes::` and `openapi::`, `cargo fmt --all --check`, and `cargo clippy --workspace --all-targets --features fake-acp/test-support -- -D warnings`. `api/openapi.json` must not change.
+- Correct a contract or spec line only where it becomes wrong.
+- Done when these pass.
+
 ### B-330 through B-337 · Wake the Planner less, and continue after a usage limit (L1)
 
 [Approved plan](plans/2026-12-23-l1-wake-the-planner-less.md) (Mohammed, 2026-12-23). Each task's section there is its
