@@ -4,6 +4,25 @@ use url::{Host, Url};
 /// The desktop's own pages and pipes, which Windows serves under these names.
 const OWN: [&str; 3] = ["tauri.localhost", "ipc.localhost", "asset.localhost"];
 
+/// Whether an address is this machine's.
+pub fn here(url: &Url) -> bool {
+    match url.host() {
+        None => false,
+        Some(Host::Domain(name)) => {
+            let name = name.trim_end_matches('.');
+            name == "localhost" || name.ends_with(".localhost")
+        }
+        Some(Host::Ipv4(ip)) => ip.is_loopback() || ip.is_unspecified(),
+        Some(Host::Ipv6(ip)) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip
+                    .to_ipv4_mapped()
+                    .is_some_and(|ip| ip.is_loopback() || ip.is_unspecified())
+        }
+    }
+}
+
 /// A page is on the web or on this machine, and is never Shadows itself: neither its window nor
 /// `core`, the daemon that would take a request from its own origin as the person's.
 pub fn allowed(url: &Url, core: Option<&str>) -> bool {
@@ -13,26 +32,17 @@ pub fn allowed(url: &Url, core: Option<&str>) -> bool {
         "http" | "https" => {}
         _ => return false,
     }
-    let Some(host) = url.host() else { return false };
-    let name = url.host_str().unwrap_or_default().trim_end_matches('.');
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let name = host.trim_end_matches('.');
     if OWN.contains(&name) {
         return false;
     }
-    let here = match host {
-        Host::Domain(_) => name == "localhost" || name.ends_with(".localhost"),
-        Host::Ipv4(ip) => ip.is_loopback() || ip.is_unspecified(),
-        Host::Ipv6(ip) => {
-            ip.is_loopback()
-                || ip.is_unspecified()
-                || ip
-                    .to_ipv4_mapped()
-                    .is_some_and(|ip| ip.is_loopback() || ip.is_unspecified())
-        }
-    };
     let core_port = core
         .and_then(|origin| Url::parse(origin).ok())
         .and_then(|origin| origin.port_or_known_default());
-    !(here && core_port.is_some() && url.port_or_known_default() == core_port)
+    !(here(url) && core_port.is_some() && url.port_or_known_default() == core_port)
 }
 
 /// An address the person or a page asked for: the web or this machine only.

@@ -1,10 +1,11 @@
 //! One job: the marks a person draws on a page. `marks.js` draws them beside the page; this
 //! reads them, keeps them over a reload, and tells the main page.
-use super::{view, Browser, Picture};
+use super::{source, view, Browser, Picture};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use tauri::{AppHandle, Emitter, Webview};
+use url::Url;
 
 const LAYER: &str = include_str!("marks.js");
 const MOST: usize = 40;
@@ -54,7 +55,17 @@ pub struct Mark {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Component {
     names: Vec<String>,
+    /// Where the element is written, and where the component that wrote it is used.
     source: String,
+    #[serde(default)]
+    used: String,
+}
+
+/// What `component.js` answers.
+#[derive(Debug, Deserialize)]
+struct Said {
+    names: Vec<String>,
+    places: Vec<source::Place>,
 }
 
 fn cut(text: &mut String, most: usize) {
@@ -334,6 +345,23 @@ impl Browser {
         on
     }
 
+    async fn component(&self, tab: u32, said: Said) -> Component {
+        let mut names = said.names;
+        names.truncate(4);
+        names.iter_mut().for_each(|name| cut(name, 80));
+        let (mut source, mut used) = match Url::parse(&self.named(tab).0) {
+            Ok(page) => source::places(said.places, &page, self.core().as_deref()).await,
+            Err(_) => Default::default(),
+        };
+        cut(&mut source, 200);
+        cut(&mut used, 200);
+        Component {
+            names,
+            source,
+            used,
+        }
+    }
+
     async fn name_components(&self, tab: u32, webview: &Webview, marks: &mut [Mark]) {
         for mark in marks {
             let known = {
@@ -350,14 +378,11 @@ impl Browser {
                         json(&mark.selector)
                     );
                     let said = Self::ask(webview, &script).await;
-                    let found = said
-                        .and_then(|said| serde_json::from_value::<Component>(said).ok())
-                        .map(|mut found| {
-                            found.names.truncate(4);
-                            found.names.iter_mut().for_each(|name| cut(name, 80));
-                            cut(&mut found.source, 200);
-                            found
-                        });
+                    let said = said.and_then(|said| serde_json::from_value::<Said>(said).ok());
+                    let found = match said {
+                        Some(said) => Some(self.component(tab, said).await),
+                        None => None,
+                    };
                     let mut all = self.drawn.lock().unwrap();
                     let drawn = all.entry(tab).or_default();
                     drawn.components.insert(mark.id, found.clone());
