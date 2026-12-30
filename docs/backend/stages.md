@@ -136,7 +136,7 @@ or migration changes. For each: `cargo test -p core-runs`,
 
 ### B-348 · What a designer is told is true, short and useful
 
-- Status: todo. Found by a designer in the rasid project, checked and approved by Mohammed on 2026-12-31. For the backend fixer.
+- Status: done. Found by a designer in the rasid project, checked and approved by Mohammed on 2026-12-31. For the backend fixer.
 - Four faults, each its own fix. Nothing here changes a route, a served type, a table or the web.
 
 **1. "No identity yet: propose directions", while an accepted decision fixes the style**

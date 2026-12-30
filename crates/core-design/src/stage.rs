@@ -129,6 +129,20 @@ impl StageRules {
     pub(crate) fn designer_line(analysis: &Analysis) -> String {
         let identity = match &analysis.identity.current {
             Some(current) => current.text(),
+            None if !analysis.accepted.is_empty() => {
+                let skipped = analysis.accepted.len().saturating_sub(20);
+                let named: Vec<_> = analysis.accepted[skipped..]
+                    .iter()
+                    .map(|(id, title)| format!("{id} {title}"))
+                    .collect();
+                format!(
+                    "No identity yet. Accepted decisions: {}. If one of them fixes the style, \
+                     read it with decision_list and record it with identity_put; if none does, \
+                     propose directions with identity_put, one version each, and the person \
+                     picks one.",
+                    named.join("; ")
+                )
+            }
             None => "No identity yet: propose directions with identity_put, one version each, \
                      and the person picks one."
                 .into(),

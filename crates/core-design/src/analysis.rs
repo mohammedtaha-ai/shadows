@@ -79,6 +79,12 @@ pub struct Analysis {
     /// The live tables, screens, flows and technologies.
     pub elements: Vec<DesignElement>,
     pub identity: IdentityView,
+    /// The id and title of each accepted decision, in the order of the ids.
+    #[serde(skip)]
+    pub(crate) accepted: Vec<(String, String)>,
+    /// How many live Screens have an approved mockup.
+    #[serde(skip)]
+    pub(crate) designed: usize,
 }
 
 impl Design {
@@ -170,6 +176,8 @@ impl Design {
             areas,
             pending,
             relations: review.relations(),
+            designed: review.designed(&drawn),
+            accepted: decisions.accepted,
             elements,
             identity,
         })
@@ -283,36 +291,35 @@ fn map_area(stage: &StageView) -> AreaReadiness {
 }
 
 struct Decisions {
-    accepted: usize,
+    /// The id and title of each accepted decision, in the order of the ids.
+    accepted: Vec<(String, String)>,
     waiting: Vec<crate::DecisionRecord>,
 }
 
 impl Decisions {
     /// Records come by id then version, so an id's last record is its latest.
     fn of(records: Vec<crate::DecisionRecord>) -> Self {
-        let mut accepted = BTreeSet::new();
+        let mut accepted: Vec<(String, String)> = Vec::new();
         let mut waiting: Vec<crate::DecisionRecord> = Vec::new();
         for record in records {
             waiting.retain(|other| other.id != record.id);
             match record.state {
                 DecisionState::Accepted => {
-                    accepted.insert(record.id);
+                    accepted.retain(|(id, _)| *id != record.id);
+                    accepted.push((record.id, record.title));
                 }
                 DecisionState::Proposed if record.withdrawn_at.is_none() => waiting.push(record),
                 _ => {}
             }
         }
-        Self {
-            accepted: accepted.len(),
-            waiting,
-        }
+        Self { accepted, waiting }
     }
 
     fn area(&self) -> AreaReadiness {
         area(
             AnalysisArea::Decisions,
-            self.accepted + self.waiting.len(),
-            self.accepted,
+            self.accepted.len() + self.waiting.len(),
+            self.accepted.len(),
             vec![],
             vec![],
         )
@@ -452,6 +459,13 @@ impl Review<'_> {
         self.area(AnalysisArea::Flows, &found, missing, conflicts)
     }
 
+    fn designed(&self, drawn: &BTreeSet<String>) -> usize {
+        self.of(|c| matches!(c, ElementContent::Screen(_)))
+            .iter()
+            .filter(|e| drawn.contains(&e.id))
+            .count()
+    }
+
     fn screens(&self, drawn: &BTreeSet<String>) -> AreaReadiness {
         let found = self.of(|c| matches!(c, ElementContent::Screen(_)));
         let mut missing = Vec::new();
@@ -584,7 +598,15 @@ impl Analysis {
                 .find(|a| a.area == wanted && a.written > 0)
             {
                 let name = if a.written == 1 { one } else { many };
-                parts.push(format!("{} {name} ({} approved)", a.written, a.approved));
+                let approved = if wanted == AnalysisArea::Screens {
+                    format!(
+                        "{} descriptions approved, {} designs approved",
+                        a.approved, self.designed
+                    )
+                } else {
+                    format!("{} approved", a.approved)
+                };
+                parts.push(format!("{} {name} ({approved})", a.written));
             }
         }
         if parts.is_empty() {
@@ -608,5 +630,121 @@ impl Analysis {
             out.push_str(&format!("; and {} more", all.len() - max));
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DecisionRecord, ScreenContent, stage::StageRules};
+
+    fn project() -> ProjectId {
+        serde_json::from_value("p".into()).unwrap()
+    }
+
+    fn accepted(id: &str, version: i64, title: &str) -> DecisionRecord {
+        DecisionRecord {
+            id: id.into(),
+            version,
+            project_id: project(),
+            title: title.into(),
+            decision: String::new(),
+            rationale: String::new(),
+            source: String::new(),
+            state: DecisionState::Accepted,
+            approved_by: None,
+            created_at: String::new(),
+            thread_id: None,
+            grant_id: None,
+            connection_id: None,
+            entry_ordinal: None,
+            withdrawn_at: None,
+        }
+    }
+
+    fn screen(id: &str) -> DesignElement {
+        DesignElement {
+            id: id.into(),
+            revision: 1,
+            project_id: project(),
+            part_id: None,
+            outcomes: vec![],
+            content: ElementContent::Screen(ScreenContent {
+                name: id.into(),
+                purpose: String::new(),
+                route: None,
+                leads_to: vec![],
+            }),
+            deleted: false,
+            written_by: String::new(),
+            created_at: String::new(),
+            approved_at: None,
+        }
+    }
+
+    fn analysis(
+        records: Vec<DecisionRecord>,
+        elements: Vec<DesignElement>,
+        drawn: &[&str],
+    ) -> Analysis {
+        let drawn = drawn.iter().map(|id| id.to_string()).collect();
+        let decisions = Decisions::of(records);
+        let review = Review {
+            elements: &elements,
+        };
+        Analysis {
+            stage: Stage::Idea,
+            areas: vec![review.screens(&drawn), decisions.area()],
+            open: 0,
+            pending: vec![],
+            relations: vec![],
+            designed: review.designed(&drawn),
+            accepted: decisions.accepted,
+            elements,
+            identity: IdentityView {
+                current: None,
+                versions: vec![],
+            },
+        }
+    }
+
+    #[test]
+    fn without_an_identity_the_designer_hears_the_accepted_decisions() {
+        let records = vec![
+            accepted("D1", 1, "Phone first"),
+            accepted("D7", 1, "Blue"),
+            accepted("D7", 2, "Green and Cairo"),
+        ];
+        let line = StageRules::designer_line(&analysis(records, vec![], &[]));
+        assert!(
+            line.contains("D1 Phone first; D7 Green and Cairo."),
+            "{line}"
+        );
+        assert!(line.contains("record it with identity_put"), "{line}");
+
+        let line = StageRules::designer_line(&analysis(vec![], vec![], &[]));
+        assert!(
+            line.contains("No identity yet: propose directions"),
+            "{line}"
+        );
+
+        let many = (1..=25).map(|n| accepted(&format!("D{n}"), 1, "x"));
+        let line = StageRules::designer_line(&analysis(many.collect(), vec![], &[]));
+        assert!(
+            !line.contains("D5 x") && line.contains(": D6 x; D7 x"),
+            "{line}"
+        );
+        assert!(line.contains("; D25 x."), "{line}");
+    }
+
+    #[test]
+    fn an_approved_design_is_counted_apart_from_the_description() {
+        // E9 has a design, but it is no longer a live Screen.
+        let live = ["E1", "E2", "E3"].map(screen).to_vec();
+        let written = analysis(vec![], live, &["E1", "E2", "E9"]);
+        assert_eq!(
+            written.summary(),
+            "3 screens (0 descriptions approved, 2 designs approved)"
+        );
     }
 }
