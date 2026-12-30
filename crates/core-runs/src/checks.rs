@@ -437,6 +437,7 @@ impl Runs {
                 head: None,
                 output: format!("Shadows could not run this check: {error}"),
                 truncated: false,
+                clean_tree: false,
                 foreign_leftovers: false,
             };
             store
@@ -632,6 +633,7 @@ impl Runs {
             head: git.head().await,
             output: verdict.lines(),
             truncated: false,
+            clean_tree: false,
             foreign_leftovers: false,
         };
         self.inner
@@ -671,6 +673,7 @@ impl Runs {
                 .cloned()
                 .collect();
             let before = git.head().await;
+            let clean = dirty.is_empty() && git.untouched().await.unwrap_or(false);
             let live = match batch {
                 Some(batch) => {
                     self.inner
@@ -698,6 +701,7 @@ impl Runs {
                     head: before,
                     output,
                     truncated: false,
+                    clean_tree: false,
                     foreign_leftovers: foreign,
                 });
             }
@@ -757,6 +761,12 @@ impl Runs {
                     result.output.push_str(&cause);
                 }
             }
+            result.clean_tree = clean
+                && result.outcome == CheckOutcome::Passed
+                && before.is_some()
+                && before == result.head
+                && after.is_empty()
+                && git.untouched().await.unwrap_or(false);
             return Ok(result);
         }
         unreachable!("the final repetition returns a result")
@@ -821,6 +831,7 @@ impl Runs {
             head: None,
             output: String::new(),
             truncated: false,
+            clean_tree: false,
             foreign_leftovers: false,
         };
         let folder = root.join(check.folder.as_deref().unwrap_or("."));
@@ -941,6 +952,14 @@ impl Runs {
             result
                 .output
                 .push_str("\ncheck output could not be fully read");
+        }
+        if result.outcome == CheckOutcome::Passed
+            && crate::no_test::Runner::ran_nothing(&check.run, &result.output, result.truncated)
+        {
+            result.outcome = CheckOutcome::Inconclusive;
+            result
+                .output
+                .push_str("\nNo tests ran: a successful exit alone is not verification.");
         }
         result
     }

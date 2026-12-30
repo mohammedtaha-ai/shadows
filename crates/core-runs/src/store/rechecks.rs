@@ -556,7 +556,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_recheck_results SET outcome=?,exit_code=?,head=?,output=?,
-                truncated=?,foreign_leftovers=?,finished_at=?
+                truncated=?,foreign_leftovers=?,clean_tree=?,finished_at=?
                 WHERE recheck_id=? AND attempt_id=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -565,6 +565,7 @@ impl RunsStore {
                     .bind(result.output)
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
+                    .bind(result.clean_tree)
                     .bind(Storage::now())
                     .bind(batch)
                     .bind(attempt.as_str())

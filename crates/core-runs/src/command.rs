@@ -7,7 +7,7 @@ use shadows_process::{ProcessSpec, spawn};
 use tokio::io::AsyncReadExt;
 
 /// The most of a program's output that is kept.
-const OUTPUT_MAX: u64 = 64 * 1024 * 1024;
+pub(crate) const OUTPUT_MAX: u64 = 64 * 1024 * 1024;
 
 /// Runs `program args` in `cwd` with exactly `env`: its stdout, or its stderr as the error.
 /// It reads the end of its input, so one that asks the person something fails at once.
