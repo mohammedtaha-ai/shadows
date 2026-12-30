@@ -23,7 +23,7 @@ export interface PageMark {
   /** Whether its element is in the page now, where, and whether that is on screen. */
   found:boolean;seen:boolean
   area:{x:number;y:number;width:number;height:number}|null
-  component:{names:string[];source:string}|null
+  component:{names:string[];source:string;used:string}|null
 }
 export interface PageMarked {
   tab:number;url:string;title:string;on:boolean;marks:PageMark[]

@@ -35,7 +35,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ### F-216 · The agent hears a mark's source line and where the component is used
 
-- Status: todo. After F-215, by the same builder.
+- Status: done. After F-215, by the same builder.
 - Plan: [page marks](plans/2026-12-30-page-marks.md#f-216--the-agent-hears-the-line-and-the-place-of-use)
 - Start at: `web/src/desktop/browser.ts`, `web/src/app/page-marks/describe.ts`
 - Needs: N-26 (`docs/aylul/native/stages.md`)

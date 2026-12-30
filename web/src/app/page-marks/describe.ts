@@ -29,6 +29,12 @@ export function describePages(pages: readonly MarkedPage[]): string {
   }).join('\n\n')
 }
 
+/** Where the element is written, and where its component is used. */
+function places({ source, used }: NonNullable<PageMark['component']>): string {
+  if (!source) return ''
+  return ` (${plain(source)}${used ? `, used at ${plain(used)}` : ''})`
+}
+
 function describe(mark: PageMark): string {
   const { area, component } = mark
   const what = `${DRAWN[mark.kind]}\`${plain(mark.selector)}\``
@@ -37,7 +43,7 @@ function describe(mark: PageMark): string {
     mark.role && mark.role !== mark.tag ? plain(mark.role) : '',
     mark.name && `named ${quoted(mark.name)}`,
     mark.words && mark.words !== mark.name && `reads ${quoted(mark.words)}`,
-    component && `component ${plain(component.names.join(' in '))}${component.source ? ` (${plain(component.source)})` : ''}`,
+    component && `component ${plain(component.names.join(' in '))}${places(component)}`,
     area === null ? 'no longer in the page' : `${mark.kind === 'text' ? '' : `${Math.round(area.width)} × ${Math.round(area.height)} px `}at ${Math.round(area.x)}, ${Math.round(area.y)}`,
     area !== null && !mark.seen && 'scrolled out of the picture',
   ]

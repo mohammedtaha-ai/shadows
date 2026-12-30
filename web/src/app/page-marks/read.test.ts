@@ -6,11 +6,11 @@ import { pagePictures, readMarked } from './read'
 const mark: PageMark = {
   id: 3, kind: 'element', comment: 'make this bigger', selector: '#send', tag: 'button', role: 'button', name: 'Send · "now"',
   words: 'Send · money', found: true, seen: true, area: { x: 10, y: 20, width: 90, height: 30 },
-  component: { names: ['SendButton', 'Card'], source: 'src/send.tsx' },
+  component: { names: ['SendButton', 'Card'], source: 'src/send.tsx', used: '' },
 }
 const pages = [
   { url: 'http://localhost:5173/', title: 'Bank · "home"', marks: [mark, { ...mark, id: 4, kind: 'pencil' as const, comment: '', area: null, component: null }] },
-  { url: 'http://localhost:5173/login', title: '', marks: [{ ...mark, id: 7, role: 'navigation', tag: 'div', name: '', words: '', seen: false }] },
+  { url: 'http://localhost:5173/login', title: '', marks: [{ ...mark, component: { ...mark.component!, used: 'src/routes/SignIn.tsx:23:5' }, id: 7, role: 'navigation', tag: 'div', name: '', words: '', seen: false }] },
 ]
 
 it('reads back the words and the pages it was written from', () => {
@@ -22,7 +22,7 @@ it('reads back the words and the pages it was written from', () => {
     { id: 4, kind: 'pencil', comment: '', component: '' },
   ])
   expect(read.pages[1]!.marks).toMatchObject([{ id: 7, role: 'navigation', name: '', words: '' }])
-  expect(read.pages[1]!.marks[0]!.facts).toBe('`#send` · navigation · component SendButton in Card (src/send.tsx) · 90 × 30 px at 10, 20 · scrolled out of the picture')
+  expect(read.pages[1]!.marks[0]!.facts).toBe('`#send` · navigation · component SendButton in Card (src/send.tsx, used at src/routes/SignIn.tsx:23:5) · 90 × 30 px at 10, 20 · scrolled out of the picture')
 })
 
 it('reads marks alone, and nothing from any other message', () => {
