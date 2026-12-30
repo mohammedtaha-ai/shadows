@@ -129,13 +129,8 @@ pub fn setup(
             quit_and_stop: stop.clone(),
         },
     );
-    // Neutral application icon, not substitute character artwork.
-    let mut pixels = vec![0u8; 16 * 16 * 4];
-    for p in pixels.as_chunks_mut::<4>().0 {
-        p.copy_from_slice(&[168, 116, 225, 255]);
-    }
     tauri::tray::TrayIconBuilder::with_id("shadows")
-        .icon(tauri::image::Image::new_owned(pixels, 16, 16))
+        .icon(tauri::include_image!("icons/32x32.png"))
         .tooltip("Shadows")
         .menu(&menu)
         .show_menu_on_left_click(false)
