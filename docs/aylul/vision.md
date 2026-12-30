@@ -30,6 +30,13 @@ email and music. It must keep working when one agent's subscription runs out.
   the planner adjusts or escalates to Mohammed; when he is away, AYLUL relays
   the question and his answer.
 
+### Using the computer (2026-12-31)
+
+AYLUL does things on the person's computer when asked: opens an app, plays a song, fills a form.
+In Auto she does ordinary steps without asking, and stops for what sends, pays, deletes or goes
+beyond the request. The part that sees the screen and moves the mouse is not built into the app:
+it is a plugin, installed, updated and removed on its own, and the first of others.
+
 The sections below are the original long-form vision. Where they name Hermes,
 a cloud brain, or a separate NYLRA backend, the direction above replaces them.
 
