@@ -18,6 +18,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 /// How long a check's claim on the project's changes outlives the check: longer than
 /// the project watcher's pause before it reports a batch.
 pub(crate) const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+/// The longest a check waits for a question to its executor to begin.
+const QUESTIONS_BEGIN: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub(crate) const OUTPUT_LIMIT: usize = 65_536;
 
@@ -471,6 +473,19 @@ impl Runs {
         Ok(())
     }
 
+    /// Lets a question that waits for the attempt's executor begin before a check does: its turn
+    /// would overlap the check, which then runs again from the start. The wait is short, since a
+    /// question nobody can deliver must not hold the checks.
+    async fn let_questions_begin(&self, attempt: &Attempt) -> Result<(), RunsError> {
+        let until = tokio::time::Instant::now() + QUESTIONS_BEGIN;
+        while tokio::time::Instant::now() < until
+            && (self.inner.store.next_message(&attempt.thread_id).await?).is_some()
+        {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        Ok(())
+    }
+
     /// The task, when it is known, of an executor whose turn runs in the folder now.
     pub(crate) async fn executor_busy(
         &self,
@@ -664,6 +679,9 @@ impl Runs {
             .collect::<Result<Vec<_>, _>>()?;
         let own = Scope::new(&self.inner.store.writes(&attempt.id).await?)
             .map_err(RunsError::BadScope)?;
+        if batch.is_none() {
+            self.let_questions_begin(attempt).await?;
+        }
         for repetition in 0..3 {
             self.wait_for_quiet(attempt, site).await?;
             let dirty = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;

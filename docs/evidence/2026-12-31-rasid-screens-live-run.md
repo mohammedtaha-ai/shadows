@@ -103,6 +103,13 @@ background command is not shown yet.
     Seen. The live half may take 20 s and 30 asks. The index alone answered in under 0.1 s.
     Idea for 16 to 18, in this order: make both tools read the plan's folder, answer from the index at
     once and ask the server only for uses, then measure again whether executors use them.
+19. [Checks] **A question that waited for the executor made a finished check run again.** Proven. The
+    Planner asked T8's executor a question while it worked. The executor's turn ended at 20:07:07, its
+    check began, and the question's turn ran from 20:07:11 to 20:07:23. It changed nothing, but a turn
+    that overlaps a check voids it, so the whole check ran again from 20:10:54 to 20:14:19. The Planner
+    saw the new start time and could not say why.
+    Fixed in code, not built or tested yet: a waiting question begins before the check does. Its test
+    is still to be written. Not done: telling the Planner why a check starts again.
 
 ## What worked
 
