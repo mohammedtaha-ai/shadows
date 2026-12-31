@@ -24,8 +24,11 @@ Into `computer/`:
 The crates keep their names, so a fix from Wingmode still applies as a patch. Write `NOTICE`: based on
 Wingmode, its address, the commit, its two licences, the fonts and their licence, and what we changed.
 
-Done when: `cargo test --workspace --locked` passes. The lockfile only loses entries; no version in
-it changes.
+The copied lockfile still names what was left out, so `--locked` fails at first. Run
+`cargo metadata --offline --format-version 1` once without it, then compare the two files: entries
+are only removed, none is new, and no version changes.
+
+Done when: that holds, and `cargo test --workspace --locked` passes.
 
 ## 2. The program
 
@@ -36,7 +39,7 @@ it changes.
 - Logs go to standard error only: standard output is the protocol.
 - **Left out for now:** the `fly` tool. Remove it from `tools()`, `ask()`, `INSTRUCTIONS` and `Ask`
   in `wingmode-mcp/src/server.rs`, and from the deck. The loop in `wingmode-agent` stays, unused,
-  for step 8.
+  for the fast pilot (task 4).
 - **Left out:** `setup.rs` of `wingmode-mcp`, which explains how to add Wingmode to other programs.
 - Not on Windows: it says that it runs on Windows only, and ends with a failure.
 
@@ -82,8 +85,7 @@ In the repository's README, the plugin's State becomes "in development", with ho
 Run once, from `computer/`: the four commands of the Windows check. Say what ran, what failed, how
 many tests passed, the program's size, and which copied tests were removed and why.
 
-## Then, with Mohammed
+## Not in this step
 
-Not the builder's. In AYLUL: turn `wingmode` off for the agent, add a tool server named `computer`
-with the built program and `serve`, set its `act` to Allow. Ask her to open Chrome and play a video,
-then to send a message to himself. The first must run after one question, the second must stop.
+Nobody gives this program to AYLUL yet, and nobody runs `act` on a real desktop with it: it still types
+into whatever window is in front, and Stop does not reach it. Both are task 2, before the first use.

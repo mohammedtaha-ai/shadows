@@ -17,9 +17,8 @@ does not repeat them.
 
 | Order | Goal | State | Where |
 |---|---|---|---|
-| 1 | Shadows Computer: AYLUL uses the computer, fast, with the character as its face; in `shadows-plugins` | taken by Mohammed; step 1 is ready to build | [step 1](docs/aylul/plans/2026-12-31-shadows-computer-step-1.md), then [tasks 6 to 9](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
-| 2 | Auto stops asking about ordinary steps | free to take | [tasks 1 to 4](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
-| 3 | Shadows plugins: added to the app without rebuilding it | free to take, after step 1 | [tasks 10 to 12](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
+| 1 | Shadows Computer: AYLUL uses the computer, fast, with the character as its face; in `shadows-plugins` | taken by Mohammed; step 1 is ready to build | [step 1](docs/aylul/plans/2026-12-31-shadows-computer-step-1.md), then [tasks 2 to 7](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
+| 2 | Auto stops asking about ordinary steps, and a chosen "Ask" is kept | free to take | [tasks 8 to 12](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
 
 "Free to take" means a person can pick it up. An agent starts one only when a person gives it
 that task. Whoever takes a goal writes their name and branch in its State here, so two people
@@ -29,7 +28,9 @@ do not build the same thing.
 
 | What | Where |
 |---|---|
-| Computer control types into whatever window is in front when the person changed windows | task 6 of goal 1 |
+| Computer control types into whatever window is in front when the person changed windows | task 2 of goal 1 |
+| Stop ends AYLUL's wait, but a tool that is running goes on | task 2 of goal 1 |
+| "Ask" chosen for an agent's tool is not saved | task 8 of goal 2 |
 | Auto asks before every click and wait, because the tool as a whole calls itself destructive | goal 2 above |
 | Waking the Planner less, and going on after a usage limit (B-330 to B-337) | [backend stages](docs/backend/stages.md) |
 | Their screens (F-207 to F-210), which wait for the backend | [frontend stages](docs/frontend/stages.md) |

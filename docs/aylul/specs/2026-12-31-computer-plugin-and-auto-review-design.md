@@ -28,12 +28,19 @@ apart from the app, added without rebuilding it.
 
 ## Part 1: Auto reviews instead of asking
 
-1. The person's own tool rules come first, as now. Allow, ask and deny are never overruled.
+1. The person's own tool rules come first and are never overruled. Today *ask* is not kept: Core drops it
+   when it saves (`core-extensions/src/store/mod.rs`, and the table takes only allow and deny), so a
+   chosen *ask* is the same as no choice. There are four choices from now on: **Default** (the mode
+   and the reviewer decide), **Allow**, **Ask** (always) and **Block**.
 2. A tool that only reads runs, as now.
 3. In Auto, a tool that says it destroys goes to **our reviewer**: one short request to a small
    model, `claude-haiku-5-5` on Anthropic, or the agent's own model on another provider.
    - It gets the person's own messages, the agent's instructions and the exact call. It does not
      get what tools returned: a web page must not be able to talk to the reviewer.
+   - A user message in the history is not always the person's: the summary of a long conversation is
+     kept as one (`History::reset`), and so are the notes Shadows adds, such as what was heard on a
+     call. The person's own words are kept apart, as they came, and outlive a summary. Only they
+     reach the reviewer.
    - It answers *run* or *ask the person*, with a reason of one line. The card shows the reason.
    - No answer, an unclear answer or a failure means *ask the person*.
 4. A tool that Shadows knows to have a gate of its own, by the plugin's signed manifest, is not
@@ -84,8 +91,16 @@ on 2026-12-30 took 16 seconds.
 
 On 2026-12-30 it typed a search address into another app's chat. `act` was called with `key` and
 `type` alone; between two requests the person had changed windows, and the keys went to the window
-in front. So: when the window in front is not the one of the last view, `act` does nothing before a
-`focus` or `open` line, says so, and returns the new view.
+in front. So keys and text go only to the window the program was last shown, or one it opened or
+brought forward itself since. This is checked before each line. When it is another window, or
+nothing was shown yet, `act` stops there, says so and returns the new view.
+
+### Stop stops the hands
+
+Today Stop ends AYLUL's wait and nothing more: the call is dropped (`run_tool` in `turn.rs`), and
+the MCP library sends no cancel for a dropped call. The plugin would go on to its last line. So our
+engine cancels the call it stops waiting for, for every tool server, and the plugin, which already
+looks for that between lines, lets go of the mouse and keys.
 
 ### The fast pilot
 
@@ -94,6 +109,7 @@ lines and goes on, and each line runs as soon as it arrives. AYLUL hears the end
 
 - The model is reached through the daemon's relay with a pass, as AYLUL's own engine does. The
   plugin holds no key.
+- What it uses is counted under its own model, apart from AYLUL's.
 - `look` and `act` stay, for a step AYLUL wants to do herself.
 - Waiting is a tool of its own that says it only reads. Old pictures leave the context.
 
@@ -103,19 +119,17 @@ lines and goes on, and each line runs as soon as it arrives. AYLUL hears the end
 |---|---|
 | What it is doing | The character's bubble |
 | Stop | A button beside the character |
-| The card that asks | A card beside the character |
+| The card that asks | The plugin's own card, beside the character and in her colours |
 | The frame round the screen, Esc twice | Stay as they are |
 
 When the character is hidden or the desktop app is closed, the plugin shows its own small bar.
 
-- **The way there** is MCP's own: progress for what it is doing, elicitation for a question. Our
-  engine declares and answers both; the person sees the question where permission requests already
-  are.
-- **The yes stays a real press.** The plugin itself sees whether a hand pressed after the card was
-  shown, and only then takes the answer. An answer alone, from a program, a page or a voice, is not
-  enough. With no such press it asks again in its own bar.
-- The character, its bubble and its card are left out of the plugin's pictures, and it never clicks
-  on them.
+- **What it is doing** comes by MCP's own progress messages, which our engine passes on.
+- **The card stays the plugin's.** A yes must belong to one question: the plugin draws the button,
+  sees the click on it and sees that a hand made it. If the character drew it, a press anywhere else
+  could be taken for a yes. The plugin finds the character's window and puts the card beside it.
+  The conversation and a live call say that it waits, and cannot answer.
+- The character and the card are left out of the plugin's pictures, and it never clicks on them.
 
 ### What it asks
 
@@ -128,47 +142,53 @@ asked nothing but the first question; then asks her to send an email, and is ask
 
 ## Tasks
 
-Each is one pull request unless it says otherwise. Mohammed starts with 5 (2026-12-31). 1 to 4 can be done
-beside 5 to 9 by another person.
+Each is one pull request in one repository; a task that touches both has one in each. Mohammed takes
+1 to 7. 8 to 12 can be done beside them by another person.
 
-**Auto reviews (Shadows, `crates/shadows-assistant`)**
+**Shadows Computer (`shadows-plugins`, and Shadows where it says so)**
 
-1. **The reviewer.** A new `review.rs`. It asks through `Brain::answer` (`model.rs`), as `sum_up` in
-   `turn.rs` does, but offers no tools and sends none of the conversation's tool results. It returns
-   *run* or *ask* with a reason; everything else is *ask*. It stops when the person stops the turn,
-   and its tokens are added to the turn's usage.
-2. **Its place.** `Tools::leave` (`tools.rs`) gains an answer beside Run, Ask and Refuse: *Review*,
-   for a tool that says it destroys, in Auto, when no rule of the person's names it. `allowed_call`
-   (`turn.rs`) then asks the reviewer. "Allow in this conversation" still ends the questions.
-   Tests: a rule wins over the reviewer; a failed or unclear review asks; "Ask first" is unchanged.
-3. **The reason on the card.** `ask_person` sends the reason with the request, and the web and the
-   companion show it. A new text goes into every language file.
-4. **Live.** Repeat the nine requests, then an unasked deletion. Measure what a review costs and how
-   long it adds, and write both here.
-
-**Shadows Computer (`shadows-plugins`, and AYLUL where it says so)**
-
-5. **The code moves in.** [Step 1](../plans/2026-12-31-shadows-computer-step-1.md): it does what
-   Wingmode does today for AYLUL, under our name.
-6. **The right window, and waiting.** As in part 3. Test: the window changes between two calls, and
-   nothing is typed.
-7. **The character is its face.** Progress and elicitation in `shadows-assistant`; the bubble, Stop
-   and the card in `apps/desktop`; the check of the press in the plugin. In two pull requests: the
-   engine and the plugin, then the desktop.
-8. **The fast pilot.** `fly` through the relay. Repeat the measured request and write the time here.
-9. **While talking.** A task given in a live call starts at once, and speaking or moving the mouse
+1. **The code moves in.** [Step 1](../plans/2026-12-31-shadows-computer-step-1.md): the code, our
+   name and the checks. Nobody uses it on a real desktop yet.
+2. **The right window, and a real Stop.** As in part 3; the cancel is in `shadows-assistant`. Waiting
+   becomes a tool of its own. Tests: the window changes between two calls; it changes between two
+   lines of one call; `type` comes before any view. In each, nothing is typed. And: Stop during a
+   call of several lines, and no line runs after it.
+3. **First use in AYLUL, with Mohammed.** Open Chrome and play a video; change windows in the middle;
+   press Stop in the middle; send a message, which must stop and ask.
+4. **The fast pilot.** `fly` through the relay, its use counted under its own model. Old screen pictures
+   leave AYLUL's context. Repeat the measured request and write the time here.
+5. **The character is its face.** Progress in `shadows-assistant`, the bubble and Stop in
+   `apps/desktop`, the card's place and colours in the plugin.
+6. **While talking.** A task given in a live call starts at once, and speaking or moving the mouse
    stops it.
+7. **Installed from the app.** Three pull requests: `shadows-plugins` builds, signs and lists a
+   package (needs Mohammed's key); `core-extensions` reads the index, checks the signature and
+   checksum, installs, updates and removes, and starts the older version again when a new one does
+   not start; Settings › Library shows the list. Tests: a changed file, a wrong signature and a cut
+   download are refused and leave nothing behind.
 
-**Plugins in the app**
+**Auto reviews (Shadows)**
 
-10. **The release.** `shadows-plugins` builds, signs and lists a package. Needs Mohammed's key.
-11. **Core.** `core-extensions` reads the index, checks the signature and checksum, installs, updates
-    and removes, and starts the older version again when a new one does not start. Tests: a changed
-    file, a wrong signature and a cut download are refused and leave nothing behind.
-12. **Settings › Library.** The *Shadows plugins* list, with install, update, remove and the agents
-    that have each.
+8. **Ask is a choice that is kept.** A new migration, `core-extensions`, both engines' rules
+   (`tool_rules_home.rs` for Claude Code, `Rules` in `tools.rs` for ours) and the four choices in
+   the agent's tools. Tools with no saved rule are *Default*. Test: a tool that only reads, set to
+   *Ask*, asks in Auto.
+9. **The reviewer.** A new `review.rs` in `shadows-assistant`. It asks through `Brain::answer`
+   (`model.rs`), as `sum_up` in `turn.rs` does, but offers no tools, and gets only the person's own
+   words, kept as part 1 says. It returns *run* or *ask* with a reason; everything else is *ask*. It
+   stops when the person stops the turn. Test: words that came from a tool and passed through a
+   summary do not reach it.
+10. **Its cost.** A turn is recorded under one model today (`Used`, `aylul_usage`). What the reviewer
+    used is recorded under its own, so its price is right.
+11. **Its place.** `Tools::leave` (`tools.rs`) gains an answer beside Run, Ask and Refuse: *Review*, for
+    a tool that says it destroys, in Auto, when no rule of the person's names it. `allowed_call`
+    (`turn.rs`) then asks the reviewer. "Allow in this conversation" still ends the questions. The card
+    shows the reason, in every language. Tests: a rule wins over the reviewer; a failed or unclear
+    review asks; "Ask first" is unchanged.
+12. **Live.** Repeat the nine requests, then an unasked deletion. Measure what a review costs and how
+    long it adds, and write both here.
 
 ## Open
 
-- The reviewer's cost is the person's provider's: one small request for each reviewed call. Task 4
+- The reviewer's cost is the person's provider's: one small request for each reviewed call. Task 12
   measures it.
