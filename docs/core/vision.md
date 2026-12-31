@@ -62,8 +62,9 @@ information necessary for correctness.
    3. The executor implements within that scope without routinely exploring
       the rest of the code. Local implementation choices remain its job.
 4. **"Where is X?"** When the executor needs to know how another function
-   works, it asks Shadows. Shadows answers with the **name, file and line**,
-   never the code. The executor opens that exact place itself if it needs to.
+   works, it asks Shadows. Shadows answers with the name, file and lines, and
+   what the function does. *Changed 2027-01-01: it used to answer the place
+   only, never the code; §14 says what the answer holds now.*
 5. This holds on a project with earlier tasks done and code already written,
    not only on an empty one.
 
@@ -584,7 +585,46 @@ Claude and Codex, instead of each tool keeping its own.
 **Today:** none of it exists. The `/` menu (spec §21) shows only the
 harness's list.
 
-## 14. Open questions
+## 14. One living plan, and knowledge that comes from it
+
+Mohammed told this on 2027-01-01, after the Rasid run. He said Shadows did not
+yet work the way he had pictured it from the start.
+
+**One plan for the project.**
+
+- A project has one plan that keeps growing. The Planner writes a new *stage*
+  into it, with detailed tasks. What is done stays done, and new tasks stand
+  beside it.
+- An improvement found halfway goes into the plan before its code is written.
+  If the task has not started, the task itself changes. Nothing is built the
+  old way first and then built again by a second plan.
+- The person divides a task from Shadows with one button.
+
+**The plan is the knowledge.**
+
+- The Planner says what each function is called and what it does, before it is
+  built. That text is what Shadows knows of the function's logic. Nobody writes
+  afterwards what changed, and no extra model explains the code.
+- A task belongs to what it touches. Once it is done, it is part of that
+  thing's history by itself.
+- Shadows indexes the code and sees what changed.
+- Whoever is about to change something asks Shadows once and gets all of it:
+  what it does, the file, from which line to which, the code, who uses it and
+  which tasks wrote it. The logic comes from the plan, the place from the index
+  and the language server.
+
+**What it solves:** the same thing is not built twice, and an agent does not
+read the code again to understand it (§1.1, §1.2).
+
+**Today:** half of it. A task's contract already says what its functions do, and
+`code_where` answers that text with the place. But in Rasid 71 of 392 functions
+had such a text, and executors never asked for it. Changing an approved plan
+needs a new version, and while that version is a Draft no task of the approved
+one can start, so an improvement became a separate plan. The
+[build plan](../backend/plans/2027-01-01-one-living-plan.md) waits for
+Mohammed's review.
+
+## 15. Open questions
 
 - **Economics of focused work (§2).** Before expanding executor concurrency,
   compare the same representative tasks and acceptance checks with ordinary
