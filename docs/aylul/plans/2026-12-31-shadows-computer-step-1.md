@@ -24,9 +24,14 @@ Into `computer/`:
 The crates keep their names, so a fix from Wingmode still applies as a patch. Write `NOTICE`: based on
 Wingmode, its address, the commit, its two licences, the fonts and their licence, and what we changed.
 
-The copied lockfile still names what was left out, so `--locked` fails at first. Run
-`cargo metadata --offline --format-version 1` once without it, then compare the two files: entries
-are only removed, none is new, and no version changes.
+The copied lockfile still names what was left out, so `--locked` fails at first. Shorten it once, for
+Windows only (without the filter it asks for packages of other systems and fails offline):
+
+```powershell
+cargo metadata --offline --format-version 1 --filter-platform x86_64-pc-windows-msvc
+```
+
+Then compare it with the original: 281 packages are gone, none is new, and no version changed.
 
 Done when: that holds, and `cargo test --workspace --locked` passes.
 
@@ -36,6 +41,9 @@ Done when: that holds, and `cargo test --workspace --locked` passes.
 
 - From `apps/wingmode-cli/src`: `deck/mod.rs`, `deck/person.rs`, `serve` of `cmd/mcp.rs`, and `init`
   and `tree` of `platform.rs`. Nothing else of the command line.
+- **The lockfile again:** put the original `Cargo.lock` of `84b32f2` back, then run the same command.
+  From the shortened one, eight packages come back in newer versions; from the original, the only
+  new entry is `shadows-computer`. Both were tried on 2026-12-31.
 - Logs go to standard error only: standard output is the protocol.
 - **Left out for now:** the `fly` tool. Remove it from `tools()`, `ask()`, `INSTRUCTIONS` and `Ask`
   in `wingmode-mcp/src/server.rs`, and from the deck. The loop in `wingmode-agent` stays, unused,

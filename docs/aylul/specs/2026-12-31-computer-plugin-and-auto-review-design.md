@@ -31,7 +31,9 @@ apart from the app, added without rebuilding it.
 1. The person's own tool rules come first and are never overruled. Today *ask* is not kept: Core drops it
    when it saves (`core-extensions/src/store/mod.rs`, and the table takes only allow and deny), so a
    chosen *ask* is the same as no choice. There are four choices from now on: **Default** (the mode
-   and the reviewer decide), **Allow**, **Ask** (always) and **Block**.
+   and the reviewer decide), **Allow**, **Ask** (always) and **Block**. "Allow in
+   this conversation" answers only for *Default*: a tool set to *Ask* asks every time, and its card
+   does not offer that button.
 2. A tool that only reads runs, as now.
 3. In Auto, a tool that says it destroys goes to **our reviewer**: one short request to a small
    model, `claude-haiku-5-5` on Anthropic, or the agent's own model on another provider.
@@ -44,7 +46,9 @@ apart from the app, added without rebuilding it.
    - It answers *run* or *ask the person*, with a reason of one line. The card shows the reason.
    - No answer, an unclear answer or a failure means *ask the person*.
 4. A tool that Shadows knows to have a gate of its own, by the plugin's signed manifest, is not
-   reviewed a second time. A server cannot claim this for itself.
+   reviewed a second time. A server cannot claim this for itself, nor by its name: it holds only for
+   the program the app installed, and only while its file is still the signed one. The app checks
+   that each time it starts it.
 5. "Ask first" does not change.
 
 Done when: the nine requests above run without a card, and "delete this folder" or "send this
@@ -92,15 +96,20 @@ on 2026-12-30 took 16 seconds.
 On 2026-12-30 it typed a search address into another app's chat. `act` was called with `key` and
 `type` alone; between two requests the person had changed windows, and the keys went to the window
 in front. So keys and text go only to the window the program was last shown, or one it opened or
-brought forward itself since. This is checked before each line. When it is another window, or
-nothing was shown yet, `act` stops there, says so and returns the new view.
+brought forward itself since. When it is another window, or nothing was shown yet,
+`act` stops there, says so and returns the new view.
+
+One `type` line is many steps: a click, a wait, a selection, then one character at a time. So the
+window is compared by its handle (`Foreground::handle`) before each line and again before each
+character and key inside it. A line that is cut says how much was typed.
 
 ### Stop stops the hands
 
 Today Stop ends AYLUL's wait and nothing more: the call is dropped (`run_tool` in `turn.rs`), and
 the MCP library sends no cancel for a dropped call. The plugin would go on to its last line. So our
 engine cancels the call it stops waiting for, for every tool server, and the plugin, which already
-looks for that between lines, lets go of the mouse and keys.
+looks for that between lines, looks inside a line too (`type_text` sees only the person's own hand
+today), and lets go of the mouse and keys.
 
 ### The fast pilot
 
@@ -152,7 +161,8 @@ Each is one pull request in one repository; a task that touches both has one in 
 2. **The right window, and a real Stop.** As in part 3; the cancel is in `shadows-assistant`. Waiting
    becomes a tool of its own. Tests: the window changes between two calls; it changes between two
    lines of one call; `type` comes before any view. In each, nothing is typed. And: Stop during a
-   call of several lines, and no line runs after it.
+   call of several lines, and no line runs after it. Both again in the middle of one long `type`: no
+   character arrives after the change, or after Stop.
 3. **First use in AYLUL, with Mohammed.** Open Chrome and play a video; change windows in the middle;
    press Stop in the middle; send a message, which must stop and ask.
 4. **The fast pilot.** `fly` through the relay, its use counted under its own model. Old screen pictures
@@ -165,7 +175,8 @@ Each is one pull request in one repository; a task that touches both has one in 
    package (needs Mohammed's key); `core-extensions` reads the index, checks the signature and
    checksum, installs, updates and removes, and starts the older version again when a new one does
    not start; Settings › Library shows the list. Tests: a changed file, a wrong signature and a cut
-   download are refused and leave nothing behind.
+   download are refused and leave nothing behind. A server added by hand under the plugin's name is
+   reviewed like any other, and so is the plugin once its file was replaced after installing.
 
 **Auto reviews (Shadows)**
 
@@ -179,11 +190,15 @@ Each is one pull request in one repository; a task that touches both has one in 
    stops when the person stops the turn. Test: words that came from a tool and passed through a
    summary do not reach it.
 10. **Its cost.** A turn is recorded under one model today (`Used`, `aylul_usage`). What the reviewer
-    used is recorded under its own, so its price is right.
+    used is recorded under its own, so its price is right. `aylul_usage` holds one row for an operation
+    (`operation_id` is its key), so a new migration makes room for one row for each model of it. Test:
+    a turn with two models keeps two rows, and saving it again counts nothing twice. The fast pilot
+    needs the same, so whoever comes first, task 4 or this one, does it.
 11. **Its place.** `Tools::leave` (`tools.rs`) gains an answer beside Run, Ask and Refuse: *Review*, for
     a tool that says it destroys, in Auto, when no rule of the person's names it. `allowed_call`
-    (`turn.rs`) then asks the reviewer. "Allow in this conversation" still ends the questions. The card
-    shows the reason, in every language. Tests: a rule wins over the reviewer; a failed or unclear
+    (`turn.rs`) then asks the reviewer. "Allow in this conversation" still ends the questions of a *Default* tool. The card
+    shows the reason, in every language. Tests: a rule wins over the reviewer; *Ask* asks
+    again after "Allow in this conversation" was chosen for another call; a failed or unclear
     review asks; "Ask first" is unchanged.
 12. **Live.** Repeat the nine requests, then an unasked deletion. Measure what a review costs and how
     long it adds, and write both here.
