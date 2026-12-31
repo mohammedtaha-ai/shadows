@@ -57,6 +57,13 @@ These are dated facts, not decisions. Each finding says how far it was checked:
     task of the project. `LayoutPart.holds` came on 2026-12-24 (`5d0aec59`) without a default, so 34 of
     Rasid's 45 briefs no longer opened. All 45 open with the fix. The answer blamed the database,
     which was healthy, so the Planner could not find the cause.
+13. [Recheck] **The project recheck runs old checks in the finished plan's folder, and one of them
+    recreated the project's database container.** Proven. The folder had no `.env` (finding 3), so
+    `dev.ps1` wrote a new password and Compose recreated `rasid-db-1` with it. The volume and all data
+    stayed, and 11 of 45 rechecks failed on the login. Nobody had asked for a recheck: marking the
+    plan's one task done started it.
+    Idea: give plan folders the ignored files they need before any check runs there, and say on the
+    plan's page that finishing it runs the project's older checks.
 
 ## What worked
 
