@@ -172,6 +172,68 @@ impl Rules {
         }
         warnings
     }
+
+    /// What an edited task leaves out that would stop its executor: a mockup its words speak of
+    /// and its contract does not pin, and a test of a file it changes that it may not touch.
+    pub(crate) fn scope_warnings(
+        content: &PlanContent,
+        ops: &[PlanOp],
+        tests: &[(String, String)],
+    ) -> Vec<String> {
+        let numbers: BTreeSet<_> = ops.iter().filter_map(PlanOp::edited_task_number).collect();
+        let mut warnings = Vec::new();
+        for task in numbers.iter().filter_map(|n| content.tasks.get(n)) {
+            let n = task.number;
+            let contract = task.contract.as_ref();
+            let mut said = vec![&task.title, &task.goal];
+            said.extend(task.acceptance.iter().map(|item| &item.text));
+            said.extend(
+                contract
+                    .iter()
+                    .flat_map(|c| c.steps.iter().chain(&c.invariants)),
+            );
+            let speaks = said
+                .iter()
+                .any(|text| text.to_lowercase().contains("mockup"));
+            if speaks && contract.is_none_or(|c| c.mockups.is_empty()) {
+                warnings.push(format!(
+                    "T{n} speaks of a mockup and pins none, so its executor cannot open one: pin \
+                     it in the contract's `mockups`, or say in words what to build"
+                ));
+            }
+            let scopes = [&task.reads, &task.writes].map(|paths| WritePaths::new(paths).ok());
+            let left_out: Vec<String> = Self::changed_files(task)
+                .flat_map(|path| {
+                    let of_it = tests.iter().filter(move |(_, used)| used == path);
+                    of_it.map(|(test, _)| test)
+                })
+                .filter(|test| !(scopes.iter().flatten()).any(|scope| scope.admits(test)))
+                .map(|test| format!("`{test}`"))
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            if !left_out.is_empty() {
+                warnings.push(format!(
+                    "T{n} changes files these tests use, and may neither read nor write them: {}. \
+                     If they describe what it changes, add them to its writes",
+                    left_out.join(", ")
+                ));
+            }
+        }
+        warnings
+    }
+
+    /// The files a task's contract modifies or deletes.
+    pub(crate) fn changed_files(task: &TaskContent) -> impl Iterator<Item = &String> {
+        (task.contract.iter().flat_map(|contract| &contract.files))
+            .filter(|file| {
+                matches!(
+                    file.action,
+                    crate::FileAction::Modify | crate::FileAction::Delete
+                )
+            })
+            .map(|file| &file.path)
+    }
 }
 
 fn link_problems(content: &PlanContent, removed: &BTreeSet<u32>, link: &Link) -> Vec<String> {
@@ -256,4 +318,56 @@ fn cycle(content: &PlanContent) -> Option<Vec<String>> {
         .map(|tasks| tasks.into_iter().map(|event| event.task_label()).collect())
 }
 
+/// What an edit's checks know of the project's files.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ProjectFiles {
+    /// Which worked files and exact reads the project has.
+    pub(crate) present: HashSet<String>,
+    /// Each test that imports a file the edited tasks change, with that file.
+    pub(crate) tests: Vec<(String, String)>,
+}
+
 pub struct Rules;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn warnings(task: serde_json::Value) -> Vec<String> {
+        let task: TaskContent = serde_json::from_value(task).unwrap();
+        let content = PlanContent {
+            title: "Screens".into(),
+            goal: String::new(),
+            tasks: [(task.number, task.clone())].into(),
+            links: Vec::new(),
+            bindings: Vec::new(),
+        };
+        let tests = [("web/login.test.tsx".into(), "web/login.tsx".into())];
+        Rules::scope_warnings(&content, &[PlanOp::TaskAdd { task }], &tests)
+    }
+
+    #[test]
+    fn a_task_hears_of_a_mockup_it_does_not_pin_and_a_test_it_may_not_touch() {
+        let task = |goal: &str, writes: serde_json::Value| {
+            serde_json::json!({
+                "number": 2, "title": "Login", "goal": goal, "reads": [], "writes": writes,
+                "acceptance": [{"number": 1, "text": "It opens"}],
+                "contract": {"files": [
+                    {"path": "web/login.tsx", "action": "modify", "purpose": "The screen"},
+                ]},
+            })
+        };
+        let found = warnings(task(
+            "Read the five mockups",
+            serde_json::json!(["web/login.tsx"]),
+        ));
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].contains("pins none"), "{found:?}");
+        assert!(found[1].contains("`web/login.test.tsx`"), "{found:?}");
+        let found = warnings(task(
+            "The new screen",
+            serde_json::json!(["web/login*.tsx"]),
+        ));
+        assert_eq!(found, Vec::<String>::new());
+    }
+}

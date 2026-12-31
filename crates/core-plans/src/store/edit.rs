@@ -27,7 +27,7 @@ impl PlansStore {
     /// from its event, before any revision check), then the revision, then
     /// the change with its event and command record in one transaction.
     /// `operation` is a Planner's running turn, which its event names.
-    /// `present` is which worked files and exact reads the project has.
+    /// `present` is what the checks know of the project's files.
     /// `None` skips the inventory-based checks and warnings.
     #[allow(clippy::too_many_arguments)]
     pub async fn edit_plan(
@@ -38,7 +38,7 @@ impl PlansStore {
         workflow: &WorkflowId,
         expected_revision: i64,
         ops: &[PlanOp],
-        present: Option<&std::collections::HashSet<String>>,
+        present: Option<&crate::rules::ProjectFiles>,
     ) -> Result<EditOutcome, crate::PlansError> {
         let present = present.cloned();
         let (ctx, writer, workflow, ops, ts) = (
@@ -92,7 +92,7 @@ impl PlansStore {
                             &plan.content(),
                             &applied.content,
                             &applied.changed_tasks,
-                            present,
+                            &present.present,
                         );
                         if !missing.is_empty() {
                             return Err(crate::PlansError::PlanInvalid(missing));
@@ -149,7 +149,11 @@ impl PlansStore {
                     .execute(&mut *conn)
                     .await?;
                     let mut warnings = present.as_ref().map_or_else(Vec::new, |present| {
-                        crate::rules::Rules::read_warnings(&applied.content, &ops, present)
+                        use crate::rules::Rules;
+                        let content = &applied.content;
+                        let mut found = Rules::read_warnings(content, &ops, &present.present);
+                        found.extend(Rules::scope_warnings(content, &ops, &present.tests));
+                        found
                     });
                     let changed = &applied.changed_tasks;
                     if let Some(layers) = Layers::read(conn, &project, &applied.content).await? {

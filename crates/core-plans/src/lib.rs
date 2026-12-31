@@ -191,12 +191,12 @@ impl Plans {
     /// Which files the project has, as Code's file list says, among those a contract in `ops`
     /// or the version's tasks would create, modify or delete, and the exact `reads` of the
     /// tasks `ops` adds or changes; `None` when the list cannot answer, so the edit skips
-    /// those checks and warns of nothing.
+    /// those checks and warns of nothing. With them, the tests of the files those tasks change.
     async fn present_files(
         &self,
         workflow: &WorkflowId,
         ops: &[PlanOp],
-    ) -> Result<Option<std::collections::HashSet<String>>, PlansError> {
+    ) -> Result<Option<rules::ProjectFiles>, PlansError> {
         let plan = self.store.get_plan(workflow).await?;
         let content = plan.content();
         let changed: Vec<TaskContent> = ops
@@ -211,7 +211,18 @@ impl Plans {
         if paths.is_empty() {
             return Ok(Some(Default::default()));
         }
-        Ok(self.code.files_present(&plan.project_id, &paths).await?)
+        let project = &plan.project_id;
+        let Some(present) = self.code.files_present(project, &paths).await? else {
+            return Ok(None);
+        };
+        let worked = (changed.iter())
+            .flat_map(rules::Rules::changed_files)
+            .cloned()
+            .collect();
+        Ok(Some(rules::ProjectFiles {
+            present,
+            tests: self.code.tests_using(project, worked).await?,
+        }))
     }
 
     /// The plans of `project` by their latest versions: the Active ones, or
