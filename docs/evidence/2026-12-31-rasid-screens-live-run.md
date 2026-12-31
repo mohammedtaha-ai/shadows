@@ -1,0 +1,56 @@
+# Rasid screens live run: findings (2026-12-31)
+
+A live run of Shadows on a real project, Rasid (Go, PostgreSQL 18, React): one plan of a script
+fix and five approved screens, versions 2 to 4, seven tasks done. Shadows on `claude/shadows-computer`
+(`0a94cfc9`), Windows 11, the installed desktop build of that day. A Claude session acted as the
+person through Shadows' HTTP API. Planner: Codex, then Claude Code (Opus 5.6 medium) when Codex
+reached its usage limit. Executors: Claude Code, Sonnet 5.6 medium.
+
+These are dated facts, not decisions. Each finding says how far it was checked:
+**proven** (reproduced, or read in the data or the code), **seen** (observed, cause not looked for),
+**reported** (the Planner said so). Times are UTC.
+
+## Open: Shadows
+
+1. [Notices] **When another Planner takes over a plan, it never hears that a task ended.** Proven.
+   A notice goes to the conversation that wrote the plan version (`plan.written_by` in
+   `crates/core-runs/src/notify.rs`), not to the one that started the attempt. Codex was at its limit,
+   a Claude Planner was opened on the plan (`StartTurn.plan`) and started T3; T3's notice went to the
+   Codex conversation at 15:09:59 and the Claude Planner stayed idle until it was told by hand. The
+   rest of the run needed each notice passed on by a script.
+   Idea: send it to the conversation that started the attempt, or let a conversation that continues a
+   plan become its recipient.
+2. [Limits] **A plan was approved and nobody started it, because the Planner was at its limit.** Seen.
+   The message was accepted (202); its turn failed one second later with the limit's text and reset
+   time. Nothing offered to go on with another provider. B-330 to B-337 cover part of this.
+3. [Plan folder] **The plan's own folder starts without the project's ignored `.env`.** Proven. Rasid's
+   `dev.ps1` then generated a new database password there, and the database check failed on login
+   (`28P01`) against the running container. Copying the project's `.env` fixed it.
+   Idea: name the ignored files a plan folder needs, in the project's environment settings.
+4. [Repair] **An automatic repair started for a failure no code could fix.** Seen. The login failure
+   above started T1's attempts 3 and 5; attempt 5 changed nothing. While attempt 3 ran, Shadows
+   declined the Planner's own correction (reported).
+5. [Plan checks] **A plan with no blockers stopped twice on its own contract.** Proven. T2 told the
+   executor to read five mockups and pinned none, so `task_mockup_file` refused them. T3 replaced a
+   screen and left two tests that describe the old one outside its writes. Each cost a new version.
+   Idea: a blocker when a task's text names a mockup it does not pin, and a warning when a file that
+   refers to a changed file is in neither its reads nor its writes.
+6. [Branches] **Renaming the project's main branch leaves an open plan on the old name.** Proven.
+   `master` became `main`; the plan's branch still answers `base: "master"`, and a merge looks that
+   branch up by name (`crates/core-runs/src/finish.rs`, "The branch … is gone."). No route changes it.
+7. [Branches] **One follow-up task holds the whole plan's merge.** Proven. T8 was added for later, and
+   the branch page answers "1 of its 7 task(s) are not done". The branch was merged on GitHub instead (rasid#1).
+8. [Branches] **Finishing a plan pushes it and opens a pull request by default.** Proven
+   (`ProjectBranching` default in `crates/core-runs/src/model_branch.rs`). The person had not asked for
+   a push; the Planner noticed it and said so.
+   Idea: say it on the approval card, where the person decides.
+9. [Questions] **A question stays open after the person answered it in a message.** Proven. Two
+   `person_question` rows of the run are still unanswered, although the next message settled both.
+
+## What worked
+
+- Executors stopped on a wrong contract instead of inventing a design or editing outside their files.
+- The Planner's own reviews found faults that the checks had passed: stale reads in the router script,
+  and a certificate that removal could have deleted by name.
+- Stopping an attempt left no files behind, and changing its model before the restart worked.
+- A message sent into a running turn (`send-now`) reached the Planner before it signed the task off.
