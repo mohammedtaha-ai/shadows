@@ -110,6 +110,18 @@ background command is not shown yet.
     saw the new start time and could not say why.
     Fixed in code, not built or tested yet: a waiting question begins before the check does. Its test
     is still to be written. Not done: telling the Planner why a check starts again.
+20. [Executors] **T8's executor stopped to read an outside program's source, four times over.** Proven,
+    raised by Mohammed. It needed to know how Debian's `sstpc` checks certificates. No Shadows tool
+    could answer: they know the project's files only. The contract did not say it, and each of four
+    commands started a new container and downloaded the source again. What it found changed the design
+    (`sstpc` does not check the host name), so the question was a good one, asked too late.
+    Across T3 to T8 the executors made 160 tool calls, 65 with a search command in them, and none to a
+    code_ tool.
+    Written in the guides, not built yet: the Planner settles such facts while planning and pins them in
+    the contract; an executor fetches a source once. An index of outside libraries is not built.
+21. [Conversation] **An executor's first message was shown twice while it worked.** Proven by a test. A
+    short message can be saved before the page hears of its streamed text; the page then took the
+    streamed copy for a new message. Fixed in `web/src/app/conversation/reply.ts`.
 
 ## What worked
 

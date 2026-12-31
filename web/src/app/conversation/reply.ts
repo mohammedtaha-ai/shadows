@@ -70,17 +70,26 @@ export function replyReducer(state: ReplyState, action: ReplyAction): ReplyState
       return { ...state, tail: text.slice(state.consumed) }
     }
     case 'agent-entry': {
-      if (state.op === null || !state.live) return state
-      const streamed = action.streaming[state.op]
-      const tail = streamed === undefined ? state.tail : streamed.slice(state.consumed)
+      const begun = state.op !== null && state.live ? state : startedBy(action.streaming)
+      if (begun === null || begun.op === null) return state
+      const streamed = action.streaming[begun.op]
+      const tail = streamed === undefined ? begun.tail : streamed.slice(begun.consumed)
       return {
-        ...state,
-        cuts: [...state.cuts, { ordinal: action.ordinal, message: action.message, text: tail }],
-        consumed: state.consumed + tail.length,
+        ...begun,
+        cuts: [...begun.cuts, { ordinal: action.ordinal, message: action.message, text: tail }],
+        consumed: begun.consumed + tail.length,
         tail: '',
       }
     }
   }
+}
+
+/** The reply of the one turn whose text streams. The page hears of text a moment after the
+ * stream does, so a short message may be saved before its `stream` action came. */
+function startedBy(streaming: Readonly<Record<string, string>>): ReplyState | null {
+  const turns = Object.entries(streaming).filter(([, text]) => text !== '')
+  const [only] = turns
+  return turns.length === 1 && only !== undefined ? { ...initialReply, op: only[0], tail: only[1], live: true } : null
 }
 
 /** What the entries list currently holds, and what is known about the turn. */

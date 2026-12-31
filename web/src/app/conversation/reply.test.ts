@@ -110,3 +110,15 @@ describe('the streamed reply', () => {
     expect(shownReply(run(stream(undefined, null)), durable([]))).toBeNull()
   })
 })
+
+it('does not show a short first message twice when it is saved before its text is drawn', () => {
+  // The stream holds the text already; the page has not been told of it yet.
+  const text = 'The contract is clear.'
+  const saved = replyReducer(initialReply, {
+    type: 'agent-entry', ordinal: 17, message: true, streaming: { o1: text },
+  })
+  const drawn = replyReducer(saved, { type: 'stream', op: 'o1', text })
+  const shown = shownReply(drawn, { ordinals: new Set([17]), completedGeneration: 1, endedGeneration: null })
+  expect(shown?.tail).toBe('')
+  expect([...(shown?.hidden ?? [])]).toEqual([17])
+})

@@ -29,6 +29,9 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
 - To find anything, ask `code_where` in a few words ("report sending") before you search the
   tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
   holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.
+- The code_ tools know this project only. For what an outside program or library does, read its
+  documentation first. If only its source answers, fetch it once, outside the project, and read it
+  there with as many searches as you need; do not fetch it again for each question.
 - Ask `task_question` whether a function you use or build exists, what it returns and which task
   plans to use your output: it answers what your plan version promises (`planning`) apart from
   what the code shows now (`code`). A planned consumer is a task that will call it, not code that
