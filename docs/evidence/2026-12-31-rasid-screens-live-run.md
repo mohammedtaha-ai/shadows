@@ -10,7 +10,16 @@ These are dated facts, not decisions. Each finding says how far it was checked:
 **proven** (reproduced, or read in the data or the code), **seen** (observed, cause not looked for),
 **reported** (the Planner said so). Times are UTC.
 
-## Open: Shadows
+## Fixed since, in code
+
+Written on `claude/rasid-findings` on 2026-12-31, while the deployment plan still ran, so **not built
+and not tested yet**: 1, 3, 4, 5 (as warnings to the Planner, not blockers), 6, 7, 8 (said on the
+plan's page, where it is approved), 13, 14, 15, 17 and 18. For 16, executors in a plan's folder were
+also told that the search reads another folder; that line is gone, and the use is to be measured again.
+Not here: 2, 10 and 11 belong to the usage-limit plan (B-330 to B-337). The live output of a running
+background command is not shown yet.
+
+## Findings
 
 1. [Notices] **When another Planner takes over a plan, it never hears that a task ended.** Proven.
    A notice goes to the conversation that wrote the plan version (`plan.written_by` in
@@ -44,8 +53,9 @@ These are dated facts, not decisions. Each finding says how far it was checked:
    (`ProjectBranching` default in `crates/core-runs/src/model_branch.rs`). The person had not asked for
    a push; the Planner noticed it and said so.
    Idea: say it on the approval card, where the person decides.
-9. [Questions] **A question stays open after the person answered it in a message.** Proven. Two
-   `person_question` rows of the run are still unanswered, although the next message settled both.
+9. [Questions] **Not a fault: a question answered in a message is closed.** Two `person_question` rows
+   keep `chosen` empty, but `open_questions` counts a later message of the person as the answer, and
+   `/waiting` listed neither.
 10. [Limits] **A message queued behind a turn that hit the usage limit stayed in the queue.** Seen. The
     turn failed, and the queued message still waited after the daemon was restarted on another
     account. It went out only after a new message was sent by hand and its turn completed.
