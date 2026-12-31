@@ -52,6 +52,11 @@ These are dated facts, not decisions. Each finding says how far it was checked:
 11. [Accounts] **Changing the Claude account in the middle of a conversation costs its thinking.** Seen.
     The restarted conversation went on, with Claude's warning that thinking written under another
     organization cannot be used. The warning appears as an ordinary reply of the Planner.
+12. [Marks] **The last task of a plan could not be marked done: `STORAGE_UNAVAILABLE`.** Proven and
+    fixed in the commit that adds this line. Finishing a plan reads the saved brief of every done
+    task of the project. `LayoutPart.holds` came on 2026-12-24 (`5d0aec59`) without a default, so 34 of
+    Rasid's 45 briefs no longer opened. All 45 open with the fix. The answer blamed the database,
+    which was healthy, so the Planner could not find the cause.
 
 ## What worked
 

@@ -233,6 +233,23 @@ mod tests {
         }
     }
 
+    /// Finishing a plan reads the brief of every done task of the project, so one that no longer
+    /// opens refuses the mark.
+    #[test]
+    fn a_brief_saved_before_a_part_named_what_it_holds_still_opens() {
+        let mut saved = serde_json::to_value(super::TaskPart {
+            part: part(&PartId::generate(), "water", vec![]),
+            paths: vec![],
+        })
+        .expect("a part is saved");
+        saved["part"]
+            .as_object_mut()
+            .expect("the part")
+            .remove("holds");
+        let read: super::TaskPart = serde_json::from_value(saved).expect("the saved part opens");
+        assert!(read.part.holds.is_empty());
+    }
+
     #[test]
     fn task_ownership_preserves_access_and_nested_owners() {
         let (water, store, infra) = (PartId::generate(), PartId::generate(), PartId::generate());

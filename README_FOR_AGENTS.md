@@ -34,7 +34,7 @@ do not build the same thing.
 | Auto asks before every click and wait, because the tool as a whole calls itself destructive | goal 2 above |
 | Waking the Planner less, and going on after a usage limit (B-330 to B-337) | [backend stages](docs/backend/stages.md) |
 | Their screens (F-207 to F-210), which wait for the backend | [frontend stages](docs/frontend/stages.md) |
-| A Planner that takes over a plan gets no notices, and ten more findings from the Rasid run | [findings](docs/evidence/2026-12-31-rasid-screens-live-run.md) |
+| A Planner that takes over a plan gets no notices, and more findings from the Rasid run | [findings](docs/evidence/2026-12-31-rasid-screens-live-run.md) |
 | Live acceptance still open: B-199, B-262, B-290 | [backend stages](docs/backend/stages.md) |
 
 ## Later

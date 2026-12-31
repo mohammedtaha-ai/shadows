@@ -21,7 +21,9 @@ pub struct LayoutPart {
     pub kind: Option<String>,
     pub folder: String,
     pub grouping: bool,
-    /// The design elements this part's kind holds.
+    /// The design elements this part's kind holds; absent from task briefs saved before it.
+    #[serde(default)]
+    #[schema(required = true)]
     pub holds: Vec<Held>,
     pub layers: Vec<LayoutLayer>,
     pub rules: Vec<RuleText>,
