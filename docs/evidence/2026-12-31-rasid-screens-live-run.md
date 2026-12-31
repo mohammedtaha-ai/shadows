@@ -64,6 +64,15 @@ These are dated facts, not decisions. Each finding says how far it was checked:
     plan's one task done started it.
     Idea: give plan folders the ignored files they need before any check runs there, and say on the
     plan's page that finishing it runs the project's older checks.
+14. [Executors] **Long commands never go to the background, and with today's code it would not be safe.**
+    Proven for the first half, read in the code for the second. In the deployment plan's first five
+    executor sessions no command used `run_in_background`; long checks ran in the foreground with a
+    10-minute timeout, up to 6 min 39 s. If one did go to the background and the turn ended, `observe`
+    in `crates/core-runs/src/watch.rs` settles the attempt as "ended without a commit" when the turn
+    ends, without asking whether the session still has background tasks (`Tasks::running` knows).
+    The screen shows only "Ran 1 tool" and a clock meanwhile, so a working check looks stuck.
+    Raised by Mohammed. Idea: do not settle an attempt while its session has a running background
+    task, then tell executors to run long checks there, and show the command's latest output.
 
 ## What worked
 
