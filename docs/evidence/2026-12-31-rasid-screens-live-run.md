@@ -122,6 +122,13 @@ background command is not shown yet.
 21. [Conversation] **An executor's first message was shown twice while it worked.** Proven by a test. A
     short message can be saved before the page hears of its streamed text; the page then took the
     streamed copy for a new message. Fixed in `web/src/app/conversation/reply.ts`.
+22. [Checks] **A task that wrote a guide ran 33 minutes of other tasks' checks.** Proven, raised by Mohammed.
+    T10 changed two READMEs and one check script. Its own check took 6 and 11 s. Shadows also ran the
+    checks of T5, T7, T8 and T9, 15 and 18 minutes, because the contract names an output of each, and the
+    second time only the guide's text had changed. In the whole plan, T3 to T10, checks took 82
+    minutes, 59 of them earlier tasks' checks. The rule is in `specs_in`
+    (`crates/core-runs/src/store/checks.rs`): it looks at what the task uses, never at what its commit changed.
+    Planned as task 5 of [one living plan](../backend/plans/2027-01-01-one-living-plan.md).
 
 ## What worked
 

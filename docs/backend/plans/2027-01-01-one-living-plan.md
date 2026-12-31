@@ -19,6 +19,7 @@ improvement found halfway enters the plan before its code is written.
 | Changing an approved plan | A new version. As soon as it exists, even as a Draft, no task of the approved version starts | `core-plans/src/execution.rs` |
 | Done tasks | Carried to the next version while their content is the same | `core-runs/src/store/marks.rs` |
 | Dividing a task | Built, with its button | `web/src/app/tasks/split-dialog.tsx` |
+| Checks after a task | Its own, and all checks of every task whose output it uses, whatever its commit changed | `specs_in` in `core-runs/src/store/checks.rs` |
 | Branches | One for each plan | `core-runs/src/place.rs` |
 
 ## Step 1: the knowledge reaches the executor
@@ -34,41 +35,49 @@ improvement found halfway enters the plan before its code is written.
    done, and a fingerprint of the function's code at that moment. When the code differs now, the answer says
    the text is older than the code.
 4. **One question, one answer.** `code_where` on one function also gives its code and its history of tasks.
+5. **An earlier check runs again only when its files changed.** After a task, Shadows runs the task's own
+   checks. An earlier task's check runs again only when files it depends on changed since it last passed.
+   The Planner names those files on the check. Without names they are the files of the task that owns it,
+   and a document does not count. The same command on the same commit runs once. Everything runs once
+   when the stage ends, and a result from that same commit is not repeated.
 
 ## Step 2: one plan that grows
 
-5. **A Draft no longer stops the work.** Tasks of the approved version start while the next one is being
+6. **A Draft no longer stops the work.** Tasks of the approved version start while the next one is being
    written. A task that the Draft changes waits, and the refusal says why.
-6. **Stages.** A plan's tasks stand in stages, each with a title and a goal. The Planner adds a stage
+7. **Stages.** A plan's tasks stand in stages, each with a title and a goal. The Planner adds a stage
    instead of a new plan; a separate plan is made only when the person asks for one.
-7. **Approve what changed.** The person sees only the new and changed tasks. Done and running
+8. **Approve what changed.** The person sees only the new and changed tasks. Done and running
    tasks are not touched.
-8. **A branch for each stage,** in place of one for the plan. Without this a plan that never ends would
+9. **A branch for each stage,** in place of one for the plan. Without this a plan that never ends would
    never be merged.
-9. **An improvement finds its task.** When the Planner writes one, Shadows lists the tasks that touch the same
+10. **An improvement finds its task.** When the Planner writes one, Shadows lists the tasks that touch the same
    function. Not started: the task changes. Running: the executor is told. Done: a new task in the plan,
    before the tasks that depend on it.
 
 ## Step 3: try it on Rasid
 
-10. Put "one open connection to each router" into Rasid's plan as a stage, and run it on Sonnet, medium.
+11. Put "one open connection to each router" into Rasid's plan as a stage, and run it on Sonnet, medium.
 
 | Measure | Rasid now | Good enough |
 |---|---|---|
 | Functions that say what they do in the plan | 71 of 392 | every shared function the stage touches |
 | Executor calls that contain a search | 65 of 160 | clearly fewer; the exact figure is set after the first task |
+| Time of checks in the deployment plan | 82 minutes, 59 of them earlier tasks' checks | earlier checks only where their files changed |
 | Tasks built again because a later plan changed them | 1 (T8) | 0 |
 
 ## Decisions this plan makes
 
 - **Versions stay underneath.** The person sees one plan; the history of who changed what and why is kept.
 - **Rasid's old plans stay as they are.** New stages go into one plan from now on; nothing is moved.
+- **A late failure is the price of fewer checks.** A break in a file that no check names is found at the end of
+  the stage, not after the task.
 - **Step 1 comes first** and is useful alone. It is tried before step 2 is built.
 
 ## Not known yet
 
 - Whether an attempt that runs on the older version can be reported and marked done after the next one is
-  approved. Task 5 starts by proving it.
+  approved. Task 6 starts by proving it.
 - Whether executors search less once the brief holds the logic. Step 3 measures it.
 - A text that says something else than the code does. The fingerprint shows that code changed, not that a text
   was wrong from the start; the Planner's review of the diff stays the guard.
