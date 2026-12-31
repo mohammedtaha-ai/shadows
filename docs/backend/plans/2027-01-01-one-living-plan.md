@@ -20,51 +20,79 @@ improvement found halfway enters the plan before its code is written.
 | Done tasks | Carried to the next version while their content is the same | `core-runs/src/store/marks.rs` |
 | Dividing a task | Built, with its button | `web/src/app/tasks/split-dialog.tsx` |
 | Checks after a task | Its own, and all checks of every task whose output it uses, whatever its commit changed | `specs_in` in `core-runs/src/store/checks.rs` |
+| An attempt running when a version is approved | Belongs to its own version; only done marks cross over | `check_free`, `carried_in`, `specs_in` in `core-runs/src/store/` |
 | Branches | One for each plan | `core-runs/src/place.rs` |
 
 ## Step 1: the knowledge reaches the executor
 
-1. **The brief carries it.** For each function a task's contract changes or uses, `task_brief` gives
-   what it does, its file and lines, who uses it and the tasks that wrote it. The executor does
-   not have to ask.
+1. **The brief carries the logic, briefly.** For each function a task's contract changes or uses, `task_brief`
+   gives what it does, its file and lines, and the outputs it depends on. It has a size limit and says
+   what it left out. The code, everyone who uses it and its whole history come from `code_where` on demand.
+   The places come from the index, read before the write that admits the attempt; that write never waits for a
+   language server.
 2. **A changed function without a text is noticed.** The check compares the functions before and after
    the commit, in changed files as well as new ones. A shared function needs its text in the contract; a
    small helper needs one line of comment above it, which the index already reads. What is missing goes to
    the Planner with the result, before it marks the task done. It is a warning, not a refusal.
-3. **The newest text wins, and an old one says so.** The record keeps the order in which tasks were marked
-   done, and a fingerprint of the function's code at that moment. When the code differs now, the answer says
-   the text is older than the code.
-4. **One question, one answer.** `code_where` on one function also gives its code and its history of tasks.
-5. **An earlier check runs again only when its files changed.** After a task, Shadows runs the task's own
-   checks. An earlier task's check runs again only when files it depends on changed since it last passed.
-   The Planner names those files on the check. Without names they are the files of the task that owns it,
-   and a document does not count. The same command on the same commit runs once. Everything runs once
-   when the stage ends, and a result from that same commit is not repeated.
+3. **The text that matches the code wins.** The record keeps, with each text, the commit and a fingerprint of the
+   function's code. The answer takes the text whose fingerprint matches the function in the folder the
+   executor works in. When none matches, it gives the newest one whose commit is on that branch and says it is
+   older than the code. The time a task was closed never decides alone.
+4. **One question, one answer.** `code_where` on one function also gives its code, who uses it and its history
+   of tasks.
+5. **Three kinds of checks.**
+
+   | Kind | When it runs |
+   |---|---|
+   | The task's own | After the task |
+   | An earlier task's | After the task, only when files that check names changed since it last passed |
+   | All of them | Once, before the stage is merged |
+
+   - The Planner names a check's files in the contract. Without names they are the files of the task that owns
+     it. A document counts only when a check names it.
+   - Lock files, build settings, migrations and shared test setup can break anything. A change to one is said in
+     the notice, and the full run before the merge judges it. The Planner can ask for the full run sooner.
+   - A result is used again only for the same program, arguments, folder and time limit, on the same
+     commit, in a clean folder with the same environment values.
+   - What was chosen is saved with the attempt: which checks run, which are skipped and why, and which result
+     was used again and from where. A done mark and a restart read that choice and never work it out again.
+
+Then step 1 is tried on Rasid and measured, before step 2 is built.
 
 ## Step 2: one plan that grows
 
-6. **A Draft no longer stops the work.** Tasks of the approved version start while the next one is being
+6. **A task is one task in every version.** An attempt that runs while a new version is approved shows there
+   as running, is closed there, and is never started again. Its checks count there too. This comes
+   first: nothing else in step 2 is safe without it.
+7. **A Draft no longer stops the work.** Tasks of the approved version start while the next one is being
    written. A task that the Draft changes waits, and the refusal says why.
-7. **Stages.** A plan's tasks stand in stages, each with a title and a goal. The Planner adds a stage
-   instead of a new plan; a separate plan is made only when the person asks for one.
-8. **Approve what changed.** The person sees only the new and changed tasks. Done and running
-   tasks are not touched.
-9. **A branch for each stage,** in place of one for the plan. Without this a plan that never ends would
-   never be merged.
-10. **An improvement finds its task.** When the Planner writes one, Shadows lists the tasks that touch the same
-   function. Not started: the task changes. Running: the executor is told. Done: a new task in the plan,
-   before the tasks that depend on it.
+8. **Stages.** A stage has a lasting id, a title, a goal and its own state: open, checking, merged. The Planner
+   adds a stage instead of a new plan; a separate plan is made only when the person asks for one.
+9. **A branch for each stage,** with its own pull request, full check run and merge. A stage that needs an
+   unmerged one waits for its merge. A stage that needs nothing from it starts from the main branch.
+   *Accepted when:* adding stage 2 while stage 1 runs does not stop stage 1 from finishing and merging.
+10. **Approve what changed.** The person sees only the new and changed tasks. Done and running
+    tasks are not touched.
+11. **An improvement finds its task.** When the Planner writes one, Shadows lists the tasks that touch the same
+    function. Not started: the task changes. Running: the executor is told. Done: a new task in the plan,
+    before the tasks that depend on it.
 
-## Step 3: try it on Rasid
+## Step 3: the whole of it on Rasid
 
-11. Put "one open connection to each router" into Rasid's plan as a stage, and run it on Sonnet, medium.
+12. "One open connection to each router" goes into Rasid's plan as a stage, on Sonnet, medium.
 
 | Measure | Rasid now | Good enough |
 |---|---|---|
 | Functions that say what they do in the plan | 71 of 392 | every shared function the stage touches |
-| Executor calls that contain a search | 65 of 160 | clearly fewer; the exact figure is set after the first task |
-| Time of checks in the deployment plan | 82 minutes, 59 of them earlier tasks' checks | earlier checks only where their files changed |
-| Tasks built again because a later plan changed them | 1 (T8) | 0 |
+| Those texts against the code | not measured | a sample of 10, read by hand, all true |
+| Input tokens and cost of a finished task | in `AttemptUsage`, read before the start | lower |
+| Time to the first edit | in the attempts' transcripts, read before the start | lower |
+| Executor calls that contain a search | 65 of 160 | lower |
+| Time of checks, T3 to T10 | 82 minutes, 59 of them earlier tasks' checks | earlier checks only where their files changed |
+| Breaks found only at the end of a stage | not measured | counted, each with what missed it |
+| Tasks built again because a later plan or version changed them | 1 (T8) | 0 |
+
+The tasks differ, so this is a direction and not a proof. Model and effort stay the same.
 
 ## Decisions this plan makes
 
@@ -76,8 +104,10 @@ improvement found halfway enters the plan before its code is written.
 
 ## Not known yet
 
-- Whether an attempt that runs on the older version can be reported and marked done after the next one is
-  approved. Task 6 starts by proving it.
+- What happens to an attempt that runs on the older version once the next one is approved. Read in the code: a
+  second start is refused while the first holds its files in the same folder, but the new version does not
+  show it as running, and the checks of used tasks are looked up in the attempt's own version only.
+  Whether it can still be closed is not proven. Task 6 starts with a test of all three.
 - Whether executors search less once the brief holds the logic. Step 3 measures it.
 - A text that says something else than the code does. The fingerprint shows that code changed, not that a text
   was wrong from the start; the Planner's review of the diff stays the guard.

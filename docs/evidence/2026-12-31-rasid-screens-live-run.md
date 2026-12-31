@@ -128,7 +128,7 @@ background command is not shown yet.
     second time only the guide's text had changed. In the whole plan, T3 to T10, checks took 82
     minutes, 59 of them earlier tasks' checks. The rule is in `specs_in`
     (`crates/core-runs/src/store/checks.rs`): it looks at what the task uses, never at what its commit changed.
-    Planned as task 5 of [one living plan](../backend/plans/2027-01-01-one-living-plan.md).
+    Planned as part 5 of [one living plan](../backend/plans/2027-01-01-one-living-plan.md).
 
 ## What worked
 
