@@ -152,6 +152,19 @@ impl Runs {
         self.start_answer(&plan, task).await
     }
 
+    /// The Planner conversation behind `grant` now carries the plan version on, so it hears how
+    /// its tasks end.
+    pub(crate) async fn carries_on(
+        &self,
+        grant: &Grant,
+        workflow: &WorkflowId,
+    ) -> Result<(), RunsError> {
+        match (&grant.kind, &grant.thread_id) {
+            (GrantKind::Thread, Some(thread)) => self.inner.store.conduct(workflow, thread).await,
+            _ => Ok(()),
+        }
+    }
+
     /// Starts the task on its saved choice, using Start's admission checks.
     pub async fn start_for(
         &self,
@@ -163,6 +176,7 @@ impl Runs {
         let command = format!("planner-start-{}", AttemptId::generate());
         let asked_by = self.asked_by(grant).await?;
         let begun_by = self.inner.turns.begun_by(asked_by.as_ref()).await?;
+        self.carries_on(grant, workflow).await?;
         self.start_with(command, workflow, plan.version, task, false, begun_by)
             .await
     }
@@ -256,6 +270,7 @@ impl Runs {
         let mut run = self
             .mark_done(command, workflow, plan.version, task, done, reason)
             .await?;
+        self.carries_on(grant, workflow).await?;
         // The Planner just read them in the notice.
         if let Some(latest) = &mut run.latest {
             latest.report = None;

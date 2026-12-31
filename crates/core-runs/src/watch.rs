@@ -1,6 +1,7 @@
 //! One job: settling an attempt when its turn ends. A committed attempt keeps
 //! its scope until its task is judged; a session that could not be closed
-//! keeps it too.
+//! keeps it too. A turn that ends while its session still runs a command in the
+//! background does not end the attempt: the executor is woken when the command ends.
 use std::time::Duration;
 
 use crate::model::{Attempt, AttemptId, AttemptState};
@@ -8,10 +9,20 @@ use crate::saved::Freed;
 use crate::{Runs, RunsError};
 use core_operations::OperationId;
 use core_threads::ThreadId;
+use core_turns::{BegunBy, Operation};
 
 /// The longest the turn's operation goes unread while it runs. A commit wakes
 /// the watcher sooner; this bound covers a signal it did not see.
 const RECHECK: Duration = Duration::from_secs(1);
+/// The longest an attempt waits for what its session runs in the background, and how many
+/// times it is woken: a server left running must not hold a task for ever.
+const BACKGROUND_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
+const WAKES_MAX: u32 = 20;
+
+/// The turn that wakes an executor when its background command ended.
+const BACKGROUND_ENDED: &str = "Nothing you started in the background runs any more. Read what \
+    it printed and go on with your task: fix what failed, commit as your instructions say and \
+    call task_report. If you already reported, say so and end.";
 
 impl Runs {
     /// Follows the turn in the background until it ends; `hold` keeps the
@@ -30,15 +41,21 @@ impl Runs {
         });
     }
 
-    async fn observe(&self, attempt: AttemptId, thread: ThreadId, operation: OperationId) {
+    /// The turn once it has ended.
+    async fn turn_end(
+        &self,
+        attempt: &AttemptId,
+        thread: &ThreadId,
+        operation: &OperationId,
+    ) -> Operation {
         let mut warned = false;
         // Taken before the first read: an ending committed between a read and
         // the wait is already a pending change.
         let mut committed = self.inner.store.committed();
-        let ended = loop {
+        loop {
             // A failed read proves nothing about the turn: the scope stays held
             // and the turn is looked at again.
-            let operations = match self.inner.turns.operations(&thread).await {
+            let operations = match self.inner.turns.operations(thread).await {
                 Ok(operations) => operations,
                 Err(error) => {
                     if !std::mem::replace(&mut warned, true) {
@@ -52,7 +69,7 @@ impl Runs {
                 .into_iter()
                 .find(|op| op.id.as_str() == operation.as_str())
             {
-                Some(op) if op.finished_at.is_some() => break op,
+                Some(op) if op.finished_at.is_some() => return op,
                 _ => {
                     // A closed signal answers at once: wait the bound instead.
                     if let Ok(Err(_)) = tokio::time::timeout(RECHECK, committed.changed()).await {
@@ -60,7 +77,67 @@ impl Runs {
                     }
                 }
             }
-        };
+        }
+    }
+
+    /// Waits for what the attempt's session still runs in the background, then wakes its
+    /// executor with a turn, answered here; `None` when nothing ran or the attempt ended.
+    async fn wake_after_background(
+        &self,
+        attempt: &AttemptId,
+        thread: &ThreadId,
+        wakes: u32,
+    ) -> Result<Option<OperationId>, RunsError> {
+        let harness = &self.inner.harness;
+        if wakes >= WAKES_MAX || !harness.runs_in_background(thread) {
+            return Ok(None);
+        }
+        tracing::info!(%attempt, "runs.waits_for_background");
+        let until = tokio::time::Instant::now() + BACKGROUND_WAIT;
+        while harness.runs_in_background(thread) {
+            if tokio::time::Instant::now() >= until
+                || self.inner.store.get(attempt).await?.state != AttemptState::Running
+            {
+                return Ok(None);
+            }
+            tokio::time::sleep(RECHECK).await;
+        }
+        let now = self.inner.store.get(attempt).await?;
+        if now.state != AttemptState::Running {
+            return Ok(None);
+        }
+        let command = format!("run-{attempt}-wake-{}", wakes + 1);
+        let turn = Self::executor_turn(&now, command, BACKGROUND_ENDED.into());
+        let operation = (self.inner.turns)
+            .send_with_default_effort(thread.clone(), turn, BegunBy::Shadows)
+            .await
+            .map_err(|error| RunsError::Unavailable(error.to_string()))?;
+        self.inner.store.set_operation(attempt, &operation).await?;
+        // A Stop between that check and this record saw no turn: stop it here.
+        if self.inner.store.get(attempt).await?.state != AttemptState::Running
+            && let Err(error) = self.inner.turns.stop(&operation).await
+        {
+            tracing::warn!(%attempt, %error, "runs.late_stop_failed");
+        }
+        Ok(Some(operation))
+    }
+
+    async fn observe(&self, attempt: AttemptId, thread: ThreadId, operation: OperationId) {
+        let mut ended = self.turn_end(&attempt, &thread, &operation).await;
+        let mut wakes = 0;
+        while ended.status_kind == "Completed" {
+            match self.wake_after_background(&attempt, &thread, wakes).await {
+                Ok(Some(next)) => {
+                    wakes += 1;
+                    ended = self.turn_end(&attempt, &thread, &next).await;
+                }
+                Ok(None) => break,
+                Err(error) => {
+                    tracing::warn!(%attempt, %error, "runs.wake_failed");
+                    break;
+                }
+            }
+        }
         // A stopped turn is Stop's to record; a daemon stop leaves the attempt
         // to recovery.
         let outcome = match ended.status_kind.as_str() {

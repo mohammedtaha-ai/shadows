@@ -1,7 +1,7 @@
 //! One job: telling a plan's Planner how an attempt ended, or that its
 //! executor reported a contract conflict.
 //!
-//! The notice is a waiting message on the plan's own conversation, sent
+//! The notice is a waiting message on the conversation that carries the plan on, sent
 //! through `Turns::queue_notice` in the executor's name, with its card (an
 //! `AttemptNotice`) and the settings of that conversation's last turn:
 //! a busy Planner hears it when its turn ends, an idle one at once, and a
@@ -99,8 +99,9 @@ impl Runs {
         }
     }
 
-    /// The plan's live Planner and its last turn's settings; `None` when the
-    /// plan is gone or has no live Planner conversation.
+    /// The live Planner conversation that carries the plan on, and its last turn's settings:
+    /// the last one to start, extend or judge a task of it, else the one that wrote it. `None`
+    /// when the plan is gone or has no live Planner conversation.
     async fn recipient(&self, attempt: &Attempt) -> Result<Option<Recipient>, RunsError> {
         self.recipient_for(&attempt.workflow_id).await
     }
@@ -114,15 +115,22 @@ impl Runs {
             Err(RunsError::NotFound) => return Ok(None),
             Err(error) => return Err(error),
         };
-        let WrittenBy::Planner {
-            thread_id,
-            thread_removed: false,
-            ..
-        } = &plan.written_by
-        else {
-            return Ok(None);
+        // Another conversation may have taken the plan over from the one that wrote it.
+        let thread = match (
+            self.inner.store.conductor(workflow).await?,
+            &plan.written_by,
+        ) {
+            (Some(thread), _) => thread,
+            (
+                None,
+                WrittenBy::Planner {
+                    thread_id,
+                    thread_removed: false,
+                    ..
+                },
+            ) => thread_id.clone(),
+            _ => return Ok(None),
         };
-        let thread = thread_id.clone();
         let invocation = self.last_invocation(&thread).await.ok_or_else(|| {
             RunsError::Unavailable("the Planner has no turn whose settings a notice takes".into())
         })?;
@@ -408,6 +416,11 @@ impl Runs {
                     let returns = self.inner.store.returns_since(&attempt.id).await?;
                     if returns >= 2 {
                         checks.push_str("Shadows returned it to the executor twice.\n");
+                    } else if self.inner.store.returned_unchanged(&attempt.id).await? {
+                        checks.push_str(
+                            "Shadows returned it to the executor, who changed nothing: look for \
+                             the cause outside the code, such as the environment.\n",
+                        );
                     }
                 }
                 let checks = if checks.is_empty() {

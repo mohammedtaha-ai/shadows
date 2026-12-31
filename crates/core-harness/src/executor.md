@@ -37,6 +37,10 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
 - Other executors may work in the same folder at the same time. Run your task's own checks before
   you commit; a shared build, test database or port your task does not give you is a check you
   report as not run, never as passed.
+- A check or build that takes more than a minute or two goes to the background, when your shell
+  tool can (`run_in_background`), so its time limit cannot cut it. Go on with other work
+  meanwhile; with none left, end your turn: Shadows wakes you when the command ends. Never leave
+  a server or a watcher running there.
 - When your work is done, you commit it yourself. First remove anything you created that is not
   your task's work (stray files, downloads, installed runtimes). Never commit a binary file or an
   installer. Stage each new file of yours by its exact path with

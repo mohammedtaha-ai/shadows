@@ -402,13 +402,17 @@ async fn planner_grant(f: &Fixture) -> shadows_core::Grant {
 /// One recorded turn of the plan's Planner on `harness`, asking for `model`,
 /// committed by the turn command's own write and ended without an adapter.
 async fn planner_turn(f: &Fixture, id: &str, harness: &str, model: &str) {
-    use shadows_core::testing::turn::{new_turn, turn_command};
     let thread: String = sqlx::query_scalar("SELECT written_by_thread FROM workflow WHERE id = ?")
         .bind(SOURCE)
         .fetch_one(f.storage.reader())
         .await
         .unwrap();
-    let thread = ThreadId::from_literal(thread);
+    turn_on(f, &ThreadId::from_literal(thread), id, harness, model).await;
+}
+
+/// `planner_turn` on any conversation.
+async fn turn_on(f: &Fixture, thread: &ThreadId, id: &str, harness: &str, model: &str) {
+    use shadows_core::testing::turn::{new_turn, turn_command};
     let runtime = shadows_core::testing::Runtime::start(f.storage.clone())
         .await
         .unwrap();
@@ -417,11 +421,11 @@ async fn planner_turn(f: &Fixture, id: &str, harness: &str, model: &str) {
         mode: "default".into(),
         effort: None,
     };
-    let mut turn = new_turn(&thread, &runtime, "plan it", &settings);
+    let mut turn = new_turn(thread, &runtime, "plan it", &settings);
     turn.harness_kind = harness;
     let started = shadows_core::Turns::start_turn_for_test(
         &f.storage,
-        &turn_command(id, &thread, "plan it", &settings),
+        &turn_command(id, thread, "plan it", &settings),
         turn,
     )
     .await

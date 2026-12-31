@@ -60,7 +60,7 @@ version: 1
 status: current
 source: crates/core-runs/src
 
-owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved, plan_place, project_branching, plan_branching, plan_pull_request]
+owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_conductor, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved, plan_place, project_branching, plan_branching, plan_pull_request]
 
 modules:
   split.rs: dividing a task of an approved version (refused once it is done or has a running or committed attempt), undoing it while no part has begun, and closing it after its parts

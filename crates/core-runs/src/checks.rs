@@ -973,6 +973,8 @@ impl Runs {
         // made inconclusive by them alone goes to the Planner without a return.
         if self.inner.store.returnable_checks(&attempt.id).await?
             && self.inner.store.returns_since(&attempt.id).await? < 2
+            // Sent back once, it found nothing to change: the cause is not in its code.
+            && !self.inner.store.returned_unchanged(&attempt.id).await?
         {
             let sha = attempt.commit.as_deref().unwrap_or_default();
             let details = results

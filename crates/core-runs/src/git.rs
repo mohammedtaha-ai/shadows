@@ -590,6 +590,25 @@ impl Git {
             .is_ok()
     }
 
+    /// The commit on `base`'s own line that first held `tip`: the merge that brought it in.
+    pub(crate) async fn brought_in(&self, base: &str, tip: &str) -> Option<String> {
+        let range = format!("{tip}..{base}");
+        let line = |args: &[&'static str]| {
+            let args: Vec<String> = (args.iter().map(ToString::to_string))
+                .chain([range.clone()])
+                .collect();
+            async move {
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                let out = self.run(&args).await.ok()?;
+                let text = String::from_utf8_lossy(&out).into_owned();
+                Some(text.lines().map(String::from).collect::<Vec<_>>())
+            }
+        };
+        let after = line(&["rev-list", "--ancestry-path"]).await?;
+        let own = line(&["rev-list", "--first-parent"]).await?;
+        own.into_iter().rfind(|sha| after.contains(sha))
+    }
+
     /// Every path `commit` changes against its first parent (against nothing
     /// for a root commit), a rename as both ends.
     pub(crate) async fn changes(&self, commit: &str) -> Result<Vec<Change>, String> {
@@ -697,6 +716,29 @@ impl Git {
             );
         }
         Ok(paths)
+    }
+
+    /// The environment files (`.env`, `.env.local`) git ignores here, outside folders it
+    /// ignores whole, such as installed dependencies.
+    pub(crate) async fn ignored_env_files(&self) -> Result<Vec<String>, String> {
+        let out = self
+            .run(&[
+                "ls-files",
+                "-z",
+                "--others",
+                "--ignored",
+                "--exclude-standard",
+                "--directory",
+            ])
+            .await?;
+        Ok(String::from_utf8_lossy(&out)
+            .split('\0')
+            .filter(|path| {
+                let name = path.rsplit('/').next().unwrap_or(path);
+                name == ".env" || name.starts_with(".env.")
+            })
+            .map(String::from)
+            .collect())
     }
 
     /// Every changed path inside the folder that git does not ignore:

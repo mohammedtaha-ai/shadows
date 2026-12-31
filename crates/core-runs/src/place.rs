@@ -376,6 +376,10 @@ impl Runs {
         let Some(place) = place.filter(|place| place.worktree.is_some()) else {
             return (environment.ensure_setup(&attempt.project_id).await).map_err(said);
         };
+        // Before the setup script and every check: a script that finds no `.env` may write one
+        // with new passwords, which the project's running services refuse.
+        self.bring_env_files(&attempt.project_id, Path::new(&place.folder))
+            .await?;
         let done = environment
             .setup_in(
                 &attempt.project_id,
@@ -392,6 +396,28 @@ impl Runs {
         Ok(())
     }
 
+    /// Copies the project's ignored environment files into its worktree `folder`, where they are
+    /// not there yet. They stay ignored, so no commit takes them.
+    async fn bring_env_files(&self, project: &ProjectId, folder: &Path) -> Result<(), RunsError> {
+        let own = self.folder(project).await?;
+        let files = (Git::at(&own).ignored_env_files().await).map_err(RunsError::Unavailable)?;
+        for file in files {
+            let (from, to) = (own.join(&file), folder.join(&file));
+            // Its folder may not be on this branch, and a link leads out of the project.
+            let there = to.parent().is_some_and(Path::is_dir);
+            if !there || to.exists() || !from.is_file() || from.is_symlink() {
+                continue;
+            }
+            tokio::fs::copy(&from, &to).await.map_err(|error| {
+                RunsError::Unavailable(format!(
+                    "{file} was not copied to the plan's folder: {error}"
+                ))
+            })?;
+            tracing::info!(%file, folder = %folder.display(), "runs.env_file_copied");
+        }
+        Ok(())
+    }
+
     /// What an executor is told of the folder it works in; nothing on the open branch.
     pub(crate) fn told_of_place(place: Option<&Place>) -> String {
         match place {
@@ -404,10 +430,11 @@ impl Runs {
             Some(place) => format!(
                 "\nYou work in a git worktree of the project, on the branch {}, which is this \
                  plan's own: commit there, never switch it, and stay in this folder; the \
-                 project's own folder is another one, with other work in it. Files Git does not \
-                 track, such as installed dependencies, are not here until somebody makes them: \
-                 install what your work and its checks need. Shadows' code_ tools read the \
-                 project's own folder, except code_read and code_outline.",
+                 project's own folder is another one, with other work in it. The project's ignored \
+                 `.env` files were copied here. Other files Git does not track, such as \
+                 installed dependencies, are not here until somebody makes them: \
+                 install what your work and its checks need. Shadows' code_ tools read this \
+                 folder, your own changes included.",
                 place.branch
             ),
         }

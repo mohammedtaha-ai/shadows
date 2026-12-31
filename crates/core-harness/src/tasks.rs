@@ -52,8 +52,6 @@ impl Tasks {
     pub(super) fn subscribe(&self) -> broadcast::Receiver<(ThreadId, u64, Vec<BackgroundTask>)> {
         self.changed.subscribe()
     }
-    /// Drops the closed session's list; its subscribers get the empty list
-    /// once, when there was one.
     /// Whether the thread's session still runs something in the background.
     pub(super) fn running(&self, thread: &ThreadId) -> bool {
         self.get(thread)
@@ -62,6 +60,8 @@ impl Tasks {
             .any(|task| task.ended_at.is_none())
     }
 
+    /// Drops the closed session's list; its subscribers get the empty list
+    /// once, when there was one.
     pub(super) fn forget(&self, thread: &ThreadId) {
         let Some((_, list)) = self.latest.lock().expect("tasks lock").remove(thread) else {
             return;
@@ -151,6 +151,11 @@ impl crate::Harness {
     /// sends it after `caught-up` can skip the older changes still queued.
     pub fn task_snapshot(&self, thread: &ThreadId) -> (u64, Vec<BackgroundTask>) {
         self.sessions.tasks.get(thread)
+    }
+
+    /// Whether the thread's open session still runs something in the background.
+    pub fn runs_in_background(&self, thread: &ThreadId) -> bool {
+        self.sessions.tasks.running(thread)
     }
 
     /// Every change to any thread's task list, as it happens. `Events` takes

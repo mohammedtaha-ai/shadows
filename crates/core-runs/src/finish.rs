@@ -37,6 +37,16 @@ impl Standing {
     pub(crate) fn finished(&self) -> bool {
         self.left.is_empty() && !self.busy && self.recheck != Recheck::Running
     }
+
+    /// Whether the done tasks may be merged now by the person's word, the others left for a
+    /// branch of their own later.
+    pub(crate) fn may_go_in_part(&self, place: &Place) -> bool {
+        place.anyway
+            && !self.left.is_empty()
+            && self.left.len() < self.tasks
+            && !self.busy
+            && self.recheck != Recheck::Running
+    }
 }
 
 /// How one step ended.
@@ -56,6 +66,56 @@ impl Runs {
             .map(|version| version.workflow_id);
         let opened = || WorkflowId::from_recorded(place.workflow_id.clone());
         self.read_plan(&newest.unwrap_or_else(opened)).await
+    }
+
+    /// `place` with the base its branch has now: when the person renamed the base, that is the
+    /// branch open in the project's folder, if it holds the commit this one started from.
+    pub(crate) async fn with_base(&self, place: &Place) -> Result<Place, RunsError> {
+        let git = Git::at(&self.folder(&place.project()).await?);
+        if !place.is_open() || git.has_branch(&place.base).await {
+            return Ok(place.clone());
+        }
+        if let Some(open) = git.branch().await
+            && open != place.branch
+            && (self
+                .inner
+                .store
+                .branch_base(&place.project(), &open)
+                .await?)
+                .is_none()
+            && git.reaches("HEAD", &place.base_sha).await
+        {
+            tracing::info!(branch = %place.branch, from = %place.base, to = %open, "runs.base_renamed");
+            return self
+                .inner
+                .store
+                .change_place(place, PlaceChange::Base(open))
+                .await;
+        }
+        Ok(place.clone())
+    }
+
+    /// The commit of the base that brought the branch in, when somebody merged it outside
+    /// Shadows; `None` while the branch holds work its base lacks, or none at all.
+    pub(crate) async fn already_in(&self, place: &Place) -> Result<Option<String>, RunsError> {
+        // A pull request says itself that it was merged.
+        if self.inner.store.pull(&place.id).await?.is_some() {
+            return Ok(None);
+        }
+        let git = Git::at(&self.folder(&place.project()).await?);
+        let (Some(base), Some(tip)) = (
+            git.commit(&self.base_of(place).await?).await,
+            git.commit(&place.tip()).await,
+        ) else {
+            return Ok(None);
+        };
+        if tip == place.base_sha
+            || !git.reaches(&base, &tip).await
+            || self.inner.store.committed_in(&place.id).await?.is_empty()
+        {
+            return Ok(None);
+        }
+        Ok(Some(git.brought_in(&base, &tip).await.unwrap_or(base)))
     }
 
     pub(crate) async fn standing(&self, place: &Place) -> Result<Standing, RunsError> {
@@ -107,6 +167,7 @@ impl Runs {
         let _one = lock.lock().await;
         let stepped = async {
             let place = self.inner.store.place(id).await?;
+            let place = self.with_base(&place).await?;
             Box::pin(self.step(&place)).await
         };
         if let Err(error) = stepped.await {
@@ -137,13 +198,21 @@ impl Runs {
             return Ok(());
         }
         let standing = self.standing(place).await?;
-        if !standing.finished() {
+        let asked = place.state() == PlaceState::Merging;
+        // Merged by hand, or on GitHub: nothing is left to check or to merge. With tasks left
+        // the person says so first, since the next one opens a new branch.
+        if !standing.busy
+            && (standing.finished() || asked)
+            && let Some(landed) = self.already_in(place).await?
+        {
+            return self.end_place(place, Some(landed), None).await;
+        }
+        if !standing.finished() && !(asked && standing.may_go_in_part(place)) {
             return Ok(());
         }
         if let Some(github) = self.goes_to_github(place).await? {
             return self.step_github(place, &standing, &github).await;
         }
-        let asked = place.state() == PlaceState::Merging;
         // What an executor mended, or a merge brought in, is checked before anything else.
         let git = Git::at(&self.folder(&place.project()).await?);
         let tip = git.commit(&place.tip()).await.unwrap_or_default();
@@ -176,8 +245,9 @@ impl Runs {
             return Ok(());
         }
         let standing = self.standing(place).await?;
+        // "Anyway" with tasks left means without them, never with checks that fail.
         if let Recheck::Failed(count) = standing.recheck
-            && !place.anyway
+            && !(place.anyway && standing.left.is_empty())
         {
             return Err(RunsError::BranchRefused(format!(
                 "Checks that do not pass on the branch: {count}. Have them fixed, or merge it \
@@ -191,6 +261,10 @@ impl Runs {
         let checking = self.checking_lock(&place.project()).await;
         let held = checking.lock().await;
         let claim = self.claim_all(&place.project()).await;
+        // A task left over may have started since the person asked.
+        if self.inner.store.place_busy(&place.id).await? {
+            return Err(failed("An executor works on the branch.".into()));
+        }
         let tip = (git.commit(&place.tip()).await)
             .ok_or_else(|| failed(format!("The branch {} is gone.", place.branch)))?;
         let base = (git.commit(&place.base_ref()).await)
@@ -308,6 +382,7 @@ impl Runs {
             let lock = self.place_lock(&place.id).await;
             let _one = lock.lock().await;
             let place = self.inner.store.place(&place.id).await?;
+            let place = self.with_base(&place).await?;
             let can = self.can(&place).await?;
             let merging = |anyway| PlaceChange::Merging { anyway };
             let store = &self.inner.store;

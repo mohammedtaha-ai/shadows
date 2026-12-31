@@ -663,3 +663,88 @@ async fn a_head_that_moved_during_a_check_is_named() {
     assert_eq!(head, "at several HEADs");
     f.finish().await;
 }
+
+#[tokio::test]
+async fn a_planner_that_takes_a_plan_over_hears_its_results() {
+    let f = fixture().await;
+    let writer = planner_grant(&f).await;
+    planner_turn(&f, "wrote", "claude-code", "fake-large").await;
+    let other = shadows_core::Threads::create_planning_thread_for_test(
+        &f.storage,
+        &command("second-planner"),
+        &f.project,
+        "Second Planner",
+        "claude-code",
+        None,
+    )
+    .await
+    .unwrap();
+    turn_on(&f, &other.id, "took over", "claude-code", "fake-large").await;
+    let taker = shadows_core::Grants::issue_thread_grant_for_test(&f.storage, &other.id)
+        .await
+        .unwrap()
+        .0;
+    let runs = f.core.runs();
+    assert!(runs.hears(&writer, &f.workflow).await.unwrap());
+    assert!(!runs.hears(&taker, &f.workflow).await.unwrap());
+    runs.mark_done_for(&taker, &f.workflow, 1, true, None)
+        .await
+        .unwrap();
+    assert!(runs.hears(&taker, &f.workflow).await.unwrap());
+    assert!(!runs.hears(&writer, &f.workflow).await.unwrap());
+    f.finish().await;
+}
+
+/// The executor's session says a command it started runs in the background, or how it ended.
+fn background(f: &Fixture, attempt: &Attempt, ended: Option<&str>) {
+    use shadows_agent::events::TaskUpdate;
+    let id = "check-1".to_string();
+    let update = match ended {
+        None => TaskUpdate::Spawned {
+            async_task_id: id,
+            name: "cargo test".into(),
+            task_type: "shell".into(),
+            description: "the long check".into(),
+            show_in_transcript: false,
+            can_stop: true,
+            output_file_path: None,
+            tool_call_id: None,
+        },
+        Some(state) => TaskUpdate::State {
+            async_task_id: id,
+            state: state.into(),
+            summary: None,
+            output_file_path: None,
+            tool_call_id: None,
+        },
+    };
+    let harness = f.core.harness();
+    harness.report_task_for_test(&attempt.thread_id, update);
+}
+
+#[tokio::test]
+async fn an_attempt_waits_for_its_background_command_and_is_woken() {
+    let f = fixture().await;
+    f.hold();
+    let attempt = f.start("s1", 3).await.unwrap();
+    let first = attempt.operation_id.clone();
+    background(&f, &attempt, None);
+    f.release();
+    // Its turn ends while the command runs: the attempt goes on.
+    for _ in 0..400 {
+        let turns = f.core.turns().operations(&attempt.thread_id).await.unwrap();
+        if turns.iter().all(|turn| turn.finished_at.is_some()) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(f.state_of(&attempt).await.state, AttemptState::Running);
+    background(&f, &attempt, Some("completed"));
+    let ended = f.settled(&attempt).await;
+    let turns = f.core.turns().operations(&attempt.thread_id).await.unwrap();
+    assert_eq!(turns.len(), 2, "one turn, and one that woke it");
+    assert_ne!(ended.operation_id, first);
+    assert_eq!(ended.reason.as_deref(), Some("ended without a commit"));
+    f.finish().await;
+}

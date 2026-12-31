@@ -148,6 +148,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "run_author_report",
             "run_checks",
             "run_closing_checks",
+            "run_conductor",
             "run_executor_saves",
             "run_lessons",
             "run_recheck_results",

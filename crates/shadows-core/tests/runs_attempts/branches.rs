@@ -462,3 +462,86 @@ async fn auto_merge_requires_evidence_and_respects_review_paths() {
         f.finish().await;
     }
 }
+
+#[tokio::test]
+async fn a_branch_merged_outside_shadows_is_known_as_merged() {
+    let f = with_own_tasks(&[3]).await;
+    std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
+    f.builds(3, "backend/app/a.php", "one\n").await;
+    let review = f.branch_in(3, BranchState::Review).await;
+    assert!(!review.says.contains("already in"), "{}", review.says);
+    f.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "--no-edit",
+        &review.branch.unwrap(),
+    ]);
+    let merge = f.git(&["rev-parse", "HEAD"]);
+    f.git(&["commit", "-q", "--allow-empty", "-m", "later work"]);
+    let later = f.git(&["rev-parse", "HEAD"]);
+
+    let now = f.branch(3).await;
+    assert!(now.says.contains("already in main"), "{}", now.says);
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    assert_eq!(f.git(&["rev-parse", "HEAD"]), later, "nothing merged twice");
+    let landed: String = sqlx::query_scalar("SELECT merged_sha FROM plan_place WHERE task=3")
+        .fetch_one(f.storage.reader())
+        .await
+        .unwrap();
+    assert_eq!(landed, merge.trim());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_renamed_base_is_followed() {
+    let f = with_own_tasks(&[3]).await;
+    std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
+    f.builds(3, "backend/app/a.php", "one\n").await;
+    f.branch_in(3, BranchState::Review).await;
+    f.git(&["branch", "-m", "main", "trunk"]);
+    assert_eq!(f.branch(3).await.base.as_deref(), Some("trunk"));
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    let files = f.git(&["ls-tree", "-r", "--name-only", "trunk"]);
+    assert!(files.contains("backend/app/a.php"), "{files}");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn done_tasks_merge_without_the_one_left_when_the_person_says_so() {
+    let f = with_own_tasks(&[]).await;
+    std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
+    f.builds(1, "lib/a.txt", "one\n").await;
+    let open = f.branch_in(1, BranchState::Open).await;
+    assert!(!open.can.merge.allowed && open.can.merge_anyway.allowed);
+    let runs = f.core.runs();
+    let act = runs.act_on_branch("part".into(), &f.workflow, None, BranchAct::MergeAnyway);
+    act.await.unwrap();
+    // The tasks left open a branch of their own next.
+    f.branch_in(1, BranchState::Planned).await;
+    let files = f.git(&["ls-tree", "-r", "--name-only", "main"]);
+    assert!(files.contains("lib/a.txt"), "{files}");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_plans_folder_gets_the_ignored_env_files_and_nothing_else_ignored() {
+    let f = with_own_tasks(&[3]).await;
+    let exclude = f.root.join(".git/info/exclude");
+    std::fs::write(exclude, "release\n.env\nnode_modules/\n*.log\n").unwrap();
+    std::fs::write(f.root.join("notes.txt"), "mine\n").unwrap();
+    std::fs::write(f.root.join(".env"), "DB_PASSWORD=right\n").unwrap();
+    std::fs::write(f.root.join("run.log"), "noise\n").unwrap();
+    std::fs::create_dir_all(f.root.join("node_modules/dep")).unwrap();
+    std::fs::write(f.root.join("node_modules/dep/.env"), "not ours\n").unwrap();
+    f.start("start-3", 3).await.unwrap();
+    let folder = PathBuf::from(f.branch(3).await.folder.unwrap());
+    assert_ne!(folder, f.root);
+    let env = std::fs::read_to_string(folder.join(".env")).unwrap();
+    assert_eq!(env, "DB_PASSWORD=right\n");
+    assert!(!folder.join("run.log").exists() && !folder.join("node_modules").exists());
+    std::fs::write(folder.join("release"), "").unwrap();
+    f.finish().await;
+}

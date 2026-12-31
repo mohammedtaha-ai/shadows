@@ -64,19 +64,24 @@ impl Runs {
         cwd: Option<&Path>,
     ) -> Result<AttemptUsage, RunsError> {
         let sampled_at = Storage::now();
-        let operation = if let Some(id) = &attempt.operation_id {
-            self.inner
-                .turns
-                .operations(&attempt.thread_id)
-                .await
-                .map_err(|error| RunsError::Unavailable(error.to_string()))?
-                .into_iter()
-                .find(|op| &op.id == id)
-        } else {
-            None
+        let mut operations = match &attempt.operation_id {
+            Some(_) => (self.inner.turns.operations(&attempt.thread_id).await)
+                .map_err(|error| RunsError::Unavailable(error.to_string()))?,
+            None => Vec::new(),
         };
+        // An executor woken after a background command took more than one turn: they count from
+        // the attempt's first to its last.
+        operations.retain(|op| op.created_at >= attempt.started_at);
+        let last = (operations.iter()).position(|op| Some(&op.id) == attempt.operation_id.as_ref());
+        let operation = last.map(|at| operations[at].clone());
+        let first = operation.as_ref().and_then(|last| {
+            (operations.iter())
+                .filter(|op| op.created_at <= last.created_at)
+                .filter_map(|op| op.started_at.clone())
+                .min()
+        });
         let time = |value: Option<&str>| value.map(Storage::instant).transpose();
-        let started = time(operation.as_ref().and_then(|op| op.started_at.as_deref()))?;
+        let started = time(first.as_deref())?;
         let finished = time(operation.as_ref().and_then(|op| op.finished_at.as_deref()))?;
         let partial = operation.is_some_and(|op| op.status_kind == "Running");
         let spent = match (cwd, started) {

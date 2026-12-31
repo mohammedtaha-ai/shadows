@@ -40,6 +40,7 @@ impl Runs {
         }
         let asked_by = self.asked_by(grant).await?;
         let begun_by = self.inner.turns.begun_by(asked_by.as_ref()).await?;
+        self.carries_on(grant, workflow).await?;
         let thread = self
             .attempts(workflow, plan.version, task)
             .await?

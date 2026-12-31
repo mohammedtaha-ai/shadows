@@ -109,7 +109,9 @@ impl Runs {
     }
 
     async fn placed(&self, place: &Place) -> Result<Branch, RunsError> {
+        let place = &self.with_base(place).await?;
         let standing = self.standing(place).await?;
+        let landed = place.is_open() && !standing.busy && self.already_in(place).await?.is_some();
         let state = match place.state() {
             PlaceState::Merging => BranchState::Merging,
             PlaceState::Merged => BranchState::Merged,
@@ -136,6 +138,17 @@ impl Runs {
                 "{} was set aside without a merge. The branch is kept, and the plan's next task \
                  takes it up again.",
                 place.branch
+            ),
+            _ if landed && standing.left.is_empty() => format!(
+                "{} is already in {}: nothing is left to merge. Merge ends the branch here.",
+                place.branch, place.base
+            ),
+            _ if landed => format!(
+                "The work so far of {} is already in {}. Merge ends the branch here; the {} \
+                 task(s) left get a new one.",
+                place.branch,
+                place.base,
+                standing.left.len()
             ),
             (BranchState::Merging, _) if standing.busy => format!(
                 "An executor settles the conflicts between {} and {}.",
@@ -175,7 +188,11 @@ impl Runs {
                     place.branch
                 )
             }
-            _ => format!("The plan's work goes to {}, {where_}.", place.branch),
+            _ => format!(
+                "The plan's work goes to {}, {where_}. {}",
+                place.branch,
+                self.after_last_task(&place.project()).await
+            ),
         };
         Ok(Branch {
             id: Some(place.id.clone()),
@@ -197,6 +214,23 @@ impl Runs {
             removed: held.removed,
             pull_request: pull,
         })
+    }
+
+    /// What Shadows does by itself once the branch's last task is done.
+    async fn after_last_task(&self, project: &ProjectId) -> String {
+        let checks = "When its last task is done, the checks of the project's done tasks run on it";
+        let wanted = (self.settings(project).await).is_ok_and(|settings| settings.pull_requests);
+        let github = match wanted {
+            true => self.github(project).await.ok(),
+            false => None,
+        };
+        match github {
+            Some(github) => format!(
+                "{checks}; then Shadows pushes it to {} and opens a pull request.",
+                github.repo
+            ),
+            _ => format!("{checks}; nothing is pushed."),
+        }
     }
 
     async fn unplaced(&self, plan: &Plan, task: u32) -> Result<Branch, RunsError> {
@@ -231,13 +265,15 @@ impl Runs {
         match self.ground(plan, task).await {
             Ok(Ground::New(planned)) => {
                 branch.state = BranchState::Planned;
+                let after = self.after_last_task(&plan.project_id).await;
                 branch.says = match &planned.worktree {
                     None => format!(
-                        "Will open the branch {} from {} in the project's folder.",
+                        "Will open the branch {} from {} in the project's folder. {after}",
                         planned.branch, planned.base
                     ),
                     Some((_, why)) => format!(
-                        "Will open the branch {} from {} in a folder of its own, because {why}.",
+                        "Will open the branch {} from {} in a folder of its own, because {why}. \
+                         {after}",
                         planned.branch, planned.base
                     ),
                 };
@@ -267,6 +303,7 @@ impl Runs {
         place: &Place,
         standing: &Standing,
     ) -> Result<BranchCan, RunsError> {
+        let landed = place.is_open() && !standing.busy && self.already_in(place).await?.is_some();
         let at_rest = if !place.is_open() {
             Some("The branch is ended.".to_string())
         } else if standing.busy {
@@ -333,12 +370,21 @@ impl Runs {
             Some(_) => Can::no("There are no new comments."),
             None => Can::no("The branch has no pull request."),
         };
+        // Some of its tasks are done and pass: they may go in without the rest.
+        let in_part = at_rest.is_none()
+            && !github
+            && !standing.left.is_empty()
+            && standing.left.len() < standing.tasks
+            && standing.recheck == Recheck::Passed;
         Ok(BranchCan {
             merge: match &failed {
+                _ if landed => can(&at_rest),
                 Some(_) if ready.is_none() => can(&failed),
                 _ => can(&ready),
             },
             merge_anyway: match failed {
+                _ if landed => Can::no("It is already merged."),
+                _ if in_part => Can::yes(),
                 None if ready.is_none() => Can::no("Every check passed: merge it."),
                 _ => can(&ready),
             },

@@ -7,6 +7,7 @@
 pub(super) mod author;
 mod brief;
 pub(super) mod checks;
+mod conductor;
 mod conflict;
 mod executor_choice;
 mod lessons;

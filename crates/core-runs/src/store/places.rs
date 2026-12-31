@@ -309,6 +309,9 @@ impl RunsStore {
                         PlaceChange::Note(note) => {
                             sqlx::query("UPDATE plan_place SET note=? WHERE id=?").bind(note)
                         }
+                        PlaceChange::Base(base) => {
+                            sqlx::query("UPDATE plan_place SET base=? WHERE id=?").bind(base)
+                        }
                         PlaceChange::Merging { anyway } => sqlx::query(
                             "UPDATE plan_place SET state='merging', note=NULL, repairs=0, anyway=?
                              WHERE id=? AND state='open'",
@@ -557,6 +560,8 @@ pub(crate) enum PlaceChange {
     /// The setup script that prepared its worktree.
     Setup(String),
     Note(Option<String>),
+    /// The new name of the branch it came from.
+    Base(String),
     Merging {
         anyway: bool,
     },

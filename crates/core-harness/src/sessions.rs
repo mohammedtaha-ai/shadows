@@ -384,6 +384,10 @@ impl Sessions {
 
     pub(super) async fn reap_idle(&self, idle_after: Duration) {
         for (id, slot) in self.slots().await {
+            // Closing the session would kill what it still runs in the background.
+            if self.tasks.running(&id) {
+                continue;
+            }
             // A slot someone holds is in use, so it is not idle.
             let Ok(mut live) = slot.try_lock() else {
                 continue;

@@ -443,6 +443,19 @@ impl RunsStore {
         Ok(rows.iter().take_while(|s| s.as_str() == "checks").count() as u32)
     }
 
+    /// Whether the attempt was sent back for its checks and reported the same commit again.
+    pub async fn returned_unchanged(&self, id: &AttemptId) -> Result<bool, RunsError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM run_attempts a JOIN run_attempts p
+            ON p.workflow_id=a.workflow_id AND p.version=a.version AND p.task=a.task
+            AND p.number=a.number-1 AND p.commit_sha=a.commit_sha
+            WHERE a.id=? AND a.origin='checks')",
+        )
+        .bind(id.as_str())
+        .fetch_one(self.storage.reader())
+        .await?)
+    }
+
     pub async fn continued(&self, id: &AttemptId) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM run_attempts a JOIN run_attempts p

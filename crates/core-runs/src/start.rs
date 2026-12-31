@@ -146,7 +146,6 @@ impl Runs {
         if let Err(error) = self.prepare(&attempt).await {
             return self.abandon(attempt, error.to_string()).await;
         }
-        let model = attempt.model.clone();
         let scope = TaskScope {
             workflow: attempt.workflow_id.as_str().to_string(),
             version: attempt.version,
@@ -158,7 +157,7 @@ impl Runs {
             .open_executor(
                 &attempt.thread_id,
                 scope,
-                model.clone(),
+                attempt.model.clone(),
                 attempt.effort.clone(),
             )
             .await
@@ -181,17 +180,7 @@ impl Runs {
             .turns
             .send_with_default_effort(
                 attempt.thread_id.clone(),
-                SendTurn {
-                    command_id: format!("run-{}", attempt.id),
-                    prompt,
-                    attachments: vec![],
-                    model,
-                    mode: Self::executor_mode(&attempt.harness),
-                    effort: attempt.effort.clone(),
-                    focus: None,
-                    plan: None,
-                    client_tab: None,
-                },
+                Self::executor_turn(&attempt, format!("run-{}", attempt.id), prompt),
                 begun_by,
             )
             .await;
@@ -221,6 +210,21 @@ impl Runs {
             hold,
         );
         self.inner.store.get(&attempt.id).await
+    }
+
+    /// One turn of the attempt's executor, with the attempt's own settings.
+    pub(crate) fn executor_turn(attempt: &Attempt, command_id: String, prompt: String) -> SendTurn {
+        SendTurn {
+            command_id,
+            prompt,
+            attachments: vec![],
+            model: attempt.model.clone(),
+            mode: Self::executor_mode(&attempt.harness),
+            effort: attempt.effort.clone(),
+            focus: None,
+            plan: None,
+            client_tab: None,
+        }
     }
 
     /// The attempt's hold on its project, claiming the paths its `writes`
