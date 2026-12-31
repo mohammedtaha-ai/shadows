@@ -97,8 +97,8 @@ fn stream(reply: Reply) -> Response {
     ([("content-type", "text/event-stream")], body).into_response()
 }
 
-/// Two tools that only read: `picture` in a form no model takes, and `long`. It takes `delay`
-/// to start.
+/// Three tools that only read: `picture` in a form no model takes, `long`, and `never`, which does
+/// not answer. It takes `delay` to start.
 async fn tools(delay: Duration, request: Value) -> Response {
     let result = match request["method"].as_str().unwrap_or_default() {
         "initialize" => {
@@ -111,11 +111,12 @@ async fn tools(delay: Duration, request: Value) -> Response {
                 json!({"name": name, "inputSchema": {"type": "object"},
                     "annotations": {"readOnlyHint": true}})
             };
-            json!({"tools": [tool("picture"), tool("long")]})
+            json!({"tools": [tool("picture"), tool("long"), tool("never")]})
         }
         "tools/call" if request["params"]["name"] == "picture" => {
             json!({"content": [{"type": "image", "mimeType": "image/svg+xml", "data": "PHN2Zy8+"}]})
         }
+        "tools/call" if request["params"]["name"] == "never" => std::future::pending().await,
         "tools/call" => json!({"content": [{"type": "text", "text": "long ".repeat(1_000)}]}),
         _ => return axum::http::StatusCode::ACCEPTED.into_response(),
     };
@@ -125,6 +126,8 @@ async fn tools(delay: Duration, request: Value) -> Response {
 struct Talk {
     cx: ConnectionTo<agent_client_protocol::Agent>,
     script: Arc<Mutex<Script>>,
+    /// What the tool servers were sent.
+    sent: Arc<Mutex<Vec<Value>>>,
     shown: Arc<Mutex<String>>,
     session: String,
     _home: tempfile::TempDir,
@@ -143,9 +146,14 @@ impl Talk {
                 stream(reply.unwrap_or_else(|| words("ok")))
             }),
         );
+        let sent = Arc::<Mutex<Vec<Value>>>::default();
         for (name, delay) in servers {
-            let delay = *delay;
-            let answer = move |body: String| tools(delay, serde_json::from_str(&body).unwrap());
+            let (delay, sent) = (*delay, sent.clone());
+            let answer = move |body: String| {
+                let request: Value = serde_json::from_str(&body).unwrap();
+                sent.lock().unwrap().push(request.clone());
+                tools(delay, request)
+            };
             router = router.route(&format!("/{name}"), post(answer));
         }
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -195,6 +203,7 @@ impl Talk {
         let mut talk = Self {
             cx: rx.await.unwrap(),
             script,
+            sent,
             shown,
             session: String::new(),
             _home: home,
@@ -234,6 +243,25 @@ impl Talk {
     /// What the model was sent last.
     fn heard(&self) -> Value {
         self.script.lock().unwrap().asked.last().unwrap()["messages"].clone()
+    }
+
+    /// The requests of `method` the tool servers were sent, once there is one that `fits`.
+    async fn until_sent(&self, method: &str, fits: impl Fn(&Value) -> bool) -> Vec<Value> {
+        for _ in 0..500 {
+            let sent = self.sent.lock().unwrap().clone();
+            let of: Vec<Value> = sent.into_iter().filter(|m| m["method"] == method).collect();
+            if of.iter().any(&fits) {
+                return of;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("no such {method} was sent");
+    }
+
+    fn cancel(&self) {
+        let cancel = json!({"sessionId": self.session});
+        let cancel = UntypedMessage::new("session/cancel", cancel).unwrap();
+        self.cx.send_notification(cancel).unwrap();
     }
 
     async fn until_shown(&self, text: &str) {
@@ -314,9 +342,7 @@ async fn what_is_sent_into_a_turn_that_is_then_stopped_is_not_lost() {
         let steer = json!({"sessionId": talk.session, "prompt": prompt});
         let taken = talk.send("_session/steering", steer).await.unwrap();
         assert_eq!(taken["outcome"], "injected");
-        let cancel = json!({"sessionId": talk.session});
-        let cancel = UntypedMessage::new("session/cancel", cancel).unwrap();
-        talk.cx.send_notification(cancel).unwrap();
+        talk.cancel();
     };
     let (ended, ()) = tokio::join!(turn, stop);
     assert_eq!(ended.unwrap()["stopReason"], "cancelled");
@@ -366,4 +392,29 @@ async fn a_call_cut_by_a_full_window_does_not_end_the_conversation() {
     let heard = talk.heard();
     assert_eq!(heard[2]["content"][0]["type"], "tool_result", "{heard}");
     assert_eq!(heard[2]["content"][0]["tool_use_id"], "t1");
+}
+
+#[tokio::test]
+async fn a_server_hears_that_a_stopped_turn_no_longer_waits_for_its_call() {
+    let talk = Talk::open(&[("t", Duration::ZERO)]).await;
+    talk.script([call("long"), words("Read.")]);
+    talk.say("Read it").await.unwrap();
+
+    talk.script([call("never")]);
+    let turn = talk.say("Wait for it");
+    let stop = async {
+        let never = |call: &Value| call["params"]["name"] == "never";
+        let calls = talk.until_sent("tools/call", never).await;
+        talk.cancel();
+        calls.last().unwrap()["id"].clone()
+    };
+    let (ended, id) = tokio::join!(turn, stop);
+    assert_eq!(ended.unwrap()["stopReason"], "cancelled");
+    // The call before it was answered, so it is not among them.
+    let told = talk.until_sent("notifications/cancelled", |_| true).await;
+    let ids: Vec<_> = told
+        .iter()
+        .map(|m| m["params"]["requestId"].clone())
+        .collect();
+    assert_eq!(ids, [id]);
 }

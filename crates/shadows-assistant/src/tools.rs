@@ -5,10 +5,11 @@ use anthropic::types::beta::messages::{BetaTool, BetaToolInputSchema, BetaToolUn
 use rmcp::RoleClient;
 use rmcp::ServiceExt;
 use rmcp::model::{
-    CallToolRequestParams, ClientCapabilities, ClientConfig, ContentBlock as McpContent,
-    Implementation, ResourceContents, Tool as McpTool, ToolAnnotations,
+    CallToolRequest, CallToolRequestParams, CancelledNotificationParam, ClientCapabilities,
+    ClientConfig, ClientRequest, ContentBlock as McpContent, Implementation, RequestId,
+    ResourceContents, ServerResult, Tool as McpTool, ToolAnnotations,
 };
-use rmcp::service::RunningService;
+use rmcp::service::{Peer, PeerRequestOptions, RunningService, ServiceError};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use serde_json::{Value, json};
@@ -264,8 +265,8 @@ impl Toolbox {
         };
         let params = CallToolRequestParams::new(tool.name.to_string())
             .with_arguments(input.as_object().cloned().unwrap_or_default());
-        match server.running.call_tool(params).await {
-            Ok(result) => {
+        match ask(server.running.peer(), params).await {
+            Ok(ServerResult::CallToolResult(result)) => {
                 let mut answer = Answer {
                     text: String::new(),
                     images: vec![],
@@ -304,7 +305,47 @@ impl Toolbox {
                 answer.text = cut(answer.text);
                 answer
             }
-            Err(error) => Answer::failed(format!("The tool could not be called: {error}")),
+            // `this_client` declares no way to answer a server.
+            Ok(ServerResult::InputRequiredResult(_)) => {
+                Answer::failed("The tool asked for more, and there is no way to answer it here.")
+            }
+            Ok(_) => could_not(&ServiceError::UnexpectedResponse),
+            Err(error) => could_not(&error),
+        }
+    }
+}
+
+fn could_not(error: &ServiceError) -> Answer {
+    Answer::failed(format!("The tool could not be called: {error}"))
+}
+
+/// Sends one call and waits for its answer, however long it takes.
+async fn ask(
+    peer: &Peer<RoleClient>,
+    params: CallToolRequestParams,
+) -> Result<ServerResult, ServiceError> {
+    let request = ClientRequest::CallToolRequest(CallToolRequest::new(params));
+    let options = PeerRequestOptions::no_options();
+    let sent = peer.send_cancellable_request(request, options).await?;
+    let mut waiting = Waiting(Some((peer.clone(), sent.id.clone())));
+    let answer = sent.await_response().await;
+    waiting.0 = None;
+    answer
+}
+
+/// A call without an answer yet. The library says nothing when one is dropped, and the server
+/// would work on for nobody, so this tells it.
+struct Waiting(Option<(Peer<RoleClient>, RequestId)>);
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some((peer, id)) = self.0.take()
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            runtime.spawn(async move {
+                let stopped = CancelledNotificationParam::new(Some(id), None);
+                let _ = peer.notify_cancelled(stopped).await;
+            });
         }
     }
 }
