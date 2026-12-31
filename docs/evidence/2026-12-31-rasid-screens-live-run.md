@@ -46,6 +46,12 @@ These are dated facts, not decisions. Each finding says how far it was checked:
    Idea: say it on the approval card, where the person decides.
 9. [Questions] **A question stays open after the person answered it in a message.** Proven. Two
    `person_question` rows of the run are still unanswered, although the next message settled both.
+10. [Limits] **A message queued behind a turn that hit the usage limit stayed in the queue.** Seen. The
+    turn failed, and the queued message still waited after the daemon was restarted on another
+    account. It went out only after a new message was sent by hand and its turn completed.
+11. [Accounts] **Changing the Claude account in the middle of a conversation costs its thinking.** Seen.
+    The restarted conversation went on, with Claude's warning that thinking written under another
+    organization cannot be used. The warning appears as an ordinary reply of the Planner.
 
 ## What worked
 
