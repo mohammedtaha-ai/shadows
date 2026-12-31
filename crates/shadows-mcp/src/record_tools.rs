@@ -57,13 +57,14 @@ impl Shadows {
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<CodeWhereArgs>,
     ) -> CallToolResult {
-        answer(
-            self.core
-                .code_record()
-                .code_where(&grant.project_id, &args.topic)
-                .await
-                .map_err(Refusal::from),
-        )
+        let find = async {
+            let worktree = self.core.runs().worktree(&grant).await?;
+            let found = (self.core.code_record())
+                .code_where_in(&grant.project_id, &args.topic, worktree.as_ref())
+                .await?;
+            Ok::<_, Refusal>(found)
+        };
+        answer(find.await)
     }
 
     #[tool(

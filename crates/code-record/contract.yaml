@@ -253,7 +253,7 @@ functions:
       #    layout.owners: the first Folder owner's part and the first Layer owner's id.
       # 6. Element entries: element_states(project, &matched, &[]).
       # 7. live and uses_live start not_asked, uses empty, uses_more 0, no uses_total.
-      # The code's half (confirm), constants MAX_ASKS 30, LIVE_FOR 20 s (public as
+      # The code's half (confirm), constants MAX_ASKS 30, LIVE_FOR 3 s (public as
       # CodeRecord::WHERE_MAX_ASKS and WHERE_LIVE_SECS, which the code_where tool
       # description reads),
       # USES_MAX 10; one deadline bounds every ask
@@ -271,10 +271,10 @@ functions:
       #    Then one findReferences per confirmed symbol with a line, at its line
       #    and character: its own location dropped, by path then line, 10 listed
       #    with owners; answered with uses_total, truncated (no total), failed
-      #    with why (the deadline: "the question's 20 s ran out during the
+      #    with why (the deadline: "the question's 3 s ran out during the
       #    lookup"), or skipped when the budget was spent before it.
       # 5. Once asks or time run out, what is not asked is unchecked "the
-      #    question's budget ran out (30 asks, 20 s)", lookups skipped, and
+      #    question's budget ran out (30 asks, 3 s)", lookups skipped, and
       #    budget says the same once. 6. asked counts the asks made.
       # Element entries keep element_states' state.
     path_owner:

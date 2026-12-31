@@ -451,7 +451,7 @@ fn references(places: &[(&str, u32)], truncated: bool) -> RecordedAnswer {
 }
 
 fn budget_text() -> String {
-    "the question's budget ran out (30 asks, 20 s)".into()
+    "the question's budget ran out (30 asks, 3 s)".into()
 }
 
 #[tokio::test]

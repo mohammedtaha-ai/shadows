@@ -219,7 +219,7 @@ Each question is an MCP tool for the Planner and a route for the web, calling th
      the budget goes further), grouped by the map part and layer of the using file (Design's
      `owners`), so "the database query" and "the screen" show as such. A topic that is not a path
      also asks `workspaceSymbol` once. A question asks the language servers at most 30 times and
-     waits at most 20 s in all; what the budget does not reach is marked unchecked with that
+     waits at most 3 s in all; what the budget does not reach is marked unchecked with that
      reason. A recorded file with no symbols is confirmed `file_only` when it exists.
 
      **Who uses a symbol is its own outcome** (2026-11-20, from the frontend's review), apart from

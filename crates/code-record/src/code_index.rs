@@ -35,18 +35,17 @@ impl CodeRecord {
         project: &ProjectId,
         layout: &ProjectLayout,
         topic: &str,
+        worktree: Option<&codebase::Worktree>,
     ) -> Result<(IndexState, Vec<CodeFile>, bool), CodeRecordError> {
-        let SymbolHits { index, hits, more } = self
-            .code
-            .symbols(
-                project,
-                SymbolQuery {
-                    query: topic.to_string(),
-                    prefix: String::new(),
-                    limit: HITS,
-                },
-            )
-            .await?;
+        let query = SymbolQuery {
+            query: topic.to_string(),
+            prefix: String::new(),
+            limit: HITS,
+        };
+        let SymbolHits { index, hits, more } = match worktree {
+            Some(worktree) => self.code.symbols_in(project, worktree, query).await?,
+            None => self.code.symbols(project, query).await?,
+        };
         let mut files: Vec<CodeFile> = Vec::new();
         for (how, row) in hits {
             let at = match files.iter().position(|f| f.path == row.path) {

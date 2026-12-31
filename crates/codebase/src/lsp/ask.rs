@@ -9,12 +9,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
+use shadows_lsp::FileChange;
 
 use super::Wanted;
 use crate::model::{LspAnswer, LspOperation, LspQuestion, ServerState};
 use crate::scope::Asker;
 use crate::store::ScopeRow;
-use crate::{Codebase, CodebaseError};
+use crate::{Codebase, CodebaseError, Worktree};
 use core_projects::ProjectId;
 
 /// The longest one request may take.
@@ -43,8 +44,28 @@ impl Codebase {
         asker: Asker<'_>,
         question: LspQuestion,
     ) -> Result<LspAnswer, CodebaseError> {
+        self.lsp_in(asker, question, None).await
+    }
+
+    /// `lsp` in a worktree of the asker's project: the file is read there, and the answer's
+    /// places are the worktree's own, never the same file in the project's folder. A
+    /// question about a linked project is answered from that project's folder.
+    pub async fn lsp_in(
+        &self,
+        asker: Asker<'_>,
+        question: LspQuestion,
+        worktree: Option<&Worktree>,
+    ) -> Result<LspAnswer, CodebaseError> {
         let refuse = |m: &str| CodebaseError::InvalidCommand(m.to_string());
-        let scope = self.projects(&asker, question.project.as_deref()).await?;
+        let worktree = worktree.filter(|_| question.project.is_none());
+        let mut scope = self.projects(&asker, question.project.as_deref()).await?;
+        if let Some(worktree) = worktree {
+            for (id, _, dir) in &mut scope {
+                if id == asker.home() {
+                    *dir = Some(worktree.folder.to_string_lossy().into_owned());
+                }
+            }
+        }
         self.touch(asker.home()).await;
         let (project, dir) = match &question.project {
             Some(_) => scope.first(),
@@ -57,7 +78,9 @@ impl Codebase {
             let query = question
                 .query
                 .ok_or_else(|| refuse("workspaceSymbol needs a query"))?;
-            return self.workspace_symbol(&project, &query, &roots).await;
+            return self
+                .workspace_symbol(&project, &query, &roots, worktree)
+                .await;
         }
         let file = question
             .file
@@ -85,6 +108,10 @@ impl Codebase {
             let extension = Codebase::extension(&rel).unwrap_or("").to_string();
             return self.no_server(&project, &rel, extension).await;
         };
+        if let Some(worktree) = worktree {
+            self.show_worktree(&project, &wanted.id, &running, worktree)
+                .await?;
+        }
         let language = wanted.language(&rel).unwrap_or("plaintext").to_string();
         let bytes = tokio::fs::read(&full)
             .await
@@ -184,6 +211,7 @@ impl Codebase {
         project: &ProjectId,
         query: &str,
         roots: &[Root],
+        worktree: Option<&Worktree>,
     ) -> Result<LspAnswer, CodebaseError> {
         let mut servers = Vec::new();
         let mut merged = Vec::new();
@@ -191,6 +219,10 @@ impl Codebase {
             let Some((wanted, running)) = self.running_server(project, &wanted.id).await else {
                 continue;
             };
+            if let Some(worktree) = worktree {
+                self.show_worktree(project, &wanted.id, &running, worktree)
+                    .await?;
+            }
             let params = json!({ "query": query });
             let mut answer = running
                 .request("workspace/symbol", params.clone(), ANSWER_WAIT)
@@ -229,6 +261,38 @@ impl Codebase {
             result,
             truncated,
         })
+    }
+
+    /// Makes `worktree` part of what the server reads, and tells it which files changed
+    /// there: the project's watcher follows only the project's own folder.
+    async fn show_worktree(
+        &self,
+        project: &ProjectId,
+        id: &str,
+        running: &shadows_lsp::Server,
+        worktree: &Worktree,
+    ) -> Result<(), CodebaseError> {
+        let unavailable = |e| Codebase::unavailable(id, e);
+        running
+            .add_folder(&worktree.folder, START_WAIT)
+            .await
+            .map_err(unavailable)?;
+        let own = self.folder(project).await;
+        let changes: Vec<(PathBuf, FileChange)> = (worktree.changed.iter())
+            .map(|path| {
+                let full = worktree.folder.join(path);
+                let change = match (full.exists(), &own) {
+                    (false, _) => FileChange::Deleted,
+                    (true, Some(own)) if !own.join(path).exists() => FileChange::Created,
+                    (true, _) => FileChange::Changed,
+                };
+                (full, change)
+            })
+            .collect();
+        if changes.is_empty() {
+            return Ok(());
+        }
+        running.files_changed(&changes).await.map_err(unavailable)
     }
 
     /// A file of the project that `server` reads: its path, language and text.

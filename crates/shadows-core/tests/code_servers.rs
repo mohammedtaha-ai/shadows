@@ -10,7 +10,7 @@ use shadows_agent::claude::ClaudeAdapter;
 use shadows_core::testing::{CommandContext, ProjectDirectory, Storage, acp};
 use shadows_core::{
     AddedServer, AppCore, Asker, CodebaseConfig, CoreParts, LspAnswer, LspOperation, LspQuestion,
-    ProjectId,
+    ProjectId, SymbolQuery, Worktree,
 };
 
 const A_GO: &str = "package demo\n\nfunc Hello() string {\n\treturn \"hi\"\n}\n";
@@ -548,4 +548,68 @@ fn a_cmd_shim_on_path_is_found() {
         found.to_string_lossy().to_lowercase(),
         shim.to_string_lossy().to_lowercase()
     );
+}
+
+#[tokio::test]
+async fn a_plans_folder_is_asked_about_its_own_files() {
+    let (core, project, dir, _db) = core_with_project().await;
+    add(&core, "pz", "node", &["-e", READS_AS_PYRIGHT], ".pz").await;
+    write(dir.path(), "a.pz", "a\n");
+    write(dir.path(), "b.pz", "b\n");
+    write(dir.path(), "greet.go", B_GO);
+    active(&core, &project).await;
+    eventually(30, || async {
+        state(&core, &project, "pz").await == "running"
+    })
+    .await;
+    // The plan's folder: one file as it was, one new, one whose function has another name.
+    let own = tempfile::tempdir().unwrap();
+    write(own.path(), "a.pz", "a\n");
+    write(own.path(), "made.pz", "made\n");
+    write(
+        own.path(),
+        "greet.go",
+        "package demo\n\nfunc Welcome() {}\n",
+    );
+    let worktree = Worktree {
+        folder: own.path().to_path_buf(),
+        changed: vec!["made.pz".into(), "greet.go".into(), "b.pz".into()],
+    };
+    let question = LspQuestion {
+        operation: LspOperation::FindReferences,
+        file: Some("a.pz".into()),
+        line: Some(1),
+        character: Some(1),
+        query: None,
+        project: None,
+    };
+    let answer = (core.codebase())
+        .lsp_in(Asker::Person(&project), question, Some(&worktree))
+        .await
+        .unwrap();
+    let LspAnswer::Answered { result, .. } = answer else {
+        panic!("no server answered: {answer:?}");
+    };
+    let paths: Vec<&str> = (result.as_array().unwrap().iter())
+        .filter_map(|item| item["path"].as_str())
+        .collect();
+    assert_eq!(
+        paths,
+        ["made.pz"],
+        "never the project's own copies: {result}"
+    );
+
+    let named = async |name: &str| {
+        let query = SymbolQuery {
+            query: name.into(),
+            prefix: String::new(),
+            limit: 10,
+        };
+        let found = core.codebase().symbols_in(&project, &worktree, query).await;
+        let hits = found.unwrap().hits.into_iter();
+        hits.map(|(_, row)| row.name).collect::<Vec<_>>()
+    };
+    assert_eq!(named("Welcome").await, ["Welcome"]);
+    assert!(!named("Greet").await.contains(&"Greet".to_string()));
+    core.codebase().shut_down_for_test().await;
 }

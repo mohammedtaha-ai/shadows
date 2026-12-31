@@ -92,6 +92,33 @@ impl Codebase {
         .await
     }
 
+    /// The tests that import one of `paths`, each with the path it uses, in path order. Empty
+    /// while the index is not ready.
+    pub async fn tests_using(
+        &self,
+        project: &ProjectId,
+        paths: Vec<String>,
+    ) -> Result<Vec<(String, String)>, CodebaseError> {
+        if paths.is_empty() || self.index_state(project).await? != IndexState::Ready {
+            return Ok(Vec::new());
+        }
+        let resolver = self.resolver(project).await?;
+        Self::off_thread(move || {
+            let mut found = BTreeSet::new();
+            for (test, known) in resolver.files() {
+                if !Language::test_path(test) {
+                    continue;
+                }
+                for used in resolver.of(test, &known.imports).found {
+                    let hits = used.targets.into_iter().filter(|t| paths.contains(t));
+                    found.extend(hits.map(|path| (test.clone(), path)));
+                }
+            }
+            found.into_iter().collect()
+        })
+        .await
+    }
+
     pub(super) async fn off_thread<T: Send + 'static>(
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, CodebaseError> {

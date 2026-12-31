@@ -174,7 +174,11 @@ impl Runs {
         asked: LspQuestion,
     ) -> Result<(Option<LspAnswer>, Option<String>), RunsError> {
         let asker = Asker::Grant(&grant.project_id);
-        match self.inner.code.lsp(asker, asked).await {
+        let worktree = self.worktree(grant).await?;
+        match (self.inner.code)
+            .lsp_in(asker, asked, worktree.as_ref())
+            .await
+        {
             Ok(answer @ LspAnswer::Answered { .. }) => Ok((Some(answer), None)),
             Ok(LspAnswer::NoServer {
                 extension,

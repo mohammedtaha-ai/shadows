@@ -1,12 +1,12 @@
 //! One job: answering where a topic is. The symbol index says what the files
 //! hold now; the record adds what done tasks promised of them, from CodeRecord's
 //! tables and Design's elements; then the language servers confirm the record,
-//! within 30 asks and 20 s.
+//! within 30 asks and 3 s: the index's answer is whole without them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use codebase::{Asker, LspAnswer, LspOperation, LspQuestion};
+use codebase::{Asker, LspAnswer, LspOperation, LspQuestion, Worktree};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -31,6 +31,16 @@ impl CodeRecord {
         &self,
         project: &ProjectId,
         topic: &str,
+    ) -> Result<WhereAnswer, CodeRecordError> {
+        self.code_where_in(project, topic, None).await
+    }
+
+    /// `code_where` with the code as `worktree` holds it.
+    pub async fn code_where_in(
+        &self,
+        project: &ProjectId,
+        topic: &str,
+        worktree: Option<&Worktree>,
     ) -> Result<WhereAnswer, CodeRecordError> {
         let topic = topic.trim();
         if topic.is_empty() || topic.chars().count() > TOPIC_MAX {
@@ -103,7 +113,7 @@ impl CodeRecord {
                 })),
             });
         }
-        let (index, code, code_more) = self.code_hits(project, &layout, topic).await?;
+        let (index, code, code_more) = self.code_hits(project, &layout, topic, worktree).await?;
         let mut answer = WhereAnswer {
             topic: topic.to_string(),
             code,
@@ -115,7 +125,8 @@ impl CodeRecord {
             asked: 0,
             budget: None,
         };
-        self.confirm(project, &layout, &mut answer).await?;
+        self.confirm(project, &layout, worktree, &mut answer)
+            .await?;
         Ok(answer)
     }
 }
@@ -240,7 +251,7 @@ impl CodeRecord {
 /// The most language-server asks one question spends.
 const MAX_ASKS: u32 = 30;
 /// The longest the live half of one question takes.
-const LIVE_FOR: Duration = Duration::from_secs(20);
+const LIVE_FOR: Duration = Duration::from_secs(3);
 /// The most uses listed per symbol.
 const USES_MAX: usize = 10;
 
@@ -252,9 +263,9 @@ impl CodeRecord {
     pub const WHERE_LIVE_SECS: u64 = LIVE_FOR.as_secs();
 }
 
-const BUDGET: &str = "the question's budget ran out (30 asks, 20 s)";
+const BUDGET: &str = "the question's budget ran out (30 asks, 3 s)";
 const CUT: &str = "the server's answer was cut at 100 items or 32 KiB; there may be more";
-const LATE: &str = "the question's 20 s ran out during the lookup";
+const LATE: &str = "the question's 3 s ran out during the lookup";
 
 /// What one live ask came back with.
 enum Asked {
@@ -288,6 +299,7 @@ impl CodeRecord {
         &self,
         project: &ProjectId,
         layout: &ProjectLayout,
+        worktree: Option<&Worktree>,
         answer: &mut WhereAnswer,
     ) -> Result<(), CodeRecordError> {
         let mut budget = Budget {
@@ -304,11 +316,15 @@ impl CodeRecord {
             })
             .collect();
         if !paths.is_empty() {
-            match self
-                .code
-                .missing_inputs(Asker::Person(project), &paths)
-                .await
-            {
+            let missing = match worktree {
+                Some(worktree) => self.code.missing_inputs_in(&worktree.folder, &paths).await,
+                None => {
+                    (self.code)
+                        .missing_inputs(Asker::Person(project), &paths)
+                        .await
+                }
+            };
+            match missing {
                 Ok(absent) => {
                     for file in files_mut(&mut answer.entries) {
                         if absent.contains(&file.path) {
@@ -341,7 +357,8 @@ impl CodeRecord {
                 file.confirmed = Some(Confirmation::FileOnly);
                 continue;
             }
-            self.confirm_file(project, layout, file, &mut budget).await;
+            self.confirm_file(project, layout, worktree, file, &mut budget)
+                .await;
         }
         answer.asked = budget.asked;
         if budget.ran_out {
@@ -355,6 +372,7 @@ impl CodeRecord {
         &self,
         project: &ProjectId,
         layout: &ProjectLayout,
+        worktree: Option<&Worktree>,
         file: &mut FileEntry,
         budget: &mut Budget,
     ) {
@@ -372,7 +390,7 @@ impl CodeRecord {
             project: None,
         };
         let mut columns = BTreeMap::new();
-        match self.ask_now(project, question, &file.path, budget).await {
+        match (self.ask_now(project, worktree, question, &file.path, budget)).await {
             Asked::Answered { result, truncated } => {
                 let found = CodeRecord::document_symbols(&result);
                 for symbol in &mut file.symbols {
@@ -421,7 +439,7 @@ impl CodeRecord {
                 project: None,
             };
             let key = format!("{}#references@{line}", file.path);
-            match self.ask_now(project, question, &key, budget).await {
+            match (self.ask_now(project, worktree, question, &key, budget)).await {
                 Asked::Answered { result, truncated } => {
                     let mut uses: Vec<(String, u32)> = result
                         .as_array()
@@ -470,6 +488,7 @@ impl CodeRecord {
     async fn ask_now(
         &self,
         project: &ProjectId,
+        worktree: Option<&Worktree>,
         question: LspQuestion,
         key: &str,
         budget: &mut Budget,
@@ -504,7 +523,7 @@ impl CodeRecord {
         }
         #[cfg(not(feature = "test-support"))]
         let _ = key;
-        let ask = self.code.lsp(Asker::Person(project), question);
+        let ask = (self.code).lsp_in(Asker::Person(project), question, worktree);
         match tokio::time::timeout_at(budget.deadline, ask).await {
             Err(_) => Asked::Late,
             Ok(Err(error)) => Asked::Failed(error.to_string()),

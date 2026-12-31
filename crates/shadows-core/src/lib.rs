@@ -41,7 +41,7 @@ pub use app::CoreParts;
 pub use app::{AppCore, StartConfig};
 pub use codebase::{
     ActiveHold, Asker, CodeSymbol, Codebase, CodebaseConfig, IndexState, ProjectLink,
-    ProjectStatus, Skipped, SymbolMatch, SymbolQuery,
+    ProjectStatus, Skipped, SymbolMatch, SymbolQuery, Worktree,
 };
 // `StorageError`, `StartError` and `DirectoryError` are what `CoreError`
 // carries, which each adapter maps.

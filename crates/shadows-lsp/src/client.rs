@@ -7,14 +7,16 @@ use std::time::Duration;
 use async_lsp::router::Router;
 use async_lsp::{MainLoop, ServerSocket};
 use lsp_types::notification::{
-    DidChangeWatchedFiles, DidCloseTextDocument, DidOpenTextDocument, Exit, Initialized,
+    DidChangeWatchedFiles, DidChangeWorkspaceFolders, DidCloseTextDocument, DidOpenTextDocument,
+    Exit, Initialized,
 };
 use lsp_types::request::{Initialize, Shutdown};
 use lsp_types::{
     ClientCapabilities, DidChangeWatchedFilesClientCapabilities, DidChangeWatchedFilesParams,
-    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentSymbolClientCapabilities,
-    FileChangeType, FileEvent, InitializeParams, InitializedParams, TextDocumentClientCapabilities,
-    TextDocumentIdentifier, TextDocumentItem, Url, WorkspaceClientCapabilities, WorkspaceFolder,
+    DidChangeWorkspaceFoldersParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
+    DocumentSymbolClientCapabilities, FileChangeType, FileEvent, InitializeParams,
+    InitializedParams, TextDocumentClientCapabilities, TextDocumentIdentifier, TextDocumentItem,
+    Url, WorkspaceClientCapabilities, WorkspaceFolder, WorkspaceFoldersChangeEvent,
 };
 use serde_json::Value;
 use shadows_process::{ProcessHandle, ProcessSpec};
@@ -83,6 +85,10 @@ pub struct Server {
     handle: Mutex<ProcessHandle>,
     /// One question at a time: a file is opened, asked and closed whole.
     asking: tokio::sync::Mutex<HashMap<PathBuf, i32>>,
+    /// When the server last sent something of its own.
+    heard: Arc<Mutex<Instant>>,
+    /// The folders `add_folder` told the server of, beside its root.
+    folders: tokio::sync::Mutex<Vec<PathBuf>>,
 }
 
 impl Server {
@@ -153,19 +159,14 @@ impl Server {
             error_lines,
             handle: Mutex::new(handle),
             asking: tokio::sync::Mutex::new(HashMap::new()),
+            heard: heard.clone(),
+            folders: tokio::sync::Mutex::new(Vec::new()),
         };
         #[allow(deprecated)]
         let params = InitializeParams {
             process_id: Some(std::process::id()),
             root_uri: Some(root_uri.clone()),
-            workspace_folders: Some(vec![WorkspaceFolder {
-                uri: root_uri,
-                name: spec
-                    .root
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "root".into()),
-            }]),
+            workspace_folders: Some(vec![Self::workspace_folder(root_uri, &spec.root)]),
             initialization_options: Some(spec.options).filter(|options| !options.is_null()),
             capabilities: ClientCapabilities {
                 workspace: Some(WorkspaceClientCapabilities {
@@ -244,6 +245,62 @@ impl Server {
     fn heard(at: &Mutex<Instant>) {
         if let Ok(mut at) = at.lock() {
             *at = Instant::now();
+        }
+    }
+
+    fn workspace_folder(uri: Url, folder: &Path) -> WorkspaceFolder {
+        WorkspaceFolder {
+            uri,
+            name: folder
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "root".into()),
+        }
+    }
+
+    /// Makes `folder` part of the server's workspace, once, and waits up to `timeout` until
+    /// the server has read it. A folder added before that is gone from the disk leaves with
+    /// it. A server that takes no folders is told nothing: it still reads the files a
+    /// question opens.
+    pub async fn add_folder(&self, folder: &Path, timeout: Duration) -> Result<(), LspError> {
+        let takes = self.capabilities["workspace"]["workspaceFolders"]["supported"] == true;
+        let mut folders = self.folders.lock().await;
+        if !takes || folders.iter().any(|known| known == folder) {
+            return Ok(());
+        }
+        let named = |path: &Path| {
+            Url::from_directory_path(path)
+                .map(|uri| Self::workspace_folder(uri, path))
+                .map_err(|()| LspError::Server {
+                    code: -32602,
+                    message: format!("{} is not an absolute path", path.display()),
+                })
+        };
+        let (kept, gone): (Vec<PathBuf>, Vec<PathBuf>) =
+            folders.drain(..).partition(|known| known.is_dir());
+        *folders = kept;
+        let removed = gone
+            .iter()
+            .map(|path| named(path))
+            .collect::<Result<Vec<_>, LspError>>()?;
+        let event = WorkspaceFoldersChangeEvent {
+            added: vec![named(folder)?],
+            removed,
+        };
+        Self::heard(&self.heard);
+        self.socket
+            .notify::<DidChangeWorkspaceFolders>(DidChangeWorkspaceFoldersParams { event })
+            .map_err(|_| self.exited())?;
+        folders.push(folder.to_path_buf());
+        // The lock is held while it reads, so a second question waits for the folder too.
+        let deadline = Instant::now() + timeout;
+        loop {
+            let last = self.heard.lock().map_or_else(|_| Instant::now(), |at| *at);
+            let until = (last + QUIET).min(deadline);
+            if Instant::now() >= until {
+                return Ok(());
+            }
+            tokio::time::sleep_until(until).await;
         }
     }
 

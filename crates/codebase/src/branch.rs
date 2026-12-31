@@ -3,9 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
-use shadows_index::{Language, Outline};
+use shadows_index::{Language, Outline, Words};
 
-use super::{CodeSymbol, Codebase, CodebaseError, IndexState};
+use super::{
+    CodeSymbol, Codebase, CodebaseError, IndexState, SymbolHits, SymbolMatch, SymbolQuery,
+};
 use crate::resolve::{Known, Resolver, Settings};
 use core_projects::ProjectId;
 
@@ -113,6 +115,101 @@ impl Codebase {
         // Stable, so each file's own rows keep their order.
         rows.sort_by_key(|row| Self::path_key(&row.path));
         Ok((index, rows))
+    }
+
+    /// `symbols` as the worktree holds the files: a changed file answers with what it
+    /// defines there, before the index's equal matches, and the index's own rows of it are
+    /// left out.
+    pub async fn symbols_in(
+        &self,
+        project: &ProjectId,
+        worktree: &Worktree,
+        query: SymbolQuery,
+    ) -> Result<SymbolHits, CodebaseError> {
+        let limit = usize::from(query.limit);
+        let asked = query.query.trim().to_string();
+        let inside = Self::path_key(&Self::inside(&query.prefix)?);
+        let room = (query.limit).saturating_add(worktree.changed.len().min(100) as u16);
+        let wider = SymbolQuery {
+            limit: room.clamp(query.limit, 200.max(query.limit)),
+            ..query
+        };
+        let mut found = self.symbols(project, wider).await?;
+        (found.hits).retain(|(_, row)| !worktree.changed.contains(&row.path));
+        let words = Words::of(&asked);
+        let mut hits = Vec::new();
+        for file in &worktree.changed {
+            let key = Self::path_key(file);
+            let under = inside.is_empty()
+                || key == inside
+                || (key.strip_prefix(&inside)).is_some_and(|rest| rest.starts_with('/'));
+            if under
+                && Self::keeps(Path::new(file))
+                && let Some(rows) = Self::read_symbols(&worktree.folder, file).await?
+            {
+                hits.extend(
+                    (rows.into_iter()).filter_map(|row| {
+                        Self::matched(&asked, &words, &row).map(|how| (how, row))
+                    }),
+                );
+            }
+        }
+        if !hits.is_empty() {
+            // The index's guesses stand only where nothing answers the words themselves.
+            (found.hits).retain(|(how, _)| *how != SymbolMatch::Some);
+        }
+        hits.append(&mut found.hits);
+        // As `symbols` orders them: a test after everything but an exact name, unless asked
+        // for. Stable, so the index's own order holds inside each step.
+        let tests = words.iter().any(|w| matches!(w.as_str(), "test" | "tests"));
+        hits.sort_by_key(|(how, row)| (*how != SymbolMatch::Exact, row.test && !tests, *how));
+        let more = found.more || hits.len() > limit;
+        hits.truncate(limit);
+        Ok(SymbolHits {
+            index: found.index,
+            hits,
+            more,
+        })
+    }
+
+    /// How `row` answers the question, as the index's search would say it; `None` when it
+    /// does not hold every word.
+    fn matched(asked: &str, words: &[String], row: &CodeSymbol) -> Option<SymbolMatch> {
+        let path = Self::path_key(asked.trim_matches('/').trim_start_matches("./"));
+        let own = Self::path_key(&row.path);
+        let whole = match &row.parent {
+            Some(parent) => format!("{parent}.{}", row.name),
+            None => row.name.clone(),
+        };
+        let name = asked.trim_end_matches("()").replace("::", ".");
+        let as_path = asked.contains('/') || Language::of(asked).is_some();
+        let is_path = as_path && (own == path || own.ends_with(&format!("/{path}")));
+        if asked.is_empty() || row.name == name || whole == name || is_path {
+            return Some(SymbolMatch::Exact);
+        }
+        if words.is_empty() {
+            return None;
+        }
+        let holds = |texts: &[&str]| {
+            let said: Vec<String> = texts.iter().flat_map(|text| Words::of(text)).collect();
+            let joined: Vec<String> = said.windows(2).map(|pair| pair.concat()).collect();
+            words.iter().all(|word| {
+                (said.iter().chain(&joined)).any(|w| {
+                    w == word || (word.chars().count() >= 4 && w.starts_with(word.as_str()))
+                })
+            })
+        };
+        let parent = row.parent.as_deref().unwrap_or_default();
+        let doc = row.doc.as_deref().unwrap_or_default();
+        if holds(&[&row.name]) {
+            Some(SymbolMatch::Name)
+        } else if holds(&[&row.name, parent, &row.path]) {
+            Some(SymbolMatch::Place)
+        } else if holds(&[&row.name, parent, &row.path, &row.signature, doc]) {
+            Some(SymbolMatch::Text)
+        } else {
+            None
+        }
     }
 
     /// The project's resolver with the worktree's changed files as they are there.
