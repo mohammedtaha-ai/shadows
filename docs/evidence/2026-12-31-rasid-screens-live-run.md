@@ -78,6 +78,21 @@ These are dated facts, not decisions. Each finding says how far it was checked:
     into main" for one and "In progress" for the other. The same answer counts 0 commits and 0 files
     left to merge, so Shadows has the fact and does not use it.
     Idea: when the branch holds nothing that its base lacks, say "Already in main" and offer to close.
+16. [Code tools] **The index and the language servers work, and almost nobody asks them.** Proven.
+    gopls and the TypeScript server were running and answered live (definitions confirmed, uses
+    listed), and the index was ready with 152 files. In 18 executor sessions of the day's three plans
+    `code_where` was called once, `code_outline` and `code_lsp` never, though `executor.md` says to ask
+    them first and every session loaded them. The two Planner conversations never called them. All
+    searched with grep instead.
+17. [Code tools] **In a plan's own folder, two of the three tools answer about another copy of the code.**
+    Read in the code. `code_outline` reads the plan's folder; `code_where` (`record_tools.rs`) and
+    `code_lsp` (`code_tools.rs`) ask by project, so they answer for the project's main folder. The index
+    had no `RequireUnprivilegedLogin`, which T2 had committed on the plan's branch an hour before. An
+    executor would be told a new symbol does not exist, or be given old line numbers.
+18. [Code tools] **`code_where` took 9 to 20 s for "SignUp"**, and 0.1 to 2.2 s for four other questions.
+    Seen. The live half may take 20 s and 30 asks. The index alone answered in under 0.1 s.
+    Idea for 16 to 18, in this order: make both tools read the plan's folder, answer from the index at
+    once and ask the server only for uses, then measure again whether executors use them.
 
 ## What worked
 
