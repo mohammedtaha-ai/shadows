@@ -1,6 +1,6 @@
 # Computer control as a plugin, and an Auto that reviews
 
-Date: 2026-12-31. **Status: approved by Mohammed, nothing built.** The computer plugin comes first.
+Date: 2026-12-31. **Status: approved by Mohammed; task 1 is merged.** The computer plugin comes first.
 He asked: Auto should not ask at every step, and the computer control should be our own,
 apart from the app, added without rebuilding it.
 
@@ -156,9 +156,9 @@ Each is one pull request in one repository; a task that touches both has one in 
 
 **Shadows Computer (`shadows-plugins`, and Shadows where it says so)**
 
-1. **The code moves in.** [Step 1](../plans/2026-12-31-shadows-computer-step-1.md): the code, our
+1. **The code moves in.** Merged 2026-12-31. [Step 1](../plans/2026-12-31-shadows-computer-step-1.md): the code, our
    name and the checks. Nobody uses it on a real desktop yet.
-2. **The right window, and a real Stop.** As in part 3; the cancel is in `shadows-assistant`. Waiting
+2. **The right window, and a real Stop.** [Step 2](../plans/2026-12-31-shadows-computer-step-2.md). As in part 3; the cancel is in `shadows-assistant`. Waiting
    becomes a tool of its own. Tests: the window changes between two calls; it changes between two
    lines of one call; `type` comes before any view. In each, nothing is typed. And: Stop during a
    call of several lines, and no line runs after it. Both again in the middle of one long `type`: no

@@ -17,7 +17,7 @@ does not repeat them.
 
 | Order | Goal | State | Where |
 |---|---|---|---|
-| 1 | Shadows Computer: AYLUL uses the computer, fast, with the character as its face; in `shadows-plugins` | taken by Mohammed; step 1 is ready to build | [step 1](docs/aylul/plans/2026-12-31-shadows-computer-step-1.md), then [tasks 2 to 7](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
+| 1 | Shadows Computer: AYLUL uses the computer, fast, with the character as its face; in `shadows-plugins` | taken by Mohammed; step 1 is merged, step 2 is ready to build | [step 2](docs/aylul/plans/2026-12-31-shadows-computer-step-2.md), then [tasks 3 to 7](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
 | 2 | Auto stops asking about ordinary steps, and a chosen "Ask" is kept | free to take | [tasks 8 to 12](docs/aylul/specs/2026-12-31-computer-plugin-and-auto-review-design.md#tasks) |
 
 "Free to take" means a person can pick it up. An agent starts one only when a person gives it
