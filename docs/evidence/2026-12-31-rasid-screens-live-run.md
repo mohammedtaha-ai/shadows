@@ -73,6 +73,11 @@ These are dated facts, not decisions. Each finding says how far it was checked:
     The screen shows only "Ran 1 tool" and a clock meanwhile, so a working check looks stuck.
     Raised by Mohammed. Idea: do not settle an attempt while its session has a running background
     task, then tell executors to run long checks there, and show the command's latest output.
+15. [Branches] **A plan merged on GitHub outside Shadows still asks to be merged.** Proven. Both
+    branches were in `main` (rasid#1 and rasid#2), yet the Changes panel kept "Ready for you … merge it
+    into main" for one and "In progress" for the other. The same answer counts 0 commits and 0 files
+    left to merge, so Shadows has the fact and does not use it.
+    Idea: when the branch holds nothing that its base lacks, say "Already in main" and offer to close.
 
 ## What worked
 
