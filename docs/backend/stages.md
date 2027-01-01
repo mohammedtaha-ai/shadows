@@ -134,6 +134,20 @@ or migration changes. For each: `cargo test -p core-runs`,
 - Correct `crates/shadows-agent/contract.yaml` or `crates/core-harness/contract.yaml` only where a line there becomes wrong.
 - Done when these pass.
 
+### B-349 to B-353 · The knowledge reaches the executor
+
+Step 1 of [one living plan](plans/2027-01-01-one-living-plan.md#step-1-the-knowledge-reaches-the-executor),
+approved by Mohammed on 2027-01-01, where each part is described. Built on `claude/rasid-findings`, in this
+order. Steps 2 and 3 wait until it is tried and measured on Rasid.
+
+| Task | Part of step 1 | Status |
+|---|---|---|
+| B-349 | 3 · The text that matches the code wins | todo |
+| B-350 | 2 · A changed function without a text is noticed | todo |
+| B-351 | 1 · The brief carries the logic of the functions a task touches | todo |
+| B-352 | 4 · `code_where` on one function gives its code, uses and history | todo |
+| B-353 | 5 · A check runs again only when its files changed | todo |
+
 ### B-348 · What a designer is told is true, short and useful
 
 - Status: done. Found by a designer in the rasid project, checked and approved by Mohammed on 2026-12-31. For the backend fixer.
@@ -462,7 +476,7 @@ Shared request: [`2026-12-07-improvements.md`](../shared/requests/2026-12-07-imp
 accepted 2026-12-07. Web plan: `docs/frontend/plans/2026-12-07-improvements.md` at `2bdb2c81`.
 
 Rules for every task here: the plan's "Global Constraints", and its task section is the task's
-full text (files, interfaces, tests, commands). Usage is never written to Shadows' database.
+full text (files, interfaces, tests, commands).
 The order below is the build order; B-290 runs last.
 
 ### B-290 · Acceptance: the Rasid gaps, live

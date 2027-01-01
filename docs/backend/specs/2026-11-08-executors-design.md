@@ -98,12 +98,13 @@ A new route for one task of one plan version. The current plan page's task panel
 - **What an attempt spent** (Mohammed, 2026-12-07): each attempt shows its tokens (input,
   output, cache read and cache write, output apart from cache reads), its tool calls, its
   executor time, and how long its checks waited and ran; the plan page shows the plan's total.
-  Tokens and tool calls are read from the executor CLI's own transcript each time they are shown,
-  never written to Shadows' database: Claude Code's session file under its configuration folder,
-  Codex's rollout file under its home. An attempt's share of a session is the entries of its own
-  turn (its operation), never a question asked of its executor on the same thread; while the
-  turn runs, it reads what the transcript holds so far, marked as such. A transcript that is gone (Claude Code
-  removes old ones) or that Shadows cannot read reads "unknown"; nothing is guessed. The times
+  The tokens are the numbers Claude Code and Codex give at the end of each turn, kept with the
+  turn (Mohammed, 2027-01-01; before, they were counted from the CLI's transcript). An attempt
+  adds up its own turns: its Start and each wake after a background command, never a question
+  asked of its executor on the same thread. While a turn runs, the attempt shows what its ended
+  turns spent, marked as such. A turn that ended without a number reads "unknown"; nothing is
+  guessed, and attempts from before 2027 read "unknown" too. Tool calls are counted from the
+  conversation. The times
   come from the attempt and its check rows. The Planner and an external agent read the same
   answer through `plan_usage`.
 
