@@ -102,6 +102,7 @@ fn verdict(states: &[(&str, &str, SymbolState)], unpromised: &[&str]) -> Verdict
                 name: name.to_string(),
                 state: *state,
                 why: None,
+                fingerprint: None,
             })
             .collect(),
         unpromised: unpromised

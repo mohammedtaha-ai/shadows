@@ -2551,6 +2551,7 @@
     "atLeastMore": "al menos {{more}} más",
     "more": "{{more}} más",
     "atDone": "Al terminar: {{at_done}}",
+    "writtenForOtherCode": "El código cambió después de escribir esto, o es de otra rama. Lee también el código.",
     "line": "Línea {{line}}",
     "inputs": "Entradas",
     "returns": "Devuelve {{type_name}} · {{meaning}}",

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use code_record::{CodeRecord, DoneRecord, RecordedAnswer};
+use code_record::{CodeRecord, DoneRecord, RecordedAnswer, WrittenFor};
 use core_plans::{TaskContract, WorkflowId};
 use shadows_core::testing::{LiveHandles, Storage, acp};
 use shadows_core::{
@@ -233,6 +233,69 @@ async fn a_symbol_name_finds_its_file_with_its_tasks_newest_first() {
         }
     );
     assert_eq!(symbol.uses_live, UsesLive::NotAsked);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn the_text_written_for_the_code_as_it_is_now_is_the_one_answered() {
+    let f = Fixture::new().await;
+    let code = ["return check(name)", "return check(name) and alive(name)"]
+        .map(|body| format!("def sign_in(name):\n    {body}\n"));
+    // The older plan reached version 4, the newer one is at its first.
+    for (plan, version, text, code) in [
+        ("wf-old", 4, "checks the password", &code[0]),
+        ("wf-new", 1, "checks the password and the account", &code[1]),
+    ] {
+        f.write("api/auth.py", code);
+        let contract: TaskContract = serde_json::from_value(serde_json::json!({
+            "files": [{"path": "api/auth.py", "action": "modify", "purpose": "signing in"}],
+            "symbols": [{"id": "s1", "path": "api/auth.py", "kind": "function", "name": "sign_in",
+                "returns": {"name": "", "type_name": "bool", "meaning": "m"}, "behavior": [text]}],
+        }))
+        .unwrap();
+        let record = f.core.code_record();
+        let verdict = record
+            .verify(plan, &f.project, 1, &contract, Some(f.tmp.path()))
+            .await
+            .unwrap();
+        let done = DoneRecord {
+            project: f.project.clone(),
+            workflow: WorkflowId::from_recorded(plan.into()),
+            version,
+            task: 1,
+            attempt: None,
+            commit: None,
+            contract,
+            verdict: Some(verdict),
+        };
+        f.storage
+            .write_txn(move |tx| {
+                Box::pin(async move { CodeRecord::record_done_in(tx, &done).await })
+            })
+            .await
+            .unwrap();
+    }
+    let changed = "def sign_in(name):\n    return True\n".to_string();
+    let moved = format!("import os\r\n\r\n{}", code[0].replace('\n', "\r\n"));
+    for (code, text, of) in [
+        (
+            &code[1],
+            "checks the password and the account",
+            WrittenFor::ThisCode,
+        ),
+        (&moved, "checks the password", WrittenFor::ThisCode),
+        (
+            &changed,
+            "checks the password and the account",
+            WrittenFor::OtherCode,
+        ),
+    ] {
+        f.write("api/auth.py", code);
+        let answer = f.ask("sign_in").await;
+        let symbol = &file(&answer, "api/auth.py").symbols[0];
+        assert_eq!(symbol.behavior, vec![text], "{code}");
+        assert_eq!(symbol.written_for, Some(of), "{code}");
+    }
     f.close().await;
 }
 

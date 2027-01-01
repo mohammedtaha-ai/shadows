@@ -40,7 +40,9 @@ fn code_where_description() -> String {
          exact, name (every word is in the name), place (the name with its path), text (the \
          signature or comment), some (only some of the words, or \
          words that mean the same: a guess). `entries` adds what \
-         done tasks recorded, with who uses each symbol, and the designed tables and screens; \
+         done tasks recorded: what each symbol does (`behavior`), and who uses it. \
+         `written_for` other_code means its code changed since that was written, or it is of \
+         another branch: read the code too. It also adds the designed tables and screens; \
          the language servers confirm those within {asks} asks and {secs} seconds. An empty \
          answer means no name, path or comment holds the words: try another word the code \
          may use. `index_note` says when files are still being read.",

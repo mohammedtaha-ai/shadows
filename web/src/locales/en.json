@@ -2424,6 +2424,7 @@
     "atLeastMore": "at least {{more}} more",
     "more": "{{more}} more",
     "atDone": "At done: {{at_done}}",
+    "writtenForOtherCode": "The code changed since this was written, or it is from another branch. Read the code too.",
     "line": "Line {{line}}",
     "inputs": "Inputs",
     "returns": "Returns {{type_name}} · {{meaning}}",

@@ -2668,6 +2668,7 @@
     "atLeastMore": "{{more}} أخرى على الأقل",
     "more": "{{more}} أخرى",
     "atDone": "عند الاكتمال: {{at_done}}",
+    "writtenForOtherCode": "تغيّر الكود بعد كتابة هذا الشرح، أو أنه من فرع آخر. اقرأ الكود أيضًا.",
     "line": "السطر {{line}}",
     "inputs": "المدخلات",
     "returns": "يعيد {{type_name}} · {{meaning}}",

@@ -90,6 +90,7 @@ function SymbolCard({ symbol }: { symbol: SymbolEntry }) {
         </ul>
       )}
       {symbol.returns != null && <p dir="auto">{tr('projectState.returns', { type_name: symbol.returns.type_name, meaning: symbol.returns.meaning })}</p>}
+      {symbol.written_for === 'other_code' && <p className="text-muted-foreground">{tr('projectState.writtenForOtherCode')}</p>}
       {symbol.behavior.length > 0 && (
         <ul className="list-disc ps-4">
           {symbol.behavior.map((line, index) => <li key={index} dir="auto">{line}</li>)}

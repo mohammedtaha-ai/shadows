@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use codebase::{Asker, LspAnswer, LspOperation, LspQuestion, Worktree};
+use codebase::{Asker, Definition, LspAnswer, LspOperation, LspQuestion, Worktree};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -18,7 +18,7 @@ use crate::ranking::{Matches, Ranked, Ranking};
 use crate::store::{Detail, SymbolRow};
 use crate::{
     CodeRecord, CodeRecordError, Confirmation, ElementEntry, FileEntry, FileTask, Live, Owner,
-    SymbolEntry, SymbolState, UseLine, UsesLive, WhereAnswer, WhereEntry,
+    SymbolEntry, SymbolState, UseLine, UsesLive, WhereAnswer, WhereEntry, WrittenFor,
 };
 
 /// The longest topic a question takes, in characters.
@@ -100,11 +100,13 @@ impl CodeRecord {
             .await?
             .into_iter();
         let mut matched = matched.into_iter();
+        let folder = worktree.map(|worktree| worktree.folder.as_path());
         let mut entries = Vec::with_capacity(ranked.len());
         for entry in ranked {
             entries.push(match entry {
                 Ranked::File { rank, path } => {
-                    WhereEntry::File(file_entry(rank, path, &detail, &layout)?)
+                    let now = self.code.file_definitions(project, folder, &path).await;
+                    WhereEntry::File(file_entry(rank, path, &detail, &now, &layout)?)
                 }
                 Ranked::Element { rank, .. } => WhereEntry::Element(Box::new(ElementEntry {
                     rank,
@@ -131,12 +133,13 @@ impl CodeRecord {
     }
 }
 
-/// A recorded file with its tasks, newest first, and the newest row of each
-/// of its symbols, by name.
+/// A recorded file with its tasks, the last recorded first, and each of its symbols by name: the
+/// text written for the code it has `now`, else the last recorded.
 fn file_entry(
     rank: crate::Rank,
     path: String,
     detail: &Detail,
+    now: &[Definition],
     layout: &ProjectLayout,
 ) -> Result<FileEntry, CodeRecordError> {
     let tasks = detail
@@ -147,10 +150,21 @@ fn file_entry(
         .collect();
     let mut seen = BTreeSet::new();
     let mut symbols = Vec::new();
-    for row in detail.symbols.iter().filter(|row| row.path == path) {
-        if seen.insert(row.name.as_str()) {
-            symbols.push(symbol_entry(row)?);
+    for last in detail.symbols.iter().filter(|row| row.path == path) {
+        if !seen.insert(last.name.as_str()) {
+            continue;
         }
+        let code = CodeRecord::defined(now, &last.name).map(|found| found.fingerprint.as_str());
+        let of_this_code = (detail.symbols.iter())
+            .filter(|row| row.path == path && row.name == last.name)
+            .find(|row| code.is_some() && row.fingerprint.as_deref() == code);
+        let mut entry = symbol_entry(of_this_code.unwrap_or(last))?;
+        entry.written_for = match (of_this_code, code, &last.fingerprint) {
+            (Some(_), ..) => Some(WrittenFor::ThisCode),
+            (None, Some(_), Some(_)) => Some(WrittenFor::OtherCode),
+            _ => None,
+        };
+        symbols.push(entry);
     }
     symbols.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(FileEntry {
@@ -209,6 +223,7 @@ fn symbol_entry(row: &SymbolRow) -> Result<SymbolEntry, CodeRecordError> {
         version: row.version,
         task: u32::try_from(row.task).unwrap_or_default(),
         behavior,
+        written_for: None,
         inputs,
         returns,
         at_done,

@@ -79,6 +79,9 @@ pub struct PromisedSymbol {
     pub state: SymbolState,
     /// Why it is missing or unchecked; none when found.
     pub why: Option<String>,
+    /// The hash of its code then; none when it was not found, or its language is not read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
 }
 
 /// A top-level symbol in a file the task creates that no contract symbol names.
@@ -451,6 +454,9 @@ pub struct SymbolEntry {
     pub task: u32,
     /// From the recorded contract.
     pub behavior: Vec<String>,
+    /// Whether that was written for the code as it is now; absent when it is not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written_for: Option<WrittenFor>,
     /// The contract's inputs, as the task wrote them.
     pub inputs: Vec<core_plans::ContractValue>,
     /// The contract's return; none for a class or when the contract gives none.
@@ -471,6 +477,16 @@ pub struct SymbolEntry {
     /// The exact number of uses, given only when `uses_live` is `answered`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uses_total: Option<u32>,
+}
+
+/// Which code a recorded text describes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WrittenFor {
+    /// The symbol's code is what it was when the text was recorded.
+    ThisCode,
+    /// The code changed since, or the text is of another branch: read the code too.
+    OtherCode,
 }
 
 /// What the reference lookup of one symbol did.

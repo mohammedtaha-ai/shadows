@@ -8781,6 +8781,7 @@ export interface components {
             /** Format: int64 */
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
+            written_for?: null | components["schemas"]["WrittenFor"];
         };
         /**
          * @description What kind of symbol a task builds.
@@ -9642,6 +9643,11 @@ export interface components {
             /** @enum {string} */
             kind: "external";
         };
+        /**
+         * @description Which code a recorded text describes.
+         * @enum {string}
+         */
+        WrittenFor: "this_code" | "other_code";
         /** Format: int64 */
         i64: number;
     };

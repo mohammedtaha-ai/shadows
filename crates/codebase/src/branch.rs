@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use sha2::{Digest as _, Sha256};
 use shadows_index::{Language, Outline, Words};
 
 use super::{
@@ -22,7 +23,76 @@ pub struct Worktree {
     pub changed: Vec<String>,
 }
 
+/// One definition of a file, and a hash of its own code. Its indentation, blank lines and line
+/// endings do not count, so moving it or formatting around it leaves the hash as it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Definition {
+    pub symbol: CodeSymbol,
+    pub fingerprint: String,
+}
+
 impl Codebase {
+    /// What `text`, the file at `path`, defines; nothing for a language whose symbols are not read.
+    pub fn definitions_of(path: &str, text: &str) -> Vec<Definition> {
+        let Some(language) = Language::of(path) else {
+            return Vec::new();
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        (Self::rows(path, language.read(path, text)).into_iter())
+            .filter(|row| row.kind != "file")
+            .map(|symbol| {
+                let first = (symbol.line as usize).saturating_sub(1).min(lines.len());
+                let last = (symbol.end_line as usize).clamp(first, lines.len());
+                let mut hash = Sha256::new();
+                for line in lines[first..last].iter().map(|line| line.trim()) {
+                    if !line.is_empty() {
+                        hash.update(line.as_bytes());
+                        hash.update(b"\n");
+                    }
+                }
+                Definition {
+                    symbol,
+                    fingerprint: format!("{:x}", hash.finalize()),
+                }
+            })
+            .collect()
+    }
+
+    /// `definitions_of` the file as `folder` holds it, or as the project's own folder does;
+    /// nothing for a file that is not there, is too large or cannot be read.
+    pub async fn file_definitions(
+        &self,
+        project: &ProjectId,
+        folder: Option<&Path>,
+        path: &str,
+    ) -> Vec<Definition> {
+        let folder = match folder {
+            Some(folder) => Some(folder.to_path_buf()),
+            None => self.folder(project).await,
+        };
+        let Some(folder) = folder else {
+            return Vec::new();
+        };
+        let Ok(full) = Self::checked_path(&folder, path, true).await else {
+            return Vec::new();
+        };
+        let small = tokio::fs::metadata(&full)
+            .await
+            .is_ok_and(|meta| meta.len() <= BYTES_MAX);
+        let text = match small {
+            true => tokio::fs::read_to_string(&full).await.ok(),
+            false => None,
+        };
+        let (Some(text), path) = (text, path.to_string()) else {
+            return Vec::new();
+        };
+        Self::off_thread(move || Some(Self::definitions_of(&path, &text)))
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    }
+
     /// What the file at `path` under `folder` defines, its own row first; `None` when it is
     /// not there, and only its own row for a language whose symbols are not read.
     pub async fn read_symbols(

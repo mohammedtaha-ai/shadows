@@ -173,6 +173,7 @@ struct RecordedSymbol<'a> {
     kind: String,
     contract_json: String,
     state: String,
+    fingerprint: Option<&'a str>,
 }
 
 impl DoneRecord {
@@ -199,15 +200,12 @@ impl DoneRecord {
             .symbols
             .iter()
             .map(|symbol| {
-                let state = self
-                    .verdict
-                    .as_ref()
-                    .and_then(|v| {
-                        v.symbols
-                            .iter()
-                            .find(|p| p.id == symbol.id && p.path == symbol.path)
-                    })
-                    .map_or(SymbolState::Unchecked, |p| p.state);
+                let promised = self.verdict.as_ref().and_then(|v| {
+                    v.symbols
+                        .iter()
+                        .find(|p| p.id == symbol.id && p.path == symbol.path)
+                });
+                let state = promised.map_or(SymbolState::Unchecked, |p| p.state);
                 Ok(RecordedSymbol {
                     id: &symbol.id,
                     path: &symbol.path,
@@ -215,6 +213,7 @@ impl DoneRecord {
                     kind: text(&symbol.kind)?,
                     contract_json: serde_json::to_string(symbol)?,
                     state: text(&state)?,
+                    fingerprint: promised.and_then(|p| p.fingerprint.as_deref()),
                 })
             })
             .collect()
@@ -272,8 +271,8 @@ impl CodeRecord {
         for symbol in symbols {
             sqlx::query(
                 "INSERT INTO code_record_symbol (project_id, workflow_id, version, task,
-                   symbol_id, path, name, kind, contract_json, state)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   symbol_id, path, name, kind, contract_json, state, fingerprint)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(project)
             .bind(workflow)
@@ -285,6 +284,7 @@ impl CodeRecord {
             .bind(&symbol.kind)
             .bind(&symbol.contract_json)
             .bind(&symbol.state)
+            .bind(symbol.fingerprint)
             .execute(&mut *tx)
             .await?;
         }

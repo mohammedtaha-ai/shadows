@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use codebase::{Asker, Codebase, LspAnswer, LspOperation, LspQuestion, ServerState};
+use codebase::{Asker, Codebase, Definition, LspAnswer, LspOperation, LspQuestion, ServerState};
 use core_plans::{FileAction, TaskContract};
 use core_projects::ProjectId;
 use serde_json::Value;
@@ -85,7 +85,15 @@ impl CodeRecord {
             };
             answers.insert(path.to_string(), answer);
         }
-        let verdict = CodeRecord::compare(task, contract, &answers);
+        let mut verdict = CodeRecord::compare(task, contract, &answers);
+        for (path, _) in answers {
+            let now = self.code.file_definitions(project, worktree, &path).await;
+            for symbol in verdict.symbols.iter_mut().filter(|s| s.path == path) {
+                symbol.fingerprint = CodeRecord::defined(&now, &symbol.name)
+                    .filter(|_| symbol.state == SymbolState::Found)
+                    .map(|found| found.fingerprint.clone());
+            }
+        }
         self.store.put(key, project, &verdict).await?;
         Ok(verdict)
     }
@@ -355,6 +363,25 @@ impl CodeRecord {
         Some((method, receiver))
     }
 
+    /// The definition a contract name means: `Class.method` inside `Class`, any other name at
+    /// the top of the file before one inside something.
+    pub(crate) fn defined<'a>(now: &'a [Definition], name: &str) -> Option<&'a Definition> {
+        let inside = |d: &Definition| {
+            (d.symbol.parent.as_deref()).map(|p| p.rsplit('.').next().unwrap_or(p).to_string())
+        };
+        match name.rsplit_once('.') {
+            Some((class, method)) => now
+                .iter()
+                .find(|d| d.symbol.name == method && inside(d).as_deref() == Some(class)),
+            None => {
+                let named = || now.iter().filter(|d| d.symbol.name == name);
+                named()
+                    .find(|d| d.symbol.parent.is_none())
+                    .or_else(|| named().next())
+            }
+        }
+    }
+
     /// Whether a contract name matches a counted symbol: exactly, at any
     /// depth, or `Class.method` as `method` inside `Class`.
     pub(crate) fn matches(name: &str, found: &Found) -> bool {
@@ -405,6 +432,7 @@ impl CodeRecord {
                 name: s.name.clone(),
                 state,
                 why,
+                fingerprint: None,
             });
         }
         symbols.sort_by(|a, b| (&a.path, &a.id).cmp(&(&b.path, &b.id)));

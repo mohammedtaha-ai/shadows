@@ -17697,6 +17697,17 @@
           },
           "workflow_id": {
             "$ref": "#/components/schemas/WorkflowId"
+          },
+          "written_for": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WrittenFor",
+                "description": "Whether that was written for the code as it is now; absent when it is not known."
+              }
+            ]
           }
         },
         "required": [
@@ -20831,6 +20842,14 @@
             "type": "object"
           }
         ]
+      },
+      "WrittenFor": {
+        "description": "Which code a recorded text describes.",
+        "enum": [
+          "this_code",
+          "other_code"
+        ],
+        "type": "string"
       },
       "i64": {
         "format": "int64",

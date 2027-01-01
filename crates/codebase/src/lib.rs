@@ -37,7 +37,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use active::ActiveHold;
-pub use branch::Worktree;
+pub use branch::{Definition, Worktree};
 pub use model::{
     AddedServer, CodeSymbol, CodebaseConfig, FileUse, FolderUse, Imports, IndexState,
     InventoryEntry, InventoryKind, InventoryPage, InventoryQuery, InventoryState, LspAnswer,

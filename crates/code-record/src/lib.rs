@@ -31,7 +31,7 @@ pub use model::{
     DigestGap, DigestPart, DigestSymbol, DoneRecord, ElementEntry, ElementState, ElementTask,
     FileEntry, FileTask, FolderCount, Live, MapFile, MapGroup, MapSymbol, OutlineFile, OwnedSymbol,
     Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState, UncheckedFile,
-    Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry,
+    Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry, WrittenFor,
 };
 
 pub use structure::{Rewritten, Trial, Violation, Violations};

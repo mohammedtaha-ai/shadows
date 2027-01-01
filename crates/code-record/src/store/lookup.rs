@@ -33,6 +33,7 @@ pub(crate) struct SymbolRow {
     pub kind: String,
     pub contract_json: String,
     pub state: String,
+    pub fingerprint: Option<String>,
 }
 
 /// Every recorded row of some paths.
@@ -53,6 +54,7 @@ type SymbolTuple = (
     String,
     String,
     String,
+    Option<String>,
 );
 
 impl CodeRecordStore {
@@ -155,8 +157,8 @@ impl CodeRecordStore {
         Ok(distinct(paths))
     }
 
-    /// Every file and symbol row of `paths`, one query per path and table: by
-    /// path, then version and task newest first, then workflow id.
+    /// Every file and symbol row of `paths`, one query per path and table: by path, then the
+    /// last recorded first, whatever plan it is of.
     pub(super) async fn read_files_detail(
         &self,
         project: &ProjectId,
@@ -167,7 +169,7 @@ impl CodeRecordStore {
             let files = sqlx::query_as::<_, FileTuple>(
                 "SELECT path, workflow_id, version, task, action, purpose, commit_sha
                    FROM code_record_file WHERE project_id = ? AND path = ?
-                 ORDER BY version DESC, task DESC, workflow_id",
+                 ORDER BY recorded_at DESC, version DESC, task DESC, workflow_id",
             )
             .bind(project.as_str())
             .bind(path)
@@ -175,10 +177,12 @@ impl CodeRecordStore {
             .await?;
             detail.files.extend(files.into_iter().map(FileRow::from));
             let symbols = sqlx::query_as::<_, SymbolTuple>(
-                "SELECT path, workflow_id, version, task, symbol_id, name, kind, contract_json,
-                        state
-                   FROM code_record_symbol WHERE project_id = ? AND path = ?
-                 ORDER BY version DESC, task DESC, workflow_id, name, symbol_id",
+                "SELECT s.path, workflow_id, version, task, symbol_id, name, kind, contract_json,
+                        state, fingerprint
+                   FROM code_record_symbol s
+                   LEFT JOIN code_record_file f USING (workflow_id, version, task, path)
+                  WHERE s.project_id = ? AND s.path = ?
+                 ORDER BY f.recorded_at DESC, version DESC, task DESC, workflow_id, name, symbol_id",
             )
             .bind(project.as_str())
             .bind(path)
@@ -194,8 +198,8 @@ impl CodeRecordStore {
 
 impl CodeRecordStore {
     /// Every file and symbol row of the project, and its count of done marks,
-    /// in one read snapshot: by path, then version and task newest first, then
-    /// workflow id (and a symbol by name, then id).
+    /// in one read snapshot: by path, then the last recorded first, whatever plan it is of
+    /// (and a symbol by name, then id).
     pub(super) async fn read_whole(
         &self,
         project: &ProjectId,
@@ -204,15 +208,19 @@ impl CodeRecordStore {
         let files = sqlx::query_as::<_, FileTuple>(
             "SELECT path, workflow_id, version, task, action, purpose, commit_sha
                FROM code_record_file WHERE project_id = ?
-             ORDER BY path, version DESC, task DESC, workflow_id",
+             ORDER BY path, recorded_at DESC, version DESC, task DESC, workflow_id",
         )
         .bind(project.as_str())
         .fetch_all(&mut *tx)
         .await?;
         let symbols = sqlx::query_as::<_, SymbolTuple>(
-            "SELECT path, workflow_id, version, task, symbol_id, name, kind, contract_json, state
-               FROM code_record_symbol WHERE project_id = ?
-             ORDER BY path, version DESC, task DESC, workflow_id, name, symbol_id",
+            "SELECT s.path, workflow_id, version, task, symbol_id, name, kind, contract_json, state,
+                    fingerprint
+               FROM code_record_symbol s
+               LEFT JOIN code_record_file f USING (workflow_id, version, task, path)
+              WHERE s.project_id = ?
+             ORDER BY s.path, f.recorded_at DESC, version DESC, task DESC, workflow_id, name,
+                      symbol_id",
         )
         .bind(project.as_str())
         .fetch_all(&mut *tx)
@@ -253,7 +261,18 @@ impl From<FileTuple> for FileRow {
 
 impl From<SymbolTuple> for SymbolRow {
     fn from(row: SymbolTuple) -> Self {
-        let (path, workflow_id, version, task, symbol_id, name, kind, contract_json, state) = row;
+        let (
+            path,
+            workflow_id,
+            version,
+            task,
+            symbol_id,
+            name,
+            kind,
+            contract_json,
+            state,
+            fingerprint,
+        ) = row;
         SymbolRow {
             path,
             workflow_id,
@@ -264,6 +283,7 @@ impl From<SymbolTuple> for SymbolRow {
             kind,
             contract_json,
             state,
+            fingerprint,
         }
     }
 }
