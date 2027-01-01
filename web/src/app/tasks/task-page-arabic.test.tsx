@@ -17,8 +17,10 @@ afterAll(() => { localStorage.removeItem('shadows.language') })
 it('a divided task opens in Arabic with its details and its own number', async () => {
   const { startApp, until } = await import('@/test/test-app')
   const part = 1_012_001
-  const app = await startApp(`/projects/p1/workflows/w1/versions/1/tasks/${part}`,
-    answers({ plan: planFixture({ tasks: [planTask(part, 'The first part')] }) }))
+  const routes = answers({ plan: planFixture({ tasks: [planTask(part, 'The first part')] }) })
+  // The fake daemon knows task 1: the part answers as it does.
+  for (const [route, answer] of Object.entries(routes)) routes[route.replace('/tasks/1', `/tasks/${part}`)] = answer
+  const app = await startApp(`/projects/p1/workflows/w1/versions/1/tasks/${part}`, routes)
   const panel = () => app.container.querySelector('[role="tabpanel"]')?.textContent ?? ''
   const tab = (name: string) => [...app.container.querySelectorAll<HTMLElement>('[role="tab"]')].find(at => at.textContent === name)
   await until(() => panel() !== '')
