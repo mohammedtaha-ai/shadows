@@ -147,3 +147,17 @@ it('project_events_do_not_ask_again', async () => {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
   expect(reads(a)).toBe(before)
 })
+
+it('shows the one function asked for with its code, what it does and the tasks that described it', async () => {
+  const a = (app = await open(() => answer({ one: {
+    name: 'Auth.login', path: 'src/auth.rs', line: 7, end_line: 9, code: 'fn login() {}\n', code_cut: true,
+    does: ['Signs a person in.'], written_for: 'other_code', uses: [{ path: 'src/main.rs', line: 3 }], uses_live: { state: 'answered' },
+    uses_more: 0, uses_total: 1, history: [{ workflow_id: 'w1', version: 2, task: 4, behavior: ['Checks the password.'] }],
+  } })))
+  await until(() => document.querySelector('[data-where-one]') !== null)
+  const card = document.querySelector('[data-where-one]')!
+  for (const text of ['Auth.login', 'src/auth.rs:7', 'fn login() {}', 'Signs a person in.', 'src/main.rs:3', 'The code changed', 'The code goes on'])
+    expect(card.textContent).toContain(text)
+  expect([...card.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual(['/projects/p1/workflows/w1/versions/2/tasks/4'])
+  expect(a.text()).toContain('T4 v2 · Checks the password.')
+})

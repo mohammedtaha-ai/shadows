@@ -13,6 +13,7 @@ mod digest;
 mod elements;
 mod error;
 mod model;
+mod one;
 mod ranking;
 mod store;
 mod structure;
@@ -31,9 +32,10 @@ pub use error::CodeRecordError;
 pub use model::{
     BuildState, CodeFile, CodeHit, CodeMap, CodeOutline, CodeSymbols, Confirmation, DigestFile,
     DigestGap, DigestPart, DigestSymbol, DoneRecord, ElementEntry, ElementState, ElementTask,
-    FileEntry, FileTask, FolderCount, Live, MapFile, MapGroup, MapSymbol, OutlineFile, OwnedSymbol,
-    Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState, UncheckedFile,
-    Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry, WrittenFor,
+    FileEntry, FileTask, FolderCount, Live, MapFile, MapGroup, MapSymbol, OneSymbol, OutlineFile,
+    OwnedSymbol, Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState,
+    SymbolTask, UncheckedFile, Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer,
+    WhereEntry, WrittenFor,
 };
 
 pub use structure::{Rewritten, Trial, Violation, Violations};

@@ -58,34 +58,37 @@ impl Codebase {
             .collect()
     }
 
-    /// `definitions_of` the file as `folder` holds it, or as the project's own folder does;
-    /// nothing for a file that is not there, is too large or cannot be read.
+    /// The file's text as `folder` holds it, or as the project's own folder does; `None` for one
+    /// that is not there, is too large or cannot be read.
+    pub async fn file_text(
+        &self,
+        project: &ProjectId,
+        folder: Option<&Path>,
+        path: &str,
+    ) -> Option<String> {
+        let folder = match folder {
+            Some(folder) => folder.to_path_buf(),
+            None => self.folder(project).await?,
+        };
+        let full = Self::checked_path(&folder, path, true).await.ok()?;
+        let size = tokio::fs::metadata(&full).await.ok()?.len();
+        match size <= BYTES_MAX {
+            true => tokio::fs::read_to_string(&full).await.ok(),
+            false => None,
+        }
+    }
+
+    /// `definitions_of` the file's text, as `file_text` reads it.
     pub async fn file_definitions(
         &self,
         project: &ProjectId,
         folder: Option<&Path>,
         path: &str,
     ) -> Vec<Definition> {
-        let folder = match folder {
-            Some(folder) => Some(folder.to_path_buf()),
-            None => self.folder(project).await,
-        };
-        let Some(folder) = folder else {
+        let Some(text) = self.file_text(project, folder, path).await else {
             return Vec::new();
         };
-        let Ok(full) = Self::checked_path(&folder, path, true).await else {
-            return Vec::new();
-        };
-        let small = tokio::fs::metadata(&full)
-            .await
-            .is_ok_and(|meta| meta.len() <= BYTES_MAX);
-        let text = match small {
-            true => tokio::fs::read_to_string(&full).await.ok(),
-            false => None,
-        };
-        let (Some(text), path) = (text, path.to_string()) else {
-            return Vec::new();
-        };
+        let path = path.to_string();
         Self::off_thread(move || Some(Self::definitions_of(&path, &text)))
             .await
             .ok()

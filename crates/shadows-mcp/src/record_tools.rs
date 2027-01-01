@@ -39,7 +39,8 @@ fn code_where_description() -> String {
          symbols that matched, with kind, signature and lines. `matched` says how well: \
          exact, name (every word is in the name), place (the name with its path), text (the \
          signature or comment), some (only some of the words, or \
-         words that mean the same: a guess). `entries` adds what \
+         words that mean the same: a guess). Ask by the exact name of one function and `one` \
+         holds all of it: its code, what it does, who uses it and the tasks that made it so. `entries` adds what \
          done tasks recorded: what each symbol does (`behavior`), and who uses it. \
          `written_for` other_code means its code changed since that was written, or it is of \
          another branch: read the code too. It also adds the designed tables and screens; \

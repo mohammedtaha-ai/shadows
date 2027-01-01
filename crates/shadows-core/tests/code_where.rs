@@ -300,6 +300,52 @@ async fn the_text_written_for_the_code_as_it_is_now_is_the_one_answered() {
 }
 
 #[tokio::test]
+async fn one_function_is_answered_with_its_code_uses_and_history() {
+    let f = Fixture::new().await;
+    let code = "@audited\ndef sign_in(name):\n    return check(name)\n";
+    f.write("api/auth.py", &format!("import os\n\n\n{code}"));
+    f.write("web/a.py", "def send():\n    pass\n");
+    f.write("web/b.py", "def send():\n    pass\n");
+    for (version, text) in [(1, "checks"), (2, "checks"), (3, "checks and logs")] {
+        let mut asked = contract("api/auth.py", "modify", "signing in", &["sign_in"]);
+        asked["symbols"][0]["behavior"] = serde_json::json!([text]);
+        f.done(version, 1, asked).await;
+    }
+    let listing = shadows_core::CodebaseConfig::default();
+    f.core.codebase().start(listing).await.unwrap();
+    f.core.codebase().scan_for_test(&f.project).await.unwrap();
+    f.answer("api/auth.py", RecordedAnswer::NoServer);
+    for line in [4, 5] {
+        let key = format!("api/auth.py#references@{line}");
+        f.answer(
+            &key,
+            references(&[("web/a.py", 9), ("api/auth.py", line)], false),
+        );
+    }
+
+    let one = f.ask("sign_in()").await.one.expect("one function has it");
+    assert_eq!(
+        (one.name.as_str(), one.path.as_str()),
+        ("sign_in", "api/auth.py")
+    );
+    assert!(code.ends_with(&one.code) && one.code.contains("return check(name)"));
+    assert!(!one.code_cut);
+    assert_eq!(one.does, ["checks and logs"]);
+    let uses: Vec<_> = one.uses.iter().map(|u| (u.path.as_str(), u.line)).collect();
+    assert_eq!((uses, one.uses_total), (vec![("web/a.py", 9)], Some(1)));
+    let history: Vec<_> = (one.history.iter())
+        .map(|task| (task.version, task.behavior[0].as_str()))
+        .collect();
+    assert_eq!(history, [(3, "checks and logs"), (2, "checks")]);
+
+    assert!(
+        f.ask("send").await.one.is_none(),
+        "two functions have that name"
+    );
+    f.close().await;
+}
+
+#[tokio::test]
 async fn a_symbol_entry_carries_its_contract_inputs_and_returns() {
     let f = Fixture::new().await;
     let inputs = serde_json::json!([

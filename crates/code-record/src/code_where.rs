@@ -122,13 +122,27 @@ impl CodeRecord {
             code_more,
             index_note: crate::code_index::index_note(&index),
             index,
+            one: None,
             entries,
             entries_more,
             asked: 0,
             budget: None,
         };
-        self.confirm(project, &layout, worktree, &mut answer)
+        let mut budget = Budget {
+            asked: 0,
+            deadline: Instant::now() + LIVE_FOR,
+            ran_out: false,
+        };
+        self.confirm(project, &layout, worktree, &mut answer, &mut budget)
             .await?;
+        answer.one = self
+            .one_symbol(project, &layout, worktree, &answer, &mut budget)
+            .await?
+            .map(Box::new);
+        answer.asked = budget.asked;
+        if budget.ran_out {
+            answer.budget = Some(BUDGET.into());
+        }
         Ok(answer)
     }
 }
@@ -269,6 +283,14 @@ const BUDGET: &str = "the question's budget ran out (30 asks, 3 s)";
 const CUT: &str = "the server's answer was cut at 100 items or 32 KiB; there may be more";
 const LATE: &str = "the question's 3 s ran out during the lookup";
 
+/// Who uses one symbol, as `SymbolEntry` and `OneSymbol` give it.
+pub(crate) struct Used {
+    pub(crate) live: UsesLive,
+    pub(crate) uses: Vec<UseLine>,
+    pub(crate) more: u32,
+    pub(crate) total: Option<u32>,
+}
+
 /// What one live ask came back with.
 enum Asked {
     Answered {
@@ -282,7 +304,7 @@ enum Asked {
 }
 
 /// The asks and time one question has left.
-struct Budget {
+pub(crate) struct Budget {
     asked: u32,
     deadline: Instant,
     /// Something was not asked because the budget was spent.
@@ -290,7 +312,7 @@ struct Budget {
 }
 
 impl Budget {
-    fn left(&self) -> bool {
+    pub(crate) fn left(&self) -> bool {
         self.asked < MAX_ASKS && Instant::now() < self.deadline
     }
 }
@@ -303,12 +325,8 @@ impl CodeRecord {
         layout: &ProjectLayout,
         worktree: Option<&Worktree>,
         answer: &mut WhereAnswer,
+        budget: &mut Budget,
     ) -> Result<(), CodeRecordError> {
-        let mut budget = Budget {
-            asked: 0,
-            deadline: Instant::now() + LIVE_FOR,
-            ran_out: false,
-        };
         let paths: Vec<String> = answer
             .entries
             .iter()
@@ -359,12 +377,8 @@ impl CodeRecord {
                 file.confirmed = Some(Confirmation::FileOnly);
                 continue;
             }
-            self.confirm_file(project, layout, worktree, file, &mut budget)
+            self.confirm_file(project, layout, worktree, file, budget)
                 .await;
-        }
-        answer.asked = budget.asked;
-        if budget.ran_out {
-            answer.budget = Some(BUDGET.into());
         }
         Ok(())
     }
@@ -427,60 +441,79 @@ impl CodeRecord {
             let (Live::Confirmed, Some(line)) = (&symbol.live, symbol.line) else {
                 continue;
             };
-            if !budget.left() {
-                budget.ran_out = true;
-                symbol.uses_live = UsesLive::Skipped { why: BUDGET.into() };
-                continue;
-            }
-            let question = LspQuestion {
-                operation: LspOperation::FindReferences,
-                file: Some(file.path.clone()),
-                line: Some(line),
-                character: columns.get(&symbol.symbol_id).copied(),
-                query: None,
-                project: None,
-            };
-            let key = format!("{}#references@{line}", file.path);
+            let character = columns.get(&symbol.symbol_id).copied().unwrap_or(1);
+            let at = (file.path.as_str(), line, character);
+            let used = self.uses_of(project, layout, worktree, at, budget).await;
+            symbol.uses_live = used.live;
+            symbol.uses = used.uses;
+            symbol.uses_more = used.more;
+            symbol.uses_total = used.total;
+        }
+    }
+
+    /// Who uses what is written at a path, line and character, within the budget.
+    pub(crate) async fn uses_of(
+        &self,
+        project: &ProjectId,
+        layout: &ProjectLayout,
+        worktree: Option<&Worktree>,
+        (path, line, character): (&str, u32, u32),
+        budget: &mut Budget,
+    ) -> Used {
+        let none = |live| Used {
+            live,
+            uses: Vec::new(),
+            more: 0,
+            total: None,
+        };
+        if !budget.left() {
+            budget.ran_out = true;
+            return none(UsesLive::Skipped { why: BUDGET.into() });
+        }
+        let question = LspQuestion {
+            operation: LspOperation::FindReferences,
+            file: Some(path.to_string()),
+            line: Some(line),
+            character: Some(character),
+            query: None,
+            project: None,
+        };
+        let key = format!("{path}#references@{line}");
+        let (result, truncated) =
             match (self.ask_now(project, worktree, question, &key, budget)).await {
-                Asked::Answered { result, truncated } => {
-                    let mut uses: Vec<(String, u32)> = result
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|item| {
-                            let path = item.get("path")?.as_str()?.to_string();
-                            let at = u32::try_from(item.get("line")?.as_u64()?).ok()?;
-                            Some((path, at))
-                        })
-                        .filter(|(path, at)| !(path == &file.path && *at == line))
-                        .collect();
-                    uses.sort();
-                    let total = u32::try_from(uses.len()).unwrap_or(u32::MAX);
-                    symbol.uses_more = total.saturating_sub(USES_MAX as u32);
-                    symbol.uses = uses
-                        .into_iter()
-                        .take(USES_MAX)
-                        .map(|(path, line)| UseLine {
-                            owner: CodeRecord::path_owner(layout, &path),
-                            path,
-                            line,
-                        })
-                        .collect();
-                    if truncated {
-                        symbol.uses_live = UsesLive::Truncated { why: CUT.into() };
-                    } else {
-                        symbol.uses_live = UsesLive::Answered;
-                        symbol.uses_total = Some(total);
-                    }
-                }
-                Asked::NoServer(why) | Asked::Failed(why) => {
-                    symbol.uses_live = UsesLive::Failed { why };
-                }
+                Asked::Answered { result, truncated } => (result, truncated),
+                Asked::NoServer(why) | Asked::Failed(why) => return none(UsesLive::Failed { why }),
                 Asked::Late => {
                     budget.ran_out = true;
-                    symbol.uses_live = UsesLive::Failed { why: LATE.into() };
+                    return none(UsesLive::Failed { why: LATE.into() });
                 }
-            }
+            };
+        let mut uses: Vec<(String, u32)> = (result.as_array().into_iter().flatten())
+            .filter_map(|item| {
+                let path = item.get("path")?.as_str()?.to_string();
+                let at = u32::try_from(item.get("line")?.as_u64()?).ok()?;
+                Some((path, at))
+            })
+            .filter(|(used, at)| !(used == path && *at == line))
+            .collect();
+        uses.sort();
+        let total = u32::try_from(uses.len()).unwrap_or(u32::MAX);
+        Used {
+            live: match truncated {
+                true => UsesLive::Truncated { why: CUT.into() },
+                false => UsesLive::Answered,
+            },
+            more: total.saturating_sub(USES_MAX as u32),
+            total: (!truncated).then_some(total),
+            uses: uses
+                .into_iter()
+                .take(USES_MAX)
+                .map(|(path, line)| UseLine {
+                    owner: CodeRecord::path_owner(layout, &path),
+                    path,
+                    line,
+                })
+                .collect(),
         }
     }
 

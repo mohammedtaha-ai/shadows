@@ -9,6 +9,7 @@ import {
   type CodeFile,
   type FileEntry,
   type Live,
+  type OneSymbol,
   type Owner,
   type Rank,
   type SymbolEntry,
@@ -47,7 +48,7 @@ function groupUses(uses: UseLine[]): { owner: Owner | null; lines: UseLine[] }[]
   return groups
 }
 
-function Uses({ symbol }: { symbol: SymbolEntry }) {
+function Uses({ symbol }: { symbol: Pick<SymbolEntry, 'uses_live' | 'uses' | 'uses_total' | 'uses_more'> }) {
   const { uses_live: live, uses, uses_total: total, uses_more: more } = symbol
   if (live.state === 'not_asked') return null
   if (live.state === 'failed' || live.state === 'skipped') {
@@ -135,6 +136,31 @@ function FileCard({ projectId, file }: { projectId: string; file: FileEntry }) {
   )
 }
 
+/** The one function or type the question names, whole. */
+function OneCard({ projectId, one }: { projectId: string; one: OneSymbol }) {
+  return (
+    <section aria-label={tr('projectState.everythingAboutIt')} data-where-one={one.name} className="space-y-2 rounded-xl border border-border p-3 text-xs">
+      <h2 dir="auto" className="font-mono text-sm font-medium">{one.name} <span className="font-normal text-muted-foreground">{one.path}:{one.line}</span></h2>
+      {one.written_for === 'other_code' && <p className="text-muted-foreground">{tr('projectState.writtenForOtherCode')}</p>}
+      {one.does.map((line, index) => <p key={index} dir="auto" className="text-sm">{line}</p>)}
+      <Uses symbol={one} />
+      {one.history.length > 0 && <div>
+        <p className="text-muted-foreground">{tr('projectState.tasksThatDescribedIt')}</p>
+        <ul className="space-y-0.5">{one.history.map(({ workflow_id: workflowId, version, task, behavior }) => (
+          <li key={`${workflowId}:${version}:${task}`} dir="auto">
+            <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
+              params={{ projectId, workflowId, version: String(version), task: String(task) }} className={link}>
+              {taskLabel(task)} v{version} · {behavior.join(' ')}
+            </Link>
+          </li>
+        ))}</ul>
+      </div>}
+      <pre dir="ltr" className="max-h-96 overflow-auto rounded-lg bg-muted p-2 font-mono">{one.code}</pre>
+      {one.code_cut && <p>{tr('projectState.codeGoesOn')}</p>}
+    </section>
+  )
+}
+
 function CodeCard({ file }: { file: CodeFile }) {
   return (
     <li data-where-code={file.path} className="space-y-1 rounded-xl border border-border p-3">
@@ -183,6 +209,7 @@ export function WhereView({ projectId, topic }: { projectId: string; topic?: str
         <div className="space-y-3">
           {data.index_note != null && <p role="status">{data.index_note}</p>}
           {data.code.length === 0 && data.entries.length === 0 && <p>{tr('projectState.nothingInTheProjectMatchesTryAnother')}</p>}
+          {data.one != null && <OneCard projectId={projectId} one={data.one} />}
           {data.code.length > 0 && (
             <section aria-label={tr('projectState.inTheCode')} className="space-y-2 text-xs">
               <h2 className="text-sm font-medium">{tr('projectState.inTheCode')}</h2>

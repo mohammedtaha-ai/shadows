@@ -6922,6 +6922,31 @@ export interface components {
             card: Record<string, never>;
             executor: null | components["schemas"]["ThreadId"];
         };
+        /** @description One function or type: its code, what it does, who uses it, and the tasks that made it so. */
+        OneSymbol: {
+            code: string;
+            /** @description The code goes on after what `code` holds. */
+            code_cut: boolean;
+            /** @description What it does: the text a task recorded, else the comment in the code. */
+            does: string[];
+            /** Format: int32 */
+            end_line: number;
+            /** @description The done tasks that described it, the last first. */
+            history: components["schemas"]["SymbolTask"][];
+            /** Format: int32 */
+            line: number;
+            /** @description With what it is inside: `ReportService.send`. */
+            name: string;
+            path: string;
+            uses: components["schemas"]["UseLine"][];
+            /** @description As in an entry's symbol. */
+            uses_live: components["schemas"]["UsesLive"];
+            /** Format: int32 */
+            uses_more: number;
+            /** Format: int32 */
+            uses_total?: number | null;
+            written_for?: null | components["schemas"]["WrittenFor"];
+        };
         /** @description One open branch of a project, for a list. */
         OpenBranch: {
             base: string;
@@ -8807,6 +8832,16 @@ export interface components {
          * @enum {string}
          */
         SymbolState: "found" | "missing" | "unchecked";
+        /** @description What one done task said a symbol does. */
+        SymbolTask: {
+            behavior: string[];
+            commit?: string | null;
+            /** Format: int32 */
+            task: number;
+            /** Format: int64 */
+            version: number;
+            workflow_id: components["schemas"]["WorkflowId"];
+        };
         /** @description One function, method or class the task builds, described by its behavior. */
         SymbolWork: {
             /** @description Short sentences saying what it does, never its code. */
@@ -9625,6 +9660,7 @@ export interface components {
             index: components["schemas"]["IndexState"];
             /** @description What a reader must know of an index that is not whole. */
             index_note?: string | null;
+            one?: null | components["schemas"]["OneSymbol"];
             topic: string;
         };
         WhereEntry: (components["schemas"]["FileEntry"] & {

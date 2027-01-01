@@ -209,6 +209,9 @@ pub struct WhereAnswer {
     /// What a reader must know of an index that is not whole.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index_note: Option<String>,
+    /// Everything of the one function or type the topic names; absent when it names none, or more.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub one: Option<Box<OneSymbol>>,
     /// What done tasks recorded, and the designed elements: ranked, at most 20.
     pub entries: Vec<WhereEntry>,
     pub entries_more: u32,
@@ -217,6 +220,42 @@ pub struct WhereAnswer {
     /// Why the live half stopped early, when it did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub budget: Option<String>,
+}
+
+/// One function or type: its code, what it does, who uses it, and the tasks that made it so.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct OneSymbol {
+    /// With what it is inside: `ReportService.send`.
+    pub name: String,
+    pub path: String,
+    pub line: u32,
+    pub end_line: u32,
+    pub code: String,
+    /// The code goes on after what `code` holds.
+    pub code_cut: bool,
+    /// What it does: the text a task recorded, else the comment in the code.
+    pub does: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written_for: Option<WrittenFor>,
+    /// As in an entry's symbol.
+    pub uses_live: UsesLive,
+    pub uses: Vec<UseLine>,
+    pub uses_more: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uses_total: Option<u32>,
+    /// The done tasks that described it, the last first.
+    pub history: Vec<SymbolTask>,
+}
+
+/// What one done task said a symbol does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct SymbolTask {
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    pub task: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    pub behavior: Vec<String>,
 }
 
 /// One file the index found for a topic.

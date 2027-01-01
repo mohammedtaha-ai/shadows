@@ -5,6 +5,7 @@ import type { components } from './schema'
 import { client, unwrap } from './transport'
 
 export type WhereAnswer = components['schemas']['WhereAnswer']
+export type OneSymbol = components['schemas']['OneSymbol']
 export type WhereEntry = components['schemas']['WhereEntry']
 export type FileEntry = components['schemas']['FileEntry']
 export type ElementEntry = components['schemas']['ElementEntry']

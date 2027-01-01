@@ -10836,6 +10836,96 @@
         ],
         "type": "object"
       },
+      "OneSymbol": {
+        "description": "One function or type: its code, what it does, who uses it, and the tasks that made it so.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "code_cut": {
+            "description": "The code goes on after what `code` holds.",
+            "type": "boolean"
+          },
+          "does": {
+            "description": "What it does: the text a task recorded, else the comment in the code.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "end_line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "history": {
+            "description": "The done tasks that described it, the last first.",
+            "items": {
+              "$ref": "#/components/schemas/SymbolTask"
+            },
+            "type": "array"
+          },
+          "line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "With what it is inside: `ReportService.send`.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/UseLine"
+            },
+            "type": "array"
+          },
+          "uses_live": {
+            "$ref": "#/components/schemas/UsesLive",
+            "description": "As in an entry's symbol."
+          },
+          "uses_more": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uses_total": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "written_for": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WrittenFor"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "line",
+          "end_line",
+          "code",
+          "code_cut",
+          "does",
+          "uses_live",
+          "uses",
+          "uses_more",
+          "history"
+        ],
+        "type": "object"
+      },
       "OpenBranch": {
         "description": "One open branch of a project, for a list.",
         "properties": {
@@ -17785,6 +17875,42 @@
         ],
         "type": "string"
       },
+      "SymbolTask": {
+        "description": "What one done task said a symbol does.",
+        "properties": {
+          "behavior": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId"
+          }
+        },
+        "required": [
+          "workflow_id",
+          "version",
+          "task",
+          "behavior"
+        ],
+        "type": "object"
+      },
       "SymbolWork": {
         "additionalProperties": false,
         "description": "One function, method or class the task builds, described by its behavior.",
@@ -20739,6 +20865,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "one": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OneSymbol",
+                "description": "Everything of the one function or type the topic names; absent when it names none, or more."
+              }
             ]
           },
           "topic": {
