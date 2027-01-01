@@ -18,7 +18,7 @@ use crate::ranking::{Matches, Ranked, Ranking};
 use crate::store::{Detail, SymbolRow};
 use crate::{
     CodeRecord, CodeRecordError, Confirmation, ElementEntry, FileEntry, FileTask, Live, Owner,
-    SymbolEntry, SymbolState, UseLine, UsesLive, WhereAnswer, WhereEntry, WrittenFor,
+    SymbolEntry, SymbolState, UseLine, UsesLive, WhereAnswer, WhereEntry,
 };
 
 /// The longest topic a question takes, in characters.
@@ -150,21 +150,17 @@ fn file_entry(
         .collect();
     let mut seen = BTreeSet::new();
     let mut symbols = Vec::new();
-    for last in detail.symbols.iter().filter(|row| row.path == path) {
-        if !seen.insert(last.name.as_str()) {
+    for row in detail.symbols.iter().filter(|row| row.path == path) {
+        if !seen.insert(row.name.as_str()) {
             continue;
         }
-        let code = CodeRecord::defined(now, &last.name).map(|found| found.fingerprint.as_str());
-        let of_this_code = (detail.symbols.iter())
-            .filter(|row| row.path == path && row.name == last.name)
-            .find(|row| code.is_some() && row.fingerprint.as_deref() == code);
-        let mut entry = symbol_entry(of_this_code.unwrap_or(last))?;
-        entry.written_for = match (of_this_code, code, &last.fingerprint) {
-            (Some(_), ..) => Some(WrittenFor::ThisCode),
-            (None, Some(_), Some(_)) => Some(WrittenFor::OtherCode),
-            _ => None,
-        };
-        symbols.push(entry);
+        let found = CodeRecord::defined(now, &row.name);
+        if let Some((row, written_for)) = CodeRecord::text_for(detail, &path, &row.name, found) {
+            symbols.push(SymbolEntry {
+                written_for,
+                ..symbol_entry(row)?
+            });
+        }
     }
     symbols.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(FileEntry {
@@ -193,16 +189,7 @@ impl From<&crate::store::FileRow> for FileTask {
 
 fn symbol_entry(row: &SymbolRow) -> Result<SymbolEntry, CodeRecordError> {
     let contract: serde_json::Value = serde_json::from_str(&row.contract_json)?;
-    let behavior = contract
-        .get("behavior")
-        .and_then(|b| b.as_array())
-        .map(|lines| {
-            lines
-                .iter()
-                .filter_map(|line| line.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
+    let behavior = CodeRecord::behavior(row)?;
     // The contract was valid when its task was marked done; absent keys are
     // the serde defaults the contract itself takes.
     let inputs = match contract.get("inputs") {

@@ -58,6 +58,7 @@ mod stop;
 mod store;
 mod structure;
 mod transcript;
+mod untold;
 mod usage;
 mod waiting;
 mod watch;

@@ -394,16 +394,18 @@ impl Shadows {
         description = "Read your attempt's brief before you work: the approved task, the \
                        contracts it uses, the parts and owners of its paths, and the map and \
                        standards versions, as Shadows saved them when this attempt began. It \
-                       does not change when the project's map or standards change later. An \
+                       does not change when the project's map or standards change later. \
+                       `functions` is read now: what the functions in the files you change, \
+                       call and read do, with their lines; written_for other_code means the \
+                       code changed since that was written. An \
                        attempt begun before briefs were saved answers context_not_recorded."
     )]
     async fn task_brief(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(
             self.core
                 .runs()
-                .brief_for(&grant)
+                .brief_for_agent(&grant)
                 .await
-                .and_then(|brief| brief.for_agent())
                 .map_err(Refusal::from),
         )
     }

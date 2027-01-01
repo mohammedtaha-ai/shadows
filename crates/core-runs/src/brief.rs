@@ -49,6 +49,48 @@ impl AttemptBrief {
 }
 
 impl Runs {
+    /// The brief as `grant`'s executor reads it, with `functions`: what those in its files do
+    /// now, in the folder it works in, so it need not search for that.
+    pub async fn brief_for_agent(&self, grant: &Grant) -> Result<serde_json::Value, RunsError> {
+        let brief = self.brief_for(grant).await?;
+        let task = &brief.context.task;
+        let contract = task.contract.as_ref();
+        let named: Vec<(String, String)> = (contract.iter())
+            .flat_map(|contract| &contract.symbols)
+            .map(|symbol| (symbol.path.clone(), symbol.name.clone()))
+            .collect();
+        // What it changes, then what its contract calls, then what it reads.
+        let changed = (contract.iter())
+            .flat_map(|contract| &contract.files)
+            .filter(|file| file.action != core_plans::FileAction::Delete)
+            .map(|file| &file.path);
+        let used = (brief.context.contracts.iter())
+            .filter_map(|used| used.symbol.as_ref())
+            .map(|symbol| &symbol.path);
+        let mut paths: Vec<String> = Vec::new();
+        for path in changed.chain(used).chain(&task.reads) {
+            if !paths.contains(path) && !path.contains(['*', '?', '[']) {
+                paths.push(path.clone());
+            }
+        }
+        let folder = self.separate_folder(grant).await?;
+        let functions = (self.inner.code_record)
+            .described(&grant.project_id, folder.as_deref(), &paths, &named)
+            .await;
+        let mut answer = brief.for_agent()?;
+        match functions {
+            Ok(functions) => {
+                answer["functions"] =
+                    serde_json::to_value(functions).map_err(core_db::StorageError::from)?;
+            }
+            // The task itself is worth more than what the code around it says.
+            Err(error) => {
+                tracing::warn!(attempt = %brief.attempt.id, %error, "runs.brief_functions")
+            }
+        }
+        Ok(answer)
+    }
+
     pub async fn task_mockup_file(
         &self,
         grant: &Grant,

@@ -8,6 +8,7 @@
 
 mod code_index;
 mod code_where;
+mod described;
 mod digest;
 mod elements;
 mod error;
@@ -25,6 +26,7 @@ use core_design::Design;
 use core_standards::Standards;
 use store::CodeRecordStore;
 
+pub use described::{Described, DescribedSymbol};
 pub use error::CodeRecordError;
 pub use model::{
     BuildState, CodeFile, CodeHit, CodeMap, CodeOutline, CodeSymbols, Confirmation, DigestFile,

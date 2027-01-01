@@ -33,11 +33,12 @@ improvement found halfway enters the plan before its code is written.
 2. **A changed function without a text is noticed.** The check compares the functions before and after
    the commit, in changed files as well as new ones. A shared function needs its text in the contract; a
    small helper needs one line of comment above it, which the index already reads. What is missing goes to
-   the Planner with the result, before it marks the task done. It is a warning, not a refusal.
+   the Planner with the result, before it marks the task done. It is a warning, not a refusal, worked out from
+   the commits when the Planner is told: nothing is stored.
 3. **The text that matches the code wins.** The record keeps, with each text, the commit and a fingerprint of the
    function's code. The answer takes the text whose fingerprint matches the function in the folder the
-   executor works in. When none matches, it gives the newest one whose commit is on that branch and says it is
-   older than the code. The time a task was closed never decides alone.
+   executor works in. When none matches, it gives the last recorded one and says it was written for
+   other code: the code changed since, or the text is of another branch.
 4. **One question, one answer.** `code_where` on one function also gives its code, who uses it and its history
    of tasks.
 5. **Three kinds of checks.**

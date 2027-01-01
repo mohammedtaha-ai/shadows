@@ -26,6 +26,8 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   report; do not work around it.
 - A plan that is wrong or cannot be carried out goes the same way, `task_conflict` with the evidence:
   ending your turn without it and without a commit reads as a failed attempt.
+- `functions` in your brief says what the functions in your files do and where they are. Start from
+  it: open a file at the lines it gives, and search only for what it does not hold.
 - To find anything, ask `code_where` in a few words ("report sending") before you search the
   tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
   holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.

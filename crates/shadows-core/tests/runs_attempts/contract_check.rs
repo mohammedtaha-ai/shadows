@@ -215,7 +215,8 @@ async fn a_long_verdict_keeps_its_first_missing_symbol() {
 
 #[tokio::test]
 async fn a_found_contract_passes_and_the_notice_says_so() {
-    let (f, id) = candidate(vec![], &["login"], "def login():\n    pass\n").await;
+    let text = "def login():\n    pass\n\n\ndef logout():\n    pass\n";
+    let (f, id) = candidate(vec![], &["login"], text).await;
     let planner = prepare_planner(&f).await;
     f.core
         .code_record()
@@ -223,6 +224,8 @@ async fn a_found_contract_passes_and_the_notice_says_so() {
     f.core.runs().recover().await.unwrap();
     let prompt = notice(&f, &planner, &id).await;
     assert!(prompt.contains("Checks:\ncontract passed\n"), "{prompt}");
+    let untold = "the contract says nothing of them: logout (backend/app/service.py:5).\n";
+    assert!(prompt.contains(untold), "{prompt}");
     assert_eq!(
         f.core
             .runs()
@@ -232,6 +235,45 @@ async fn a_found_contract_passes_and_the_notice_says_so() {
             .len(),
         1
     );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_brief_says_what_the_functions_in_the_tasks_files_do() {
+    let text = "def logout():\n    \"\"\"Ends the session.\"\"\"\n\n\ndef bare():\n    pass\n\n\n\
+                def _own():\n    \"\"\"Of this file.\"\"\"\n\n\ndef login():\n    \"\"\"Signs in.\"\"\"\n";
+    let (f, id) = candidate(vec![], &["login"], text).await;
+    let attempt = f.core.runs().attempt(&id).await.unwrap();
+    let (project, thread) = (f.project.clone(), attempt.thread_id.clone());
+    let scope = super::TaskScope {
+        workflow: f.workflow.as_str().into(),
+        version: attempt.version,
+        task: 3,
+    };
+    let (grant, _) = f
+        .storage
+        .write_txn(move |tx| {
+            Box::pin(async move {
+                shadows_core::Grants::issue_executor_grant_in(tx, &project, &thread, scope).await
+            })
+        })
+        .await
+        .unwrap();
+    let brief = f.core.runs().brief_for_agent(&grant).await.unwrap();
+    assert_eq!(brief["context"]["task"]["number"], 3);
+    let told: Vec<_> = (brief["functions"]["symbols"].as_array().unwrap().iter())
+        .map(|s| [&s["name"], &s["at"], &s["does"]].map(|v| v.as_str().unwrap().to_string()))
+        .collect();
+    // The contract's own comes first; one without a word on it is only counted.
+    let at = |lines: &str| format!("{FILE}:{lines}");
+    assert_eq!(
+        told,
+        [
+            ["login".to_string(), at("13-14"), "Signs in.".into()],
+            ["logout".to_string(), at("1-2"), "Ends the session.".into()],
+        ]
+    );
+    assert_eq!(brief["functions"]["left_out"], 1);
     f.finish().await;
 }
 
