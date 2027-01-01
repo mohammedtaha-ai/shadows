@@ -578,6 +578,27 @@ pub struct Confirmation {
 pub struct AttemptChecks {
     pub confirmation: Confirmation,
     pub checks: Vec<CheckResult>,
+    /// Checks of earlier tasks that did not run again: nothing they are about changed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub skipped: Vec<SkippedCheck>,
+}
+
+/// A check of an earlier task left out after this one, and the commit it last passed at.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct SkippedCheck {
+    pub task: u32,
+    pub id: String,
+    pub passed_at: String,
+}
+
+/// What was chosen for an attempt before its checks began.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct CheckChoice {
+    pub(crate) skipped: Vec<SkippedCheck>,
+    /// Paths the attempt changed that can break any check, such as a lock file; looked for only
+    /// when some check is skipped.
+    pub(crate) reaches_all: Vec<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]

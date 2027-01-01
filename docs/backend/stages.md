@@ -142,11 +142,11 @@ order. Steps 2 and 3 wait until it is tried and measured on Rasid.
 
 | Task | Part of step 1 | Status |
 |---|---|---|
-| B-349 | 3 · The text that matches the code wins | todo |
-| B-350 | 2 · A changed function without a text is noticed | todo |
-| B-351 | 1 · The brief carries the logic of the functions a task touches | todo |
+| B-349 | 3 · The text that matches the code wins | built |
+| B-350 | 2 · A changed function without a text is noticed | built |
+| B-351 | 1 · The brief carries the logic of the functions a task touches | built |
 | B-352 | 4 · `code_where` on one function gives its code, uses and history | todo |
-| B-353 | 5 · A check runs again only when its files changed | todo |
+| B-353 | 5 · A check runs again only when its files changed | built |
 
 ### B-348 · What a designer is told is true, short and useful
 

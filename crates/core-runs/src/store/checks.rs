@@ -1,5 +1,6 @@
 //! Persistence of confirmations and their delivery on the owning attempt.
 use super::RunsStore;
+use crate::model::CheckChoice;
 use crate::place::Site;
 use crate::{Attempt, AttemptId, CheckOutcome, CheckResult, ReportedOutcome, RunsError};
 use core_db::{Actor, Storage};
@@ -120,6 +121,106 @@ impl RunsStore {
             .is_some_and(crate::Runs::contract_due))
     }
 
+    /// What was chosen for the attempt before its checks began.
+    pub async fn check_choice(&self, id: &AttemptId) -> Result<Option<CheckChoice>, RunsError> {
+        let mut conn =
+            (self.storage.reader().acquire().await).map_err(core_db::StorageError::from)?;
+        Self::check_choice_in(&mut conn, id).await
+    }
+
+    async fn check_choice_in(
+        tx: &mut core_db::Tx,
+        id: &AttemptId,
+    ) -> Result<Option<CheckChoice>, RunsError> {
+        let json: Option<Option<String>> =
+            sqlx::query_scalar("SELECT check_choice_json FROM run_attempts WHERE id=?")
+                .bind(id.as_str())
+                .fetch_optional(&mut *tx)
+                .await?;
+        Ok((json.flatten())
+            .map(|json| serde_json::from_str(&json))
+            .transpose()?)
+    }
+
+    /// Keeps the choice, unless one is kept.
+    pub async fn keep_check_choice(
+        &self,
+        id: &AttemptId,
+        choice: &CheckChoice,
+    ) -> Result<(), RunsError> {
+        let (id, json) = (id.clone(), serde_json::to_string(choice)?);
+        self.storage
+            .write_txn_as(move |tx| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE run_attempts SET check_choice_json=COALESCE(check_choice_json,?)
+                         WHERE id=?",
+                    )
+                    .bind(json)
+                    .bind(id.as_str())
+                    .execute(&mut *tx)
+                    .await?;
+                    Ok(())
+                })
+            })
+            .await
+    }
+
+    /// The context of the task's last committed attempt in this version.
+    pub async fn committed_context(
+        &self,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+    ) -> Result<Option<core_plans::TaskContext>, RunsError> {
+        let mut conn =
+            (self.storage.reader().acquire().await).map_err(core_db::StorageError::from)?;
+        Self::committed_context_in(&mut conn, workflow.as_str(), version, task).await
+    }
+
+    async fn committed_context_in(
+        tx: &mut core_db::Tx,
+        workflow: &str,
+        version: i64,
+        task: u32,
+    ) -> Result<Option<core_plans::TaskContext>, RunsError> {
+        let json: Option<String> = sqlx::query_scalar(
+            "SELECT c.context_json FROM run_attempts a JOIN run_attempt_context c
+             ON c.attempt_id=a.id WHERE a.workflow_id=? AND a.version=? AND a.task=?
+             AND a.state='committed' ORDER BY a.number DESC LIMIT 1",
+        )
+        .bind(workflow)
+        .bind(version)
+        .bind(i64::from(task))
+        .fetch_optional(&mut *tx)
+        .await?;
+        Ok(json.map(|json| serde_json::from_str(&json)).transpose()?)
+    }
+
+    /// The commits where the same command of the task's check passed in this plan, the last first.
+    pub async fn passes(
+        &self,
+        attempt: &Attempt,
+        task: u32,
+        check: &TaskCheck,
+    ) -> Result<Vec<String>, RunsError> {
+        Ok(sqlx::query_scalar(
+            "SELECT c.head_after FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
+             WHERE a.workflow_id=? AND a.version=? AND c.for_task=? AND c.check_id=?
+               AND c.run_json=? AND c.folder IS ? AND c.outcome='passed'
+               AND c.head_after IS NOT NULL AND c.head_after=c.head_before
+             ORDER BY c.finished_at DESC, a.number DESC LIMIT 20",
+        )
+        .bind(attempt.workflow_id.as_str())
+        .bind(attempt.version)
+        .bind(i64::from(task))
+        .bind(&check.id)
+        .bind(serde_json::to_string(&check.run)?)
+        .bind(&check.folder)
+        .fetch_all(self.storage.reader())
+        .await?)
+    }
+
     pub(super) async fn specs_in(
         tx: &mut core_db::Tx,
         id: &AttemptId,
@@ -134,6 +235,10 @@ impl RunsStore {
         let Some((workflow, version, own, json)) = own else {
             return Ok(vec![]);
         };
+        let skipped = Self::check_choice_in(tx, id)
+            .await?
+            .unwrap_or_default()
+            .skipped;
         let context: core_plans::TaskContext = serde_json::from_str(&json)?;
         let Some(contract) = context.task.contract else {
             return Ok(vec![]);
@@ -152,27 +257,14 @@ impl RunsStore {
             } = usage.source
                 && used.insert(task)
             {
-                let json: Option<String> = sqlx::query_scalar(
-                    "SELECT c.context_json FROM run_attempts a JOIN run_attempt_context c
-                     ON c.attempt_id=a.id WHERE a.workflow_id=? AND a.version=? AND a.task=?
-                     AND a.state='committed' ORDER BY a.number DESC LIMIT 1",
-                )
-                .bind(&workflow)
-                .bind(version)
-                .bind(i64::from(task))
-                .fetch_optional(&mut *tx)
-                .await?;
-                if let Some(json) = json {
-                    let context: core_plans::TaskContext = serde_json::from_str(&json)?;
-                    if let Some(contract) = context.task.contract {
-                        checks.extend(
-                            contract
-                                .checks
-                                .into_iter()
-                                .enumerate()
-                                .map(|(i, c)| (task, i, c)),
-                        );
-                    }
+                let context = Self::committed_context_in(tx, &workflow, version, task).await?;
+                if let Some(contract) = context.and_then(|context| context.task.contract) {
+                    let again = (contract.checks.into_iter().enumerate())
+                        .map(|(i, check)| (task, i, check))
+                        .filter(|(task, _, check)| {
+                            !(skipped.iter()).any(|s| s.task == *task && s.id == check.id)
+                        });
+                    checks.extend(again);
                 }
             }
         }

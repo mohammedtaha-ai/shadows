@@ -315,9 +315,11 @@ impl Runs {
         }
         due.extend(checks.iter().map(|row| (row.for_task, row.id.clone())));
         let confirmation = self.confirmation_of(attempt, &due, &checks);
+        let choice = self.inner.store.check_choice(&attempt.id).await?;
         Ok(AttemptChecks {
             confirmation,
             checks,
+            skipped: choice.unwrap_or_default().skipped,
         })
     }
 
@@ -457,6 +459,7 @@ impl Runs {
             folder: None,
             timeout_secs: None,
             proves: vec![],
+            files: vec![],
         }
     }
 
@@ -557,6 +560,7 @@ impl Runs {
             attempt: attempt.id.clone(),
         };
         let site = self.site_of(attempt).await?;
+        self.choose_checks(attempt, &site).await?;
         let contract = self.due_contract(attempt).await?;
         let checks = self.inner.store.check_specs(&attempt.id).await?;
         let recorded = self.inner.store.check_results(&attempt.id).await?;

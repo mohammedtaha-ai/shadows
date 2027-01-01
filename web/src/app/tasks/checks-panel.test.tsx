@@ -76,3 +76,9 @@ it('follows another attempt’s progress and then its own confirmation without r
   await until(() => a.text().includes('Passed'))
   expect(a.container.querySelector('[aria-label="Checks"]')).toBe(panel)
 })
+
+it('names the checks of earlier tasks that did not run again', async () => {
+  const a = await open(() => ({ confirmation: { state: 'passed', head: '123abcd89' }, checks: [check],
+    skipped: [{ task: 3, id: 'c1', passed_at: '99' }, { task: 1_012_001, id: 'c2', passed_at: '99' }] }))
+  await until(() => a.text().includes('T3 c1 and T12.1 c2'))
+})

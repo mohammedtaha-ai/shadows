@@ -75,6 +75,12 @@ fn decides_the_build(part: &str) -> bool {
             && (part.ends_with(".yml") || part.ends_with(".yaml"))
 }
 
+/// Whether `path` decides what is installed, how all is built, or the shape of the database.
+pub(crate) fn decides_all(path: &str) -> bool {
+    (path.to_ascii_lowercase().split('/')).any(decides_the_build)
+        || (words(path).iter()).any(|word| matches!(word.as_str(), "migration" | "migrations"))
+}
+
 /// The words of a path as it is written, in lower case: `APIAuth2Service` is `api`, `auth` and
 /// `service`.
 fn words(path: &str) -> Vec<String> {

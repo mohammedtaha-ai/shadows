@@ -50,13 +50,14 @@ improvement found halfway enters the plan before its code is written.
    | All of them | Once, before the stage is merged |
 
    - The Planner names a check's files in the contract. Without names they are the files of the task that owns
-     it. A document counts only when a check names it.
+     it. What the check's own command names always counts. A document counts only when a check names it.
    - Lock files, build settings, migrations and shared test setup can break anything. A change to one is said in
-     the notice, and the full run before the merge judges it. The Planner can ask for the full run sooner.
-   - A result is used again only for the same program, arguments, folder and time limit, on the same
-     commit, in a clean folder with the same environment values.
-   - What was chosen is saved with the attempt: which checks run, which are skipped and why, and which result
-     was used again and from where. A done mark and a restart read that choice and never work it out again.
+     the notice, and the full run judges it. The Planner can ask for the full run sooner.
+   - "Since it last passed" is the newest commit of the branch where the same command passed in the same folder.
+     Without one, the check runs.
+   - What was left out is saved with the attempt, with the commit it last passed at. A done mark and a restart
+     read that choice and never work it out again. A commit with a check left out is not enough for an
+     automatic merge: the full run comes first.
 
 Then step 1 is tried on Rasid and measured, before step 2 is built.
 

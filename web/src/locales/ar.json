@@ -3462,6 +3462,7 @@
     "observed": "المُلاحَظ",
     "readingTheChecks": "جارٍ قراءة الفحوص…",
     "noChecks": "لا فحوص",
+    "checksSkipped": "لم تُعَد لأن ما تخصه لم يتغيّر: {{checks}}. تعمل كلها عند اكتمال الخطة.",
     "shadowsIsRunningTheChecks": "يشغّل Shadows الفحوص",
     "waitingForTheProjectRecheckToFinish": "بانتظار انتهاء إعادة فحص المشروع",
     "waitingForAQuietProject": "بانتظار هدوء المشروع",

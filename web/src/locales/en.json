@@ -3079,6 +3079,7 @@
     "observed": "Observed",
     "readingTheChecks": "Reading the checks…",
     "noChecks": "No checks",
+    "checksSkipped": "Not run again, nothing they are about changed: {{checks}}. All of them run when the plan is done.",
     "shadowsIsRunningTheChecks": "Shadows is running the checks",
     "waitingForTheProjectRecheckToFinish": "Waiting for the project recheck to finish",
     "waitingForAQuietProject": "Waiting for a quiet project",

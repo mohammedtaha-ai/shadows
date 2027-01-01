@@ -3306,6 +3306,7 @@
     "observed": "Observado",
     "readingTheChecks": "Leyendo las comprobaciones…",
     "noChecks": "Sin comprobaciones",
+    "checksSkipped": "No se repitieron, nada de lo suyo cambió: {{checks}}. Todas se ejecutan al terminar el plan.",
     "shadowsIsRunningTheChecks": "Shadows está ejecutando las comprobaciones",
     "waitingForTheProjectRecheckToFinish": "Esperando a que termine la nueva comprobación del proyecto",
     "waitingForAQuietProject": "Esperando a que no haya actividad en el proyecto",

@@ -4408,6 +4408,8 @@ export interface components {
         AttemptChecks: {
             checks: components["schemas"]["CheckResult"][];
             confirmation: components["schemas"]["AttemptConfirmation"];
+            /** @description Checks of earlier tasks that did not run again: nothing they are about changed. */
+            skipped?: components["schemas"]["SkippedCheck"][];
         };
         /**
          * @description A committed attempt's confirmation: its state, whom it waits for, and the one HEAD every
@@ -8281,6 +8283,13 @@ export interface components {
             count: number;
             reason: string;
         };
+        /** @description A check of an earlier task left out after this one, and the commit it last passed at. */
+        SkippedCheck: {
+            id: string;
+            passed_at: string;
+            /** Format: int32 */
+            task: number;
+        };
         /** @description Some lines of one file as it is now. */
         SourcePage: {
             digest: string;
@@ -8852,6 +8861,12 @@ export interface components {
         };
         /** @description A program with arguments that proves acceptance items without a shell. */
         TaskCheck: {
+            /**
+             * @description The files it is about, as `writes` names files: after a later task, it runs again only when
+             *     one of them changed. Left out, they are this task's own files. What its command names
+             *     always counts; a document only when named here.
+             */
+            files?: string[];
             /** @description Where it runs, relative to the project's folder; the folder itself when left out. */
             folder?: string | null;
             /** @description Chosen by the writer, unique within the task: `c1`. */

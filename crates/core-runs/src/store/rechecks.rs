@@ -256,6 +256,7 @@ impl RunsStore {
                         folder: None,
                         timeout_secs: None,
                         proves: vec![],
+                        files: vec![],
                     };
                     pending.push((attempt.clone(), workflow.clone(), version, task, own, check));
                 }

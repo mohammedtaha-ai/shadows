@@ -1901,6 +1901,13 @@
           },
           "confirmation": {
             "$ref": "#/components/schemas/AttemptConfirmation"
+          },
+          "skipped": {
+            "description": "Checks of earlier tasks that did not run again: nothing they are about changed.",
+            "items": {
+              "$ref": "#/components/schemas/SkippedCheck"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -15991,6 +15998,28 @@
         ],
         "type": "object"
       },
+      "SkippedCheck": {
+        "description": "A check of an earlier task left out after this one, and the commit it last passed at.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passed_at": {
+            "type": "string"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task",
+          "id",
+          "passed_at"
+        ],
+        "type": "object"
+      },
       "SourcePage": {
         "description": "Some lines of one file as it is now.",
         "properties": {
@@ -17940,6 +17969,13 @@
         "additionalProperties": false,
         "description": "A program with arguments that proves acceptance items without a shell.",
         "properties": {
+          "files": {
+            "description": "The files it is about, as `writes` names files: after a later task, it runs again only when\none of them changed. Left out, they are this task's own files. What its command names\nalways counts; a document only when named here.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "folder": {
             "description": "Where it runs, relative to the project's folder; the folder itself when left out.",
             "type": [

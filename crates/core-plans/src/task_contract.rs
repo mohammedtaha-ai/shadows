@@ -142,6 +142,12 @@ pub struct TaskCheck {
     /// The task's acceptance items it proves.
     #[serde(default)]
     pub proves: Vec<u32>,
+    /// The files it is about, as `writes` names files: after a later task, it runs again only when
+    /// one of them changed. Left out, they are this task's own files. What its command names
+    /// always counts; a document only when named here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub files: Vec<String>,
 }
 
 impl TaskCheck {
@@ -710,6 +716,17 @@ impl ContractRules {
                 say(format!(
                     "the check `{id}` has a time limit outside 1 to 1800 seconds"
                 ));
+            }
+            for path in &check.files {
+                let inside = !path.trim().is_empty()
+                    && !path.starts_with('/')
+                    && !path.contains(['\\', ':'])
+                    && !path.split('/').any(|part| part == "..");
+                if !inside {
+                    say(format!(
+                        "the check `{id}` is about `{path}`, which is not a path inside the project"
+                    ));
+                }
             }
             for k in &check.proves {
                 if !acceptance.contains(k) {

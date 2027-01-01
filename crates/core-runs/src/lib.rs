@@ -23,6 +23,7 @@ mod branch_page;
 mod brief;
 mod changes;
 mod checks;
+mod chosen;
 mod command;
 mod conflict;
 mod diff;
@@ -78,7 +79,9 @@ pub use model::{
     RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
     StartedTask, TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
-pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
+pub use model::{
+    AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, SkippedCheck, WaitKind,
+};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};

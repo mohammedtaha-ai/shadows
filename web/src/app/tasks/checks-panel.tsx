@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { formatList, tr } from '@/i18n'
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { type Confirmation, attemptChecksQuery } from '@/api/runs'
@@ -17,6 +17,9 @@ export function ChecksPanel({ attemptId, projectId }: { attemptId: string; proje
       {result.checks.length > 0 && <ul className="space-y-2">{result.checks.map((check) => (
         <CheckRow key={`${check.for_task}:${check.id}`} check={check} showHeadRange={result.confirmation.head === null} />
       ))}</ul>}
+      {(result.skipped?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground">
+        {tr('tasks.checksSkipped', { checks: formatList(result.skipped!.map(({ task, id }) => `${taskLabel(task)} ${id}`)) })}
+      </p>}
     </>}
     {query.error !== null && <ErrorLine error={query.error} />}
   </section>

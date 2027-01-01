@@ -457,6 +457,7 @@ impl Runs {
                 };
                 let context = self.inner.store.context(&attempt.id).await?;
                 let contract = context.and_then(|(context, _)| context.task.contract);
+                let skipped = self.skipped_lines(attempt).await?;
                 let untold = self.untold(attempt, contract.as_ref()).await;
                 card.report = attempt.report.clone().filter(|r| !r.trim().is_empty());
                 let report = card.report.clone().unwrap_or_else(|| "(none)".to_string());
@@ -478,7 +479,7 @@ impl Runs {
                 };
                 format!(
                     "{head} committed {}.\nFiles: {files}\nThe executor's report:\n{report}\n\
-                     {last}{checks}{untold}{change}",
+                     {last}{checks}{skipped}{untold}{change}",
                     attempt.commit.as_deref().unwrap_or_default(),
                 )
             }

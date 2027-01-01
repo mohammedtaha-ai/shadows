@@ -249,7 +249,8 @@ impl RunsStore {
     pub async fn task_commit(&self, place: &Place, commit: &str) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM run_attempts
-             WHERE place_id=? AND commit_sha=? AND repair IS NULL)",
+             WHERE place_id=? AND commit_sha=? AND repair IS NULL
+               AND COALESCE(json_array_length(check_choice_json,'$.skipped'),0)=0)",
         )
         .bind(&place.id)
         .bind(commit)

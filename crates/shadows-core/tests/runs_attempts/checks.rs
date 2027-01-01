@@ -338,8 +338,10 @@ async fn second_candidate(f: &Fixture, run: Vec<String>, uses: bool) -> (Attempt
 #[tokio::test]
 async fn used_tasks_checks_run_too() {
     let (f, _, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    prepare_planner(&f).await;
     let (consumer, _) = second_candidate(&f, cmd(&["git", "--version"]), true).await;
-    f.core.runs().recover().await.unwrap();
+    // The producer's has not passed yet, so nothing says it still does.
+    f.core.runs().confirm_for_test(&consumer).await.unwrap();
     let rows = results(&f, &consumer, 2).await;
     assert_eq!(
         rows.iter().map(|r| r.for_task).collect::<Vec<_>>(),
@@ -348,6 +350,46 @@ async fn used_tasks_checks_run_too() {
     assert!(rows.iter().all(|r| r.outcome == Some(CheckOutcome::Passed)));
     assert!(rows[1].reported.is_none() && rows[1].matches.is_none());
     f.finish().await;
+}
+
+#[tokio::test]
+async fn a_used_tasks_check_runs_again_only_when_its_files_changed() {
+    for changed in [false, true] {
+        let (f, producer, _, passed_at) = candidate(vec![cmd(&["git", "--version"])]).await;
+        let planner = prepare_planner(&f).await;
+        let runs = f.core.runs();
+        runs.confirm_for_test(&producer).await.unwrap();
+        // A document beside the task's files is not about them.
+        f.put("backend/app/NOTES.md", "how it counts\n");
+        f.commit(&["backend/app/NOTES.md"], "notes");
+        if changed {
+            f.put("backend/app/a.php", "two\n");
+            f.commit(&["backend/app/a.php"], "count by two");
+        }
+        let (consumer, _) = second_candidate(&f, cmd(&["git", "--version"]), true).await;
+        runs.confirm_for_test(&consumer).await.unwrap();
+        let read = runs.attempt_checks(&consumer).await.unwrap();
+        let ran: Vec<_> = read.checks.iter().map(|row| row.for_task).collect();
+        let skipped: Vec<_> = (read.skipped.iter())
+            .map(|check| (check.task, check.id.as_str(), check.passed_at.as_str()))
+            .collect();
+        match changed {
+            true => assert_eq!((ran, skipped), (vec![5, 3], vec![])),
+            false => assert_eq!(
+                (ran, skipped),
+                (vec![5], vec![(3, "c1", passed_at.as_str())])
+            ),
+        }
+        assert_eq!(read.confirmation.state, ConfirmationState::Passed);
+        let queued = f.core.turns().queued(&planner).await.unwrap();
+        let told = (queued.iter()).any(|n| n.prompt.contains("they passed: T3 c1. All of them"));
+        assert_eq!(told, !changed, "{queued:?}");
+        // The mark asks no reason for a check that was rightly left out.
+        runs.mark_done("done".into(), &f.workflow, 1, 5, true, None)
+            .await
+            .unwrap();
+        f.finish().await;
+    }
 }
 
 #[tokio::test]
