@@ -1,5 +1,5 @@
 // One job: the work going on behind the conversation: executors, the session's own tasks and rechecks.
-import { tr } from '@/i18n'
+import { formatList, tr } from '@/i18n'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -53,8 +53,11 @@ function Tasks({ projectId, threadId, folds, session = [] }: {
   const stop = useMutation({ mutationFn: stopAttempt, onSettled: () => invalidateRuns(client) })
   const executions = useQuery(projectExecutionsQuery(projectId))
   const plans = useQuery(plansQuery(projectId)).data ?? []
-  const rechecks = useQueries({ queries: plans.map(plan => lastRecheckQuery(plan.id)) })
-    .flatMap((query, at) => query.data && query.data.finished_at == null ? [{ plan: plans[at]!, batch: query.data }] : [])
+  const last = useQueries({ queries: plans.map(plan => lastRecheckQuery(plan.id)) })
+  // One recheck may run the checks of many plans, and each of them names it as its last.
+  const rechecks = last.flatMap(({ data: batch }, at) =>
+    batch && batch.finished_at == null && last.findIndex(other => other.data?.recheck_id === batch.recheck_id) === at
+      ? [{ batch, plans: plans.filter((_, plan) => last[plan]?.data?.recheck_id === batch.recheck_id) }] : [])
   const rows = executions.data ?? []
   const live = rows.filter(row => row.state === 'running')
   const listed: ProjectExecution[] = [...live, ...rows.filter(row => row.state !== 'running').slice(0, ENDED)]
@@ -84,13 +87,13 @@ function Tasks({ projectId, threadId, folds, session = [] }: {
             </li>
           )
         })}
-        {rechecks.map(({ plan, batch }) => (
+        {rechecks.map(({ plans, batch }) => (
           <li key={batch.recheck_id}>
-            <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.id }} search={{}} className={rowButton}>
+            <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plans[0]!.id }} search={{}} className={rowButton}>
               <ListChecks aria-hidden className="size-4 shrink-0 text-accent-line" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium">{tr('panels.recheckingDoneTasks')}</span>
-                <bdi className="block truncate text-xs text-muted-foreground">{plan.title}</bdi>
+                <bdi className="block truncate text-xs text-muted-foreground">{formatList(plans.map(plan => plan.title))}</bdi>
               </span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tr('panels.left', { unfinished: batch.counts.unfinished })}</span>
             </Link>

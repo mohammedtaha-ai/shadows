@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
 import { act } from 'react'
-import { afterEach, it } from 'vitest'
-import { toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
+import { afterEach, expect, it } from 'vitest'
+import { planFixture, planListing, toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { startApp, type TestApp, until } from '@/test/test-app'
 
@@ -45,4 +45,15 @@ it('shows a file this conversation edited as an output and opens its changes', a
   await until(() => output() !== null)
   await click(output()!)
   await until(() => view.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() === 'Changes')
+})
+
+it('shows one recheck of two plans as one row that names both', async () => {
+  const plans = ['w1', 'w2'].map((id, at) => planListing(planFixture({ id, plan_id: `plan${at + 1}`, title: `Plan ${at + 1}` })))
+  const routes = answers({ plans })
+  for (const id of ['w1', 'w2']) routes[`GET /api/workflows/${id}/recheck`] = {
+    recheck_id: 'r1', created_at: '2026-12-01T10:00:00Z', finished_at: null, counts: { passed: 1, failed: 0, unfinished: 5 },
+  }
+  const view = await openActivity(routes)
+  await until(() => view.text().includes('Plan 1 and Plan 2'))
+  expect(view.text().split('Rechecking done tasks')).toHaveLength(2)
 })
