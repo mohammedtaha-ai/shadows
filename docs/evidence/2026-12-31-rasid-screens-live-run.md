@@ -12,8 +12,8 @@ These are dated facts, not decisions. Each finding says how far it was checked:
 
 ## Fixed since, in code
 
-Written on `claude/rasid-findings` on 2026-12-31, while the deployment plan still ran, so **not built
-and not tested yet**: 1, 3, 4, 5 (as warnings to the Planner, not blockers), 6, 7, 8 (said on the
+Written on `claude/rasid-findings` on 2026-12-31. Built, and the tests of the changed parts passed, on
+2027-01-01; **not tried in the running app yet**: 1, 3, 4, 5 (as warnings to the Planner, not blockers), 6, 7, 8 (said on the
 plan's page, where it is approved), 13, 14, 15, 17 and 18. For 16, executors in a plan's folder were
 also told that the search reads another folder; that line is gone, and the use is to be measured again.
 Not here: 2, 10 and 11 belong to the usage-limit plan (B-330 to B-337). The live output of a running
@@ -108,7 +108,7 @@ background command is not shown yet.
     check began, and the question's turn ran from 20:07:11 to 20:07:23. It changed nothing, but a turn
     that overlaps a check voids it, so the whole check ran again from 20:10:54 to 20:14:19. The Planner
     saw the new start time and could not say why.
-    Fixed in code, not built or tested yet: a waiting question begins before the check does. Its test
+    Fixed and tested, not tried in the running app yet: a waiting question begins before the check does. Its test
     is still to be written. Not done: telling the Planner why a check starts again.
 20. [Executors] **T8's executor stopped to read an outside program's source, four times over.** Proven,
     raised by Mohammed. It needed to know how Debian's `sstpc` checks certificates. No Shadows tool
