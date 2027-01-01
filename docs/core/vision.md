@@ -621,8 +621,8 @@ read the code again to understand it (§1.1, §1.2).
 had such a text, and executors never asked for it. Changing an approved plan
 needs a new version, and while that version is a Draft no task of the approved
 one can start, so an improvement became a separate plan. The
-[build plan](../backend/plans/2027-01-01-one-living-plan.md) waits for
-Mohammed's review.
+[build plan](../backend/plans/2027-01-01-one-living-plan.md) starts with
+the knowledge.
 
 ## 15. Open questions
 

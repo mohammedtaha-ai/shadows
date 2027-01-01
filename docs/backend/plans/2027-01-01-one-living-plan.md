@@ -1,7 +1,7 @@
 # One living plan, and knowledge that comes from it: Plan
 
-Status: **draft for Mohammed's review, 2027-01-01.** Nothing is built. Its tasks enter
-[`../stages.md`](../stages.md) after he approves it.
+Status: **step 1 approved by Mohammed on 2027-01-01.** Steps 2 and 3 wait until step 1 is tried
+and measured on Rasid.
 
 **Goal:** an executor starts a task already knowing what the functions it touches do, and an
 improvement found halfway enters the plan before its code is written.
