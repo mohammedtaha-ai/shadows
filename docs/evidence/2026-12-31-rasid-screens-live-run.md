@@ -109,7 +109,7 @@ background command is not shown yet.
     that overlaps a check voids it, so the whole check ran again from 20:10:54 to 20:14:19. The Planner
     saw the new start time and could not say why.
     Fixed and tested, not tried in the running app yet: a waiting question begins before the check does. Its test
-    is still to be written. Not done: telling the Planner why a check starts again.
+    is `a_question_that_waited_goes_before_the_check`. Not done: telling the Planner why a check starts again.
 20. [Executors] **T8's executor stopped to read an outside program's source, four times over.** Proven,
     raised by Mohammed. It needed to know how Debian's `sstpc` checks certificates. No Shadows tool
     could answer: they know the project's files only. The contract did not say it, and each of four

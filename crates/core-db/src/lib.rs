@@ -16,6 +16,8 @@ mod error;
 mod id;
 mod journal;
 #[cfg(feature = "test-support")]
+mod ready_database;
+#[cfg(feature = "test-support")]
 mod write_observer;
 
 pub use error::StorageError;
@@ -77,6 +79,8 @@ impl Storage {
     }
 
     pub async fn open(db_path: &Path) -> Result<Self, StorageError> {
+        #[cfg(feature = "test-support")]
+        ready_database::place(db_path).await?;
         // The path as given: a URL would percent-decode it and stop at a `?`.
         let opts = SqliteConnectOptions::new()
             .filename(db_path)
@@ -84,6 +88,9 @@ impl Storage {
             .foreign_keys(true)
             .journal_mode(SqliteJournalMode::Wal)
             .busy_timeout(Duration::from_millis(5000));
+        // A test's database need not outlive a power cut.
+        #[cfg(feature = "test-support")]
+        let opts = opts.synchronous(sqlx::sqlite::SqliteSynchronous::Off);
 
         // A page of a grown project reads some thousand database pages again and again; 16 MB
         // keeps them in memory (SQLite's own default is 2).
