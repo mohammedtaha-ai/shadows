@@ -137,3 +137,17 @@ background command is not shown yet.
   and a certificate that removal could have deleted by name.
 - Stopping an attempt left no files behind, and changing its model before the restart worked.
 - A message sent into a running turn (`send-now`) reached the Planner before it signed the task off.
+
+## The fixes and step 1, tried on Rasid (2027-01-01, 19:44 to 19:51 UTC)
+
+- T10, a guide: its own check ran for 4 s and six checks of earlier tasks were left out. The attempt before it
+  spent more than 18 minutes on them. The Planner was told which, and marked the task done in 33 s.
+- `code_where AuthService.SignIn` gave its code, what it does and the task that described it in one answer. Who
+  uses it did not fit the 3 s: gopls needs about 1.3 s each time a file is opened. Fixed: the function asked for
+  is asked about first. Not done: a file's other functions still open it again for each question.
+- A check Shadows could not run, as it was closing, went back to the executor as a failure. Fixed: Shadows runs
+  it again after a restart.
+- **Open:** when a background command ends, Claude Code goes on by itself. That work, its words and tokens are in
+  no turn of Shadows: attempt 3 reported and ended without them. The adapter tells such work apart and gives its
+  tokens (`autonomousCycleEnd`), which Shadows does not read yet.
+- A stack check cut off by closing the app left 11 containers, 5 images and 4 volumes in Docker. Removed by hand.

@@ -133,12 +133,13 @@ impl CodeRecord {
             deadline: Instant::now() + LIVE_FOR,
             ran_out: false,
         };
-        self.confirm(project, &layout, worktree, &mut answer, &mut budget)
-            .await?;
+        // First, while there is time: it is what was asked.
         answer.one = self
             .one_symbol(project, &layout, worktree, &answer, &mut budget)
             .await?
             .map(Box::new);
+        self.confirm(project, &layout, worktree, &mut answer, &mut budget)
+            .await?;
         answer.asked = budget.asked;
         if budget.ran_out {
             answer.budget = Some(BUDGET.into());

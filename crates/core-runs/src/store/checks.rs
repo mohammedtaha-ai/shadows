@@ -330,9 +330,12 @@ impl RunsStore {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM run_checks WHERE attempt_id=?
              AND (outcome IS NULL OR outcome<>'passed') AND foreign_leftovers=0
-             AND NOT (check_id='contract' AND outcome='not_run'))",
+             AND NOT (check_id='contract' AND outcome='not_run')
+             AND NOT (outcome='not_run' AND substr(output,1,length(?))=?))",
         )
         .bind(id.as_str())
+        .bind(crate::checks::COULD_NOT)
+        .bind(crate::checks::COULD_NOT)
         .fetch_one(self.storage.reader())
         .await?)
     }

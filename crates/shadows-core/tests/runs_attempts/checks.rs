@@ -393,6 +393,33 @@ async fn a_used_tasks_check_runs_again_only_when_its_files_changed() {
 }
 
 #[tokio::test]
+async fn a_check_shadows_could_not_run_runs_after_a_restart_and_returns_to_nobody() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    prepare_planner(&f).await;
+    sqlx::query(
+        "UPDATE run_checks SET outcome='not_run', finished_at='2026-11-15T00:00:00Z',
+           output='Shadows could not run this check: git status: ' WHERE attempt_id=?",
+    )
+    .bind(id.as_str())
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    f.core.runs().recover().await.unwrap();
+    for _ in 0..600 {
+        let row = f.core.runs().check_results(&id).await.unwrap().remove(0);
+        if row.outcome == Some(CheckOutcome::Passed) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let row = f.core.runs().check_results(&id).await.unwrap().remove(0);
+    assert_eq!(row.outcome, Some(CheckOutcome::Passed));
+    let attempts = f.core.runs().attempts(&f.workflow, 1, 3).await.unwrap();
+    assert_eq!(attempts.len(), 1, "no executor can mend it");
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn checks_of_one_project_run_one_at_a_time() {
     let slow = cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
     let (f, producer, _, _) = candidate(vec![slow.clone()]).await;

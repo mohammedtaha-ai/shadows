@@ -18,6 +18,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 /// How long a check's claim on the project's changes outlives the check: longer than
 /// the project watcher's pause before it reports a batch.
 pub(crate) const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+/// How the output of a check begins that Shadows itself could not run.
+pub(crate) const COULD_NOT: &str = "Shadows could not run this check: ";
 /// The longest a check waits for a question to its executor to begin.
 const QUESTIONS_BEGIN: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -439,7 +441,7 @@ impl Runs {
                 outcome: CheckOutcome::NotRun,
                 exit_code: None,
                 head: None,
-                output: format!("Shadows could not run this check: {error}"),
+                output: format!("{COULD_NOT}{error}"),
                 truncated: false,
                 clean_tree: false,
                 foreign_leftovers: false,
@@ -564,10 +566,16 @@ impl Runs {
         let contract = self.due_contract(attempt).await?;
         let checks = self.inner.store.check_specs(&attempt.id).await?;
         let recorded = self.inner.store.check_results(&attempt.id).await?;
+        // One that Shadows could not run, as when it was closing, is run now: no executor can
+        // mend that.
+        let could_not = |row: &CheckResult| {
+            row.outcome == Some(CheckOutcome::NotRun)
+                && (row.output.as_deref()).is_some_and(|output| output.starts_with(COULD_NOT))
+        };
         let finished = |task: u32, id: &str| {
-            recorded
-                .iter()
-                .any(|row| row.for_task == task && row.id == id && row.finished_at.is_some())
+            recorded.iter().any(|row| {
+                row.for_task == task && row.id == id && row.finished_at.is_some() && !could_not(row)
+            })
         };
         let contract_done = contract.is_none() || finished(attempt.task, CONTRACT_CHECK);
         if contract_done
