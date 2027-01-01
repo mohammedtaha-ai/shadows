@@ -7,37 +7,30 @@ use crate::connection::ConnectionError;
 use crate::events::{CallKind, HarnessEvent, ToolFacts, TurnUsage};
 
 #[derive(Default)]
-pub(crate) struct Counts {
-    pub(crate) input: u64,
-    pub(crate) output: u64,
-    pub(crate) cache_read: u64,
-    pub(crate) cache_write: u64,
-    pub(crate) total: u64,
+struct Counts {
+    input: u64,
+    output: u64,
+    cache_read: u64,
+    cache_write: u64,
+    total: u64,
 }
 
 /// Codex reports each model request and the thread's cumulative total. Rate
 /// limit updates can repeat the same total without a new model request.
 #[derive(Default)]
-pub(crate) struct CodexTally {
-    pub(crate) last_total: Option<u64>,
-    pub(crate) sum: Option<Counts>,
+struct CodexTally {
+    last_total: Option<u64>,
+    sum: Option<Counts>,
 }
 
 impl CodexTally {
-    pub(crate) fn accepts(&self, total: u64) -> bool {
+    fn accepts(&self, total: u64) -> bool {
         self.last_total.is_none_or(|seen| total > seen)
     }
 
-    pub(crate) fn observe(&mut self, total: u64) -> bool {
-        let accepted = self.accepts(total);
-        if accepted {
+    fn add(&mut self, total: u64, last: Counts) {
+        if self.accepts(total) {
             self.last_total = Some(total);
-        }
-        accepted
-    }
-
-    pub(crate) fn add(&mut self, total: u64, last: Counts) {
-        if self.observe(total) {
             let sum = self.sum.get_or_insert_with(Counts::default);
             sum.input = sum.input.saturating_add(last.input);
             sum.output = sum.output.saturating_add(last.output);

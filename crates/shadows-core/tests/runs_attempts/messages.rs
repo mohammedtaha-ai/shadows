@@ -12,10 +12,14 @@ async fn waiting() -> (Fixture, Attempt, Grant, ThreadId) {
 }
 
 async fn committed(f: &Fixture, attempt: &Attempt) {
+    committed_with(f, attempt, vec![]).await;
+}
+
+async fn committed_with(f: &Fixture, attempt: &Attempt, checks: Vec<core_runs::ReportedCheck>) {
     let (project, thread) = (f.project.clone(), attempt.thread_id.clone());
     let scope = TaskScope {
         workflow: f.workflow.as_str().into(),
-        version: 1,
+        version: attempt.version,
         task: 3,
     };
     let (grant, _) = f
@@ -31,7 +35,7 @@ async fn committed(f: &Fixture, attempt: &Attempt) {
     let sha = f.commit(&["backend/app/a.php"], "build");
     f.core
         .runs()
-        .report(&grant, &sha, "Built.".into(), vec![])
+        .report(&grant, &sha, "Built.".into(), checks)
         .await
         .unwrap();
 }
@@ -417,5 +421,65 @@ async fn restart_reads_a_finished_reply_turn() {
             .len(),
         1
     );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_question_that_waited_goes_before_the_check() {
+    let f = fixture_with(false, None).await;
+    let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
+        unreachable!()
+    };
+    // Each run leaves a line where git does not look.
+    let count = "alias.count=!echo ran >> .git/ran && sleep 2";
+    content.contract = Some(
+        serde_json::from_value(serde_json::json!({
+            "files": [{"path": "backend/app/a.php", "action": "create", "purpose": "Count"}],
+            "checks": [{"id": "c1", "run": ["git", "-c", count, "count"], "timeout_secs": 30}],
+        }))
+        .unwrap(),
+    );
+    let plans = f.core.plans();
+    let edit = [PlanOp::TaskUpdate { task: content }];
+    plans
+        .edit_plan_for_test(
+            &command("checked"),
+            &Writer::Person,
+            None,
+            &f.workflow,
+            1,
+            &edit,
+        )
+        .await
+        .unwrap();
+    plans
+        .approve_plan_for_test(&command("approve-checked"), &f.workflow, 2)
+        .await
+        .unwrap();
+    super::checks::prepare_planner(&f).await;
+    f.hold();
+    let attempt = f.start("work", 3).await.unwrap();
+    let grant = planner_grant(&f).await;
+    let runs = f.core.runs();
+    let asked = runs.message_agent(&grant, &f.workflow, 3, "Which tests ran?".into());
+    let message = asked.await.unwrap();
+    assert_eq!(message.state, AgentMessageState::Waiting);
+    let passed = core_runs::ReportedCheck {
+        id: "c1".into(),
+        outcome: core_runs::ReportedOutcome::Passed,
+        note: String::new(),
+    };
+    committed_with(&f, &attempt, vec![passed]).await;
+    f.release();
+    delivered(&f, &message.id).await;
+    for _ in 0..600 {
+        let checks = runs.attempt_checks(&attempt.id).await.unwrap().checks;
+        if checks.iter().any(|check| check.finished_at.is_some()) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let ran = std::fs::read_to_string(f.root.join(".git/ran")).unwrap();
+    assert_eq!(ran.lines().count(), 1, "the question voided the check");
     f.finish().await;
 }

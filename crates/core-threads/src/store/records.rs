@@ -165,6 +165,22 @@ impl crate::Threads {
         .await?)
     }
 
+    /// How many tools the turn ran.
+    pub async fn tool_calls_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        operation: &str,
+    ) -> Result<u32, StorageError> {
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM thread_entry
+             WHERE thread_id=? AND operation_id=? AND kind='ToolCall'",
+        )
+        .bind(thread.as_str())
+        .bind(operation)
+        .fetch_one(conn)
+        .await?)
+    }
+
     /// First completed turn wins the durable session id.
     pub async fn record_harness_session_in(
         conn: &mut SqliteConnection,

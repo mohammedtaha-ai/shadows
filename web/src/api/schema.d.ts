@@ -6345,7 +6345,7 @@ export interface components {
         LayoutPart: {
             folder: string;
             grouping: boolean;
-            /** @description The design elements this part's kind holds. */
+            /** @description The design elements this part's kind holds; absent from task briefs saved before it. */
             holds: components["schemas"]["Held"][];
             id: components["schemas"]["PartId"];
             kind?: string | null;

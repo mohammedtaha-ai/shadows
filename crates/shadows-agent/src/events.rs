@@ -9,7 +9,7 @@ pub use tool::{
     CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, TodoItem, TodoListCard, TodoStatus,
     ToolCallCard, ToolDiff, ToolFacts, ToolLive, ToolLocation,
 };
-pub use usage::{TurnObservation, TurnUsage, UsageCost};
+pub use usage::{Spent, Tokens, TurnObservation, TurnUsage, UsageCost};
 
 use serde_json::Value;
 

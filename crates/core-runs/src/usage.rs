@@ -1,10 +1,9 @@
-//! Usage of an attempt's own executor turn, rolled up over its plan version.
-use std::path::Path;
-
+//! One job: what each attempt's own turns spent, as the harness gave it at their end, rolled up
+//! over its plan version.
 use core_db::Storage;
 use core_grants::Grant;
 use core_plans::WorkflowId;
-use shadows_agent::Spent;
+use shadows_agent::{Spent, Tokens};
 
 use crate::{Attempt, AttemptUsage, PlanUsage, Runs, RunsError, TaskUsage};
 
@@ -16,11 +15,6 @@ impl Runs {
         version: i64,
     ) -> Result<PlanUsage, RunsError> {
         let plan = self.plan(workflow, version).await?;
-        let cwd = match self.folder(&plan.project_id).await {
-            Ok(path) => Some(path),
-            Err(RunsError::NotGit) => None,
-            Err(error) => return Err(error),
-        };
         let mut usage = PlanUsage {
             tasks: Vec::with_capacity(plan.tasks.len()),
             total: Spent::default(),
@@ -31,7 +25,7 @@ impl Runs {
             let task = task.content.number;
             let mut attempts = Vec::new();
             for attempt in self.attempts(workflow, version, task).await? {
-                let read = self.attempt_usage(attempt, cwd.as_deref()).await?;
+                let read = self.attempt_usage(attempt).await?;
                 usage.partial |= read.partial;
                 if let Some(tokens) = read.spent.tokens {
                     *usage.total.tokens.get_or_insert_default() += tokens;
@@ -58,42 +52,36 @@ impl Runs {
         self.plan_usage(workflow, plan.version).await
     }
 
-    async fn attempt_usage(
-        &self,
-        attempt: Attempt,
-        cwd: Option<&Path>,
-    ) -> Result<AttemptUsage, RunsError> {
-        let sampled_at = Storage::now();
-        let mut operations = match &attempt.operation_id {
-            Some(_) => (self.inner.turns.operations(&attempt.thread_id).await)
-                .map_err(|error| RunsError::Unavailable(error.to_string()))?,
-            None => Vec::new(),
-        };
-        // An executor woken after a background command took more than one turn: they count from
-        // the attempt's first to its last.
-        operations.retain(|op| op.created_at >= attempt.started_at);
-        let last = (operations.iter()).position(|op| Some(&op.id) == attempt.operation_id.as_ref());
-        let operation = last.map(|at| operations[at].clone());
-        let first = operation.as_ref().and_then(|last| {
-            (operations.iter())
-                .filter(|op| op.created_at <= last.created_at)
-                .filter_map(|op| op.started_at.clone())
-                .min()
-        });
+    async fn attempt_usage(&self, attempt: Attempt) -> Result<AttemptUsage, RunsError> {
+        // Its Start and each wake after a background command; a question on the thread is none.
+        let turns = (self.inner.turns)
+            .spent(&attempt.thread_id, &format!("run-{}", attempt.id))
+            .await
+            .map_err(|error| RunsError::Unavailable(error.to_string()))?;
         let time = |value: Option<&str>| value.map(Storage::instant).transpose();
-        let started = time(first.as_deref())?;
-        let finished = time(operation.as_ref().and_then(|op| op.finished_at.as_deref()))?;
-        let partial = operation.is_some_and(|op| op.status_kind == "Running");
-        let spent = match (cwd, started) {
-            (Some(cwd), Some(started)) if partial || finished.is_some() => {
-                // A later turn can write to this file once the sampled turn ends.
-                let until = match finished {
-                    Some(finished) => finished,
-                    None => Storage::instant(&sampled_at)?,
-                };
-                self.transcript_usage(&attempt, cwd, started, until).await?
+        let partial = turns.iter().any(|turn| turn.status_kind == "Running");
+        let mut tokens = (!turns.is_empty()).then(Tokens::default);
+        let (mut finished, mut work) = (None, None);
+        for turn in turns.iter().filter(|turn| turn.status_kind != "Running") {
+            // One ended turn without a number makes the whole unknown, not smaller.
+            tokens = tokens.zip(turn.tokens).map(|(mut sum, turn)| {
+                sum += turn;
+                sum
+            });
+            let ended = time(turn.finished_at.as_deref())?;
+            if let Some((from, to)) = time(turn.started_at.as_deref())?.zip(ended) {
+                work = Some(work.unwrap_or(0) + (to - from));
             }
-            _ => Spent::default(),
+            finished = finished.max(ended);
+        }
+        if partial {
+            (finished, work) = (None, None);
+            tokens = tokens.filter(|sum| *sum != Tokens::default());
+        }
+        let calls = turns.iter().map(|turn| turn.tool_calls);
+        let spent = Spent {
+            tokens,
+            tool_calls: (!turns.is_empty()).then(|| calls.fold(0, u32::saturating_add)),
         };
         let checks = self.inner.store.check_results(&attempt.id).await?;
         let mut first_check = None;
@@ -113,23 +101,10 @@ impl Runs {
             number: attempt.number,
             spent,
             partial,
-            work_seconds: seconds(started, finished),
+            work_seconds: seconds(Some(0), work),
             check_wait_seconds: seconds(finished, first_check),
             check_seconds: seconds(first_check, last_check.filter(|_| !unfinished)),
         })
-    }
-
-    async fn transcript_usage(
-        &self,
-        attempt: &Attempt,
-        cwd: &Path,
-        from: i128,
-        to: i128,
-    ) -> Result<Spent, RunsError> {
-        let spent = self
-            .read_transcript(attempt, cwd, move |file| file.spent(from, Some(to)))
-            .await?;
-        Ok(spent.unwrap_or_default())
     }
 }
 

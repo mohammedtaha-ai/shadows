@@ -10,7 +10,8 @@ pub mod policy;
 pub mod profile;
 pub mod transcript;
 pub use account::AccountKey;
-pub use transcript::{Spent, Tokens, ToolCallDetail, Transcript, TranscriptKind};
+pub use events::{Spent, Tokens};
+pub use transcript::{ToolCallDetail, Transcript, TranscriptKind};
 
 /// What a CLI and the commands it runs inherit from the daemon, by name: finding programs, the
 /// person's home and shell, and reaching the network behind a proxy or a private certificate.

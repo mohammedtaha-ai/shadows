@@ -1,4 +1,5 @@
-//! Atomically record one terminal AYLUL invocation's measured counters.
+//! One job: keeping what an ended turn spent, in the write that ends it: on its invocation,
+//! and for AYLUL in Usage's report too.
 use crate::OperationId;
 use core_db::StorageError;
 use core_usage::{Usage, UsageRecord};
@@ -12,6 +13,9 @@ impl super::TurnsStore {
         usage: Option<&TurnUsage>,
         ts: &str,
     ) -> Result<(), StorageError> {
+        if let Some(usage) = usage {
+            core_harness::Harness::record_spent_in(conn, op.as_str(), usage).await?;
+        }
         let Some(thread_id) = core_operations::Operations::started_thread_in(conn, op).await?
         else {
             return Ok(());

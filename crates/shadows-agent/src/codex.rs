@@ -5,8 +5,6 @@ mod prompt;
 mod protocol;
 mod session;
 
-pub(crate) use mapping::{CodexTally, Counts};
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 

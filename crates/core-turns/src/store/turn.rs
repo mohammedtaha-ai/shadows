@@ -296,6 +296,42 @@ impl super::TurnsStore {
     /// Read-only: the recorded answer to this exact command on `thread`, if it
     /// already happened; `CommandConflict` when its id was used with another
     /// request. Asked before any validation: a replay starts nothing.
+    /// The turns of the thread that a command named `name`, or `name-…`, began, in the order
+    /// of their names.
+    pub async fn spent(
+        &self,
+        thread: &ThreadId,
+        name: &str,
+    ) -> Result<Vec<crate::TurnSpent>, StorageError> {
+        let mut conn = self.storage.reader().begin().await?;
+        let outcomes = sqlx::query_scalar::<_, String>(
+            "SELECT outcome_ref FROM command_record
+              WHERE principal_kind = 'User' AND principal_id = 'local'
+                AND command_scope_kind = ?1 AND command_scope_key = ?2
+                AND (command_id = ?3 OR (command_id > ?3 || '-' AND command_id < ?3 || '.'))
+                AND outcome_ref IS NOT NULL
+              ORDER BY command_id",
+        )
+        .bind(SCOPE)
+        .bind(thread.as_str())
+        .bind(name)
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut turns = Vec::with_capacity(outcomes.len());
+        for outcome in &outcomes {
+            let id = recorded(outcome)?.operation_id;
+            let op = Operations::get_operation_in(&mut conn, &id).await?;
+            turns.push(crate::TurnSpent {
+                status_kind: op.status_kind,
+                started_at: op.started_at,
+                finished_at: op.finished_at,
+                tokens: Harness::spent_in(&mut conn, id.as_str()).await?,
+                tool_calls: Threads::tool_calls_in(&mut conn, thread, id.as_str()).await?,
+            });
+        }
+        Ok(turns)
+    }
+
     pub async fn replayed_turn(
         &self,
         ctx: &CommandContext,

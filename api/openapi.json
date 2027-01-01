@@ -8701,7 +8701,7 @@
             "type": "boolean"
           },
           "holds": {
-            "description": "The design elements this part's kind holds.",
+            "description": "The design elements this part's kind holds; absent from task briefs saved before it.",
             "items": {
               "$ref": "#/components/schemas/Held"
             },

@@ -350,6 +350,7 @@ functions:
       signature: "(&self) -> broadcast::Receiver<(ThreadId, OperationId, HarnessEvent)>"
       # Events takes this receiver before reading the journal; Turns retains the sender.
     operations: "(&self, thread) -> Result<Vec<Operation>, TurnsError>; Operations rows enriched with invocation reads"
+    spent: "(&self, thread, name) -> Result<Vec<TurnSpent>, TurnsError>; times, tokens and tool count of the thread's turns whose command id is name or starts with name-"
     stop_running:
       signature: "(&self, thread: &ThreadId) -> Result<StopOutcome, StorageError>"
       # Reads Operations::pending_or_running_in, including

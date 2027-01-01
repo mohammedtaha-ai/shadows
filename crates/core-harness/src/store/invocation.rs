@@ -20,6 +20,21 @@ impl Harness {
     ) -> Result<(), StorageError> {
         HarnessStore::observe_invocation_in(conn, operation, seen).await
     }
+    /// Keeps what the harness says the turn spent.
+    pub async fn record_spent_in(
+        conn: &mut SqliteConnection,
+        operation: &str,
+        usage: &shadows_agent::events::TurnUsage,
+    ) -> Result<(), StorageError> {
+        HarnessStore::record_spent_in(conn, operation, usage).await
+    }
+    /// What the turn spent; `None` before it ends or when the harness gave no number.
+    pub async fn spent_in(
+        conn: &mut SqliteConnection,
+        operation: &str,
+    ) -> Result<Option<shadows_agent::Tokens>, StorageError> {
+        HarnessStore::spent_in(conn, operation).await
+    }
     pub async fn invocation_in(
         conn: &mut SqliteConnection,
         op: &str,

@@ -67,7 +67,7 @@ pub use core_harness::BegunBy;
 pub use handles::LiveHandles;
 pub use model::{
     Asked, InvocationView, Notice, OpenQuestion, Operation, OperationId, QuestionId,
-    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SentNow,
+    QuestionOption, Queued, QueuedMessage, QueuedMessageId, SentNow, TurnSpent,
 };
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
 pub use store::{NewQueued, QueueAnswer};
@@ -510,6 +510,11 @@ impl Turns {
 impl Turns {
     pub async fn operations(&self, thread: &ThreadId) -> Result<Vec<Operation>, TurnsError> {
         Ok(self.store.list_operations_for_thread(thread).await?)
+    }
+
+    /// What each turn of the thread took that a command named `name`, or `name-…`, began.
+    pub async fn spent(&self, thread: &ThreadId, name: &str) -> Result<Vec<TurnSpent>, TurnsError> {
+        Ok(self.store.spent(thread, name).await?)
     }
 }
 

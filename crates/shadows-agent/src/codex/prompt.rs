@@ -373,16 +373,15 @@ impl Connection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     #[tokio::test]
-    async fn two_turns_with_a_repeat_at_their_edge_agree() {
-        live_and_transcript_agree(&[&[19, 19], &[19, 38]], &[1, 1]).await;
+    async fn a_repeat_at_the_edge_of_two_turns_is_counted_once() {
+        counts_each_request_once(&[&[19, 19], &[19, 38]], &[1, 1]).await;
     }
 
     #[tokio::test]
-    async fn the_live_mapping_and_the_reader_agree() {
-        live_and_transcript_agree(&[&[19, 19, 38]], &[2]).await;
+    async fn a_repeat_inside_a_turn_is_counted_once() {
+        counts_each_request_once(&[&[19, 19, 38]], &[2]).await;
     }
 
     #[tokio::test]
@@ -409,34 +408,13 @@ mod tests {
         }
     }
 
-    async fn live_and_transcript_agree(totals: &[&[u64]], counts: &[u64]) {
-        const EPOCH: i128 = 1_767_225_600_000_000_000;
-        const SECOND: i128 = 1_000_000_000;
-        let home =
-            std::env::temp_dir().join(format!("shadows-codex-tally-{}", uuid::Uuid::new_v4()));
-        let folder = home.join("sessions/2026/01/01");
-        fs::create_dir_all(&folder).unwrap();
-        let mut lines = Vec::new();
+    async fn counts_each_request_once(totals: &[&[u64]], counts: &[u64]) {
         let prompts = Prompts::new(|_| {});
-        let mut live = Vec::new();
-        for (index, totals) in totals.iter().enumerate() {
+        for (index, (totals, requests)) in totals.iter().zip(counts).enumerate() {
             let (lease, end) = prompts.begin("session", "model").unwrap();
             let turn = format!("turn-{index}");
             prompts.bind(turn.clone());
-            for (offset, total) in totals.iter().enumerate() {
-                let second = index * 10 + offset + 1;
-                lines.push(
-                    json!({
-                        "timestamp": format!("2026-01-01T00:00:{second:02}Z"), "type":"event_msg",
-                        "payload":{"type":"token_count","rate_limits":second,"info":{
-                            "total_token_usage":{"total_tokens":total},
-                            "last_token_usage":{
-                                "input_tokens":15,"output_tokens":4,"cached_input_tokens":9
-                            }
-                        }}
-                    })
-                    .to_string(),
-                );
+            for total in *totals {
                 prompts.notification(
                     "thread/tokenUsage/updated",
                     json!({
@@ -454,34 +432,12 @@ mod tests {
                     "threadId":"session", "turn":{"id":turn,"status":"completed"}
                 }),
             );
-            live.push(end.await.unwrap().unwrap().usage.unwrap());
+            let native = end.await.unwrap().unwrap().usage.unwrap();
             drop(lease);
-        }
-        fs::write(folder.join("rollout-session.jsonl"), lines.join("\n")).unwrap();
-        let file = crate::Transcript::codex(&home, "session").unwrap();
-        let comparisons: Vec<_> = live
-            .into_iter()
-            .zip(counts)
-            .enumerate()
-            .map(|(index, (native, requests))| {
-                let from = EPOCH + index as i128 * 10 * SECOND;
-                (
-                    native,
-                    requests,
-                    file.spent(from, Some(from + 10 * SECOND)).tokens,
-                )
-            })
-            .collect();
-        fs::remove_dir_all(&home).unwrap();
-        for (native, requests, read) in comparisons {
-            let read = read.unwrap();
             assert_eq!(native.input_tokens, 15 * requests);
             assert_eq!(native.output_tokens, 4 * requests);
+            assert_eq!(native.cached_read_tokens, 9 * requests);
             assert_eq!(native.total_tokens, 19 * requests);
-            assert_eq!(native.input_tokens, read.input + read.cache_read);
-            assert_eq!(native.output_tokens, read.output);
-            assert_eq!(native.cached_read_tokens, read.cache_read);
-            assert_eq!(native.cached_write_tokens, read.cache_write);
         }
     }
 }

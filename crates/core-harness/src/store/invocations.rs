@@ -102,6 +102,51 @@ impl HarnessStore {
         Ok(row.map(|(kind, account, by)| (kind, account, BegunBy::from_recorded(by.as_deref()))))
     }
 
+    pub(crate) async fn record_spent_in(
+        conn: &mut SqliteConnection,
+        operation: &str,
+        usage: &shadows_agent::events::TurnUsage,
+    ) -> Result<(), StorageError> {
+        let count = |n: u64| i64::try_from(n).unwrap_or(i64::MAX);
+        // Codex counts what came from the cache in its input; Claude does not.
+        sqlx::query(
+            "UPDATE agent_invocation SET
+                input_tokens = CASE harness_kind WHEN 'codex' THEN MAX(?1 - ?3, 0) ELSE ?1 END,
+                output_tokens = ?2, cache_read_tokens = ?3, cache_write_tokens = ?4
+              WHERE operation_id = ?5",
+        )
+        .bind(count(usage.input_tokens))
+        .bind(count(usage.output_tokens))
+        .bind(count(usage.cached_read_tokens))
+        .bind(count(usage.cached_write_tokens))
+        .bind(operation)
+        .execute(conn)
+        .await?;
+        Ok(())
+    }
+
+    pub(crate) async fn spent_in(
+        conn: &mut SqliteConnection,
+        operation: &str,
+    ) -> Result<Option<shadows_agent::Tokens>, StorageError> {
+        let row: Option<(i64, i64, i64, i64)> = sqlx::query_as(
+            "SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
+               FROM agent_invocation WHERE operation_id = ? AND output_tokens IS NOT NULL",
+        )
+        .bind(operation)
+        .fetch_optional(conn)
+        .await?;
+        let count = |n: i64| u64::try_from(n).unwrap_or_default();
+        Ok(row.map(
+            |(input, output, cache_read, cache_write)| shadows_agent::Tokens {
+                input: count(input),
+                output: count(output),
+                cache_read: count(cache_read),
+                cache_write: count(cache_write),
+            },
+        ))
+    }
+
     pub(crate) async fn observe_invocation_in(
         conn: &mut SqliteConnection,
         operation: &str,

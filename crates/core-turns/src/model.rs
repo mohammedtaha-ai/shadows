@@ -144,6 +144,16 @@ pub struct Operation {
 
 pub use core_harness::InvocationView;
 
+/// What one turn took: its times, its tokens as the harness gave them at its end, its tools.
+#[derive(Debug, Clone)]
+pub struct TurnSpent {
+    pub status_kind: String,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+    pub tokens: Option<shadows_agent::Tokens>,
+    pub tool_calls: u32,
+}
+
 pub(crate) type ActivityState = std::sync::Arc<
     std::sync::Mutex<(
         Vec<shadows_agent::events::ToolLive>,
