@@ -1,5 +1,6 @@
 // One job: the tasks of every open plan in one list, each with how far it is.
 import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -69,7 +70,7 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
         const { label, Icon, className } = look(rowOf(task.number))
         const content = <>
           <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
-          <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">T{task.number}</span>
+          <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">{taskLabel(task.number)}</span>
           <span dir="auto" className="min-w-0 flex-1 truncate text-lead text-sm">{task.title}</span>
           <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
         </>

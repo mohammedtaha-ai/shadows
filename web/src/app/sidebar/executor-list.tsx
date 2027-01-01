@@ -1,5 +1,6 @@
 // One job: the project's executor runs beside its conversations, the running ones first.
 import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -26,7 +27,7 @@ export function ExecutorList({ projectId }: { projectId: string }) {
               params={{ projectId, workflowId: run.workflow_id, version: String(run.version), task: String(run.task) }} className={navLink}>
               {run.state === 'running' ? <LoaderCircle aria-label={tr('shell.running')} className="size-4 shrink-0 text-accent-line motion-safe:animate-spin" />
                 : <SquareTerminal aria-hidden className={cn('size-4 shrink-0', run.state === 'failed' && 'text-destructive-foreground')} />}
-              <span dir="auto" className="min-w-0 flex-1 truncate text-lead">T{run.task} · {run.task_title ?? run.plan_title ?? tr('shell.task')}</span>
+              <span dir="auto" className="min-w-0 flex-1 truncate text-lead">{taskLabel(run.task)} · {run.task_title ?? run.plan_title ?? tr('shell.task')}</span>
             </Link>
           </li>
         ))}

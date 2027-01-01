@@ -1,5 +1,6 @@
 // One job: a waiting item and an executor run, each as a row that opens where it is dealt with.
 import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
@@ -59,7 +60,7 @@ function workSaid(item: WaitingWork): { title: string; about: string } {
     case 'structure': return { title: item.title, about: tr('home.aStructureIsProposedItsCardIn') }
     case 'plan': return { title: item.title, about: tr('home.versionOfThePlanIsReadyFor', { version: item.version }) }
     case 'merge': return { title: item.title, about: item.note ?? tr('home.everyTaskIsDoneOnReadIt', { branch: item.branch, base: item.base }) }
-    case 'task': return { title: `T${item.task} · ${item.title}`, about: tr('home.itStartsAgainWhenYouSaySo', { STATES: STATES[item.state].label }) }
+    case 'task': return { title: `${taskLabel(item.task)} · ${item.title}`, about: tr('home.itStartsAgainWhenYouSaySo', { STATES: STATES[item.state].label }) }
   }
 }
 
@@ -106,7 +107,7 @@ export function ExecutionRow({ of: { project, item }, named }: { of: InProject<P
         params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>
         <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-lead text-sm font-medium">T{item.task} · {item.task_title ?? tr('home.task')}</span>
+          <span dir="auto" className="block truncate text-lead text-sm font-medium">{taskLabel(item.task)} · {item.task_title ?? tr('home.task')}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? tr('home.plan')}</bdi> · {plainModel(item.model)}
           </span>

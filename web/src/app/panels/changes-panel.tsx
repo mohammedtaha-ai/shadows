@@ -1,5 +1,6 @@
 // One job: what changed in the project's files: this conversation's own edits, then each executor's.
 import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, GitCommitHorizontal } from 'lucide-react'
 import { attemptDiffQuery, projectExecutionsQuery, type ProjectExecution } from '@/api/runs'
@@ -18,7 +19,7 @@ export function ChangesPanel({ context: { projectId, project, threadId }, state:
         <button type="button" aria-label={tr('panels.backToChanges')} onClick={() => onState(undefined)} className="grid size-7 place-items-center rounded-md hover:bg-muted">
           <ArrowLeft className="size-4" aria-hidden />
         </button>
-        <h2 className="min-w-0 truncate text-sm font-medium">T{opened.task} · <bdi>{opened.task_title ?? opened.plan_title}</bdi></h2>
+        <h2 className="min-w-0 truncate text-sm font-medium">{taskLabel(opened.task)} · <bdi>{opened.task_title ?? opened.plan_title}</bdi></h2>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto"><DiffTab attempt={opened} /></div>
     </section>
@@ -39,7 +40,7 @@ export function ChangesPanel({ context: { projectId, project, threadId }, state:
             className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-2 text-start hover:bg-muted">
             <GitCommitHorizontal aria-hidden className="size-4 shrink-0 text-success" />
             <span className="min-w-0 flex-1">
-              <bdi className="block truncate text-sm">T{row.task} · {row.task_title ?? tr('panels.task')}</bdi>
+              <bdi className="block truncate text-sm">{taskLabel(row.task)} · {row.task_title ?? tr('panels.task')}</bdi>
               <span className="block truncate text-xs text-muted-foreground"><bdi>{row.plan_title ?? tr('panels.plan')}</bdi> · v{row.version}</span>
             </span>
             <Totals attemptId={row.id} />

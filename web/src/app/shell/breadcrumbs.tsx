@@ -1,5 +1,6 @@
 // One job: where the open page is, as a path a person can climb.
 import { tr } from '@/i18n'
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
@@ -39,7 +40,7 @@ function useCrumbs(): Crumb[] {
     crumbs.push({ key: 'plan', label: tr('shell.plan') }, { key: 'workflow', label: plan.data?.title ?? '…',
       link: content => <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}>{content}</Link> })
     const task = pathname.match(/\/tasks\/(\d+)$/)?.[1]
-    if (task !== undefined) crumbs.push({ key: 'task', label: `T${task}` })
+    if (task !== undefined) crumbs.push({ key: 'task', label: taskLabel(Number(task)) })
     return crumbs
   }
   const found = pageAt(pathname, (search as { view?: string }).view)

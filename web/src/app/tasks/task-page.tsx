@@ -18,8 +18,8 @@ import { TaskHeader } from './task-header'
 import { useTaskRun } from './use-task-run'
 
 const route = getRouteApi('/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task')
-const TABS = [tr('tasks.details'), tr('tasks.run'), tr('tasks.diff'), tr('tasks.report')] as const
-type Tab = (typeof TABS)[number]
+const TABS = [['details', tr('tasks.details')], ['run', tr('tasks.run')], ['diff', tr('tasks.diff')], ['report', tr('tasks.report')]] as const
+type Tab = (typeof TABS)[number][0]
 
 /** The route's component: one task of one plan version, to run and to read. */
 export function TaskPage() {
@@ -35,7 +35,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   const { run, attempts, start, stop, done, executor } = useTaskRun(workflowId, version, taskNumber)
   // A link to one attempt's report (`#attempt-<id>`) opens the Report tab.
   const hash = useLocation({ select: (l) => l.hash })
-  const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? tr('tasks.report') : tr('tasks.details'))
+  const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? 'report' : 'details')
 
   const [selected, setSelected] = useState<string | null>(null)
   const failure = run.error ?? plan.error
@@ -64,25 +64,25 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
       <SplitPanel projectId={projectId} plan={plan.data} task={planTask} run={run.data} />
-      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab(tr('tasks.run')) }} />
+      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('run') }} />
       <div className="border-b border-border"><div role="tablist" className="mx-auto w-full max-w-5xl px-4 sm:px-8 flex gap-1">
-        {TABS.map((name) => (
-          <button key={name} type="button" role="tab" aria-selected={tab === name}
-            onClick={() => { setSelected(null); setTab(name) }}
-            className={`border-b-2 px-3 py-2 text-sm outline-none focus-visible:bg-muted ${tab === name ? 'border-accent-line font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+        {TABS.map(([id, name]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id}
+            onClick={() => { setSelected(null); setTab(id) }}
+            className={`border-b-2 px-3 py-2 text-sm outline-none focus-visible:bg-muted ${tab === id ? 'border-accent-line font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             {name}
           </button>
         ))}
       </div></div>
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
-        {tab === 'Details' && <DetailsTab task={planTask} projectId={projectId} delivery={plan.data.delivery} executor={<ExecutorSettings saved={run.data.executor}
+        {tab === 'details' && <DetailsTab task={planTask} projectId={projectId} delivery={plan.data.delivery} executor={<ExecutorSettings saved={run.data.executor}
           pending={executor.isPending} error={executor.error} save={executor.mutateAsync} />} />}
-        {tab === 'Run' && <>
+        {tab === 'run' && <>
           {active && <AttemptFiles key={'files-' + active.id} attempt={active} attempts={all} select={setSelected} />}
           <RunTab key={'thread-' + active?.id} attempt={active} projectId={projectId} />
         </>}
-        {tab === 'Diff' && <DiffTab attempt={run.data.latest} />}
-        {tab === 'Report' && <ReportTab attempts={attempts.data ?? []} workflowId={workflowId}
+        {tab === 'diff' && <DiffTab attempt={run.data.latest} />}
+        {tab === 'report' && <ReportTab attempts={attempts.data ?? []} workflowId={workflowId}
           version={version} task={taskNumber} />}
       </div>
     </div>
