@@ -61,31 +61,19 @@ pub(crate) fn skills(home: &Path) -> Vec<Skill> {
     found
 }
 
-/// The `description` of a skill's front matter, folded lines joined.
+/// The `description` in a skill's front matter, or nothing.
 fn description(text: &str) -> String {
-    let mut lines = text.lines();
-    if lines.next().map(str::trim) != Some("---") {
-        return String::new();
+    #[derive(serde::Deserialize)]
+    struct Head {
+        description: Option<String>,
     }
-    let mut about: Option<String> = None;
-    for line in lines.take_while(|line| line.trim() != "---") {
-        match (&mut about, line.strip_prefix("description:")) {
-            (None, Some(rest)) => {
-                let rest = rest.trim().trim_matches(['"', '\'']);
-                let folded = matches!(rest, ">" | ">-" | "|" | "|-");
-                about = Some(if folded { String::new() } else { rest.into() });
-            }
-            (Some(held), None) if line.starts_with([' ', '\t']) => {
-                if !held.is_empty() {
-                    held.push(' ');
-                }
-                held.push_str(line.trim());
-            }
-            (Some(_), _) => break,
-            _ => {}
-        }
-    }
-    about.unwrap_or_default()
+    let text = text.replace("\r\n", "\n");
+    let head = text
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---"))
+        .and_then(|(head, _)| serde_saphyr::from_str::<Head>(head).ok());
+    let about = head.and_then(|head| head.description).unwrap_or_default();
+    about.trim().to_owned()
 }
 
 #[cfg(test)]
@@ -99,8 +87,8 @@ mod tests {
             "One two"
         );
         assert_eq!(
-            description("---\ndescription: \"Plain\"\n---\nBody"),
-            "Plain"
+            description("---\r\ndescription: \"Say \\\"hi\\\" # twice\"  # a note\r\n---\r\nBody"),
+            "Say \"hi\" # twice"
         );
         assert_eq!(description("# No front matter"), "");
     }

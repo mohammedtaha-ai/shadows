@@ -97,31 +97,11 @@ impl Homes {
             file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
-            Self::rename_over(&temp, path)
+            shadows_process::rename_over(&temp, path)
         })();
         if result.is_err() {
             let _ = std::fs::remove_file(&temp);
         }
         result
-    }
-
-    /// On Windows another process (an antivirus scan of the file just written, an
-    /// indexer) may hold either file without sharing delete access, and the rename is
-    /// then denied until it lets go; such holds were measured at up to about a second
-    /// under load, so the rename is retried for up to five.
-    fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        loop {
-            match std::fs::rename(from, to) {
-                Err(e)
-                    if cfg!(windows)
-                        && matches!(e.raw_os_error(), Some(5 | 32))
-                        && std::time::Instant::now() < deadline =>
-                {
-                    std::thread::sleep(std::time::Duration::from_millis(25));
-                }
-                result => return result,
-            }
-        }
     }
 }

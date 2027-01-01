@@ -34,7 +34,7 @@ tempfile = { workspace = true }
 tokio = { workspace = true }
 utoipa = { workspace = true }
 uuid = { workspace = true }
-yaml-rust2 = { workspace = true }
+serde-saphyr = { workspace = true }
 
 [dev-dependencies]
 axum = { workspace = true }

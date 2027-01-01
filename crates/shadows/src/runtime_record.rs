@@ -32,7 +32,7 @@ pub(crate) fn write<T: Serialize>(path: &Path, descriptor: &T) -> anyhow::Result
     // following its symlink. Protect the empty file before writing capability bytes.
     let temporary = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     let result = write_private(&temporary, descriptor).and_then(|()| {
-        std::fs::rename(&temporary, path)?;
+        shadows_process::rename_over(&temporary, path)?;
         Ok(())
     });
     if result.is_err() {

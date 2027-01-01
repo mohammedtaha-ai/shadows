@@ -220,13 +220,11 @@ fn components(
                 return None;
             }
             let body = String::from_utf8(read(&dir.join("SKILL.md"))?).ok()?;
-            let normalized = body.replace("\r\n", "\n");
-            let front = normalized.strip_prefix("---\n")?.split_once("\n---")?.0;
-            let docs = yaml_rust2::YamlLoader::load_from_str(front).ok()?;
-            if docs.first()?["name"].as_str() != Some(name) {
+            let front = crate::files::front_matter(&body)?;
+            if front.name.as_deref() != Some(name) {
                 return None;
             }
-            if let Some(text) = docs.first()?["description"].as_str() {
+            if let Some(text) = front.description {
                 descriptions.insert(
                     hash(&(&item.key, NativeKind::Skill, name)),
                     text.chars()

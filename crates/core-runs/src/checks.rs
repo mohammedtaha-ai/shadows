@@ -865,29 +865,7 @@ impl Runs {
             return result;
         };
         let env = std::env::vars()
-            .filter(|(name, _)| {
-                let key = name.to_ascii_uppercase();
-                !["KEY", "TOKEN", "SECRET", "PASSWORD"]
-                    .iter()
-                    .any(|s| key.contains(s))
-                    && (["PATH", "HOME"].contains(&key.as_str())
-                        // Docker uses ProgramFiles to discover its system CLI plugins.
-                        || (cfg!(windows) && key == "PROGRAMFILES")
-                        || [
-                            "GO",
-                            "CARGO_",
-                            "RUSTUP_",
-                            "JAVA_",
-                            "NODE_",
-                            "NPM_",
-                            "PYTHON",
-                            "VIRTUAL_ENV",
-                            "COMPOSER_",
-                            "PHP",
-                        ]
-                        .iter()
-                        .any(|s| key.starts_with(s)))
-            })
+            .filter(|(name, _)| inherited(name))
             .chain(values.for_commands())
             .collect();
         let mut handle = match shadows_process::spawn(shadows_process::ProcessSpec {
@@ -1089,6 +1067,35 @@ impl Runs {
     }
 }
 
+/// Whether a check inherits this variable from the daemon: what finds its tools and the network,
+/// and nothing that looks like a credential.
+fn inherited(name: &str) -> bool {
+    let key = name.to_ascii_uppercase();
+    !["KEY", "TOKEN", "SECRET", "PASSWORD"]
+        .iter()
+        .any(|s| key.contains(s))
+        && (["PATH", "HOME"].contains(&key.as_str())
+            // Docker uses ProgramFiles to discover its system CLI plugins.
+            || (cfg!(windows) && key == "PROGRAMFILES")
+            || shadows_process::NETWORK_ENV
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(&key))
+            || [
+                "GO",
+                "CARGO_",
+                "RUSTUP_",
+                "JAVA_",
+                "NODE_",
+                "NPM_",
+                "PYTHON",
+                "VIRTUAL_ENV",
+                "COMPOSER_",
+                "PHP",
+            ]
+            .iter()
+            .any(|s| key.starts_with(s)))
+}
+
 async fn read_check_output<T: AsyncRead + Unpin>(
     mut stream: T,
     send: tokio::sync::mpsc::Sender<Vec<u8>>,
@@ -1110,7 +1117,17 @@ async fn read_check_output<T: AsyncRead + Unpin>(
 
 #[cfg(test)]
 mod tests {
-    use super::Runs;
+    use super::{Runs, inherited};
+
+    #[test]
+    fn a_check_reaches_the_network_as_the_projects_commands_do_and_gets_no_key() {
+        for name in ["https_proxy", "HTTPS_PROXY", "SSL_CERT_FILE", "Path"] {
+            assert!(inherited(name), "{name}");
+        }
+        for name in ["NPM_TOKEN", "ANTHROPIC_API_KEY", "SHADOWS_HOME"] {
+            assert!(!inherited(name), "{name}");
+        }
+    }
 
     const START: &str = "2026-11-25T12:00:00.5Z";
     const END: &str = "2026-11-25T12:00:02.5Z";

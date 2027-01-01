@@ -2,9 +2,11 @@ mod find;
 mod launch;
 mod leftover;
 mod persistent;
+mod rename;
 mod terminal;
 pub use find::find_command;
 pub use persistent::{ProcessIdentity, inspect_process, spawn_persistent, spawn_persistent_logged};
+pub use rename::rename_over;
 pub use terminal::{Terminal, TerminalOutput, open_terminal};
 
 /// The variables that say how this machine reaches the network: a proxy, or a certificate the

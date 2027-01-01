@@ -360,8 +360,7 @@ cost more to keep than they return; `mx` failed for that reason
 (`docs/core/vision.md` §1.4). The service is the one entry an agent uses.
 
 **`crates/shadows-core/tests/contracts.rs` keeps them true.** It parses each file
-with **`yaml-rust2`**, the maintained successor of the archived `serde_yaml`
-line, and the sources with `syn`. It fails when:
+with **`serde-saphyr`**, the YAML library of the workspace, and the sources with `syn`. It fails when:
 
 1. a contract is not valid YAML;
 2. its `source` does not exist;

@@ -40,7 +40,7 @@ pub(crate) fn write(root: &Path, content: &EnvironmentContent) -> std::io::Resul
     body.push('\n');
     let mut file = tempfile::NamedTempFile::new_in(folder)?;
     std::io::Write::write_all(&mut file, body.as_bytes())?;
-    file.persist(&path).map_err(|error| error.error)?;
+    shadows_process::rename_over(&file.into_temp_path(), &path)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

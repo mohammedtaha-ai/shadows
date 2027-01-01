@@ -103,7 +103,7 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Failure> {
         file.write_all(&serde_json::to_vec(value).map_err(|_| "core_config_invalid")?)
             .map_err(|_| "core_config_unavailable")?;
         file.sync_all().map_err(|_| "core_config_unavailable")?;
-        fs::rename(&temporary, path).map_err(|_| "core_config_unavailable")
+        shadows_process::rename_over(&temporary, path).map_err(|_| "core_config_unavailable")
     })();
     if result.is_err() {
         let _ = fs::remove_file(temporary);

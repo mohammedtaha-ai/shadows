@@ -75,6 +75,20 @@ fn name_valid(name: &str) -> bool {
         && b.iter()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
+/// What the head of a `SKILL.md` says of it.
+#[derive(serde::Deserialize)]
+pub(super) struct FrontMatter {
+    pub(super) name: Option<String>,
+    pub(super) description: Option<String>,
+}
+
+/// The head of a `SKILL.md`; `None` when it has none or it is not YAML.
+pub(super) fn front_matter(text: &str) -> Option<FrontMatter> {
+    let text = text.replace("\r\n", "\n");
+    let (front, _) = text.strip_prefix("---\n")?.split_once("\n---")?;
+    serde_saphyr::from_str(front).ok()
+}
+
 fn metadata(root: &Path, kind: ExtensionKind, id: &str) -> Result<Item, ExtensionsError> {
     let (name, description) = match kind {
         ExtensionKind::Plugin => {
@@ -92,14 +106,10 @@ fn metadata(root: &Path, kind: ExtensionKind, id: &str) -> Result<Item, Extensio
         }
         ExtensionKind::Skill => {
             let text = std::fs::read_to_string(root.join("SKILL.md")).map_err(|_| invalid())?;
-            let text = text.replace("\r\n", "\n");
-            let rest = text.strip_prefix("---\n").ok_or_else(invalid)?;
-            let (front, _) = rest.split_once("\n---").ok_or_else(invalid)?;
-            let docs = yaml_rust2::YamlLoader::load_from_str(front).map_err(|_| invalid())?;
-            let doc = docs.first().ok_or_else(invalid)?;
+            let front = front_matter(&text).ok_or_else(invalid)?;
             (
-                doc["name"].as_str().ok_or_else(invalid)?.to_owned(),
-                doc["description"].as_str().ok_or_else(invalid)?.to_owned(),
+                front.name.ok_or_else(invalid)?,
+                front.description.ok_or_else(invalid)?,
             )
         }
         ExtensionKind::Mcp => return Err(invalid()),

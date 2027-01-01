@@ -9,7 +9,9 @@ impl WritePaths {
     pub fn new(patterns: &[String]) -> Result<Self, String> {
         let mut set = GlobSetBuilder::new();
         for pattern in patterns {
-            let glob = GlobBuilder::new(&pattern.replace('\\', "/"))
+            // `./src/**` names what `src/**` does; the files matched never start with `./`.
+            let spelled = pattern.replace('\\', "/");
+            let glob = GlobBuilder::new(spelled.trim_start_matches("./"))
                 .literal_separator(true)
                 .build()
                 .map_err(|error| format!("{pattern}: {error}"))?;
@@ -20,5 +22,17 @@ impl WritePaths {
 
     pub fn admits(&self, path: &str) -> bool {
         self.0.is_match(path.replace('\\', "/"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pattern_from_the_project_folder_admits_its_own_files() {
+        let paths = WritePaths::new(&["./src/**".into()]).unwrap();
+        assert!(paths.admits("src/main.rs"));
+        assert!(!paths.admits("docs/main.rs"));
     }
 }

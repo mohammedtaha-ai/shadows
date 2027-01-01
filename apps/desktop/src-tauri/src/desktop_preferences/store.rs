@@ -135,7 +135,7 @@ impl Store {
                 .map_err(|_| SAVE)?;
             file.sync_all().map_err(|_| SAVE)?;
             drop(file);
-            std::fs::rename(&temporary, &self.path).map_err(|_| SAVE)
+            shadows_process::rename_over(&temporary, &self.path).map_err(|_| SAVE)
         })();
         if result.is_err() {
             let _ = std::fs::remove_file(&temporary);
