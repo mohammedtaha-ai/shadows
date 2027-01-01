@@ -18,5 +18,18 @@ export async function assembleDesktop(web,companion,output) {
   await cp(companion,path.join(staged,'companion'),{recursive:true});
   // Both paths are resolved generated directories under the caller's explicit output parent.
   await rm(target,{recursive:true,force:true});
-  await rename(staged,target);
+  await replace(staged,target);
+}
+// On Windows an antivirus or an indexer may hold the files just written for a moment, and the
+// rename is denied until it lets go.
+async function replace(from,to) {
+  const until=Date.now()+10_000;
+  for(;;) {
+    try {
+      return await rename(from,to);
+    } catch(error) {
+      if(!['EPERM','EACCES','EBUSY'].includes(error.code) || Date.now()>until)throw error;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+  }
 }
