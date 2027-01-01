@@ -33,15 +33,14 @@ fn serve_prints_one_local_address_and_does_not_open_a_browser() {
 
     let stdout = child.stdout.take().unwrap();
     let mut lines = BufReader::new(stdout).lines();
-    let first = lines.next().expect("expected a line").unwrap();
-
-    assert!(
-        first.starts_with("shadows serve listening on http://127.0.0.1:"),
-        "unexpected first line: {first}"
-    );
-    let addr = first
-        .trim_start_matches("shadows serve listening on http://")
-        .to_string();
+    // What it found on this machine, such as Codex, is printed before.
+    let addr = (lines.by_ref().map_while(Result::ok))
+        .find_map(|line| {
+            line.strip_prefix("shadows serve listening on http://")
+                .map(str::to_string)
+        })
+        .expect("the daemon says where it listens");
+    assert!(addr.starts_with("127.0.0.1:"), "{addr}");
 
     // What it serves is an API, not a page, and with no
     // `--allow-origin` it admits Vite's dev server under both of its names.
@@ -126,19 +125,16 @@ fn a_harness_that_never_answers_its_version_does_not_hold_startup() {
     let stdout = child.stdout.take().unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let first = BufReader::new(stdout).lines().next();
-        let _ = tx.send(first);
+        let listening = (BufReader::new(stdout).lines().map_while(Result::ok))
+            .find(|line| line.starts_with("shadows serve listening on "));
+        let _ = tx.send(listening);
     });
-    let first = rx.recv_timeout(std::time::Duration::from_secs(30));
+    let listening = rx.recv_timeout(std::time::Duration::from_secs(30));
     child.kill().unwrap();
     child.wait().unwrap();
 
-    let first = first
+    let listening = listening
         .expect("the daemon never bound: startup waited on `--version`")
-        .expect("expected a line")
-        .unwrap();
-    assert!(
-        first.starts_with("shadows serve listening on http://127.0.0.1:"),
-        "{first}"
-    );
+        .expect("the daemon says where it listens");
+    assert!(listening.contains("http://127.0.0.1:"), "{listening}");
 }

@@ -48,11 +48,13 @@ pub fn serve(db: &Path, node: &str) -> Served {
         .spawn()
         .expect("the daemon starts");
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
-    let first = lines.next().expect("a line").unwrap();
-    let base = first
-        .strip_prefix("shadows serve listening on ")
-        .unwrap_or_else(|| panic!("unexpected first line: {first}"))
-        .to_string();
+    // What it found on this machine, such as Codex, is printed before.
+    let base = (lines.by_ref().map_while(Result::ok))
+        .find_map(|line| {
+            line.strip_prefix("shadows serve listening on ")
+                .map(str::to_string)
+        })
+        .expect("the daemon says where it listens");
     Served {
         child,
         base,
