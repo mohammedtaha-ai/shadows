@@ -122,14 +122,14 @@ impl ProcessHandle {
     /// killed once it has exited — `waiting_for_the_leader_reaps_any_remaining_grandchild`
     /// is that rule.
     ///
-    /// This is why it polls `try_wait` instead of awaiting `child.wait()`:
-    /// process-wrap's `wait` returns only once every member of the group or job
+    /// This is why it polls `leader_exit` instead of awaiting `child.wait()`:
+    /// process-wrap's `wait`, and on Windows its `try_wait`, answer only once every member of the group or job
     /// has exited, so a harness that leaves a helper running would hang here
     /// forever instead of completing its turn. Do not "simplify" this loop back
     /// into `self.child.wait().await`.
     pub async fn wait(&mut self) -> io::Result<std::process::ExitStatus> {
         loop {
-            if let Some(status) = self.child.try_wait()? {
+            if let Some(status) = self.leader_exit()? {
                 // The leader is reaped; the caller's
                 // span supplies the operation and thread.
                 tracing::info!(%status, "process.exit");
@@ -146,12 +146,21 @@ impl ProcessHandle {
         }
     }
 
+    /// The leader's own exit, whatever it left running: a Windows job answers only when
+    /// everything in it is gone, so the child inside the job is asked.
+    fn leader_exit(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
+        #[cfg(windows)]
+        return self.child.inner_mut().try_wait();
+        #[cfg(not(windows))]
+        self.child.try_wait()
+    }
+
     /// Whether the leader has already exited, without waiting for it.
     /// A cancellation that arrives
     /// after the process ended on its own must not claim to have stopped it,
     /// and asking is only useful if it answers immediately.
     pub fn has_exited(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(Some(_)))
+        matches!(self.leader_exit(), Ok(Some(_)))
     }
 
     /// Asks the whole tree to end, so a server can close what it holds (`docker compose`

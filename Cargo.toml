@@ -21,7 +21,7 @@ futures-core = "0.3"
 petgraph = "0.8"
 # A real terminal for the person's shell (MIT): ConPTY on Windows, a pty elsewhere.
 portable-pty = "0.9"
-process-wrap = { version = "10", features = ["tokio1"] }
+process-wrap = { version = "11", features = ["tokio1"] }
 # Spec §13.6: Shadows' MCP server, over Streamable HTTP on the daemon's own
 # listener. Never `transport-child-process` or `which-command`: `tokio::process`
 # stays private to `shadows-process`. Extensions enables client transports for

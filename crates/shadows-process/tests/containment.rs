@@ -233,7 +233,10 @@ async fn waiting_for_the_leader_reaps_any_remaining_grandchild() {
         .unwrap();
     assert!(is_alive(grandchild), "grandchild must start alive");
 
-    handle.wait().await.expect("leader wait should succeed");
+    tokio::time::timeout(Duration::from_secs(10), handle.wait())
+        .await
+        .expect("the wait must end with the leader, not with what it left behind")
+        .expect("leader wait should succeed");
     for _ in 0..50 {
         if !is_alive(grandchild) {
             return;
