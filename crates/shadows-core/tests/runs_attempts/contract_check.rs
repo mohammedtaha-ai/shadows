@@ -249,13 +249,15 @@ async fn a_found_contract_passes_and_the_notice_says_so() {
 }
 
 #[tokio::test]
-async fn a_notice_does_not_claim_another_executors_intervening_commit() {
+async fn a_notice_tells_all_of_an_attempts_commits_and_no_other_executors() {
     let f = super::fixture().await;
     let planner = prepare_planner(&f).await;
     let (id, grant) = f.begin(3).await;
     let (_, other) = f.begin(5).await;
     f.put("web/other.py", "def unrelated():\n    pass\n");
     let theirs = f.commit(&["web/other.py"], "other task");
+    f.put("backend/app/early.py", "def early():\n    pass\n");
+    f.commit(&["backend/app/early.py"], "this task, not reported");
     f.report(&other, &theirs).await.unwrap();
     f.put(FILE, "def mine():\n    pass\n");
     let ours = f.commit(&[FILE], "this task");
@@ -264,6 +266,10 @@ async fn a_notice_does_not_claim_another_executors_intervening_commit() {
     let prompt = notice(&f, &planner, &id).await;
     assert!(
         prompt.contains("mine (backend/app/service.py:1)"),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("early (backend/app/early.py:1)"),
         "{prompt}"
     );
     assert!(!prompt.contains("unrelated (web/other.py:1)"), "{prompt}");

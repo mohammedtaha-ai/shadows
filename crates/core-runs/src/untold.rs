@@ -9,6 +9,7 @@ use core_plans::TaskContract;
 
 use crate::git::Git;
 use crate::model::{Attempt, AttemptOrigin};
+use crate::scope::Scope;
 use crate::{FileChange, Runs, RunsError};
 
 /// The most functions of each kind that are named; the rest are counted.
@@ -56,22 +57,31 @@ impl Runs {
         let all = (self.inner.store)
             .attempts(&attempt.workflow_id, attempt.version, attempt.task)
             .await?;
-        // Another executor may commit while this one works. Only the reported commits
-        // and their first-parent diffs belong to this chain, never the entire HEAD range.
-        let mut commits = vec![commit];
-        let mut current = attempt;
-        while current.origin == AttemptOrigin::Checks
-            && let Some(previous) = all.iter().find(|a| a.number + 1 == current.number)
+        let mut reported = vec![commit];
+        let mut first = attempt;
+        while first.origin == AttemptOrigin::Checks
+            && let Some(previous) = all.iter().find(|a| a.number + 1 == first.number)
             && let Some(sha) = previous.commit.as_deref()
         {
-            if commits.last() != Some(&sha) {
-                commits.push(sha);
-            }
-            current = previous;
+            reported.push(sha);
+            first = previous;
         }
+        // An executor may commit more than once and report the last. Another one may commit
+        // meanwhile, so a commit nobody reported here counts only when all of it is in this
+        // task's writes: no two running tasks share those.
+        let commits = match self.inner.store.start_head(&first.id).await? {
+            Some(start) => (git.own_line(&start, commit).await).map_err(RunsError::Unavailable)?,
+            None => reported.iter().rev().map(|sha| sha.to_string()).collect(),
+        };
+        let writes = self.inner.store.writes(&attempt.id).await?;
+        let writes = Scope::new(&writes).map_err(RunsError::BadScope)?;
         let mut files = BTreeMap::<String, (Vec<Definition>, Vec<Definition>)>::new();
-        for sha in commits.into_iter().rev() {
+        for sha in &commits {
             let changes = git.changes(sha).await.map_err(RunsError::Unavailable)?;
+            let inside = |change: &crate::git::Change| writes.admits_under(&prefix, &change.path);
+            if !reported.contains(&sha.as_str()) && !changes.iter().all(inside) {
+                continue;
+            }
             for change in changes {
                 let full = &change.path;
                 let Some(path) = full.strip_prefix(prefix.as_str()) else {

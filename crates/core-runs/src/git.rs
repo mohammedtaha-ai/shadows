@@ -609,6 +609,16 @@ impl Git {
         own.into_iter().rfind(|sha| after.contains(sha))
     }
 
+    /// The commits after `from` up to `to` on the branch's own line, oldest first.
+    pub(crate) async fn own_line(&self, from: &str, to: &str) -> Result<Vec<String>, String> {
+        let range = format!("{from}..{to}");
+        let out = (self.run(&["rev-list", "--first-parent", "--reverse", &range])).await?;
+        Ok(String::from_utf8_lossy(&out)
+            .lines()
+            .map(String::from)
+            .collect())
+    }
+
     /// Every path `commit` changes against its first parent (against nothing
     /// for a root commit), a rename as both ends.
     pub(crate) async fn changes(&self, commit: &str) -> Result<Vec<Change>, String> {
