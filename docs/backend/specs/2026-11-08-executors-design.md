@@ -100,7 +100,7 @@ A new route for one task of one plan version. The current plan page's task panel
   executor time, and how long its checks waited and ran; the plan page shows the plan's total.
   The tokens are the numbers Claude Code and Codex give at the end of each turn, kept with the
   turn (Mohammed, 2027-01-01; before, they were counted from the CLI's transcript). An attempt
-  adds up its own turns: its Start and each wake after a background command, never a question
+  adds up its own turns: its Start, what the agent went on to do by itself, and each wake after a background command, never a question
   asked of its executor on the same thread. While a turn runs, the attempt shows what its ended
   turns spent, marked as such. A turn that ended without a number reads "unknown"; nothing is
   guessed, and attempts from before 2027 read "unknown" too. Tool calls are counted from the

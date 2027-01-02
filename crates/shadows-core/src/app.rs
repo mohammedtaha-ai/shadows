@@ -222,6 +222,7 @@ pub struct AppCore {
     events: Arc<Events>,
     messages: Arc<Messages>,
     messages_worker: std::sync::OnceLock<MessagesWorker>,
+    follow_ups: std::sync::OnceLock<core_turns::FollowUps>,
     code: Codebase,
     code_record: CodeRecord,
     project_state: ProjectState,
@@ -447,6 +448,7 @@ impl AppCore {
             data_dir,
             true,
         );
+        core.follow_sessions();
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
@@ -638,6 +640,7 @@ impl AppCore {
             events,
             messages,
             messages_worker: std::sync::OnceLock::new(),
+            follow_ups: std::sync::OnceLock::new(),
             code,
             code_record,
             project_state,
@@ -733,6 +736,11 @@ impl AppCore {
 
     pub fn messages(&self) -> &Messages {
         &self.messages
+    }
+
+    /// From here on, what an agent goes on to do by itself is a turn of its thread.
+    pub fn follow_sessions(&self) {
+        self.follow_ups.get_or_init(|| self.turns.follow_sessions());
     }
 
     fn start_messages(&self) {

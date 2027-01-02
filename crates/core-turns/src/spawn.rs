@@ -7,7 +7,7 @@ use super::{
     handles::{LiveHandles, LiveTurn},
     model::{FailureStage, OperationId},
     prompt::{Prompt, PromptParts},
-    turn::{PlannerTurn, TurnWatch},
+    turn::{PlannerTurn, TurnWatch, Work},
 };
 use core_db::{Actor, StorageError};
 use core_harness::{Harness, OpenSession};
@@ -84,12 +84,7 @@ impl PlannerTurn {
             on_completed,
             hold,
         } = request;
-        let span = tracing::info_span!(
-            parent: None,
-            "planner.turn",
-            operation_id = %op_id,
-            thread_id = %thread_id
-        );
+        let span = Self::span(&op_id, &thread_id);
         // what changed since the session last heard, read while this
         // turn is still `Pending` and so not yet its thread's latest.
         let facts = match super::Turns::stage_line(&storage, &thread_id).await {
@@ -150,6 +145,83 @@ impl PlannerTurn {
                 return Ok(op_id);
             }
         };
+        Launch {
+            runtime,
+            storage,
+            handles,
+            sessions,
+            opened,
+            bus,
+            span,
+            thread_id,
+            root,
+            harness,
+            operation_id: op_id,
+            work: Work::Prompt(blocks),
+            withholds: Some(withholds),
+            client_tab,
+            events,
+            on_completed,
+            hold,
+        }
+        .run()
+        .await
+    }
+
+    pub(super) fn span(operation: &OperationId, thread: &ThreadId) -> tracing::Span {
+        tracing::info_span!(
+            parent: None,
+            "planner.turn",
+            operation_id = %operation,
+            thread_id = %thread
+        )
+    }
+}
+
+/// A `Pending` turn with its session's events, ready to run.
+pub(super) struct Launch {
+    pub runtime: Arc<Runtime>,
+    pub storage: Arc<core_db::Storage>,
+    pub handles: Arc<LiveHandles>,
+    pub sessions: Arc<Harness>,
+    pub opened: OpenSession,
+    pub bus: broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>,
+    pub span: tracing::Span,
+    pub thread_id: ThreadId,
+    pub root: Option<std::path::PathBuf>,
+    pub harness: String,
+    pub operation_id: OperationId,
+    pub work: Work,
+    /// Whether the prompt left the session's changes waiting; `None` when nothing is sent.
+    pub withholds: Option<bool>,
+    pub client_tab: Option<String>,
+    pub events: mpsc::UnboundedReceiver<HarnessEvent>,
+    pub on_completed: Option<OnCompleted>,
+    pub hold: Option<codebase::ActiveHold>,
+}
+
+impl Launch {
+    /// Registers the turn, commits `Running` and hands it to its watcher.
+    pub(super) async fn run(self) -> Result<OperationId, StartError> {
+        let Launch {
+            runtime,
+            storage,
+            handles,
+            sessions,
+            opened,
+            bus,
+            span,
+            thread_id,
+            root,
+            harness,
+            operation_id: op_id,
+            work,
+            withholds,
+            client_tab,
+            events,
+            on_completed,
+            hold,
+        } = self;
         let activity = Arc::new(std::sync::Mutex::new((Vec::new(), None)));
         let turn_end_seen = Arc::new(AtomicBool::new(false));
         let cancel_requested = Arc::new(AtomicBool::new(false));
@@ -238,8 +310,10 @@ impl PlannerTurn {
         }
         // Only a started turn counts as heard, so the harness learns here
         // whether this one carried its changes or a command left them waiting.
-        sessions.withhold(&thread_id, withholds);
-        Self::watch_turn(
+        if let Some(withholds) = withholds {
+            sessions.withhold(&thread_id, withholds);
+        }
+        PlannerTurn::watch_turn(
             TurnWatch {
                 activity,
                 root,
@@ -250,7 +324,7 @@ impl PlannerTurn {
                 opened,
                 thread_id,
                 harness,
-                blocks,
+                work,
                 turn_end_seen,
                 cancel_requested,
                 on_completed,

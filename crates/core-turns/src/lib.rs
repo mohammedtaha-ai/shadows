@@ -35,6 +35,7 @@ pub use design_targets::{
 pub use project_conversation::CreateThread;
 mod entries;
 mod error;
+mod follow_up;
 mod handles;
 mod hunks;
 mod model;
@@ -64,6 +65,7 @@ use shadows_agent::TurnSettings;
 
 pub use changes::ChangeNoter;
 pub use core_harness::BegunBy;
+pub use follow_up::FollowUps;
 pub use handles::LiveHandles;
 pub use model::{
     Asked, InvocationView, Notice, OpenQuestion, Operation, OperationId, QuestionId,

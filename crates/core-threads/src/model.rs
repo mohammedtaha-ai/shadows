@@ -293,6 +293,8 @@ pub enum ThreadEntryKind {
     /// voice that spoke for the agent (author kind `Voice`). No turn wrote them, and none runs
     /// because of them.
     Spoken,
+    /// The agent went on by itself, with no message; the body is the harness's line on why.
+    WentOn,
 }
 
 /// Who said the words of a live call.
@@ -345,6 +347,7 @@ impl ThreadEntryKind {
             Self::DesignHandoff => "DesignHandoff",
             Self::DesignTargetSuggestion => "DesignTargetSuggestion",
             Self::Spoken => "Spoken",
+            Self::WentOn => "WentOn",
         }
     }
 
@@ -374,6 +377,7 @@ impl ThreadEntryKind {
             Self::DesignHandoff,
             Self::DesignTargetSuggestion,
             Self::Spoken,
+            Self::WentOn,
         ]
         .into_iter()
         .find(|kind| kind.as_str() == s)

@@ -84,13 +84,14 @@ impl SessionSetup {
         if let Some(skills) = &self.skills {
             options.insert("skills".into(), serde_json::json!(skills));
         }
+        // The adapter answers a prompt with its tokens, and says none for work Claude Code
+        // does by itself: that work's own result carries them.
+        let mut claude = serde_json::json!({ "emitRawSDKMessages": [{ "type": "result" }] });
         if !options.is_empty() {
-            meta.insert(
-                "claudeCode".into(),
-                serde_json::json!({ "options": options }),
-            );
+            claude["options"] = options.into();
         }
-        (!meta.is_empty()).then_some(meta)
+        meta.insert("claudeCode".into(), claude);
+        Some(meta)
     }
 }
 

@@ -23,8 +23,11 @@ use super::setup::Setups;
 use core_threads::ThreadId;
 use shadows_agent::assistant::AssistantProgram;
 use shadows_agent::{
-    choices::Offered, claude::ClaudeAdapter, codex::CodexProgram, connection::ManagedConnection,
-    events::HarnessEvent,
+    choices::Offered,
+    claude::ClaudeAdapter,
+    codex::CodexProgram,
+    connection::ManagedConnection,
+    events::{FollowUp, HarnessEvent},
 };
 
 #[derive(Debug, Clone)]
@@ -310,6 +313,41 @@ impl Sessions {
         }
     }
 
+    /// Takes the session's events for work it began by itself, from that beginning on, with the
+    /// adapter's line on why. `None` when no such work waits to be read: a turn that held the
+    /// events read it, or the session closed.
+    pub async fn lease_follow_up(
+        &self,
+        thread: &ThreadId,
+        wait: Duration,
+    ) -> Option<(OpenSession, mpsc::UnboundedReceiver<HarnessEvent>, String)> {
+        let deadline = Instant::now() + wait;
+        let slot = self.slot(thread).await;
+        loop {
+            {
+                let mut live = slot.lock().await;
+                let item = live.as_mut()?;
+                if let Some(mut rx) = item.events.take() {
+                    while let Ok(event) = rx.try_recv() {
+                        if let HarnessEvent::FollowUp(FollowUp::Began { why }) = event {
+                            item.last_used = Instant::now();
+                            let mut opened = item.opened.clone();
+                            // The turn before it recorded the session.
+                            opened.how = "resume";
+                            return Some((opened, rx, why));
+                        }
+                    }
+                    item.events = Some(rx);
+                    return None;
+                }
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
     /// Gives the events back to the adapter they came from; to nothing when
     /// that adapter has since been closed or replaced.
     pub async fn give_back_events(
@@ -385,7 +423,7 @@ impl Sessions {
     pub(super) async fn reap_idle(&self, idle_after: Duration) {
         for (id, slot) in self.slots().await {
             // Closing the session would kill what it still runs in the background.
-            if self.tasks.running(&id) {
+            if self.tasks.running(&id) || self.tasks.goes_on(&id) {
                 continue;
             }
             // A slot someone holds is in use, so it is not idle.

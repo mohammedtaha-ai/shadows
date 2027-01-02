@@ -1,7 +1,8 @@
 //! One job: settling an attempt when its turn ends. A committed attempt keeps
 //! its scope until its task is judged; a session that could not be closed
 //! keeps it too. A turn that ends while its session still runs a command in the
-//! background does not end the attempt: the executor is woken when the command ends.
+//! background does not end the attempt: the executor goes on by itself when the command ends,
+//! and Shadows wakes it only when it did not.
 use std::time::Duration;
 
 use crate::model::{Attempt, AttemptId, AttemptState};
@@ -18,6 +19,8 @@ const RECHECK: Duration = Duration::from_secs(1);
 /// times it is woken: a server left running must not hold a task for ever.
 const BACKGROUND_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
 const WAKES_MAX: u32 = 20;
+/// How long an executor has to go on by itself after its last background command ended.
+const GOES_ON_WAIT: Duration = Duration::from_secs(5);
 
 /// The turn that wakes an executor when its background command ended.
 const BACKGROUND_ENDED: &str = "Nothing you started in the background runs any more. Read what \
@@ -80,27 +83,58 @@ impl Runs {
         }
     }
 
-    /// Waits for what the attempt's session still runs in the background, then wakes its
-    /// executor with a turn, answered here; `None` when nothing ran or the attempt ended.
-    async fn wake_after_background(
+    /// The turn that follows `last` once the session went on by itself; or, when all it ran in
+    /// the background ended and it did not, the turn that wakes it. `None` when nothing ran or
+    /// the attempt ended.
+    async fn turn_after_background(
         &self,
         attempt: &AttemptId,
         thread: &ThreadId,
+        last: &OperationId,
         wakes: u32,
     ) -> Result<Option<OperationId>, RunsError> {
         let harness = &self.inner.harness;
-        if wakes >= WAKES_MAX || !harness.runs_in_background(thread) {
+        // One that ended just before the turn did may still set the agent going.
+        let mut ran = harness.runs_in_background(thread);
+        let ago = |at: u64| (std::time::UNIX_EPOCH + Duration::from_millis(at)).elapsed();
+        let just_ended = (harness.tasks_of(thread).iter())
+            .filter_map(|task| task.ended_at)
+            .any(|at| ago(at).is_ok_and(|ago| ago < GOES_ON_WAIT));
+        if !ran && !just_ended && !harness.goes_on(thread) {
             return Ok(None);
         }
         tracing::info!(%attempt, "runs.waits_for_background");
         let until = tokio::time::Instant::now() + BACKGROUND_WAIT;
-        while harness.runs_in_background(thread) {
-            if tokio::time::Instant::now() >= until
-                || self.inner.store.get(attempt).await?.state != AttemptState::Running
-            {
+        let mut quiet_since = None;
+        loop {
+            let went_on = (self.inner.turns.went_on_after(thread, last).await)
+                .map_err(|error| RunsError::Unavailable(error.to_string()))?;
+            if let Some(next) = went_on {
+                self.inner.store.set_operation(attempt, &next).await?;
+                self.stop_if_over(attempt, &next).await?;
+                return Ok(Some(next));
+            }
+            let now = tokio::time::Instant::now();
+            // Its work has begun and its turn is being recorded.
+            let going = harness.goes_on(thread);
+            if !going && self.inner.store.get(attempt).await?.state != AttemptState::Running {
                 return Ok(None);
             }
+            let runs = harness.runs_in_background(thread);
+            ran |= runs;
+            if going || runs {
+                quiet_since = None;
+                if now >= until {
+                    return Ok(None);
+                }
+            } else if now >= *quiet_since.get_or_insert(now) + GOES_ON_WAIT {
+                break;
+            }
             tokio::time::sleep(RECHECK).await;
+        }
+        // Woken only for a command that ended after its turn, never twice for one.
+        if !ran || wakes >= WAKES_MAX {
+            return Ok(None);
         }
         let now = self.inner.store.get(attempt).await?;
         if now.state != AttemptState::Running {
@@ -113,22 +147,33 @@ impl Runs {
             .await
             .map_err(|error| RunsError::Unavailable(error.to_string()))?;
         self.inner.store.set_operation(attempt, &operation).await?;
-        // A Stop between that check and this record saw no turn: stop it here.
-        if self.inner.store.get(attempt).await?.state != AttemptState::Running
-            && let Err(error) = self.inner.turns.stop(&operation).await
+        self.stop_if_over(attempt, &operation).await?;
+        Ok(Some(operation))
+    }
+
+    /// A Stop that came before the attempt knew this turn saw none: it is stopped here.
+    async fn stop_if_over(
+        &self,
+        attempt: &AttemptId,
+        operation: &OperationId,
+    ) -> Result<(), RunsError> {
+        let state = self.inner.store.get(attempt).await?.state;
+        if !matches!(state, AttemptState::Running | AttemptState::Committed)
+            && let Err(error) = self.inner.turns.stop(operation).await
         {
             tracing::warn!(%attempt, %error, "runs.late_stop_failed");
         }
-        Ok(Some(operation))
+        Ok(())
     }
 
     async fn observe(&self, attempt: AttemptId, thread: ThreadId, operation: OperationId) {
         let mut ended = self.turn_end(&attempt, &thread, &operation).await;
-        let mut wakes = 0;
+        let mut turns = 0;
         while ended.status_kind == "Completed" {
-            match self.wake_after_background(&attempt, &thread, wakes).await {
+            let last = ended.id.clone();
+            match (self.turn_after_background(&attempt, &thread, &last, turns)).await {
                 Ok(Some(next)) => {
-                    wakes += 1;
+                    turns += 1;
                     ended = self.turn_end(&attempt, &thread, &next).await;
                 }
                 Ok(None) => break,

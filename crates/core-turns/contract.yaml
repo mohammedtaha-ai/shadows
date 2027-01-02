@@ -76,6 +76,7 @@ modules:
   shutdown.rs: live shutdown orchestration
   spawn.rs: live registration
   steer.rs: steering orchestration
+  follow_up.rs: a turn for what the agent goes on to do by itself, from the adapter's own beginning and end
   plan_show.rs: plan card live signal composition
   questions.rs: person question orchestration
   changes.rs: Planner project change checks
@@ -96,6 +97,7 @@ modules:
   store/changes.rs: project change persistence
   store/remove.rs: atomic thread removal composition
   store/steer.rs: steer persistence
+  store/follow_up.rs: follow-up persistence, named after the turn that led to it
   store/standards.rs: invocation standards composition
   store/usage.rs: terminal usage composition
 

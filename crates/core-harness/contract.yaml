@@ -199,7 +199,7 @@ modules:
   model.rs: public harness values with unchanged schema description metadata
   assistant.rs: per-agent opening configuration
   commands.rs: live slash command lists
-  tasks.rs: session background task state
+  tasks.rs: session background task state, and the beginning and end of work the harness does with no prompt
   extension_home.rs: enabled extension projection
   planner_skills.rs: Planner session skills folder
   tool_rules_home.rs: recoverable MCP rule projection

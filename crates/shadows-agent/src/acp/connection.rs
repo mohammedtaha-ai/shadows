@@ -2,7 +2,7 @@
 use super::mapping::Mapping;
 use super::permissions::Permissions;
 use super::{AcpError, Connection, PermissionPolicy, PromptCapabilities};
-use crate::events::HarnessEvent;
+use crate::events::{HarnessEvent, TurnUsage};
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     ClientCapabilities, InitializeRequest, PermissionOptionKind, RequestPermissionOutcome,
@@ -122,6 +122,12 @@ pub(super) fn dispatch_notification(
     costs: &crate::usage::Costs,
     raw: UntypedMessage,
 ) {
+    if raw.method == "_claude/sdkMessage" {
+        if let Some(spent) = raw.params.pointer("/message/usage").and_then(spent) {
+            notify(HarnessEvent::Spent(spent));
+        }
+        return;
+    }
     if raw.method != "session/update" {
         return;
     }
@@ -139,6 +145,22 @@ pub(super) fn dispatch_notification(
         );
     }
     Mapping::forward(notify, n.update);
+}
+
+/// The counters of a Claude Code result, as the API names them.
+fn spent(usage: &Value) -> Option<TurnUsage> {
+    let count = |name: &str| usage.get(name).and_then(Value::as_u64);
+    let (input_tokens, output_tokens) = (count("input_tokens")?, count("output_tokens")?);
+    let cached_read_tokens = count("cache_read_input_tokens").unwrap_or(0);
+    let cached_write_tokens = count("cache_creation_input_tokens").unwrap_or(0);
+    Some(TurnUsage {
+        input_tokens,
+        output_tokens,
+        cached_read_tokens,
+        cached_write_tokens,
+        total_tokens: input_tokens + output_tokens + cached_read_tokens + cached_write_tokens,
+        cost: None,
+    })
 }
 
 impl AcpError {

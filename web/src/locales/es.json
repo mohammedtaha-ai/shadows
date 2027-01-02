@@ -690,6 +690,7 @@
     "projectChange": "Cambio del proyecto",
     "changedProjectFiles": "Archivos del proyecto cambiados",
     "noReasonGiven": "sin motivo indicado",
+    "wentOn": "Siguió por su cuenta",
     "branchMerged": "Rama fusionada",
     "waitedForIt": "Lo esperaban: {{waiting}}",
     "listedThePlans": "Consultó la lista de planes",

@@ -708,6 +708,7 @@
     "projectChange": "تغيير في المشروع",
     "changedProjectFiles": "ملفات المشروع المتغيرة",
     "noReasonGiven": "لم يُذكر سبب",
+    "wentOn": "أكمل من نفسه",
     "branchMerged": "دُمج الفرع",
     "waitedForIt": "كانت تنتظره: {{waiting}}",
     "listedThePlans": "عرض الخطط",

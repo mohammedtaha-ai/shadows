@@ -91,7 +91,7 @@ modules:
   amend.rs: carrying an attempt on with the Planner's addition
   brief.rs: the saved context and live descriptions of changed and used symbols, including existing code
   chosen.rs: keeping the checks deferred from a clean, passing ancestor and the files that require them again
-  untold.rs: functions missing descriptions in the reported commits of one attempt and its check retries
+  untold.rs: functions missing descriptions in every commit of one attempt and its check retries
   checks.rs: confirming an attempt's task checks
   usage.rs: measuring the attempt's own turn
   transcript.rs: reading an attempt's executor transcript
@@ -105,7 +105,7 @@ modules:
   report.rs: accepting an attempt's reported commit
   changes.rs: attempt file list by source
   diff.rs: reading an attempt's commit
-  watch.rs: settling an attempt when its turn ends
+  watch.rs: settling an attempt when its turn ends; after a background command the executor goes on by itself, and is woken only when it did not within 5 s
   notify.rs: telling a plan's Planner how an attempt ended
   author.rs: an external author's reports, kept then answered to its wait
   recover.rs: settling attempts at startup

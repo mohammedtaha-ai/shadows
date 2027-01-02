@@ -58,6 +58,14 @@ pub enum StopOutcome {
     TerminationFailed,
 }
 
+/// What a turn reads to its end.
+pub(crate) enum Work {
+    /// The answer to what was sent.
+    Prompt(Vec<shadows_agent::acp::PromptBlock>),
+    /// What the agent went on to do by itself: nothing is sent.
+    Own,
+}
+
 pub(crate) struct TurnWatch {
     pub activity: ActivityState,
     pub root: Option<std::path::PathBuf>,
@@ -69,7 +77,7 @@ pub(crate) struct TurnWatch {
     pub thread_id: ThreadId,
     /// The thread's harness, whose account limits a usage report updates.
     pub harness: String,
-    pub blocks: Vec<shadows_agent::acp::PromptBlock>,
+    pub work: Work,
     pub turn_end_seen: Arc<AtomicBool>,
     pub cancel_requested: Arc<AtomicBool>,
     /// called after a `Completed` is recorded, and after nothing else.
@@ -244,7 +252,7 @@ impl PlannerTurn {
 }
 
 /// What the watcher keeps of a turn's reports until its ending.
-struct Seen {
+pub(super) struct Seen {
     first: bool,
     last_usage: Option<HarnessEvent>,
     /// When the limit the provider refused the turn on resets, as last reported.
@@ -259,7 +267,7 @@ fn keeps_session(answer: &Result<TurnEnd, ConnectionError>) -> bool {
     matches!(answer, Ok(_) | Err(UsageLimit(_) | Rpc(_)))
 }
 
-async fn accept(
+pub(super) async fn accept(
     w: &TurnWatch,
     collector: &mut Collector,
     bus: &broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>,
@@ -341,15 +349,15 @@ impl PlannerTurn {
                 };
                 tracing::info!(session_id = %w.opened.session_id, how = w.opened.how,
                       "agent.invocation.start");
-                // Notifications between turns belong to neither prompt.
-                while let Ok(stale) = rx.try_recv() {
-                    tracing::trace!(?stale, "planner.stale_event");
-                }
-                let answer = {
+                let answer = if let Work::Prompt(blocks) = &w.work {
+                    // Notifications between turns belong to neither prompt.
+                    while let Ok(stale) = rx.try_recv() {
+                        tracing::trace!(?stale, "planner.stale_event");
+                    }
                     let prompt_future = w
                         .opened
                         .connection()
-                        .prompt_blocks(&w.opened.session_id, &w.blocks);
+                        .prompt_blocks(&w.opened.session_id, blocks);
                     tokio::pin!(prompt_future);
                     loop {
                         tokio::select! {
@@ -379,6 +387,16 @@ impl PlannerTurn {
                             }
                         }
                     }
+                } else {
+                    super::follow_up::read(
+                        &w,
+                        &mut collector,
+                        &bus,
+                        &mut seen,
+                        &mut rx,
+                        &mut steers,
+                    )
+                    .await
                 };
                 let token_usage = answer.as_ref().ok().and_then(|r| r.usage.clone());
                 let answer = answer.map(|r| r.end);

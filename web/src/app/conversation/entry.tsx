@@ -140,6 +140,13 @@ export function Entry({
   }
   if (entry.kind === 'PersonQuestion') return <PersonQuestionCard entry={entry} />
   if (entry.kind === 'ProjectChange') return <ProjectChangeLine entry={entry} />
+  if (entry.kind === 'WentOn') {
+    return (
+      <p className="text-xs text-faint-foreground">
+        {tr('conversation.wentOn')} · <bdi>{entry.body}</bdi>
+      </p>
+    )
+  }
   if (entry.kind === 'PermissionAsked') {
     return <PermissionCard entry={entry} projectId={projectId} />
   }

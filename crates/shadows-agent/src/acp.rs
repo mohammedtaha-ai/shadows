@@ -17,6 +17,7 @@ pub use permissions::{
     PermissionError, PermissionPolicy, PreparedPermissionAnswer, WaitingPermission,
 };
 pub(crate) use permissions::{Permissions, Respond};
+pub(crate) use prompt::OwnWork;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AcpError {

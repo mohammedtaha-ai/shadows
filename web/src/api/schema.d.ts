@@ -9223,7 +9223,7 @@ export interface components {
          *     Each variant uses its name for storage and serialization.
          * @enum {string}
          */
-        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "StructureProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion" | "Spoken";
+        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "StructureProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion" | "Spoken" | "WentOn";
         /** Format: uuid */
         ThreadId: string;
         ThreadPlanningAnchor: {

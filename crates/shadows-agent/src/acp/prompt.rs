@@ -83,6 +83,15 @@ impl Connection {
         };
         Ok(PromptResult { end, usage })
     }
+    /// Counts the cost of work the session does with no prompt, until `finish`.
+    pub(crate) fn own_work<'a>(&'a self, session: &'a str) -> Option<OwnWork<'a>> {
+        let costs = self.costs.begin(session).ok()?;
+        Some(OwnWork {
+            connection: self,
+            session,
+            costs,
+        })
+    }
     /// Sends `text` into the session's running prompt, asking the
     /// adapter to start nothing when none runs.
     pub async fn steer(&self, session: &str, text: &str) -> Result<Steer, AcpError> {
@@ -149,5 +158,22 @@ impl Connection {
                 .cx
                 .send_notification(CancelNotification::new(session));
         });
+    }
+}
+
+/// Work the session does with no prompt, from its beginning to its end.
+pub(crate) struct OwnWork<'a> {
+    connection: &'a Connection,
+    session: &'a str,
+    costs: crate::usage::ActiveCost<'a>,
+}
+
+impl OwnWork<'_> {
+    /// As a prompt's answer does: what was still asked is refused, and the cost is told.
+    pub(crate) async fn finish(self) -> Option<crate::events::UsageCost> {
+        let permissions = &self.connection.permissions;
+        let _guard = permissions.settlement.lock().await;
+        permissions.refuse_session(self.session, "ended");
+        self.costs.finish()
     }
 }

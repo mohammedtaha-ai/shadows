@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use core_threads::ThreadId;
-use shadows_agent::events::{HarnessEvent, TaskUpdate};
+use shadows_agent::events::{FollowUp, HarnessEvent, TaskUpdate};
 use tokio::sync::broadcast;
 
 /// One background task of an open session, as the `tasks` frame carries it.
@@ -31,7 +31,13 @@ pub(super) struct Tasks {
     latest: Mutex<HashMap<ThreadId, (u64, Vec<BackgroundTask>)>>,
     revision: AtomicU64,
     changed: broadcast::Sender<(ThreadId, u64, Vec<BackgroundTask>)>,
+    /// The sessions that work with no prompt now, by the adapter's id of that work.
+    own: Mutex<HashMap<ThreadId, String>>,
+    went_on: broadcast::Sender<ThreadId>,
 }
+
+/// The adapter's task type of work Claude Code began by itself.
+const OWN_WORK: &str = "turn";
 
 impl Tasks {
     pub(super) fn new() -> Self {
@@ -39,6 +45,8 @@ impl Tasks {
             latest: Mutex::new(HashMap::new()),
             revision: AtomicU64::new(0),
             changed: broadcast::channel(256).0,
+            own: Mutex::default(),
+            went_on: broadcast::channel(256).0,
         }
     }
     pub(super) fn get(&self, thread: &ThreadId) -> (u64, Vec<BackgroundTask>) {
@@ -63,6 +71,7 @@ impl Tasks {
     /// Drops the closed session's list; its subscribers get the empty list
     /// once, when there was one.
     pub(super) fn forget(&self, thread: &ThreadId) {
+        self.own.lock().expect("tasks lock").remove(thread);
         let Some((_, list)) = self.latest.lock().expect("tasks lock").remove(thread) else {
             return;
         };
@@ -71,6 +80,43 @@ impl Tasks {
             let _ = self.changed.send((thread.clone(), revision, Vec::new()));
         }
     }
+    /// Whether the thread's session works with no prompt now.
+    pub(super) fn goes_on(&self, thread: &ThreadId) -> bool {
+        self.own.lock().expect("tasks lock").contains_key(thread)
+    }
+
+    /// What `update` says of work the harness does by itself: that is a turn of the thread,
+    /// never one of its background tasks. `None` for any other task.
+    fn follow_up(&self, thread: &ThreadId, update: &TaskUpdate) -> Option<FollowUp> {
+        let mut own = self.own.lock().expect("tasks lock");
+        match update {
+            TaskUpdate::Spawned {
+                async_task_id,
+                task_type,
+                description,
+                ..
+            } if task_type == OWN_WORK => {
+                own.insert(thread.clone(), async_task_id.clone());
+                Some(FollowUp::Began {
+                    why: description.clone(),
+                })
+            }
+            TaskUpdate::State {
+                async_task_id,
+                state,
+                ..
+            } if own.get(thread) == Some(async_task_id)
+                && matches!(state.as_str(), "completed" | "failed" | "stopped") =>
+            {
+                own.remove(thread);
+                Some(FollowUp::Ended {
+                    state: state.clone(),
+                })
+            }
+            _ => None,
+        }
+    }
+
     fn record(&self, thread: &ThreadId, update: TaskUpdate) {
         let mut all = self.latest.lock().expect("tasks lock");
         let (revision, list) = all.entry(thread.clone()).or_default();
@@ -128,7 +174,16 @@ impl Tasks {
         next: impl Fn(HarnessEvent) + Clone + Send + Sync + 'static,
     ) -> impl Fn(HarnessEvent) + Clone + Send + Sync + 'static {
         move |event| match event {
-            HarnessEvent::Task(update) => tasks.record(&thread, update),
+            HarnessEvent::Task(update) => match tasks.follow_up(&thread, &update) {
+                Some(said) => {
+                    let began = matches!(said, FollowUp::Began { .. });
+                    next(HarnessEvent::FollowUp(said));
+                    if began {
+                        let _ = tasks.went_on.send(thread.clone());
+                    }
+                }
+                None => tasks.record(&thread, update),
+            },
             other => next(other),
         }
     }
@@ -156,6 +211,16 @@ impl crate::Harness {
     /// Whether the thread's open session still runs something in the background.
     pub fn runs_in_background(&self, thread: &ThreadId) -> bool {
         self.sessions.tasks.running(thread)
+    }
+
+    /// Whether the thread's open session works with no prompt now.
+    pub fn goes_on(&self, thread: &ThreadId) -> bool {
+        self.sessions.tasks.goes_on(thread)
+    }
+
+    /// Each thread whose session went on by itself, as it begins.
+    pub fn watch_follow_ups(&self) -> broadcast::Receiver<ThreadId> {
+        self.sessions.tasks.went_on.subscribe()
     }
 
     /// Every change to any thread's task list, as it happens. `Events` takes

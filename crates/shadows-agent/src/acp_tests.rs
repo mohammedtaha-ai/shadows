@@ -143,7 +143,8 @@ async fn stopping_a_task_asks_the_adapter() {
 
 #[test]
 fn absent_and_empty_tool_policies_are_distinct() {
-    assert!(SessionSetup::default().meta().is_none());
+    let plain = serde_json::to_value(SessionSetup::default().meta()).unwrap();
+    assert!(plain["claudeCode"].get("options").is_none(), "{plain}");
     let setup = SessionSetup {
         tools: Some(vec![]),
         ..Default::default()

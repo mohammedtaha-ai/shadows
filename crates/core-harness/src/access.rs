@@ -29,6 +29,13 @@ impl Harness {
     ) -> Result<mpsc::UnboundedReceiver<HarnessEvent>, LeaseError> {
         self.sessions.lease_events(thread, opened).await
     }
+    pub async fn lease_follow_up(
+        &self,
+        thread: &ThreadId,
+        wait: Duration,
+    ) -> Option<(OpenSession, mpsc::UnboundedReceiver<HarnessEvent>, String)> {
+        self.sessions.lease_follow_up(thread, wait).await
+    }
     pub async fn give_back_events(
         &self,
         thread: &ThreadId,

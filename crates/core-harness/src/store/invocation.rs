@@ -13,6 +13,15 @@ impl Harness {
     ) -> Result<(), StorageError> {
         HarnessStore::record_invocation_in(conn, operation, input, ts).await
     }
+    /// `operation` runs as `before` did, for whom that one acted.
+    pub async fn repeat_invocation_in(
+        conn: &mut SqliteConnection,
+        before: &str,
+        operation: &str,
+        ts: &str,
+    ) -> Result<(), StorageError> {
+        HarnessStore::repeat_invocation_in(conn, before, operation, ts).await
+    }
     pub async fn observe_invocation_in(
         conn: &mut SqliteConnection,
         operation: &str,

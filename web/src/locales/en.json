@@ -654,6 +654,7 @@
     "projectChange": "Project change",
     "changedProjectFiles": "Changed project files",
     "noReasonGiven": "no reason given",
+    "wentOn": "Went on by itself",
     "branchMerged": "Branch merged",
     "waitedForIt": "Waited for it: {{waiting}}",
     "listedThePlans": "Listed the plans",

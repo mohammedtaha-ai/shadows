@@ -87,6 +87,37 @@ impl HarnessStore {
         }
         Ok(())
     }
+    /// Records `operation`'s invocation as `before`'s: the same CLI, model and settings, for
+    /// whom that one acted.
+    pub(crate) async fn repeat_invocation_in(
+        conn: &mut SqliteConnection,
+        before: &str,
+        operation: &str,
+        ts: &str,
+    ) -> Result<(), StorageError> {
+        sqlx::query(
+            "INSERT INTO agent_invocation
+               (id, operation_id, created_at, role, harness_kind, harness_path, harness_version,
+                agent_path, agent_version, requested_model, requested_mode, requested_effort,
+                prompt_version, planner_instructions_version_id, standards_version,
+                standards_additions_version_id, account, begun_by, usage_agent_slug,
+                usage_provider_slug, usage_provider_name, usage_label, usage_preset)
+             SELECT ?, ?, ?, role, harness_kind, harness_path, harness_version,
+                agent_path, agent_version, requested_model, requested_mode, requested_effort,
+                prompt_version, planner_instructions_version_id, standards_version,
+                standards_additions_version_id, account, begun_by, usage_agent_slug,
+                usage_provider_slug, usage_provider_name, usage_label, usage_preset
+             FROM agent_invocation WHERE operation_id=? ORDER BY created_at DESC, id DESC LIMIT 1",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(operation)
+        .bind(ts)
+        .bind(before)
+        .execute(conn)
+        .await?;
+        Ok(())
+    }
+
     /// The CLI, the account's key and who began the turn; the empty key is unknown.
     pub(crate) async fn invocation_origin_in(
         conn: &mut SqliteConnection,

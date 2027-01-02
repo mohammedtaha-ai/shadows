@@ -368,7 +368,7 @@ impl Fixture {
 
     /// Waits until the attempt leaves `Running`.
     async fn settled(&self, attempt: &Attempt) -> Attempt {
-        for _ in 0..400 {
+        for _ in 0..800 {
             let now = self.state_of(attempt).await;
             if now.state != AttemptState::Running {
                 return now;

@@ -19237,7 +19237,8 @@
           "MockupSaved",
           "DesignHandoff",
           "DesignTargetSuggestion",
-          "Spoken"
+          "Spoken",
+          "WentOn"
         ],
         "type": "string"
       },

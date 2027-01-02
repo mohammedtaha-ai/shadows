@@ -44,6 +44,7 @@ mod desktop_runtime;
 mod disconnect;
 mod element_mcp;
 mod entry_pages;
+mod follow_ups_live;
 mod fork;
 mod fs_routes;
 mod grants;

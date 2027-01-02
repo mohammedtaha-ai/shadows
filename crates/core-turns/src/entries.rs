@@ -191,6 +191,8 @@ impl Collector {
             | HarnessEvent::Subagent(_)
             | HarnessEvent::TurnEnd { .. }
             | HarnessEvent::Compacted { .. }
+            | HarnessEvent::FollowUp(_)
+            | HarnessEvent::Spent(_)
             | HarnessEvent::Task(_) => {}
         }
         out

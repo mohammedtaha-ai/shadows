@@ -172,6 +172,15 @@ pub struct PromptResult {
     pub usage: Option<TurnUsage>,
 }
 
+/// See `ManagedConnection::own_work`.
+pub struct OwnWork<'a>(Option<acp::OwnWork<'a>>);
+
+impl OwnWork<'_> {
+    pub async fn finish(self) -> Option<crate::events::UsageCost> {
+        self.0?.finish().await
+    }
+}
+
 #[derive(Clone)]
 pub enum ManagedConnection {
     Acp(acp::Connection),
@@ -279,6 +288,14 @@ impl ManagedConnection {
             Self::Acp(connection) => Ok(connection.prompt_blocks(session, blocks).await?),
             Self::Codex(connection) => connection.prompt_blocks(session, blocks).await,
         }
+    }
+
+    /// Work the session does with no prompt began: `OwnWork::finish` ends it. Codex does none.
+    pub fn own_work<'a>(&'a self, session: &'a str) -> OwnWork<'a> {
+        OwnWork(match self {
+            Self::Acp(connection) => connection.own_work(session),
+            Self::Codex(_) => None,
+        })
     }
 
     pub async fn steer_blocks(

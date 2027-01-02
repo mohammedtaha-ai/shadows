@@ -17,6 +17,12 @@ use serde_json::Value;
 #[derive(Debug, Clone)]
 pub enum HarnessEvent {
     Task(TaskUpdate),
+    /// The harness went on by itself with no prompt, or that work ended. Sent by Harness,
+    /// which reads it from the adapter's task of that work.
+    FollowUp(FollowUp),
+    /// What Claude Code counted for one answer, its own work's included. A prompt's answer
+    /// carries the same numbers, so only a follow-up reads these.
+    Spent(TurnUsage),
     Chunk {
         message_id: Option<String>,
         text: String,
@@ -92,6 +98,15 @@ pub enum HarnessEvent {
         subtype: &'static str,
         stop_reason: Option<String>,
     },
+}
+
+/// Work the harness does with no prompt, such as when a background command ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FollowUp {
+    /// `why` is the adapter's own line on what started it.
+    Began { why: String },
+    /// `state` is `completed`, `failed` or `stopped`.
+    Ended { state: String },
 }
 
 /// A background task lifecycle update from the adapter.
