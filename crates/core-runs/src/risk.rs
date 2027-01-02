@@ -1,5 +1,7 @@
 //! Automatic landing is narrower than a person's explicit merge decision.
-use crate::{BranchFile, FileChange, Runs, RunsError, git::Git, store::places::Place};
+use crate::{
+    BranchFile, FileChange, Runs, RunsError, finish::Step, git::Git, store::places::Place,
+};
 
 /// A folder or a file that decides what is installed, built or run, by its name in lower case.
 fn decides_the_build(part: &str) -> bool {
@@ -142,6 +144,27 @@ fn sensitive(file: &BranchFile) -> bool {
 }
 
 impl Runs {
+    /// Exercise the same automatic merge decision as a green pull request without a remote.
+    #[cfg(feature = "test-support")]
+    pub async fn automatic_after_ci_for_test(
+        &self,
+        attempt: &crate::AttemptId,
+    ) -> Result<bool, RunsError> {
+        let place = self
+            .inner
+            .store
+            .place_of(attempt)
+            .await?
+            .ok_or(RunsError::NotFound)?;
+        let git = Git::at(&self.folder(&place.project()).await?);
+        let head = git.commit(&place.tip()).await.ok_or(RunsError::NotGit)?;
+        Ok(matches!(
+            self.check_automatic(&place, &git, &place.base_sha, &head, true)
+                .await?,
+            Step::Ready
+        ))
+    }
+
     pub(crate) async fn check_automatic(
         &self,
         place: &Place,
@@ -149,7 +172,7 @@ impl Runs {
         from: &str,
         tip: &str,
         ci_passed: bool,
-    ) -> Result<(), RunsError> {
+    ) -> Result<Step, RunsError> {
         let files = git
             .changed_between(from, tip)
             .await
@@ -172,13 +195,21 @@ impl Runs {
                     .into(),
             ));
         }
+        if self.inner.store.deferred_at(place, tip).await? {
+            if self.recheck_branch(place, tip).await? {
+                return Ok(Step::Waits);
+            }
+            return Err(RunsError::BranchRefused(
+                "Deferred checks have not passed on this revision. Recheck before merging.".into(),
+            ));
+        }
         if !ci_passed && !self.inner.store.passed_at(place, tip).await? {
             return Err(RunsError::BranchRefused(
                 "No passing command check on this revision. Recheck or review and merge manually."
                     .into(),
             ));
         }
-        Ok(())
+        Ok(Step::Ready)
     }
 }
 

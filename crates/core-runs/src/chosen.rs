@@ -119,22 +119,33 @@ fn is_about(check: &TaskCheck, owner: &TaskContext, path: &str) -> bool {
         .as_deref()
         .unwrap_or_default()
         .trim_matches('/');
-    let named = check.run.iter().skip(1).any(|argument| {
+    let named = check.run.iter().any(|argument| {
         let argument = argument.replace('\\', "/");
-        let argument = argument
-            .trim_start_matches("./")
-            .trim_end_matches("...")
-            .trim_end_matches('/');
-        let full = match folder {
-            "" | "." => argument.to_string(),
-            folder => format!("{folder}/{argument}"),
-        };
-        !argument.is_empty()
-            && argument != "."
-            && (path == full
-                || path
-                    .strip_prefix(&full)
-                    .is_some_and(|rest| rest.starts_with('/')))
+        if argument.is_empty() {
+            return false;
+        }
+        // Resolve from the check's working directory, including the program itself.
+        // A Go package pattern such as ./... covers the directory, not an empty path.
+        let argument = argument.strip_suffix("/...").unwrap_or(&argument);
+        let mut parts = Vec::new();
+        for part in folder.split('/').chain(argument.split('/')) {
+            match part {
+                "" | "." => {}
+                ".." => {
+                    if parts.pop().is_none() {
+                        return true;
+                    }
+                }
+                _ => parts.push(part),
+            }
+        }
+        let full = parts.join("/");
+        path == full
+            || (!is_document(path)
+                && (full.is_empty()
+                    || path
+                        .strip_prefix(&full)
+                        .is_some_and(|rest| rest.starts_with('/'))))
     });
     if named {
         return true;
@@ -202,6 +213,17 @@ mod tests {
         assert!(!about(&plain, "internal/apis/other.go"));
         assert!(!about(&plain, "api/users/README.md"));
         assert!(!about(&plain, "web/app.ts"));
+        let recursive = check(&["go", "test", "./..."], Some("backend"), &["other/**"]);
+        assert!(about(&recursive, "backend/new/pkg_test.go"));
+        assert!(!about(&recursive, "backend/README.md"));
+        assert!(!about(&recursive, "backend2/pkg.go"));
+        assert!(about(
+            &check(&["go", "vet", "./..."], None, &[]),
+            "new/pkg.go"
+        ));
+        let script = check(&["./ci/check.sh", "../config/test.yml"], Some("web"), &[]);
+        assert!(about(&script, "web/ci/check.sh"));
+        assert!(about(&script, "config/test.yml"));
         let inside = check(&["pytest", "tests/test_users.py"], Some("backend"), &[]);
         assert!(about(&inside, "backend/tests/test_users.py"));
         let named = check(&["npm", "test"], None, &["web/**", "docs/api.md"]);

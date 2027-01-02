@@ -139,18 +139,22 @@ impl Runs {
             }
             github.fetch(&place.base).await.map_err(refused)?;
             let target = format!("refs/remotes/{}/{}", github.remote, place.base);
-            self.check_automatic(
-                &place,
-                &git,
-                &target,
-                &tip,
-                read.checks_state == ChecksState::Passed
-                    && read
-                        .checks
-                        .iter()
-                        .any(|check| check.state == CheckState::Passed),
-            )
-            .await?;
+            if let Step::Waits = self
+                .check_automatic(
+                    &place,
+                    &git,
+                    &target,
+                    &tip,
+                    read.checks_state == ChecksState::Passed
+                        && read
+                            .checks
+                            .iter()
+                            .any(|check| check.state == CheckState::Passed),
+                )
+                .await?
+            {
+                return Ok(());
+            }
         }
         let squash = self.settings(&place.project()).await?.merge == MergeHow::Squash;
         (github.merge(read.number, squash, &tip).await).map_err(refused)?;

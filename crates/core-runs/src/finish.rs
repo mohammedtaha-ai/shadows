@@ -275,9 +275,13 @@ impl Runs {
             drop((claim, held));
             return Box::pin(self.merge(place)).await;
         }
-        if place.state() != PlaceState::Merging && tip != base {
-            self.check_automatic(place, &git, &base, &tip, false)
-                .await?;
+        if place.state() != PlaceState::Merging
+            && tip != base
+            && let Step::Waits = self
+                .check_automatic(place, &git, &base, &tip, false)
+                .await?
+        {
+            return Ok(());
         }
         let title = &standing.plan.title;
         let landed = if tip == base {

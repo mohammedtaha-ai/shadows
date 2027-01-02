@@ -100,7 +100,11 @@ impl Runs {
             "run.recheck",
             serde_json::json!({ "place": place.id, "head": head }),
         );
-        let (id, fresh) = self.inner.store.recheck_place(command, plan, plans).await?;
+        let (id, fresh) = self
+            .inner
+            .store
+            .recheck_place(command, plan, plans, &place.id)
+            .await?;
         if let Some(batch) = id.filter(|_| fresh) {
             let runs = self.clone();
             tokio::spawn(async move { runs.recheck_done(batch).await });
@@ -181,7 +185,21 @@ impl Runs {
             let cause = self
                 .read_plan(&WorkflowId::from_recorded(batch.cause_workflow_id.clone()))
                 .await?;
-            let site = self.site_of_task(&cause, batch.cause_task).await?;
+            let site = if let Some(place_id) = &batch.place_id {
+                let place = self.inner.store.place(place_id).await?;
+                // A recovered batch must not switch the person's folder or recreate a closed place.
+                let site = place.site();
+                let now = Git::at(&site.folder).branch().await;
+                if !place.is_open() || now.as_deref() != Some(place.branch.as_str()) {
+                    return Err(RunsError::OffBranch {
+                        branch: place.branch,
+                        now: now.unwrap_or_else(|| "no branch".into()),
+                    });
+                }
+                site
+            } else {
+                self.site_of_task(&cause, batch.cause_task).await?
+            };
             let rows = self.here(id, &site).await?;
             if let Some(first) = rows.first() {
                 let attempt = self
@@ -390,7 +408,7 @@ impl Runs {
             let asker = batch.asker_thread_id.is_some() || batch.asker_grant_id.is_some();
             let why = match (batch.asked, asker) {
                 (false, _) if batch.cause_task == 0 => {
-                    "After the plan's branch took in the newest commits of its base".to_string()
+                    "While checking the branch before merging".to_string()
                 }
                 (false, _) => format!(
                     "After {} of version {} was marked done and completed its plan",

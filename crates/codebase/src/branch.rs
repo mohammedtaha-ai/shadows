@@ -23,8 +23,8 @@ pub struct Worktree {
     pub changed: Vec<String>,
 }
 
-/// One definition of a file, and a hash of its own code. Its indentation, blank lines and line
-/// endings do not count, so moving it or formatting around it leaves the hash as it was.
+/// One definition and a hash of its source. Normalize line endings only: indentation can
+/// change control flow, and spaces and blank lines can be part of a literal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Definition {
     pub symbol: CodeSymbol,
@@ -44,11 +44,9 @@ impl Codebase {
                 let first = (symbol.line as usize).saturating_sub(1).min(lines.len());
                 let last = (symbol.end_line as usize).clamp(first, lines.len());
                 let mut hash = Sha256::new();
-                for line in lines[first..last].iter().map(|line| line.trim()) {
-                    if !line.is_empty() {
-                        hash.update(line.as_bytes());
-                        hash.update(b"\n");
-                    }
+                for line in &lines[first..last] {
+                    hash.update(line.as_bytes());
+                    hash.update(b"\n");
                 }
                 Definition {
                     symbol,

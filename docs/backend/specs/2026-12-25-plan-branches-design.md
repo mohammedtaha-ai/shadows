@@ -56,8 +56,10 @@ The Planner hears of a merge only when tasks waited for it.
 6. Merge by the person, or by Shadows where they turned that on and every check passed. A conflict with the base
    branch is an executor's task on the plan's branch, never a forced push.
    Automatic merging requires a passing GitHub check on the pushed head or a command verified
-   on that revision with a clean checkout. Skipped checks alone and recognised empty test runs
-   do not qualify. Sensitive paths, deletions, binary or unmeasurable changes and changes over
+   on that revision with a clean checkout. For a revision with deferred checks, both local and
+   GitHub automatic merges also require the full recheck to cover them on that clean revision.
+   A branch recheck keeps its place across restarts, including a task's separate worktree.
+   Recognised empty test runs do not qualify. Sensitive paths, deletions, binary or unmeasurable changes and changes over
    30 files or 1,000 added and removed lines go to the person.
 7. After it: the base branch is brought up to date and opened in the project's folder where Git can do that without
    losing an uncommitted change, and the worktree and the merged local branch are removed. A worktree with

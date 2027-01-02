@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(sqlx::FromRow)]
 pub(crate) struct Batch {
     pub id: String,
+    pub place_id: Option<String>,
     pub project_id: String,
     pub cause_workflow_id: String,
     pub cause_version: i64,
@@ -61,8 +62,8 @@ pub(crate) enum RecheckCause {
     Mark(u32),
     /// The person (both none), a Planner's thread or an external agent's grant asked for it.
     Asked(Option<core_threads::ThreadId>, Option<GrantId>),
-    /// The plan's branch took in its base's newest commits.
-    Branch,
+    /// A branch needs its own checks before merging.
+    Branch(String),
 }
 
 /// Journals `kind` (RecheckStarted or RecheckFinished) for batch `id`, identifiers only.
@@ -119,8 +120,9 @@ impl RunsStore {
         command: core_db::CommandContext,
         plan: Plan,
         plans: Vec<PlanId>,
+        place: &str,
     ) -> Result<(Option<String>, bool), RunsError> {
-        self.begin_recheck(command, plan, plans, RecheckCause::Branch)
+        self.begin_recheck(command, plan, plans, RecheckCause::Branch(place.to_owned()))
             .await
     }
 
@@ -174,10 +176,10 @@ impl RunsStore {
         cause: RecheckCause,
         command: &str,
     ) -> Result<Option<String>, RunsError> {
-        let (cause_task, asked, asker, asker_grant) = match cause {
-            RecheckCause::Mark(task) => (Some(task), false, None, None),
-            RecheckCause::Asked(asker, grant) => (None, true, asker, grant),
-            RecheckCause::Branch => (None, false, None, None),
+        let (cause_task, asked, asker, asker_grant, place) = match cause {
+            RecheckCause::Mark(task) => (Some(task), false, None, None, None),
+            RecheckCause::Asked(asker, grant) => (None, true, asker, grant, None),
+            RecheckCause::Branch(id) => (None, false, None, None, Some(id)),
         };
         let superseded = Self::superseded_in(conn, plans).await?;
         // Every done task of the project, in any plan and version: a done task is in the
@@ -268,8 +270,8 @@ impl RunsStore {
         let (id, now) = (uuid::Uuid::new_v4().to_string(), Storage::now());
         sqlx::query(
             "INSERT INTO run_rechecks (id,project_id,plan_id,cause_workflow_id,cause_version,
-             cause_task,cause_command,created_at,asked,asker_thread_id,asker_grant_id)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+             cause_task,cause_command,created_at,asked,asker_thread_id,asker_grant_id,place_id)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         )
         .bind(&id)
         .bind(plan.project_id.as_str())
@@ -282,6 +284,7 @@ impl RunsStore {
         .bind(asked)
         .bind(asker.as_ref().map(|thread| thread.as_str().to_string()))
         .bind(asker_grant.as_ref().map(|grant| grant.as_str().to_string()))
+        .bind(place)
         .execute(&mut *conn)
         .await?;
         for (attempt, workflow, version, task, ordinal, check) in pending {
@@ -326,10 +329,12 @@ impl RunsStore {
                   AND COALESCE(r.outcome,'') <> 'passed'
                   AND NOT (r.check_id='contract' AND COALESCE(r.outcome,'') = 'not_run'))
              FROM run_rechecks b WHERE b.plan_id=? AND b.created_at>=?
+               AND (b.place_id IS NULL OR b.place_id=?)
              ORDER BY b.created_at DESC, b.id DESC LIMIT 1",
         )
         .bind(&place.plan_id)
         .bind(&place.created_at)
+        .bind(&place.id)
         .fetch_optional(self.storage.reader())
         .await?)
     }
@@ -343,10 +348,13 @@ impl RunsStore {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM run_recheck_results WHERE head=? AND recheck_id=
                (SELECT id FROM run_rechecks WHERE plan_id=? AND finished_at IS NOT NULL
+                 AND created_at>=? AND (place_id IS NULL OR place_id=?)
                 ORDER BY created_at DESC, id DESC LIMIT 1))",
         )
         .bind(head)
         .bind(&place.plan_id)
+        .bind(&place.created_at)
+        .bind(&place.id)
         .fetch_one(self.storage.reader())
         .await?)
     }
@@ -377,7 +385,7 @@ impl RunsStore {
 
     pub async fn recheck_batch(&self, id: &str) -> Result<Batch, RunsError> {
         Ok(sqlx::query_as(
-            "SELECT id,project_id,cause_workflow_id,cause_version,cause_task,asked,
+            "SELECT id,place_id,project_id,cause_workflow_id,cause_version,cause_task,asked,
              asker_thread_id,asker_grant_id,finished_at,notice_json,notice_sent_at
              FROM run_rechecks WHERE id=?",
         )
@@ -670,7 +678,7 @@ impl RunsStore {
     /// The batches of `project` still running.
     pub async fn running_rechecks(&self, project: &str) -> Result<Vec<Batch>, RunsError> {
         Ok(sqlx::query_as(
-            "SELECT id,project_id,cause_workflow_id,cause_version,cause_task,asked,
+            "SELECT id,place_id,project_id,cause_workflow_id,cause_version,cause_task,asked,
              asker_thread_id,asker_grant_id,finished_at,notice_json,notice_sent_at
              FROM run_rechecks WHERE project_id=? AND finished_at IS NULL ORDER BY created_at,id",
         )

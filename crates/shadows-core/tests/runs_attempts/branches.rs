@@ -8,7 +8,10 @@ use shadows_core::testing::TaskScope;
 /// The fixture with a branch for each plan, and one of their own for `own`: each such task
 /// stands for a plan of one task.
 async fn with_own_tasks(own: &[u32]) -> Fixture {
-    let f = fixture().await;
+    with_branches(fixture().await, own).await
+}
+
+async fn with_branches(f: Fixture, own: &[u32]) -> Fixture {
     // What the fake executor waits for is no work of anybody's.
     std::fs::write(f.root.join(".git/info/exclude"), "release\n").unwrap();
     f.git(&["branch", "-M", "main"]);
@@ -83,7 +86,25 @@ impl Fixture {
             })
             .await
             .unwrap();
-        self.report(&grant, commit).await.unwrap();
+        let runs = self.core.runs();
+        let checks = runs
+            .brief(&attempt.id)
+            .await
+            .unwrap()
+            .context
+            .task
+            .contract
+            .into_iter()
+            .flat_map(|c| c.checks)
+            .map(|c| core_runs::ReportedCheck {
+                id: c.id,
+                outcome: core_runs::ReportedOutcome::Passed,
+                note: String::new(),
+            })
+            .collect();
+        runs.report(&grant, commit, "Built.".into(), checks)
+            .await
+            .unwrap();
         std::fs::write(folder.join("release"), "").unwrap();
     }
 
@@ -419,6 +440,129 @@ async fn hidden_untracked_files_force_isolation_and_ignored_evidence_survives_me
     f.act(3, BranchAct::Merge).await.unwrap();
     f.branch_in(3, BranchState::Merged).await;
     assert_eq!(std::fs::read_to_string(proof).unwrap(), "evidence");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn green_ci_waits_for_deferred_checks_on_this_tasks_branch() {
+    use serde_json::json;
+    let f = fixture_with(false, None).await;
+    let update = |n, scope, contract| {
+        let PlanOp::TaskAdd { mut task } = task(n, scope) else {
+            unreachable!()
+        };
+        task.contract = Some(serde_json::from_value(contract).unwrap());
+        PlanOp::TaskUpdate { task }
+    };
+    let changes = [
+        update(
+            3,
+            "backend/app/**",
+            json!({
+                "files":[{"path":"backend/app/a.php","action":"create","purpose":"Count"}],
+                "produces":[{"id":"o1","artifact":"backend/app/a.php","acceptance":[1]}],
+                "checks":[{"id":"c1","run":["git","ls-files","--error-unmatch","backend/app/a.php"],"proves":[1]}]
+            }),
+        ),
+        update(
+            5,
+            "web/**",
+            json!({
+                "files":[{"path":"web/b.js","action":"create","purpose":"Show count"}],
+                "uses":[{"source":{"kind":"task","target":{"kind":"local","task":3},"output":"o1"},"purpose":"Read count"}]
+            }),
+        ),
+        PlanOp::LinkPut {
+            link: Link {
+                task: 5,
+                after: TaskParent::Local(3),
+                kind: LinkKind::Needs,
+                label: "Count".into(),
+                waiting_items: vec![],
+            },
+        },
+    ];
+    f.core
+        .plans()
+        .edit_plan_for_test(
+            &command("contracts"),
+            &Writer::Person,
+            None,
+            &f.workflow,
+            1,
+            &changes,
+        )
+        .await
+        .unwrap();
+    f.core
+        .plans()
+        .approve_plan_for_test(&command("approve"), &f.workflow, 2)
+        .await
+        .unwrap();
+    let f = with_branches(f, &[3, 5]).await;
+    let runs = f.core.runs();
+    let producer = f.start("producer", 3).await.unwrap();
+    f.commits(&producer, "backend/app/a.php", "one\n").await;
+    for _ in 0..400 {
+        if runs
+            .attempt_checks(&producer.id)
+            .await
+            .unwrap()
+            .confirmation
+            .state
+            == core_runs::ConfirmationState::Passed
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    runs.mark_done("done-3".into(), &f.workflow, 1, 3, true, None)
+        .await
+        .unwrap();
+    f.branch_in(3, BranchState::Review).await;
+    f.act(3, BranchAct::Merge).await.unwrap();
+    f.branch_in(3, BranchState::Merged).await;
+    // Force a separate worktree. Only T5's folder has the revision being checked.
+    f.put("local.txt", "the person's work");
+    let attempt = f.start("consumer", 5).await.unwrap();
+    f.commits(&attempt, "web/b.js", "two\n").await;
+    let consumer = &attempt.id;
+    for _ in 0..400 {
+        if !runs
+            .attempt_checks(consumer)
+            .await
+            .unwrap()
+            .skipped
+            .is_empty()
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(
+        runs.attempt_checks(consumer).await.unwrap().skipped.len(),
+        1
+    );
+    assert!(!runs.automatic_after_ci_for_test(consumer).await.unwrap());
+    for _ in 0..400 {
+        if let Some(batch) = runs.last_recheck(&f.workflow).await.unwrap()
+            && batch.finished_at.is_some()
+        {
+            assert_eq!(batch.counts.passed, 1, "{batch:?}");
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(runs.automatic_after_ci_for_test(consumer).await.unwrap());
+    // A different revision cannot borrow this result, even with successful CI.
+    sqlx::query("UPDATE run_recheck_results SET head='other' WHERE check_id='c1'")
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    assert!(matches!(
+        runs.automatic_after_ci_for_test(consumer).await,
+        Err(RunsError::BranchRefused(_))
+    ));
     f.finish().await;
 }
 

@@ -353,6 +353,31 @@ async fn used_tasks_checks_run_too() {
 }
 
 #[tokio::test]
+async fn a_pass_with_uncommitted_files_cannot_stand_for_the_commit() {
+    let (f, producer, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    prepare_planner(&f).await;
+    let runs = f.core.runs();
+    // Outside every executor's writes, so the command may run, but this was not the clean commit.
+    f.put("local-config.txt", "only here during the first check\n");
+    runs.confirm_for_test(&producer).await.unwrap();
+    assert_eq!(
+        results(&f, &producer, 1).await[0].outcome,
+        Some(CheckOutcome::Passed)
+    );
+    std::fs::remove_file(f.root.join("local-config.txt")).unwrap();
+    let (consumer, _) = second_candidate(&f, cmd(&["git", "--version"]), true).await;
+    runs.confirm_for_test(&consumer).await.unwrap();
+    let read = runs.attempt_checks(&consumer).await.unwrap();
+    assert!(read.skipped.is_empty());
+    assert!(
+        read.checks
+            .iter()
+            .any(|row| row.for_task == 3 && row.outcome == Some(CheckOutcome::Passed))
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn a_used_tasks_check_runs_again_only_when_its_files_changed() {
     for changed in [false, true] {
         let (f, producer, _, passed_at) = candidate(vec![cmd(&["git", "--version"])]).await;

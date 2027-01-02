@@ -55,7 +55,7 @@ impl Runs {
         let brief = self.brief_for(grant).await?;
         let task = &brief.context.task;
         let contract = task.contract.as_ref();
-        let named: Vec<(String, String)> = (contract.iter())
+        let mut named: Vec<(String, String)> = (contract.iter())
             .flat_map(|contract| &contract.symbols)
             .map(|symbol| (symbol.path.clone(), symbol.name.clone()))
             .collect();
@@ -64,9 +64,22 @@ impl Runs {
             .flat_map(|contract| &contract.files)
             .filter(|file| file.action != core_plans::FileAction::Delete)
             .map(|file| &file.path);
-        let used = (brief.context.contracts.iter())
-            .filter_map(|used| used.symbol.as_ref())
-            .map(|symbol| &symbol.path);
+        let mut used = Vec::new();
+        for dependency in &brief.context.contracts {
+            let (path, name) = match &dependency.reference {
+                core_plans::ContractSource::Existing { path, symbol } => (path, symbol),
+                core_plans::ContractSource::Task { .. } => {
+                    let Some(symbol) = &dependency.symbol else {
+                        continue;
+                    };
+                    (&symbol.path, &symbol.name)
+                }
+            };
+            used.push(path);
+            if !name.is_empty() {
+                named.push((path.clone(), name.clone()));
+            }
+        }
         let mut paths: Vec<String> = Vec::new();
         for path in changed.chain(used).chain(&task.reads) {
             if !paths.contains(path) && !path.contains(['*', '?', '[']) {

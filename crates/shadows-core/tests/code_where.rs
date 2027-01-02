@@ -239,8 +239,11 @@ async fn a_symbol_name_finds_its_file_with_its_tasks_newest_first() {
 #[tokio::test]
 async fn the_text_written_for_the_code_as_it_is_now_is_the_one_answered() {
     let f = Fixture::new().await;
-    let code = ["return check(name)", "return check(name) and alive(name)"]
-        .map(|body| format!("def sign_in(name):\n    {body}\n"));
+    let code = [
+        "if name:\n        log(name)\n        return check(name)",
+        "return check(name) and alive(name)",
+    ]
+    .map(|body| format!("def sign_in(name):\n    {body}\n"));
     // The older plan reached version 4, the newer one is at its first.
     for (plan, version, text, code) in [
         ("wf-old", 4, "checks the password", &code[0]),
@@ -277,6 +280,8 @@ async fn the_text_written_for_the_code_as_it_is_now_is_the_one_answered() {
     }
     let changed = "def sign_in(name):\n    return True\n".to_string();
     let moved = format!("import os\r\n\r\n{}", code[0].replace('\n', "\r\n"));
+    // Moving the return outside the conditional changes the result for an empty name.
+    let dedented = code[0].replace("        return", "    return");
     for (code, text, of) in [
         (
             &code[1],
@@ -284,6 +289,11 @@ async fn the_text_written_for_the_code_as_it_is_now_is_the_one_answered() {
             WrittenFor::ThisCode,
         ),
         (&moved, "checks the password", WrittenFor::ThisCode),
+        (
+            &dedented,
+            "checks the password and the account",
+            WrittenFor::OtherCode,
+        ),
         (
             &changed,
             "checks the password and the account",

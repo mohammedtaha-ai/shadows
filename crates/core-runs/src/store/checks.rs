@@ -208,7 +208,7 @@ impl RunsStore {
             "SELECT c.head_after FROM run_checks c JOIN run_attempts a ON a.id=c.attempt_id
              WHERE a.workflow_id=? AND a.version=? AND c.for_task=? AND c.check_id=?
                AND c.run_json=? AND c.folder IS ? AND c.outcome='passed'
-               AND c.head_after IS NOT NULL AND c.head_after=c.head_before
+               AND c.clean_tree=1 AND c.head_after IS NOT NULL AND c.head_after=c.head_before
              ORDER BY c.finished_at DESC, a.number DESC LIMIT 20",
         )
         .bind(attempt.workflow_id.as_str())

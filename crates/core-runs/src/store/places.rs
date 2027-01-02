@@ -215,10 +215,41 @@ impl RunsStore {
         Ok(attempts)
     }
 
+    /// CI and an ordinary check on the tip do not cover a deferred check. Require the
+    /// latest batch to have run every deferred check on this clean revision.
+    pub(crate) async fn deferred_at(&self, place: &Place, head: &str) -> Result<bool, RunsError> {
+        Ok(sqlx::query_scalar(
+            "WITH latest AS (
+                SELECT id,finished_at FROM run_rechecks
+                WHERE plan_id=?1 AND created_at>=?2 AND (place_id IS NULL OR place_id=?3)
+                ORDER BY created_at DESC,id DESC LIMIT 1
+             )
+             SELECT EXISTS(
+                SELECT 1 FROM run_attempts a, json_each(a.check_choice_json,'$.skipped') s
+                WHERE a.place_id=?3 AND a.commit_sha=?4 AND NOT EXISTS(
+                    SELECT 1 FROM run_recheck_results r JOIN latest b ON b.id=r.recheck_id
+                    WHERE b.finished_at IS NOT NULL AND r.workflow_id=a.workflow_id
+                      AND r.version=a.version AND r.task=json_extract(s.value,'$.task')
+                      AND r.check_id=json_extract(s.value,'$.id') AND r.head=?4
+                      AND r.outcome='passed' AND r.clean_tree=1
+                      AND NOT EXISTS(
+                          SELECT 1 FROM run_recheck_results x WHERE x.recheck_id=b.id
+                            AND x.check_id<>'contract' AND (x.head IS NOT ?4 OR x.clean_tree=0
+                                OR COALESCE(x.outcome,'')<>'passed'))))",
+        )
+        .bind(&place.plan_id)
+        .bind(&place.created_at)
+        .bind(&place.id)
+        .bind(head)
+        .fetch_one(self.storage.reader())
+        .await?)
+    }
+
     /// A task commit alone does not establish that a command ran at this head.
     pub(crate) async fn passed_at(&self, place: &Place, head: &str) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(
             "WITH latest AS (SELECT id FROM run_rechecks WHERE plan_id=?1 AND created_at>=?2
+                AND (place_id IS NULL OR place_id=?4)
                 ORDER BY created_at DESC,id DESC LIMIT 1)
             SELECT CASE WHEN EXISTS(SELECT 1 FROM latest) THEN
                 EXISTS(SELECT 1 FROM run_recheck_results WHERE recheck_id IN latest AND head=?3

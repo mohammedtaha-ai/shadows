@@ -18,6 +18,15 @@ pub(super) async fn candidate(
     names: &[&str],
     text: &str,
 ) -> (Fixture, AttemptId) {
+    candidate_using(checks, names, text, vec![]).await
+}
+
+async fn candidate_using(
+    checks: Vec<Value>,
+    names: &[&str],
+    text: &str,
+    uses: Vec<Value>,
+) -> (Fixture, AttemptId) {
     let f = fixture_with(false, None).await;
     let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
         unreachable!()
@@ -35,6 +44,7 @@ pub(super) async fn candidate(
         serde_json::from_value(json!({
             "files":[{"path":FILE,"action":"create","purpose":"The service"}],
             "symbols":symbols,
+            "uses":uses,
             "checks":checks
         }))
         .unwrap(),
@@ -239,10 +249,41 @@ async fn a_found_contract_passes_and_the_notice_says_so() {
 }
 
 #[tokio::test]
+async fn a_notice_does_not_claim_another_executors_intervening_commit() {
+    let f = super::fixture().await;
+    let planner = prepare_planner(&f).await;
+    let (id, grant) = f.begin(3).await;
+    let (_, other) = f.begin(5).await;
+    f.put("web/other.py", "def unrelated():\n    pass\n");
+    let theirs = f.commit(&["web/other.py"], "other task");
+    f.report(&other, &theirs).await.unwrap();
+    f.put(FILE, "def mine():\n    pass\n");
+    let ours = f.commit(&[FILE], "this task");
+    f.report(&grant, &ours).await.unwrap();
+    f.core.runs().recover().await.unwrap();
+    let prompt = notice(&f, &planner, &id).await;
+    assert!(
+        prompt.contains("mine (backend/app/service.py:1)"),
+        "{prompt}"
+    );
+    assert!(!prompt.contains("unrelated (web/other.py:1)"), "{prompt}");
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn a_brief_says_what_the_functions_in_the_tasks_files_do() {
     let text = "def logout():\n    \"\"\"Ends the session.\"\"\"\n\n\ndef bare():\n    pass\n\n\n\
                 def _own():\n    \"\"\"Of this file.\"\"\"\n\n\ndef login():\n    \"\"\"Signs in.\"\"\"\n";
-    let (f, id) = candidate(vec![], &["login"], text).await;
+    // An existing private dependency is neither a producer's output nor a task read.
+    let uses = vec![
+        json!({"source":{"kind":"existing","path":"shared/session.py",
+        "symbol":"_valid"},"purpose":"Validate sessions"}),
+    ];
+    let (f, id) = candidate_using(vec![], &["login"], text, uses).await;
+    f.put(
+        "shared/session.py",
+        "def _valid():\n    \"\"\"Checks the session.\"\"\"\n",
+    );
     let attempt = f.core.runs().attempt(&id).await.unwrap();
     let (project, thread) = (f.project.clone(), attempt.thread_id.clone());
     let scope = super::TaskScope {
@@ -270,6 +311,11 @@ async fn a_brief_says_what_the_functions_in_the_tasks_files_do() {
         told,
         [
             ["login".to_string(), at("13-14"), "Signs in.".into()],
+            [
+                "_valid".to_string(),
+                "shared/session.py:1-2".into(),
+                "Checks the session.".into()
+            ],
             ["logout".to_string(), at("1-2"), "Ends the session.".into()],
         ]
     );

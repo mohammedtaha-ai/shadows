@@ -53,7 +53,8 @@ improvement found halfway enters the plan before its code is written.
      it. What the check's own command names always counts. A document counts only when a check names it.
    - Lock files, build settings, migrations and shared test setup can break anything. A change to one is said in
      the notice, and the full run judges it. The Planner can ask for the full run sooner.
-   - "Since it last passed" is the newest commit of the branch where the same command passed in the same folder.
+   - "Since it last passed" is the newest commit of the branch where the same command passed in the same folder
+     with a clean checkout. Command paths include the program itself and recursive package patterns such as `./...`.
      Without one, the check runs.
    - What was left out is saved with the attempt, with the commit it last passed at. A done mark and a restart
      read that choice and never work it out again. A commit with a check left out is not enough for an

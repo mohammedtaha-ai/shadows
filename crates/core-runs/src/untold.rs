@@ -2,7 +2,7 @@
 //! it marks the task done. What they do stays unknown to the next task that touches them.
 //!
 //! Told from the commits alone, so it is the same whenever it is asked. It never refuses anything.
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use codebase::{Codebase, Definition};
 use core_plans::TaskContract;
@@ -56,36 +56,61 @@ impl Runs {
         let all = (self.inner.store)
             .attempts(&attempt.workflow_id, attempt.version, attempt.task)
             .await?;
-        let mut first = attempt;
-        while first.origin == AttemptOrigin::Checks
-            && let Some(before) = all.iter().find(|a| a.number + 1 == first.number)
+        // Another executor may commit while this one works. Only the reported commits
+        // and their first-parent diffs belong to this chain, never the entire HEAD range.
+        let mut commits = vec![commit];
+        let mut current = attempt;
+        while current.origin == AttemptOrigin::Checks
+            && let Some(previous) = all.iter().find(|a| a.number + 1 == current.number)
+            && let Some(sha) = previous.commit.as_deref()
         {
-            first = before;
-        }
-        let start = self.inner.store.start_head(&first.id).await?;
-        let unread = RunsError::Unavailable;
-        let changes = (git.changes_since(start.as_deref(), commit).await).map_err(unread)?;
-        for (full, change) in changes {
-            let Some(path) = full.strip_prefix(prefix.as_str()) else {
-                continue;
-            };
-            if change == FileChange::Deleted || !Codebase::reads_symbols(path) {
-                continue;
+            if commits.last() != Some(&sha) {
+                commits.push(sha);
             }
-            let Some(now) = Self::text_at(&git, commit, &full).await? else {
-                continue;
-            };
-            let before = match (&start, change) {
-                (Some(start), FileChange::Modified) => Self::text_at(&git, start, &full).await?,
-                _ => None,
-            };
-            let before = before.map_or(Vec::new(), |text| Codebase::definitions_of(path, &text));
-            untold.add(
-                path,
-                &before,
-                &Codebase::definitions_of(path, &now),
-                contract,
-            );
+            current = previous;
+        }
+        let mut files = BTreeMap::<String, (Vec<Definition>, Vec<Definition>)>::new();
+        for sha in commits.into_iter().rev() {
+            let changes = git.changes(sha).await.map_err(RunsError::Unavailable)?;
+            for change in changes {
+                let full = &change.path;
+                let Some(path) = full.strip_prefix(prefix.as_str()) else {
+                    continue;
+                };
+                if !Codebase::reads_symbols(path) {
+                    continue;
+                }
+                if change.action == FileChange::Deleted {
+                    files.remove(path);
+                    continue;
+                }
+                let Some(text) = Self::text_at(&git, sha, full).await? else {
+                    continue;
+                };
+                let before = if change.action == FileChange::Modified {
+                    Self::text_at(&git, &format!("{sha}^1"), full).await?
+                } else {
+                    None
+                };
+                let before =
+                    before.map_or(Vec::new(), |text| Codebase::definitions_of(path, &text));
+                // Keep a previous round's changes only while they survive in the new file.
+                let (ignored, latest) = files.entry(path.to_owned()).or_default();
+                let unchanged: HashSet<_> = ignored.iter().map(identity).collect();
+                let owned: HashSet<_> = latest
+                    .iter()
+                    .map(identity)
+                    .filter(|id| !unchanged.contains(id))
+                    .collect();
+                *ignored = before
+                    .into_iter()
+                    .filter(|d| !owned.contains(&identity(d)))
+                    .collect();
+                *latest = Codebase::definitions_of(path, &text);
+            }
+        }
+        for (path, (before, now)) in files {
+            untold.add(&path, &before, &now, contract);
         }
         Ok(untold)
     }
@@ -94,6 +119,10 @@ impl Runs {
         let bytes = (git.blob(commit, path).await).map_err(RunsError::Unavailable)?;
         Ok(bytes.and_then(|bytes| String::from_utf8(bytes).ok()))
     }
+}
+
+fn identity(d: &Definition) -> (&str, Option<&str>, &str) {
+    (&d.symbol.name, d.symbol.parent.as_deref(), &d.fingerprint)
 }
 
 impl Untold {
@@ -105,15 +134,7 @@ impl Untold {
         now: &[Definition],
         contract: Option<&TaskContract>,
     ) {
-        let known: HashSet<(&str, Option<&str>, &str)> = (before.iter())
-            .map(|d| {
-                (
-                    d.symbol.name.as_str(),
-                    d.symbol.parent.as_deref(),
-                    d.fingerprint.as_str(),
-                )
-            })
-            .collect();
+        let known: HashSet<_> = before.iter().map(identity).collect();
         let function = |d: &&Definition| matches!(d.symbol.kind.as_str(), "function" | "method");
         // One written inside another function is part of what that one does.
         let within = |d: &Definition| {
@@ -124,7 +145,7 @@ impl Untold {
         for found in now.iter().filter(function) {
             let symbol = &found.symbol;
             let parent = symbol.parent.as_deref();
-            let same = known.contains(&(symbol.name.as_str(), parent, found.fingerprint.as_str()));
+            let same = known.contains(&identity(found));
             if same || symbol.test || within(found) {
                 continue;
             }

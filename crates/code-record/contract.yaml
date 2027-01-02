@@ -25,6 +25,8 @@ modules:
   store/mod.rs: code record persistence
   store/elements.rs: the record's element pins
   code_where.rs: answering where a topic is
+  described.rs: descriptions for a brief, matched by a source fingerprint that preserves indentation and blank lines
+  one.rs: the code, callers and recorded tasks of a single named definition
   code_index.rs: reading the symbol index through the project's map (hits, outline, code map)
   digest.rs: the record's digest for a Planner's context
   ranking.rs: ranking a question's matches
